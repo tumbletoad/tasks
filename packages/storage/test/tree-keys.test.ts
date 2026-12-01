@@ -317,3 +317,25 @@ describe("[S2.tree.keys] a key that names a row is read exactly as given, by eve
     });
   }
 });
+
+describe("[S2.tree.keys] a project's path is found in the canonical form names are stored in", () => {
+  test("a path typed with a decomposed accent finds its project; one with a control character or a line break finds none", async () => {
+    const fx = openTree(await checkedDriver(), temp.make(), true);
+    try {
+      made(fx, "project.create", { title: "Caf\u00e9" });
+      const seq = () => Number(fx.conn.prepare("SELECT last_seq FROM space").get()?.["last_seq"]);
+      for (const bad of ["Caf\u0007\u00e9", "Caf\u00e9\n", "Cafe\u0007\u0301"]) {
+        const before = seq();
+        const sent = fx.send("node.set", { node: bad, description: "Coffee" });
+        expect(sent.error?.code, JSON.stringify(bad)).toBe("NOT_FOUND");
+        expect(seq()).toBe(before);
+      }
+      // The same name in NFD, as a macOS file name or a late-composing input method gives it.
+      expect(fx.send("node.set", { node: "Cafe\u0301", description: "Coffee" }).status).toBe(
+        "applied",
+      );
+    } finally {
+      fx.close();
+    }
+  });
+});

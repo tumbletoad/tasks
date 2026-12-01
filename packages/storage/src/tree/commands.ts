@@ -135,10 +135,11 @@ export function findNode(tx: Tx, key: unknown): Row | undefined {
   if (key === "space") return tx.get(SQL.node, { id: tx.space.spaceId });
   const byId = tx.get(SQL.node, { id: key });
   if (byId !== undefined) return byId;
-  // A project path: each part is a project's slug or title, ignoring case.
+  // A project path: each part is a project's slug or title, ignoring case and the spaces around
+  // it; a line break or a control character stays, and names no project.
   let at: Row | undefined = tx.get(SQL.node, { id: tx.space.spaceId });
   for (const part of key.split("/")) {
-    const wanted = part.trim().toLowerCase();
+    const wanted = part.replace(/^ +| +$/gu, "").toLowerCase();
     at = tx.get(SQL.child, { parent: String(at?.["id"]), slug: wanted, title: wanted });
     if (at === undefined) return undefined;
   }
