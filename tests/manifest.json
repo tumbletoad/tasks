@@ -5297,7 +5297,7 @@
     },
     {
       "id": "A5.3.3.e2e.sidebar-foot",
-      "title": "In Chromium and Firefox against the real service: with a tree longer than the window, Settings and New project at the foot of the side menu are in sight and work, the last project scrolls fully into sight above them and Tab goes from it to Settings; the same in the drawer at 390 px; pictures at 1,440 and 390 px in Sumi and Washi, axe clean",
+      "title": "In Chromium and Firefox against the real service: with a tree longer than the window, Settings and New project at the foot of the side menu are in sight and work, the last project scrolls fully into sight above them and Tab goes from it to Settings; the same in the drawer at 390 px; in a project the menu marks that project as the place on screen; pictures at 1,440 and 390 px in Sumi and Washi with the current view at the top and in a project, axe clean",
       "source": "A5 3.3",
       "owner": "M5",
       "kind": "ci",

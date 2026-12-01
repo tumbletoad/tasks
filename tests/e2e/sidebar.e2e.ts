@@ -4,7 +4,15 @@
 // world's other tests add tasks of their own, so the counts are read before and after.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn, violations, watchViolations } from "./page.ts";
+import {
+  axeFound,
+  eachTheme,
+  picture,
+  showsSpace,
+  signIn,
+  violations,
+  watchViolations,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -222,5 +230,29 @@ test.describe("[A5.3.3.e2e.sidebar-foot] Settings and New project stay in sight 
     await drawer.getByRole("button", { name: "New project" }).click();
     await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("in a project the menu marks it as the place on screen, in both themes and in the drawer, axe clean", async ({
+    page,
+    world,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, world, `project/${world.task.area}`);
+    const current = sidebar(page).locator('[aria-current="page"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAttribute("href", new RegExp(`/project/${world.task.area}$`));
+    await page.mouse.move(1439, 300);
+    await eachTheme(world, async (theme) => {
+      await picture(page, `sidebar-in-project-${theme}-1440.png`);
+      expect(await axeFound(page, ['nav[aria-label="Views and projects"]'])).toEqual([]);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Menu" }).click();
+    const drawer = page.getByRole("dialog", { name: "Views and projects" });
+    await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
+    await page.mouse.move(389, 300);
+    await eachTheme(world, async (theme) => {
+      await picture(page, `sidebar-in-project-${theme}-390.png`);
+    });
   });
 });
