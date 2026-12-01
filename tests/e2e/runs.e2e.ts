@@ -908,6 +908,35 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
   });
 });
 
+test.describe("[M6.page.e2e.run-node] An answer typed for one question stays with it", () => {
+  test("words typed under a project's question never stand under the next question there @one-browser", async ({
+    page,
+    runs: world,
+  }) => {
+    const made = (await world.op(world.mira.id, "group.manage", {
+      action: "create",
+      path: `Fixture barn (${test.info().project.name})`,
+    })) as { group: { id: string } };
+    const project = made.group.id;
+    world.codex(project, ["ask", "ask"]);
+    await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
+    await showsSpace(page, world.mira.name);
+    const runsHere = page.locator('[data-part="node-runs"]');
+    const field = runsHere.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` });
+    await page.locator('[data-part="node-run"]').click();
+    await expect(field).toBeVisible({ timeout: SLOW_MS });
+    await field.fill("Kept for the first question");
+    // Another run there answers the first question, and asks one of its own.
+    await page.locator('[data-part="node-run"]').click();
+    await expect.poll(() => world.codexLeft(project), { timeout: SLOW_MS }).toEqual([]);
+    await expect(runsHere.locator('[data-part="reply"]')).toHaveCount(1, { timeout: SLOW_MS });
+    await expect(field).toHaveValue("", { timeout: SLOW_MS });
+    await page.reload();
+    await expect(field).toBeVisible({ timeout: SLOW_MS });
+    await expect(field).toHaveValue("");
+  });
+});
+
 test.describe("[M6.page.e2e.run-node] Two runs on a project: each that may still work shows with its own Stop", () => {
   test("a second run waits for the first; both show, newest first, each with its Stop; stopping the working one lets the queued one run @one-browser", async ({
     page,

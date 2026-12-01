@@ -274,6 +274,7 @@ export function NodeRuns({
                     <Reply
                       space={space}
                       owner={on === "space" ? space : on}
+                      run={of.id}
                       label={labelOf(of)}
                       onSend={reply}
                     >
