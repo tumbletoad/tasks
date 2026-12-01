@@ -273,7 +273,11 @@ export function Space(props: {
       return parts.map((part, index) => ({
         key: part.key,
         group: index === 0 ? heading : undefined,
-        node: index === 0 ? each.node : undefined,
+        // Browse leaves archived projects out, so their tasks stay here with no way in.
+        node:
+          index === 0 && each.node !== undefined && tree.get(each.node)?.state !== "archived"
+            ? each.node
+            : undefined,
         title: "title" in part ? part.title : undefined,
         data: [...part.tasks],
       }));
