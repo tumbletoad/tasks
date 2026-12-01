@@ -1,7 +1,7 @@
 // The pieces the Library and a page's screen share: who changed something and how long ago, a text
 // the person corrects with the pen, and a list of pages to open.
 import { Link } from "@tanstack/react-router";
-import { useContext, useEffect, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useIntl, type IntlShape } from "react-intl";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
@@ -9,7 +9,7 @@ import { useT } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import type { PageRow } from "@ttasks/client/store";
-import { NotSaved, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
+import { KeptWords, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import type { TextPart } from "../unsent.ts";
 import { actorName, IN_TEXT } from "../actor.ts";
 import css from "./Library.module.css";
@@ -96,6 +96,7 @@ export function Penned({
 }) {
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
+  const opens = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useEditing(
     space,
     owner,
@@ -108,7 +109,7 @@ export function Penned({
   }, [opening, setEditing]);
   const [shown, saved] = useSaved(text);
   // Words a save left waiting stay reachable, with Copy and Discard, also once the pen is gone.
-  const notSaved = <NotSaved space={space} owner={owner} part={part} />;
+  const notSaved = <KeptWords space={space} owner={owner} part={part} open={editing} />;
   if (editing && save !== undefined) {
     return (
       <>
@@ -130,6 +131,7 @@ export function Penned({
             setEditing(false);
             onDone?.();
           }}
+          opener={opens}
         />
         {notSaved}
       </>
@@ -143,7 +145,7 @@ export function Penned({
           <Pen
             label={pen}
             why={partial}
-            {...(line ? {} : { kept: { space, owner, part } })}
+            opens={opens}
             onPress={() => {
               setEditing(true);
             }}

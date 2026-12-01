@@ -32,7 +32,7 @@ import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { Asked, RunBody } from "./RunBody.tsx";
 import { runLabel } from "./runs.ts";
-import { LOG_MAX, NotSaved, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
+import { KeptWords, LOG_MAX, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
 
 const styles = classes(css, [
   "line",
@@ -587,6 +587,8 @@ function EntryLine({
 }) {
   const t = useT();
   const words = edit === undefined ? undefined : item.words;
+  // The pen that opens the box: a box closed by a key gives the focus back to it.
+  const opens = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useEditing(
     edit?.space ?? "",
     edit?.task ?? "",
@@ -651,6 +653,7 @@ function EntryLine({
                 saved(next);
                 setEditing(false);
               }}
+              opener={opens}
             />
           </div>
         ) : item.markdown ? (
@@ -663,7 +666,7 @@ function EntryLine({
           </p>
         )}
         {edit === undefined || words === undefined ? null : (
-          <NotSaved space={edit.space} owner={edit.task} part={words.ref} />
+          <KeptWords space={edit.space} owner={edit.task} part={words.ref} open={editing} />
         )}
         {item.again === undefined ? null : (
           <button
@@ -688,9 +691,7 @@ function EntryLine({
           <Pen
             label={words.pen}
             why={words.partial === undefined ? undefined : t("text.partial")}
-            {...(edit === undefined
-              ? {}
-              : { kept: { space: edit.space, owner: edit.task, part: words.ref } })}
+            opens={opens}
             onPress={() => {
               setEditing(true);
             }}

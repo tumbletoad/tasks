@@ -6,6 +6,7 @@
 // client answers `task.update` as each test says. Fixture text only.
 import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import { PRODUCT_ID } from "@ttasks/brand";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -443,7 +444,7 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     // The focus is back on the pen that opened the box.
     await settle();
     expect(document.activeElement).toBe(button("Edit the description"));
-    expect($('[data-part="draft-kept"]')?.textContent).toBe("Draft kept");
+    expect($('[data-part="draft-kept-value"]')?.textContent).toBe("At the other branch.");
     click(button("Edit the description"));
     expect(box()?.value).toBe("At the other branch.");
     // From the Preview alike.
@@ -463,6 +464,48 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
         context: { mode: "replace", text: "At the third branch." },
       }),
     ]);
+  });
+
+  test("a kept draft says so with its words under the text, and Discard lets them go: the pen opens on the text as saved", async () => {
+    await card({ context: "At the branch." });
+    click(button("Edit the description"));
+    type("At the other branch.");
+    press(box(), "Escape");
+    expect($('[data-part="draft-kept-value"]')?.textContent).toBe("At the other branch.");
+    click($('[data-part="discard-draft"]'));
+    expect($('[data-part="draft-kept"]')).toBeNull();
+    click(button("Edit the description"));
+    expect(box()?.value).toBe("At the branch.");
+    expect(updates).toEqual([]);
+  });
+
+  test("a draft a closed tab kept shows in this tab as Draft kept, with its words and Discard", async () => {
+    localStorage.setItem(
+      `${PRODUCT_ID}.text.${SPACE.id}.t_00001.context.closedtab1`,
+      JSON.stringify({ typed: "At the third branch.", before: "At the branch." }),
+    );
+    await card({ context: "At the branch." });
+    expect($('[data-part="draft-kept-value"]')?.textContent).toBe("At the third branch.");
+    click($('[data-part="discard-draft"]'));
+    expect($('[data-part="draft-kept"]')).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+
+  test("a first description saved by a key gives the focus to the pen that took Add's place", async () => {
+    await card({});
+    click(button("Add a description"));
+    type("At the branch.");
+    press(box(), "Enter", { ctrlKey: true });
+    await settle();
+    await act(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => {
+            done();
+          }),
+        ),
+    );
+    expect(document.activeElement).toBe(button("Edit the description"));
   });
 
   test("spaces alone typed where there is no text write nothing and leave no text", async () => {

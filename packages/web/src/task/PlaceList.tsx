@@ -118,7 +118,7 @@ function downStays(
   typed: string,
   arrowed: { current: boolean },
 ): void {
-  if (e.key !== "ArrowDown" || typed === "" || arrowed.current) return;
+  if (e.nativeEvent.isComposing || e.key !== "ArrowDown" || typed === "" || arrowed.current) return;
   arrowed.current = true;
   const first = e.currentTarget.closest('[role="dialog"]')?.querySelector('[role="option"]');
   if (first?.getAttribute("data-focused") !== "true") return;

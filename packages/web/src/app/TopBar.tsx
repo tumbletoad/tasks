@@ -419,11 +419,10 @@ export function TopBar({
   };
   const typed = searching ? undefined : groupTyped(text, caret);
   const suggestions = typed === undefined ? [] : groupSuggestions(typed.typed, areas, projects, 5);
-  // The suggestion Enter and Tab take, unless the `#word` already names a project as it stands: a
-  // `#word` is never added as part of a title beside a project it begins.
-  const marked = capture.chips.some(
-    (chip) => chip.kind === "area" && chip.text.toLowerCase() === typed?.typed.toLowerCase(),
-  )
+  // The suggestion Enter takes: marked only when taking it makes it the task's project, so not when
+  // the `#word` already names one as it stands, nor when another `#word` already chose one (the
+  // first chosen is the project, and a second would stay in the title). Tab takes the first always.
+  const marked = capture.chips.some((chip) => chip.kind === "area" && chip.fromView !== true)
     ? undefined
     : suggestions[0];
 
@@ -612,9 +611,11 @@ export function TopBar({
               }
               return;
             }
-            if ((action === "suggestion" || action === "add") && marked !== undefined) {
+            const taken =
+              action === "suggestion" ? suggestions[0] : action === "add" ? marked : undefined;
+            if (taken !== undefined) {
               event.preventDefault();
-              take(marked.insert);
+              take(taken.insert);
             } else if (action === "add") {
               event.preventDefault();
               add();

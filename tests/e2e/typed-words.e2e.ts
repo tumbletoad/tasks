@@ -39,9 +39,13 @@ test.describe("[A5.text.escape.e2e] Escape in a description keeps the words type
     await expect(window).toBeVisible();
     await expect(addDescription).toBeFocused();
     await expect(toast(page)).toHaveCount(0);
-    // The closed box says its words wait.
+    // The closed box says its words wait, with them, Copy and Discard.
     const kept = window.locator('[data-part="draft-kept"]');
-    await expect(kept).toHaveText("Draft kept");
+    await expect(kept).toContainText("Draft kept");
+    await expect(kept.locator('[data-part="draft-kept-value"]')).toHaveText(
+      "Two boxes for the letters, one for the photos",
+    );
+    await expect(kept.locator('[data-part="discard-draft"]')).toBeVisible();
     await eachTheme(world, async (theme) => {
       await picture(window, `escape-description-kept-${theme}.png`);
     });
@@ -104,7 +108,7 @@ test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on t
 });
 
 test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the marked project first", () => {
-  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once", async ({
+  test("a #word that begins a project: Enter takes the marked suggestion, the next Enter adds the task there; a #word that names one adds at once; beside a project already chosen nothing is marked and Tab takes the first suggestion", async ({
     page,
     world,
   }) => {
@@ -128,5 +132,13 @@ test.describe("[A5.capture.suggest.enter.e2e] Enter in the top field takes the m
     await expect(marked).toHaveCount(0);
     await field.press("Enter");
     await expect(field).toHaveValue("");
+
+    // A second #word beside a project already chosen marks nothing: Enter would not make it the
+    // project. Tab still takes the first suggestion.
+    await field.fill(`Water the pots (${tag}) #garden #lum`);
+    await expect(page.locator("#top-capture button").first()).toHaveText("#lumen");
+    await expect(marked).toHaveCount(0);
+    await field.press("Tab");
+    await expect(field).toHaveValue(`Water the pots (${tag}) #garden #lumen `);
   });
 });

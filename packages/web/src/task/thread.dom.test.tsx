@@ -558,6 +558,27 @@ describe("[A5.entry.correct.web.thread] the pen on a note and a log entry correc
     expect(box()).toBeNull();
   });
 
+  test("Escape from the second of two notes gives the focus back to that note's pen", async () => {
+    const first = note("n2", "Ask about the invoice", [], AT + 60_000);
+    const second = note("n3", "Ask about the receipt", [], AT + 90_000);
+    render([first, second], [], undefined, { edit: editing([]) });
+    act(() => {
+      pens()[1]?.click();
+    });
+    box()?.focus();
+    type("Ask about the receipts");
+    press("Escape");
+    await act(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => {
+            done();
+          }),
+        ),
+    );
+    expect(document.activeElement).toBe(pens()[1]);
+  });
+
   test("words typed and not sent come back in the box after a reload", () => {
     const saves: Save[] = [];
     render([agentNote], [], undefined, { edit: editing(saves) });

@@ -16,9 +16,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
+  type Ref,
+  type RefObject,
   type ReactNode,
 } from "react";
 import { classes } from "../app/css.ts";
@@ -32,86 +33,55 @@ import {
   keepRefusedText,
   keepTextDraft,
   letGo,
-  onUnsent,
   pageLeaving,
   readTextDraft,
-  useRefusedTexts,
+  useKeptTexts,
   type TextDraft,
   type TextPart,
 } from "../unsent.ts";
 import css from "./TextEditor.module.css";
 
-const styles = classes(css, ["pen", "add", "kept", "box", "row", "field", "preview"]);
+const styles = classes(css, ["pen", "add", "box", "row", "field", "preview"]);
 const line = classes(unsaved, ["line", "why", "act", "value"]);
-
-/**
- * The pen or Add that opened the box last, by what tells it from the others: a box closed by a key
- * gives the focus back to it, drawn again where the box stood, and not to the window's first link.
- * One box is open at a time, so the one press that opened it is all there is to hold.
- */
-let opener: { readonly label: string } | { readonly part: string } | undefined;
 
 /** A log entry's own limit, the writer's: shorter than a note's or a context's. */
 export const LOG_MAX = 16_384;
 
-/** The text whose closed box may hold words the person typed and kept, for its pen to say so. */
-export interface KeptOf {
-  readonly space: string;
-  readonly owner: string;
-  readonly part: TextPart;
-}
-
-/** Whether words typed for the text wait as its draft while its box is closed. */
-function useDraftKept(of: KeptOf | undefined): boolean {
-  return useSyncExternalStore(
-    onUnsent,
-    () => of !== undefined && readTextDraft(of.space, of.owner, of.part) !== undefined,
-  );
-}
-
 /**
  * The pen that opens a text for the person to correct: always in sight, named for what it edits.
- * With `why`, it opens nothing and its tip says why. With `kept`, it says when typed words wait.
+ * With `why`, it opens nothing and its tip says why. `opens` is the field's own hold on it, which a
+ * box closed by a key gives the focus back to.
  */
 export function Pen({
   label,
   onPress,
   why,
-  kept,
+  opens,
 }: {
   readonly label: string;
   readonly onPress: () => void;
   readonly why?: string | undefined;
-  readonly kept?: KeptOf;
+  readonly opens?: Ref<HTMLButtonElement>;
 }) {
   const t = useT();
-  const waits = useDraftKept(kept);
   return (
-    <>
-      <button
-        type="button"
-        className={styles.pen}
-        data-part="pen"
-        aria-label={label}
-        aria-disabled={why === undefined ? undefined : true}
-        {...(why === undefined ? {} : { "aria-description": why })}
-        data-tip={why ?? t("text.edit")}
-        onClick={(event) => {
-          // The text around it asks an agent on a click: the pen only edits.
-          event.stopPropagation();
-          if (why !== undefined) return;
-          opener = { label };
-          onPress();
-        }}
-      >
-        <PencilIcon />
-      </button>
-      {waits ? (
-        <span className={styles.kept} data-part="draft-kept">
-          {t("text.draftKept")}
-        </span>
-      ) : null}
-    </>
+    <button
+      ref={opens}
+      type="button"
+      className={styles.pen}
+      data-part="pen"
+      aria-label={label}
+      aria-disabled={why === undefined ? undefined : true}
+      {...(why === undefined ? {} : { "aria-description": why })}
+      data-tip={why ?? t("text.edit")}
+      onClick={(event) => {
+        // The text around it asks an agent on a click: the pen only edits.
+        event.stopPropagation();
+        if (why === undefined) onPress();
+      }}
+    >
+      <PencilIcon />
+    </button>
   );
 }
 
@@ -120,34 +90,26 @@ export function Add({
   label,
   part,
   onPress,
-  kept,
+  opens,
 }: {
   readonly label: string;
   readonly part: string;
   readonly onPress: () => void;
-  readonly kept?: KeptOf;
+  readonly opens?: Ref<HTMLButtonElement>;
 }) {
-  const t = useT();
-  const waits = useDraftKept(kept);
   return (
     <button
+      ref={opens}
       type="button"
       className={styles.add}
       data-part={part}
-      {...(waits ? { "aria-description": t("text.draftKept") } : {})}
       onClick={(event) => {
         event.stopPropagation();
-        opener = { part };
         onPress();
       }}
     >
       <PencilIcon />
       {label}
-      {waits ? (
-        <span className={styles.kept} data-part="draft-kept" aria-hidden="true">
-          {t("text.draftKept")}
-        </span>
-      ) : null}
     </button>
   );
 }
@@ -194,55 +156,73 @@ export function useSaved(text: string): readonly [string, (words: string | undef
 }
 
 /**
- * The person's words for `part` that the service refused, each on a line under the text: not
- * saved, with Copy and Discard. They are put in by opening the pen again on the text as it is now.
+ * The person's words for `part` that wait outside an open box, each on a line under the text with
+ * Copy and Discard: words the service refused ("Not saved"), and drafts ("Draft kept") that Escape
+ * kept or that a tab closed since left. This tab's own draft shows only while its box is closed:
+ * the pen opens the box on it. Refused words are put in by opening the pen on the text as it is now.
  */
-export function NotSaved({
+export function KeptWords({
   space,
   owner,
   part,
+  open,
 }: {
   readonly space: string;
   readonly owner: string;
   readonly part: TextPart;
+  /** The box of this text is open in this tab: it holds the tab's own draft. */
+  readonly open: boolean;
 }) {
   const t = useT();
   const say = useToast();
-  return useRefusedTexts(space, owner, part).map(({ tab, typed }) => (
-    <span key={tab} className={line.line} data-part="not-saved" role="status">
-      <span className={line.why}>{t("edit.notSaved")}</span>
-      <span className={line.value} dir="auto" data-part="not-saved-value">
-        {typed}
+  return useKeptTexts(space, owner, part)
+    .filter((kept) => !(open && kept.mine))
+    .map(({ tab, typed, refused }) => (
+      <span
+        key={`${tab}.${String(refused)}`}
+        className={line.line}
+        data-part={refused ? "not-saved" : "draft-kept"}
+        role="status"
+      >
+        <span className={line.why} data-kept={refused ? undefined : ""}>
+          {t(refused ? "edit.notSaved" : "text.draftKept")}
+        </span>
+        <span
+          className={line.value}
+          dir="auto"
+          data-part={refused ? "not-saved-value" : "draft-kept-value"}
+        >
+          {typed}
+        </span>
+        <button
+          type="button"
+          className={line.act}
+          aria-label={t("edit.copyValue", { value: typed })}
+          onClick={() => {
+            navigator.clipboard.writeText(typed).then(
+              () => {
+                say(t("row.copied"));
+              },
+              () => {
+                say(t("row.copyFailed"));
+              },
+            );
+          }}
+        >
+          {t("row.copy")}
+        </button>
+        <button
+          type="button"
+          className={line.act}
+          data-part={refused ? "discard-not-saved" : "discard-draft"}
+          onClick={() => {
+            letGo(space, { kind: "text", task: owner, part, text: typed, tab, refused });
+          }}
+        >
+          {t("edit.discard")}
+        </button>
       </span>
-      <button
-        type="button"
-        className={line.act}
-        aria-label={t("edit.copyValue", { value: typed })}
-        onClick={() => {
-          navigator.clipboard.writeText(typed).then(
-            () => {
-              say(t("row.copied"));
-            },
-            () => {
-              say(t("row.copyFailed"));
-            },
-          );
-        }}
-      >
-        {t("row.copy")}
-      </button>
-      <button
-        type="button"
-        className={line.act}
-        data-part="discard-not-saved"
-        onClick={() => {
-          letGo(space, { kind: "text", task: owner, part, text: typed, tab, refused: true });
-        }}
-      >
-        {t("edit.discard")}
-      </button>
-    </span>
-  ));
+    ));
 }
 
 export interface TextEditorProps {
@@ -268,6 +248,8 @@ export interface TextEditorProps {
   readonly save: (words: string, base: string | undefined) => Promise<unknown>;
   /** The box closes: with the words saved, or with none. */
   readonly onDone: (saved: string | undefined) => void;
+  /** The field's pen or Add, drawn again once the box closes: a key that closed it focuses that. */
+  readonly opener?: RefObject<HTMLButtonElement | null>;
 }
 
 export function TextEditor({
@@ -284,6 +266,7 @@ export function TextEditor({
   base,
   save,
   onDone,
+  opener,
 }: TextEditorProps) {
   const t = useT();
   const say = useToast();
@@ -308,22 +291,16 @@ export function TextEditor({
         ...(base === undefined ? {} : { base }),
       },
   );
-  const [from] = useState(() => opener);
   /**
-   * Closes the box. When the focus was in it, as after a key, it goes back to the pen or Add that
-   * opened it once that is drawn again; a click elsewhere keeps the focus where it went.
+   * Closes the box. When the focus was in it, as after a key, it goes to the field's pen or Add once
+   * that is drawn again; a click elsewhere keeps the focus where it went.
    */
   const close = (saved: string | undefined) => {
     const inBox = box.current?.contains(document.activeElement) ?? false;
-    const scope: ParentNode = box.current?.closest('[role="dialog"]') ?? document;
     onDone(saved);
-    if (!inBox || from === undefined) return;
+    if (!inBox || opener === undefined) return;
     requestAnimationFrame(() => {
-      const target =
-        "label" in from
-          ? scope.querySelector(`[aria-label="${CSS.escape(from.label)}"]`)
-          : scope.querySelector(`[data-part="${CSS.escape(from.part)}"]`);
-      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+      opener.current?.focus({ preventScroll: true });
     });
   };
   /** A save on its way: the box takes no other. */
