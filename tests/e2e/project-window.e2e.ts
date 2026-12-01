@@ -41,10 +41,13 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
     await expect(opened.locator('[data-part="project-where"]')).toHaveText(tree.writing.title);
     await expect(opened.locator('[data-part="project-status"]')).toBeVisible();
 
-    // Escape, and the task's window is back; Forward, and the project's again.
+    // Escape, and the task's window is back with the focus on the link it came from; Forward, and
+    // the project's again.
     await page.keyboard.press("Escape");
     await expect(opened).toHaveCount(0);
-    await expect(task).toBeVisible();
+    await expect(
+      task.locator('[data-part="window-path"]').getByRole("link", { name: tree.essays.title }),
+    ).toBeFocused();
     await page.goForward();
     await expect(opened).toBeVisible();
 
