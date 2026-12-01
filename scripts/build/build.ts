@@ -27,7 +27,9 @@ import { buildWeb } from "../../packages/web/build.ts";
 import { fetchElectron, linuxApp, type ElectronPlatform } from "../../apps/desktop/build.ts";
 import {
   INSTALLER_KINDS,
+  bootstrapName,
   installerName,
+  renderBootstrap,
   renderTestInstaller,
   type InstallerKind,
 } from "../install/render.ts";
@@ -229,7 +231,12 @@ export function staleArchives(
 
 /** The install scripts in dist/ (install-<v>.sh, install-<v>-test.ps1 …), release or test. */
 export function installScripts(dist: string): string[] {
-  return readdirSync(dist).filter((name) => /^install-[0-9A-Za-z.+-]+\.(?:sh|ps1)$/.test(name));
+  return readdirSync(dist).filter(
+    (name) =>
+      /^install-[0-9A-Za-z.+-]+\.(?:sh|ps1)$/.test(name) ||
+      name === bootstrapName("release") ||
+      name === bootstrapName("test"),
+  );
 }
 
 /** The kinds of install script the archives need: sh for Linux and macOS, ps1 for Windows. */
@@ -327,11 +334,15 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
     // archive in dist/, so the folder installs as it is (test installs on real machines).
     for (const kind of installerKinds(listed)) {
       const name = installerName(kind, identity.version, "test");
-      writeFileSync(
-        join(dist, name),
-        renderTestInstaller(kind, identity.version, signed.publicKey),
-      );
+      const text = renderTestInstaller(kind, identity.version, signed.publicKey);
+      writeFileSync(join(dist, name), text);
       log(`test install script: ${join(dist, name)}`);
+      if (kind === "sh") {
+        // The one line's bootstrap, pinned to this installer.
+        const bootstrap = bootstrapName("test");
+        writeFileSync(join(dist, bootstrap), renderBootstrap(identity.version, text, "test"));
+        log(`test bootstrap: ${join(dist, bootstrap)}`);
+      }
     }
   }
 
