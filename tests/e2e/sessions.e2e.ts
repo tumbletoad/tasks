@@ -5,7 +5,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { eachTheme, openTask, picture, showsSpace, signIn } from "./page.ts";
+import { eachTheme, openTask, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** A new task of Mira's in the Inbox, for one test alone. */
@@ -18,14 +18,17 @@ async function newTask(world: World, title: string): Promise<string> {
 
 /** The task expanded through its link, signed in: its row and the parts the tests read. */
 async function expanded(page: Page, world: World, ref: string) {
-  return parts(await openTask(page, world, ref));
+  await openTask(page, world, ref);
+  return parts(taskOn(page, ref));
 }
 
+/** A task's row and its window: the row's title and tile, the window's strip and thread. */
 function parts(row: Locator) {
   const strip = row.getByRole("toolbar");
   return {
     row,
     title: row.locator('[data-part="title"]'),
+    close: row.locator('[data-part="window-close"]'),
     tile: row.locator('[data-part="tile"]'),
     open: strip.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` }),
     another: strip.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` }),
@@ -84,7 +87,7 @@ test.describe("[A5.3.9.e2e.session-end] A session that ended blocks nothing", ()
     const other = await page.context().newPage();
     await signIn(other, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(other, world.mira.name);
-    const q = parts(other.locator(`li[data-task="${ref}"]`));
+    const q = parts(taskOn(other, ref));
     await expect(q.tile).toHaveAttribute("data-state", "ready");
 
     await openRunning(world, p);
@@ -123,7 +126,7 @@ test.describe("[A5.3.9.e2e.session-end] A session that ended blocks nothing", ()
     const other = await page.context().newPage();
     await signIn(other, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(other, world.mira.name);
-    const q = parts(other.locator(`li[data-task="${ref}"]`));
+    const q = parts(taskOn(other, ref));
     await expect(q.tile).toHaveAttribute("data-state", "running", { timeout: SLOW_MS });
     const before = world.terminal().length;
     await q.tile.click();
@@ -169,7 +172,7 @@ test.describe("[A5.3.9.e2e.session-end] A session that ended blocks nothing", ()
     await expect(p.entries("ended").or(p.entries("opened"))).toHaveCount(1);
     await expect(p.open).toHaveAttribute("aria-disabled", "false");
     world.release(ref);
-    await p.title.click();
+    await p.close.click();
     await expect(p.tile).toHaveAttribute("data-state", "ready");
   });
 
@@ -227,7 +230,7 @@ test.describe("[A5.3.9.e2e.session-end] A session that ended blocks nothing", ()
     await expect(p.words("ended")).toHaveText(/ · ended after \d+ (s|min)$/u);
     await expect(p.entries("running")).toHaveCount(0);
     await expect(p.open).toHaveAttribute("aria-disabled", "false");
-    await p.title.click();
+    await p.close.click();
     await expect(p.tile).toHaveAttribute("data-state", "ready");
   });
 

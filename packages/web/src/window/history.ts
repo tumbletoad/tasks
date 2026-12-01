@@ -25,9 +25,13 @@ function kept(state: object): Record<string, unknown> {
 
 /**
  * The view's window: `(task)` opens it, or follows to another task when one is open; `()` closes
- * it; `(undefined, true)` drops a task that does not exist from the URL.
+ * it; `(undefined, true)` drops a task that does not exist from the URL. `linked: false`: a view
+ * whose card is no window yet (Routines) leaves a link's entry as it came.
  */
-export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void {
+export function useTaskWindow({ linked = true }: { readonly linked?: boolean } = {}): (
+  task: Pick<TaskRow, "ref"> | undefined,
+  gone?: boolean,
+) => void {
   const navigate = useNavigate();
   const router = useRouter();
   const location = useRouterState({ select: (s) => s.location });
@@ -35,7 +39,7 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
   // A task named without its window entry: the view's entry under it, then the window's.
   useEffect(() => {
     const task = (location.search as Search)["task"];
-    if (typeof task !== "string" || location.state.window !== undefined) return;
+    if (!linked || typeof task !== "string" || location.state.window !== undefined) return;
     const state = kept(location.state);
     const view = router.buildLocation({
       to: location.pathname,
@@ -47,7 +51,7 @@ export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?:
     queueMicrotask(() => {
       router.history.push(location.href, { ...state, window: 1 });
     });
-  }, [location, router]);
+  }, [linked, location, router]);
 
   return useCallback(
     (task, gone = false) => {

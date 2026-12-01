@@ -43,7 +43,7 @@ export function ViewPage({
 }) {
   const t = useT();
   useTitle(t(VIEW_LABEL[view]));
-  const onExpand = useTaskWindow();
+  const onExpand = useTaskWindow({ linked: view !== "routines" });
   const filter = useMemo(() => viewFilter(view), [view]);
   if (view === "today") {
     return <TodayPage task={task} onExpand={onExpand} />;
