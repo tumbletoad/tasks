@@ -706,6 +706,9 @@ export function Space(props: {
         detents={[0.66, 1]}
         grabber
         backgroundColor={colors.raised}
+        // The sheet's content takes only the size given here: it fills the sheet at each height, so
+        // the card's scroll view does too.
+        style={shared.fill}
         scrollableRef={scroll}
         // While a page opened from the card is read in it, Back and a drag down return to the card.
         dismissible={reading === undefined || open === undefined}

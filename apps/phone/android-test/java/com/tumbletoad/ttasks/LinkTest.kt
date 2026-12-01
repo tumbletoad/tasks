@@ -325,10 +325,7 @@ class LinkTest {
   private fun place(device: UiDevice, name: String): UiObject2 =
     device.wait(Until.findObject(By.desc(name)), WAIT_MS) ?: throw AssertionError("no place \"$name\" in the bar")
 
-  /**
-   * The top of the task's sheet's bar (its Back), or -1 while no sheet is up. While a sheet is up
-   * the screen behind it is hidden from accessibility, so this Back is the sheet's.
-   */
+  /** The top of the task's sheet's bar (its Back, the only one on the screen), or -1 while none is up. */
   private fun bar(device: UiDevice): Int = device.findObject(By.text("Back"))?.visibleBounds?.top ?: -1
 
   /** Drags from the top of the sheet's bar, above its Back and inside the sheet, to `y`, as a finger does. */
