@@ -6,7 +6,7 @@
 // reopened) appears without a reload, and one that leaves it (completed) goes.
 import { expect } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn } from "./page.ts";
+import { picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 interface Added {
@@ -33,7 +33,7 @@ test.describe("[A7.3.12.m5-02.e2e.live] The live store in the page", () => {
       "agent",
     )) as Added;
     const ref = added.tasks[0]?.ref ?? "";
-    const row = page.locator(`li[data-task="${ref}"]`);
+    const row = taskOn(page, ref);
     await expect(row.locator('[data-part="title"]')).toHaveText(title, { timeout: SLOW_MS });
 
     // Completed at the terminal, it leaves the open view; reopened, it is back.

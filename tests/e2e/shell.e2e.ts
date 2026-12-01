@@ -9,6 +9,7 @@ import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/ind
 import { test } from "./fixture.ts";
 import {
   eachTheme,
+  taskWindow,
   picture,
   pictures,
   showsSpace,
@@ -113,6 +114,9 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
     // is in the Inbox.
     await c.goto(`${origin}/?task=S-1`);
     await expect(c).toHaveURL(`${origin}/s/${studio.id}/inbox?task=S-1`);
+    await expect(taskWindow(c, "S-1")).toBeVisible({ timeout: SLOW_MS });
+    await c.keyboard.press("Escape");
+    await expect(taskWindow(c, "S-1")).toHaveCount(0);
 
     // And back: Mira is the default again, so the world's other tests see the machine as it was.
     await spaceSwitcher(c, studio.name).click();
@@ -123,7 +127,7 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
     const d = await context.newPage();
     await d.goto(`${origin}/`);
     await expect(d).toHaveURL(`${origin}/s/${mira.id}/today`, { timeout: SLOW_MS });
-    await expect(c).toHaveURL(`${origin}/s/${studio.id}/inbox?task=S-1`);
+    await expect(c).toHaveURL(`${origin}/s/${studio.id}/inbox`);
   });
 });
 
@@ -244,7 +248,10 @@ test.describe("[A5.3.19.e2e.screens] The shell in Sumi, Washi and System, wide a
   }) => {
     await signIn(page, world, `/s/${world.mira.id}/task/${world.task.ref}`);
     const row = page.locator(`li[data-task="${world.task.ref}"]`);
-    await expect(row).toHaveAttribute("data-expanded", "true");
+    // The task's host view, its window closed: the shell is what the pictures show.
+    await expect(taskWindow(page, world.task.ref)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, world.task.ref)).toBeHidden();
     // System is shown with the machine in light mode, so it differs from Sumi.
     const schemes = { sumi: "dark", washi: "dark", system: "light" } as const;
     const shown = pictures() ? (["sumi", "washi", "system"] as const) : (["sumi"] as const);
@@ -255,7 +262,7 @@ test.describe("[A5.3.19.e2e.screens] The shell in Sumi, Washi and System, wide a
         await page.emulateMedia({ colorScheme: schemes[theme], reducedMotion: "reduce" });
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.reload();
-        await expect(row).toHaveAttribute("data-expanded", "true");
+        await expect(row).toBeVisible();
         for (const width of [1440, 390]) {
           await page.setViewportSize({ width, height: 900 });
           const scroll = await page.evaluate(
@@ -394,7 +401,7 @@ test.describe("[A7.3.12.m5-01.e2e.add-once] An add on its way is sent once, and 
   });
 });
 
-/** A fixture task's host view with the task expanded: its project's screen. */
+/** A fixture task's host view with the task's window open: its project's screen. */
 const hostOf = (world: World, ref: string) =>
   new RegExp(`^${world.origin}/s/${world.mira.id}/project/[a-z0-9_]+\\?task=${ref}$`);
 
@@ -417,32 +424,29 @@ test.describe("[A7.3.12.m5-01.e2e.task-links] A route that names a task opens th
     await page.getByRole("link", { name: world.mira.name }).click();
     // The task route lands on the task's host view, the task in its URL.
     await expect(page).toHaveURL(hostOf(world, world.task.ref));
-    await expect(page.locator(`li[data-task="${world.task.ref}"]`)).toHaveAttribute(
-      "data-expanded",
-      "true",
-    );
+    await expect(taskWindow(page, world.task.ref)).toBeVisible();
   });
 
-  test("going from one task's route to another's, and back, expands the task each names", async ({
+  test("going from one task's route to another's, and back, opens the window of the task each names", async ({
     page,
     world,
   }) => {
-    const first = page.locator(`li[data-task="${world.task.ref}"]`);
-    const second = page.locator(`li[data-task="${world.spare.ref}"]`);
+    const first = taskWindow(page, world.task.ref);
+    const second = taskWindow(page, world.spare.ref);
     await signIn(page, world, `/s/${world.mira.id}/task/${world.task.ref}`);
-    await expect(first).toHaveAttribute("data-expanded", "true");
+    await expect(first).toBeVisible();
     // A navigation inside the page, as the router makes one.
     await page.evaluate((path) => {
       history.pushState(null, "", path);
     }, `/s/${world.mira.id}/task/${world.spare.ref}`);
-    // One task is expanded at a time, whether the two share a screen or not.
-    const expanded = page.locator('li[data-task][data-expanded="true"]');
-    await expect(second).toHaveAttribute("data-expanded", "true");
+    // One window at a time, whether the two share a screen or not.
+    const expanded = page.locator('[data-part="window-dialog"]');
+    await expect(second).toBeVisible();
     await expect(expanded).toHaveCount(1);
     await expect(page).toHaveURL(hostOf(world, world.spare.ref));
     await page.goBack();
     await expect(page).toHaveURL(hostOf(world, world.task.ref));
-    await expect(first).toHaveAttribute("data-expanded", "true");
+    await expect(first).toBeVisible();
     await expect(expanded).toHaveCount(1);
   });
 });

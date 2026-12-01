@@ -158,7 +158,7 @@ async function open(
     live?.store.flush();
   });
   act(() => {
-    shown.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`)?.click();
+    document.querySelector<HTMLElement>(`li[data-key="${TASK.id}"] [data-part="title"]`)?.click();
   });
   await act(async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
@@ -166,18 +166,20 @@ async function open(
   return shown;
 }
 
-const noteText = (shown: HTMLElement) =>
-  [...shown.querySelectorAll('[data-entry="note"] [data-part="entry-text"]')].map(
+const noteText = () =>
+  [...document.querySelectorAll('[data-entry="note"] [data-part="entry-text"]')].map(
     (note) => note.textContent,
   );
 
 describe("[A5.3.7.web.detail] a failed read of the sessions or the runs still lets the thread be drawn", () => {
   test("the runs cannot be read: the card's notes are drawn", async () => {
-    expect(noteText(await open("runs"))).toEqual(["Measured the spot: level."]);
+    await open("runs");
+    expect(noteText()).toEqual(["Measured the spot: level."]);
   });
 
   test("the sessions cannot be read: the card's notes are drawn", async () => {
-    expect(noteText(await open("receipts"))).toEqual(["Measured the spot: level."]);
+    await open("receipts");
+    expect(noteText()).toEqual(["Measured the spot: level."]);
   });
 });
 
@@ -195,8 +197,8 @@ describe("[A4.3.4.1.t3.thread] an open card reads its T3 Code thread again each 
         at: { prepared: Date.UTC(2026, 10, 10, 9), confirmed: Date.UTC(2026, 10, 10, 9) },
       };
       let told: Receipt = thread;
-      const shown = await open(undefined, () => [told]);
-      const entry = () => shown.querySelector('[data-entry="session"]')?.textContent ?? "";
+      await open(undefined, () => [told]);
+      const entry = () => document.querySelector('[data-entry="session"]')?.textContent ?? "";
       expect(entry()).toContain("Opened in");
       expect(entry()).not.toContain("working");
       told = { ...thread, session: "running", activity: "working" };

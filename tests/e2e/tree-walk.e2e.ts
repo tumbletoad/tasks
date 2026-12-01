@@ -4,7 +4,7 @@
 // whole. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, signIn } from "./page.ts";
+import { picture, signIn, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -28,7 +28,7 @@ async function open(page: Page, world: World, path: string): Promise<void> {
 }
 
 test.describe("[S2.tree.web.walk] a tree space tells a person where each task is and what is done", () => {
-  test("Open names each project a task is in at any depth; a finished step stays on its task's card, after a reload too, and names its task in Completed", async ({
+  test("Open names each project a task is in at any depth; a finished step stays in its task's window, after a reload too, and names its task in Completed", async ({
     page,
     tree: world,
   }) => {
@@ -44,7 +44,7 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
     await picture(page, "walk-open-1440.png");
 
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.rivers.ref}`);
-    const card = page.locator("li[data-task]").filter({ has: page.locator('[data-part="steps"]') });
+    const card = taskWindow(page, tree.rivers.ref);
     const steps = card.locator('[data-part="steps"]');
     await steps.locator('[data-part="step-add"]').click({ timeout: SLOW_MS });
     const box = steps.getByRole("textbox", { name: `New subtask of ${tree.rivers.title}` });
@@ -92,7 +92,7 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
     await picture(page, "walk-completed-1440.png");
   });
 
-  test("at 390 px a tap on the view on screen closes the menu, and the card's Open names its agent whole", async ({
+  test("at 390 px a tap on the view on screen closes the menu, and the window's Open names its agent whole", async ({
     browser,
     tree: world,
   }) => {
@@ -118,7 +118,7 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
       await picture(page, "walk-open-390.png");
 
       await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
-      const openButton = row(page, tree.handles.title).locator('[data-part="open"]');
+      const openButton = taskWindow(page, tree.handles.ref).locator('[data-part="open"]');
       await expect(openButton).toHaveAccessibleName(/^Open in /u, { timeout: SLOW_MS });
       const label = (await openButton.getAttribute("aria-label"))?.replace(/^Open in /u, "");
       // The agent's name, whole and alone.

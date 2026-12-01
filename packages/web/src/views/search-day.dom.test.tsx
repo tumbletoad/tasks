@@ -25,7 +25,7 @@ const id = (n: number) => `t_${String(n).padStart(5, "0")}`;
 /** Thursday 12 November 2026, a minute before midnight on this machine's calendar. */
 const LATE = new Date(2026, 10, 12, 23, 59).getTime();
 const MINUTE = 60_000;
-const EXPANDED = `[data-part="title"][aria-expanded="true"]`;
+const EXPANDED = `[data-part="window-dialog"] [data-part="window-title"]`;
 
 function found(n: number) {
   return {
@@ -159,7 +159,7 @@ const settle = () =>
   });
 
 const titles = () =>
-  [...container.querySelectorAll('li[data-key] [data-part="title"]')].map((el) => el.textContent);
+  [...document.querySelectorAll('li[data-key] [data-part="title"]')].map((el) => el.textContent);
 
 async function mount(task?: string) {
   act(() => {
@@ -178,7 +178,7 @@ describe("[A5.3.13.web.search-day] a search left open reads again on the page's 
   test("over midnight while the page is open, with the open card kept open", async () => {
     await mount("M-1");
     expect(titles()).toEqual(["Task 1"]);
-    expect(container.querySelector(EXPANDED)?.textContent).toBe("Task 1");
+    expect(document.querySelector(EXPANDED)?.textContent).toBe("Task 1");
     const before = searches;
     open = [found(1), found(2)];
     await act(async () => {
@@ -187,7 +187,7 @@ describe("[A5.3.13.web.search-day] a search left open reads again on the page's 
     await settle();
     expect(searches).toBeGreaterThan(before);
     expect(titles()).toEqual(["Task 1", "Task 2"]);
-    expect(container.querySelector(EXPANDED)?.textContent).toBe("Task 1");
+    expect(document.querySelector(EXPANDED)?.textContent).toBe("Task 1");
     expect(container.textContent).not.toContain("Results changed");
   });
 

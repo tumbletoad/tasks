@@ -14,7 +14,6 @@ import type { Group } from "../list/items.ts";
 import type { MessageId } from "../i18n/intl.tsx";
 import { landedOf, nodeNamed, type Nodes, type TaskRow } from "@ttasks/client/store";
 import type { Page, PageSource } from "../store/queries.ts";
-import type { HeldRow } from "./TaskList.tsx";
 
 type SearchResult = Awaited<ReturnType<Client["task"]["search"]>>;
 export type SearchRow = SearchResult["rows"][number];
@@ -291,14 +290,12 @@ interface Shown {
  * drawn as the Completed view draws them. With `byEffort`, To do is one group per effort, as the
  * search found it, in the search's order. A row
  * the live store holds is shown with the store's row, which carries the person's edits at once;
- * another with the search's row, which the feed keeps current. `held` is the expanded task, kept at
- * its place when a refresh no longer finds it.
+ * another with the search's row, which the feed keeps current.
  */
 export function searchGroups(
   open: readonly FoundRow[],
   finished: readonly FoundRow[],
   live: ReadonlyMap<string, TaskRow>,
-  held?: HeldRow,
   byEffort = false,
 ): Group[] {
   const shown = (row: FoundRow): TaskRow => live.get(row.id) ?? row;
@@ -329,14 +326,6 @@ export function searchGroups(
     tasks: finished.filter((row) => !inOpen.has(row.id)).map(shown),
   };
   groups.push(done);
-  if (held !== undefined && ![...open, ...finished].some((row) => row.id === held.task.id)) {
-    let into = groups.find((group) => group.key === held.group);
-    if (into === undefined) {
-      into = groups[0] === done ? { key: "s:open", label: LABEL.open, tasks: [] } : groups[0];
-      if (into !== undefined && !groups.includes(into)) groups.unshift(into);
-    }
-    into?.tasks.splice(Math.min(held.index ?? 0, into.tasks.length), 0, held.task);
-  }
   return groups
     .filter((group) => group.tasks.length > 0)
     .map((group): Group => ({

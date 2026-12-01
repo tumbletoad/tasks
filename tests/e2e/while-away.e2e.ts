@@ -198,7 +198,7 @@ test.describe("[A5.while-away.e2e.older] a long thread reads back to its first e
     await row.locator('[data-part="earlier"]').click();
     const older = row.getByRole("button", { name: "Older entries" });
     await expect(older).toBeEnabled({ timeout: SLOW_MS });
-    await shots(page, world, "older", "main", older);
+    await shots(page, world, "older", '[data-part="window-dialog"]', older);
     // The entry that was the oldest shown stays where it was on the screen.
     await older.scrollIntoViewIfNeeded();
     const first = thread.locator("li").first();
@@ -214,7 +214,7 @@ test.describe("[A5.while-away.e2e.older] a long thread reads back to its first e
 });
 
 test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still being typed, survives a reload", () => {
-  test("the typed words come back in Waiting on, unsent, also when the card closes and opens; Escape lets them go", async ({
+  test("the typed words come back in Waiting on, unsent, also when the window closes and opens; Escape lets them go", async ({
     page,
     world,
   }) => {
@@ -242,15 +242,14 @@ test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still bein
     await page.keyboard.type(" Reyes");
     await page.reload();
     await expect(field).toHaveValue("Ana Reyes", { timeout: SLOW_MS });
-    // Never saved by itself, also when the card closes before the person is in the field again.
+    // Never saved by itself, also when the window closes before the person is in the field again.
     let updates = 0;
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/op/task.update")) updates += 1;
     });
-    const title = row.locator('[data-part="title"]');
-    await title.click();
-    await expect(title).toHaveAttribute("aria-expanded", "false");
-    await title.click();
+    await row.locator('[data-part="window-close"]').click();
+    await expect(row).toBeHidden();
+    await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
     await expect(field).toHaveValue("Ana Reyes", { timeout: SLOW_MS });
     expect(updates).toBe(0);
     expect(await waitingOf()).toBe("Ana");
@@ -258,9 +257,7 @@ test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still bein
     await page.keyboard.press("Escape");
     await expect(field).toHaveValue("Ana");
     await page.reload();
-    await expect(row.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-      timeout: SLOW_MS,
-    });
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
     await expect(field).toHaveValue("Ana");
     expect(await waitingOf()).toBe("Ana");
   });
@@ -274,7 +271,7 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     const ref = await newTask(world, "Book the venue");
     const before = await titleOf(world, ref);
     const row = await openTask(page, world, ref);
-    await row.locator('[data-part="title"]').focus();
+    await row.locator('[data-part="window-title"]').focus();
     await page.keyboard.press("F2");
     const field = row.getByRole("textbox", { name: "Title" });
     await expect(field).toBeFocused();
@@ -282,14 +279,16 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     await page.keyboard.type(" for March");
     await page.reload();
     await expect(field).toHaveValue(`${before} for March`, { timeout: SLOW_MS });
-    await shots(page, world, "title-draft", `li[data-task="${ref}"]`);
+    await shots(page, world, "title-draft", `[data-part="window-dialog"]`);
     // Never saved by itself.
     expect(await titleOf(world, ref)).toBe(before);
     await field.focus();
     await page.keyboard.press("Escape");
-    await expect(row.locator('[data-part="title"]')).toHaveText(before);
+    await expect(row.locator('[data-part="window-title"]')).toHaveText(before);
     await page.reload();
-    await expect(row.locator('[data-part="title"]')).toHaveText(before, { timeout: SLOW_MS });
+    await expect(row.locator('[data-part="window-title"]')).toHaveText(before, {
+      timeout: SLOW_MS,
+    });
     await expect(field).toHaveCount(0);
     expect(await titleOf(world, ref)).toBe(before);
   });
@@ -306,7 +305,7 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     const editor = (row: Locator) => row.getByRole("textbox", { name: "Title" });
     const open = async (tab: Page, row: Locator) => {
       await tab.bringToFront();
-      await row.locator('[data-part="title"]').focus();
+      await row.locator('[data-part="window-title"]').focus();
       await tab.keyboard.press("F2");
       await expect(editor(row)).toBeFocused();
     };
@@ -325,7 +324,7 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     await expect(elsewhere).toHaveAttribute("data-reason", "other-tab", { timeout: SLOW_MS });
     await expect(elsewhere.locator('[data-part="kept-title-value"]')).toHaveText(typed);
     await expect(elsewhere).toContainText("Typed in another tab");
-    await shots(other, world, "title-other-tab", `li[data-task="${ref}"]`);
+    await shots(other, world, "title-other-tab", `[data-part="window-dialog"]`);
     // The first tab's words are still its own after a reload.
     await page.bringToFront();
     await page.reload();
@@ -343,7 +342,7 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     await expect(kept.locator('[data-part="kept-title-value"]')).toHaveText(typed);
     await expect(editor(first)).toHaveCount(0);
     await expect(kept.getByRole("button", { name: `Copy: ${typed}` })).toBeVisible();
-    await shots(page, world, "title-finished", `li[data-task="${ref}"]`);
+    await shots(page, world, "title-finished", `[data-part="window-dialog"]`);
     await kept.getByRole("button", { name: "Discard" }).click();
     await expect(kept).toHaveCount(0);
     await expect(second.locator('[data-part="kept-title"]')).toHaveCount(0, { timeout: SLOW_MS });

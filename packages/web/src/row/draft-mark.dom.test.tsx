@@ -91,7 +91,7 @@ afterEach(() => {
 });
 
 const markOf = (id: string) => {
-  const marker = container.querySelector(`li[data-key="${id}"] [data-kind]`);
+  const marker = document.querySelector(`li[data-key="${id}"] [data-kind]`);
   return marker === null
     ? undefined
     : {

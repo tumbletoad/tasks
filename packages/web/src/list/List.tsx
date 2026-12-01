@@ -9,8 +9,8 @@
 //   screen reader hears the true size; areas and projects are `role="group"` named by their title.
 // - Keyboard: a roving tabindex puts the current row's title in the tab order (Row.tsx). `j`/`k`
 //   and the arrows move it, Home and End go to the ends, `[` and `]` to the previous or next
-//   group, Escape collapses the expanded row. The current row and the expanded row stay mounted
-//   whatever the scroll, so focus is never lost when a row leaves the window and comes back.
+//   group. The current row stays mounted whatever the scroll, so focus is never lost when a row
+//   leaves the window and comes back.
 // - Focus is sacred: a row that holds focus stays in the list until focus leaves
 //   it, even when an update takes it out of the view, and an update keeps the focused row (or else
 //   the first visible row) at its place on screen.
@@ -31,7 +31,7 @@ import { classes } from "../app/css.ts";
 import { ChevronIcon } from "../app/Icons.tsx";
 import { useMachine } from "../app/machine.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf, is, type ActionId } from "../keys/keymap.ts";
+import { actionOf, type ActionId } from "../keys/keymap.ts";
 import css from "./List.module.css";
 import {
   moveFrom,
@@ -86,9 +86,7 @@ export interface ListProps {
   readonly items: Items;
   /** The current row's key (its task ID): the one in the tab order. */
   readonly current: string | undefined;
-  readonly expanded: string | undefined;
   readonly onCurrent: (key: string) => void;
-  readonly onCollapse: () => void;
   readonly row: (item: RowItem, place: Place) => ReactNode;
   /**
    * What an empty list shows instead. A row that holds focus keeps the list, so the view's last row
@@ -102,11 +100,10 @@ export interface ListProps {
  * Row.module.css). Never more than the real height: an estimate that is too tall would leave a
  * gap until the item is measured, one that is right leaves nothing to correct.
  */
-const estimate = (item: Item | undefined, expanded: string | undefined): number => {
+const estimate = (item: Item | undefined): number => {
   if (item === undefined) return 52;
   if (item.kind === "group") return item.first ? 32 : 48;
   if (item.kind === "section") return 34;
-  if (item.key === expanded) return 240;
   // 9 + 20 (title) + 9, at least 52; a summary line adds 1 + 18.
   return item.task.summary !== undefined && item.task.summary !== "" ? 57 : 52;
 };
@@ -187,22 +184,14 @@ interface GroupBucket extends Bucket<GroupItem> {
   readonly sections: SectionBucket[];
 }
 
-export function List({
-  items: given,
-  current: chosen,
-  expanded,
-  onCurrent,
-  onCollapse,
-  row,
-  empty,
-}: ListProps) {
+export function List({ items: given, current: chosen, onCurrent, row, empty }: ListProps) {
   const t = useT();
   const { singleKeys } = useMachine();
   const root = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string | undefined>(undefined);
   const shownBefore = useRef<Items | undefined>(undefined);
   const shown = useMemo(() => withHeld(given, shownBefore.current, focused), [given, focused]);
-  // Focus that went with its element (a card closed under it) has left the list, though Firefox
+  // Focus that went with its element (a control that went away under it) has left the list, though Firefox
   // says nothing of it: a row is held only while focus is in the list.
   useEffect(() => {
     const list = root.current;
@@ -219,22 +208,21 @@ export function List({
   const [margin, setMargin] = useState(0);
 
   const currentAt = current === undefined ? undefined : index.get(current);
-  const expandedAt = expanded === undefined ? undefined : index.get(expanded);
   const focusedAt = focused === undefined ? undefined : index.get(focused);
 
   const getItemKey = useCallback((i: number) => items[i]?.key ?? i, [items]);
   const virtualizer = useWindowVirtualizer<HTMLElement>({
     count: virtual ? items.length : 0,
-    estimateSize: (i) => estimate(items[i], expanded),
+    estimateSize: (i) => estimate(items[i]),
     getItemKey,
     overscan: OVERSCAN,
     scrollMargin: margin,
     scrollPaddingStart: TOP + AIR,
     scrollPaddingEnd: AIR,
-    // The current, focused and expanded rows stay mounted wherever the window is.
+    // The current and focused rows stay mounted wherever the window is.
     rangeExtractor: (range: Range) => {
       const set = new Set(defaultRangeExtractor(range));
-      for (const pinned of [currentAt, focusedAt, expandedAt]) {
+      for (const pinned of [currentAt, focusedAt]) {
         if (pinned !== undefined && pinned < range.count) set.add(pinned);
       }
       return [...set].sort((a, b) => a - b);
@@ -300,12 +288,6 @@ export function List({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     const line = target.closest("[data-row-line]");
-    if (is(event.nativeEvent, "close") && expanded !== undefined && !event.defaultPrevented) {
-      event.preventDefault();
-      pending.current = expanded;
-      onCollapse();
-      return;
-    }
     // A text field in the row (the title being edited) keeps its keys (keymap.ts).
     const action = line === null ? undefined : actionOf(event.nativeEvent, "list", singleKeys);
     const move = action === undefined ? undefined : MOVES[action];

@@ -11,6 +11,7 @@ import {
   picture,
   showsSpace,
   signIn,
+  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -47,7 +48,7 @@ test.describe("[A5.note.retract.e2e] A note is taken back from the thread and pu
     await watchViolations(page);
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const body = page.locator(`li[data-task="${ref}"]`).locator('[data-part="expanded"]');
+    const body = taskWindow(page, ref);
     const notes = body.locator('[data-entry="note"]');
     const line = notes.filter({ hasText: wrong });
     await expect(notes).toHaveCount(3, { timeout: SLOW_MS });
@@ -127,7 +128,7 @@ test.describe("[A5.note.retract.e2e.screens] A note taken back, in both themes",
         const shot = await context.newPage();
         await signIn(shot, world, `/s/${space}/task/${ref}`);
         await showsSpace(shot, world.mira.name);
-        const body = shot.locator(`li[data-task="${ref}"]`).locator('[data-part="expanded"]');
+        const body = taskWindow(shot, ref);
         const removedLine = body.locator('[data-part="removed"]');
         await removedLine.getByRole("button", { name: "Show" }).click({ timeout: SLOW_MS });
         await expect(body.locator('[data-part="removed-note"]')).toHaveCount(2);

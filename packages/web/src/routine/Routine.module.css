@@ -80,7 +80,7 @@
   content: " · ";
 }
 
-/* A routine's card: a task card's two columns (task/Expanded.module.css), what it is and when
+/* A routine's card: a task card's two columns (task/Task.module.css), what it is and when
    beside, its words and notes in the content. */
 .card {
   padding-bottom: 16px;
