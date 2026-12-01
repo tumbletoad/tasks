@@ -1,5 +1,6 @@
-// The toast: one at a time, at the foot of the main column, a short past-tense sentence
-// and its action; after an Undo or a Redo, Undo and Redo side by side. A new one replaces the old;
+// The toast: one at a time, on one line at the foot of the side menu's column (of the screen when
+// narrow), a short past-tense sentence and its action; after an Undo or a Redo, Undo and Redo side
+// by side. A new one replaces the old;
 // the replaced step stays undoable with Ctrl+Z. Undo toasts last 6 s and plain ones 2.5 s, or as long as their sentence takes to read,
 // and errors stay until they are dismissed. A timer pauses while the pointer or focus is on the
 // toast. F6 moves focus to its action, and focus goes back where it was once the action ran or
@@ -136,6 +137,7 @@ export function Toast({
           <span
             className={styles.text}
             data-part="toast-text"
+            data-tip={text}
             data-machine={
               typeof toast.text !== "string" && namesMachine(toast.text) ? "" : undefined
             }

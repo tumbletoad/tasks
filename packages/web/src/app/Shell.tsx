@@ -46,6 +46,9 @@ const styles = classes(css, [
   "top",
 ]);
 
+/** A toast shown this soon before the view changes came with the change: it stays. */
+const WITH_THE_MOVE_MS = 1_000;
+
 /** A toast as a tab that saves nothing more shows it: its words, no action. */
 function withoutAction(toast: Shown | undefined): Shown | undefined {
   if (toast?.action === undefined && toast?.second === undefined) return toast;
@@ -144,6 +147,23 @@ export function Shell({ space }: { readonly space: string }) {
   // A page that changes by other means (a key, a link in the page) closes the drawer too.
   useEffect(() => {
     setDrawer(false);
+  }, [path]);
+  // Another view leaves a toast with nothing to take back behind, unless it came with the move (an
+  // add that opens what it made). One with an Undo stays: what it takes back was just done. An
+  // error stays until it is dismissed.
+  const toastSince = useRef(0);
+  useEffect(() => {
+    toastSince.current = Date.now();
+  }, [toast?.key]);
+  useEffect(() => {
+    setToast((shown) =>
+      shown === undefined ||
+      shown.action !== undefined ||
+      shown.kind === "error" ||
+      Date.now() - toastSince.current < WITH_THE_MOVE_MS
+        ? shown
+        : undefined,
+    );
   }, [path]);
 
   let content: ReactNode;
