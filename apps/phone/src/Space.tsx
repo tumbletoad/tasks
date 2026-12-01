@@ -49,12 +49,14 @@ import {
   VIEW_LIST,
   type Clock,
   type TaskChange,
+  type TreeEntry,
 } from "@ttasks/client/today";
 import { localDate, priorityOf } from "@ttasks/contracts/day";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
-import { Browse, type BrowseView } from "./Browse.tsx";
+import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
+import { searchOf } from "./search.ts";
 import { connectSocket, keep, native } from "./link/socket.ts";
 import { Button, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
@@ -97,9 +99,10 @@ interface Held {
   readonly request: string;
 }
 
-/** Where the person is: a place of the bar, or a list Browse opened. */
+/** Where the person is: a place of the bar, a list Browse opened, or Search over where it opened. */
 type Place =
-  | { readonly kind: Tab }
+  | { readonly kind: Exclude<Tab, "search"> }
+  | { readonly kind: "search"; readonly from: Place }
   | { readonly kind: "view"; readonly view: BrowseView }
   | { readonly kind: "project"; readonly id: string };
 
@@ -113,6 +116,7 @@ function backOf(place: Place, nodes: ReadonlyMap<string, NodeRow>): Place | unde
     return above === undefined ? BROWSE : { kind: "project", id: above.id };
   }
   if (place.kind === "view") return BROWSE;
+  if (place.kind === "search") return place.from;
   return place.kind === "today" ? undefined : TODAY;
 }
 
@@ -123,7 +127,7 @@ interface ListSection {
   /** The project the group's heading opens. */
   readonly node?: string | undefined;
   readonly title?: string | undefined;
-  readonly data: TaskRow[];
+  readonly data: (TaskRow | TreeEntry)[];
 }
 
 export function Space(props: {
@@ -136,6 +140,8 @@ export function Space(props: {
   const clock = useClock();
   const insets = useSafeAreaInsets();
   const [chosen, setPlace] = useState<Place>(TODAY);
+  /** Search's words: kept while Search is open, gone once it is left. */
+  const [query, setQuery] = useState("");
   /** The capture field is open at the foot, in the bar's place. */
   /** Unsent words, kept from the first key so they outlast Android closing the app. */
   const [text, setText] = useState(() => keptDraft(keep, saved));
@@ -160,15 +166,19 @@ export function Space(props: {
   const [reading, setReading] = useState<PageLink | undefined>(undefined);
   /** How much of the screen's foot the keyboard covers, where the window does not shrink for it. */
   const [cover, setCover] = useState(0);
+  /** The keyboard is up: the bar and the plus make room for it. */
+  const [keyboard, setKeyboard] = useState(false);
   const root = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", (event) => {
+      setKeyboard(true);
       root.current?.measureInWindow((_x, y, _width, height) => {
         setCover(Math.max(0, y + height - event.endCoordinates.screenY));
       });
     });
     const hidden = Keyboard.addListener("keyboardDidHide", () => {
       setCover(0);
+      setKeyboard(false);
     });
     return () => {
       shown.remove();
@@ -253,6 +263,13 @@ export function Space(props: {
       }));
     }
     if (place.kind === "browse") return [];
+    if (place.kind === "search") {
+      const found = searchOf(query, shown.values(), nodes ?? new Map());
+      return [
+        { key: "tasks", title: WORDS.tasks, data: [...found.tasks] },
+        { key: "projects", title: WORDS.projects, data: [...found.projects] },
+      ].filter((section) => section.data.length > 0);
+    }
     const tree = nodes ?? new Map<string, NodeRow>();
     const counted = place.kind === "view" ? place.view : "inbox";
     const [holds, group] =
@@ -281,7 +298,7 @@ export function Space(props: {
         data: [...part.tasks],
       }));
     });
-  }, [place, shown, nodes, view, clock]);
+  }, [place, query, shown, nodes, view, clock]);
 
   const changeOf = useMemo(
     () =>
@@ -378,11 +395,13 @@ export function Space(props: {
 
   const tab: Tab = place.kind === "view" || place.kind === "project" ? "browse" : place.kind;
   const title =
-    place.kind === "view"
-      ? WORDS.view[place.view]
-      : place.kind === "project"
-        ? (nodes?.get(place.id)?.title ?? "")
-        : WORDS.tab[place.kind];
+    place.kind === "search"
+      ? ""
+      : place.kind === "view"
+        ? WORDS.view[place.view]
+        : place.kind === "project"
+          ? (nodes?.get(place.id)?.title ?? "")
+          : WORDS.tab[place.kind];
   const path =
     place.kind === "project"
       ? trail(nodes ?? new Map(), place.id)
@@ -394,7 +413,12 @@ export function Space(props: {
   const pagesShown = place.kind === "today" ? changedPages : [];
   const go = (next: Place) => {
     setPlace(next);
+    setQuery("");
     setCapturing(false);
+  };
+  const openTask = (task: TaskRow) => {
+    Keyboard.dismiss();
+    setOpen(task);
   };
 
   return (
@@ -450,9 +474,21 @@ export function Space(props: {
               {path}
             </Text>
           )}
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-            {title}
-          </Text>
+          {place.kind === "search" ? (
+            <TextInput
+              autoFocus
+              style={[shared.input, { color: colors.text, borderColor: colors.accent }]}
+              value={query}
+              onChangeText={setQuery}
+              returnKeyType="search"
+              placeholder={WORDS.searchFor}
+              placeholderTextColor={colors.muted}
+            />
+          ) : (
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+              {title}
+            </Text>
+          )}
           <View style={styles.line}>
             <Text style={[shared.small, { color: colors.muted }]}>
               {space === "" ? PRODUCT_NAME : space}
@@ -523,7 +559,9 @@ export function Space(props: {
             }
             style={shared.fill}
             sections={listed}
-            keyExtractor={(task) => task.id}
+            keyExtractor={(item) => ("node" in item ? item.node.id : item.id)}
+            // A result opens on the first tap while the keyboard is up.
+            keyboardShouldPersistTaps="handled"
             stickySectionHeadersEnabled={false}
             renderSectionHeader={({ section }) => (
               <View>
@@ -545,28 +583,45 @@ export function Space(props: {
                 )}
               </View>
             )}
-            renderItem={({ item, section }) => (
-              <Row
-                change={section.key === "changes" ? changeOf.get(item.id) : undefined}
-                task={item}
-                done={held.has(item.id)}
-                colors={colors}
-                clock={clock}
-                onCheck={check}
-                onOpen={setOpen}
-              />
-            )}
+            renderItem={({ item, section }) =>
+              "node" in item ? (
+                <Entry
+                  label={item.node.title}
+                  count={undefined}
+                  dot={colors.slots[(item.slot - 1) % colors.slots.length]}
+                  colors={colors}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    go({ kind: "project", id: item.node.id });
+                  }}
+                />
+              ) : (
+                <Row
+                  change={section.key === "changes" ? changeOf.get(item.id) : undefined}
+                  task={item}
+                  done={held.has(item.id)}
+                  colors={colors}
+                  clock={clock}
+                  onCheck={check}
+                  onOpen={openTask}
+                />
+              )
+            }
             ListEmptyComponent={
               <Text style={[shared.body, styles.empty, { color: colors.muted }]}>
                 {view?.loaded !== true
                   ? WORDS.loading
-                  : WORDS.empty[
-                      place.kind === "view"
-                        ? place.view
-                        : place.kind === "project"
-                          ? "open"
-                          : place.kind
-                    ]}
+                  : place.kind === "search"
+                    ? query.trim() === ""
+                      ? WORDS.searchScope
+                      : WORDS.nothingFound
+                    : WORDS.empty[
+                        place.kind === "view"
+                          ? place.view
+                          : place.kind === "project"
+                            ? "open"
+                            : place.kind
+                      ]}
               </Text>
             }
             ListFooterComponent={
@@ -648,13 +703,14 @@ export function Space(props: {
               placeholderTextColor={colors.muted}
             />
           </View>
-        ) : (
+        ) : keyboard ? null : (
           <Bar
             tab={tab}
             day={Number(clock.today.slice(8, 10))}
             colors={colors}
             onTab={(next) => {
-              go({ kind: next });
+              if (next !== "search") go({ kind: next });
+              else if (place.kind !== "search") go({ kind: "search", from: place });
             }}
             onPlus={() => {
               setCapturing(true);

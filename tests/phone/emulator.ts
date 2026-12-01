@@ -342,6 +342,12 @@ try {
   await pull("inbox.png", "12-inbox");
   await pull("browse.png", "13-browse");
   await pull("project.png", "14-project");
+  check(
+    await instrument("searches"),
+    "Search says what it searches, finds a task and a project as words are typed, opens the card, and Back returns to the results, then to Today",
+  );
+  await pull("search-none.png", "15-search-none");
+  await pull("search.png", "16-search");
   await restart();
 
   const vet = await added("Call the vet");

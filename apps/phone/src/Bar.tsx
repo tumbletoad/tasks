@@ -7,7 +7,7 @@ import type { Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 export type Tab = keyof typeof WORDS.tab;
-export const TABS: readonly Tab[] = ["today", "inbox", "browse"];
+export const TABS: readonly Tab[] = ["today", "inbox", "search", "browse"];
 
 /** The bar's height above the system's own bar. */
 const BAR = 60;
@@ -78,7 +78,7 @@ export function Bar(props: {
   );
 }
 
-/** Each place's icon, drawn: a calendar page with the day on it, a tray, four tiles. */
+/** Each place's icon, drawn: a calendar page with the day on it, a tray, a magnifier, four tiles. */
 function Icon(props: { tab: Tab; day: number; color: string; fill: string | undefined }) {
   const { tab, day, color, fill } = props;
   const line = { borderColor: color, backgroundColor: fill };
@@ -93,6 +93,14 @@ function Icon(props: { tab: Tab; day: number; color: string; fill: string | unde
     return (
       <View style={[styles.icon, styles.tray, line]}>
         <View style={[styles.trayLip, { backgroundColor: color }]} />
+      </View>
+    );
+  }
+  if (tab === "search") {
+    return (
+      <View style={styles.icon}>
+        <View style={[styles.lens, line]} />
+        <View style={[styles.handle, { backgroundColor: color }]} />
       </View>
     );
   }
@@ -115,6 +123,16 @@ const styles = StyleSheet.create({
   day: { fontSize: 10, fontWeight: "700", lineHeight: 12 },
   tray: { borderWidth: 1.7, borderRadius: 5, justifyContent: "flex-end", padding: 3 },
   trayLip: { height: 1.7, borderRadius: 1 },
+  lens: { width: 16, height: 16, borderWidth: 1.7, borderRadius: 8 },
+  handle: {
+    position: "absolute",
+    left: 13,
+    top: 16,
+    width: 8,
+    height: 1.7,
+    borderRadius: 1,
+    transform: [{ rotate: "45deg" }],
+  },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 3 },
   tile: { width: 9.5, height: 9.5, borderWidth: 1.7, borderRadius: 3 },
   plus: {

@@ -41,7 +41,12 @@ export const WORDS = {
     `Not saved: “${words}”. ${why ?? "The computer refused it."}`,
   dismiss: "Dismiss",
 
-  tab: { today: "Today", inbox: "Inbox", browse: "Browse" },
+  tab: { today: "Today", inbox: "Inbox", search: "Search", browse: "Browse" },
+  searchFor: "Search tasks and projects",
+  tasks: "Tasks",
+  // Search reads only what the phone holds: say so where a person looks for what it did not find.
+  searchScope: "Searches the open tasks and projects on this phone.",
+  nothingFound: "Nothing found among the open tasks and projects on this phone.",
   view: {
     open: "Open",
     waiting: "Waiting",
