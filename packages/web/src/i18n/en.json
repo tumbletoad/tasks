@@ -990,6 +990,8 @@
   "project.renamed": "Renamed to {name}",
   "project.rename": "Rename the project",
   "project.moveTo": "Move to…",
+  "project.in": "In",
+  "project.openScreen": "Open the project",
   "project.notMoved": "The project was not moved. Try again.",
 
   "ask.tip": "Ask an agent to change this",

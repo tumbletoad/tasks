@@ -161,7 +161,7 @@ const BRIEF_WRITE = "page.write:brief";
  * anywhere shows here at once. A change is based on the feed's state the line shows. A space whose
  * service does not set it yet keeps the pen from its first refusal on.
  */
-function Brief({ node }: { readonly node: NodeRow }) {
+export function Brief({ node }: { readonly node: NodeRow }) {
   const t = useT();
   const { api, live } = useContext(Session);
   const { space } = useLive();
@@ -220,11 +220,31 @@ function NamedCrumbs({
   readonly tab: Tab;
   readonly renames: boolean;
 }) {
+  const node = path.at(-1);
+  if (node === undefined) return <Crumbs path={path} tab={tab} />;
+  return (
+    <Named
+      node={node}
+      renames={renames}
+      view={(text, pen) => <Crumbs path={path} tab={tab} name={text} pen={pen} />}
+    />
+  );
+}
+
+/** The project's name, renamed with its pen where it stands: in its crumbs, or as its window's heading. */
+export function Named({
+  node,
+  renames,
+  view,
+}: {
+  readonly node: NodeRow;
+  readonly renames: boolean;
+  readonly view: (name: string, pen: ReactNode) => ReactNode;
+}) {
   const t = useT();
   const { live } = useContext(Session);
   const writes = useProjectWrites();
-  const node = path.at(-1);
-  if (node === undefined || !renames) return <Crumbs path={path} tab={tab} />;
+  if (!renames) return view(node.title, null);
   return (
     <Penned
       owner={node.id}
@@ -236,13 +256,13 @@ function NamedCrumbs({
       max={NAME_MAX}
       line
       save={(words, from) => writes.rename(node.id, words.trim(), from)}
-      view={(text, pen) => <Crumbs path={path} tab={tab} name={text} pen={pen} />}
+      view={view}
     />
   );
 }
 
 /** Move to…: the tree's live projects and its top, never the project itself or what is under it. */
-function MoveTo({ node }: { readonly node: NodeRow }) {
+export function MoveTo({ node }: { readonly node: NodeRow }) {
   const t = useT();
   const say = useToast();
   const { live } = useContext(Session);
@@ -283,7 +303,7 @@ const searchPath = (path: readonly NodeRow[]): string =>
     : `"${path.map((node) => node.title).join("/")}"`;
 
 /** Archive: the project goes under Archived, and its screen then offers Unarchive. */
-function Archive({ node }: { readonly node: NodeRow }) {
+export function Archive({ node }: { readonly node: NodeRow }) {
   const t = useT();
   const archive = useArchive();
   return (
@@ -296,6 +316,44 @@ function Archive({ node }: { readonly node: NodeRow }) {
     >
       {t("archived.archive")}
     </Button>
+  );
+}
+
+/** The project's open tasks, at any depth below it, and how it stands by them. */
+export function useStatus(project: string): {
+  readonly open: TaskRow[];
+  readonly clock: Clock;
+  readonly status: string[];
+} {
+  const t = useT();
+  const state = useLive();
+  const filter = useMemo(() => underFilter(state.nodes, project), [state.nodes, project]);
+  const efforts = state.scales.efforts;
+  const open = useMemo(
+    (): TaskRow[] => [...state.tasks.values()].filter(filter),
+    [state.tasks, filter],
+  );
+  // A due time turns late at its minute, as its row does: then the line reads the minute's clock.
+  const clock = useClock(open.some((task) => task.due_at !== undefined));
+  const status = useMemo(
+    () => statusWords(projectStatus(open, efforts, clock), clock, t),
+    [open, efforts, clock, t],
+  );
+  return { open, clock, status };
+}
+
+/** How the project stands, in one line. */
+export function StatusLine({ status }: { readonly status: readonly string[] }) {
+  const t = useT();
+  return status.length === 0 ? null : (
+    <p className={styles.status} data-part="project-status">
+      {status.map((words, i) => (
+        <Fragment key={i}>
+          {i === 0 ? null : t("project.status.between")}
+          <span>{words}</span>
+        </Fragment>
+      ))}
+    </p>
   );
 }
 
@@ -419,16 +477,7 @@ export function ProjectScreen({
   useTitle(row?.title ?? "");
   const filter = useMemo(() => underFilter(state.nodes, project), [state.nodes, project]);
   const efforts = state.scales.efforts;
-  const open = useMemo(
-    (): TaskRow[] => [...state.tasks.values()].filter(filter),
-    [state.tasks, filter],
-  );
-  // A due time turns late at its minute, as its row does: then the line reads the minute's clock.
-  const clock = useClock(open.some((task) => task.due_at !== undefined));
-  const status = useMemo(
-    () => statusWords(projectStatus(open, efforts, clock), clock, t),
-    [open, efforts, clock, t],
-  );
+  const { open, clock, status } = useStatus(project);
   const group = useGroups(project, open, efforts, clock);
   const [adding, setAdding] = useState(false);
   // The rows are known from the first snapshot on (an offline tab keeps them).
@@ -448,16 +497,7 @@ export function ProjectScreen({
       <div className={styles.head}>
         <NamedCrumbs path={path} tab={tab} renames={holds && state.space.read_only === undefined} />
         <Brief node={row} />
-        {status.length === 0 ? null : (
-          <p className={styles.status} data-part="project-status">
-            {status.map((words, i) => (
-              <Fragment key={i}>
-                {i === 0 ? null : t("project.status.between")}
-                <span>{words}</span>
-              </Fragment>
-            ))}
-          </p>
-        )}
+        <StatusLine status={status} />
         <div className={styles.bar}>
           <Tabs project={project} tasks={count} />
           {/* One group, so a narrow screen moves the actions under the tabs together. */}

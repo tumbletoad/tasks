@@ -2,6 +2,7 @@
 // parts (see RoutineWindow). Finishing for good is the one action behind a dialog: it is the only one
 // that ends a routine, and the box never does it. A finished routine's window reads its words and
 // notes, and changes nothing but where it is: the Trash.
+import { ProjectLink } from "../app/project-link.tsx";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import {
   Button,
@@ -34,7 +35,7 @@ import { useLive } from "../store/hooks.ts";
 import { useRoutineActions, type RoutineCardActions, type RoutineChange } from "./actions.ts";
 import { useRoutineWindow } from "./address.ts";
 import { LoopIcon, type RoutineActions } from "./Routine.tsx";
-import { pathText, PlacePath } from "../task/PlacePath.tsx";
+import { PlacePath } from "../task/PlacePath.tsx";
 import { runners } from "../task/runs.ts";
 import { runOf, whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
@@ -185,7 +186,7 @@ export function RoutineCard({
     formatDay(date, clock.locale, { weekday: "short", day: "numeric", month: "short" });
   const active = routine.lifecycle === "active";
   const base = read?.base;
-  const path = trail(state.nodes, routine.parent).map((node) => node.title);
+  const path = trail(state.nodes, routine.parent);
   const when = whenOf(routine, clock);
   const run = runOf(routine, clock);
   const list = useList();
@@ -198,7 +199,14 @@ export function RoutineCard({
       <WindowFrame
         id={routine.id}
         path={
-          <span dir="auto">{path.length === 0 ? t("nav.routines") : pathText(path, 0, t)}</span>
+          path.length === 0 ? (
+            <span>{t("nav.routines")}</span>
+          ) : (
+            path.flatMap((node, i) => [
+              ...(i === 0 ? [] : [<span key={`sep${String(i)}`} data-sep="" aria-hidden="true" />]),
+              <ProjectLink key={node.id} node={node} />,
+            ])
+          )
         }
         menu={
           <RoutineMenu

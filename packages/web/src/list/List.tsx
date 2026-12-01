@@ -14,6 +14,7 @@
 // - Focus is sacred: a row that holds focus stays in the list until focus leaves
 //   it, even when an update takes it out of the view, and an update keeps the focused row (or else
 //   the first visible row) at its place on screen.
+import { ProjectLink } from "../app/project-link.tsx";
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
   useCallback,
@@ -26,7 +27,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Link } from "@tanstack/react-router";
 import { classes } from "../app/css.ts";
 import { ChevronIcon } from "../app/Icons.tsx";
 import { useMachine } from "../app/machine.ts";
@@ -435,17 +435,10 @@ export function List({ items: given, current: chosen, onCurrent, row, empty }: L
                     {title}
                   </span>
                 ) : (
-                  <Link
-                    to="/s/$space/project/$project"
-                    params={(prev: { space?: string }) => ({
-                      space: prev.space ?? "",
-                      project: group.item?.group.node ?? "",
-                    })}
+                  <ProjectLink
+                    node={{ id: group.item.group.node, title }}
                     className={styles.name}
-                    dir="auto"
-                  >
-                    {title}
-                  </Link>
+                  />
                 )}
                 {group.item?.group.line === undefined || group.item.group.line === "" ? null : (
                   <span className={styles.line} data-part="group-status">
