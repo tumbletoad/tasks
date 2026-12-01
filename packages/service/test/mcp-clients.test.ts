@@ -112,7 +112,7 @@ async function useClient(
 
 describe("[A3.3.3.mcp.clients] official clients of both eras through ttasks mcp", () => {
   test(
-    "each lists the thirteen tools, reads the instructions and calls status, through the CLI's entry and the bridge's",
+    "each lists the fourteen tools, reads the instructions and calls status, through the CLI's entry and the bridge's",
     { timeout: 300_000 },
     async () => {
       const temp = tempRoot("oc");
@@ -146,6 +146,7 @@ describe("[A3.3.3.mcp.clients] official clients of both eras through ttasks mcp"
             "complete_task",
             "delete_tasks",
             "get_task",
+            "list_tree",
             "organize",
             "preferences",
             "read",

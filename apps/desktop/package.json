@@ -1,0 +1,20 @@
+{
+  "name": "@ttasks/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The desktop window: Electron around the service's own page, a client of the service.",
+  "exports": {
+    "./build": "./build.ts"
+  },
+  "dependencies": {
+    "@ttasks/brand": "workspace:*",
+    "@ttasks/files": "workspace:*",
+    "@ttasks/service": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "44.10.1",
+    "esbuild": "0.28.2",
+    "vitest": "5.1.0"
+  }
+}

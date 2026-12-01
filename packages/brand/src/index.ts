@@ -26,6 +26,12 @@ export const CLI_NAME = PRODUCT_ID;
  */
 export const ANDROID_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
 
+/**
+ * The desktop app's ID: its Linux desktop entry (`<id>.desktop`), Wayland app ID and X11 window
+ * class, which must agree for the dock to match the window to its icon.
+ */
+export const DESKTOP_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
+
 /** The MCP server key in every agent configuration. Clients namespace tools with it. */
 export const MCP_SERVER_KEY = "ttasks";
 

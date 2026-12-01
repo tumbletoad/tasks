@@ -7,6 +7,7 @@ import {
   FROM_THE_USER,
   LIBRARY_BUDGET,
   LIMITS,
+  BYTES_PER_TOKEN,
   TRAIL_NOTES,
   findEntry,
   messageWithHint,
@@ -594,13 +595,21 @@ interface Calls {
   readonly end: string;
   task(ref: string, sections?: readonly string[]): string;
   read(target: string, cursor?: string): string;
+  tree(root: string, cursor?: string): string;
 }
 
 function callsOf(surface: Surface): Calls {
   const getTask = toolOf("task.get");
+  const listTree = toolOf("tree.list");
   return {
     surface,
     end: surface.face === "mcp" ? "." : "",
+    tree: (root, cursor) =>
+      act(
+        surface,
+        `${listTree} root "${root}"${cursor === undefined ? "" : ` cursor "${cursor}"`}`,
+        ["tree", root, ...(cursor === undefined ? [] : ["--cursor", cursor])],
+      ),
     task: (ref, sections) =>
       act(
         surface,
@@ -904,9 +913,319 @@ function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
   ];
 }
 
+/**
+ * The user's notes to agents on the tasks a step is a step of, nearest first, outside the data
+ * block as a level's are: they hold for the step too.
+ */
+function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
+  return (above ?? []).flatMap((task) => {
+    const mine = (task.instructions ?? []).filter(isNodeInstruction);
+    const more = task.instructions_more ?? 0;
+    if (mine.length === 0 && more === 0) return [];
+    return [
+      `${FROM_THE_USER}, on ${task.ref}, which this is a step of:`,
+      ...mine.flatMap((note) => entryLines(`- ${note.ref} ${day(note.at)}: `, note.text)),
+      ...(more === 0 ? [] : [`+${String(more)} more: ${calls.task(task.ref, ["instructions"])}`]),
+    ];
+  });
+}
+
+/** The user's notes to agents from above a task: its tasks' if it is a step, then the levels'. */
+const aboveInstructions = (
+  result: { readonly step_of?: StepOf | undefined; readonly trail?: readonly Level[] | undefined },
+  calls: Calls,
+): string[] => [
+  ...stepInstructions(result.step_of, calls),
+  ...levelInstructions(result.trail ?? [], calls),
+];
+
+type TreeMap = NonNullable<Digest["map"]>;
+type MapRow = TreeMap["rows"][number];
+
+/**
+ * All of a map, its head, its rows and the line of what was left out, on top of the answer's own
+ * budget, so the map and the anchor's own texts never take room from each other: about 5,300
+ * estimated tokens.
+ */
+export const MAP_BYTES = 8_000;
+/** The room the line of what was left out keeps, when rows are left out. */
+const LEFT_OUT_BYTES = 1_200;
+/** A brief's characters on a map's row, and a description's when the whole one does not fit. */
+const MAP_BRIEF = 120;
+const MAP_DESCRIPTION = 600;
+
+const UTF8 = new TextEncoder();
+const linesBytes = (lines: readonly string[]): number =>
+  lines.reduce((n, line) => n + UTF8.encode(line).length + 1, 0);
+
+/** A row's first line: its key, its state, its title and what is under it. Stored names: data. */
+function mapHead(row: MapRow): string {
+  const finished = row.lifecycle !== undefined && row.lifecycle !== "active";
+  const state =
+    row.kind === "project"
+      ? "project"
+      : finished
+        ? `${row.lifecycle ?? ""}${row.finished === undefined ? "" : ` ${day(row.finished)}`}`
+        : row.kind === "routine"
+          ? "routine"
+          : row.status;
+  const under =
+    row.under === undefined
+      ? undefined
+      : `${row.kind === "project" ? "tasks" : "steps"} ${[
+          row.under.open > 0 || row.under.finished === 0 ? `${String(row.under.open)} open` : "",
+          row.under.finished > 0 ? `${String(row.under.finished)} finished` : "",
+        ]
+          .filter((said) => said !== "")
+          .join(", ")}`;
+  return join(
+    row.key,
+    state,
+    row.inbox === true && "inbox",
+    row.due !== undefined && `due ${dueText(row.due) ?? ""}`,
+    row.waiting_on !== undefined && `waits on ${clip(row.waiting_on, 80)}`,
+    clip(row.title, 200),
+    under,
+  );
+}
+
+/** A row's forms, the least first. Each says on the row what it leaves out of what its tier aims at. */
+interface Forms {
+  readonly title: readonly string[];
+  readonly brief?: readonly string[];
+  /** In full, its description cut at MAP_DESCRIPTION: only when the description is longer. */
+  readonly cut?: readonly string[];
+  readonly whole?: readonly string[];
+}
+
+const words = (list: readonly string[]): string =>
+  list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1) ?? ""}`;
+
+function mapForms(row: MapRow, tier: TreeMap["tier"]): Forms {
+  const indent = "  ".repeat(row.depth - 1);
+  const head = `${indent}- ${mapHead(row)}`;
+  const brief = row.brief === undefined ? undefined : `${indent}  ${clip(row.brief, MAP_BRIEF)}`;
+  const more =
+    tier === "full"
+      ? [
+          ...(row.description === undefined ? [] : ["description"]),
+          ...(row.pages === undefined ? [] : ["pages"]),
+        ]
+      : [];
+  const unshown = (list: readonly string[]): string =>
+    list.length === 0 ? "" : ` [${words(list)} not shown]`;
+  const title = [
+    `${head}${unshown([...(tier !== "titles" && brief !== undefined ? ["brief"] : []), ...more])}`,
+  ];
+  const short = brief === undefined ? {} : { brief: [`${head}${unshown(more)}`, brief] };
+  if (more.length === 0) return { title, ...short };
+  const pages =
+    row.pages === undefined
+      ? []
+      : [
+          `${indent}  Pages: ${row.pages.map((page) => `${page.ref} ${clip(page.title, 80)}`).join("; ")}${row.pages_more === undefined ? "" : `; +${String(row.pages_more)} more`}`,
+        ];
+  const body = (description: string): string[] => [
+    head,
+    ...(brief === undefined ? [] : [brief]),
+    ...(description === "" ? [] : textLines(description, `${indent}  `)),
+    ...pages,
+  ];
+  const description = row.description ?? "";
+  // The whole description first; a longer one cut at MAP_DESCRIPTION, the cut said where it is made.
+  const cut =
+    Array.from(description).length > MAP_DESCRIPTION
+      ? { cut: body(clip(description, MAP_DESCRIPTION)) }
+      : {};
+  return { title, ...short, ...cut, whole: body(description) };
+}
+
+/**
+ * The rows that fit `room`: every row it can as a title, most useful first; then those rows with
+ * their brief, in the same order, while the room holds; then, for a small tree, in full: the whole
+ * description, else cut, else the row stays as it is.
+ */
+function fitRows(
+  forms: readonly Forms[],
+  room: number,
+  tier: TreeMap["tier"],
+): (readonly string[])[] {
+  const shown: (readonly string[])[] = [];
+  let used = 0;
+  for (const form of forms) {
+    const size = linesBytes(form.title);
+    if (used + size > room) break;
+    used += size;
+    shown.push(form.title);
+  }
+  const raise = (to: (form: Forms) => readonly (readonly string[] | undefined)[]): void => {
+    shown.forEach((now, i) => {
+      const form = forms[i];
+      if (form === undefined) return;
+      for (const next of to(form)) {
+        if (next === undefined) continue;
+        const more = linesBytes(next) - linesBytes(now);
+        if (used + more > room) continue;
+        used += more;
+        shown[i] = next;
+        return;
+      }
+    });
+  };
+  if (tier !== "titles") raise((form) => [form.brief]);
+  if (tier === "full") raise((form) => [form.whole, form.cut]);
+  return shown;
+}
+
+const many = (n: number, one: string, more: string): string =>
+  `${String(n)} ${n === 1 ? one : more}`;
+
+/**
+ * What is under a root, counted: tasks (or steps), projects, routines, and what was archived or
+ * put in the Trash, each once, with nothing under it counted.
+ */
+function countsLine(c: TreeMap["counts"], word: "steps" | "tasks"): string {
+  return join(
+    `${many(c.open + c.finished, word.slice(0, -1), word)} (${String(c.open)} open, ${String(c.finished)} finished)`,
+    c.projects > 0 && many(c.projects, "project", "projects"),
+    c.routines > 0 && many(c.routines, "routine", "routines"),
+    c.archived > 0 &&
+      `${many(c.archived, "project", "projects")} archived, what is in ${c.archived === 1 ? "it" : "them"} not counted`,
+    c.trash > 0 &&
+      `${String(c.trash)} put in the Trash with what was under ${c.trash === 1 ? "it" : "them"}`,
+  );
+}
+
+/** That the root, or a node above it, is archived or in the Trash: its rows are not current work. */
+const hiddenText = (hidden: TreeMap["hidden"], root: string): string => {
+  if (hidden === undefined) return "";
+  const state = hidden.state === "trash" ? "in the Trash" : "archived";
+  return hidden.of === root
+    ? ` · ${root === "space" ? "it" : root} is ${state}`
+    : ` · it is under ${hidden.of}, which is ${state}`;
+};
+
+const isOpenRow = (row: Pick<MapRow, "kind" | "lifecycle">): boolean =>
+  row.kind === "project" || row.lifecycle === undefined || row.lifecycle === "active";
+
+interface LeftOut {
+  readonly key: string;
+  open: number;
+  finished: number;
+}
+
+/**
+ * What was left out, within LEFT_OUT_BYTES: each row directly under the root that lost rows, in
+ * the order of the rows, with the call that lists them; past the room, the rest in one sum under
+ * the root. The counts add up to what the head counts and the rows do not show.
+ */
+function leftOutLine(groups: readonly LeftOut[], root: string, asOf: string, calls: Calls): string {
+  const lead = `Left out as of ${asOf}: `;
+  const said: string[] = [];
+  const entry = (
+    count: number,
+    under: string,
+    g: { open: number; finished: number },
+    key: string,
+  ) =>
+    `${String(count)} under ${under} (${String(g.open)} open, ${String(g.finished)} finished), ${calls.tree(key)}`;
+  let k = 0;
+  for (; k < groups.length; k += 1) {
+    const g = groups[k];
+    if (g === undefined) break;
+    const next = entry(g.open + g.finished, g.key, g, g.key);
+    // Room is kept for the sum of the rest.
+    if (linesBytes([lead + [...said, next].join("; ")]) > LEFT_OUT_BYTES - 240) break;
+    said.push(next);
+  }
+  const rest = groups.slice(k);
+  if (rest.length > 0) {
+    const sum = rest.reduce(
+      (all, g) => ({ open: all.open + g.open, finished: all.finished + g.finished }),
+      { open: 0, finished: 0 },
+    );
+    said.push(
+      entry(
+        sum.open + sum.finished,
+        `${many(rest.length, "other row", "other rows")} of ${root}`,
+        sum,
+        root,
+      ),
+    );
+  }
+  return `${lead}${said.join("; ")}${calls.end}`;
+}
+
+/**
+ * A map within MAP_BYTES, its head and its line of what was left out included. The rows stand
+ * under the row that holds them, and every row that shows less than its tier aims at says so.
+ */
+function mapRendered(
+  map: TreeMap,
+  root: string,
+  asOf: string,
+  calls: Calls,
+  word: "steps" | "tasks",
+): { parts: Part[]; bytes: number } {
+  const rows = map.rows;
+  const forms = rows.map((row) => mapForms(row, map.tier));
+  const head = `Under ${root === "space" ? "the space" : root}: ${countsLine(map.counts, word)}${hiddenText(map.hidden, root)}`;
+  const room = MAP_BYTES - linesBytes([head]);
+  let shown = fitRows(forms, room, map.tier);
+  if (shown.length < rows.length || (map.beyond?.length ?? 0) > 0) {
+    shown = fitRows(forms, room - LEFT_OUT_BYTES, map.tier);
+  }
+
+  // Each row under the one that holds it, in the order they came.
+  const children = new Map<string, number[]>();
+  shown.forEach((_, i) => {
+    const parent = rows[i]?.parent ?? root;
+    children.set(parent, [...(children.get(parent) ?? []), i]);
+  });
+  const lines: string[] = [];
+  const walk = (key: string): void => {
+    for (const i of children.get(key) ?? []) {
+      lines.push(...(shown[i] ?? []));
+      walk(rows[i]?.key ?? "");
+    }
+  };
+  walk(root);
+
+  // What was left out, by the row directly under the root it is in, in the order of the rows.
+  const at = new Map(rows.map((row, i) => [row.key, i]));
+  const branchOf = (row: MapRow): string => {
+    let top = row;
+    for (let parent = at.get(top.parent); parent !== undefined; parent = at.get(top.parent)) {
+      top = rows[parent] ?? top;
+    }
+    return top === row ? root : top.key;
+  };
+  const left = new Map<string, LeftOut>();
+  const count = (key: string, open: number, finished: number): void => {
+    const group = left.get(key) ?? { key, open: 0, finished: 0 };
+    group.open += open;
+    group.finished += finished;
+    left.set(key, group);
+  };
+  for (const row of rows.slice(shown.length)) {
+    count(branchOf(row), isOpenRow(row) ? 1 : 0, isOpenRow(row) ? 0 : 1);
+  }
+  for (const group of map.beyond ?? []) count(group.branch, group.open, group.finished);
+  const leftOut = left.size === 0 ? undefined : leftOutLine([...left.values()], root, asOf, calls);
+  const parts: Part[] = [
+    fixed(head),
+    { data: true, fixed: true, units: lines.length === 0 ? [] : [lines] },
+    fixed(leftOut),
+  ];
+  return {
+    parts,
+    bytes: linesBytes([head, ...lines, ...(leftOut === undefined ? [] : [leftOut])]),
+  };
+}
+
 function trailRoom(result: Extract<TaskGet, { view: "sections" }>, calls: Calls): number {
   const trail = result.trail ?? [];
-  const forAgents = levelInstructions(trail, calls);
+  const forAgents = aboveInstructions(result, calls);
   const rendered: Rendered = {
     parts: [
       ...(forAgents.length === 0 ? [] : [{ fixed: true, whole: true, units: [forAgents] }]),
@@ -917,11 +1236,12 @@ function trailRoom(result: Extract<TaskGet, { view: "sections" }>, calls: Calls)
   return Math.min(wholeTokens(rendered), Math.max(TRAIL_TOKENS, floorTokens(rendered)));
 }
 
-function digestRendered(result: Digest, calls: Calls): Rendered {
+/** A digest, with the map of what is under the task in place of its list of steps. */
+function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Rendered {
   const task = result.task;
   const { more } = task;
   const cut = task.cut ?? {};
-  const forAgents = levelInstructions(result.trail ?? [], calls);
+  const forAgents = aboveInstructions(result, calls);
   const parts: Part[] = [
     fixed(
       headerLine(task, result.as_of, calls, result.step_of),
@@ -959,15 +1279,17 @@ function digestRendered(result: Digest, calls: Calls): Rendered {
       ],
     },
     // Its steps, with which are open: what a finish with subtasks "all" would finish too.
-    {
-      data: true,
-      total: (task.subtasks?.length ?? 0) + (task.subtasks_more ?? 0),
-      title: (kept, total) =>
-        total === 0 ? undefined : `Subtasks (${String(kept)} of ${String(total)})`,
-      units: (task.subtasks ?? []).map((step) => [
-        `${step.ref} ${step.lifecycle === "active" ? "open" : step.lifecycle}: ${step.title}`,
-      ]),
-    },
+    ...(map ?? [
+      {
+        data: true,
+        total: (task.subtasks?.length ?? 0) + (task.subtasks_more ?? 0),
+        title: (kept: number, total: number) =>
+          total === 0 ? undefined : `Subtasks (${String(kept)} of ${String(total)})`,
+        units: (task.subtasks ?? []).map((step) => [
+          `${step.ref} ${step.lifecycle === "active" ? "open" : step.lifecycle}: ${step.title}`,
+        ]),
+      },
+    ]),
     {
       data: true,
       total: task.notes.length + more.notes,
@@ -1037,7 +1359,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.step_of))];
   parts.push(fixed(sessionOfRead(result.bound, task.ref, calls.surface)));
   parts.push(...requestPart(result.request, calls, task.ref));
-  const forAgents = levelInstructions(result.trail ?? [], calls);
+  const forAgents = aboveInstructions(result, calls);
   let byOthers: Note[] = [];
   if (sections.instructions !== undefined) {
     // Only what the user wrote stands outside the data block as instructions (A3 3.10).
@@ -2302,6 +2624,41 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       more: "",
     };
   },
+  // A page of rows is never cut: its cursor goes on after the last row it lists.
+  "tree.list": (result: OutputOf<"tree.list">, { surface }) => {
+    const calls = callsOf(surface);
+    const { root } = result;
+    const word = root.kind === "task" || root.kind === "routine" ? "steps" : "tasks";
+    const rendered: Rendered = {
+      parts: [
+        fixed(
+          `Tree of ${root.kind === "space" ? "the space" : `${root.kind} ${root.key}`}: ${countsLine(result.counts, word)}${hiddenText(result.hidden, root.key)} · as_of ${result.as_of}`,
+        ),
+        {
+          data: true,
+          fixed: true,
+          units: [
+            [`Title: ${clip(root.title, 200)}`],
+            // The rows of a page before that this page's first rows stand under.
+            ...(result.continues ?? []).map((above) => [
+              `${"  ".repeat(above.depth - 1)}- ${above.key} · ${clip(above.title, 200)} (continued)`,
+            ]),
+            ...result.rows.map((row) => {
+              const form = mapForms(row, "brief");
+              return form.brief ?? form.title;
+            }),
+          ],
+        },
+        fixed(
+          result.cursor === undefined
+            ? undefined
+            : `More: ${calls.tree(root.key, result.cursor)}${calls.end}`,
+        ),
+      ],
+      more: "",
+    };
+    return { ...rendered, extra: Math.max(0, wholeTokens(rendered) - budgetOf("tree.list")) };
+  },
   "node.instruct": (result: OutputOf<"node.instruct">) => ({
     parts: [
       fixed(
@@ -2319,13 +2676,26 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     if (result.view === "routine") return routineRendered(result, calls);
     const request = requestTokens(result.request, calls, result.task.ref);
     if (result.view === "digest") {
-      // The user's request has room of its own on top of the budget. Inside it, the user's texts
-      // for agents and the other lines never cut count first: only they take it past its target.
-      const shaped = digestRendered(result, calls);
+      // The user's request has room of its own on top of the budget, and so has the map. Inside
+      // it, the user's texts for agents and the other lines never cut count first: only they take
+      // it past its target.
+      const map =
+        result.map === undefined
+          ? undefined
+          : mapRendered(result.map, result.task.ref, result.as_of, calls, "steps");
+      // The notes on the tasks a step is a step of have room of their own too: a step reads its own
+      // texts as it did before a note stood on its task.
+      const inherited = stepInstructions(result.step_of, calls);
+      const room =
+        (map === undefined ? 0 : Math.ceil(map.bytes / BYTES_PER_TOKEN.result) + 1) +
+        (inherited.length === 0
+          ? 0
+          : Math.ceil(linesBytes(inherited) / BYTES_PER_TOKEN.result) + 1);
+      const shaped = digestRendered(result, calls, map?.parts);
       return {
         ...shaped,
         max: DIGEST_TOKENS,
-        extra: Math.max(request, floorTokens(shaped) - DIGEST_TOKENS),
+        extra: Math.max(request, floorTokens(shaped) - room - DIGEST_TOKENS) + room,
       };
     }
     const shaped = sectionsRendered(result, calls);

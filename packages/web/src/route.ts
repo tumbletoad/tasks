@@ -73,17 +73,21 @@ export interface Fragment {
   readonly code?: string;
   /** Where `ttasks open` asked the tab to go: a page path. */
   readonly to?: string;
+  /** Why `ttasks open` opened this tab instead of TTasks's window (`w=`), for the page to say. */
+  readonly window?: "apparmor" | "failed";
 }
 
-/** `#k=<code>&to=<path>`, checked. Anything else in it is ignored. */
+/** `#k=<code>&to=<path>&w=<reason>`, checked. Anything else in it is ignored. */
 export function readFragment(hash: string): Fragment {
   if (!hash.startsWith("#") || hash.length > 512) return {};
   const params = new URLSearchParams(hash.slice(1));
   const code = params.get("k");
   const to = params.get("to");
   const path = to === null ? undefined : pagePath(to);
+  const window = params.get("w");
   return {
     ...(code !== null && CODE.test(code) ? { code } : {}),
     ...(path === undefined ? {} : { to: path }),
+    ...(window === "apparmor" || window === "failed" ? { window } : {}),
   };
 }

@@ -7,8 +7,11 @@ packages:
 # The allow-list is empty. better-sqlite3 joins it with the testkit package (A7 3.3).
 # `false` records a reviewed script that stays off: esbuild's postinstall (install.js) only checks
 # and links the platform binary that its @esbuild/<platform> optional dependency already holds,
-# and the build (M1.13) runs esbuild through its JavaScript API without it.
+# and the build (M1.13) runs esbuild through its JavaScript API without it. Electron's postinstall
+# (install.js) downloads its binary unverified: apps/desktop takes the package for its types only,
+# and the build fetches the pinned, hashed zip itself (apps/desktop/build.ts).
 allowBuilds:
+  electron: false
   esbuild: false
 # Fail the install when a dependency has a build script nobody reviewed.
 strictDepBuilds: true
