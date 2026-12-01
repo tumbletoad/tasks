@@ -256,7 +256,7 @@ function TodayQuestions({
               </button>
             )}
             <Questions
-              row={"kind" in row ? { ...row, ref: "" } : row}
+              row={row}
               instances={instances}
               onDismiss={
                 "kind" in row
