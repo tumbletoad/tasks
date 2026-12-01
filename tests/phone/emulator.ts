@@ -252,7 +252,7 @@ try {
   const captured = await instrument("captures");
   check(
     await until(async () => (await found('"Buy milk"')) === 1, 60_000),
-    "a capture, a title and Enter, reached the computer once",
+    "a capture, a title and Add, reached the computer once",
   );
   check(captured, "and the screen says where it went: Added to Inbox");
   await pull("capture.png", "6-capture");
@@ -260,7 +260,7 @@ try {
   check(await instrument("typesDraft"), "words typed into the capture and not sent");
   check(
     await instrument("findsDraft"),
-    "are in the field when the app starts again, and Enter sends them",
+    "are in the field when the app starts again, and Add sends them",
   );
   check(
     await until(async () => (await found('"Pick up the parcel"')) === 1, 60_000),

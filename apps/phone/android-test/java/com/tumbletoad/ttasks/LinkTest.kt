@@ -118,7 +118,7 @@ class LinkTest {
     shown(device, "1 change waits for the computer.")
   }
 
-  /** A capture: the plus, a title and Enter. The task goes to the computer, which puts it in the Inbox. */
+  /** A capture: the plus, a title and Add. The task goes to the computer, which puts it in the Inbox. */
   @Test
   fun captures() {
     val device = launch()
@@ -128,10 +128,10 @@ class LinkTest {
     plus.click()
     val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
       ?: throw AssertionError("no capture field")
-    // Enter goes to the view with the focus, as a person's tap gives it.
     field.click()
     field.text = "Buy milk"
-    device.pressEnter()
+    // The sheet's Add, as a person taps it whether the keyboard is up or not.
+    shown(device, "Add").click()
     shown(device, "Added to Inbox")
     picture(device, "capture.png")
   }
@@ -290,15 +290,14 @@ class LinkTest {
     field.text = "Pick up the parcel"
   }
 
-  /** Started again after its process ended, the app shows the words in the field, and Enter sends them. */
+  /** Started again after its process ended, the app shows the words in the field, and Add sends them. */
   @Test
   fun findsDraft() {
     val device = launch()
     val field = device.wait(Until.findObject(By.text("Pick up the parcel")), WAIT_MS)
       ?: throw AssertionError("the words typed before the app ended are gone")
     shown(device, "Connected")
-    field.click()
-    device.pressEnter()
+    shown(device, "Add").click()
     shown(device, "Added to Inbox")
   }
 
