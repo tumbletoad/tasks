@@ -99,7 +99,7 @@
 }
 
 .note a {
-  color: var(--k-accent-strong);
+  color: var(--k-accent);
 }
 
 @media (max-width: 599px) {
