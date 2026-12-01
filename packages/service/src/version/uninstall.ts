@@ -45,10 +45,13 @@ import { checkVersionFolder, commandFolder, sha256File } from "./folder.ts";
 import { isVersionFolder, owned } from "./retire.ts";
 import { createdPath, INSTALL_FILE, InstallError, stablePlan, strings } from "./switch.ts";
 
-/** One removal: a file or link, a whole folder of the program's, or a folder only when empty. */
+/**
+ * One removal: a file or link, a version folder (checked against its manifest again as it goes),
+ * or a folder only when empty.
+ */
 export interface Removal {
   readonly path: string;
-  readonly kind: "file" | "tree" | "empty-folder";
+  readonly kind: "file" | "version" | "empty-folder";
 }
 
 export interface UninstallPlan {
@@ -137,7 +140,7 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
       continue;
     }
     const problems = checkVersionFolder(path);
-    if (problems.length === 0) removals.push({ path, kind: "tree" });
+    if (problems.length === 0) removals.push({ path, kind: "version" });
     else {
       const shown = problems.slice(0, 3).join("; ");
       const more = problems.length > 3 ? ` and ${String(problems.length - 3)} more` : "";
@@ -225,6 +228,10 @@ export function applyUninstall(
           return;
         }
         rmdirSync(removal.path);
+      } else if (removal.kind === "version" && checkVersionFolder(removal.path).length > 0) {
+        // A file saved in it since the plan was shown: it stays, as an unproven folder does.
+        kept.push(removal.path);
+        return;
       } else {
         if (!existsSync(removal.path) && !isLink(removal.path)) return;
         removeOrSetAside(removal.path, holding, aside);

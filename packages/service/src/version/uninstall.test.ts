@@ -271,6 +271,22 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
     },
   );
 
+  test("a file saved in a version folder after the plan was shown keeps that folder: it is checked again as it goes", () => {
+    const layout = dailyLayout();
+    installed(layout);
+    const folder = join(layout.root, "versions", VERSION);
+    const plan = planUninstall(layout, platform);
+    expect(plan.removals).toContainEqual({ path: folder, kind: "version" });
+    // While the question stands, the person saves a file there.
+    writeFileSync(join(folder, "bin", "late-notes.txt"), "mine");
+    const done = applyUninstall(plan);
+    expect(done.failed).toEqual([]);
+    expect(done.kept).toContain(folder);
+    expect(done.removed).not.toContain(folder);
+    expect(readFileSync(join(folder, "bin", "late-notes.txt"), "utf8")).toBe("mine");
+    expect(existsSync(join(layout.root, "current"))).toBe(false);
+  });
+
   test("a version folder goes only when its manifest proves every file: a file saved in it, or one of it that changed, keeps the whole folder, and it says which and why", () => {
     const layout = dailyLayout();
     installed(layout);
