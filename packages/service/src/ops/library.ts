@@ -100,9 +100,11 @@ const AREA = "main.nodes g JOIN main.nodes s ON s.id = g.parent_id AND s.kind = 
 /** The projects `g` inside another, which they name as their area. */
 const PROJECT = "main.nodes g JOIN main.nodes s ON s.id = g.parent_id AND s.kind = 'project'";
 
-/** The pages `p` of tasks `t` (`TASK_NODE`, `TASK_LEVELS`). */
-const TASK_PAGES = `main.pages p JOIN main.tasks t ON t.id = p.owner_id ${TASK_NODE} ${TASK_LEVELS}`;
-/** The live pages of live tasks in project or area `$id` (`TASK_PAGES`). */
+/** The pages `p` of tasks and routines `t`, with their node `n` (`TASK_LEVELS`). */
+const TASK_PAGES =
+  "main.pages p JOIN main.tasks t ON t.id = p.owner_id JOIN main.nodes n ON n.id = t.id " +
+  `AND n.kind IN ('task', 'routine') ${TASK_LEVELS}`;
+/** The live pages of live tasks and routines in project or area `$id` (`TASK_PAGES`). */
 const IN_GROUP =
   "p.deleted_at IS NULL AND n.deleted_at IS NULL " +
   `AND (${PROJECT_ID} = $id OR ${AREA_ID} = $id)`;

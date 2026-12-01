@@ -272,7 +272,7 @@ describe("[A3.pages.service] the library through the request path", () => {
     expect(snapshot.pages[0]).not.toHaveProperty("body");
   });
 
-  test("a page on a task that becomes a routine stays in the library, held by the routine", async () => {
+  test("a page on a task that becomes a routine stays in the library, held by the routine, and in its project's list", async () => {
     const added = await call(
       "task.add",
       {
@@ -316,6 +316,11 @@ describe("[A3.pages.service] the library through the request path", () => {
     });
     const found = await call("task.search", { q: "fern", scope: "library" });
     expect((found["rows"] as Json[]).map((r) => r["ref"])).toContain(fern);
+    // The project it sits in lists the page among its tasks' pages, once, and counts it.
+    const garden = await call("page.read", { target: "Home/Garden" });
+    const listed = (garden["task_pages"] as Json[]).filter((p) => p["ref"] === fern);
+    expect(listed).toEqual([expect.objectContaining({ ref: fern, task: ref })]);
+    expect((garden["more"] as Json)["task_pages"]).toBe(0);
   });
 
   test("a page in the Trash is not read as a live page, and its history still is", async () => {
