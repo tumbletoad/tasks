@@ -7,7 +7,16 @@
 // levels. Then the screens at 1,440 and 390 px. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, drawnNow, eachTheme, hold, picture, signIn, taskWindow } from "./page.ts";
+import {
+  axeFound,
+  drawnNow,
+  eachTheme,
+  hold,
+  openRow,
+  picture,
+  signIn,
+  taskWindow,
+} from "./page.ts";
 import type { TreeProject, TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -467,7 +476,9 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       }
     });
 
-    // Checking the task off asks, naming its open steps; Enter takes all of it.
+    // Checking the task off in its window, opened again from its row, asks, naming its open
+    // steps; Enter takes all of it.
+    await openRow(page, tree.rivers.ref);
     await card.locator('[data-part="check"]').first().click();
     await expect(dialog(page)).toContainText("2 subtasks are still open:");
     await expect(dialog(page)).toContainText("Find three sources");
@@ -525,6 +536,8 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(dialog(page)).toContainText("Ask the library");
     await dialog(page).getByRole("button", { name: "This task and all its subtasks" }).click();
     await expect(toast(page)).toHaveText("Done");
+    await top.locator('[data-part="window-close"]').click();
+    await expect(top).toHaveCount(0);
 
     // Completed reads the finished steps as any finished task.
     await menu(page).getByRole("link", { name: "Completed" }).click();

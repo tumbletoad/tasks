@@ -5,7 +5,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { eachTheme, openTask, picture, showsSpace, signIn, taskOn } from "./page.ts";
+import { eachTheme, openTask, picture, showsSpace, signIn, taskOn, taskWindow } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** A new task of Mira's in the Inbox, for one test alone. */
@@ -273,8 +273,8 @@ test.describe("[A5.3.9.e2e.session-end] A session that ended blocks nothing", ()
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(scroll, `horizontal scroll at ${String(width)} px`).toBeLessThanOrEqual(0);
-        await p.row.scrollIntoViewIfNeeded();
-        await picture(p.row, `sessions-${theme}-${String(width)}.png`);
+        // The sessions are the window's: its picture.
+        await picture(taskWindow(page, ref), `sessions-${theme}-${String(width)}.png`);
       }
     });
     world.release(ref);
