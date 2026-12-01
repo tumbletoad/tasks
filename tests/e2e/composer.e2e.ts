@@ -1094,6 +1094,8 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const size = page.viewportSize();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      // At 390 px the properties are behind Details.
+      if (width === 390) await row.locator('[data-part="window-details"]').click();
       await unsaved.scrollIntoViewIfNeeded();
       await picture(page, `retried-priority-${String(width)}.png`);
     }

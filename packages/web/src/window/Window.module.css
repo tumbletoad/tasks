@@ -1,6 +1,6 @@
 /*
  * The window over the page. From 720 px: a fixed size, the header across the top, the heading and the
- * main column on the left with the foot fixed under it, the properties in one 288 px column on the
+ * main column on the left with the foot fixed under it, the properties in one 336 px column on the
  * right. Only the main column and the properties scroll, each in itself, so nothing that grows
  * moves what is being read. Below 720 px: the whole screen, one scrolling column, the header stuck
  * to the top and the foot to the bottom, the properties behind Details under the heading. Tokens
@@ -33,7 +33,7 @@
 
 .frame {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 288px;
+  grid-template-columns: minmax(0, 1fr) 336px;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "head head"
@@ -210,7 +210,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 20px 24px;
+  padding: 20px 16px 24px;
   border-inline-start: 1px solid var(--k-line);
 }
 

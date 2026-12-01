@@ -5,7 +5,7 @@
 // 390 px for review.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
+import { picture, showsSpace, signIn, taskWindow, violations, watchViolations } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -47,8 +47,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     await watchViolations(page);
     await signIn(page, world, `/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = taskOn(page, ref);
-    const body = row.locator('[data-part="window-dialog"]');
+    const body = taskWindow(page, ref);
     const live = body.locator('[data-part="source"]:not([data-removed])');
     const wrong = live.and(body.locator('[data-kind="ticket"]'));
     await expect(live).toHaveCount(2, { timeout: SLOW_MS });
@@ -137,7 +136,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     await watchViolations(page);
     await signIn(page, world, `/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const body = taskOn(page, ref).locator('[data-part="window-dialog"]');
+    const body = taskWindow(page, ref);
     const removedLine = body.locator('[data-part="removed"]');
     await removedLine.getByRole("button", { name: "Show" }).click({ timeout: SLOW_MS });
     const captures = body.locator('[data-part="source"][data-removed] [data-part="captures-to"]');

@@ -59,7 +59,7 @@ const rows = async (control: Locator) =>
   ).size;
 
 test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at every width and in both themes", () => {
-  test("the menu, Today, Open, an area, a project and an expanded task at 1,280, 1,440, 1,920 and 390 px, nothing scrolling sideways", async ({
+  test("the menu, Today, Open, an area, a project and a task's window at 1,280, 1,440, 1,920 and 390 px, nothing scrolling sideways", async ({
     browser,
     large,
   }) => {
@@ -90,13 +90,17 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
               fullPage: name !== "open",
             });
           }
-          // The first task of Open, expanded: its facts and its composer.
+          // The first task of Open in its window: its facts and its composer.
           await open(page, large, "open");
           const first = page.locator("main li[data-key]").first();
           await first.locator('[data-part="title"]').click();
-          await expect(first.locator("dl")).toBeVisible({ timeout: SLOW_MS });
-          expect(await sideways(page), `expanded at ${String(width)} px`).toBeLessThanOrEqual(0);
-          await picture(first, `owner-expanded-${theme}-${String(width)}.png`);
+          const window = page.locator('[data-part="window-dialog"]');
+          if (width === 390) await window.locator('[data-part="window-details"]').click();
+          await expect(window.locator("dl")).toBeVisible({ timeout: SLOW_MS });
+          expect(await sideways(page), `window at ${String(width)} px`).toBeLessThanOrEqual(0);
+          await picture(page, `owner-window-${theme}-${String(width)}.png`);
+          await page.keyboard.press("Escape");
+          await expect(window).toHaveCount(0);
           // Narrow, the menu is a drawer with the same entries.
           if (width === 390) {
             await page.getByRole("button", { name: "Menu" }).click();

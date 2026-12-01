@@ -12,9 +12,10 @@ import {
   picture,
   showsSpace,
   signIn,
+  taskOn,
+  taskWindow,
   violations,
   watchViolations,
-  taskOn,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -66,7 +67,7 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
     const row = taskOn(page, ref);
-    const body = row.locator('[data-part="window-dialog"]');
+    const body = taskWindow(page, ref);
     const box = row.locator('[data-part="text-edit"]');
     const note = body.locator('[data-entry="note"]').filter({ hasText: "Ana." });
     await expect(note).toHaveCount(1, { timeout: SLOW_MS });
