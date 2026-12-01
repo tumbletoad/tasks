@@ -489,12 +489,43 @@ function toolCommand(op: Operation): TreeCommand {
       };
     case "task.folder_clear":
       return { command: op.kind, input: { node: op.task } };
+    case "task.complete":
+    case "task.archive":
+    case "task.wrap_up":
+    case "task.delete":
+    case "task.restore":
+      return { command: op.kind, input: inputOf(op) };
+    // The tree's own `task.reopen` answers its other callers by rows.
+    case "task.reopen":
+      return { command: "task.unfinish", input: inputOf(op) };
     default:
       throw new AppError({
         code: "internal",
-        message: "The service built an operation an update does not send.",
+        message: "The service built an operation it sends no command of the tree's for.",
       });
   }
+}
+
+/** An operation's fields, without its kind. */
+function inputOf(op: Operation): Record<string, unknown> {
+  const input: Record<string, unknown> = { ...op };
+  delete input["kind"];
+  return input;
+}
+
+/**
+ * Sends today's operations as the tree's commands that stand for them. The request's shape is
+ * held to today's rules first, by the names and indexes it has there: what the tree does not take
+ * yet, then each operation's own rules. A refusal's task is found from the operations.
+ */
+function submitOperations(
+  call: Call,
+  sent: readonly Operation[],
+  options: Parameters<typeof submit>[2] = {},
+): Promise<WriteResult> {
+  checkPlan(call.entry, [...sent]);
+  const checked = checkedOperations(call, sent);
+  return submit(call, { commands: checked.map(toolCommand) }, { ...options, operations: checked });
 }
 
 /**
@@ -4759,33 +4790,23 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const dismissOnly = ops.every(
       (op) => op.kind === "task.patch" && Object.keys(op.set ?? {}).join() === "reviewed_at",
     );
-    // The request's shape held to today's rules first, by the names and indexes it has there: what
-    // the tree does not take yet, then each operation's own rules.
-    const sent = [...groups, ...ops];
-    checkPlan(call.entry, sent);
-    const checked = checkedOperations(call, sent);
     let submitted: WriteResult;
     try {
-      submitted = await submit(
-        call,
-        { commands: checked.map(toolCommand) },
-        {
-          active: !anyLifecycle,
-          operations: checked,
-          ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
-          inserted: { at: 0, count: groups.length },
-          answer: {
-            ...stayedOf(move),
-            made,
-            fields: [...new Set(fields)],
-            paths: ops.map((op, i) => updatePath(op, sourcePaths.get(i))),
-          },
-          pathOf: (i, field) =>
-            ops[i]?.kind === "task.patch" && field !== undefined && /^[a-z_]+$/u.test(field)
-              ? `set.${field}`
-              : undefined,
+      submitted = await submitOperations(call, [...groups, ...ops], {
+        active: !anyLifecycle,
+        ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
+        inserted: { at: 0, count: groups.length },
+        answer: {
+          ...stayedOf(move),
+          made,
+          fields: [...new Set(fields)],
+          paths: ops.map((op, i) => updatePath(op, sourcePaths.get(i))),
         },
-      );
+        pathOf: (i, field) =>
+          ops[i]?.kind === "task.patch" && field !== undefined && /^[a-z_]+$/u.test(field)
+            ? `set.${field}`
+            : undefined,
+      });
     } catch (error) {
       throw keyHeld(error, linkTask, links) ?? error;
     }
@@ -4949,7 +4970,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const groups = named.groups;
     const sent = [...ops.slice(0, own), ...groups, ...ops.slice(own)];
     const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    const submitted = await submit(call, sent, {
+    // A finish with follow-ups makes drafts, which are written by today's operations still.
+    const send = sent.length === own ? submitOperations : submit;
+    const submitted = await send(call, sent, {
       ...(own > 1 ? { wrapUp: 1 } : {}),
       inserted: { at: own, count: groups.length },
       warnings: [...folders.warnings, ...unnamed],
@@ -4975,7 +4998,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const task = await taskOf(call);
     const reason = input["reason"];
-    const result = await submit(call, [
+    const result = await submitOperations(call, [
       { kind: "task.reopen", task, ...(typeof reason === "string" ? { reason } : {}) },
     ]);
     return answerOf(call, result);
@@ -5023,7 +5046,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       }
       ops = found.tasks.map((task) => ({ kind: "task.restore", task, change: change as Id<"op"> }));
     }
-    return answerOf(call, await submit(call, ops));
+    return answerOf(call, await submitOperations(call, ops));
   },
 
   "task.trash": async (call) => {

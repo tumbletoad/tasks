@@ -34,7 +34,6 @@ import {
 import {
   findNode,
   findPage,
-  KEY,
   problem,
   read,
   refText,
@@ -262,7 +261,7 @@ const nodeInstruct: Run = (tx, input) => {
 const keyOf =
   (name: string) =>
   (f: Fields): string =>
-    f.text(name, KEY);
+    f.name(name);
 
 /** Today's reader, then nothing left unread. */
 const whole =
@@ -285,7 +284,7 @@ const onePage: Check = (f) => {
 const holderKey = (f: Fields): { on: string } | { task: string } => {
   if (f.has("task")) return { task: f.reference("task") };
   required(f, "on");
-  return { on: f.text("on", KEY) };
+  return { on: f.name("on") };
 };
 
 const checkCreate: Check = (f) => {
