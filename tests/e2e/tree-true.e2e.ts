@@ -58,8 +58,8 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     if (ref === undefined) throw new Error("the task was not added");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await open(page, world, "/inbox");
-    const task = row(page, title);
-    await task.locator('[data-part="title"]').click();
+    await row(page, title).locator('[data-part="title"]').click();
+    const task = page.locator('[data-part="window-dialog"]');
     await task.locator('[data-part="status"]').getByText("Waiting", { exact: true }).click();
     const exit = task.locator('[data-part="triage"]');
     await expect(exit).toHaveText("Move to Waiting", { timeout: SLOW_MS });
@@ -78,6 +78,8 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
         { timeout: SLOW_MS },
       )
       .toMatchObject({ status: "waiting", inbox: false });
+    await task.locator('[data-part="window-close"]').click();
+    await expect(task).toHaveCount(0);
     await menu(page)
       .getByRole("link", { name: /^Waiting, / })
       .click();

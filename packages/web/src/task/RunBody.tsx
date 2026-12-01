@@ -9,7 +9,7 @@ import type { Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import { sayMsg } from "../row/say.ts";
-import css from "./Expanded.module.css";
+import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { runView } from "./runs.ts";
 

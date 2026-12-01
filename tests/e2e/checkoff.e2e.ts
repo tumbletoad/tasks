@@ -6,7 +6,7 @@
 // page. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn } from "./page.ts";
+import { picture, showsSpace, signIn, taskWindow } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -28,19 +28,19 @@ async function addMany(world: World, count: number, tag: string): Promise<string
 }
 
 /** Records the row's state in every frame from now on: "open", "checked" or "gone". */
-async function watchRow(page: Page, ref: string): Promise<() => Promise<string[]>> {
-  await page.evaluate((ref) => {
+async function watchRow(page: Page, at: string): Promise<() => Promise<string[]>> {
+  await page.evaluate((at) => {
     const seen: string[] = [];
     (window as unknown as { seen: string[] }).seen = seen;
     const tick = () => {
-      const row = document.querySelector(`main li[data-task="${ref}"]`);
+      const row = document.querySelector(at);
       const box = row?.querySelector<HTMLInputElement>('[data-part="check"]');
       const state = row === null ? "gone" : box?.checked === true ? "checked" : "open";
       if (seen.at(-1) !== state) seen.push(state);
       requestAnimationFrame(tick);
     };
     tick();
-  }, ref);
+  }, at);
   return () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
 }
 
@@ -94,15 +94,13 @@ test.describe("[A5.3.12.e2e.checkoff-pending] A task checked off in its card or 
     // The page's own clock: the hold ends when the test moves it, whatever the machine's speed.
     await page.clock.install();
 
-    // The card, expanded from its link.
+    // The task's window, opened from its link.
     await signIn(page, world, `/s/${world.mira.id}/task/${card}`);
     await showsSpace(page, world.mira.name);
-    const cardRow = rowOf(page, card);
-    await expect(cardRow.locator('[data-part="title"]')).toHaveAttribute("aria-expanded", "true", {
-      timeout: SLOW_MS,
-    });
+    const cardRow = taskWindow(page, card);
+    await expect(cardRow).toBeVisible({ timeout: SLOW_MS });
     let release = await hold(page, "task.finish");
-    let seen = await watchRow(page, card);
+    let seen = await watchRow(page, `[data-part="window-dialog"][data-ref="${card}"]`);
     await cardRow.locator('[data-part="check"]').first().click();
     await page.clock.runFor(2_000);
     await expect(cardRow.locator('[data-part="check"]').first()).toBeChecked();
@@ -117,7 +115,7 @@ test.describe("[A5.3.12.e2e.checkoff-pending] A task checked off in its card or 
     const foundRow = rowOf(page, found);
     await expect(foundRow).toBeVisible({ timeout: SLOW_MS });
     release = await hold(page, "task.finish");
-    seen = await watchRow(page, found);
+    seen = await watchRow(page, `main li[data-task="${found}"]`);
     await foundRow.locator('[data-part="check"]').click();
     await page.clock.runFor(2_000);
     await expect(foundRow.locator('[data-part="check"]')).toBeChecked();
@@ -146,7 +144,7 @@ async function checkOffAndTrash(page: Page, world: World): Promise<void> {
   // The check-off: checked at once, gone while its answer is held.
   await expect(rowOf(page, done)).toBeVisible({ timeout: SLOW_MS });
   const finish = await hold(page, "task.finish");
-  const doneSeen = await watchRow(page, done);
+  const doneSeen = await watchRow(page, `main li[data-task="${done}"]`);
   await rowOf(page, done).locator('[data-part="check"]').click();
   await expect(rowOf(page, done)).toHaveCount(0);
   finish();
@@ -163,7 +161,7 @@ async function checkOffAndTrash(page: Page, world: World): Promise<void> {
 
   // Move to Trash by its key: gone while its answer is held, and gone after.
   const moved = await hold(page, "task.delete");
-  const trashSeen = await watchRow(page, trashed);
+  const trashSeen = await watchRow(page, `main li[data-task="${trashed}"]`);
   await rowOf(page, trashed).locator('[data-part="title"]').focus();
   await page.keyboard.press("Delete");
   await expect(rowOf(page, trashed)).toHaveCount(0);
@@ -201,9 +199,9 @@ test.describe("[A5.3.12.e2e.checkoff-reload] A check-off waiting behind an edit 
     await page.clock.install();
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
-    const row = rowOf(page, ref);
-    const title = row.locator('[data-part="title"]');
-    await expect(title).toHaveAttribute("aria-expanded", "true", { timeout: SLOW_MS });
+    const row = taskWindow(page, ref);
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    const title = row.locator('[data-part="window-title"]');
     let finishes = 0;
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/op/task.finish")) finishes += 1;

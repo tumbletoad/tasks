@@ -5,7 +5,7 @@
 import { expect, type Route } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { signIn } from "./page.ts";
+import { signIn, taskOn, taskWindow } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 /**
@@ -38,21 +38,22 @@ function holdFirst(earlier: (body: string) => string) {
 }
 
 test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () => {
-  test("a late receipt list keeps Running; a Running tile expands its row, and the strip opens another only on purpose @one-browser", async ({
+  test("a late receipt list keeps Running; a Running tile opens the task's window, and the strip opens another only on purpose @one-browser", async ({
     page,
     world,
   }) => {
     await signIn(page, world, `/s/${world.mira.id}/project/${world.spare.area}`);
     // Its own task: the open test launches `world.task`, and a file's tests share the world.
     world.hold(world.spare.ref);
-    const row = page.locator(`li[data-task="${world.spare.ref}"]`);
+    const row = taskOn(page, world.spare.ref);
     const main = row.locator('[data-part="title"]');
     const tile = row.locator('[data-part="tile"]');
-    // The row's one tile is the effective instance's. An expanded row hides it:
-    // the expanded row's strip has a button per instance, which opens like a Ready tile.
+    // The row's one tile is the effective instance's. The window's strip has a button per
+    // instance, which opens like a Ready tile.
     await expect(tile).toHaveAccessibleName(`Open in ${FAKE_INSTANCE.label}`);
     await Promise.all([page.waitForResponse("**/api/v1/launch/list"), main.click()]);
-    await expect(main).toHaveAttribute("aria-expanded", "true");
+    const card = taskWindow(page, world.spare.ref);
+    await expect(card).toBeVisible();
 
     // The first receipt list after the click answers only after the session runs, and as the
     // service read it before this launch's session ran: an answer read after that would change
@@ -86,11 +87,11 @@ test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () =>
     await expect(tile).toHaveAttribute("data-state", "running");
     await page.unroute("**/api/v1/launch/list");
 
-    // Running: a click on the tile expands the row and starts nothing.
-    await main.click();
-    await expect(main).toHaveAttribute("aria-expanded", "false");
+    // Running: a click on the tile opens the window and starts nothing.
+    await card.locator('[data-part="window-close"]').click();
+    await expect(card).toHaveCount(0);
     await tile.click();
-    await expect(main).toHaveAttribute("aria-expanded", "true");
+    await expect(card).toBeVisible();
     await page.waitForTimeout(1_000);
     expect(world.terminal()).toHaveLength(before + 1);
     // The strip says the session runs, and opens a second one when the person asks for it.

@@ -1,5 +1,5 @@
-// What a row's controls do (Row.tsx), apart from the row so the expanded task's seam can take it
-// too without a cycle.
+// What a row's controls do (Row.tsx), apart from the row so the task's window can take it too
+// without a cycle.
 import type { Instance } from "@ttasks/contracts/runs";
 import type { Receipt, Run } from "../api.ts";
 import type { TaskRow } from "@ttasks/client/store";
@@ -24,10 +24,11 @@ export interface OpenWith {
 
 /** What a row's controls do. The list keeps one object for every row, so it never changes. */
 export interface RowActions {
-  /** The title or summary was clicked: expand or collapse. */
-  readonly toggle: (task: TaskRow) => void;
-  /** The tile shows a launch on its way or done: expand to its thread entry. */
-  readonly expand: (task: TaskRow) => void;
+  /**
+   * Shows the task in the view's window: a row's title, its tile while its session runs, or a link
+   * in the window, which the window follows. `rename`: with its title's editor open (F2).
+   */
+  readonly show: (task: Pick<TaskRow, "ref">, how?: "rename") => void;
   /**
    * Open the task in an instance, with the composer's `text` as the request, which is saved on the
    * task, or with `request`, a note of the person's already there: the receipt of the launch the
@@ -73,7 +74,7 @@ export interface RowActions {
 }
 
 /** The actions that only read the task or stop its work: all a task in the Trash keeps. */
-type Reading = "toggle" | "expand" | "current" | "copy" | "folder" | "openInT3" | "stop";
+type Reading = "show" | "current" | "copy" | "folder" | "openInT3" | "stop";
 
 /**
  * Every other action, for a task in the Trash: nothing happens. The type makes an action added
@@ -97,8 +98,7 @@ export function readOnly(actions: RowActions): RowActions {
   if (found === undefined) {
     found = {
       ...INERT,
-      toggle: actions.toggle,
-      expand: actions.expand,
+      show: actions.show,
       current: actions.current,
       copy: actions.copy,
       folder: actions.folder,

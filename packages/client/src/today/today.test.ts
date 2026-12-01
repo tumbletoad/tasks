@@ -26,7 +26,6 @@ import type { Clock } from "./dates.ts";
 import {
   CHANGES_LIMIT,
   dayNumbersOf,
-  holdExpanded,
   inNext,
   todayOf,
   viewCounts,
@@ -298,57 +297,6 @@ describe("[A5.3.4.web.today] Today's sections and numbers", () => {
     const old = [{ task: quiet[0]?.id ?? "", actor: "Codex", at: CLOCK.now - 8 * 86_400_000 }];
     expect(titles(todayOf(quiet, CLOCK, { changes: old })).changes).toBeUndefined();
   });
-
-  test("an expanded task stays at its place in its section until it is collapsed", () => {
-    const a = task({ title: "a", focus_on: "2026-11-12", priority: 1 });
-    const b = task({ title: "b", focus_on: "2026-11-12", priority: 2 });
-    const c = task({ title: "c", focus_on: "2026-11-12", priority: 3 });
-    const before = todayOf([a, b, c], CLOCK).sections;
-    expect(before.map((s) => s.key)).toEqual(["focus"]);
-    // An agent unstars b and gives it a date on Saturday: it would move to This week.
-    const moved: TaskRow = {
-      ...Object.fromEntries(Object.entries(b).filter(([key]) => key !== "focus_on")),
-      due_date: "2026-11-14",
-    } as TaskRow;
-    const after = todayOf([a, moved, c], CLOCK).sections;
-    expect(after.map((s) => [s.key, s.tasks.map((t) => t.title)])).toEqual([
-      ["focus", ["a", "c"]],
-      ["week", ["b"]],
-    ]);
-    const held = holdExpanded(after, { task: moved, section: "focus", index: 1 });
-    expect(held.map((s) => [s.key, s.tasks.map((t) => t.title)])).toEqual([
-      ["focus", ["a", "b", "c"]],
-    ]);
-    expect(held[0]?.tasks[1]).toBe(moved);
-    // Completed by an agent: off Today, still where it was.
-    const done = { ...b, lifecycle: "completed" };
-    const gone = holdExpanded(todayOf([a, done, c], CLOCK).sections, {
-      task: done,
-      section: "focus",
-      index: 1,
-    });
-    expect(gone.map((s) => s.tasks.map((t) => t.title))).toEqual([["a", "b", "c"]]);
-    // A task Today never showed (named by the URL) sits at the top of Focus; one it shows stays.
-    const other = task({ title: "backlog", status: "backlog" });
-    const linked = holdExpanded(todayOf([a, other], CLOCK).sections, { task: other });
-    expect(linked.map((s) => s.tasks.map((t) => t.title))).toEqual([["backlog", "a"]]);
-    const there = todayOf([a, b], CLOCK).sections;
-    expect(holdExpanded(there, { task: b })).toBe(there);
-    expect(holdExpanded(there, { task: b, section: "focus", index: 1 })).toBe(there);
-  });
-
-  test("an expanded task an update re-sorts inside its section stays at its place", () => {
-    const a = task({ title: "a", focus_on: "2026-11-12", priority: 1 });
-    const b = task({ title: "b", focus_on: "2026-11-12", priority: 2 });
-    const c = task({ title: "c", focus_on: "2026-11-12", priority: 3 });
-    // An agent lowers a's priority: Focus would put it last.
-    const lowered = { ...a, priority: 4 };
-    const after = todayOf([lowered, b, c], CLOCK).sections;
-    expect(after.map((s) => s.tasks.map((t) => t.title))).toEqual([["b", "c", "a"]]);
-    const held = holdExpanded(after, { task: lowered, section: "focus", index: 0 });
-    expect(held.map((s) => s.tasks.map((t) => t.title))).toEqual([["a", "b", "c"]]);
-    expect(held[0]?.tasks[0]).toBe(lowered);
-  });
 });
 
 // --- The property --------------------------------------------------------------------------------
@@ -438,14 +386,7 @@ describe("[A5.3.4.web.today-disjoint] property: no task in two sections", () => 
           maxLength: 20,
         }),
         fc.integer({ min: 0, max: 6 }),
-        maybe(
-          fc.record({
-            i: fc.nat(60),
-            section: maybe(fc.constantFrom<TodaySection>("focus", "week", "next", "changes")),
-            index: fc.nat(10),
-          }),
-        ),
-        (CLOCK, drafts, changeDrafts, nextLimit, holdDraft) => {
+        (CLOCK, drafts, changeDrafts, nextLimit) => {
           const base = dayNumber(CLOCK.today) ?? 0;
           const dayAt = (offset: number | undefined) =>
             offset === undefined ? undefined : dateOf(base + offset);
@@ -534,28 +475,6 @@ describe("[A5.3.4.web.today-disjoint] property: no task in two sections", () => 
             dueRoutines: 0,
             waiting: active.filter((t) => t.status === "waiting" && !t.inbox).length,
           });
-          // Holding the expanded task keeps every section disjoint and puts it where it was.
-          if (holdDraft !== undefined) {
-            const heldTask = tasks[holdDraft.i];
-            if (heldTask !== undefined) {
-              const held = holdExpanded(today.sections, {
-                task: heldTask,
-                ...(holdDraft.section === undefined ? {} : { section: holdDraft.section }),
-                index: holdDraft.index,
-              });
-              const ids = held.flatMap((s) => s.tasks.map((t) => t.id));
-              expect(new Set(ids).size).toBe(ids.length);
-              const home = held.find((s) => s.tasks.some((t) => t.id === heldTask.id));
-              expect(home?.key).toBe(holdDraft.section ?? seen.get(heldTask.id) ?? "focus");
-              // At its place there, as near as the section's length allows.
-              if (holdDraft.section !== undefined && home !== undefined) {
-                expect(home.tasks.findIndex((t) => t.id === heldTask.id)).toBe(
-                  Math.min(holdDraft.index, home.tasks.length - 1),
-                );
-              }
-              for (const s of held) expect(s.tasks.length).toBeGreaterThan(0);
-            }
-          }
         },
       ),
       { numRuns: 500 },

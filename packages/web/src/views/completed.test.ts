@@ -210,58 +210,8 @@ describe("[A5.3.5.web.completed] Completed: the source over the read of finished
     ]);
   });
 
-  test("the expanded task stays where it was shown, or on top of its group when the rows do not hold it", () => {
-    const rows = [done("M-1", "2026-11-10"), done("M-2", "2026-10-01"), done("M-5", "2026-10-03")];
-    // A link named it: on top of its month.
-    const linked = done("M-9", "2026-10-20");
-    expect(shown(completedGroups(rows, CLOCK, { task: linked }))).toEqual([
-      ["November", ["M-1"]],
-      ["October", ["M-9", "M-2", "M-5"]],
-    ]);
-    // Reopened while expanded: it stays in its group, at its place, until it is collapsed.
-    const open = reopened(rows[2]);
-    expect(
-      shown(
-        completedGroups([rows[0], rows[1], open] as TaskRow[], CLOCK, {
-          task: open,
-          group: "c:2026-10",
-          index: 1,
-        }),
-      ),
-    ).toEqual([
-      ["November", ["M-1"]],
-      ["October", ["M-2", "M-5"]],
-    ]);
-    // Held and in the rows: once.
-    expect(
-      completedGroups(rows, CLOCK, { task: rows[0] as TaskRow }).flatMap(
-        (g) => g.sections[0]?.tasks ?? [],
-      ),
-    ).toHaveLength(3);
-    // A link's row has no finish time. Held at its place, it shows the page's whole row; held in
-    // the untitled group, where it went before the page came, it joins its month once the page
-    // holds it.
-    const bare = {
-      ...Object.fromEntries(
-        Object.entries(rows[2] as TaskRow).filter(
-          ([c]) => c !== "finished_at" && c !== "completed_at",
-        ),
-      ),
-      title: "Task M-5 (from a link)",
-    } as unknown as TaskRow;
-    const kept = completedGroups(rows, CLOCK, { task: bare, group: "c:2026-10", index: 0 });
-    expect(shown(kept)).toEqual([
-      ["November", ["M-1"]],
-      ["October", ["M-5", "M-2"]],
-    ]);
-    expect(kept[1]?.sections[0]?.tasks[0]).toBe(rows[2]);
-    const early = completedGroups(rows, CLOCK, { task: bare, group: "c:", index: 0 });
-    expect(shown(early)).toEqual([
-      ["November", ["M-1"]],
-      ["October", ["M-2", "M-5"]],
-    ]);
-    expect(early[1]?.sections[0]?.tasks[1]).toBe(rows[2]);
-    // The feed's row of a task completed again moves it to its new month.
+  test("a task completed again moves to its new month", () => {
+    const rows = [done("M-1", "2026-11-10"), done("M-2", "2026-10-01")];
     const again = { ...rows[1], finished_at: Date.UTC(2026, 10, 12, 9) } as TaskRow;
     expect(completedGroups([again], CLOCK).map((g) => g.title)).toEqual(["November"]);
   });

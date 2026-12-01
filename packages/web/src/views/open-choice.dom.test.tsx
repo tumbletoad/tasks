@@ -257,7 +257,7 @@ function serve(instances: readonly Instance[]) {
   });
 }
 
-const rowOf = (task: TaskRow) => container.querySelector<HTMLElement>(`[data-task="${task.ref}"]`);
+const rowOf = (task: TaskRow) => document.querySelector<HTMLElement>(`[data-task="${task.ref}"]`);
 
 /** `task` expanded, the other one collapsed. */
 async function expand(task: TaskRow) {
@@ -276,7 +276,7 @@ async function showWith(instances: readonly Instance[]) {
 }
 
 const part = (name: string) =>
-  container.querySelector<HTMLButtonElement>(`[data-part="strip"] [data-part="${name}"]`);
+  document.querySelector<HTMLButtonElement>(`[data-part="strip"] [data-part="${name}"]`);
 const tileOf = (task: TaskRow) => rowOf(task)?.querySelector<HTMLElement>('[data-part="tile"]');
 /** What the Open button says it opens in. */
 const openSays = () => part("open")?.querySelector("span > span:not([data-off])")?.textContent;
@@ -469,7 +469,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
       return agent(`a${String(i)}`, app, `${app} · ${String(i)}`, (i % 8) + 1);
     });
     await showWith(fifteen);
-    expect(container.querySelectorAll('[data-part="strip"] [data-part="open"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-part="strip"] [data-part="open"]')).toHaveLength(1);
     click(part("open-other"));
     await settle();
     expect(groups()).toEqual(apps);

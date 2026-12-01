@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { showsSpace, signIn, violations, watchViolations } from "./page.ts";
+import { showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
@@ -73,12 +73,14 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       await dialog.getByRole("button", { name: "Use this folder" }).click();
       await expect(toast(page)).toContainText("1 folder inside the old one moved along");
       await expect(line).toContainText(join("two", `billing-${browser}`));
-      const row = page.locator(`li[data-task="${ref}"]`);
+      const row = taskOn(page, ref);
       await row.locator('[data-part="title"]').click();
       const place = row.locator('[data-part="place"]');
       await expect(place).toContainText(join("two", `billing-${browser}`, "invoices"));
       // The folder followed the one on disk: there is nothing to put back.
       await expect(toastAction(page)).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
 
       // Clear: the folder goes, with no Undo; Ctrl+Z takes back nothing.
       await line.getByRole("button", { name: "Clear" }).click();
@@ -110,7 +112,7 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       })) as { tasks: readonly { ref: string }[] };
       const ref = added.tasks[0]?.ref ?? "";
       await signedIn(page, world, `/s/${world.mira.id}/inbox`);
-      const row = page.locator(`li[data-task="${ref}"]`);
+      const row = taskOn(page, ref);
       await row.locator('[data-part="title"]').click();
       const place = row.locator('[data-part="place"]');
       await expect(place).toHaveAttribute("data-state", "work_folder");
@@ -179,7 +181,7 @@ test.describe("[A7.3.12.m5-14.e2e.open-refused] Open refused on its folder offer
       mkdirSync(checkoutFolder);
 
       await signedIn(page, world, `/s/${world.mira.id}/inbox`);
-      const row = page.locator(`li[data-task="${first}"]`);
+      const row = taskOn(page, first);
       const before = world.terminal().length;
       await row.locator('[data-part="tile"]').click();
       await expect(toast(page)).toContainText("was not found on this machine");
@@ -198,7 +200,9 @@ test.describe("[A7.3.12.m5-14.e2e.open-refused] Open refused on its folder offer
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
 
       // A folder replaced at its path: the line offers to use it, or to choose another.
-      const next = page.locator(`li[data-task="${second}"]`);
+      await page.keyboard.press("Escape");
+      await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
+      const next = taskOn(page, second);
       await next.locator('[data-part="title"]').click();
       await next
         .getByRole("toolbar")

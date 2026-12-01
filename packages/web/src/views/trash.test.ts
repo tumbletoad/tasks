@@ -61,21 +61,6 @@ describe("[A5.trash.web] the Trash's groups and pages", () => {
     ]);
   });
 
-  test("the expanded task stays where it was shown when it is restored, and one a link named heads the list", () => {
-    const big = removal("op_big", 3);
-    const rows = [row(3, big), row(4, big), row(5, big)];
-    // M-4, expanded second in its group, is restored: the page's read leaves it out, the live row
-    // has no tombstone; it stays second until collapsed.
-    const restored = row(4, undefined, false);
-    const held = { task: restored, group: "x:op_big", index: 1 };
-    expect(shape(trashGroups([rows[0] as TrashedRow, rows[2] as TrashedRow], face, held))).toEqual([
-      ["x:op_big", "user moved 3", "Restore op_big", ["M-3", "M-4", "M-5"]],
-    ]);
-    // A link's task the pages read so far do not hold: on top.
-    const linked = row(40, undefined);
-    expect(shape(trashGroups(rows, face, { task: linked }))[0]).toEqual(["x:", "", null, ["M-40"]]);
-  });
-
   test("the source reads on from the last page's cursor with the search's words, until the limit", async () => {
     const asked: unknown[] = [];
     const pages = [

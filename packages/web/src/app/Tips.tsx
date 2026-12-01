@@ -103,8 +103,12 @@ export function Tips() {
       const byFocus = focused;
       hide();
       // The page moved, and the mouse may rest on the same element still: no pointer event tells
-      // of that, so its label comes after the rest, as if the mouse had just arrived.
-      if (element !== undefined && !byFocus && element.matches(":hover")) show(element, REST_MS);
+      // of that, so its label comes after the rest, as if the mouse had just arrived. A label of
+      // the focused control comes back at once where the control is now (a window's column
+      // scrolls a control the keyboard reaches into view).
+      if (element === undefined) return;
+      if (byFocus && element === document.activeElement) show(element, 0, true);
+      else if (!byFocus && element.matches(":hover")) show(element, REST_MS);
     };
     document.addEventListener("pointerover", onOver);
     document.addEventListener("focusin", onFocus);

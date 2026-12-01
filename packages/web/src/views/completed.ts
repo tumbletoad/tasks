@@ -12,7 +12,6 @@ import { finishedDayOf } from "../row/model.ts";
 import { formatDay, type Clock } from "@ttasks/client/today";
 import { taskRow, type TaskRow } from "@ttasks/client/store";
 import type { Page, PageSource } from "../store/queries.ts";
-import type { HeldRow } from "./TaskList.tsx";
 
 type Finished = Client["task"]["finished"];
 
@@ -116,44 +115,18 @@ const PREFIX = "c:";
 /**
  * Completed's groups: "Checked off" first, then one group per month, newest first, each in the
  * order the rows came in. A dropped task sits in the month it was dropped in, its row marked so.
- * `held` is the expanded task: it stays in the group and at the place it was shown, also when it
- * was reopened or the rows do not hold it (a link named it); without a place, at the top of its
- * group.
  */
 export function completedGroups(
   rows: readonly TaskRow[],
   clock: Pick<Clock, "today" | "timeZone" | "locale">,
-  held?: HeldRow,
 ): Group[] {
   const buckets = new Map<string, TaskRow[]>();
-  const add = (key: string, row: TaskRow, at?: number) => {
-    const list = buckets.get(key) ?? [];
-    list.splice(at === undefined ? list.length : Math.min(at, list.length), 0, row);
-    buckets.set(key, list);
-  };
-  let placed = held === undefined;
-  let heldRow = held?.task;
-  // The untitled group holds only a row without its finish time: a link's row read before the
-  // page. Its place there is no place to keep once the page's row names the month.
-  const index = held?.group === PREFIX ? undefined : held?.index;
   for (const row of rows) {
     const key = completedGroupOf(row, clock.timeZone);
-    if (row.id === held?.task.id) {
-      // Reopened or deleted: the held row, the newest, goes back where it was shown, below.
-      if (key === undefined) continue;
-      // Still finished: the page's row is whole (a link's row has no finish time).
-      heldRow = row;
-      if (index !== undefined) continue;
-      placed = true;
-    }
-    if (key !== undefined) add(key, row);
-  }
-  if (held !== undefined && heldRow !== undefined && !placed) {
-    const shown =
-      index !== undefined && held.group?.startsWith(PREFIX) === true
-        ? held.group.slice(PREFIX.length)
-        : undefined;
-    add(shown ?? completedGroupOf(heldRow, clock.timeZone) ?? "", heldRow, index ?? 0);
+    if (key === undefined) continue;
+    const list = buckets.get(key) ?? [];
+    list.push(row);
+    buckets.set(key, list);
   }
   const year = clock.today.slice(0, 4);
   return [...buckets]
