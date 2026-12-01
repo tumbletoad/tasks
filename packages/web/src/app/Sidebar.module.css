@@ -291,7 +291,7 @@ button.item {
 
 .offer:hover,
 .offer:focus-visible {
-  background: var(--k-hover);
+  background: var(--k-raised);
   color: var(--k-text);
 }
 
