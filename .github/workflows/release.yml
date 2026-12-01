@@ -337,6 +337,7 @@ jobs:
         env:
           DIST: ${{ runner.temp }}/signed/current
         run: pnpm windows-install-smoke "$DIST"
+        shell: bash
 
   # GitHub's build provenance for every file of the release, signed through Sigstore's public
   # instance. Not for a rehearsal: its files must never carry this repository's attestation.
