@@ -471,6 +471,35 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     await expect(gear).toBeFocused();
   });
 
+  test("one window at a time: Settings takes the place of a task's window, and a new task's words survive it", async ({
+    page,
+    world,
+  }) => {
+    const windows = page.locator('[data-part="window-dialog"]');
+    const ref = world.task.ref;
+    // A link that names a task and Settings shows Settings alone; closing it shows the task's window.
+    await open(page, world, `/today?task=${ref}&settings=keyboard`);
+    await expect(heading(page)).toHaveText("Keyboard", { timeout: SLOW_MS });
+    await expect(windows).toHaveCount(1);
+    await settings(page).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(`[data-part="window-dialog"][data-ref="${ref}"]`)).toBeVisible();
+    await expect(settings(page)).toHaveCount(0);
+
+    // A new task being written: its words are there again after Settings opened and closed.
+    await open(page, world, "/inbox");
+    await page.locator('[data-part="top-new"]').click();
+    const title = page.locator('[data-window][data-ref="new"] [data-part="new-title"]');
+    const words = `Words kept through Settings (${test.info().project.name})`;
+    await title.fill(words);
+    await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=appearance`);
+    await expect(heading(page)).toHaveText("Appearance", { timeout: SLOW_MS });
+    await expect(windows).toHaveCount(1);
+    await settings(page).getByRole("button", { name: "Close" }).click();
+    await expect(settings(page)).toHaveCount(0);
+    await page.locator('[data-part="top-new"]').click();
+    await expect(title).toHaveValue(words);
+  });
+
   test("at 390 px it fills the screen and starts at the list; a section has the way back to it", async ({
     page,
     world,

@@ -2,7 +2,8 @@
 // `?settings=<section>`, so a reload shows it again, Back closes it, Forward opens it again and a
 // link to a section opens that section over the view. `?settings=` names no section: the first
 // shows, and on a phone the list of sections. Choosing a section replaces the entry, so Back closes
-// the window whichever sections were looked at.
+// the window whichever sections were looked at. One window shows at a time: Settings takes the place
+// of a task's window or the new task's, and Back brings that one back, its draft kept as it was.
 import {
   useRouter,
   useRouterState,
@@ -31,20 +32,24 @@ export function settingsOf(search: Record<string, unknown>): Section | "" | unde
   return (SECTIONS as readonly unknown[]).includes(value) ? (value as Section) : "";
 }
 
-/** `href` (a path with its search) with Settings at `section`, or without Settings. */
+/** `href` (a path with its search) with Settings at `section` and no task's window, or without Settings. */
 export function withSettings(href: string, section: Section | "" | undefined): string {
   const url = new URL(href, window.location.origin);
   if (section === undefined) url.searchParams.delete("settings");
-  else url.searchParams.set("settings", section);
+  else {
+    url.searchParams.delete("task");
+    url.searchParams.set("settings", section);
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** What an entry holds of the page's own, without the router's keys. */
+/** The windows an entry can hold besides Settings, and the router's keys. */
+const NOT_KEPT = new Set(["key", "settings", "window", "behind", "adding"]);
+
+/** What an entry holds of the page's own (a search's words), without another window or the router's keys. */
 function own(state: object): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(state).filter(
-      ([key]) => key !== "key" && key !== "settings" && !key.startsWith("__"),
-    ),
+    Object.entries(state).filter(([key]) => !NOT_KEPT.has(key) && !key.startsWith("__")),
   );
 }
 
@@ -118,6 +123,9 @@ export function standSettingsOnTheView(router: {
     if (settingsOf(at.search) === undefined) return;
     if (at.state.settings === true) return;
     window.history.replaceState(window.history.state, "", withSettings(at.href, undefined));
-    router.history.push(at.href, { ...own(at.state), settings: true });
+    router.history.push(withSettings(at.href, settingsOf(at.search)), {
+      ...own(at.state),
+      settings: true,
+    });
   });
 }
