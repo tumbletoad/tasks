@@ -1,0 +1,229 @@
+// `pnpm desktop-smoke <dist/linux-…>`: the built desktop window on a GitHub Linux runner, under a
+// virtual display (`xvfb-run -a`). It changes the runner's kernel setting and AppArmor with sudo,
+// so it refuses to run anywhere but in GitHub Actions on Linux.
+//
+//   1. A test install of the built version folder at ~/.local/share/ttasks (the path the
+//      administrator's AppArmor profile names), with one space, made over a session of the
+//      person's class: the command line rightly refuses `space create` without a terminal.
+//   2. The window, driven by Playwright: it signs in by itself (the page reaches the space's route,
+//      which it does only after the service accepted its token), keeps no token in localStorage,
+//      stays on the service's origin when the page navigates away, and opens no popup.
+//   3. `ttasks open` with the sandbox allowed: the window shows; a second `ttasks open` is handed to
+//      it.
+//   4. With kernel.apparmor_restrict_unprivileged_userns=1 (stock Ubuntu 24.04): `ttasks open`
+//      opens the browser with `w=apparmor`, and no window runs, sandboxed or not.
+//   5. With the AppArmor profile the page's notice gives an administrator: the window shows again.
+//
+// The job's log is public: nothing this prints holds a sign-in code. A URL is shown by its origin
+// and path, and every detail and error is scrubbed of `#k=…` before it is printed.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { _electron } from "@playwright/test";
+import { readServiceJson } from "../../packages/service/test/harness.ts";
+import { classSession, ownSpace } from "../../packages/service/test/ops-helpers.ts";
+import { layoutTestInstall } from "../../packages/testkit/src/install.ts";
+import { APPARMOR_COMMANDS } from "../../packages/web/src/apparmor.ts";
+
+if (process.platform !== "linux" || process.env["GITHUB_ACTIONS"] !== "true") {
+  throw new Error(
+    "the desktop smoke changes kernel and AppArmor settings: GitHub Actions on Linux only",
+  );
+}
+const NL = "\n";
+const IN_WINDOW = `Opened TTasks in its window.${NL}`;
+const IN_BROWSER = `Opened TTasks in the browser.${NL}`;
+
+const dist = resolve(process.argv[2] ?? "");
+const [version] = readdirSync(dist);
+if (version === undefined) throw new Error(`${dist} holds no version folder`);
+const root = join(homedir(), ".local", "share", "ttasks");
+rmSync(root, { recursive: true, force: true });
+const install = layoutTestInstall(join(dist, version), root);
+const app = join(install.versionFolder, "app", "ttasks-app");
+const openers = join(homedir(), "ttasks-smoke-openers");
+const opened = join(openers, "opened.txt");
+mkdirSync(openers, { recursive: true });
+for (const name of ["gio", "xdg-open"]) {
+  writeFileSync(join(openers, name), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${opened}'\n`, {
+    mode: 0o755,
+  });
+}
+const env = {
+  ...process.env,
+  TTASKS_HOME: root,
+  PATH: `${openers}:${process.env["PATH"] ?? ""}`,
+};
+
+function run(
+  file: string,
+  args: readonly string[],
+): { status: number; stdout: string; stderr: string } {
+  const result = spawnSync(file, args, { env, encoding: "utf8", timeout: 180_000 });
+  return { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
+}
+
+function ttasks(...args: string[]) {
+  return run(install.launcher, args);
+}
+
+/** Text for the log: a sign-in code, wherever it stands (a URL, a navigation log), is cut out. */
+const scrub = (text: string): string => text.replace(/#k=[^\s"'`]*/g, "#k=(removed)");
+
+/** A URL for the log: its origin and path, never its fragment. */
+function shown(url: string): string {
+  try {
+    const { origin, pathname } = new URL(url);
+    return `${origin}${pathname}`;
+  } catch {
+    return "(not a URL)";
+  }
+}
+
+/** The end of the run at its first failed step: what follows would only wait on what is broken. */
+class Stopped extends Error {}
+
+function check(what: string, ok: boolean, detail = ""): void {
+  console.log(`${ok ? "ok" : "FAILED"}: ${what}`);
+  if (detail !== "") console.log(scrub(detail));
+  if (!ok) {
+    process.exitCode = 1;
+    throw new Stopped(what);
+  }
+}
+
+/** A session of the person's class over the service's socket, as a terminal's would be. */
+function personSession() {
+  return classSession(root, readServiceJson(root)?.endpoint?.path ?? "", "cli-interactive");
+}
+
+const windows = () => run("pgrep", ["-f", app]).stdout.trim();
+
+/** Ends every window process of this install, and waits until none runs. */
+function closeWindows(): void {
+  run("pkill", ["-f", app]);
+  for (let i = 0; i < 100 && windows() !== ""; i += 1) run("sleep", ["0.1"]);
+}
+
+function sysctl(value: 0 | 1): void {
+  run("sudo", ["sysctl", "-w", `kernel.apparmor_restrict_unprivileged_userns=${String(value)}`]);
+}
+
+const before = readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8");
+try {
+  sysctl(0);
+  // Starts the service; the sign-in it prints is never shown.
+  const started = ttasks("open", "--print-url", "--json");
+  check("the service starts and mints a sign-in", started.status === 0, started.stderr);
+  const user = await personSession();
+  try {
+    await ownSpace(user, { name: "Smoke", path: join(homedir(), "ttasks-smoke-spaces", "smoke") });
+  } finally {
+    user.close();
+  }
+  check("a space", true);
+
+  // 2. The window itself.
+  const electron = await _electron.launch({ executablePath: app, env, timeout: 60_000 });
+  try {
+    const page = await electron.firstWindow();
+    // The space's route, or the window's own status page with its Try again (a failed sign-in),
+    // whichever comes first: a failure ends the wait at once.
+    const landed = await Promise.race([
+      page
+        .waitForURL(/^http:\/\/127\.0\.0\.1:\d+\/s\/sp_[0-9a-z]{26}\//, { timeout: 120_000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+      page
+        .locator("#again")
+        .waitFor({ state: "visible", timeout: 120_000 })
+        .then(
+          () => false,
+          () => false,
+        ),
+    ]);
+    const said = landed
+      ? ""
+      : await page
+          .locator("main")
+          .first()
+          .innerText({ timeout: 1_000 })
+          .catch(() => "");
+    check(
+      "the window signs in and lands on the space",
+      landed,
+      `it shows ${shown(page.url())} ${said}`,
+    );
+    const origin = new URL(page.url()).origin;
+    const keys = await page.evaluate(() => Object.keys(localStorage));
+    check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
+    // The page's own globals, typed for this Node file.
+    type Page = { open(url: string): unknown; location: { href: string } };
+    const popup = await page.evaluate(
+      () => (globalThis as unknown as Page).open("https://example.com/") === null,
+    );
+    check("a popup is refused", popup && electron.windows().length === 1);
+    await page.evaluate(() => {
+      (globalThis as unknown as Page).location.href = "https://example.com/";
+    });
+    await page.waitForLoadState();
+    check(
+      "a navigation away stays on the service",
+      new URL(page.url()).origin === origin,
+      `it shows ${shown(page.url())}`,
+    );
+  } finally {
+    await electron.close();
+  }
+  closeWindows();
+
+  // 3. The launcher, with the sandbox allowed.
+  const first = ttasks("open");
+  check("ttasks open shows the window", first.stdout === IN_WINDOW, first.stderr);
+  const second = ttasks("open");
+  check("a second ttasks open is handed to it", second.stdout === IN_WINDOW, second.stderr);
+  closeWindows();
+
+  // 4. The kernel refuses the sandbox: the browser, never a window without it.
+  sysctl(1);
+  rmSync(opened, { force: true });
+  const refused = ttasks("open");
+  const url = existsSync(opened) ? readFileSync(opened, "utf8") : "";
+  check("a refused sandbox opens the browser", refused.stdout === IN_BROWSER, refused.stderr);
+  const withReason = /#k=[A-Za-z0-9_-]{43}&w=apparmor$/m.test(url);
+  check(
+    "with the reason for the page's notice",
+    withReason,
+    withReason ? "" : `the opener got ${url === "" ? "nothing" : "another URL"}`,
+  );
+  check("and no window runs", windows() === "");
+
+  // 5. The administrator's profile from the notice.
+  const profile = run("sh", ["-c", APPARMOR_COMMANDS]);
+  check("the AppArmor profile loads", profile.status === 0, profile.stderr);
+  const allowed = ttasks("open");
+  check("the window shows with its sandbox", allowed.stdout === IN_WINDOW, allowed.stderr);
+  closeWindows();
+} catch (error) {
+  if (!(error instanceof Stopped)) {
+    const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    console.log("FAILED: the smoke ran to its end");
+    console.log(scrub(text));
+    process.exitCode = 1;
+  }
+} finally {
+  closeWindows();
+  run("sudo", [
+    "sh",
+    "-c",
+    "apparmor_parser -R /etc/apparmor.d/ttasks; rm -f /etc/apparmor.d/ttasks",
+  ]);
+  sysctl(before.trim() === "1" ? 1 : 0);
+  // Stopped as `ttasks service stop` stops it: that command, too, is the person's.
+  const user = await personSession().catch(() => undefined);
+  await user?.call("service/shutdown", {}, { timeoutMs: 10_000 }).catch(() => undefined);
+  user?.close();
+}

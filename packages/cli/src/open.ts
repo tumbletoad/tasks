@@ -1,7 +1,9 @@
-// `ttasks open [<space>] [--task <ref>] [--tab] [--print-url]`, and
+// `ttasks open [<space>] [--task <ref>] [--browser] [--no-sandbox | --sandbox] [--print-url]`, and
 // `ttasks service port <n> [--reuse [--yes]]`.
 //
-// `ttasks open`:
+// `ttasks open` opens TTasks's window when this version folder has one (window.ts), else, with
+// `--browser`, or when the window does not start, a browser tab. An agent's shell is refused before
+// anything starts or comes to the front. For a tab:
 //   0. names its space as every command does (namedSpace: the argument, --space, TTASKS_SPACE),
 //      and settles it to one space's ID by the service's rule before anything opens;
 //   1. connects over the socket and asks for a one-time code (`ui/mint_code`). An agent's shell
@@ -49,6 +51,18 @@ import { bodyOf, printError, printUsage } from "./output.ts";
 import { refusedArgument, serviceUsage } from "./service.ts";
 import { namedSpace, noSuchSpace, type SpaceRow } from "./space.ts";
 import { asAppError } from "./verbs.ts";
+import {
+  chooseWithoutSandbox,
+  hasDisplay,
+  refusalReason,
+  runsWithoutSandbox,
+  startWindow,
+  windowApp,
+  windowArgs,
+  handedNote,
+  type StartWindow,
+  type WindowRefusal,
+} from "./window.ts";
 
 /** Opens a URL in the user's browser; false when no opener could. */
 export type OpenUrl = (url: string, io: Io) => Promise<boolean>;
@@ -108,6 +122,10 @@ export interface OpenOptions extends ConnectOptions {
    * terminal when stdin and stdout are one; tests answer it.
    */
   readonly ask?: (question: string) => Promise<boolean>;
+  /** The version folder this command runs from, when installed: its `app/` is the window. */
+  readonly versionFolder?: string;
+  /** Tests start their own window. The default is window.ts's startWindow. */
+  readonly startWindow?: StartWindow;
 }
 
 /** A yes-or-no question on the process's own terminal. */
@@ -337,10 +355,13 @@ export async function openCommand(
   let task: string | undefined;
   let given: string | undefined;
   let printUrl = false;
+  let browser = false;
+  let sandbox: boolean | undefined;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? "";
     if (arg === "--print-url") printUrl = true;
-    else if (arg === "--tab") continue;
+    else if (arg === "--tab" || arg === "--browser") browser = true;
+    else if (arg === "--no-sandbox" || arg === "--sandbox") sandbox = arg === "--sandbox";
     else if (arg === "--task") {
       task = args[i + 1];
       i += 1;
@@ -353,9 +374,27 @@ export async function openCommand(
       return printUsage(
         io,
         globals.json,
-        "ttasks open takes one <space>, --space, --task, --tab and --print-url",
+        "ttasks open takes one <space>, --space, --task, --browser, --no-sandbox, --sandbox and --print-url",
       );
     }
+  }
+  const app = printUrl || browser ? undefined : windowApp(options.versionFolder, io);
+  if (sandbox !== undefined && app === undefined) {
+    return printUsage(
+      io,
+      globals.json,
+      `ttasks open --${sandbox ? "" : "no-"}sandbox is for ${PRODUCT_NAME}'s window, which this install does not have`,
+    );
+  }
+  // An agent's shell never starts the window or brings one to the front: that is the person's.
+  if (app !== undefined && agentShell(io)) return printError(io, globals.json, askTheUser());
+  if (app !== undefined && !hasDisplay(io)) {
+    return printError(io, globals.json, {
+      code: "service_unavailable",
+      message: "There is no display here for a window.",
+      hint: `Run: ${CLI_NAME} open --print-url, and open the link where there is one.`,
+      data: { reason: "no_display", retryable: false },
+    });
   }
   const named = namedSpace(io, globals, given);
   let session: Session;
@@ -402,6 +441,45 @@ export async function openCommand(
         return printError(io, globals.json, bodyOf(asAppError(error)));
       }
     }
+    let refused: WindowRefusal | undefined;
+    if (app !== undefined) {
+      let without: boolean;
+      let before: boolean;
+      try {
+        const state = stateDir(io);
+        before = runsWithoutSandbox(state);
+        if (sandbox !== undefined) chooseWithoutSandbox(state, !sandbox);
+        without = runsWithoutSandbox(state);
+      } catch (error) {
+        return printError(io, globals.json, bodyOf(asAppError(error)));
+      }
+      if (sandbox === false) {
+        io.stderr(
+          `${PRODUCT_NAME}'s window runs without Chromium's sandbox from now on: a fault in the page's renderer could then reach your files. ${CLI_NAME} open --sandbox turns it back on.\n`,
+        );
+      }
+      const outcome = await (options.startWindow ?? startWindow)(
+        app,
+        [...windowArgs(space, task), ...(without ? ["--no-sandbox"] : [])],
+        io,
+      );
+      if (outcome.kind !== "refused") {
+        // A window that was open took the request: it keeps the mode it started in, which a
+        // choice made now changed only for the next start.
+        if (outcome.kind === "handed" && without !== before) io.stderr(handedNote(!before));
+        io.stdout(
+          globals.json
+            ? `${JSON.stringify({ opened: true, window: true })}\n`
+            : `Opened ${PRODUCT_NAME} in its window.\n`,
+        );
+        return 0;
+      }
+      refused = refusalReason();
+      if (refused === "failed" && io.tty.stderr && outcome.output !== "") {
+        io.stderr(`${outcome.output.trimEnd()}\n`);
+      }
+      io.stderr(`${PRODUCT_NAME}'s window did not start, so it opens in the browser.\n`);
+    }
     let minted: Minted | undefined;
     try {
       minted = mintedOf(await session.call("ui/mint_code", {}, { timeoutMs: 10_000 }));
@@ -438,13 +516,21 @@ export async function openCommand(
     const to = routeOf(space, task);
     const url =
       `http://127.0.0.1:${String(minted.port)}/#k=${minted.code}` +
-      (to === undefined ? "" : `&to=${encodeURIComponent(to)}`);
+      (to === undefined ? "" : `&to=${encodeURIComponent(to)}`) +
+      (refused === undefined ? "" : `&w=${refused}`);
     if (minted.moved && minted.persisted !== null) {
       io.stderr(`${movedMessage(minted.persisted, minted.port)}\n`);
     }
     if (printUrl) {
       io.stderr("This link holds a one-time sign-in code: it works once, within 60 seconds.\n");
-      io.stdout(globals.json ? `${JSON.stringify({ url, port: minted.port })}\n` : `${url}\n`);
+      // The service's version and build go with the link: the desktop window loads only a page of
+      // its own build (apps/desktop).
+      const { version, build } = session.bound.service;
+      io.stdout(
+        globals.json
+          ? `${JSON.stringify({ url, port: minted.port, service: { version, build } })}\n`
+          : `${url}\n`,
+      );
       return 0;
     }
     const opened = await (options.openUrl ?? openInBrowser)(url, io);

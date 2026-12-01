@@ -12,6 +12,8 @@
 //   lib/mcp-offline.json          its offline answers, stamped with this build
 //   ui/index.html, ui/assets/*    the page (packages/web), which the service serves
 //   ui/manifest.webmanifest, ui/icon*  its web app manifest and icons
+//   app/                          Linux: the desktop window, Electron with our resources/app
+//                                 (apps/desktop/build.ts), its binary app/ttasks-app
 //   licenses/node.txt             Node's licence, from its archive
 //   LICENSE, NOTICE               TTasks's
 //   THIRD_PARTY.txt               the npm packages in lib/ and ui/, with their licences
@@ -32,9 +34,10 @@ import {
 import { createFile, makeDir } from "../../packages/files/src/index.ts";
 import type { FileEntry } from "./archive.ts";
 import { osOf, type Platform } from "./platforms.ts";
+import { APP_EXECUTABLES } from "../../apps/desktop/build.ts";
 
 /** Folders whose file names the bundlers pick (content hashes): checked as a whole, not by name. */
-const BUNDLED_FOLDERS = ["lib/chunks/", "ui/assets/"] as const;
+const BUNDLED_FOLDERS = ["lib/chunks/", "ui/assets/", "app/"] as const;
 
 /** The files of a version folder outside BUNDLED_FOLDERS. */
 export function plannedFiles(platform: Platform): string[] {
@@ -68,11 +71,17 @@ export function plannedFiles(platform: Platform): string[] {
 export function executables(platform: Platform): ReadonlySet<string> {
   return platform === "win-x64"
     ? new Set()
-    : new Set([`bin/${PRODUCT_ID}`, `bin/${PRODUCT_ID}-launchd`, "runtime/node"]);
+    : new Set([
+        `bin/${PRODUCT_ID}`,
+        `bin/${PRODUCT_ID}-launchd`,
+        "runtime/node",
+        ...APP_EXECUTABLES.map((file) => `app/${file}`),
+      ]);
 }
 
 /** Where each file comes from: a file on disk, or text the build wrote. */
-export type Source = { readonly file: string } | { readonly text: string };
+export type Source =
+  { readonly file: string } | { readonly text: string } | { readonly data: Buffer };
 
 export interface FolderInput {
   readonly platform: Platform;
@@ -97,6 +106,8 @@ export interface FolderInput {
   readonly ui: { readonly out: string; readonly files: readonly string[] };
   readonly thirdParty: string;
   readonly repoRoot: string;
+  /** The desktop window's files, relative to `app/` (Linux builds; apps/desktop/build.ts). */
+  readonly app?: ReadonlyMap<string, Buffer>;
 }
 
 /** Every file of the folder but manifest.json, with its source. */
@@ -124,6 +135,7 @@ export function folderSources(input: FolderInput): Map<string, Source> {
   sources.set("LICENSE", { file: join(input.repoRoot, "LICENSE") });
   sources.set("NOTICE", { file: join(input.repoRoot, "NOTICE") });
   sources.set("THIRD_PARTY.txt", { text: input.thirdParty });
+  for (const [file, data] of input.app ?? []) sources.set(`app/${file}`, { data });
   return sources;
 }
 
@@ -159,7 +171,12 @@ export function assembleVersionFolder(out: string, input: FolderInput): VersionM
     // Folders 0755 and files 0644 or 0755, exactly, whatever the umask: the archive sets the same
     // modes itself, and this makes the folder runnable and readable as it stands, too.
     makeDir(dirname(to), 0o755);
-    const bytes = "file" in source ? readFileSync(source.file) : Buffer.from(source.text, "utf8");
+    const bytes =
+      "file" in source
+        ? readFileSync(source.file)
+        : "data" in source
+          ? source.data
+          : Buffer.from(source.text, "utf8");
     writeNewFile(to, bytes, exec.has(rel) ? 0o755 : 0o644);
   }
   const planned = plannedFiles(input.platform);

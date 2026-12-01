@@ -18,12 +18,12 @@
 //
 //   pnpm build:web [<out>]        default out: packages/web/dist
 import { createHash } from "node:crypto";
-import { crc32, deflateSync } from "node:zlib";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin, type Rolldown } from "vite";
 import { PRODUCT_NAME } from "@ttasks/brand";
+import { ICON_SVG, iconPng } from "@ttasks/brand/icons";
 import { SUMI, shippedThemeCss } from "./src/theme/themes.ts";
 
 export const WEB_DIR = dirname(fileURLToPath(import.meta.url));
@@ -71,50 +71,10 @@ const themeTokens: Plugin = {
   load: (id) => (id === `\0${THEME_MODULE}` ? shippedThemeCss() : undefined),
 };
 
-/** A PNG of `size` px: the page's colour with a ring in the accent, drawn without a library. */
-export function iconPng(size: number, background: string, ring: string): Buffer {
-  const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-  const [bg, fg] = [rgb(background), rgb(ring)];
-  const centre = size / 2;
-  const radius = size * 0.28;
-  const half = size * 0.035;
-  const rows = Buffer.alloc((size * 4 + 1) * size);
-  for (let y = 0; y < size; y += 1) {
-    rows[y * (size * 4 + 1)] = 0;
-    for (let x = 0; x < size; x += 1) {
-      const d = Math.abs(Math.hypot(x + 0.5 - centre, y + 0.5 - centre) - radius);
-      const cover = Math.min(1, Math.max(0, half + 0.5 - d));
-      const at = y * (size * 4 + 1) + 1 + x * 4;
-      for (let c = 0; c < 3; c += 1) {
-        rows[at + c] = Math.round((bg[c] ?? 0) * (1 - cover) + (fg[c] ?? 0) * cover);
-      }
-      rows[at + 3] = 255;
-    }
-  }
-  const chunk = (type: string, data: Buffer) => {
-    const head = Buffer.alloc(8);
-    head.writeUInt32BE(data.length, 0);
-    head.write(type, 4, "latin1");
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
-    return Buffer.concat([head, data, crc]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr.set([8, 6, 0, 0, 0], 8);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(rows)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
 /**
  * The web app manifest: Chromium-family browsers can install the page as an app
- * window, and no service worker is registered (U27). The name comes from packages/brand; the icon
- * is a plain placeholder mark in Sumi's colours until the brand step draws one.
+ * window, and no service worker is registered (U27). The name and the icon come from
+ * packages/brand.
  */
 const webManifest: Plugin = {
   name: "web-manifest",
@@ -131,7 +91,7 @@ const webManifest: Plugin = {
     ],
   },
   generateBundle() {
-    const { bg, accent } = SUMI.tokens;
+    const { bg } = SUMI.tokens;
     const manifest = {
       id: "/",
       name: PRODUCT_NAME,
@@ -147,15 +107,11 @@ const webManifest: Plugin = {
         { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       ],
     };
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">` +
-      `<rect width="512" height="512" rx="112" fill="${bg}"/>` +
-      `<circle cx="256" cy="256" r="143" fill="none" stroke="${accent}" stroke-width="36"/></svg>\n`;
     const files: [string, string | Buffer][] = [
       ["manifest.webmanifest", `${JSON.stringify(manifest, null, 2)}\n`],
-      ["icon.svg", svg],
-      ["icon-192.png", iconPng(192, bg, accent)],
-      ["icon-512.png", iconPng(512, bg, accent)],
+      ["icon.svg", readFileSync(ICON_SVG)],
+      ["icon-192.png", readFileSync(iconPng(192))],
+      ["icon-512.png", readFileSync(iconPng(512))],
     ];
     for (const [fileName, source] of files) this.emitFile({ type: "asset", fileName, source });
   },

@@ -362,12 +362,14 @@ export default defineConfig([
     // Words kept in a variable or built in a .ts module reach the page past the JSX rule: prose
     // anywhere in the page's code, or in the client code it shares with the phone app, is refused
     // (noUiProse). The theme modules run only in the build and its tests (build.ts writes their
-    // CSS), so their checks' words never reach the page.
+    // CSS), so their checks' words never reach the page. The AppArmor commands (apparmor.ts) are
+    // shell code an administrator copies, not words to translate.
     files: ["packages/web/src/**/*.{ts,tsx,js,jsx}", "packages/client/src/**/*.ts"],
     ignores: [
       ...TEST_FILES,
       "packages/web/src/theme/tokens.ts",
       "packages/web/src/theme/themes.ts",
+      "packages/web/src/apparmor.ts",
     ],
     rules: {
       "no-restricted-syntax": [

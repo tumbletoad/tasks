@@ -1,0 +1,49 @@
+# Notices
+
+## Electron and Chromium
+
+The window runs Electron, whose licence is `LICENSE` beside the app's binary; Chromium's and its
+components' licences are in `LICENSES.chromium.html` there.
+
+## T3 Code
+
+Parts of the window follow T3 Code's desktop app (`apps/desktop`):
+
+- The window's saved place (`src/rules.ts`, `boundsToOpen` and `readPlace`; `src/main.ts`,
+  `savePlace`) is adapted from `src/window/DesktopWindow.ts` (`resolveInitialMainWindowBounds`, the
+  normal bounds of a maximized window, minimized and full-screen windows keeping what was seen
+  before) and the minimum size from `src/settings/DesktopAppSettings.ts`.
+- The refusals of navigations, popups and permissions (`src/main.ts`, `web-contents-created`) follow
+  `src/window/DesktopWindow.ts` (`setWindowOpenHandler`, `will-navigate`, the permission handler),
+  and the same-origin rule (`src/rules.ts`, `onOrigin`) its `isSameOriginRendererNavigation`.
+- The web-link rule (`src/rules.ts`, `isWebLink`) is T3 Code's `src/app/DesktopWebLinks.ts`
+  `isWebLink`.
+- Setting the Linux desktop name before the app is ready (`src/main.ts`) follows
+  `src/app/DesktopPreReadyPlatform.ts`, and the single-instance lock with `second-instance`
+  `src/app/DesktopClerk.ts`.
+
+T3 Code is under this licence:
+
+```
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
