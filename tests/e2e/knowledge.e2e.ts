@@ -87,12 +87,12 @@ async function open(page: Page, world: World, path: string): Promise<void> {
 }
 
 const knowledgeOf = (page: Page, task: string) =>
-  page.locator(`main li[data-task="${task}"] [data-part="knowledge"]`);
+  page.locator(`[data-part="window-dialog"][data-ref="${task}"] [data-part="knowledge"]`);
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
-  test("a card shows its pages and what is known above; Back from a page returns to the card with the focus on its link", async ({
+  test("a task's window shows its pages and what is known above; Back from a page returns to the window with the focus on its link", async ({
     page,
     knowledge: world,
   }) => {
@@ -116,7 +116,7 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     });
   });
 
-  test("+ Page on a card makes a page on the task from a title and opens it with its pen", async ({
+  test("+ Page in a task's window makes a page on the task from a title and opens it with its pen", async ({
     page,
     knowledge: world,
   }) => {
@@ -187,7 +187,7 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
     await expect(card).toContainText("Merge pages that cover one subject", { timeout: SLOW_MS });
   });
 
-  test("a card's Knowledge at 1,440 and 390 px in both themes: no violation, nothing sideways", async ({
+  test("a task window's Knowledge at 1,440 and 390 px in both themes: no violation, nothing sideways", async ({
     browser,
     knowledge: world,
   }) => {
@@ -212,7 +212,7 @@ test.describe("[A5.pages.e2e.knowledge] the library around a task", () => {
           await knowledge.locator('[data-part="knowledge-above"]').click();
           await picture(page, `knowledge-${theme}-${String(width)}.png`, { fullPage: true });
           expect(await sideways(page)).toBe(0);
-          expect(await axeFound(page, ["main"])).toEqual([]);
+          expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
         } finally {
           await context.close();
         }
