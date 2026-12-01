@@ -64,9 +64,12 @@ test.describe("[S2.nav.e2e] a project's one screen at any depth", () => {
     await group.getByRole("button", { name: `Unfold ${project.name}` }).click();
     await expect(group.locator("li[data-task]").first()).toBeVisible();
 
-    // Its heading opens it.
+    // Its heading opens its window, and the window its screen.
     await group.getByRole("link", { name: project.name }).click();
-    await expect(page).toHaveURL((url) => url.pathname === at(project.id));
+    const opened = page.locator(`[data-part="window-dialog"][data-ref="${project.id}"]`);
+    await expect(opened).toBeVisible();
+    await opened.locator('[data-part="project-screen"]').click();
+    await expect(page).toHaveURL((url) => url.pathname === at(project.id) && url.search === "");
   });
 
   test("a project's brief stands under its crumbs; changed with its pen, it reaches another tab on the screen at once", async ({
