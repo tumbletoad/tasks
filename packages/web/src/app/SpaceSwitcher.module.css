@@ -18,7 +18,7 @@
 
 .trigger[data-hovered],
 .trigger[data-pressed] {
-  background: var(--k-hover);
+  background: var(--k-raised);
 }
 
 .trigger svg {

@@ -1,0 +1,279 @@
+// Run on a project or the space: an agent works through what is under it in the background and logs
+// on it. Run uses the agent the space last ran with here, else the first that runs, and its menu
+// offers the others, as a task's does. The newest run shows below the heading as a task's run
+// shows (RunBody): its state with Stop, its answer, and Continue; one that ended asking takes the
+// person's reply, a run of its own that quotes the question.
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Button } from "react-aria-components";
+import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { Refused, requestId, type Run } from "../api.ts";
+import { Session } from "../context.ts";
+import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
+import { useT } from "../i18n/intl.tsx";
+import { agentFor } from "../row/launch.ts";
+import { sayMsg } from "../row/say.ts";
+import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
+import { Latest } from "../latest.ts";
+import { useLive } from "../store/hooks.ts";
+import { AgentMenu } from "../task/Composer.tsx";
+import { RunBody } from "../task/RunBody.tsx";
+import { mergeRuns, runners, runRefusal, runView, withStops } from "../task/runs.ts";
+import { keepDraft, letGo, onDraft, readDraft } from "../unsent.ts";
+import { runName, unansweredRuns } from "../views/unanswered.ts";
+import css from "./ProjectScreen.module.css";
+import { classes } from "./css.ts";
+import { useToast } from "./frame.ts";
+
+const styles = classes(css, ["add", "runs", "reply"]);
+
+/** How often the runs are read again while one may still work, or a read failed. */
+const RUNS_REREAD_MS = 60_000;
+
+/**
+ * Starts a run on `on` (a project's ID, or `space`) with `instance`, the person's words or none.
+ * Until the service answers, also after a reload, the same Run carries the same request ID, as a
+ * task's does, so a press again is that run. Resolves with the run, or undefined when none started.
+ */
+function useStartRun(on: string): (instance: Instance, text?: string) => Promise<Run | undefined> {
+  const t = useT();
+  const say = useToast();
+  const { api, live } = useContext(Session);
+  return useCallback(
+    (instance, text) => {
+      const name = runName(live.spaceId ?? "", on);
+      const id = unansweredRuns.idFor(name, `${instance.key}\n${text ?? ""}`);
+      return api.startRun(on, instance.key, id, text).then(
+        (run) => {
+          unansweredRuns.answered(name, id);
+          return run;
+        },
+        (error: unknown) => {
+          const refusedHere = error instanceof Refused && error.code !== "internal";
+          if (refusedHere) unansweredRuns.refused(name, id);
+          if (live.failed(error)) return undefined;
+          const readOnly = readOnlyReason(error);
+          say(
+            !refusedHere
+              ? t("run.unanswered")
+              : readOnly !== undefined
+                ? t("run.readOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) })
+                : t("run.refused", {
+                    ...runRefusal(error).words,
+                    label: instance.label,
+                    on: on === "space" ? "space" : "project",
+                  }),
+          );
+          return undefined;
+        },
+      );
+    },
+    [api, live, on, say, t],
+  );
+}
+
+/** Run, with the menu of the other agents that run: beside Open (NodeOpen). */
+export function NodeRunButton({
+  on,
+  name,
+  last,
+}: {
+  readonly on: string;
+  readonly name: string;
+  readonly last: LastUsed;
+}) {
+  const t = useT();
+  const list = runners(useLive().instances);
+  const start = useStartRun(on);
+  const [busy, setBusy] = useState(false);
+  const first = agentFor(list, "run", {}, last);
+  if (first === undefined) return null;
+  const run = (instance: Instance): void => {
+    setBusy(true);
+    void start(instance).finally(() => {
+      setBusy(false);
+    });
+  };
+  return (
+    <>
+      <Button
+        className={styles.add}
+        data-part="node-run"
+        aria-label={t("node.runLabel", { name, label: first.label })}
+        isDisabled={busy}
+        onPress={() => {
+          run(first);
+        }}
+      >
+        {t("composer.run", { label: first.label })}
+      </Button>
+      <AgentMenu
+        part="run-other"
+        label={t("composer.runOther")}
+        list={list}
+        current={first}
+        name={(instance) => t("composer.run", { label: instance.label })}
+        held={(instance) => (busy ? t("composer.opening", { label: instance.label }) : undefined)}
+        pick={run}
+      />
+    </>
+  );
+}
+
+/**
+ * The runs on `on` as the service has them, read again when the feed says a run of it changed:
+ * every one that may still work, each with its Stop, newest first, and the newest whatever it is.
+ * None until there is one.
+ */
+export function NodeRuns({ on }: { readonly on: string }) {
+  const t = useT();
+  const say = useToast();
+  const { api, live } = useContext(Session);
+  const instances = useLive().instances;
+  const start = useStartRun(on);
+  const answers = useOpenAnswer();
+  const [runs, setRuns] = useState<readonly Run[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [stops, setStops] = useState<ReadonlyMap<string, { readonly version: number }>>(new Map());
+  // The reply's words are kept in the browser until the service took them, as a task's draft is.
+  const space = live.spaceId ?? "";
+  const key = on === "space" ? space : on;
+  const [words, setWords] = useState(() => readDraft(space, key));
+  useEffect(() => onDraft(space, key, setWords), [space, key]);
+  // Only the newest read applies, joined with what the page holds, as a task's window reads them.
+  const reads = useRef(new Latest());
+  const read = useCallback(() => {
+    const newest = reads.current.begin(on);
+    api.runs(on).then(
+      (list) => {
+        if (!newest()) return;
+        setRuns((known) => mergeRuns(known, list));
+        setFailed(false);
+      },
+      (error: unknown) => {
+        live.failed(error);
+        if (newest()) setFailed(true);
+      },
+    );
+  }, [api, live, on]);
+  useEffect(read, [read]);
+  // Read again each minute while a run may still work (how long it is quiet goes on) or a read
+  // failed, as a task's window does.
+  const again = failed || runs.some((r) => runView(r, "").stoppable);
+  useEffect(() => {
+    if (!again) return;
+    const timer = setInterval(read, RUNS_REREAD_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [again, read]);
+  useEffect(
+    () =>
+      live.onChanges(({ changes, reset }) => {
+        const node = on === "space" ? live.spaceId : on;
+        if (reset || changes.some((c) => c.type === "run" && c.task === node)) read();
+      }),
+    [live, on, read],
+  );
+  const shown = withStops(runs, stops);
+  const run = shown.at(-1);
+  if (run === undefined) return null;
+  const instanceOf = (of: Run) => instances.find((i) => i.key === of.instance);
+  const labelOf = (of: Run) => instanceOf(of)?.label ?? of.instance;
+  const instance = instanceOf(run);
+  const label = labelOf(run);
+  const asks = runView(run, label).said?.kind === "question";
+  // A Stop shows the run as stopping until the service answers, as on a task.
+  const stop = (of: Run): void => {
+    setStops((known) => new Map(known).set(of.id, { version: of.version }));
+    const answered = () => {
+      setStops((known) => {
+        const next = new Map(known);
+        next.delete(of.id);
+        return next;
+      });
+    };
+    api.stopRun(of.id).then(
+      (after) => {
+        answered();
+        setRuns((known) => mergeRuns(known, [after]));
+        read();
+      },
+      (error: unknown) => {
+        answered();
+        if (!live.failed(error)) say(t(refusedBy(error) ? "run.stopFailed" : "run.stopUnanswered"));
+        read();
+      },
+    );
+  };
+  // Continue: the run's own conversation in its app, as a task's run continues.
+  const resume = (of: Run): void => {
+    const instance = instanceOf(of);
+    if (instance === undefined) return;
+    api.openLaunch(undefined, of.instance, requestId(), { on, run: of.id }).then(
+      async (opened) => {
+        await answers.opened(opened, instance);
+        read();
+      },
+      (error: unknown) => {
+        if (!live.failed(error)) answers.refused(error, instance);
+      },
+    );
+  };
+  // Only what was sent goes once the service took it: words typed meanwhile stay.
+  const reply = (): void => {
+    const sent = words;
+    if (instance === undefined || sent.trim() === "") return;
+    void start(instance, sent).then((queued) => {
+      if (queued !== undefined) {
+        letGo(space, { kind: "draft", task: key, text: sent });
+        setWords((now) => (now === sent ? "" : now));
+      }
+      read();
+    });
+  };
+  return (
+    <div className={styles.runs} data-part="node-runs">
+      {failed ? (
+        <p role="status" data-part="runs-failed">
+          {t("thread.runsFailed")}
+        </p>
+      ) : null}
+      {[...shown]
+        .reverse()
+        .filter((of) => of === run || runView(of, "").stoppable)
+        .map((of) => (
+          <RunBody
+            key={of.id}
+            run={of}
+            label={labelOf(of)}
+            onStop={stop}
+            onContinue={resume}
+            on={on === "space" ? "space" : "project"}
+          />
+        ))}
+      {asks && instance !== undefined ? (
+        <form
+          className={styles.reply}
+          data-part="node-reply"
+          onSubmit={(event) => {
+            event.preventDefault();
+            reply();
+          }}
+        >
+          <textarea
+            aria-label={t("node.reply", { label })}
+            dir="auto"
+            value={words}
+            onChange={(event) => {
+              setWords(event.target.value);
+              keepDraft(space, key, event.target.value);
+            }}
+          />
+          <button type="submit" className={styles.add} disabled={words.trim() === ""}>
+            {t("node.replySend", { label })}
+          </button>
+        </form>
+      ) : null}
+    </div>
+  );
+}

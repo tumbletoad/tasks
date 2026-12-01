@@ -45,7 +45,7 @@ import { copyGone, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { launchError } from "../ops/handlers.ts";
 import { readOnly, type OpsHost, type ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, type TaskFolder } from "../ops/read.ts";
-import { WORK_ON_IT } from "../runs/agent.ts";
+import { workOn } from "../runs/agent.ts";
 import { runAnswer } from "../runs/service.ts";
 import type { HttpLog } from "./events.ts";
 
@@ -181,7 +181,7 @@ export function uiRun(run: RunRecord, live: UiRunLive = {}, continuable = false)
   const result = run.result;
   const { waiting, quietSince, said } = live;
   const refused = result === null ? 0 : result.declined + result.permissionDenials;
-  const asked = run.request === null || run.request === WORK_ON_IT ? null : run.request;
+  const asked = run.request === null || run.request === workOn(run.task ?? "") ? null : run.request;
   return {
     id: run.id,
     instance: run.instance,
@@ -392,6 +392,23 @@ export interface UiLaunchesOptions {
 }
 
 /** The page's tiles, receipts and runs, over the hub's launch service and runs. */
+const PROJECT_ID = /^p_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
+
+/**
+ * What a run works on, as the page names it in `task`: a task's or a project's ID, or `space`, as
+ * a run's record names its node.
+ */
+function runTarget(input: Record<string, unknown>): string {
+  const { task } = input;
+  if (
+    task !== "space" &&
+    (typeof task !== "string" || ![TASK_ID, PROJECT_ID].some((id) => id.test(task)))
+  ) {
+    throw invalid("Expected the ID of a task or a project, or space.", "task");
+  }
+  return task;
+}
+
 export class UiLaunches {
   readonly #options: UiLaunchesOptions;
   readonly #unlisten: readonly (() => void)[];
@@ -571,7 +588,7 @@ export class UiLaunches {
   }
 
   /**
-   * Run: the person's click starts a background run of a task, with their words as its request
+   * Run: the person's click starts a background run of a task, a project or the space (`task`), with their words as its request
    * or none. A repeat of the same request ID gives the run it queued and starts nothing twice. A
    * run that cannot start here is refused with its reason, and nothing is queued.
    */
@@ -581,9 +598,8 @@ export class UiLaunches {
     copy?: string,
   ): Promise<UiRun> {
     const runs = this.#runs();
-    const { task, instance, text, request_id: requestId } = input;
-    if (typeof task !== "string" || !TASK_ID.test(task))
-      throw invalid("Expected a task ID.", "task");
+    const { instance, text, request_id: requestId } = input;
+    const task = runTarget(input);
     if (instance !== undefined && (typeof instance !== "string" || !INSTANCE_KEY.test(instance))) {
       throw invalid("Expected an instance's key.", "instance");
     }
@@ -609,16 +625,17 @@ export class UiLaunches {
     return uiRun(queued, runs.live(queued, space));
   }
 
-  /** A task's newest runs, and every older one that may still work, oldest first. */
+  /**
+   * A task's, a project's or the space's newest runs, and every older one that may still work,
+   * oldest first.
+   */
   async runs(
     spaceRef: string | undefined,
     input: Record<string, unknown>,
     copy?: string,
   ): Promise<UiRun[]> {
     const runs = this.#runs();
-    const { task } = input;
-    if (typeof task !== "string" || !TASK_ID.test(task))
-      throw invalid("Expected a task ID.", "task");
+    const task = runTarget(input);
     const space = this.#space(spaceRef, copy);
     const listed = await runs.list(space.id ?? "", task);
     const shown = listed.filter(({ run }, at) => at < RUNS_SHOWN || isOpenRun(run));

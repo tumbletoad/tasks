@@ -490,7 +490,9 @@ export function checkNewRun(value: unknown): NewRun {
   if (Object.entries(more).some(([key, v]) => !known.has(key) && v !== undefined)) {
     return refuseRun("", "The run has a field it does not take");
   }
-  if (!matches(TASK_ID, task)) return refuseRun("task", "Expected a task ID");
+  if (typeof task !== "string" || ![TASK_ID, PROJECT_ID, SPACE_ID].some((id) => id.test(task))) {
+    return refuseRun("task", "Expected the ID of a task, a project or the space");
+  }
   if (!matches(MACHINE_ID, machine)) return refuseRun("machine", "Expected a machine ID");
   if (!matches(INSTANCE_KEY, instance)) return refuseRun("instance", "Expected an instance key");
   if (!(RUN_ADAPTERS as readonly unknown[]).includes(adapter)) {

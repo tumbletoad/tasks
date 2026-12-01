@@ -57,7 +57,7 @@ describe("[M6.page.run-words] a run's entry says what is the case and what the p
     expect(waiting).toMatchObject({ tone: "waiting", stoppable: true });
     expect(waiting.status[0]).toEqual({
       id: "run.waiting",
-      values: { why: "task_limit", label: "Codex" },
+      values: { why: "task_limit", label: "Codex", on: "task" },
     });
     expect(runView(run(), "Codex")).toMatchObject({ tone: "working", stoppable: true });
     expect(runView(run({ state: "cancelling" }), "Codex")).toMatchObject({

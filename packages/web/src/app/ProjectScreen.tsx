@@ -35,6 +35,7 @@ import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
 import { NodeOpen } from "./NodeOpen.tsx";
+import { NodeRuns } from "./NodeRun.tsx";
 import { useToast } from "./frame.ts";
 import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
@@ -479,6 +480,7 @@ export function ProjectScreen({
             ) : null}
           </div>
         </div>
+        {holds ? <NodeRuns on={row.id} /> : null}
       </div>
       {adding ? (
         <NewProjectIn

@@ -32,6 +32,7 @@ import { TrashPage } from "../views/Trash.tsx";
 import { SearchPage as SearchResults } from "../views/Search.tsx";
 import { NodeLibrary } from "../library/Library.tsx";
 import { NodeOpen } from "./NodeOpen.tsx";
+import { NodeRuns } from "./NodeRun.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 
@@ -84,9 +85,12 @@ function SpaceLibrary() {
   return (
     <>
       {space === undefined || space.read_only !== undefined ? null : (
-        <p className={styles.open} data-part="space-open">
-          <NodeOpen on="space" name={space.name} />
-        </p>
+        <>
+          <p className={styles.open} data-part="space-open">
+            <NodeOpen on="space" name={space.name} />
+          </p>
+          <NodeRuns on="space" />
+        </>
       )}
       <NodeLibrary node={SPACE_NODE} />
     </>
