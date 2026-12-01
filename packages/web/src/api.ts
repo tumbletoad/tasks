@@ -34,10 +34,6 @@ export function copyGoneWhy(error: unknown): "closed" | "replaced" | undefined {
  * A background run as the page shows it (the service's UiRun). `asked`, `answer` and `error` are
  * the person's and the agent's text: shown as untrusted text, never HTML.
  */
-/** A run's target as the service takes it: a task by `task`, a project or the space by `on`. */
-const runOn = (on: string): { task: string } | { on: string } =>
-  on.startsWith("t_") ? { task: on } : { on };
-
 export interface Run {
   readonly id: string;
   readonly instance: string;
@@ -678,7 +674,7 @@ export class Api {
    */
   async startRun(on: string, instance: string, id: string, text?: string): Promise<Run> {
     const reply = await this.#result<{ run: Run }>("/api/v1/launch/run", {
-      ...runOn(on),
+      task: on,
       instance,
       request_id: id,
       ...(text === undefined || text.trim() === "" ? {} : { text }),
@@ -688,7 +684,7 @@ export class Api {
 
   /** A task's, a project's or the space's newest runs, oldest first (`on` as startRun's). */
   async runs(on: string): Promise<Run[]> {
-    const reply = await this.#result<{ runs: Run[] }>("/api/v1/launch/runs", runOn(on));
+    const reply = await this.#result<{ runs: Run[] }>("/api/v1/launch/runs", { task: on });
     return reply.runs;
   }
 

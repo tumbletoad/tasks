@@ -394,19 +394,18 @@ export interface UiLaunchesOptions {
 /** The page's tiles, receipts and runs, over the hub's launch service and runs. */
 const PROJECT_ID = /^p_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 
-/** What a run works on, as the page names it: `task` (an ID), or `on` (a project's ID, `space`). */
+/**
+ * What a run works on, as the page names it in `task`: a task's or a project's ID, or `space`, as
+ * a run's record names its node.
+ */
 function runTarget(input: Record<string, unknown>): string {
-  const { task, on } = input;
-  if ((task === undefined) === (on === undefined)) {
-    throw invalid("Expected a task, or a project or the space.", "task");
+  const { task } = input;
+  if (
+    task !== "space" &&
+    (typeof task !== "string" || ![TASK_ID, PROJECT_ID].some((id) => id.test(task)))
+  ) {
+    throw invalid("Expected the ID of a task or a project, or space.", "task");
   }
-  if (on !== undefined) {
-    if (on !== "space" && (typeof on !== "string" || !PROJECT_ID.test(on))) {
-      throw invalid("Expected a project's ID or space.", "on");
-    }
-    return on;
-  }
-  if (typeof task !== "string" || !TASK_ID.test(task)) throw invalid("Expected a task ID.", "task");
   return task;
 }
 
@@ -589,7 +588,7 @@ export class UiLaunches {
   }
 
   /**
-   * Run: the person's click starts a background run of a task, a project or the space (`on`), with their words as its request
+   * Run: the person's click starts a background run of a task, a project or the space (`task`), with their words as its request
    * or none. A repeat of the same request ID gives the run it queued and starts nothing twice. A
    * run that cannot start here is refused with its reason, and nothing is queued.
    */
