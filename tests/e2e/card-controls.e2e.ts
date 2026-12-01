@@ -150,11 +150,14 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column opens the task'
 
       // Move to Trash is in the window's menu, beside Copy link.
       await body.locator('[data-part="window-menu"]').click();
+      await page.mouse.move(0, 0);
       await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
       await picture(page, `window-menu-${String(width)}.png`);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toHaveCount(0);
+      // The next Escape is the window's once the menu has handed focus back to its button.
+      await expect(body.locator('[data-part="window-menu"]')).toBeFocused();
 
       await page.keyboard.press("Escape");
       await expect(body).toHaveCount(0);

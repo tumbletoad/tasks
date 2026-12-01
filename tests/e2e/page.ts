@@ -284,9 +284,27 @@ export async function picture(
   if (!pictures()) return;
   const path = test.info().outputPath(name);
   const page = "goto" in target ? target : target.page();
-  const mask = [page.locator("[data-machine]"), page.getByText(HOME)];
-  if ("goto" in target) await target.screenshot({ path, mask, ...options });
-  else await target.screenshot({ path, mask });
+  // A mask is drawn over everything, so one of the page under an open window would lie across the
+  // window: what a window hides is hidden in the picture instead, and only what shows is masked.
+  // Through the CSSOM, which the page's CSP allows where a style sheet would be refused.
+  const under = '[inert] [data-machine], [aria-hidden="true"] [data-machine]';
+  const hide = (shown: boolean) =>
+    page.evaluate(
+      ([selector, visibility]) => {
+        for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+          element.style.visibility = visibility;
+        }
+      },
+      [under, shown ? "" : "hidden"] as const,
+    );
+  const mask = [page.locator(`[data-machine]:not(${under})`), page.getByText(HOME)];
+  await hide(false);
+  try {
+    if ("goto" in target) await target.screenshot({ path, mask, ...options });
+    else await target.screenshot({ path, mask });
+  } finally {
+    await hide(true);
+  }
 }
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
