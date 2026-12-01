@@ -1561,6 +1561,42 @@
       "verb": "trash"
     },
     {
+      "actors": "agent",
+      "auto": [],
+      "entry": "tree.list",
+      "flags": [
+        {
+          "field": "depth",
+          "flag": "--depth",
+          "help": "Levels below the root; default all",
+          "repeat": false,
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "field": "cursor",
+          "flag": "--cursor",
+          "help": "The last page's cursor; it keeps that page's depth",
+          "repeat": false,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "inputOnly": [],
+      "kind": "read",
+      "positionals": [
+        {
+          "field": "root",
+          "help": "\"space\", a project's ID or path, or a task's reference; default: your task",
+          "name": "root",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "summary": "What is under a project, a task or the space: rows with their state, a page at a time.",
+      "verb": "tree"
+    },
+    {
       "actors": "user",
       "auto": [
         "request_id"

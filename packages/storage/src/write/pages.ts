@@ -1,72 +1,18 @@
-// Pages and a node's texts in the write path: their statements, how a page is found by its
-// reference, and the rule of `page.edit`. A page is shown while it and what holds it live; one whose
-// task or project went to the Trash is not found, and comes back with it unwritten.
-import type { Connection, Row } from "../driver.ts";
-import { parseTaskRef } from "../refs.ts";
+// Pages and a node's texts in the write path: whether a page is shown, and the rule of
+// `page.edit`. A page is shown while it and what holds it live; one whose task went to the Trash is
+// not found, and comes back with it unwritten.
 import { normaliseStored, WRITE_LIMITS } from "./request.ts";
 
 /** The characters of a page an unapplied edit answers with: the rest is read with its cursor. */
 export const EXCERPT_CHARS = 1_200;
 
 /**
- * Whether page row `p` is shown: what holds it lives. A page on a task or project in the Trash goes
- * with it, unwritten.
+ * Whether page row `p` is shown: what holds it lives. A page on a task in the Trash goes with it,
+ * unwritten; one on a routine is not shown.
  */
 export const PAGE_SHOWN =
-  "((p.owner_kind = 'task' AND EXISTS (SELECT 1 FROM tasks t WHERE t.id = p.owner_id " +
-  "AND t.deleted_at IS NULL)) " +
-  "OR (p.owner_kind = 'project' AND EXISTS (SELECT 1 FROM projects r WHERE r.id = p.owner_id " +
-  "AND r.deleted_at IS NULL)) " +
-  "OR (p.owner_kind = 'area' AND EXISTS (SELECT 1 FROM areas a WHERE a.id = p.owner_id " +
-  "AND a.deleted_at IS NULL)) " +
-  "OR p.owner_kind = 'space')";
-
-export const PAGE_SQL = {
-  byId: `SELECT p.*, ${PAGE_SHOWN} AS shown FROM pages p WHERE p.id = $id`,
-  byRef: `SELECT p.*, ${PAGE_SHOWN} AS shown FROM pages p WHERE p.ref = $ref`,
-  page: "SELECT * FROM pages WHERE id = $id",
-  insert:
-    "INSERT INTO pages (id, ref, owner_kind, owner_id, title, brief, body, created_at, " +
-    "created_by, created_seq, version) VALUES ($id, $ref, $owner_kind, $owner_id, $title, " +
-    "$brief, $body, $at, $by, $seq, $seq)",
-  title: "UPDATE pages SET title = $value WHERE id = $id",
-  brief: "UPDATE pages SET brief = $value WHERE id = $id",
-  body: "UPDATE pages SET body = $value WHERE id = $id",
-  owner: "UPDATE pages SET owner_kind = $kind, owner_id = $owner WHERE id = $id",
-  deleted: "UPDATE pages SET deleted_at = $at, deleted_by = $by WHERE id = $id",
-  versions: "UPDATE pages SET version = $seq, fv = $fv, fp = $fp WHERE id = $id",
-  /** The body a change left: its create's, or the one its set wrote. */
-  bodyAt:
-    "SELECT CASE action WHEN 'create' THEN json_extract(after, '$.body') " +
-    "ELSE json_extract(after, '$') END AS body FROM changes " +
-    "WHERE entity = 'pages' AND entity_id = $id AND seq = $seq " +
-    "AND (action = 'create' OR field = 'body')",
-  text: "SELECT * FROM node_texts WHERE owner_id = $id",
-  insertText:
-    "INSERT INTO node_texts (owner_id, owner_kind, brief, description, for_agents, " +
-    "created_seq, version) VALUES ($id, $kind, $brief, $description, $for_agents, $seq, $seq)",
-  textBrief: "UPDATE node_texts SET brief = $value WHERE owner_id = $id",
-  textDescription: "UPDATE node_texts SET description = $value WHERE owner_id = $id",
-  textForAgents: "UPDATE node_texts SET for_agents = $value WHERE owner_id = $id",
-  textVersions: "UPDATE node_texts SET version = $seq, fv = $fv, fp = $fp WHERE owner_id = $id",
-} as const;
-
-/**
- * A page by its reference (`M-180`, the space's prefix) or its ID, as it stands, with whether it is
- * shown. Undefined when the space has no such page.
- */
-export function findPage(
-  conn: Connection,
-  given: string,
-  refPrefix: string,
-): (Row & { shown: number }) | undefined {
-  const parsed = parseTaskRef(given);
-  const row =
-    parsed !== undefined && parsed.prefix === refPrefix
-      ? conn.prepare(PAGE_SQL.byRef).get({ ref: parsed.ref })
-      : conn.prepare(PAGE_SQL.byId).get({ id: given });
-  return row as (Row & { shown: number }) | undefined;
-}
+  "EXISTS (SELECT 1 FROM main.nodes o WHERE o.id = p.owner_id AND o.kind <> 'routine' " +
+  "AND o.deleted_at IS NULL)";
 
 /**
  * How often `words` stand in `text`, overlapping ones too (`..` stands twice in `...`), and where

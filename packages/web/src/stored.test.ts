@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { keepToken, readToken, TOKEN_KEY, type TokenStore } from "./stored.ts";
+import { keepToken, memoryStore, readToken, TOKEN_KEY, type TokenStore } from "./stored.ts";
 
 const TOKEN = `ttasks_u_${"A".repeat(40)}b-_`;
 
@@ -78,6 +78,18 @@ describe("[A5.3.26.web.stored-token] values read back from localStorage are untr
     expect(store.removed).toBe(1);
     keepToken(store, TOKEN);
     expect(store.set).toEqual([TOKEN]);
+    keepToken(store, null);
+    expect(readToken(store)).toBeNull();
+  });
+});
+
+describe("[A5.web.desktop-token] the desktop window keeps its sign-in in memory", () => {
+  test("a memory store keeps a token for this page only and writes nothing to localStorage", () => {
+    const store = memoryStore();
+    expect(readToken(store)).toBeNull();
+    keepToken(store, TOKEN);
+    expect(readToken(store)).toBe(TOKEN);
+    expect(readToken(memoryStore())).toBeNull();
     keepToken(store, null);
     expect(readToken(store)).toBeNull();
   });

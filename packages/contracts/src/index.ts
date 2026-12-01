@@ -159,3 +159,12 @@ export {
   PageWriteResult,
   pageWrite,
 } from "./entries/page-write.ts";
+export {
+  TREE_CURSOR,
+  TREE_DEPTH,
+  TREE_PAGE,
+  treeList,
+  TreeListInput,
+  TreeListResult,
+} from "./entries/tree-list.ts";
+export * from "./tree-map.ts";

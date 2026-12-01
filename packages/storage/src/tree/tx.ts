@@ -223,6 +223,11 @@ export class Tx {
 
   #depth = 0;
 
+  /** Whether the request is an Undo or a Redo: guarded by newer work, not by a base. */
+  get history(): boolean {
+    return this.#base === "history";
+  }
+
   /** Whether a command runs inside another: only the request's own command names its rows. */
   get nested(): boolean {
     return this.#depth > 0;

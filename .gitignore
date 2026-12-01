@@ -18,3 +18,6 @@ tests/e2e/report/
 # The phone app's native project, which `expo prebuild` makes from app.config.ts, and Expo's cache.
 apps/phone/android/
 apps/phone/.expo/
+
+# The pinned Electron that `pnpm desktop` unpacks for this machine.
+apps/desktop/.electron/

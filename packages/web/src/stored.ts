@@ -40,6 +40,23 @@ export function readToken(store: TokenStore | undefined): string | null {
   return null;
 }
 
+/**
+ * A store in this page's memory only: the desktop window's. Its sign-in is never written to the
+ * window's profile on disk, so a copy of that profile holds no bearer; a reload signs in again.
+ */
+export function memoryStore(): TokenStore {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => {
+      values.set(key, value);
+    },
+    removeItem: (key) => {
+      values.delete(key);
+    },
+  };
+}
+
 /** Stores a token (only one of the token's shape), or removes it with null. */
 export function keepToken(store: TokenStore | undefined, token: string | null): void {
   if (store === undefined) return;

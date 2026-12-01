@@ -21,6 +21,7 @@ import { SpaceBar } from "./SpaceBar.tsx";
 import { Tips } from "./Tips.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { classes } from "./css.ts";
+import { desktop } from "../desktop.ts";
 
 const styles = classes(css, [
   "bar",
@@ -191,7 +192,18 @@ export function Shell({ space }: { readonly space: string }) {
             {/* A page of an older build is refused by the service, which runs: it is not offline. */}
             {state.phase === "offline" && !state.stale ? (
               <div className={styles.bar} data-tone="late" role="status">
-                {t("app.offline")}
+                <span>{t("app.offline")}</span>
+                {/* The window signs in again: a service that moved to another port is found. */}
+                {desktop === undefined ? null : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      desktop?.signIn();
+                    }}
+                  >
+                    {t("app.reconnect")}
+                  </button>
+                )}
               </div>
             ) : null}
             {state.installed !== undefined && !state.stale ? (

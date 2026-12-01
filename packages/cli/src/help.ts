@@ -6,7 +6,7 @@
 // The table also says which words a command takes first (`subcommands`). A hint that names a
 // command is checked against it (hints.test.ts), so no message sends a person to a command that
 // does not exist.
-import { CLI_NAME } from "@ttasks/brand";
+import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { CLI_SPEC, takesFolder, verbFaces, type VerbSpec } from "./args.ts";
 import { SERVICE_HELP } from "./service.ts";
 import { SETUP_HELP } from "./setup.ts";
@@ -27,14 +27,22 @@ export interface LocalCommand {
   readonly input?: true;
 }
 
-const OPEN_HELP = `Usage: ${CLI_NAME} open [<space>] [--task <ref>] [--print-url]
+const OPEN_HELP = `Usage: ${CLI_NAME} open [<space>] [--task <ref>] [--browser] [--no-sandbox | --sandbox]
+       ${CLI_NAME} open [<space>] [--task <ref>] --print-url
 
-Opens the UI in the browser, signed in. Starts the service first when it is not running.
+Opens ${PRODUCT_NAME} signed in: in its window where the install has one (Linux), else in the
+browser. Starts the service first when it is not running. When the window does not start, the
+browser opens instead and the page says why.
 
   <space>               The space to show: an ID, a name or a folder. Without one: --space,
                         TTASKS_SPACE, else the default space. A name two spaces share, or one
                         no space has, opens nothing and lists the spaces
   --task <ref>          The task to show (M-14)
+  --browser             Open a browser tab, not the window
+  --no-sandbox          Run the window without Chromium's sandbox, from now on: for a computer
+                        that refuses the sandbox. A fault in the page's renderer could then reach
+                        your files
+  --sandbox             Run the window with the sandbox again
   --print-url           Print the link instead of opening it. It holds a one-time sign-in code.
 `;
 
@@ -113,7 +121,7 @@ Shows the commands, or the help of one command. ${CLI_NAME} <command> --help sho
 export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   {
     name: "open",
-    summary: "Open the UI in the browser (--space, --task, --print-url)",
+    summary: "Open the UI in its window or the browser (--space, --task, --browser, --print-url)",
     help: OPEN_HELP,
   },
   {

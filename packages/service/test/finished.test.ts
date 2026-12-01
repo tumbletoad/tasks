@@ -9,6 +9,7 @@ import { newId, type WriteResult } from "@ttasks/storage";
 import { readBatch } from "../src/http/feed.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
+import { readEffortHeld } from "../src/ops/read.ts";
 import { tempRoot } from "./harness.ts";
 import { treeHost, type TreeCommand, type TreeHost } from "./tree-host.ts";
 
@@ -180,7 +181,7 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     });
     expect(top).not.toHaveProperty("completed_at");
     // A finished task in the Trash is not in the list.
-    submit("nodes.trash", { task: kept }, Date.UTC(2026, 10, 26, 12));
+    submit("task.delete", { task: kept }, Date.UTC(2026, 10, 26, 12));
     expect((await finished({ checked_off: false, limit: 1 })).rows[0]?.id).not.toBe(kept);
   });
 
@@ -293,5 +294,22 @@ describe("[A5.3.5.service.finished] the read of finished tasks behind Completed"
     expect(of(plain)).not.toHaveProperty("ending");
     expect(of(plain)?.summary).toBe("Fixture summary 6");
     for (const id of ids) expect(FinishedRow.safeParse(of(id)).success).toBe(true);
+  });
+
+  test("a routine is no task: a finished one made from a task with an effort is neither in Completed nor counted", async () => {
+    const at = Date.UTC(2026, 10, 30, 9);
+    const made = submit(
+      "tasks.add",
+      { tasks: [{ title: "Fixture weekly chore", under: home, effort: "XL" }] },
+      at,
+    );
+    const id = String(made.results[0]?.id);
+    expect(await readEffortHeld(space.reader)).toEqual([
+      { effort: "XL", active: 1, finished: 0, trash: 0 },
+    ]);
+    send("routine.set", { task: id, rule: "FREQ=WEEKLY;BYDAY=SA", tz: "Europe/Lisbon" });
+    submit("routine.finish", { routine: id }, at + 1);
+    expect((await all({ limit: 200 })).map((r) => r.id)).not.toContain(id);
+    expect(await readEffortHeld(space.reader)).toEqual([]);
   });
 });

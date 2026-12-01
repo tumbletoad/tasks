@@ -27,7 +27,7 @@
 //   batch holds, so the row the client holds never shows a source, a folder, a run state or a
 //   question the space no longer has.
 import type { CompactNode, PreferenceRead } from "@ttasks/contracts";
-import { RUN_WAITS, WAITS, type Row, type WorkerConnection } from "@ttasks/storage";
+import { RUN_WAITS, TASK_NODE, WAITS, type Row, type WorkerConnection } from "@ttasks/storage";
 import { levelsAbove } from "../ops/read.ts";
 import {
   CHANGE_JOINS,
@@ -169,7 +169,7 @@ const SPACE_SQL =
   "SELECT space_id, name, ref_prefix, authority_epoch, authority_incarnation, last_seq " +
   "FROM space WHERE one = 1";
 
-const OPEN_TASKS = `SELECT ${taskColumns()} FROM tasks t WHERE t.lifecycle = 'active' AND t.deleted_at IS NULL ORDER BY t.position, t.id`;
+const OPEN_TASKS = `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' AND t.deleted_at IS NULL ORDER BY t.position, t.id`;
 
 /** How far back the agents' changes in a snapshot reach, in days. */
 export const AGENT_CHANGE_DAYS = 7;
@@ -196,15 +196,15 @@ const AGENT_CHANGES =
   "k.seq = r.seq JOIN actors a ON a.id = k.principal_id ORDER BY r.seq DESC, r.task DESC";
 /** The rows of the tasks agents changed that the open tasks do not hold. */
 const AGENT_CHANGED_ROWS =
-  `${AGENT_CHANGED}SELECT ${taskColumns()} FROM tasks t WHERE t.id IN ` +
+  `${AGENT_CHANGED}SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.id IN ` +
   "(SELECT task FROM recent) AND t.lifecycle <> 'active'";
 /** The rows of the finished and dropped tasks a question waits on (task-rows.ts's `WAITS`). */
 const ASKING_ROWS =
-  `SELECT ${taskColumns()} FROM tasks t WHERE t.lifecycle <> 'active' AND ` +
+  `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.lifecycle <> 'active' AND ` +
   "t.deleted_at IS NULL AND ((t.id IN (SELECT task_id FROM log_entries WHERE kind = 'question' " +
-  `AND deleted_at IS NULL) AND EXISTS (SELECT 1 FROM log_entries q WHERE ${WAITS}))` +
+  `AND deleted_at IS NULL) AND EXISTS (SELECT 1 FROM main.notes q WHERE ${WAITS}))` +
   " OR (t.id IN (SELECT task_id FROM runs WHERE state = 'failed' AND reason = 'needs_input') " +
-  `AND EXISTS (SELECT 1 FROM runs r WHERE ${RUN_WAITS})))`;
+  `AND EXISTS (SELECT 1 FROM main.runs r WHERE ${RUN_WAITS})))`;
 
 const IN_BATCH = "seq > $after AND seq <= $upto";
 const C_IN_BATCH = "c.seq > $after AND c.seq <= $upto";
@@ -279,7 +279,7 @@ const RUN_TASKS =
   "SELECT id, task_id FROM runs WHERE task_id IS NOT NULL AND id IN " +
   `(${changedOf("c.entity = 'runs'", "c.seq > $after")})`;
 const TASK_ROWS =
-  `SELECT ${taskColumns()} FROM tasks t WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
+  `SELECT ${taskColumns()} FROM tasks t ${TASK_NODE} WHERE t.id IN (${changedOf(OF_TASK)}) OR t.id IN ` +
   `(SELECT task_id FROM (${named(C_IN_BATCH)}) WHERE task_id IS NOT NULL AND type IN ` +
   `(${ROW_CHILDREN.map((c) => `'${c}'`).join(", ")}))` +
   // A level above the task moved, or its folder changed: where it sits and opens may too.

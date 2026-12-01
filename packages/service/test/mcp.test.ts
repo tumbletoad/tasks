@@ -154,6 +154,7 @@ describe("[A3.3.3.mcp.tool-list] one tool list on every connection, online and o
         "complete_task",
         "delete_tasks",
         "get_task",
+        "list_tree",
         "organize",
         "preferences",
         "read",

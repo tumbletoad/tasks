@@ -1,0 +1,151 @@
+// The desktop app's files for a version folder's `app/`, and the pinned Electron they stand on.
+//
+// Electron is downloaded from its GitHub release and taken only when its SHA-256 is the one in
+// electron-pin.json (Electron signs no checksum file: the pin is the trust). On Linux the app is
+// Electron's own folder with three changes, which is all electron-builder's `dir` target does there:
+// the binary is named `ttasks-app`, `resources/default_app.asar` and every locale but en-US are left
+// out, and `resources/app/` holds our bundles (main.cjs, preload.cjs, the status page), the icon and
+// a package.json. Electron's and Chromium's licences (`LICENSE`, `LICENSES.chromium.html`) stay
+// beside the binary; NOTICES.md (T3 Code's MIT notice) goes beside them.
+//
+// The output is a pure function of the pinned zip and the sources, so a second build is byte for
+// byte the same.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as esbuild from "esbuild";
+import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { iconPng } from "@ttasks/brand/icons";
+import { readZip } from "../../packages/service/src/version/archive.ts";
+import type { Build } from "./src/rules.ts";
+
+export const DESKTOP_DIR = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(DESKTOP_DIR, "..", "..");
+
+export type ElectronPlatform = "linux-x64" | "linux-arm64" | "win32-x64";
+
+interface ElectronPin {
+  readonly version: string;
+  readonly base: string;
+  readonly platforms: Record<ElectronPlatform, { readonly file: string; readonly sha256: string }>;
+}
+
+export const ELECTRON_PIN = JSON.parse(
+  readFileSync(join(DESKTOP_DIR, "electron-pin.json"), "utf8"),
+) as ElectronPin;
+
+/** The Electron binary's name in the app, and the files that carry the exec bit on Linux. */
+export const APP_BINARY = `${PRODUCT_ID}-app`;
+export const APP_EXECUTABLES = [APP_BINARY, "chrome-sandbox", "chrome_crashpad_handler"] as const;
+
+const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
+
+/**
+ * The pinned Electron zip of `platform`, from `cacheDir` or downloaded there. Cached bytes are
+ * checked like fresh ones; a zip whose SHA-256 is not the pin's is refused.
+ */
+export async function fetchElectron(platform: ElectronPlatform, cacheDir: string): Promise<Buffer> {
+  const entry = ELECTRON_PIN.platforms[platform];
+  const file = join(cacheDir, `electron-v${ELECTRON_PIN.version}`, entry.file);
+  let data: Buffer;
+  if (existsSync(file)) {
+    data = readFileSync(file);
+  } else {
+    const url = new URL(entry.file, ELECTRON_PIN.base).href;
+    const response = await fetch(url, { redirect: "follow" });
+    if (!response.ok) throw new Error(`GET ${url}: HTTP ${String(response.status)}`);
+    data = Buffer.from(await response.arrayBuffer());
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(`${file}.part`, data);
+    renameSync(`${file}.part`, file);
+  }
+  if (sha256(data) !== entry.sha256) {
+    throw new Error(`${entry.file} does not match its pinned SHA-256 in electron-pin.json`);
+  }
+  return data;
+}
+
+/** The bundles of resources/app: main and preload for Electron's Node, the status page's script. */
+async function bundles(): Promise<Map<string, Buffer>> {
+  const common: esbuild.BuildOptions = {
+    absWorkingDir: ROOT,
+    bundle: true,
+    write: false,
+    legalComments: "none",
+    sourcemap: false,
+    logLevel: "silent",
+    charset: "utf8",
+  };
+  const node: esbuild.BuildOptions = {
+    ...common,
+    platform: "node",
+    format: "cjs",
+    target: "node22",
+    external: ["electron"],
+  };
+  const built = await Promise.all([
+    esbuild.build({ ...node, entryPoints: ["apps/desktop/src/main.ts"], outfile: "main.cjs" }),
+    esbuild.build({
+      ...node,
+      entryPoints: ["apps/desktop/src/preload.ts"],
+      outfile: "preload.cjs",
+    }),
+    esbuild.build({
+      ...common,
+      platform: "browser",
+      format: "iife",
+      target: "chrome140",
+      entryPoints: ["apps/desktop/src/status.ts"],
+      outfile: "status.js",
+    }),
+  ]);
+  const files = new Map<string, Buffer>();
+  for (const result of built) {
+    for (const output of result.outputFiles ?? []) {
+      files.set(output.path.split(/[\\/]/).at(-1) ?? "", Buffer.from(output.contents));
+    }
+  }
+  return files;
+}
+
+/** `resources/app/`: what Electron runs, relative to that folder. */
+export async function appResources(own: Build): Promise<Map<string, Buffer>> {
+  const files = await bundles();
+  // `build` is the label the window compares with the service's (src/rules.ts readSignIn).
+  const pkg = {
+    name: PRODUCT_ID,
+    productName: PRODUCT_NAME,
+    version: own.version,
+    build: own.build,
+    main: "main.cjs",
+  };
+  files.set("package.json", Buffer.from(`${JSON.stringify(pkg, null, 2)}\n`));
+  files.set("status.html", readFileSync(join(DESKTOP_DIR, "src", "status.html")));
+  files.set("icon.png", readFileSync(iconPng(512)));
+  return files;
+}
+
+/** Electron's files we leave out: the default app and every locale but en-US. */
+const left = (path: string): boolean =>
+  path === "resources/default_app.asar" ||
+  (path.startsWith("locales/") && path !== "locales/en-US.pak");
+
+/**
+ * The files of a Linux `app/` folder, by path relative to it: Electron's from the pinned zip, with
+ * its binary renamed, and our resources/app. Exec bits go by APP_EXECUTABLES.
+ */
+export async function linuxApp(zip: Buffer, own: Build): Promise<Map<string, Buffer>> {
+  const files = new Map<string, Buffer>();
+  for (const entry of readZip(zip)) {
+    if (entry.type === "directory") continue;
+    if (entry.type !== "file")
+      throw new Error(`Electron's zip holds a ${entry.type}: ${entry.path}`);
+    if (left(entry.path)) continue;
+    files.set(entry.path === "electron" ? APP_BINARY : entry.path, entry.data);
+  }
+  if (!files.has(APP_BINARY)) throw new Error("Electron's zip holds no electron binary");
+  for (const [path, data] of await appResources(own)) files.set(`resources/app/${path}`, data);
+  files.set("NOTICES.md", readFileSync(join(DESKTOP_DIR, "NOTICES.md")));
+  return new Map([...files].sort(([a], [b]) => (a < b ? -1 : 1)));
+}

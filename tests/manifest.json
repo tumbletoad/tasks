@@ -1911,6 +1911,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.tree.map.service",
+      "title": "What is under a task as an agent reads it: get_task's map shows the steps a person asks about first, open before finished at every depth, then due work, each under the row that holds it, in full when there are few, with a brief when more, as titles when many, within a room of its own that leaves the task's own texts theirs; every cut is said where it is made, what did not fit is counted by branch with the list_tree call that lists it, and a step reads the person's notes to agents on the tasks it is a step of",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.tree.notes.service",
       "title": "Notes on a project, the space and a Library page of a tree space, the tree's invariants after every step: a person writes one on a project by its path and reads its notes newest first; an agent logs a decision on a project by its ID and a retry under the same request ID answers the same; the space takes one, and a page's read brings its comments; a task's reference in on writes on the task; get_task's trail gives each level's newest notes with who and when and how many more; only the person's own note to agents at a level above a task reads as an instruction, outside the data block, and an agent cannot address one; the person corrects one with the pen, takes it back and puts it back, Undo takes back a removal, and an agent cannot correct one; a log entry is never taken back; a typo in a project's path is refused with the close name; Activity lists a note on a project",
       "owner": "M3",
@@ -2258,6 +2265,13 @@
     {
       "id": "S2.replay.reads",
       "title": "What the page and an agent read of the Mira sample with what a person and agents add, held by pinned clocks to the transcript the repository keeps: the opening snapshot with every list and Recent at its limit, a feed batch filtered by what its reader may see and a reconnect read in pages, Completed in pages across tied finish times, the instance Open picks, an agent routine's claims with a paused routine's due date, a search over tasks, routines and projects with each filter, and the task rows whose columns join the most; and an agent's work on a task: a question marked read, a launch by its reference with the person's note, a bound agent's status and its capture into a folder two projects share, a task's runs and the space's and a run by its ID, the sessions held, a project's folders as the page reads them, and a space restored in place ending the runs and launches it held open",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S2.replay.shapes",
+      "title": "A commit's record in each of its three shapes, by its operations alone as a build before the tree's own commands wrote it, by its operations with the command that stood for them, and by a command alone, held by a pinned clock to the transcript the repository keeps: each action a person takes back written, undone and redone with the tasks' histories after each, a task's sources added, detached and put back, and an agent's writes as Activity lists them",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]
@@ -4711,6 +4725,34 @@
       "id": "A5.3.26.web.stored-token",
       "title": "A value read back from localStorage is used only when it has a token's exact shape; markup, JSON, wrong lengths, other types and blocked storage read as signed out, are removed and never throw",
       "source": "A5 3.26, A2 3.8.4, A2 3.8.6, A7 3.9 M2.13",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.web.window-notice",
+      "title": "A tab ttasks open opened because the window did not start says why once, above every screen (the space chooser too), with the administrator's AppArmor commands and their scope, and ttasks open --no-sandbox with its cost; the reason leaves the address at once; dismissed, it stays away in this browser; a browser offers no Reconnect",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A5.web.desktop-token",
+      "title": "In the desktop window the page keeps its sign-in in a store in memory only: nothing reaches localStorage, and another page load starts signed out",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.desktop.window-rules",
+      "title": "The desktop window's rules: a start passes only a checked space ID and task reference; only a loopback sign-in URL of the command's exact shape from a service of the window's own version and build is loaded (another build is refused with the command that restarts the service) and an error keeps its message and hint as text; the window stays on the service's origin and only http(s) links go outside; a saved place comes back only on a display that is connected now",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.3.9.cli.open-window",
+      "title": "ttasks open with the desktop window against a real service: the window gets the space's ID and the task and never a code; a start the window refused opens the browser with the reason in the fragment; --browser and --print-url never start it; an agent's shell starts no window; --no-sandbox is kept until --sandbox and refused without a window; a changed choice handed to an open window says that window keeps its mode until it is opened again; --print-url --json names the service's version and build; Linux needs a display; the refusal's reason comes from the AppArmor switch",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]

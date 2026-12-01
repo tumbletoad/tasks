@@ -48,6 +48,7 @@ const TS_PROJECTS = [
   "packages/web/tsconfig.json",
   "tests/e2e/tsconfig.json",
   "apps/phone/tsconfig.json",
+  "apps/desktop/tsconfig.json",
 ];
 
 /** Type-checks every project, each in its own process at the same time. `args` adds to its call. */

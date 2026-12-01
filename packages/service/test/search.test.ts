@@ -916,7 +916,7 @@ describe("[A3.5.search.cursors] cursor pages under random writes and deletions",
                   break;
                 case "tombstone":
                   if (removed.has(target)) break;
-                  send("nodes.trash", { task: target });
+                  send("task.delete", { task: target });
                   removed.add(target);
                   break;
               }
