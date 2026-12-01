@@ -11,6 +11,8 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { useMemo, type AnchorHTMLAttributes, type MouseEvent } from "react";
+import { routineOf, withRoutine } from "../routine/address.ts";
+import { kept } from "../window/history.ts";
 
 /** In the order a person looks for them: this machine's, the agents', then the space's. */
 export const SECTIONS = [
@@ -39,19 +41,10 @@ export function withSettings(href: string, section: Section | "" | undefined): s
   if (section === undefined) url.searchParams.delete("settings");
   else {
     url.searchParams.delete("task");
+    url.searchParams.delete("routine");
     url.searchParams.set("settings", section);
   }
   return `${url.pathname}${url.search}${url.hash}`;
-}
-
-/** The windows an entry can hold besides Settings, and the router's keys. */
-const NOT_KEPT = new Set(["key", "settings", "window", "behind", "adding"]);
-
-/** What an entry holds of the page's own (a search's words), without another window or the router's keys. */
-function own(state: object): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(state).filter(([key]) => !NOT_KEPT.has(key) && !key.startsWith("__")),
-  );
 }
 
 export function useSettings(): {
@@ -69,7 +62,7 @@ export function useSettings(): {
         void router.navigate({
           href: withSettings(now.href, section),
           state: {
-            ...own(now.state),
+            ...kept(now.state),
             ...(!open || now.state.settings === true ? { settings: true } : {}),
           },
           replace: open,
@@ -82,7 +75,7 @@ export function useSettings(): {
         else {
           void router.navigate({
             href: withSettings(now.href, undefined),
-            state: own(now.state),
+            state: kept(now.state),
             replace: true,
             resetScroll: false,
           });
@@ -117,8 +110,9 @@ export function SettingsLink({
 }
 
 /**
- * Puts the view's own entry under Settings when the page opened on it (a link, the older
- * `/settings` address), so Back and Close both land on the view.
+ * Puts the view's own entry under Settings, or under a routine's window (routine/address.ts), when
+ * the page opened on it (a link, the older `/settings` address), so Back and Close both land on the
+ * view.
  */
 export function standSettingsOnTheView(router: {
   readonly subscribe: AnyRouter["subscribe"];
@@ -128,12 +122,16 @@ export function standSettingsOnTheView(router: {
   return router.subscribe("onResolved", ({ toLocation: at }) => {
     if (!opening || /^\/s\/[^/]+\/settings(?:\/|$)/u.test(at.pathname)) return;
     opening = false;
-    if (settingsOf(at.search) === undefined) return;
-    if (at.state.settings === true) return;
-    window.history.replaceState(window.history.state, "", withSettings(at.href, undefined));
-    router.history.push(withSettings(at.href, settingsOf(at.search)), {
-      ...own(at.state),
-      settings: true,
-    });
+    const section = settingsOf(at.search);
+    const routine = section === undefined ? routineOf(at.search) : undefined;
+    if (section === undefined && routine === undefined) return;
+    if (at.state.settings === true || at.state.routine === true) return;
+    const page =
+      section === undefined ? withRoutine(at.href, undefined) : withSettings(at.href, undefined);
+    window.history.replaceState(window.history.state, "", page);
+    router.history.push(
+      section === undefined ? withRoutine(at.href, routine) : withSettings(at.href, section),
+      { ...kept(at.state), ...(section === undefined ? { routine: true } : { settings: true }) },
+    );
   });
 }

@@ -15,6 +15,8 @@ import { ToastContext, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
 import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
+import { routineOf } from "../routine/address.ts";
+import { RoutineAt } from "../routine/RoutineCard.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { useLive } from "../store/hooks.ts";
 import { useMachine } from "./machine.ts";
@@ -72,6 +74,9 @@ export function Shell({ space }: { readonly space: string }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const settings = useRouterState({
     select: (s) => settingsOf(s.location.search as Record<string, unknown>),
+  });
+  const routine = useRouterState({
+    select: (s) => routineOf(s.location.search as Record<string, unknown>),
   });
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;
@@ -245,7 +250,11 @@ export function Shell({ space }: { readonly space: string }) {
               </Dialog>
             </Modal>
           </ModalOverlay>
-          {settings === undefined ? null : <SettingsWindow section={settings} />}
+          {settings !== undefined ? (
+            <SettingsWindow section={settings} />
+          ) : routine === undefined ? null : (
+            <RoutineAt routineRef={routine} />
+          )}
           <Toast toast={ended ? withoutAction(toast) : toast} onDone={done} handle={toastHandle} />
           <Sheet isOpen={sheet} onOpenChange={setSheet} />
           <Tips />

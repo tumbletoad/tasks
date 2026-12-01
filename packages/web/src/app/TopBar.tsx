@@ -755,7 +755,7 @@ export function TopBar({
           <PlusIcon />
         </Button>
       )}
-      {ended ? null : <Refresh space={space} live={live} />}
+      {ended ? null : <Refresh live={live} />}
       {adding && live ? <NewTaskWindow space={space} place={hereProject ?? hereArea} /> : null}
     </div>
   );

@@ -4,7 +4,6 @@
 // until the person resumes it, and opens its card on Routines, where the person reads and corrects
 // all of it. After that a press runs it now, or opens its card while it works, asks something or
 // its agent is not on this computer.
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "react-aria-components";
 import { routineWait, type RoutineRow, type RoutineWait } from "@ttasks/client/store";
@@ -16,6 +15,7 @@ import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { runners } from "../task/runs.ts";
 import { useMakeRoutine, useRoutineActions } from "./actions.ts";
+import { useRoutineWindow } from "./address.ts";
 import { LoopIcon } from "./Routine.tsx";
 
 const styles = classes(css, ["button", "refresh"]);
@@ -41,12 +41,12 @@ const SAYS: Readonly<Record<Shown, MessageId>> = {
   elsewhere: "refresh.elsewhere",
 };
 
-export function Refresh({ space, live }: { readonly space: string; readonly live: boolean }) {
+export function Refresh({ live }: { readonly live: boolean }) {
   const t = useT();
   const say = useToast();
   const state = useLive();
   const clock = useClock(false);
-  const navigate = useNavigate();
+  const routines = useRoutineWindow();
   const actions = useRoutineActions();
   const make = useMakeRoutine();
   const [making, setMaking] = useState(false);
@@ -58,8 +58,7 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
   const shown: Shown = refresh === undefined ? "make" : !here ? "elsewhere" : (wait ?? "ready");
   // While it works, asks or cannot run here, its card is where the person goes on.
   const opens = shown === "working" || shown === "asks" || shown === "elsewhere";
-  const open = (ref: string) =>
-    navigate({ to: "/s/$space/$view", params: { space, view: "routines" }, search: { task: ref } });
+  const open = routines.open;
   const label = t(SAYS[shown]);
   return (
     <Button
@@ -71,7 +70,7 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
       isDisabled={!live || making}
       onPress={() => {
         if (refresh !== undefined) {
-          if (opens) void open(refresh.ref);
+          if (opens) open(refresh.ref);
           else actions.run(refresh);
         } else {
           const agent = agents[0];
@@ -86,7 +85,7 @@ export function Refresh({ space, live }: { readonly space: string; readonly live
             role: "refresh",
           }).then((made) => {
             setMaking(false);
-            if (made?.ref !== undefined) void open(made.ref);
+            if (made?.ref !== undefined) open(made.ref);
           });
         }
       }}

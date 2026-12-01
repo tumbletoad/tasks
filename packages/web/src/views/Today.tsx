@@ -39,6 +39,7 @@ import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { PageChanges } from "../library/PageChanges.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
 
 const styles = classes(css, [
@@ -243,6 +244,7 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
   const t = useT();
   const { instances } = useLive();
   const actions = useRoutineActions();
+  const windows = useRoutineWindow();
   const routines = today.sections.flatMap((s) => s.routines ?? []);
   if (routines.length === 0) return null;
   return (
@@ -259,6 +261,9 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
           clock={clock}
           actions={actions}
           instances={instances}
+          onOpen={(r) => {
+            windows.open(r.ref);
+          }}
         />
       ))}
     </section>

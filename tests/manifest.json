@@ -7347,6 +7347,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A5.routines.e2e.window",
+      "title": "A routine on a tree space against the real service opens from its row in a window over the page at its own address: a reload, Back, Forward and a fresh tab keep it, the list under it stays where it was, and Escape or a click outside closes it unless a field holds the keys; what is typed in its title and schedule is back after a reload before it was left; paused, its When says Paused; opened from a link, Back closes it to its page; an address with a task and a routine shows one window",
+      "source": "A5 3.7, A7 3.12",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A5.routines.e2e",
       "title": "A routine a person does on a tree space against the real service, its clock and the page's moved on together through three weeks: made from the Routines page with a typo its card corrects, checked off early, a missed week shown as one late time, Skip and its Undo, a Done, Pause and Resume from its card, Finish for good behind its dialog, listed in Completed with its times done and brought back by Undo, its schedule corrected in its card; a weekly review's brief and steps written in its card and read after a reload when it is due, a note, Done, and Move to Trash whose Undo brings it back as it was; Repeat… in a task's date making it a routine whose task card closes; the Routines page, its card, its dialog, Today and Completed at 1,440 and 390 px in both themes, nothing sideways, no violation",
       "source": "Routines design, pull request 235",

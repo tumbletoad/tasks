@@ -98,7 +98,7 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
     await expect(status(page)).toHaveText("1 routine, 1 to do, 0 completed, 1 page, 2 sources", {
       timeout: SLOW_MS,
     });
-    // A routine is no task: no check-off here, and its title opens its card.
+    // A routine is no task: no check-off here, and its title opens its window.
     const routine = routines(page).locator('[data-part="routine"]');
     await expect(routine).toHaveCount(1);
     await expect(routine.locator('[data-part="routine-check"]')).toHaveCount(0);
@@ -113,10 +113,12 @@ test.describe("[A5.3.13.e2e.search-kinds] the search finds a routine, a page and
 
     const opens = routine.locator('[data-part="routine-open"]');
     await opens.click();
-    await expect(main(page).locator('[data-part="routine-card"]')).toBeVisible({
+    // Its window opens over the search, and Back closes it to the search.
+    await expect(page.locator('[data-part="window-dialog"]')).toBeVisible({
       timeout: SLOW_MS,
     });
     await page.goBack();
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
     await expect(routines(page).locator('[data-part="routine-open"]')).toBeFocused({
       timeout: SLOW_MS,
     });

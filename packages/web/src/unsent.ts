@@ -268,10 +268,11 @@ export type TextPart =
   | "body"
   | "description"
   | "for_agents"
-  | "words";
+  | "words"
+  | "schedule";
 
 const PART =
-  /^(?:summary|context|waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words)$/u;
+  /^(?:summary|context|waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule)$/u;
 
 export const isTextPart = (value: string): value is TextPart => PART.test(value);
 
