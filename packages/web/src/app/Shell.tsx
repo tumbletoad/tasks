@@ -17,6 +17,7 @@ import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
+import { windowShown } from "../window/address.ts";
 import { settingsOf } from "./settings-address.tsx";
 import { useLive } from "../store/hooks.ts";
 import { useMachine } from "./machine.ts";
@@ -72,6 +73,8 @@ export function Shell({ space }: { readonly space: string }) {
     [],
   );
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // The one window the address shows, of those the shell holds: Settings or a routine's.
+  const shown = useRouterState({ select: (s) => windowShown(s.location) });
   const settings = useRouterState({
     select: (s) => settingsOf(s.location.search as Record<string, unknown>),
   });
@@ -250,11 +253,11 @@ export function Shell({ space }: { readonly space: string }) {
               </Dialog>
             </Modal>
           </ModalOverlay>
-          {settings !== undefined ? (
-            <SettingsWindow section={settings} />
-          ) : routine === undefined ? null : (
+          {shown === "settings" ? (
+            <SettingsWindow section={settings ?? ""} />
+          ) : shown === "routine" && routine !== undefined ? (
             <RoutineAt routineRef={routine} />
-          )}
+          ) : null}
           <Toast toast={ended ? withoutAction(toast) : toast} onDone={done} handle={toastHandle} />
           <Sheet isOpen={sheet} onOpenChange={setSheet} />
           <Tips />

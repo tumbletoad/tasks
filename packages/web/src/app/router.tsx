@@ -38,7 +38,8 @@ import { Landing } from "./Landing.tsx";
 import { PageScreen } from "../library/PageScreen.tsx";
 import { SearchPage, TaskPage, ViewPage } from "./pages.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
-import { settingsOf, standSettingsOnTheView, type Section } from "./settings-address.tsx";
+import { settingsOf, type Section } from "./settings-address.tsx";
+import { standWindowsOnTheirPage, windowShown } from "../window/address.ts";
 import { standWindowsOnTheirViews } from "../window/history.ts";
 import { routineOf } from "../routine/address.ts";
 import { SpaceSession } from "./session.tsx";
@@ -46,15 +47,12 @@ import { Shell } from "./Shell.tsx";
 import { isView, LANDING } from "@ttasks/client/today";
 
 /**
- * A view's search: the task its window shows, a reference or an ID, checked by its shape. One window
- * shows at a time: Settings, when the address names it too.
+ * A view's search: the task its window shows, a reference or an ID, checked by its shape, when that
+ * is the window the address shows (window/address.ts).
  */
 export function taskSearch(search: Record<string, unknown>): { task?: string } {
   const task = search["task"];
-  return typeof task === "string" &&
-    SEGMENT.test(task) &&
-    search["settings"] === undefined &&
-    routineOf(search) === undefined
+  return typeof task === "string" && SEGMENT.test(task) && windowShown({ search }) === "task"
     ? { task }
     : {};
 }
@@ -258,7 +256,7 @@ const routeTree = rootRoute.addChildren([
 // Back leaves its list where it was.
 export const router = createRouter({ routeTree, defaultPreload: false, scrollRestoration: true });
 standWindowsOnTheirViews(router);
-standSettingsOnTheView(router);
+standWindowsOnTheirPage(router);
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -277,9 +275,9 @@ declare module "@tanstack/react-router" {
     behind?: string;
     /** The new task's window stands on this entry (window/history.ts). */
     adding?: boolean;
-    /** Settings was opened over the view: Close is Back (settings-address.tsx). */
+    /** Settings was opened over the view: Close is Back (window/address.ts). */
     settings?: boolean;
-    /** A routine's window stands on this entry (routine/address.ts). */
+    /** A routine's window stands on this entry (window/address.ts). */
     routine?: boolean;
   }
 }
