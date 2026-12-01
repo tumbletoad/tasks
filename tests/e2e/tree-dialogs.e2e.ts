@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, pictures, signIn, stopClock } from "./page.ts";
+import { picture, pictures, signIn, stopClock, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -26,7 +26,7 @@ const chooseFolder = (page: Page) =>
 const nameField = (page: Page) => dialog(page).getByRole("textbox", { name: "Name" });
 const newProject = (page: Page) =>
   menu(page).getByRole("button", { name: "New project", exact: true });
-const card = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
+const card = (page: Page, ref: string) => taskWindow(page, ref);
 const pill = (page: Page, ref: string) => card(page, ref).locator('[data-part="area"]');
 const places = (page: Page) => page.getByRole("listbox", { name: "Project" }).getByRole("option");
 const link = (page: Page, name: string) =>
