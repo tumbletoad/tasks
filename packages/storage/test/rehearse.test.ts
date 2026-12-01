@@ -2,7 +2,8 @@
 // space open and writing: the rehearsal judges and copies through read-only connections, runs the
 // steps on the copy, rolls them back and deletes it. In and beside the space nothing changes but
 // what a reader may leave (an empty -wal and the -shm).
-import { existsSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { rehearseMigration } from "../src/migrate/rehearse.ts";
@@ -52,7 +53,6 @@ describe("[A1.5.migration.rehearsal] a migration rehearsed on a snapshot changes
       if (outcome.state === "rehearsed") {
         expect(outcome.from).toEqual({ major: 1, minor: 0 });
         expect(outcome.to).toEqual({ major: 1, minor: 1 });
-        expect(outcome.bytes).toBeGreaterThan(0);
       }
     } finally {
       writer.conn.close();
@@ -104,5 +104,42 @@ describe("[A1.5.migration.rehearsal] a migration rehearsed on a snapshot changes
     expect(outcome.state).toBe("current");
     expect(names(backups)).toEqual([]);
     expect(existsSync(join(folder, "space.db"))).toBe(true);
+  });
+
+  test("no room for the migration's backup fails the trial with the space it needs, and copies nothing", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await createFixtureSpace(folders.make());
+    const backups = backupsBeside(folder);
+    const outcome = await rehearseMigration(
+      checked,
+      folder,
+      { scratch: () => backups },
+      // Only the reserve the backup keeps free: no room for the backup the real migration starts with.
+      { steps: STEPS_1_1, freeBytes: () => 1024 ** 3 },
+    );
+    expect(outcome.state).toBe("failed");
+    if (outcome.state === "failed") {
+      expect(outcome.error.code).toBe("BUNDLE_LIMIT_EXCEEDED");
+      expect(outcome.error.message).toMatch(/needs \d+\.\d GB free .* it has \d+\.\d GB/);
+    }
+    expect(names(backups)).toEqual([]);
+  });
+
+  test("a copy an interrupted trial left is replaced by the next trial of that space, and goes", async () => {
+    const checked = await checkedDriver();
+    const { folder, space } = await createFixtureSpace(folders.make());
+    const backups = backupsBeside(folder);
+    const tag = createHash("sha256").update(space.spaceId).digest("hex").slice(0, 16);
+    const left = join(backups, `.backup.tmp-${tag}.db`);
+    writeFileSync(left, "what a killed trial left");
+    writeFileSync(`${left}-wal`, "");
+    const outcome = await rehearseMigration(
+      checked,
+      folder,
+      { scratch: () => backups },
+      { steps: STEPS_1_1 },
+    );
+    expect(outcome.state).toBe("rehearsed");
+    expect(names(backups)).toEqual([]);
   });
 });

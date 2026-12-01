@@ -5,20 +5,23 @@
 //    the reason `older_revision` allowed), on read-only connections: identity, space.json against
 //    the database, a known revision. Nothing is written; SQLite may leave an empty -wal and the
 //    -shm a reader needs.
-// 2. A space already at this build's revision is done. Otherwise one consistent snapshot is copied,
-//    through SQLite's backup API on a read-only connection in one step (backup/snapshot.ts), into
-//    `<scratch>/.backup.tmp-<16 hex>.db`: the name of a backup's own temporary copy, which the
-//    start-up cleanup removes from a backups folder (backup/list.ts) if a crash leaves it.
+// 2. A space already at this build's revision is done. Otherwise the disk must hold what the real
+//    migration's barrier backup will need there (the backup's own check, backup.ts), and one
+//    consistent snapshot is copied, through SQLite's backup API on a read-only connection in one
+//    step (backup/snapshot.ts), into `<scratch>/.backup.tmp-<16 hex>.db`, a backup's temporary
+//    name, which listing, retention and restore pass over. The 16 hex come from the space's ID, so
+//    a copy that an interrupted trial left is replaced by the next trial of that space.
 // 3. On the snapshot, the shared migration transaction (runner.ts applySteps: every pending step,
 //    the search index, the foreign-key, integrity and invariant checks), then ROLLBACK.
 // 4. The snapshot and SQLite's files beside it are deleted, whatever happened.
-import { randomBytes } from "node:crypto";
-import { rmSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
+import { backupPeak } from "../backup/backup.ts";
 import { BACKUP_TEMP_PREFIX } from "../backup/sidecar.ts";
-import { BUNDLE_POLICY } from "../backup/policy.ts";
-import { copySnapshot } from "../backup/snapshot.ts";
+import { BUNDLE_POLICY, checkFreeSpace, freeBytes } from "../backup/policy.ts";
+import { copySnapshot, databaseBytes } from "../backup/snapshot.ts";
 import { StorageError } from "../errors.ts";
 import { osRandom } from "../ids.ts";
 import { DATABASE_FILE, readManifest } from "../manifest.ts";
@@ -44,12 +47,8 @@ export type RehearsalOutcome =
       readonly space: RehearsedSpace;
       readonly from: Revision;
       readonly to: Revision;
-      /** The snapshot's size, and how long the copy and the steps took. */
-      readonly bytes: number;
-      readonly copyMs: number;
-      readonly stepsMs: number;
     }
-  /** The steps failed on the snapshot: a real migration would fail too. */
+  /** No room for the migration's backup, or the steps failed on the snapshot: the real one would too. */
   | {
       readonly state: "failed";
       readonly space: RehearsedSpace;
@@ -73,7 +72,11 @@ export interface RehearseSeams {
   readonly steps?: readonly SchemaStep[];
   /** Runs once the snapshot is complete, before the steps. */
   readonly snapshotted?: () => void;
+  readonly freeBytes?: (folder: string) => number;
 }
+
+/** Bytes as a person reads them, in GB with one decimal. */
+const gigabytes = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`;
 
 /** The snapshot's file and the files SQLite may make beside it. */
 const sqliteFiles = (db: string): string[] => [db, `${db}-journal`, `${db}-wal`, `${db}-shm`];
@@ -109,21 +112,37 @@ export async function rehearseMigration(
   }
   const from = verdict.revision;
   const to = last.revision;
-  const snapshot = join(
-    options.scratch(),
-    `${BACKUP_TEMP_PREFIX}${randomBytes(8).toString("hex")}.db`,
-  );
+  const scratch = options.scratch();
+  const tag = createHash("sha256").update(space.spaceId).digest("hex").slice(0, 16);
+  const snapshot = join(scratch, `${BACKUP_TEMP_PREFIX}${tag}.db`);
   try {
-    const copied = Date.now();
+    for (const file of sqliteFiles(snapshot)) rmSync(file, { force: true });
     const source = openReader(checked, live, timeout);
     try {
+      // The real migration's barrier backup goes to this folder and needs this much at its peak:
+      // the same check, so a trial never passes a migration whose backup has no room.
+      const needed = backupPeak(databaseBytes(source));
+      const free = (seams.freeBytes ?? freeBytes)(scratch);
+      try {
+        checkFreeSpace(needed, free, BUNDLE_POLICY);
+      } catch (error) {
+        if (!(error instanceof StorageError) || error.code !== "BUNDLE_LIMIT_EXCEEDED") throw error;
+        return {
+          state: "failed",
+          space,
+          from,
+          to,
+          error: new StorageError(
+            "BUNDLE_LIMIT_EXCEEDED",
+            `Moving it to the new format starts with a backup, which needs ${gigabytes(needed + BUNDLE_POLICY.freeSpaceReserveBytes)} free on the drive of its backups folder; it has ${gigabytes(free)}. Free some space there and update again.`,
+          ),
+        };
+      }
       await copySnapshot(checked, source, snapshot, BUNDLE_POLICY);
     } finally {
       source.close();
     }
-    const copyMs = Date.now() - copied;
     seams.snapshotted?.();
-    const ran = Date.now();
     const conn = checked.driver.open(snapshot, {
       readOnly: false,
       busyTimeoutMs: options.busyTimeoutMs ?? 5000,
@@ -158,15 +177,7 @@ export async function rehearseMigration(
     } finally {
       conn.close();
     }
-    return {
-      state: "rehearsed",
-      space,
-      from,
-      to,
-      bytes: statSync(snapshot).size,
-      copyMs,
-      stepsMs: Date.now() - ran,
-    };
+    return { state: "rehearsed", space, from, to };
   } finally {
     for (const file of sqliteFiles(snapshot)) rmSync(file, { force: true });
   }
