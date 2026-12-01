@@ -134,6 +134,18 @@ export class PageTimeline {
     context.on("page", watchFeed);
   }
 
+  /**
+   * Waits until every request the pages sent has its answer, at most `ms`: whether none is left
+   * open. A write a test leaves on its way lands in the next test's world otherwise.
+   */
+  async settled(ms: number): Promise<boolean> {
+    const end = Date.now() + ms;
+    while (this.open.size > 0 && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return this.open.size === 0;
+  }
+
   /** The timeline as text, oldest first, with what is still open at `end`. */
   text(end = Date.now()): string {
     const lines = [...this.lines];
