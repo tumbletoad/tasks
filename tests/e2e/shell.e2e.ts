@@ -114,6 +114,9 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
     // is in the Inbox.
     await c.goto(`${origin}/?task=S-1`);
     await expect(c).toHaveURL(`${origin}/s/${studio.id}/inbox?task=S-1`);
+    await expect(taskWindow(c, "S-1")).toBeVisible({ timeout: SLOW_MS });
+    await c.keyboard.press("Escape");
+    await expect(taskWindow(c, "S-1")).toHaveCount(0);
 
     // And back: Mira is the default again, so the world's other tests see the machine as it was.
     await spaceSwitcher(c, studio.name).click();
