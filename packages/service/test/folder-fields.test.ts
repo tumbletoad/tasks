@@ -109,7 +109,7 @@ beforeAll(async () => {
     const made = GroupListResult.parse(
       await call(agent, "group.manage", { action: "create", path, folder: at, request_id: rid() }),
     );
-    expect(made).toMatchObject({ result: "created", group: { kind: "project", folder: ends("") } });
+    expect(made).toMatchObject({ result: "created", project: { path, folder: ends("") } });
   }
 }, 120_000);
 
@@ -125,17 +125,17 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
     const added = await addHere("Fixture api task", folder("portal", "api", "src"));
     expect(added.tasks[0]).toMatchObject({ result: "created" });
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
-      under: "Portal",
+      under: "Client work/Portal",
       folder: { path: ends(["portal", "api", "src"].join("[\\\\/]")), of: "task" },
     });
     const nested = await addHere("Fixture web task", folder("portal", "web", "app"));
-    expect((await filed(nested.tasks[0]?.ref ?? "")).under).toBe("Portal web");
+    expect((await filed(nested.tasks[0]?.ref ?? "")).under).toBe("Client work/Portal web");
   });
 
   test("a task from the project's folder itself takes the project's folder, none of its own", async () => {
     const added = await addHere("Fixture portal task", folder("portal"));
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
-      under: "Portal",
+      under: "Client work/Portal",
       folder: { path: ends("portal"), of: "project", level: "Portal" },
     });
   });
@@ -196,6 +196,7 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
       }),
     );
     expect(await filed(added.tasks[0]?.ref ?? "")).toEqual({
+      under: "Errands",
       folder: { path: ends("docs"), of: "task" },
     });
   });
@@ -212,7 +213,7 @@ describe("[A3.3.4.folders.agent] an agent's task in the folder it works in", () 
       request_id: rid(),
     })) as { follow_ups: { ref: string }[] };
     expect(await filed(done.follow_ups[0]?.ref ?? "")).toEqual({
-      under: "Portal web",
+      under: "Client work/Portal web",
       folder: { path: ends("web"), of: "project", level: "Portal web" },
     });
   });
@@ -252,7 +253,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(set).toMatchObject({
       result: "folder_set",
-      group: { kind: "project", name: "Billing", folder: ends("billing") },
+      project: { path: "Client work/Billing", folder: ends("billing") },
     });
     const listed = GroupListResult.parse(await call(agent, "group.manage", { action: "list" }));
     const billing = listed.projects.find((p) => p.path === "Client work/Billing");
@@ -304,7 +305,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(answer).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Portal again", folder: ends("portal") },
+      project: { path: "Client work/Portal again", folder: ends("portal") },
       also: [{ name: "Portal" }],
     });
   });
@@ -320,7 +321,7 @@ describe("[A3.3.4.folders.agent] organize's folders and the refusals", () => {
     );
     expect(made).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Allotment", folder: ends("garden-planner") },
+      project: { path: "Allotment", folder: ends("garden-planner") },
     });
     expect(made.projects.find((p) => p.path === "Allotment")?.folder).toEqual(
       ends("garden-planner"),
@@ -448,7 +449,7 @@ describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refus
         request_id: rid(),
       }),
     );
-    // The second draft's task.create is the call's operation 1, whatever the area's create adds.
+    // The second draft's task.create is the call's operation 1, whatever the project's create adds.
     expect(error.data?.["op"]).toBe(1);
   });
 });

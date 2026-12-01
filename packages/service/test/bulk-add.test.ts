@@ -99,15 +99,14 @@ const WORDS = [
 ];
 
 /**
- * A draft that uses every field an agent may send at its longest: a new area and project of its
+ * A draft that uses every field an agent may send at its longest: a new project two levels deep of its
  * own, ten sources with keys, a log entry and a folder.
  */
 function fullDraft(k: number, label: string, folder: string): Json {
   return {
     title: wide(200, `${label} ${String(k)}`),
     brief: wide(240, "Next"),
-    area: `${label} ${WORDS[k] ?? ""}`,
-    project: `${WORDS[k] ?? ""} work`,
+    under: `${label} ${WORDS[k] ?? ""}/${WORDS[k] ?? ""} work`,
     status: "waiting",
     priority: 2,
     effort: "M",
@@ -172,7 +171,7 @@ describe("[A3.bulk.shared-key] a ticket two tasks share never swallows one of th
       const ticket = { key: "jira:LUM-1042", kind: "ticket", title: "Clinic export" };
       const draft = (id: string, log?: string): Json => ({
         title: `Shared ticket work ${id}`,
-        area: "Shared",
+        under: "Shared",
         ...(log === undefined ? {} : { log }),
         sources: [{ key: `planning:${id}`, kind: "doc", title: `Planning ${id}` }, ticket],
       });
@@ -223,7 +222,7 @@ describe("[A3.bulk.shared-key] a ticket two tasks share never swallows one of th
       const text = await tool("add_tasks", {
         tasks: Array.from({ length: 25 }, (_, k) => ({
           title: `Held keys ${String(k)}`,
-          area: "Shared",
+          under: "Shared",
           sources: [`planning:many-${String(k)}`, ...shared].map((key) => ({
             key,
             kind: "ticket",
@@ -298,7 +297,7 @@ describe("[A3.bulk.dates] work recreated from another tool keeps when it happene
       // A second pass finds the task finished long ago by its key: nothing new.
       const keyed = {
         title: "Done long ago",
-        area: "History",
+        under: "History",
         created: "2024-12-01",
         sources: [{ key: "planning:old-1", kind: "doc", title: "Old item" }],
       };
@@ -362,7 +361,7 @@ describe("[A3.bulk.dates] work recreated from another tool keeps when it happene
 });
 
 describe("[A3.bulk.refusals] a refusal says what to change", () => {
-  const plain = (title: string): Json => ({ title, area: "Refusals" });
+  const plain = (title: string): Json => ({ title, under: "Refusals" });
 
   test("a limit names the field, what it takes and what it got, in the words of the caller's face", async () => {
     const many = await tool("add_tasks", {
@@ -439,7 +438,7 @@ describe("[A3.bulk.paging] an agent that pages through search sees every task on
               0,
               200,
             ),
-            area: "Paging",
+            under: "Paging",
           })),
           request_id: rid(),
         });
@@ -464,7 +463,7 @@ describe("[A3.bulk.second-pass] a second pass adds nothing", () => {
   test("a draft's log entry that its matched task has already is not added again", async () => {
     const draft = (log: string): Json => ({
       title: "Logged once",
-      area: "Passes",
+      under: "Passes",
       log,
       sources: [{ key: "planning:log-1", kind: "doc", title: "Logged item" }],
     });
@@ -501,8 +500,8 @@ describe("[A3.bulk.small] the counts and warnings an agent checks its work by", 
       request_id: rid(),
     });
     expect(added["warnings"]).toEqual([
-      "Made 1 new area for names that matched none (a project, none in its area): tasks.0.area.",
-      "tasks.1: possible duplicate of tasks.0 (same area, similar title)",
+      "Made 1 new project for names that matched none: tasks.0.under.",
+      "tasks.1: possible duplicate of tasks.0 (same project, similar title)",
     ]);
   });
 

@@ -97,7 +97,7 @@ const words = fc.constantFrom(
 );
 /** A size a task takes: levels a space has at first, and one only a changed list has. */
 const size = fc.constantFrom("S", "M", "XL", "Huge");
-/** A group by the names a draft gives: an area, and a project in it. */
+/** Where a draft goes: a project by its path, at the top or one level down. */
 const group = fc.constantFrom(
   {},
   { under: "Home" },
@@ -490,7 +490,7 @@ const filed = fc
   }));
 
 /**
- * Folders: a project made for a folder, always in an area as the page makes one; a project's or a
+ * Folders: a project made for a folder, always in a project at the top as the page makes one; a project's or a
  * task's set and cleared, also after the person moved the folder on disk; a draft filed by its
  * folder; and the searches that read folders.
  */
@@ -498,7 +498,7 @@ const folders = fc.oneof(
   fc
     .record({
       project: fc.option(fc.constantFrom("Holder", "Second"), { nil: undefined }),
-      area: fc.constantFrom("Home", "Garden"),
+      under: fc.constantFrom("Home", "Garden"),
       folder: where,
       retry: fc.boolean(),
     })
@@ -507,7 +507,7 @@ const folders = fc.oneof(
       input: {
         action: "add_project",
         ...(r.project === undefined ? {} : { project: r.project }),
-        area: r.area,
+        under: r.under,
         folder: r.folder,
       },
       user: true,
@@ -1055,16 +1055,16 @@ const ticket = (key: string) => ({
 });
 
 const DEDUPE = "tasks.dedupe_window_days";
-/** A project made for a folder in a new area, then found with it. */
-const SHED = { action: "add_project", project: "Shed", area: "Yard", folder: "{dir:b}" };
-/** An area found, as one made with a project's folder. */
+/** A project made for a folder in a new project at the top, then found with it. */
+const SHED = { action: "add_project", project: "Shed", under: "Yard", folder: "{dir:b}" };
+/** A project at the top found, as one made with a project's folder. */
 const BARN = { action: "create", path: "Barn" };
-/** An area made, then sent again after its Undo. */
+/** A project at the top made, then sent again after its Undo. */
 const SILO = { action: "create", path: "Silo" };
 
 /**
  * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
- * one in the other (50 named by its area): one more operation for each.
+ * one in the other: one more operation for each.
  */
 const wideDrafts = (levels: number) =>
   Array.from({ length: 25 }, (_, d) => ({
@@ -1073,10 +1073,7 @@ const wideDrafts = (levels: number) =>
     sources: Array.from({ length: 10 }, (_, k) => ticket(`wide-${String(d)}-${String(k)}`)),
     ...(d === 0
       ? {
-          area: Array<string>(50).fill("L").join("/"),
-          project: Array<string>(levels - 50)
-            .fill("L")
-            .join("/"),
+          under: Array<string>(levels).fill("L").join("/"),
         }
       : {}),
   }));
@@ -1147,7 +1144,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
           },
           {
             title: "Paint the shed",
-            area: "Yard",
+            under: "Yard",
             log: "Green, as agreed",
             sources: [ticket("paint-1"), ticket("paint-2")],
           },
@@ -1293,7 +1290,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.get", input: { task: "{t0}", sections: ["notes", "log"] }, user: true },
   ],
   // Pages on each kind of holder, written, moved, put in the Trash and back; edits that find their
-  // words twice or not at all; a page on a task in the Trash; the texts of the space, an area and a
+  // words twice or not at all; a page on a task in the Trash; the texts of the space, a top project and a
   // project; and a page's and a text's change from a read before another one.
   pages: [
     {
@@ -1421,7 +1418,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     {
       op: "page.write",
-      // An agent's, so the activity list names it: a project at the top is an area.
+      // An agent's, so the activity list names it.
       input: { action: "set", target: "Home", brief: "The house", why: "what it is" },
       base: true,
     },
@@ -2745,7 +2742,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "history.redo", input: {}, user: true },
   ],
   // The folder writes of folder.manage and group.manage, and each of their refusals: a project made
-  // for a folder (named by it, in a new area, in an existing one), one found with the folder already
+  // for a folder (named by it, in a new project at the top, in an existing one), one found with the folder already
   // and sent again after an Undo, a folder set and cleared on a project and a task, and what each
   // entry refuses before and in the writer.
   folders: [
@@ -2757,7 +2754,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "folder.manage", input: SHED, user: true, sent: "found" },
     {
       op: "folder.manage",
-      input: { action: "add_project", project: "Loft", area: "Yard", folder: "{dir:c}" },
+      input: { action: "add_project", project: "Loft", under: "Yard", folder: "{dir:c}" },
       user: true,
     },
     { op: "history.undo", input: {}, user: true },
@@ -2800,7 +2797,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "folder.manage", input: { action: "set", folder: "{dir:a}" }, user: true },
     {
       op: "folder.manage",
-      input: { action: "set", task: "{t0}", area: "Yard", folder: "{dir:a}" },
+      input: { action: "set", task: "{t0}", under: "Yard", folder: "{dir:a}" },
       user: true,
     },
     {
@@ -2823,7 +2820,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       user: true,
       base: true,
     })),
-    // group.manage's folder writes: a project made with its folder (its area too), found with it,
+    // group.manage's folder writes: a project made with its folder (the level above too), found with it,
     // refused another one, given another, and cleared; a project found without a folder, again
     // after an Undo.
     {

@@ -169,7 +169,7 @@ function sameLine(shellLine: string, toolLine: string): void {
   // The one sentence a shell says in its own words: it reads again by a command, then runs its own
   // command again, which sends the change with a new request ID itself.
   if (toolPart.endsWith("send the change with a new request ID")) {
-    expect(shellPart, said).toMatch(/ttasks (?:show|area list)\b.*run the command again/u);
+    expect(shellPart, said).toMatch(/ttasks (?:show|project list)\b.*run the command again/u);
     return;
   }
   expect(shellPart, said).toMatch(SHELL_ACTION);
@@ -541,7 +541,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
       const made = (await person("group.manage", {
         action: "create",
         path: "Paper/Studio/Print/Hall",
-      })) as { group: { id: string } };
+      })) as { project: { id: string } };
       const hall = made.project.id;
       const description = Array.from({ length: 200 }, (_, k) => `Hall line ${String(k)}.`).join(
         "\n",

@@ -49,17 +49,6 @@ export function placeOf(
 export const isUnder = (nodes: Nodes, id: string | undefined, node: string): boolean =>
   trail(nodes, id).some((n) => n.id === node);
 
-/**
- * What the operations take as the area and as the project, to file work into `area`'s `project`:
- * the top project as the area, and any project below by itself, at any depth.
- */
-export function filedAs<T extends { readonly id: string }>(
-  area: T,
-  project?: T,
-): { readonly area?: T; readonly project?: T } {
-  return project === undefined ? { area } : { project };
-}
-
 /** The projects at the top, under the space, archived ones too, in their order. */
 export function topLevel(nodes: Nodes): NodeRow[] {
   const space = [...nodes.values()].find((node) => node.kind === "space");
@@ -67,28 +56,18 @@ export function topLevel(nodes: Nodes): NodeRow[] {
 }
 
 /**
- * The node a read names by its area's and its project's names (`task.get`, a search): the project
- * of that name in a project of the area's name, at any depth (a tree's read names a task's two
- * nearest levels); else the project at the top of the area's name, or of the project's name when
- * there is no area; else the space.
+ * The node a read names by `under`: the project its path names from the top, as far as the path
+ * is found; else the space. A step's `under` names a task, which is no node: the space.
  */
-export function nodeNamed(nodes: Nodes, area?: string, project?: string): string {
-  const tops = topLevel(nodes);
-  const inArea =
-    area === undefined || project === undefined
-      ? undefined
-      : [...nodes.values()].find((p) => {
-          // The level above is a project: the space's own name names no area.
-          const above = p.parent === undefined ? undefined : nodes.get(p.parent);
-          return (
-            p.kind === "project" &&
-            p.title === project &&
-            above?.kind === "project" &&
-            above.title === area
-          );
-        });
-  const named = inArea ?? tops.find((p) => p.title === (area ?? project));
-  return named?.id ?? [...nodes.values()].find((n) => n.kind === "space")?.id ?? "";
+export function nodeAt(nodes: Nodes, under?: string): string {
+  const space = [...nodes.values()].find((n) => n.kind === "space")?.id ?? "";
+  let at = space;
+  for (const name of under?.split("/") ?? []) {
+    const next = childrenOf(nodes, at).find((p) => p.kind === "project" && p.title === name);
+    if (next === undefined) break;
+    at = next.id;
+  }
+  return at;
 }
 
 /** A task's steps on a tree: the tasks whose `above` it is, in their order. */

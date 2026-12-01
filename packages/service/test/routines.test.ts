@@ -351,8 +351,8 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
       under: yard,
     });
     const row = async () => (await feed.caughtUp()).find((r) => r.ref === made.ref);
-    // The page's picker files it as a task, from what the person saw: an area at the top by its
-    // ID, and a project inside one by its own.
+    // The page's picker files it as a task, from what the person saw: a project at the top by its
+    // ID, and one inside another by its own.
     expect(
       await call("task.update", { task: made.ref, set: { under: shed }, base: seen }),
     ).toMatchObject({ result: "updated", task: made.ref });
@@ -361,11 +361,15 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     expect(await row()).toMatchObject({ parent: yardBeds });
     await call("task.update", { task: made.ref, set: { under: shed }, base: seen });
     expect(await row()).toMatchObject({ parent: shed });
-    // An agent names the project by its name, inside the area it names, as for a task.
+    // An agent names the project by its path, as for a task.
     const named = { under: "Fixture yard/Fixture beds" };
     await call("task.update", { task: made.ref, set: named, base: seen }, AGENT);
     expect(await row()).toMatchObject({ parent: yardBeds });
-    await call("task.update", { task: made.ref, under: "Fixture yard", base: seen }, AGENT);
+    await call(
+      "task.update",
+      { task: made.ref, set: { under: "Fixture yard" }, base: seen },
+      AGENT,
+    );
     expect(await row()).toMatchObject({ parent: yard });
     // A routine makes no project: one the space does not have is refused, and it stays.
     const none = await refused("task.update", {
@@ -375,7 +379,7 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     });
     expect(none).toMatchObject({
       code: "not_found",
-      data: { issues: [{ path: "set.project" }] },
+      data: { issues: [{ path: "set.under" }] },
     });
     expect(await row()).toMatchObject({ parent: yard });
     expect((await refused("task.update", { task: made.ref, set: { title: "x" } })).code).toBe(
@@ -394,7 +398,7 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
       ref: made.ref,
       title: "Fixture rake the leaves",
       repeat: "Every Saturday",
-      area: "Fixture yard",
+      under: "Fixture yard",
       removed: { by: "user", count: 1 },
     };
     expect(await trash()).toMatchObject([listed]);
@@ -491,7 +495,7 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     const nowhere = { title: "Fixture d", repeat: "every day", under: "Fixture nowhere" };
     expect(await refused("task.add", { tasks: [nowhere] }, AGENT)).toMatchObject({
       code: "not_found",
-      data: { issues: [{ path: "tasks.0.project" }] },
+      data: { issues: [{ path: "tasks.0.under" }] },
     });
     expect(
       await refused("routine.manage", { action: "done", routine: report }, AGENT),

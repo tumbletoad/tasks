@@ -411,7 +411,9 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(done?.textContent).toBe("Completed in this project");
     const href = new URL(done?.getAttribute("href") ?? "", "http://page");
     expect(href.pathname).toBe(`/s/${SPACE.id}/search`);
-    expect(href.searchParams.get("q")).toBe('in:"Client work/Lumen Health/Portal" is:completed');
+    expect(href.searchParams.get("q")).toBe(
+      'project:"Client work/Lumen Health/Portal" is:completed',
+    );
 
     const archive = main()?.querySelector<HTMLElement>('[data-part="archive-project"]');
     expect(archive?.textContent).toBe("Archive");

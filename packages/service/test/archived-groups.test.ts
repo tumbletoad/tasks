@@ -1,5 +1,5 @@
-// What the page relies on to put an archived area or project out of the way and bring it back:
-// the snapshot and every batch carry a group's archived state, its active tasks stay in the open
+// What the page relies on to put an archived project out of the way and bring it back:
+// the snapshot and every batch carry a project's archived state, its active tasks stay in the open
 // set, and the page's Unarchive, based on what it shows, applies and is one undo step. A real
 // service in this process, a real ttasks-local/1 session and fixture text.
 import { mkdirSync } from "node:fs";
@@ -58,8 +58,8 @@ const titled = (rows: Rows, title: string) => rows.find((r) => r["title"] === ti
 /** The head as an `as_of`: what a page that shows every commit sends as its base. */
 const asOfOf = async () => (await call("space.status", {}))["as_of"] as string;
 
-describe("[A5.archived.service.feed] an archived group reaches the page, keeps its open tasks there, and comes back", () => {
-  test("archive: the snapshot and the batch mark the area and the project archived and keep their open tasks; Unarchive from the page's base applies and undoes in one step", async () => {
+describe("[A5.archived.service.feed] an archived project reaches the page, keeps its open tasks there, and comes back", () => {
+  test("archive: the snapshot and the batch mark a top project and a project in another archived and keep their open tasks; Unarchive from the page's base applies and undoes in one step", async () => {
     await call("group.manage", { action: "create", path: "Attic/Boxes", request_id: rid() });
     await call("group.manage", { action: "create", path: "Garage/Bikes", request_id: rid() });
     await call("task.add", {
@@ -104,7 +104,7 @@ describe("[A5.archived.service.feed] an archived group reaches the page, keeps i
       expect(titled(snapshot.tasks, title)).toMatchObject({ lifecycle: "active" });
     }
 
-    // The page's Unarchive names the group by its ID, based on what it shows.
+    // The page's Unarchive names the project by its ID, based on what it shows.
     const attic = String(titled(snapshot.nodes, "Attic")?.["id"]);
     const back = await call("group.manage", {
       action: "unarchive",
@@ -113,7 +113,7 @@ describe("[A5.archived.service.feed] an archived group reaches the page, keeps i
       mode: "apply",
       request_id: rid(),
     });
-    expect(back).toMatchObject({ result: "unarchived", group: { kind: "project", id: attic } });
+    expect(back).toMatchObject({ result: "unarchived", project: { id: attic, path: "Attic" } });
     expect(titled((await readSnapshot(reader)).nodes, "Attic")).toMatchObject({
       state: "active",
     });
@@ -124,8 +124,8 @@ describe("[A5.archived.service.feed] an archived group reaches the page, keeps i
   });
 });
 
-describe("[A5.archived.service.where] a new project's answer says where it is: its area, and whether that area is archived", () => {
-  test("a name that resolves to an archived area by slug, by an old slug and before another case of it: group.manage and folder.manage name the area and say it is archived; a live area is named without", async () => {
+describe("[A5.archived.service.where] a new project's answer says where it is: its path, and the archived level above it", () => {
+  test("a name that resolves to an archived project by slug, by an old slug and before another case of it: group.manage says the path and the archived level, folder.manage the path; under a live project no archived level", async () => {
     const archive = async (path: string) =>
       call("group.manage", { action: "archive", path, base: await asOfOf(), request_id: rid() });
     await call("group.manage", { action: "create", path: "Amber Deck", request_id: rid() });
@@ -138,7 +138,7 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       request_id: rid(),
     });
     await call("group.manage", { action: "create", path: "Loft", request_id: rid() });
-    // A create of "LOFT" would name Loft: a rename gives the second case its own area.
+    // A create of "LOFT" would name Loft: a rename gives the second case its own project.
     await call("group.manage", { action: "create", path: "Garret", request_id: rid() });
     await call("group.manage", {
       action: "rename",
@@ -148,14 +148,14 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       request_id: rid(),
     });
     const listed = (await call("group.manage", { action: "list", archived: true })) as {
-      projects: { id: string; name: string }[];
+      projects: { id: string; path: string }[];
     };
-    const idOf = (name: string) => listed.projects.find((a) => a.name === name)?.id ?? "";
+    const idOf = (path: string) => listed.projects.find((p) => p.path === path)?.id ?? "";
     await archive(idOf("Amber Deck"));
     await archive(idOf("Potting Shed"));
     await archive(idOf("Loft"));
 
-    for (const [given, area] of [
+    for (const [given, top] of [
       ["amber-deck", "Amber Deck"],
       ["old-shed", "Potting Shed"],
       ["Loft", "Loft"],
@@ -168,7 +168,7 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       });
       expect(made).toMatchObject({
         result: "created",
-        group: { kind: "project", area: { id: idOf(area), name: area, archived: true } },
+        project: { path: `${top}/Fixture planks ${given}`, archived_in: top },
       });
     }
     const live = await call("group.manage", {
@@ -177,26 +177,20 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       mode: "apply",
       request_id: rid(),
     });
-    expect(live).toMatchObject({ group: { under: { id: idOf("LOFT"), name: "LOFT" } } });
-    expect((live["project"] as { under: Record<string, unknown> }).area).not.toHaveProperty(
-      "archived",
-    );
+    expect(live).toMatchObject({ project: { path: "LOFT/Fixture beams" } });
+    expect(live["project"]).not.toHaveProperty("archived_in");
 
     const folder = join(root, "work", "rafters");
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     const added = await call("folder.manage", {
       action: "add_project",
-      area: "amber-deck",
+      under: "amber-deck",
       folder,
       request_id: rid(),
     });
     expect(added).toMatchObject({
       result: "created",
-      owner: {
-        kind: "project",
-        name: "rafters",
-        area: { id: idOf("Amber Deck"), name: "Amber Deck", archived: true },
-      },
+      owner: { kind: "project", path: "Amber Deck/rafters" },
     });
   });
 });

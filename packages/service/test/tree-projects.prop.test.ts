@@ -11,6 +11,7 @@
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
 import { AppError, findEntry } from "@ttasks/contracts";
+import { freeSlug } from "@ttasks/storage";
 import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 const LONG = 3_600_000;
@@ -224,7 +225,10 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
             : r["path"] === path && !m.projects.has(String(r["id"])),
         );
         const made = String(row?.["id"]);
-        m.projects.set(made, { parent: at, title, slug: String(row?.["slug"]), archived: false });
+        // The slug the writer gives a new project: its title's, free among its siblings.
+        const held = new Set(m.children(at).map((c) => m.projects.get(c)?.slug));
+        const slug = freeSlug(title, "project", (x) => held.has(x));
+        m.projects.set(made, { parent: at, title, slug, archived: false });
         m.made.push(made);
         at = made;
       }
@@ -279,9 +283,8 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
     case "add": {
       const id = m.at(step.p);
       if (id === undefined) return;
-      const top = m.projects.get(id)?.parent === m.space;
       const added = (await s.call("task.add", {
-        tasks: [{ title: step.title, ...(top ? { under: id } : { project: id }) }],
+        tasks: [{ title: step.title, under: id }],
       })) as { tasks: { ref: string }[] };
       m.tasks.push({ ref: added.tasks[0]?.ref ?? "", under: id, open: true });
       return;

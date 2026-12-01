@@ -101,7 +101,7 @@ export function TrashedRoutines({
       </h2>
       <ul>
         {shown.map((row) => {
-          const where = [row.area, row.project].filter((name) => name !== undefined).join(" / ");
+          const where = row.under ?? "";
           const values = {
             schedule: row.repeat,
             on: where === "" ? t("nav.routines") : where,

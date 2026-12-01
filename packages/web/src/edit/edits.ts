@@ -423,8 +423,8 @@ function backIn(task: Restored): Msg {
     return { id: "toast.restoredHeld", values: { ref: task.ref, place, holder } };
   }
   if (task.regrouped === "inbox") return { id: "toast.restoredInbox", values: { ref: task.ref } };
-  const group = [task.area, task.project].filter((name) => name !== undefined).join(" / ");
-  if (task.regrouped === "area") {
+  const group = task.under ?? "";
+  if (task.regrouped === "above") {
     return { id: "toast.restoredArea", values: { ref: task.ref, place, group } };
   }
   return group === ""
@@ -1645,9 +1645,15 @@ export class Edits {
       (base, request) =>
         this.#deps.client.task.update({
           task,
-          ...(change.set === undefined ? {} : { set: change.set }),
+          ...(change.set === undefined && change.under === undefined
+            ? {}
+            : {
+                set: {
+                  ...change.set,
+                  ...(change.under === undefined ? {} : { under: change.under }),
+                },
+              }),
           ...(change.clear === undefined ? {} : { clear: [...change.clear] }),
-          ...(change.under === undefined ? {} : { under: change.under }),
           ...(base === undefined ? {} : { base }),
           request_id: request,
         }),

@@ -132,7 +132,7 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
   test("a row keeps its group, shows the live row when the store holds it, and a gone one is left out", () => {
     const open = [rowOf(taskRow(1), "open"), rowOf(taskRow(2), "open")] as FoundRow[];
     const done = [
-      rowOf(taskRow(3, { lifecycle: "completed", area: "Home", project: "Garden" }), "finished"),
+      rowOf(taskRow(3, { lifecycle: "completed", under: "Home/Garden" }), "finished"),
     ] as FoundRow[];
     expect(done[0]).toMatchObject({ parent: "p_garden", version: 1 });
     expect(rowOf({ kind: "deleted", id: "t_x", ref: "M-9" }, "open")).toBeUndefined();
@@ -320,7 +320,7 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(searchFields("fence")).toEqual([]);
     expect(searchFields("fence p<=2")).toEqual(["priority"]);
     expect([...searchFields("status:open")].sort()).toEqual(["due", "priority", "status"]);
-    expect(searchFields("fence area:home")).toEqual(["area", "grouping"]);
+    expect(searchFields("fence project:home")).toEqual(["grouping"]);
     expect(searchFields("fence updated>1d")).toContain("title");
   });
 });

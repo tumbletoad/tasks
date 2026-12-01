@@ -154,11 +154,11 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
       expect(level.text).not.toContain("Archived");
     }
 
-    for (const [title, project, where] of [
+    for (const [title, under, where] of [
       ["Put away the sheets", "Shelf/Finishing", "below"],
       ["Label the shelf", "Shelf", "in"],
     ] as const) {
-      const added = await w.call("task.add", { tasks: [{ title, project }] }, AGENT);
+      const added = await w.call("task.add", { tasks: [{ title, under }] }, AGENT);
       expect(added["tasks"]).toEqual([expect.objectContaining({ result: "created" })]);
       expect(renderResult("task.add", added)).toContain(
         `warning: tasks.0: filed ${where} archived project ${shelf}; the task is open and found as any other`,

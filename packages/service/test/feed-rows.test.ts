@@ -84,7 +84,7 @@ describe("[A5.3.6.http.row-children] a task's row carries its sources and where 
     await call("folder.manage", {
       action: "add_project",
       project: "Portal",
-      area: "Client work",
+      under: "Client work",
       folder: join(work, "lumen", "portal"),
       request_id: rid(),
     });
@@ -295,7 +295,7 @@ describe("[M6.page.run-feed] a run on a project names the project, and carries n
       action: "create",
       path: "Fixture feed yard",
       request_id: rid(),
-    })) as { group: { id: string } };
+    })) as { project: { id: string } };
     const project = made.project.id;
     const served = service.ops.spaces().find((s) => s.writer !== undefined);
     const writer = served?.writer;

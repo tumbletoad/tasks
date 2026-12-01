@@ -692,7 +692,7 @@ describe("[A4.5.routes.request-task] the request is task data from the click: wh
       opened.length = 0;
       const r = await rig("request-project");
       const made = (await call(r, "group.manage", { action: "create", path: "Fixture yard" })) as {
-        group: { id: string };
+        project: { id: string };
       };
       const words = `${requestOf(newMarker(), 8_000)}\nLast words.`;
       expect(words.length).toBe(8_012);

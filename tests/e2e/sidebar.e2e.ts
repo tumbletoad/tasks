@@ -102,8 +102,7 @@ test.describe("[A5.3.3.e2e.sidebar-folds] an area folds in the side menu and cou
       tasks: [
         {
           title: `Count me in the portal (${test.info().project.name})`,
-          area: "lumen",
-          project: "lumen-portal",
+          under: "lumen/lumen-portal",
         },
       ],
     })) as { tasks: { ref: string }[] };

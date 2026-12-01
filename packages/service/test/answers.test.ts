@@ -1,5 +1,5 @@
 // What an agent is told about its write is what happened: a retry with the same request ID gets
-// what the write did, also for a write that changed nothing, with names as they are now; an import makes groups only
+// what the write did, also for a write that changed nothing, with names as they are now; an import makes projects only
 // for the drafts it adds; a task's history holds that task's changes, every one of them; a source's
 // date is a real date, and the answer shows what was stored. A service in this process, fixture
 // text and temporary folders only.
@@ -64,12 +64,12 @@ function folder(...parts: string[]): string {
   return path;
 }
 
-/** Every area's and project's name in the space. */
-async function groupNames(): Promise<string[]> {
+/** Every project's path in the space. */
+async function groupPaths(): Promise<string[]> {
   const listed = (await call("group.manage", { action: "list" })) as {
-    projects: { name: string }[];
+    projects: { path: string }[];
   };
-  return listed.projects.map((p) => p.name);
+  return listed.projects.map((p) => p.path);
 }
 
 /** The writer, and `caller`'s actor as the writer knows it in its writer scope. */
@@ -134,22 +134,22 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
       { action: "create", path: "Shed", request_id: rid() },
       USER,
     );
-    expect(made).toMatchObject({ result: "created", group: { kind: "project", name: "Shed" } });
+    expect(made).toMatchObject({ result: "created", project: { path: "Shed" } });
     const again = { action: "create", path: "Shed", request_id: rid() };
     const first = await call("group.manage", again);
-    expect(first).toMatchObject({ result: "no_change", group: { name: "Shed" } });
+    expect(first).toMatchObject({ result: "no_change", project: { path: "Shed" } });
     await call("history.undo", { request_id: rid() }, USER);
-    expect(await groupNames()).not.toContain("Shed");
+    expect(await groupPaths()).not.toContain("Shed");
     // The answer was lost on the way, so the agent sends the same request again: it replays, and
     // names the group, archived now, as it is.
     const retry = await call("group.manage", again);
-    const group = first["project"] as Json;
+    const project = first["project"] as Json;
     expect(retry).toMatchObject({
       result: "no_change",
       replayed: true,
-      group: { kind: group["kind"], id: group["id"], name: "Shed" },
+      project: { id: project["id"], path: "Shed" },
     });
-    expect(await groupNames()).not.toContain("Shed");
+    expect(await groupPaths()).not.toContain("Shed");
   });
 
   test("a project made for a folder another project has, sent again, makes no second one and names the other as before", async () => {
@@ -163,7 +163,7 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
     const first = await call("folder.manage", again, USER);
     expect(first).toMatchObject({
       result: "created",
-      owner: { name: "Second" },
+      owner: { kind: "project", path: "Second" },
       also: [{ id: (holder["owner"] as Json)["id"], name: "Holder" }],
     });
     const retry = await call("folder.manage", again, USER);
@@ -218,7 +218,7 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
       USER,
     );
     const task = (added["tasks"] as Json[])[0] as { ref: string };
-    const inner = await call(
+    await call(
       "folder.manage",
       {
         action: "add_project",
@@ -248,7 +248,7 @@ describe("[A3.answers.replay] a retry gets what the write did", () => {
       result: "updated",
       fields: ["folder"],
       moved: 1,
-      followed: [{ kind: "project", name: (inner["owner"] as Json)["name"] }],
+      followed: [{ kind: "project", name: "Nested inside" }],
     });
     const retry = await call("task.update", update, USER);
     expect(retry).toEqual({ ...first, replayed: true });
@@ -266,7 +266,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
   test("a project's creation, sent again after the project moved, says it was created and where it is now", async () => {
     const create = { action: "create", path: "Farm/Barn", request_id: rid() };
     const first = await call("group.manage", create, USER);
-    expect(first).toMatchObject({ result: "created", group: { under: { name: "Farm" } } });
+    expect(first).toMatchObject({ result: "created", project: { path: "Farm/Barn" } });
     expect(pathOf(first)).toBe("Farm/Barn");
     await call("group.manage", { action: "create", path: "Coast", request_id: rid() }, USER);
     await call(
@@ -278,7 +278,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     expect(retry).toMatchObject({
       result: "created",
       replayed: true,
-      group: { kind: "project", id: groupId(first), name: "Barn", area: { name: "Coast" } },
+      project: { id: groupId(first), path: "Coast/Barn" },
     });
     expect(pathOf(retry)).toBe("Coast/Barn");
     // Dated by the write, which a base taken from it covers, never by the move after it.
@@ -301,7 +301,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
       request_id: rid(),
     };
     const first = await call("folder.manage", set, USER);
-    expect(first).toMatchObject({ result: "set", owner: { id: project, name: "Kiln" } });
+    expect(first).toMatchObject({ result: "set", owner: { id: project, path: "Kiln" } });
     await call(
       "group.manage",
       {
@@ -315,7 +315,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     );
     expect(await call("folder.manage", set, USER)).toEqual({
       ...first,
-      owner: { ...(first["owner"] as Json), name: "Kiln renamed" },
+      owner: { ...(first["owner"] as Json), path: "Kiln renamed" },
       replayed: true,
     });
   });
@@ -610,7 +610,10 @@ describe("[A3.answers.what-the-writer-did] an answer says what the writer did, n
       },
     });
     const moved = (await opCall(host, USER, { op: "group.manage", input: move })) as Json;
-    expect(moved).toMatchObject({ result: "moved", group: { id: project, name: "Tower" } });
+    expect(moved).toMatchObject({
+      result: "moved",
+      project: { id: project, path: "Garden/Tower" },
+    });
     const paths = (moved["projects"] as { path: string }[]).map((p) => p.path);
     expect(paths.filter((path) => path.startsWith("Garden/"))).toEqual(["Garden/Tower"]);
   });
@@ -735,7 +738,7 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
     const [redone] = await both("history.redo", { request_id: rid() }, USER);
     expect(redone).toMatchObject({ result: "redone", tasks: [ref], task_count: 1 });
 
-    // organize: the group by kind and ID; its name, its area and the list are left out.
+    // organize: the project by ID; its path and the list are left out.
     const [created, createdAgain] = await both(
       "group.manage",
       { action: "create", path: "Read fails area/Read fails project", request_id: rid() },
@@ -744,15 +747,18 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
     expect(created).toMatchObject({
       action: "create",
       result: "created",
-      group: { kind: "project" },
+      project: { id: expect.any(String) as string },
     });
-    expect((created["project"] as Json)["name"]).toBeUndefined();
-    for (const part of ["areas", "projects", "total_areas", "total_projects"]) {
+    expect((created["project"] as Json)["path"]).toBeUndefined();
+    for (const part of ["projects", "total_projects"]) {
       expect(created[part], part).toBeUndefined();
     }
     expect(createdAgain).toMatchObject({
-      group: { id: (created["project"] as Json)["id"], name: "Read fails project" },
-      total_areas: expect.any(Number) as number,
+      project: {
+        id: (created["project"] as Json)["id"],
+        path: "Read fails area/Read fails project",
+      },
+      total_projects: expect.any(Number) as number,
     });
 
     // folder.manage: the project it made, by ID.
@@ -768,7 +774,7 @@ describe("[A3.answers.read-fails] a read after the commit that fails leaves out 
     );
     expect(owned).toMatchObject({ result: "created", owner: { kind: "project" } });
     expect(typeof (owned["owner"] as Json)["id"]).toBe("string");
-    expect((owned["owner"] as Json)["name"]).toBeUndefined();
+    expect((owned["owner"] as Json)["path"]).toBeUndefined();
 
     // prefs: the change it made; the keys as they are now are left out.
     const key = "tasks.dedupe_window_days";
@@ -1247,7 +1253,7 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
     expect(first).toMatchObject({ data: { issues: [{ path: "tasks.1.effort" }] } });
     const again = await refusal("task.add", input);
     expect(again).toEqual(first);
-    expect(await groupNames()).not.toContain("Refused area");
+    expect(await groupPaths()).not.toContain("Refused area");
     const scale = (
       await call("prefs.manage", { action: "get", keys: ["tasks.effort_scale"] }, USER)
     )["prefs"] as { value: string[] }[];
@@ -1269,7 +1275,7 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
       "created",
     ]);
     expect(applied["replayed"]).toBeUndefined();
-    expect(await groupNames()).toContain("Refused area");
+    expect(await groupPaths()).toContain("Refused area");
     expect(await call("task.add", input)).toMatchObject({ replayed: true });
   });
 });
@@ -1315,7 +1321,7 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
     });
     expect((again["tasks"] as Json[])[0]).toMatchObject({ result: "exists" });
     expect(again["warnings"]).toEqual([]);
-    const names = await groupNames();
+    const names = await groupPaths();
     expect(names).not.toContain("Unused area");
     expect(names).not.toContain("Unused project");
   });
@@ -1338,10 +1344,10 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
     });
     expect((added["tasks"] as Json[]).map((t) => t["result"])).toEqual(["exists", "created"]);
     const listed = (await call("group.manage", { action: "list" })) as {
-      projects: { name: string; path: string; active: number }[];
+      projects: { path: string; active: number }[];
     };
     expect(listed.projects.filter((p) => p.path.startsWith("Shared area/"))).toEqual([
-      expect.objectContaining({ name: "Shared project", active: 1 }),
+      expect.objectContaining({ path: "Shared area/Shared project", active: 1 }),
     ]);
   });
 });

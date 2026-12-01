@@ -57,7 +57,7 @@ export function useUnarchive(): (group: Pick<NodeRow, "id" | "title">) => Promis
             ...(base === undefined ? {} : { base }),
           }),
         (result): Msg => {
-          const stays = result.group?.area?.archived === true ? result.group.area.name : undefined;
+          const stays = result.project?.archived_in;
           return stays === undefined
             ? { id: "archived.back", values: { name, routines } }
             : {

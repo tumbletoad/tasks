@@ -130,9 +130,9 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
   }) => {
     const tag = test.info().project.name;
     const [ref, next, third] = await addTasks(world, [
-      { title: `Order the bookshelf (${tag})`, area: "home" },
-      { title: `Return the drill (${tag})`, area: "home" },
-      { title: `Fix the gate latch (${tag})`, area: "home" },
+      { title: `Order the bookshelf (${tag})`, under: "home" },
+      { title: `Return the drill (${tag})`, under: "home" },
+      { title: `Fix the gate latch (${tag})`, under: "home" },
     ]);
     if (ref === undefined || next === undefined || third === undefined) {
       throw new Error("the tasks were not added");
@@ -309,7 +309,7 @@ test.describe("[A7.3.12.m5-08.e2e.conflict] Undo and Apply mine: an agent change
     const tag = test.info().project.name;
     const first = day(5).iso;
     const [ref] = await addTasks(world, [
-      { title: `Renew the parking permit (${tag})`, area: "home", due: first },
+      { title: `Renew the parking permit (${tag})`, under: "home", due: first },
     ]);
     if (ref === undefined) throw new Error("the task was not added");
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
@@ -373,8 +373,8 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
   }) => {
     const tag = test.info().project.name;
     const [removed, edited] = await addTasks(world, [
-      { title: `Return the library books (${tag})`, area: "home" },
-      { title: `Order the printer ink (${tag})`, area: "home" },
+      { title: `Return the library books (${tag})`, under: "home" },
+      { title: `Order the printer ink (${tag})`, under: "home" },
     ]);
     if (removed === undefined || edited === undefined) throw new Error("the tasks were not added");
     const titleOf = async () =>
@@ -432,7 +432,7 @@ test.describe("[A7.3.12.m5-08.e2e.ask] An agent-only field starts a request in t
       {
         title: `Write the clinic newsletter (${tag})`,
         brief: "Draft the December issue",
-        area: "lumen",
+        under: "lumen",
         description: "The clinic wants **two** pages, with the new opening hours.",
       },
     ]);
@@ -466,8 +466,8 @@ test.describe("[A5.3.11.e2e.unanswered] An undo that gets no answer does not hol
   }) => {
     const tag = test.info().project.name;
     const [ref, other] = await addTasks(world, [
-      { title: `Book the boiler service (${tag})`, area: "home" },
-      { title: `Sort the tax papers (${tag})`, area: "home" },
+      { title: `Book the boiler service (${tag})`, under: "home" },
+      { title: `Sort the tax papers (${tag})`, under: "home" },
     ]);
     if (ref === undefined || other === undefined) throw new Error("the tasks were not added");
     await openArea(page, world, "Home");
@@ -520,7 +520,7 @@ test.describe("[A5.3.11.e2e.finished-title] A title typed while the task is fini
   }) => {
     const tag = test.info().project.name;
     const [ref] = await addTasks(world, [
-      { title: `Renew the library card (${tag})`, area: "home" },
+      { title: `Renew the library card (${tag})`, under: "home" },
     ]);
     if (ref === undefined) throw new Error("the task was not added");
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
@@ -578,8 +578,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
       {
         title: `Plan the team offsite (${tag})`,
         brief: "Pick a venue and two dates",
-        area: "lumen",
-        project: "lumen-portal",
+        under: "lumen/lumen-portal",
         priority: 2,
         effort: "M",
         due: day(4).iso,

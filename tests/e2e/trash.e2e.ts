@@ -62,7 +62,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const one = await addTask(world, { title: `Renew the passport (${tag})`, area: "home" });
+    const one = await addTask(world, { title: `Renew the passport (${tag})`, under: "home" });
     await watchViolations(page);
     await openTask(page, world, one);
 
@@ -83,8 +83,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
 
     // Two duplicates moved in one change, from the command line's entry.
     const twins = [
-      await addTask(world, { title: `Book the dentist (${tag})`, area: "home" }),
-      await addTask(world, { title: `Book the dentist again (${tag})`, area: "home" }),
+      await addTask(world, { title: `Book the dentist (${tag})`, under: "home" }),
+      await addTask(world, { title: `Book the dentist again (${tag})`, under: "home" }),
     ];
     await removeTasks(world, twins);
 
@@ -183,7 +183,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const ref = await addTask(world, { title: `Answer the landlord (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Answer the landlord (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const composer = taskWindow(page, ref).locator('[data-part="composer"]');
     // The note's request waits until the task is gone from another tab.
@@ -279,7 +279,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     const tag = test.info().project.name;
     const space = world.mira.id;
     const title = `Return the rental van (${tag})`;
-    const ref = await addTask(world, { title, area: "home" });
+    const ref = await addTask(world, { title, under: "home" });
     const id = ((await world.op(space, "task.get", { task: ref })) as { task: { id: string } }).task
       .id;
 
@@ -392,7 +392,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const add = (what: string) => addTask(world, { title: `${what} (${tag})`, area: "home" });
+    const add = (what: string) => addTask(world, { title: `${what} (${tag})`, under: "home" });
     const saves: string[] = [];
     page.on("request", (request) => {
       if (request.url().endsWith("/api/v1/op/task.update")) saves.push(request.url());
@@ -461,7 +461,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const ref = await addTask(world, { title: `Fix the gate (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Fix the gate (${tag})`, under: "home" });
     const words = await typeTitle(page, world, ref, `Fix the gate (${tag})`);
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => {
@@ -497,9 +497,9 @@ test.describe("[A5.trash.e2e.screens] The Trash in both themes", () => {
     const tag = test.info().project.name;
     const space = world.mira.id;
     const tasks = [
-      await addTask(world, { title: `Screens: renew the passport (${tag})`, area: "home" }),
-      await addTask(world, { title: `Screens: book the dentist (${tag})`, area: "home" }),
-      await addTask(world, { title: `Screens: answer the clinic (${tag})`, area: "lumen" }),
+      await addTask(world, { title: `Screens: renew the passport (${tag})`, under: "home" }),
+      await addTask(world, { title: `Screens: book the dentist (${tag})`, under: "home" }),
+      await addTask(world, { title: `Screens: answer the clinic (${tag})`, under: "lumen" }),
     ];
     await removeTasks(world, tasks.slice(0, 2));
     await removeTasks(world, tasks.slice(2));
@@ -540,7 +540,7 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const ref = await addTask(world, { title: `Watch the nightly export (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Watch the nightly export (${tag})`, under: "home" });
     world.codex(ref, ["hold", "answer"]);
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
@@ -589,8 +589,8 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const live = await addTask(world, { title: `Check the export (${tag})`, area: "home" });
-    const removed = await addTask(world, { title: `Check the backup (${tag})`, area: "home" });
+    const live = await addTask(world, { title: `Check the export (${tag})`, under: "home" });
+    const removed = await addTask(world, { title: `Check the backup (${tag})`, under: "home" });
     for (const ref of [live, removed]) {
       world.codex(ref, ["gate"]);
       await openTask(page, world, ref);
@@ -657,7 +657,7 @@ test.describe("[A5.trash.e2e.terminal] An agent in a terminal on a removed task 
   }) => {
     const tag = test.info().project.name;
     const space = world.mira.id;
-    const ref = await addTask(world, { title: `Draft the newsletter (${tag})`, area: "home" });
+    const ref = await addTask(world, { title: `Draft the newsletter (${tag})`, under: "home" });
     world.hold(ref);
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
@@ -714,8 +714,8 @@ test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
 
     // Asked to tidy before the person ever opened the page: the count shows it.
     const tidied = [
-      await addTask(world, { title: `Agent tidy one (${tag})`, area: "home" }),
-      await addTask(world, { title: `Agent tidy two (${tag})`, area: "home" }),
+      await addTask(world, { title: `Agent tidy one (${tag})`, under: "home" }),
+      await addTask(world, { title: `Agent tidy two (${tag})`, under: "home" }),
     ];
     const tidy = await agentRemoves(tidied);
     await signIn(page, world, `/s/${space}/open`);
@@ -727,8 +727,8 @@ test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
 
     await eachTheme(world, async (theme) => {
       await agentRemoves([
-        await addTask(world, { title: `Agent duplicate (${tag}, ${theme})`, area: "home" }),
-        await addTask(world, { title: `Agent duplicate again (${tag}, ${theme})`, area: "home" }),
+        await addTask(world, { title: `Agent duplicate (${tag}, ${theme})`, under: "home" }),
+        await addTask(world, { title: `Agent duplicate again (${tag}, ${theme})`, under: "home" }),
       ]);
 
       await page.goto(`${world.origin}/s/${space}/open`);
@@ -766,8 +766,8 @@ test.describe("[A5.trash.e2e.agents] What an agent moved to the Trash", () => {
     // A removal that arrives while another tab shows the Trash is seen: this tab does not count
     // it, also after a reload. One made once no tab shows it is the only one counted.
     const other = await page.context().newPage();
-    const late = await addTask(world, { title: `Agent late removal (${tag})`, area: "home" });
-    const later = await addTask(world, { title: `Agent later removal (${tag})`, area: "home" });
+    const late = await addTask(world, { title: `Agent late removal (${tag})`, under: "home" });
+    const later = await addTask(world, { title: `Agent later removal (${tag})`, under: "home" });
     try {
       await other.goto(`${world.origin}/s/${space}/trash`);
       await showsSpace(other, world.mira.name);
@@ -799,9 +799,9 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     const tag = test.info().project.name;
     const space = world.mira.id;
     const [first, second, third] = [
-      await addTask(world, { title: `Key first (${tag})`, area: "home" }),
-      await addTask(world, { title: `Key second (${tag})`, area: "home" }),
-      await addTask(world, { title: `Key third (${tag})`, area: "home" }),
+      await addTask(world, { title: `Key first (${tag})`, under: "home" }),
+      await addTask(world, { title: `Key second (${tag})`, under: "home" }),
+      await addTask(world, { title: `Key third (${tag})`, under: "home" }),
     ];
     await signIn(page, world, `/s/${space}/open`);
     await showsSpace(page, world.mira.name);

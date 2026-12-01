@@ -27,7 +27,7 @@ describe("[A3.5.search.parser] the query language", () => {
       ["timezone"],
       ["time zone", "dst"],
       ["status"],
-      ["area"],
+      ["project"],
       ["p"],
       ["due"],
     ]);
@@ -51,7 +51,7 @@ describe("[A3.5.search.parser] the query language", () => {
     expect(q.groups.flat()).toEqual([
       { type: "text", text: 'a "b" c', phrase: true, negated: false },
       { type: "text", text: "10:30", phrase: false, negated: false },
-      { type: "filter", key: "area", op: ":", value: "Client work", negated: false },
+      { type: "filter", key: "project", op: ":", value: "Client work", negated: false },
       { type: "filter", key: "status", op: ":", value: "open", negated: false },
     ]);
     expect(printQuery(q)).toBe('"a ""b"" c" 10:30 project:"Client work" status:open');
@@ -79,11 +79,12 @@ describe("[A3.5.search.parser] the query language", () => {
     expect(error.hint).toBe("Did you mean status?");
     expect(error.data["suggestions"]).toEqual(["status"]);
     expect(JSON.stringify(error.toBody())).not.toMatch(/stauts|secret-word/);
-    expect(refusal(() => parseQuery("aera:home")).hint).toBe("Did you mean area?");
+    expect(refusal(() => parseQuery("projetc:home")).hint).toBe("Did you mean project?");
+    expect(refusal(() => parseQuery("proj:portal")).hint).toBe("Did you mean project?");
     expect(refusal(() => parseQuery("-projects:portal")).hint).toBe("Did you mean project?");
     expect(refusal(() => parseQuery("stat:open")).hint).toBe("Did you mean status?");
     expect(refusal(() => parseQuery("is:inbx")).hint).toBe(
-      "Did you mean inbox? is: takes inbox, focus, overdue, proposed, bound, completed, archived, unwrapped.",
+      "Did you mean inbox? is: takes inbox, focus, overdue, bound, completed, archived, unwrapped.",
     );
   });
 
@@ -133,7 +134,7 @@ describe("[A3.5.search.parser] the query language", () => {
   test("an accepted query's parsed form is itself within the limits", () => {
     // An open phrase at the length limit prints with its closing quote: one character more.
     expect(refusal(() => parseQuery(`"${"a".repeat(499)}`)).code).toBe("invalid_input");
-    expect(refusal(() => parseQuery(`area:${"x".repeat(493)}"y`)).code).toBe("invalid_input");
+    expect(refusal(() => parseQuery(`project:${"x".repeat(490)}"y`)).code).toBe("invalid_input");
     const fits = `"${"a".repeat(497)}"`;
     expect(printQuery(parseQuery(fits))).toBe(fits);
   });

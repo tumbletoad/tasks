@@ -93,7 +93,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     const tree = treeOf(world);
     const tag = test.info().project.name;
     const parent = `Fit the prototype (${tag})`;
-    const [ref] = await add(world, [{ title: parent, project: tree.essays.id }]);
+    const [ref] = await add(world, [{ title: parent, under: tree.essays.id }]);
     if (ref === undefined) throw new Error("the task was not added");
     const steps = [`Cut the base (${tag})`, `Sand the edges (${tag})`];
     const [dated] = await add(world, [
@@ -177,7 +177,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     const tag = test.info().project.name;
     const parent = `Glue the drawer front (${tag})`;
     const step = `Clamp it overnight (${tag})`;
-    const [ref] = await add(world, [{ title: parent, project: tree.essays.id }]);
+    const [ref] = await add(world, [{ title: parent, under: tree.essays.id }]);
     if (ref === undefined) throw new Error("the task was not added");
     await add(world, [{ title: step, under: ref }]);
     const { as_of: base } = (await world.op(tree.id, "task.get", { task: ref })) as {

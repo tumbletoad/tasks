@@ -237,14 +237,14 @@ async function fresh(world: World, name: string): Promise<string> {
     "group.manage",
     { action: "create", path: `Fixture known ${name}` },
     "user",
-  )) as { group: { id: string } };
-  return made.group.id;
+  )) as { project: { id: string } };
+  return made.project.id;
 }
 
 /** A task in the fresh project `name`, by its reference. */
 async function taskIn(world: World, name: string, title: string): Promise<string> {
   const added = (await world.op(world.mira.id, "task.add", {
-    tasks: [{ title, area: `Fixture known ${name}` }],
+    tasks: [{ title, under: `Fixture known ${name}` }],
   })) as { tasks: { ref: string }[] };
   return added.tasks[0]?.ref ?? "";
 }

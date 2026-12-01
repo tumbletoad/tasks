@@ -2,7 +2,7 @@
 // where work is filed on today's operations, and a node found by the names a read gives.
 import { describe, expect, test } from "vitest";
 import { areaNode, projectNode, TEST_SPACE, treeOf } from "../../test/nodes.ts";
-import { childrenOf, filedAs, isUnder, nodeNamed, placeOf, topLevel, trail } from "./tree.ts";
+import { childrenOf, isUnder, nodeAt, placeOf, topLevel, trail } from "./tree.ts";
 
 const lumen = areaNode({ id: "a_lumen", title: "Lumen", position: "a1" });
 const home = areaNode({ id: "a_home", title: "Home", position: "a0" });
@@ -27,13 +27,6 @@ describe("[A5.tree.client.tree] the space's tree in the store", () => {
     expect(childrenOf(nodes, "a_lumen").map((n) => n.title)).toEqual(["Sync", "Portal"]);
   });
 
-  test("a space takes its top project as the area and a project at any depth by itself", () => {
-    const home = areaNode({ id: "p_home", title: "Home", position: "a0" });
-    const kitchen = projectNode("p_home", { id: "p_kitchen", title: "Kitchen", position: "b0" });
-    expect(filedAs(home, undefined)).toEqual({ area: home });
-    expect(filedAs(home, kitchen)).toEqual({ project: kitchen });
-  });
-
   test("a task's place is its top project and its own project at any depth", () => {
     const home = areaNode({ id: "p_home", title: "Home", position: "a0" });
     const reno = projectNode("p_home", { id: "p_reno", title: "Renovation", position: "b0" });
@@ -42,33 +35,33 @@ describe("[A5.tree.client.tree] the space's tree in the store", () => {
     expect(placeOf(deep, "p_kitchen").map((n) => n?.id)).toEqual(["p_home", "p_kitchen"]);
     expect(placeOf(deep, "p_home").map((n) => n?.id)).toEqual(["p_home", undefined]);
     expect(placeOf(deep, TEST_SPACE)).toEqual([undefined, undefined]);
-    // A read names a task deeper down by its two nearest levels.
-    expect(nodeNamed(deep, "Renovation", "Kitchen")).toBe("p_kitchen");
-    expect(nodeNamed(deep, "Home", "Renovation")).toBe("p_reno");
-    expect(nodeNamed(deep, "Home")).toBe("p_home");
+    // A read names a task's project by its path from the top.
+    expect(nodeAt(deep, "Home/Renovation/Kitchen")).toBe("p_kitchen");
+    expect(nodeAt(deep, "Home/Renovation")).toBe("p_reno");
+    expect(nodeAt(deep, "Home")).toBe("p_home");
   });
 
-  test("an area and a project of one name, and an area named as the space: the read's project is the one under its area", () => {
+  test("a project at the top and one inside another of one name, and a top project named as the space: the read's path names one", () => {
     // Areas Work and Design, and a project Design under Work.
     const design = areaNode({ id: "a_design", title: "Design", position: "a0" });
     const work = areaNode({ id: "a_work", title: "Work", position: "a1" });
     const inWork = projectNode("a_work", { id: "p_design", title: "Design", position: "b0" });
     const twins = treeOf(design, work, inWork);
-    expect(nodeNamed(twins, "Work", "Design")).toBe("p_design");
-    expect(nodeNamed(twins, "Design")).toBe("a_design");
+    expect(nodeAt(twins, "Work/Design")).toBe("p_design");
+    expect(nodeAt(twins, "Design")).toBe("a_design");
     // A project at the top named as a project of an area named as the space ("Mira").
     const top = areaNode({ id: "p_top", title: "Design", position: "a0" });
     const mira = areaNode({ id: "a_mira", title: "Mira", position: "a1" });
     const inMira = projectNode("a_mira", { id: "p_inmira", title: "Design", position: "b0" });
-    expect(nodeNamed(treeOf(top, mira, inMira), "Mira", "Design")).toBe("p_inmira");
+    expect(nodeAt(treeOf(top, mira, inMira), "Mira/Design")).toBe("p_inmira");
   });
 
-  test("a read's names find the project under its area, else the project at the top, else the space", () => {
-    expect(nodeNamed(nodes, "Lumen", "Portal")).toBe("p_portal");
-    expect(nodeNamed(nodes, "Lumen")).toBe("a_lumen");
-    expect(nodeNamed(nodes, "Lumen", "Gone")).toBe("a_lumen");
-    expect(nodeNamed(nodes, undefined, "Shed")).toBe("p_shed");
-    expect(nodeNamed(nodes, "Gone")).toBe(TEST_SPACE);
-    expect(nodeNamed(nodes)).toBe(TEST_SPACE);
+  test("a read's path finds its project, as far as the path is found, else the space", () => {
+    expect(nodeAt(nodes, "Lumen/Portal")).toBe("p_portal");
+    expect(nodeAt(nodes, "Lumen")).toBe("a_lumen");
+    expect(nodeAt(nodes, "Lumen/Gone")).toBe("a_lumen");
+    expect(nodeAt(nodes, "Shed")).toBe("p_shed");
+    expect(nodeAt(nodes, "Gone")).toBe(TEST_SPACE);
+    expect(nodeAt(nodes)).toBe(TEST_SPACE);
   });
 });

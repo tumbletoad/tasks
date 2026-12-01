@@ -56,7 +56,7 @@ test.describe("[A5.3.7.e2e.card-controls] the row's title column opens the task'
           // Short, so the column has room beside it also at 390 px.
           title: "Fix the tap",
           brief: "The kitchen tap drips since Sunday.",
-          area: "home",
+          under: "home",
           inbox: true,
         },
       ],

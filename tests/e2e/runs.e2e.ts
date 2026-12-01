@@ -40,7 +40,7 @@ interface Added {
 async function addTask(world: World, title: string): Promise<string> {
   const tag = test.info().project.name;
   const added = (await world.op(world.mira.id, "task.add", {
-    tasks: [{ title: `${title} (${tag})`, area: "home" }],
+    tasks: [{ title: `${title} (${tag})`, under: "home" }],
   })) as Added;
   const ref = added.tasks[0]?.ref;
   if (ref === undefined) throw new Error("the task was not added");
@@ -881,8 +881,8 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
     const made = (await world.op(world.mira.id, "group.manage", {
       action: "create",
       path: `Fixture yard (${test.info().project.name})`,
-    })) as { group: { id: string } };
-    const project = made.group.id;
+    })) as { project: { id: string } };
+    const project = made.project.id;
     world.codex(project, ["ask", "answer"]);
     await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
     await showsSpace(page, world.mira.name);
@@ -929,8 +929,8 @@ test.describe("[M6.page.e2e.run-node] An answer typed for one question stays wit
     const made = (await world.op(world.mira.id, "group.manage", {
       action: "create",
       path: `Fixture barn (${test.info().project.name})`,
-    })) as { group: { id: string } };
-    const project = made.group.id;
+    })) as { project: { id: string } };
+    const project = made.project.id;
     world.codex(project, ["ask", "ask"]);
     await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
     await showsSpace(page, world.mira.name);
@@ -958,8 +958,8 @@ test.describe("[M6.page.e2e.run-node] Two runs on a project: each that may still
     const made = (await world.op(world.mira.id, "group.manage", {
       action: "create",
       path: `Fixture shed (${test.info().project.name})`,
-    })) as { group: { id: string } };
-    const project = made.group.id;
+    })) as { project: { id: string } };
+    const project = made.project.id;
     world.codex(project, ["hold", "answer"]);
     await signIn(page, world, `/s/${world.mira.id}/project/${project}`);
     await showsSpace(page, world.mira.name);
@@ -989,8 +989,8 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     const made = (await world.op(world.mira.id, "group.manage", {
       action: "create",
       path: title,
-    })) as { group: { id: string } };
-    const project = made.group.id;
+    })) as { project: { id: string } };
+    const project = made.project.id;
     world.codex(project, ["ask", "answer"]);
     world.codex("space", ["ask"]);
     // A task's question beside them, an agent's entry.

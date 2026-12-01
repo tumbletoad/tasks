@@ -15,8 +15,7 @@ type Json = Record<string, unknown>;
 interface Row {
   ref: string;
   title: string;
-  area?: string;
-  project?: string;
+  under?: string;
   terminals?: number;
   removed: { id: string; by: string; count: number; at: string; reason?: string };
 }
@@ -356,7 +355,7 @@ describe("[A3.trash] the Trash through real requests", () => {
     );
   });
 
-  test("a restore says where each task is back: a finished one in Completed, one in a project with its area", async () => {
+  test("a restore says where each task is back: a finished one in Completed, one in a project by its path", async () => {
     await call("group.manage", {
       action: "create",
       path: "Fixture trash area/Fixture trash project",

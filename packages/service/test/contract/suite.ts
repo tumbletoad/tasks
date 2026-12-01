@@ -492,19 +492,18 @@ const LATER: Readonly<Record<string, Later>> = {
     owner: "a world whose M-14 holds the ticket jira:LUM-212 and sits in Lumen Health",
     why:
       "the second draft matches M-14 by that ticket, and the first warns of M-14 in its project; " +
-      "the world's M-14 has neither, so both drafts are created, in a new area and project",
+      "the world's M-14 has neither, so both drafts are created, in a new project",
     now: { result: "schema" },
   },
   "group.manage 0": {
-    owner:
-      "a world that holds Mira's areas and projects (Lumen Health, Brightside Bikes, Learning)",
-    why: "the world's groups are the ones its own examples create, with other counts",
+    owner: "a world that holds Mira's projects (Lumen Health, Brightside Bikes, Learning)",
+    why: "the world's projects are the ones its own examples create, with other counts",
     now: { result: "schema" },
   },
   "task.search 0": {
-    owner: "the query design for word forms, and a world that holds Mira's areas and projects",
+    owner: "the query design for word forms, and a world that holds Mira's projects",
     why:
-      "the rows need Mira's areas and projects, an earlier example reopens M-3, and the phrase " +
+      "the rows need Mira's projects, an earlier example reopens M-3, and the phrase " +
       '"time zone" does not find "time zones"',
     now: { result: "schema" },
   },
@@ -675,14 +674,11 @@ function meaning(entry: string, value: Value): unknown {
         ]),
       };
     case "group.manage":
-      // The world's other groups and their counts are its own: the write and its group.
+      // The world's other projects and their counts are its own: the write and its project.
       return {
         action: value["action"],
         result: value["result"],
-        group: [
-          (value["group"] as Value | undefined)?.["kind"],
-          (value["group"] as Value | undefined)?.["name"],
-        ],
+        project: (value["project"] as Value | undefined)?.["path"],
       };
     case "folder.manage": {
       // The folder is the world's portal, stored as this machine spells it.
@@ -690,7 +686,7 @@ function meaning(entry: string, value: Value): unknown {
       return {
         action: value["action"],
         result: value["result"],
-        owner: [owner["kind"], owner["name"]],
+        owner: [owner["kind"], owner["path"] ?? owner["ref"]],
         folder: typeof value["folder"],
       };
     }
@@ -810,9 +806,9 @@ function walk(value: unknown, strings: string[], objects: Value[]): void {
 
 /**
  * A write between an example's two sends, by another agent (`aside`), to everything its answer
- * names: each active task gets another title, each project another area and name, each area
- * another name, each preference set another value, and a project's folder another folder. What
- * it returns takes each change back, so the examples after it find the world as it was.
+ * names: each active task gets another title, each project another name, each preference set
+ * another value, and a project's folder another folder. What it returns takes each change back,
+ * so the examples after it find the world as it was.
  */
 async function meanwhile(t: ContractTransport, answer: Value): Promise<() => Promise<void>> {
   const back: (() => Promise<unknown>)[] = [];
@@ -852,37 +848,18 @@ async function meanwhile(t: ContractTransport, answer: Value): Promise<() => Pro
   }
 
   const ids = new Set(
-    objects.flatMap((o) =>
-      typeof o["id"] === "string" && /^[ap]_/u.test(o["id"]) ? [o["id"]] : [],
-    ),
+    objects.flatMap((o) => (typeof o["id"] === "string" && /^p_/u.test(o["id"]) ? [o["id"]] : [])),
   );
   if (ids.size > 0) {
     const listed = await t.aside("group.manage", { action: "list", archived: true });
-    const areas = (listed["areas"] ?? []) as { id: string; name: string; projects: Value[] }[];
-    const projects = [
-      ...areas.flatMap((a) => a.projects.map((p) => ({ ...p, area: a.id }))),
-      ...((listed["projects"] ?? []) as Value[]).map((p) => ({ ...p, area: undefined })),
-    ] as { id: string; name: string; area: string | undefined }[];
+    const projects = (listed["projects"] ?? []) as { id: string; path: string }[];
     for (const project of projects.filter((p) => ids.has(p.id))) {
-      if (project.area !== undefined) {
-        const area = project.area;
-        await change("group.manage", { action: "move", path: project.id, to: "Meanwhile" }, () => ({
-          action: "move",
-          path: project.id,
-          to: area,
-        }));
-      }
+      // The world's names hold no slash: a project's own name is the last of its path.
+      const name = project.path.slice(project.path.lastIndexOf("/") + 1);
       await change(
         "group.manage",
-        { action: "rename", path: project.id, to: `${project.name} meanwhile` },
-        () => ({ action: "rename", path: project.id, to: project.name }),
-      );
-    }
-    for (const area of areas.filter((a) => ids.has(a.id))) {
-      await change(
-        "group.manage",
-        { action: "rename", path: area.id, to: `${area.name} meanwhile` },
-        () => ({ action: "rename", path: `${area.name} meanwhile`, to: area.name }),
+        { action: "rename", path: project.id, to: `${name} meanwhile` },
+        () => ({ action: "rename", path: project.id, to: name }),
       );
     }
   }
@@ -942,17 +919,14 @@ const NOW: Readonly<Record<string, (answer: Value) => Value | undefined>> = {
   "task.finish": (a) =>
     refs(a["follow_ups"]).length === 0 ? undefined : { titles: refs(a["follow_ups"], "title") },
   "group.manage": (a) => {
-    const group = (a["group"] ?? {}) as Value;
+    const project = (a["project"] ?? {}) as Value;
     return {
-      name: group["name"],
-      area: group["area"],
-      list: [a["areas"], a["projects"], a["total_areas"], a["total_projects"], a["cursor"]],
+      path: project["path"],
+      archived_in: project["archived_in"],
+      list: [a["projects"], a["total_projects"], a["cursor"]],
     };
   },
-  "folder.manage": (a) => {
-    const owner = (a["owner"] ?? {}) as Value;
-    return { name: owner["name"], area: owner["area"] };
-  },
+  "folder.manage": (a) => ({ path: ((a["owner"] ?? {}) as Value)["path"] }),
   "prefs.manage": (a) => ({ prefs: unwritable(a["prefs"]) }),
 };
 
@@ -976,21 +950,14 @@ function did(entry: string, answer: Value): Value {
     Array.isArray(list) ? (list as Value[]).map((row) => without(row, ["title"])) : list;
   const named = (holder: unknown) =>
     typeof holder === "object" && holder !== null
-      ? without(holder as Value, ["name", "area"])
+      ? without(holder as Value, ["path", "archived_in"])
       : holder;
-  const kept = without(rest, [
-    "areas",
-    "projects",
-    "total_areas",
-    "total_projects",
-    "cursor",
-    "prefs",
-  ]);
+  const kept = without(rest, ["projects", "total_projects", "cursor", "prefs"]);
   return {
     ...kept,
     ...("tasks" in kept ? { tasks: rows(kept["tasks"]) } : {}),
     ...("follow_ups" in kept ? { follow_ups: rows(kept["follow_ups"]) } : {}),
-    ...("group" in kept ? { group: named(kept["group"]) } : {}),
+    ...(entry === "group.manage" && "project" in kept ? { project: named(kept["project"]) } : {}),
     ...("owner" in kept ? { owner: named(kept["owner"]) } : {}),
   };
 }
@@ -1012,67 +979,22 @@ async function partsNow(t: ContractTransport, entry: string, answer: Value): Pro
     }
     case "group.manage": {
       const listed = await t.aside("group.manage", { action: "list" });
-      const group = (answer["group"] ?? {}) as Value;
-      const rows = [
-        ...((listed["areas"] ?? []) as Value[]),
-        ...((listed["areas"] ?? []) as Value[]).flatMap((a) => (a["projects"] ?? []) as Value[]),
-        ...((listed["projects"] ?? []) as Value[]),
-      ];
-      const row = rows.find((g) => g["id"] === group["id"]);
-      // A project inside an area of today's list, or on a tree the project one level up its path.
-      const path = typeof row?.["path"] === "string" ? row["path"] : "";
-      const above = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : undefined;
-      const area =
-        ((listed["areas"] ?? []) as Value[]).find((a) =>
-          ((a["projects"] ?? []) as Value[]).some((p) => p["id"] === group["id"]),
-        ) ?? rows.find((g) => above !== undefined && g["path"] === above);
+      // The project the write changed, archived or not, as the whole list has it now.
+      const all = await t.aside("group.manage", { action: "list", archived: true });
+      const id = ((answer["project"] ?? {}) as Value)["id"];
+      const row = ((all["projects"] ?? []) as Value[]).find((p) => p["id"] === id);
       return {
-        name: row?.["name"],
-        area:
-          area === undefined
-            ? undefined
-            : {
-                id: area["id"],
-                name: area["name"],
-                ...(area["archived"] === true ? { archived: true } : {}),
-              },
-        list: [
-          listed["areas"],
-          listed["projects"],
-          listed["total_areas"],
-          listed["total_projects"],
-          listed["cursor"],
-        ],
+        path: row?.["path"],
+        archived_in: row?.["archived_in"],
+        list: [listed["projects"], listed["total_projects"], listed["cursor"]],
       };
     }
     case "folder.manage": {
-      const listed = await t.aside("group.manage", { action: "list" });
       const owner = (answer["owner"] ?? {}) as Value;
-      const areas = (listed["areas"] ?? []) as Value[];
-      const rows = [
-        ...areas.flatMap((a) => (a["projects"] ?? []) as Value[]),
-        ...((listed["projects"] ?? []) as Value[]),
-      ];
-      const project = rows.find((p) => p["id"] === owner["id"]);
-      // On a tree, the project one level up the owner's path.
-      const path = typeof project?.["path"] === "string" ? project["path"] : "";
-      const above = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : undefined;
-      const area =
-        areas.find((a) =>
-          ((a["projects"] ?? []) as Value[]).some((p) => p["id"] === owner["id"]),
-        ) ?? rows.find((g) => above !== undefined && g["path"] === above);
-      return {
-        name: owner["kind"] === "project" ? project?.["name"] : undefined,
-        // Only a project's creation, or the project that holds the folder, names its area.
-        area:
-          owner["area"] === undefined || area === undefined
-            ? undefined
-            : {
-                id: area["id"],
-                name: area["name"],
-                ...(area["archived"] === true ? { archived: true } : {}),
-              },
-      };
+      if (owner["kind"] !== "project") return { path: undefined };
+      const all = await t.aside("group.manage", { action: "list", archived: true });
+      const row = ((all["projects"] ?? []) as Value[]).find((p) => p["id"] === owner["id"]);
+      return { path: row?.["path"] };
     }
     case "prefs.manage": {
       const keys = refs(answer["prefs"], "key");

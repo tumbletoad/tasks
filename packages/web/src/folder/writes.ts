@@ -14,22 +14,20 @@ type FolderInput = Omit<Parameters<Client["folder"]["manage"]>[0], "request_id">
 type FolderResult = Awaited<ReturnType<Client["folder"]["manage"]>>;
 type GroupResult = Awaited<ReturnType<Client["group"]["manage"]>>;
 
-/** A project's area as the write's answer gives it. */
-export type WrittenArea = NonNullable<FolderResult["owner"]["area"]>;
-
 /** What a write changed: an existing project of the folder, or the project or folder written. */
 export interface Written {
   /** `exists`: another project has the folder here, and nothing was written. */
   readonly result: string;
   /** The project made or found. */
   readonly project?: { readonly id: string; readonly name: string };
-  /** The project's area as of the write, as the service resolved it. */
-  readonly area?: WrittenArea;
 }
 
-/** A new project in an archived area is out of sight: the caller says so, not an Undo toast. */
+/** A new project under an archived one is out of sight: the caller says so, not an Undo toast. */
 const hidden = (result: FolderResult | GroupResult): boolean =>
-  ("owner" in result ? result.owner.area : result.group?.area)?.archived === true;
+  !("owner" in result) && result.project?.archived_in !== undefined;
+
+/** A project's name, from its path: the last of its names. */
+const nameOf = (path: string | undefined): string | undefined => path?.split("/").at(-1);
 
 /** At most this many folders that moved along or stayed are named in a toast. */
 const NAMED = 3;
@@ -111,8 +109,7 @@ export function folderWrites(
         ...(result.owner.kind !== "project"
           ? {}
           : {
-              project: { id: result.owner.id, name: result.owner.name ?? "" },
-              ...(result.owner.area === undefined ? {} : { area: result.owner.area }),
+              project: { id: result.owner.id, name: nameOf(result.owner.path) ?? "" },
             }),
       }));
   return {
@@ -140,7 +137,7 @@ export function folderWrites(
               ? {
                   id: "toast.projectAdded",
                   values: {
-                    name: result.group?.name ?? name,
+                    name: nameOf(result.project?.path) ?? name,
                     also: "none",
                   },
                 }
@@ -149,12 +146,11 @@ export function folderWrites(
         )
         .then((result): Written => ({
           result: result.result ?? "",
-          ...(result.group?.kind !== "project"
+          ...(result.project === undefined
             ? {}
             : {
                 // An answer that could not read the name back names none: the one asked for.
-                project: { id: result.group.id, name: result.group.name ?? name },
-                ...(result.group.area === undefined ? {} : { area: result.group.area }),
+                project: { id: result.project.id, name: nameOf(result.project.path) ?? name },
               }),
         }));
     },

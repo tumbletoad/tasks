@@ -556,7 +556,7 @@ export function ProjectScreen({
               <Link
                 to="/s/$space/search"
                 params={{ space: state.space.id }}
-                search={{ q: `in:${searchPath(path)} is:completed` }}
+                search={{ q: `project:${searchPath(path)} is:completed` }}
                 data-part="project-completed"
               >
                 {t("project.completed")}

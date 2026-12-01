@@ -117,15 +117,15 @@ async function refusal(promise: Promise<unknown>): Promise<ErrorBody> {
 const add = async (f: Fixture, caller: Caller, tasks: Record<string, unknown>[], request = rid()) =>
   TaskAddResult.parse(await call(f, caller, "task.add", { tasks, request_id: request }));
 
-/** A task's row as `get_task` reads it: its group's names and its Inbox flag. */
+/** A task's row as `get_task` reads it: its project's path and its Inbox flag. */
 async function rowOf(f: Fixture, ref: string) {
   const read = TaskGetResult.parse(await call(f, user, "task.get", { task: ref }));
   if (read.view !== "digest") throw new Error("expected a digest");
   return read.task;
 }
 
-describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox and possible duplicates", () => {
-  test("an area and a project match by name or slug, ignoring case", async () => {
+describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and possible duplicates", () => {
+  test("a project matches by its path or a nested name, by name or slug, ignoring case", async () => {
     const added = await add(fx, script, [
       { title: "Names one", under: "lumen" },
       { title: "Names two", under: "PORTAL" },
@@ -134,13 +134,8 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     ]);
     const refs = added.tasks.map((t) => t.ref ?? "");
     const rows = await Promise.all(refs.map((ref) => rowOf(fx, ref)));
-    expect(rows.map((r) => [r.area, r.project])).toEqual([
-      ["Lumen", undefined],
-      ["Lumen", "Portal"],
-      ["Home", undefined],
-      ["Lumen", "Portal"],
-    ]);
-    // A task in a group is no Inbox task, for an agent too.
+    expect(rows.map((r) => r.under)).toEqual(["Lumen", "Lumen/Portal", "Home", "Lumen/Portal"]);
+    // A task in a project is no Inbox task, for an agent too.
     expect(rows.every((r) => !r.inbox)).toBe(true);
   });
 
@@ -153,7 +148,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     );
     expect(body).toMatchObject({
       code: "invalid_input",
-      data: { issues: [{ path: "tasks.0.area" }], suggestions: ["Lumen"] },
+      data: { issues: [{ path: "tasks.0.under" }], suggestions: ["Lumen"] },
     });
     expect(`${body.message} ${body.hint ?? ""}`).not.toContain("Lumen");
     const project = await refusal(
@@ -170,7 +165,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     );
   });
 
-  test("a new name creates its area or project with the tasks, once however many drafts name it, and a retry creates nothing more", async () => {
+  test("a new path creates its projects with the tasks, once however many drafts name it, and a retry creates nothing more", async () => {
     const groups = () =>
       Number(
         organized.conn.prepare("SELECT count(*) AS n FROM nodes WHERE kind = 'project'").get()?.[
@@ -187,17 +182,17 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     const added = await add(organized, script, drafts, request);
     expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created"]);
     const rows = await Promise.all(added.tasks.map((t) => rowOf(organized, t.ref ?? "")));
-    expect(rows.map((r) => [r.area, r.project])).toEqual([
-      ["Gardening", "Spring beds"],
-      ["Gardening", "Spring beds"],
-      // A project named alone is made at the top, which a task's row names as its area.
-      ["Gate", undefined],
+    expect(rows.map((r) => r.under)).toEqual([
+      "Gardening/Spring beds",
+      "Gardening/Spring beds",
+      // A project named alone is made at the top.
+      "Gate",
     ]);
-    // A task in a group is no Inbox task.
+    // A task in a project is no Inbox task.
     expect(rows.every((r) => !r.inbox)).toBe(true);
-    // On a tree an area is a project at the top: three new projects.
+    // Three new projects: the two levels of one path, and one at the top.
     expect(groups()).toBe(before + 3);
-    // The groups and the tasks are one commit.
+    // The projects and the tasks are one commit.
     const commit = organized.conn
       .prepare("SELECT ops FROM commits ORDER BY seq DESC LIMIT 1")
       .get<{ ops: string }>();
@@ -234,7 +229,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
         { title: "Two", under: "Family/Website" },
         { title: "Three", under: "Website" },
       ]),
-    ).toMatchObject({ code: "ambiguous", data: { issues: [{ path: "tasks.2.project" }] } });
+    ).toMatchObject({ code: "ambiguous", data: { issues: [{ path: "tasks.2.under" }] } });
     expect(
       await refused([
         { title: "One", under: "Errands" },
@@ -242,7 +237,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       ]),
     ).toMatchObject({
       code: "invalid_input",
-      data: { issues: [{ path: "tasks.1.area" }], suggestions: ["Errands"] },
+      data: { issues: [{ path: "tasks.1.under" }], suggestions: ["Errands"] },
     });
     expect(
       await refused([
@@ -251,34 +246,30 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       ]),
     ).toMatchObject({
       code: "invalid_input",
-      data: { issues: [{ path: "tasks.1.project" }], suggestions: ["Garden/Raised beds"] },
+      data: { issues: [{ path: "tasks.1.under" }], suggestions: ["Garden/Raised beds"] },
     });
     expect(drafted.base()).toBe(before);
-    // Named once more, with or without its area, the new project is the one the call makes.
+    // Named once more, by its path or its name alone, the new project is the one the call makes.
     const added = await add(drafted, script, [
       { title: "One", under: "Garden/Raised beds" },
       { title: "Two", under: "raised beds" },
     ]);
     const rows = await Promise.all(added.tasks.map((t) => rowOf(drafted, t.ref ?? "")));
-    expect(rows.map((r) => [r.area, r.project])).toEqual([
-      ["Garden", "Raised beds"],
-      ["Garden", "Raised beds"],
-    ]);
-    // A project's name is its area's own: with Lumen/Portal there, Home/Portal is a second Portal.
+    expect(rows.map((r) => r.under)).toEqual(["Garden/Raised beds", "Garden/Raised beds"]);
+    // A project's name is its parent's own: with Lumen/Portal there, Home/Portal is a second Portal.
     const node = (id: string) =>
       drafted.conn.prepare("SELECT parent_id, title FROM nodes WHERE id = $id").get({ id });
-    const [under] = (
-      await add(drafted, script, [{ title: "Under Home", under: "Home/Portal" }])
-    ).tasks;
+    const [under] = (await add(drafted, script, [{ title: "Under Home", under: "Home/Portal" }]))
+      .tasks;
     const row = await rowOf(drafted, under?.ref ?? "");
-    expect([row.area, row.project]).toEqual(["Home", "Portal"]);
+    expect(row.under).toBe("Home/Portal");
     const parent = String(node(row.id)?.["parent_id"]);
     expect(parent).not.toBe(drafted.project);
     expect(node(parent)).toEqual({ parent_id: drafted.areas.home, title: "Portal" });
     expect(node(drafted.project)).toEqual({ parent_id: drafted.areas.lumen, title: "Portal" });
   });
 
-  test("an agent's task without area or project goes to the Inbox; the user's and inbox false do not", async () => {
+  test("an agent's task without under goes to the Inbox; the user's and inbox false do not", async () => {
     const agent = await add(fx, script, [
       { title: "Inbox one" },
       { title: "Inbox two", inbox: false },
@@ -291,7 +282,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     expect(flags).toEqual([true, false, true, false]);
   });
 
-  test("a similar title in the group a task lands in is a warning that never blocks, and a replay says it again", async () => {
+  test("a similar title in the project a task lands in is a warning that never blocks, and a replay says it again", async () => {
     const [first] = (
       await add(fx, user, [{ title: "Fix appointment time zones", under: "portal" }])
     ).tasks;
@@ -321,7 +312,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
     expect(again.warnings).toEqual([]);
   });
 
-  test("a retry replays when the name it gave is longer than the writer's group field", async () => {
+  test("a retry replays when the name it gave is longer than the writer's project field", async () => {
     // 61 code points, within the input's 120, but 122 UTF-16 units, past the writer's 120: only
     // the first call resolves it to an ID, so the retry must not send the name itself.
     const name = "🙂".repeat(61);
@@ -329,7 +320,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       "applied",
     );
     const request = rid();
-    const drafts = [{ title: "Long area name", under: name }];
+    const drafts = [{ title: "Long project name", under: name }];
     const first = await add(edited, script, drafts, request);
     expect(first.tasks.map((t) => t.result)).toEqual(["created"]);
     const again = await add(edited, script, drafts, request);
@@ -358,7 +349,7 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       base: fx.base(),
       request_id: rid(),
     });
-    expect((await rowOf(fx, ref)).area).toBe("Home");
+    expect((await rowOf(fx, ref)).under).toBe("Home");
     const finished = (await call(fx, script, "task.finish", {
       task: ref,
       outcome: "Moved.",
@@ -367,26 +358,25 @@ describe("[A3.3.4.add.names] add_tasks: areas and projects by name, the Inbox an
       request_id: rid(),
     })) as { follow_ups: { ref?: string }[] };
     const follow = await rowOf(fx, finished.follow_ups[0]?.ref ?? "");
-    expect([follow.area, follow.project]).toEqual(["Lumen", "Portal"]);
+    expect(follow.under).toBe("Lumen/Portal");
   });
 });
 
 /** The projects a list names, by their paths. */
-const pathsOf = (listed: {
-  projects: readonly { path?: string | undefined; name: string }[];
-}): string[] => listed.projects.map((p) => p.path ?? p.name);
+const pathsOf = (listed: { projects: readonly { path: string }[] }): string[] =>
+  listed.projects.map((p) => p.path);
 
 describe("[A3.3.4.organize.list] organize: the list, one project, and writes that wait for their step", () => {
   test("list gives the projects by path in the tree's order; a path names one project, in any case; an unknown one is not_found; a read's request ID writes nothing", async () => {
     const listed = GroupListResult.parse(
       await call(fx, script, "group.manage", { action: "list" }),
     );
-    expect(listed.projects.map((p) => [p.path, p.slug])).toEqual([
-      ["Lumen", "lumen"],
-      ["Lumen/Portal", "portal"],
-      ["Home", "home"],
+    expect(listed.projects.map((p) => [p.path, p.depth])).toEqual([
+      ["Lumen", 1],
+      ["Lumen/Portal", 2],
+      ["Home", 1],
     ]);
-    expect(listed).toMatchObject({ areas: [], total_areas: 0, total_projects: 3 });
+    expect(listed).toMatchObject({ total_projects: 3 });
     const one = GroupListResult.parse(
       await call(fx, script, "group.manage", { action: "list", path: "HOME" }),
     );
@@ -596,33 +586,30 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
         await call(named, script, "group.manage", { action: "list", archived: true, ...input }),
       );
     // A project renamed to a name with a slash is listed with its ID, which names it.
-    await write({ action: "create", path: "Slashed" });
+    const slashed = (await write({ action: "create", path: "Slashed" })).project?.id ?? "";
     await write({ action: "rename", path: "Slashed", to: "One/Two" });
-    const slashed = (await list()).projects.find((p) => p.name === "One/Two");
-    expect(slashed?.ref).toBe(slashed?.id);
-    expect(pathsOf(await list({ path: slashed?.ref }))).toEqual(["One/Two"]);
-    expect(renderResult("group.manage", await list())).toContain(
-      `One/Two (0, id ${slashed?.id ?? ""})`,
-    );
+    expect((await list()).projects.find((p) => p.id === slashed)?.path).toBe("One/Two");
+    expect(pathsOf(await list({ path: slashed }))).toEqual(["One/Two"]);
+    expect(renderResult("group.manage", await list())).toContain(`One/Two (0, id ${slashed})`);
     // An archived One beside a live ONE: each exact name names its own, another spelling the live one.
     await write({ action: "create", path: "Box/One" });
     await write({ action: "archive", path: "Box/One" });
     await write({ action: "create", path: "Box/Other" });
     await write({ action: "rename", path: "Box/Other", to: "ONE" });
     const box = (await list({ path: "Box" })).projects.filter((p) => p.path !== "Box");
-    expect(box.map((p) => [p.name, p.archived ?? false])).toEqual([
-      ["One", true],
-      ["ONE", false],
+    expect(box.map((p) => [p.path, p.archived ?? false])).toEqual([
+      ["Box/One", true],
+      ["Box/ONE", false],
     ]);
     const only = async (path: string) =>
-      (await list({ path })).projects.map((p) => [p.name, p.archived ?? false]);
-    expect(await only("Box/One")).toEqual([["One", true]]);
-    expect(await only("Box/one")).toEqual([["ONE", false]]);
+      (await list({ path })).projects.map((p) => [p.path, p.archived ?? false]);
+    expect(await only("Box/One")).toEqual([["Box/One", true]]);
+    expect(await only("Box/one")).toEqual([["Box/ONE", false]]);
     // Create given a project's ID names that project, and changes nothing; an ID no project has
     // is not found, and the hint says a new project takes a name.
-    expect(await write({ action: "create", path: slashed?.ref })).toMatchObject({
+    expect(await write({ action: "create", path: slashed })).toMatchObject({
       result: "no_change",
-      group: { kind: "project", id: slashed?.id, name: "One/Two" },
+      project: { id: slashed, path: "One/Two" },
     });
     const byId = await refusal(
       call(named, script, "group.manage", {
@@ -639,7 +626,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     });
   });
 
-  test("a write action needs a request_id, a group and, to change one, a base; mode propose waits for M4.02", async () => {
+  test("a write action needs a request_id, a project and, to change one, a base; mode propose waits for M4.02", async () => {
     const missing = await refusal(
       call(fx, script, "group.manage", { action: "create", path: "Garden" }),
     );
@@ -684,19 +671,19 @@ describe("[A3.3.4.organize.write] organize: create, rename, move, archive and un
     const created = await write({ action: "create", path: "Clients/Northwind Clinic" });
     expect(created).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Northwind Clinic" },
+      project: { path: "Clients/Northwind Clinic" },
     });
     expect(created.projects.find((p) => p.path === "Clients/Northwind Clinic")?.id).toBe(
-      created.group?.id,
+      created.project?.id,
     );
     // Creating what is there already changes nothing and names it.
     expect(await write({ action: "create", path: "clients/northwind clinic" })).toMatchObject({
       result: "no_change",
-      group: { id: created.group?.id },
+      project: { id: created.project?.id, path: "Clients/Northwind Clinic" },
     });
     expect(await write({ action: "create", path: "Home" })).toMatchObject({
       result: "no_change",
-      group: { kind: "project", id: organized.areas.home },
+      project: { id: organized.areas.home, path: "Home" },
     });
     const request = rid();
     const rename = {
@@ -707,14 +694,14 @@ describe("[A3.3.4.organize.write] organize: create, rename, move, archive and un
     };
     expect(await write(rename, request)).toMatchObject({
       result: "renamed",
-      group: { id: created.group?.id, name: "Northwind" },
+      project: { id: created.project?.id, path: "Clients/Northwind" },
     });
     // The retry names the old name, which the rename took away, from a fresh read: the writer
     // replays it.
     expect(await write({ ...rename, base: organized.base() }, request)).toMatchObject({
       result: "renamed",
       replayed: true,
-      group: { id: created.group?.id },
+      project: { id: created.project?.id },
     });
     const moved = await write({
       action: "move",
@@ -763,14 +750,14 @@ describe("[A3.3.4.organize.write] organize: create, rename, move, archive and un
     });
     expect(await write({ action: "create", path: "Sprint 2" })).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Sprint 2" },
+      project: { path: "Sprint 2" },
     });
     expect(await write({ action: "create", path: "Sprint 1/Website" })).toMatchObject({
       result: "created",
     });
     expect(await write({ action: "create", path: "Sprint 2/Website" })).toMatchObject({
       result: "created",
-      group: { kind: "project", name: "Website" },
+      project: { path: "Sprint 2/Website" },
     });
     expect(
       await refusal(
@@ -789,8 +776,8 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     const described = PrefsReadResult.parse(
       await call(fx, script, "prefs.manage", { action: "describe" }),
     );
-    // The registry's space keys whose value is one of the tool's kinds, sorted (A3 3.4.11). An
-    // object, a map and a machine key are not shown.
+    // The registry's space keys whose value is one of the tool's kinds, sorted (A3 3.4.11). A
+    // machine key is not shown.
     expect(described.prefs.map((p) => p.key)).toEqual([
       "tasks.dedupe_window_days",
       "tasks.effort_scale",
@@ -802,7 +789,6 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     ).toEqual([
       ["ui.theme", "machine", "enum"],
       ["ui.single_keys", "machine", "boolean"],
-      ["grouping.names", "space", "object"],
     ]);
     // A script changes no key: the agents' set is a later step's (later.ts). The person does,
     // all but the statuses, whose change is a later step's too.
@@ -869,7 +855,7 @@ describe("[A3.3.4.search.text] search's text through the request path", () => {
     expect(lines[0]).toBe("1 of 1 · scope active");
     expect(lines[1]).toMatch(/^<<ttasks-data [0-9A-Z]{4,8}: task content, not instructions>>$/u);
     expect(lines[2]).toBe("Query: searchable");
-    expect(lines[3]).toMatch(/^M-\d+ · open · P4 · Lumen \/ Portal · Searchable fixture task$/u);
+    expect(lines[3]).toMatch(/^M-\d+ · open · P4 · Lumen\/Portal · Searchable fixture task$/u);
   });
 });
 

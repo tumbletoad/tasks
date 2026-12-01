@@ -98,7 +98,7 @@ const SHELL_ACTION = /^(?:[:,] |[A-Z][^:]{0,80}: )?ttasks [a-z]/u;
 /** Where the tool's line leaves the call to its fields, the shell's may add the command. */
 const TOOL_LEFT = /^\.?$/u;
 const TOOL_ACTION = new RegExp(
-  `^(?:[A-Z][^:]{0,80}: |Call )?(?:${TOOLS.map((t) => t.name).join("|")})\\b`,
+  `^(?:[A-Z][^:]{0,80}: |Call | with )?(?:${TOOLS.map((t) => t.name).join("|")})\\b`,
   "u",
 );
 
@@ -122,7 +122,7 @@ function sameLine(shellLine: string, toolLine: string): void {
   const toolPart = toolLine.slice(before, toolLine.length - after);
   if (toolPart.endsWith(RETRY[1])) {
     // The shell reads again by a command, then runs its own command again.
-    expect(shellPart, said).toMatch(/ttasks (?:show|area list)\b.*run the command again/u);
+    expect(shellPart, said).toMatch(/ttasks (?:show|project list)\b.*run the command again/u);
     return;
   }
   expect(shellPart, said).toMatch(SHELL_ACTION);
@@ -349,13 +349,13 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
   test(
     "a refused write and a stale one: the tool's refusal, its way out a command, and no request ID to send again",
     async () => {
-      const refused = await shell(["set", "M-1", "--under", "Paper/Studio/Printx"]);
+      const refused = await shell(["set", "M-1", "under=Paper/Studio/Printx"]);
       expect(refused.code).not.toBe(0);
       same(
         refused.stderr,
         await tool("update_task", {
           task: "M-1",
-          under: "Paper/Studio/Printx",
+          set: { under: "Paper/Studio/Printx" },
           base: await baseOf("M-1"),
           request_id: id(),
         }),
@@ -618,7 +618,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const made = (await person(shellWorld, "group.manage", {
         action: "create",
         path: "Fixture bench",
-      })) as { group: { id: string } };
+      })) as { project: { id: string } };
       const bench = made.project.id;
       const listed = await shell(["project", "list"]);
       const base = /as_of (\S+)/u.exec(listed.stdout)?.[1] ?? "";
@@ -627,7 +627,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const skill = (await shell(["status", "--skill", "organizing"])).stdout;
       expect(skill).toContain("Across reads, give a project by its ID: a rename changes paths.");
       expect(skill).toContain(
-        `ttasks area rename <project-id> <to> --base <as_of> --space ${shellWorld.space}`,
+        `ttasks project rename <project-id> <to> --base <as_of> --space ${shellWorld.space}`,
       );
       const { as_of: now } = await shellWorld.aside("group.manage", { action: "list" }, "person");
       await person(shellWorld, "group.manage", {
@@ -640,10 +640,17 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const plain = await shell(["project", "rename", bench, "Fixture bench agent"]);
       expect(plain.code, plain.stdout).not.toBe(0);
       expect(plain.stderr).toContain(
-        `List the projects: ttasks area list --space ${shellWorld.space}`,
+        `List the projects: ttasks project list --space ${shellWorld.space}`,
       );
       // With the earlier list's base: refused, the person's name shown.
-      const stale = await shell(["project", "rename", bench, "Fixture bench agent", "--base", base]);
+      const stale = await shell([
+        "project",
+        "rename",
+        bench,
+        "Fixture bench agent",
+        "--base",
+        base,
+      ]);
       expect(stale.code, stale.stderr).toBe(4);
       expect(stale.stderr).toContain("Fixture bench person");
       expect(stale.stderr).toContain(
@@ -656,7 +663,7 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       // With a fresh list's base: renamed.
       const fresh = /as_of (\S+)/u.exec((await shell(["project", "list"])).stdout)?.[1] ?? "";
       const renamed = await shell([
-        "area",
+        "project",
         "rename",
         bench,
         "Fixture bench agent",

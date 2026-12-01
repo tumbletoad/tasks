@@ -71,10 +71,15 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
     const tag = test.info().project.name;
     const person = `Tom Haas (${tag})`;
     const [photos, invoice, other, capture, docs, lease, report] = await add(world, [
-      { title: `New product photos (${tag})`, area: "home", status: "waiting", waiting_on: person },
+      {
+        title: `New product photos (${tag})`,
+        under: "home",
+        status: "waiting",
+        waiting_on: person,
+      },
       {
         title: `Invoice for the van (${tag})`,
-        area: "lumen",
+        under: "lumen",
         status: "waiting",
         waiting_on: person,
       },
@@ -82,12 +87,11 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
       { title: `Call the plumber (${tag})`, inbox: true },
       {
         title: `Docs migration (${tag})`,
-        area: "lumen",
-        project: "lumen-portal",
+        under: "lumen/lumen-portal",
         status: "review",
       },
-      { title: `Sign the lease (${tag})`, area: "home", priority: 2 },
-      { title: `Send the monthly report (${tag})`, area: "lumen" },
+      { title: `Sign the lease (${tag})`, under: "home", priority: 2 },
+      { title: `Send the monthly report (${tag})`, under: "lumen" },
     ]);
     if (
       photos === undefined ||
@@ -348,11 +352,11 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
     const [waiting, done] = await add(world, [
       {
         title: `New product photos (${tag})`,
-        area: "home",
+        under: "home",
         status: "waiting",
         waiting_on: `Tom Haas (${tag})`,
       },
-      { title: `File the VAT return (${tag})`, area: "home", priority: 2 },
+      { title: `File the VAT return (${tag})`, under: "home", priority: 2 },
     ]);
     if (waiting === undefined || done === undefined) throw new Error("the tasks were not added");
     await world.op(world.mira.id, "task.finish", {

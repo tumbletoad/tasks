@@ -157,7 +157,7 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
       title: "Water the plants",
       repeat: "Every Saturday",
       version: 9,
-      area: "Home",
+      under: "Home",
       removed: { id: "op_1", at: "2026-12-05T10:00:00.000Z", by: "user", count: 1 },
     };
     expect(render("task.trash", { rows: [], routines: [routine] }, "Mira")).toBe(

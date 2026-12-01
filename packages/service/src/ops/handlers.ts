@@ -3776,7 +3776,8 @@ const folderAnswer: Answer = async (view, stored) => {
   }
   const folder = record["folder"];
   if (action === "add_project") {
-    const project = stored.results.find((r) => isId(r.id, "p"))?.id ?? "";
+    // The project made: a level made above it with the same write is not it.
+    const project = textOf(record["project"]);
     return {
       action,
       result: changed ? "created" : "no_change",
@@ -4796,6 +4797,15 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (isRecord(filed) && filed["under"] !== undefined && !namesProject(filed["under"])) {
       return moveUnder(call, filed["under"]);
     }
+    // Into a project that exists, alone: the tree's own move, which a finished task takes too.
+    if (filedOnly(filed) && namesProject(filed["under"])) {
+      const read = await treeProjectsOf(call);
+      const to = projectToCreate(read.projects, read.space.id, filed["under"], faceOf(call), {
+        field: "set.under",
+        create: false,
+      });
+      if ("exists" in to) return moveUnder(call, to.exists.id);
+    }
     const task = await taskOf(call);
     if (filedOnly(filed) && (await readRoutine(readerOf(call.space), task)) !== undefined) {
       return moveUnder(call, filed["under"]);
@@ -5449,9 +5459,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     if (call.input["scope"] === "library") {
       const query = parseQuery(typeof call.input["q"] === "string" ? call.input["q"] : "");
-      const grouped = termsOf(query).some(
-        (t) => t.type === "filter" && t.key === "project",
-      );
+      const grouped = termsOf(query).some((t) => t.type === "filter" && t.key === "project");
       const tree = grouped ? await treeProjectsOf(call) : undefined;
       try {
         return await searchLibrary(reader, {
@@ -5622,8 +5630,7 @@ async function oneAtATime<T>(space: string, work: () => Promise<T>): Promise<T> 
  */
 function decidesOnNames(entry: string, input: Record<string, unknown>): boolean {
   const named = (list: unknown): boolean =>
-    Array.isArray(list) &&
-    list.some((d) => isRecord(d) && namesProject(d["under"]));
+    Array.isArray(list) && list.some((d) => isRecord(d) && namesProject(d["under"]));
   switch (entry) {
     case "folder.manage":
       return true;
@@ -5716,7 +5723,7 @@ async function folderWrite(
       { kind: "project.folder_set", project: projectId, path: folder.stored },
     );
     const result = await submitOperations(call, ops, {
-      answer: { action, folder: folder.stored, ...alsoOf(also) },
+      answer: { action, project: projectId, folder: folder.stored, ...alsoOf(also) },
     });
     await markersAfter(call, ops, result);
     return answerOf(call, result);

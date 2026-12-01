@@ -12,7 +12,7 @@ interface Added {
 
 async function addTask(world: World, title: string): Promise<string> {
   const added = (await world.op(world.mira.id, "task.add", {
-    tasks: [{ title, area: "lumen" }],
+    tasks: [{ title, under: "lumen" }],
   })) as Added;
   return added.tasks[0]?.ref ?? "";
 }

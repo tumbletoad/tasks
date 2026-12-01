@@ -122,11 +122,10 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
       )
       .then(
         (result) => {
-          const made = result.group;
-          // A project at the top is the area the operations take.
-          if (made?.kind !== "project") return;
+          const made = result.project;
+          if (made === undefined) return;
           // An answer that could not read the name back names none: the one typed.
-          const name = made.name ?? title;
+          const name = made.path?.split("/").at(-1) ?? title;
           // The new area is a step of its own, which the move must not end: Undo takes back the
           // move, and then the area.
           edits.edit(task, groupingChange({ id: made.id, title: name }, undefined), {

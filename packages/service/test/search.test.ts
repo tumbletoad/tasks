@@ -418,7 +418,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     }
   });
 
-  test("filters: an area includes its projects, priority, focus, ids and has:", async () => {
+  test("filters: a project includes what is under it, priority, focus, ids and has:", async () => {
     expect(ids(await search({ q: "rankword project:Lumen" }))).toEqual([lumen]);
     expect(ids(await search({ q: "rankword p<=2" }))).toEqual([starred]);
     expect(ids(await search({ q: "rankword is:focus" }))).toEqual([starred]);
@@ -734,15 +734,15 @@ describe("[A3.5.search.find] task.search through the request path", () => {
   const call = (h: OpsHost, caller: Caller, input: Record<string, unknown>) =>
     opCall(h, caller, { op: "task.search", input }) as Promise<SearchResult>;
 
-  test("is:proposed and has:place are refused by name: a tree has no proposed task and no place", async () => {
-    for (const [q, what] of [
-      ["is:proposed", "is:proposed"],
-      ["Proposed things has:place", "has:place"],
+  test("is:proposed and has:place are unknown values: a tree has no proposed task and no place", async () => {
+    for (const [q, key] of [
+      ["is:proposed", "is"],
+      ["Proposed things has:place", "has"],
     ] as const) {
       const refused = await refusal(call(host(), user, { q }));
       expect({ code: refused.code, message: refused.message }, q).toEqual({
-        code: "op_unknown",
-        message: `task.search with ${what} does not work in this version.`,
+        code: "invalid_input",
+        message: `Unknown ${key}: value.`,
       });
     }
   });

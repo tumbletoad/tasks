@@ -46,7 +46,7 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       await world.op(world.mira.id, "folder.manage", {
         action: "add_project",
         folder: old,
-        area: "Lumen",
+        under: "Lumen",
         project,
       });
       const added = (await world.op(world.mira.id, "task.add", {

@@ -52,7 +52,7 @@ describe("[S2.tree.levels] a read on a tree names every level above, each as wha
     expect(shown(view.above)).toEqual([
       ["project", ids["low"], "Bookings", ["Texts go through the shared inbox."]],
       ["project", ids["mid"], "Harbour site", []],
-      ["area", ids["top"], "Harbour", ["Write in British English."]],
+      ["project", ids["top"], "Harbour", ["Write in British English."]],
       ["space", expect.any(String), expect.any(String), []],
     ]);
     expect(await w.problems()).toEqual([]);
@@ -65,7 +65,7 @@ describe("[S2.tree.levels] a read on a tree names every level above, each as wha
       ["project", ids["leaf"], "Reminders", []],
       ["project", ids["low"], "Bookings", ["Texts go through the shared inbox."]],
       ["project", ids["mid"], "Harbour site", []],
-      ["area", ids["top"], "Harbour", ["Write in British English."]],
+      ["project", ids["top"], "Harbour", ["Write in British English."]],
       ["space", expect.any(String), expect.any(String), []],
     ]);
   });

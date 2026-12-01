@@ -59,14 +59,13 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
       "tasks.statuses",
       "tasks.effort_scale",
       "tasks.dedupe_window_days",
-      "grouping.names",
     ]);
     expect(snapshot.preferences.find((p) => p.key === "tasks.dedupe_window_days")).toEqual({
       key: "tasks.dedupe_window_days",
       value: 7,
       state: "set",
     });
-    expect(snapshot.preferences.find((p) => p.key === "grouping.names")).toMatchObject({
+    expect(snapshot.preferences.find((p) => p.key === "tasks.statuses")).toMatchObject({
       state: "default",
     });
     const { batch } = await readBatch(space.reader, start);

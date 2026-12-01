@@ -38,7 +38,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     const ticket = { kind: "ticket", key, title: "Printer jam on floor 2" };
     const { ref } = await addTask(world, {
       title: `Answer the clinic about opening hours (${tag})`,
-      area: "lumen",
+      under: "lumen",
       sources: [
         { kind: "email", title: "Opening hours over the holidays", who: "Ana Reyes" },
         ticket,
@@ -62,7 +62,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     await expect(body.locator('[data-part="removed"]')).toContainText("1 source removed");
     const other = await addTask(
       world,
-      { title: `Fix the printer on floor 2 (${tag})`, area: "lumen", sources: [ticket] },
+      { title: `Fix the printer on floor 2 (${tag})`, under: "lumen", sources: [ticket] },
       "agent",
     );
     expect(other.result).toBe("created");
@@ -119,7 +119,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     const ticket = { kind: "ticket", key, title: "Badge reader offline" };
     const { ref } = await addTask(world, {
       title: `Answer the front desk (${tag})`,
-      area: "lumen",
+      under: "lumen",
       sources: [ticket],
     });
     await world.op(space, "task.update", { task: ref, remove_sources: [key] }, "agent");
@@ -127,7 +127,7 @@ test.describe("[A5.source.detach] A wrong source is removed from a task and put 
     for (const n of [1, 2, 3, 4, 5, 6]) {
       const holder = await addTask(world, {
         title: `Check the badge reader, door ${String(n)} (${tag})`,
-        area: "lumen",
+        under: "lumen",
         sources: [{ kind: "chat", title: `Door ${String(n)}` }],
       });
       await world.op(space, "task.update", { task: holder.ref, add_sources: [ticket] });

@@ -139,10 +139,9 @@ function changeTitle(
     : t("trash.changeWhy", { ...values, why: removal.reason });
 }
 
-/** Where a task in the Trash was: its area and project, else the list it was in. */
+/** Where a task in the Trash was: its project's path, else the list it was in. */
 function whereOf(row: TrashedRow, t: Translate): string {
-  const group = [row.area, row.project].filter((name) => name !== undefined).join(" / ");
-  if (group !== "") return group;
+  if (row.under !== undefined && row.under !== "") return row.under;
   if (row.lifecycle !== "active") return t("nav.completed");
   return row.inbox ? t("nav.inbox") : t("nav.open");
 }

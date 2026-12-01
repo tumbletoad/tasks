@@ -109,7 +109,12 @@ describe("[A5.tree.http.feed] the feed of a tree space: a project's brief, and a
     expect(titled(before.pages, "Fixture login notes")).toMatchObject({
       under: idOf(before.nodes, "Portal"),
     });
-    await on("task.update", { task: ref, under: "Garden", base: await seen(), request_id: rid() });
+    await on("task.update", {
+      task: ref,
+      set: { under: "Garden" },
+      base: await seen(),
+      request_id: rid(),
+    });
 
     const { batch } = await readBatch(tree, start);
     const snapshot = await readSnapshot(tree);

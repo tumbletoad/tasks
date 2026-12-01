@@ -9,7 +9,7 @@
 // with them what the levels above the task know (its trail). Plain code: the hook (useDetail.ts)
 // refetches it when the feed touches the task.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
-import { nodeNamed, type Nodes, type TaskRow } from "@ttasks/client/store";
+import { nodeAt, type Nodes, type TaskRow } from "@ttasks/client/store";
 
 type GetResult = Awaited<ReturnType<Client["task"]["get"]>>;
 type DigestView = Extract<GetResult, { view: "digest" }>;
@@ -230,7 +230,7 @@ export function rowOfFacts(facts: TaskFacts, nodes: Nodes, today: string): TaskR
     ...(typeof due === "object" ? { due_at: Date.parse(due.at), due_tz: due.tz } : {}),
     ...(facts.focus ? { focus_on: today } : {}),
     ...(facts.waiting_on === undefined ? {} : { waiting_on: facts.waiting_on }),
-    parent: nodeNamed(nodes, facts.area, facts.project),
+    parent: nodeAt(nodes, facts.under),
     // First in its group: the injected row sits at the top of it.
     position: "",
     ...(facts.wrap_state === undefined ? {} : { wrap_state: facts.wrap_state }),

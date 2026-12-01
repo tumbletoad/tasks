@@ -129,15 +129,17 @@ describe("[S2.tree.add.duplicates] a tree's duplicate check compares where the t
   test("two drafts of one call that name one project two ways each see its tasks once", async () => {
     const space = spaces.small;
     await call(space, "task.add", { tasks: [{ title: "Fixture renew passport", under: "Home" }] });
+    const listed = await call(space, "group.manage", { action: "list", path: "Home" });
+    const home = String(((listed["projects"] as Json[])[0] ?? {})["id"]);
     const added = await call(space, "task.add", {
       tasks: [
-        { title: "Fixture renew passport", under: "Home" },
+        { title: "Fixture renew passport", under: home },
         { title: "Fixture renew passport now", under: "Home" },
       ],
     });
     expect(added["warnings"]).toEqual([
       expect.stringMatching(
-        /^tasks\.0: possible duplicate of M-\d+ \(same area, similar title\)$/u,
+        /^tasks\.0: possible duplicate of M-\d+ \(same project, similar title\)$/u,
       ),
       expect.stringMatching(
         /^tasks\.1: possible duplicate of M-\d+, tasks\.0 \(same project, similar title\)$/u,

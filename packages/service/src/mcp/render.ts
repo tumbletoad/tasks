@@ -1684,7 +1684,7 @@ function searchRendered(
               clip(r.title, SEARCH_CUTS.title),
             ),
           ]),
-        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or in: to narrow.`],
+        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or project: to narrow.`],
       },
       ...((result.projects?.length ?? 0) === 0
         ? []
@@ -1701,7 +1701,7 @@ function searchRendered(
         units: (result.projects ?? [])
           .slice(0, BESIDE_SHOWN)
           .map((p) => [join(p.id, p.notes === true ? "in its notes" : "project", p.path)]),
-        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or in: to narrow.`],
+        overflow: (kept, all) => [`+${String(all - kept)} more: add words, or project: to narrow.`],
       },
       // Beside the pages, outside their count and cursor.
       ...(sources.length + (result.sources_more ?? 0) === 0
@@ -2259,7 +2259,7 @@ function placedLines(result: NodeView, calls: Calls): string[] {
       : [
           result.open_tasks === 0
             ? "Open tasks: none"
-            : `Open tasks: ${String(result.open_tasks)}, listed by ${act(calls.surface, `${toolOf("task.search")} q "in:${result.id}"`, ["find", `in:${result.id}`])}`,
+            : `Open tasks: ${String(result.open_tasks)}, listed by ${act(calls.surface, `${toolOf("task.search")} q "project:${result.id}"`, ["find", `project:${result.id}`])}`,
         ]),
   ];
 }

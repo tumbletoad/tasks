@@ -38,7 +38,7 @@ async function written(world: World, tag: string): Promise<string> {
           title: `Answer the clinic about opening hours (${tag})`,
           brief: "Confirm the new hours with Ana",
           description: "The clinic opens at 8 from Janury, and closes at 6 on Fridays.",
-          area: "lumen",
+          under: "lumen",
         },
       ],
     },
@@ -153,7 +153,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
   }) => {
     const tag = test.info().project.name;
     const added = (await world.op(world.mira.id, "task.add", {
-      tasks: [{ title: `Renew the library card (${tag})`, area: "lumen" }],
+      tasks: [{ title: `Renew the library card (${tag})`, under: "lumen" }],
     })) as Added;
     const ref = added.tasks[0]?.ref ?? "";
     await watchViolations(page);
@@ -230,7 +230,7 @@ test.describe("[A5.entry.correct.e2e.screens] The pens and the box, in both them
     const ref = await written(world, `screens ${tag}`);
     const bare = (
       (await world.op(space, "task.add", {
-        tasks: [{ title: `Renew the library card (screens ${tag})`, area: "lumen" }],
+        tasks: [{ title: `Renew the library card (screens ${tag})`, under: "lumen" }],
       })) as Added
     ).tasks[0]?.ref;
     // The agent's log entry and the person's own note, corrected: the second and the third entry

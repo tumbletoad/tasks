@@ -142,15 +142,15 @@ function walk(
   return { found, rest: [], level: [] };
 }
 
-/** An ID named after a level it does not lie in, with the words today's storage says it in. */
+/** An ID named after a level it does not lie in. */
 function elsewhere(projects: readonly TreeProject[], id: TreeProject, field: string): AppError {
   const parent = projects.find((p) => p.id === id.parent);
   return new AppError({
     code: "invalid_input",
-    message: "The area named holds no project of this name.",
-    hint: "Leave out area to use the project where it is, or name its own area: see the suggestions.",
+    message: "The project named holds no project of this ID.",
+    hint: "Name the project by its ID alone, or by its path: see the suggestions.",
     data: {
-      issues: [{ path: field, message: "A project of another area" }],
+      issues: [{ path: field, message: "A project in another project" }],
       ...(parent === undefined ? {} : { suggestions: [pathOf(projects, parent)] }),
     },
   });

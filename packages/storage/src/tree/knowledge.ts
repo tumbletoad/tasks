@@ -77,13 +77,12 @@ const textsWritten = (node: Row): boolean => {
   return ["brief", "description", "for_agents"].some((field) => field in fv);
 };
 
-/** What holds a page as its result names it: the space, a task, an area at the top, a project. */
-function holderOf(tx: Tx, id: string): { kind: "space" | "task" | "area" | "project"; id: string } {
+/** What holds a page as its result names it: the space, a task or a project. */
+function holderOf(tx: Tx, id: string): { kind: "space" | "task" | "project"; id: string } {
   const node = findNode(tx, id);
   if (node?.["kind"] === "space") return { kind: "space", id };
   if (node?.["kind"] === "task") return { kind: "task", id };
-  const above = findNode(tx, node?.["parent_id"]);
-  return { kind: above?.["kind"] === "space" ? "area" : "project", id };
+  return { kind: "project", id };
 }
 
 /**
@@ -224,7 +223,7 @@ const nodeSet: Run = (tx, input) => {
   // A project's brief is its own field to the service: an area's at the top, a project's below.
   const own = node["kind"] === "project" && input["brief"] !== undefined;
   const op = own
-    ? holderOf(tx, String(node["id"])).kind === "area"
+    ? findNode(tx, node["parent_id"])?.["kind"] === "space"
       ? "area.patch"
       : "project.patch"
     : undefined;

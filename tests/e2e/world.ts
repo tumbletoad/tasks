@@ -231,19 +231,19 @@ export interface TopProject {
 /** Mira's projects at the top, each with the ones right under it, as organize lists the tree. */
 export async function topProjects(world: Pick<World, "op" | "mira">): Promise<TopProject[]> {
   const { projects } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as {
-    projects: { id: string; name: string; path: string }[];
+    projects: { id: string; path: string; depth: number }[];
   };
+  const named = (p: { id: string; path: string }) => ({
+    id: p.id,
+    name: p.path.slice(p.path.lastIndexOf("/") + 1),
+  });
   return projects
-    .filter((top) => !top.path.includes("/"))
+    .filter((top) => top.depth === 1)
     .map((top) => ({
-      id: top.id,
-      name: top.name,
+      ...named(top),
       projects: projects
-        .filter(
-          (p) =>
-            p.path.startsWith(`${top.path}/`) && !p.path.slice(top.path.length + 1).includes("/"),
-        )
-        .map((p) => ({ id: p.id, name: p.name })),
+        .filter((p) => p.depth === 2 && p.path.startsWith(`${top.path}/`))
+        .map(named),
     }));
 }
 

@@ -324,15 +324,14 @@ export interface OpResult {
   /** An undo or redo: the tasks whose lifecycle it changed, by reference, the first 50. */
   lifecycles?: string[];
   /**
-   * `task.restore` that brought the task back: where it is back, as its change left it, with its
-   * area's and project's names. A replay says the same, whatever changed since.
+   * `task.restore` that brought the task back: where it is back, as its change left it, by its
+   * project's path or the task it is a step of. A replay says the same, whatever changed since.
    */
   back?: {
     lifecycle: TaskLifecycle;
     status: string;
     inbox: boolean;
-    area?: string;
-    project?: string;
+    under?: string;
   };
   /**
    * A folder set that moved its owner's folder on this machine: the folders that were inside the

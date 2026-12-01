@@ -72,7 +72,12 @@ describe("[S2.older-words.receipts] a write sent under the older field names, se
       expect(again["replayed"], id).toBe(true);
       expect(again["as_of"], id).toBe(one.first["as_of"]);
       expect(again["result"], id).toBe(one.first["result"]);
-      expect(again["tasks"], id).toEqual(one.first["tasks"]);
+      // The same tasks, each by its reference and what happened to it; where one is is read now.
+      const tasks = (answer: unknown) =>
+        Array.isArray(answer)
+          ? (answer as Record<string, unknown>[]).map(({ result, ref }) => ({ result, ref }))
+          : answer;
+      expect(tasks(again["tasks"]), id).toEqual(tasks(one.first["tasks"]));
     }
     expect(await asOf()).toBe(before);
 

@@ -269,7 +269,7 @@ async function addTask(
   project?: string,
 ): Promise<{ id: string; ref: string; title: string; folder?: string }> {
   const added = (await write(r, "task.add", {
-    tasks: [{ title, ...(project === undefined ? {} : { under: "Client work", project }) }],
+    tasks: [{ title, ...(project === undefined ? {} : { under: `Client work/${project}` }) }],
   })) as { tasks: { id: string; ref: string }[] };
   const made = added.tasks[0];
   if (made === undefined) throw new Error("no task");
@@ -290,7 +290,7 @@ async function addProject(r: Rig, name: string, folder: string): Promise<string>
   const made = (await write(r, "folder.manage", {
     action: "add_project",
     project: name,
-    area: "Client work",
+    under: "Client work",
     folder: join(r.lab.work, folder),
   })) as { folder: string };
   return made.folder;

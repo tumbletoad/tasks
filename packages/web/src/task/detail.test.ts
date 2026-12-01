@@ -12,8 +12,7 @@ const FACTS: TaskFacts = {
   inbox: false,
   priority: 2,
   due: "2026-11-13",
-  area: "Client work",
-  project: "Lumen Health",
+  under: "Client work/Lumen Health",
   brief: "Convert from UTC once",
   description: "",
   focus: false,
@@ -97,7 +96,7 @@ describe("[A5.3.7.web.detail] the expanded task's detail from the pages of a sec
     expect(detail.learnings).toEqual(["Store UTC."]);
   });
 
-  test("a task the live rows do not hold becomes a row with its area and project by name", () => {
+  test("a task the live rows do not hold becomes a row in the project its path names", () => {
     const row = rowOfFacts(
       FACTS,
       treeOf(
