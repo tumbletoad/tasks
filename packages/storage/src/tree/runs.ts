@@ -8,7 +8,13 @@
 import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { OPEN_RUN } from "../questions.ts";
-import { carriedTo, FOLDER_HELD, folderProblem, machineOs } from "../write/folders.ts";
+import {
+  carriedTo,
+  FOLDER_HELD,
+  FOLDER_PATH_MAX,
+  folderProblem,
+  machineOs,
+} from "../write/folders.ts";
 import {
   decodeLaunch,
   detailText,
@@ -327,11 +333,11 @@ const checkFolderSet: Check = (f) => {
   required(f, "path");
   return read(f, {
     node: (k) => f.name(k),
-    path: (k) => f.text(k, { chars: 4096, line: true }),
-    // The owners whose folders inside the old one move along with it.
+    path: (k) => f.folder(k, FOLDER_PATH_MAX),
+    // The owners whose folders inside the old one move along with it: the service lists every one.
     carry: (k) => {
       const list = f.raw(k);
-      if (!Array.isArray(list) || list.length > 1000) {
+      if (!Array.isArray(list)) {
         return f.fail("VALIDATION_FAILED", "Expected a list of owners", k);
       }
       const owners = new Fields(Object.fromEntries(list.map((v, i) => [String(i), v])), k);

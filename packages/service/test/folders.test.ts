@@ -5,11 +5,19 @@
 // bind: a folder inside TTasks's own data and a folder that is not there; a folder added again for
 // a project of its name; and a retry that replays after a rename. The folders are temporary ones of
 // this test. Fixture text only.
-import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { FolderManageResult, TaskAddResult, TaskUpdateResult } from "@ttasks/contracts";
 import type { RpcSession } from "@ttasks/bridge/protocol";
+import { readSnapshot as readFiles, renderTree } from "@ttasks/projection";
+import {
+  CheckedDriver,
+  DATABASE_FILE,
+  DEFAULT_DRIVER,
+  loadDriver,
+  openSpaceConnection,
+} from "@ttasks/storage";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import { readFolders, readLaunchTask } from "../src/ops/read.ts";
 import { classSession, errorOf, ownSpace, type CliClass } from "./ops-helpers.ts";
@@ -116,6 +124,54 @@ afterAll(async () => {
 }, 60_000);
 
 describe("[A1.3.15.folders.request-path] folders through the request path of a running service", () => {
+  test("a folder moved to a name stored decomposed keeps that name byte for byte, for its project, the task inside it, and the readable files", async () => {
+    const user = await session("cli-interactive");
+    const shed = folder("shed");
+    const paint = folder("shed", "paint");
+    const project = (await addProject(user, "Shed", shed)).owner.id;
+    const [task] = TaskAddResult.parse(
+      await call(user, "task.add", { tasks: [{ title: "Paint the shed" }], request_id: rid() }),
+    ).tasks;
+    const own = FolderManageResult.parse(
+      await call(user, "folder.manage", {
+        action: "set",
+        task: task?.ref ?? "",
+        folder: paint,
+        request_id: rid(),
+      }),
+    );
+    // "Café" with its accent stored as its own code point, as some disks keep a name.
+    const cafe = join(root, "work", "Cafe\u0301");
+    expect(cafe).not.toBe(cafe.normalize("NFC"));
+    renameSync(shed, cafe);
+    const changed = await setProject(user, "Shed", cafe);
+    expect(changed).toMatchObject({ result: "set", moved: 1 });
+    // Stored as the service stores a folder (under ~ here), the name's bytes as they are on disk.
+    const stored = changed.folder ?? "";
+    expect(stored.endsWith(`${sep}Café`)).toBe(true);
+    const inner = inside(stored, "paint");
+    expect(existsSync(join(cafe, "paint"))).toBe(true);
+    expect(await projectPaths(project)).toEqual([stored]);
+    const after = (await readLaunchTask(reader(), own.owner.id, service.ops.machine.id)).folder;
+    expect(after.kind === "task" && after.path).toBe(inner);
+    // The readable files name the task's folder as stored, and no composed form of it.
+    const served = service.ops.spaces().find((s) => s.id === space);
+    const checked = await CheckedDriver.check(await loadDriver(DEFAULT_DRIVER));
+    const conn = openSpaceConnection(checked, join(served?.folder ?? "", DATABASE_FILE), "reader");
+    try {
+      const files = [...renderTree(readFiles(conn, service.ops.machine.id), "UTC").values()];
+      const folders = files.flatMap((text) => {
+        const value = /^folder: (.+)$/mu.exec(text)?.[1];
+        if (value === undefined) return [];
+        return [value.startsWith('"') ? (JSON.parse(value) as string) : value];
+      });
+      expect(folders).toContain(inner);
+      expect(folders).not.toContain(inner.normalize("NFC"));
+    } finally {
+      conn.close();
+    }
+  });
+
   test("a project made for a folder, and the folder moved with a task's and another project's inside it", async () => {
     const user = await session("cli-interactive");
     const portal = folder("portal");
