@@ -60,14 +60,26 @@ const markerOf = (page: Page, ref: string) =>
   rowOf(page, ref).locator("[data-row-line] > span").first();
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 
-/** Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width. */
-async function runPictures(page: Page, name: string, at: () => Promise<void>): Promise<void> {
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await at();
-    await picture(page, `${name}-${String(width)}.png`);
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
+/**
+ * Pictures of the page at 1,440 and 390 px, `at` bringing the part into view at each width; in
+ * each theme when `world` is given.
+ */
+async function runPictures(
+  page: Page,
+  name: string,
+  at: () => Promise<void>,
+  world?: World,
+): Promise<void> {
+  const take = async (theme: string) => {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await at();
+      await picture(page, `${name}${theme}-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+  };
+  if (world === undefined) await take("");
+  else await eachTheme(world, (theme) => take(`-${theme}`));
 }
 
 test.describe("[M6.page.e2e.run] Run from the page, with and without words, and read the answer", () => {
@@ -379,7 +391,7 @@ test.describe("[M6.page.e2e.stop] A run while it works: the row, a reload, a sec
 });
 
 test.describe("[M6.page.e2e.needs] A run that needs the person, and one that failed", () => {
-  test("the agent's question is shown and findable from the row and Agents; a signed-out agent's failure is said in its own words @one-browser", async ({
+  test("the agent's question is shown with the field its answer is typed in, findable from the row and Agents; Reply answers it with a run of its own; a signed-out agent's failure is said in its own words @one-browser", async ({
     page,
     runs: world,
   }) => {
@@ -394,6 +406,15 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
     );
     await expect(asked.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION);
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
+    // Under the question, where the answer is typed, and Reply beside Continue.
+    const reply = asked.locator('[data-part="reply"]');
+    await expect(
+      reply.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` }),
+    ).toBeVisible();
+    await expect(reply.getByRole("button")).toHaveText([
+      "Reply",
+      `Continue in ${CODEX_INSTANCE.label}`,
+    ]);
 
     // Agents lists it under Needs you, without opening the task.
     await signIn(page, world, `/s/${world.mira.id}/agents`);
@@ -403,9 +424,20 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
     await expect(rowOf(page, ref)).toBeVisible();
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
 
+    // Reply is a run of its own with the answer as its words: the question no longer waits.
     await openTask(page, world, ref);
-    await runButton(page, ref).click();
+    await taskWindow(page, ref)
+      .locator('[data-part="reply"]')
+      .getByRole("textbox")
+      .fill("November");
+    await taskWindow(page, ref)
+      .getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` })
+      .click();
     const failed = runsOf(page, ref).nth(1);
+    await expect(failed.locator('[data-part="run-asked"]')).toContainText("November", {
+      timeout: SLOW_MS,
+    });
+    await expect(taskWindow(page, ref).locator('[data-part="reply"]')).toHaveCount(0);
     await expect(stateOf(failed)).toContainText(`${CODEX_INSTANCE.label} ended with an error.`, {
       timeout: SLOW_MS,
     });
@@ -714,6 +746,11 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           await row.scrollIntoViewIfNeeded();
           const name = ref === working ? "working" : "ended";
           await picture(row, `run-${name}-${theme}-1440.png`);
+          if (ref === ended) {
+            // The question that waits, with the field its answer is typed in.
+            await row.locator('[data-part="reply"]').scrollIntoViewIfNeeded();
+            await picture(row, `run-asks-${theme}-1440.png`);
+          }
           expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
             [],
           );
@@ -754,7 +791,7 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           .last()
           .getByRole("button", { name: /^Continue/u });
         await continued.scrollIntoViewIfNeeded();
-        await expect(continued).toHaveText("Continue");
+        await expect(continued).toHaveText(`Continue in ${CODEX_INSTANCE.label}`);
         await picture(shot, `run-agents-continue-${theme}-390.png`);
         await shot.setViewportSize({ width: 1440, height: 1000 });
         await continued.scrollIntoViewIfNeeded();
@@ -846,7 +883,7 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
     await expect(newest.locator('[data-part="run-asked"]')).toHaveText(
       "You asked it to work through what is under it.",
     );
-    await runPictures(page, "run-node-asks", () => newest.scrollIntoViewIfNeeded());
+    await runPictures(page, "run-node-asks", () => newest.scrollIntoViewIfNeeded(), world);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -854,16 +891,16 @@ test.describe("[M6.page.e2e.run-node] Run on a project: its newest run under the
     ).toBe(0);
 
     // The reply is a run of its own: its brief quotes the question, and its words are the request.
-    const field = newest.getByRole("textbox", { name: `Your reply to ${CODEX_INSTANCE.label}` });
+    const field = newest.getByRole("textbox", { name: `Your answer to ${CODEX_INSTANCE.label}` });
     await field.fill("June");
     // What is typed is kept until the service took it: a reload brings it back.
     await page.reload();
     await expect(field).toHaveValue("June", { timeout: SLOW_MS });
-    await newest.getByRole("button", { name: `Reply with ${CODEX_INSTANCE.label}` }).click();
+    await newest.getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` }).click();
     await expect(newest.locator('[data-part="run-said"]')).toContainText("Asked: June", {
       timeout: SLOW_MS,
     });
-    await expect(newest.locator('[data-part="node-reply"]')).toHaveCount(0);
+    await expect(newest.locator('[data-part="reply"]')).toHaveCount(0);
     await runPictures(page, "run-node-answered", () => newest.scrollIntoViewIfNeeded());
     expect(world.codexLeft(project)).toEqual([]);
     expect(await axeFound(page, ['[data-part="node-runs"]'])).toEqual([]);

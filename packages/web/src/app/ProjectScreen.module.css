@@ -231,27 +231,3 @@
   max-width: 72ch;
   margin: 8px 0;
 }
-
-.reply {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-end;
-  margin-top: 8px;
-}
-
-.reply textarea {
-  flex: 1 1 16em;
-  min-height: 4.5em;
-  padding: 6px 8px;
-  border: 1px solid var(--k-line-strong);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--k-text);
-  font: inherit;
-}
-
-.reply textarea:focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 1px;
-}

@@ -77,6 +77,7 @@ import { useEditState, useEdits } from "../edit/useEdits.ts";
 import { KeptTitles } from "../row/KeptTitles.tsx";
 import { MoreIcon } from "../app/Icons.tsx";
 import { WindowFrame, toolClass } from "../window/Window.tsx";
+import { Reply } from "./Reply.tsx";
 import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
 import { useLive, useServes } from "../store/hooks.ts";
@@ -1488,6 +1489,32 @@ export function TaskWindow({
                       },
                     })}
                 {...(ended || writes === undefined ? {} : { onContinue: writes.continueRun })}
+                {...(ended || writes === undefined || !active
+                  ? {}
+                  : {
+                      // The answer goes under the run whose question waits on the task.
+                      reply: (run: Run, label: string, more: ReactNode) => {
+                        const instance = instances.find((i) => i.key === run.instance);
+                        return task.run?.state !== "needs_you" ||
+                          task.run.id !== run.id ||
+                          instance === undefined ? (
+                          more
+                        ) : (
+                          <Reply
+                            space={space}
+                            owner={task.id}
+                            label={label}
+                            onSend={(words) =>
+                              actions
+                                .run(task, instance, words)
+                                .then((queued) => queued !== undefined)
+                            }
+                          >
+                            {more}
+                          </Reply>
+                        );
+                      },
+                    })}
               />
             </>
           )}

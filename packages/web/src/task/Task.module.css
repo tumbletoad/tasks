@@ -455,6 +455,33 @@ a + .muted,
   background: var(--k-hover);
 }
 
+.again[aria-disabled="true"] {
+  color: var(--k-muted);
+  cursor: default;
+}
+
+/* The answer to a question, under it: the field, then Reply and Continue on one line. */
+.reply {
+  max-width: 72ch;
+  margin-top: 8px;
+}
+
+.reply .input {
+  min-height: 60px;
+  margin-bottom: 6px;
+  resize: vertical;
+}
+
+.replyActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.replyActs > .again {
+  margin-top: 0;
+}
+
 .runState {
   margin: 2px 0 0;
   color: var(--k-text-2);
