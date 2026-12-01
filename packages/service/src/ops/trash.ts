@@ -6,6 +6,7 @@ import {
   OPEN_RUN,
   removalSeqSql,
   RUN_WAITS,
+  TASK_NODE,
   type Row,
   type WorkerConnection,
 } from "@ttasks/storage";
@@ -95,16 +96,16 @@ function trashSql(request: TrashRequest): string {
     where.push("(k.seq < $seq OR (k.seq = $seq AND t.ref > $after))");
   return (
     "WITH k AS (SELECT t.id, " +
-    `${removalSeqSql("t")} AS seq FROM tasks t WHERE ${inTrashSql("t")}), ` +
+    `${removalSeqSql("t", "t")} AS seq FROM tasks t WHERE ${inTrashSql("t", "t")}), ` +
     "counts AS (SELECT seq, count(*) AS n FROM k GROUP BY seq), " +
     "page AS (SELECT k.id, k.seq, t.ref FROM k JOIN tasks t ON t.id = k.id " +
     `${where.length === 0 ? "" : `WHERE ${where.join(" AND ")}`} ` +
     "ORDER BY k.seq DESC, t.ref LIMIT $limit) " +
-    `SELECT ${taskColumns()}, page.seq AS x_seq, n.n AS x_count, a.title AS x_area, ` +
+    `SELECT ${taskColumns()}, page.seq AS x_seq, cn.n AS x_count, a.title AS x_area, ` +
     "p.title AS x_project, c.id AS x_change, c.at AS x_at, c.reason AS x_why, " +
     `(SELECT count(*) FROM (${HELD_TERMINALS("t")})) AS x_terminals, ` +
     "c.origin AS x_origin, x.kind AS x_kind, x.label AS x_label FROM page " +
-    "JOIN tasks t ON t.id = page.id JOIN counts n ON n.seq = page.seq " +
+    `JOIN tasks t ON t.id = page.id ${TASK_NODE} JOIN counts cn ON cn.seq = page.seq ` +
     "LEFT JOIN commits c ON c.seq = page.seq LEFT JOIN actors x ON x.id = c.author_id " +
     "LEFT JOIN areas a ON a.id = t.area_id LEFT JOIN projects p ON p.id = t.project_id " +
     "ORDER BY page.seq DESC, page.ref"
