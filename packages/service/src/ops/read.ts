@@ -1515,6 +1515,21 @@ const NODE_LAUNCH = {
 } as const;
 
 /**
+ * What a run works on, as a launch reads it: a task by its reference or ID (`readLaunchTask`), a
+ * project by its ID, or the space by `space` or its ID (`readLaunchNode`).
+ */
+export function readRunTarget(
+  reader: WorkerConnection,
+  key: string,
+  machine: string,
+  options: { readonly trash?: boolean } = {},
+): Promise<LaunchTaskRead> {
+  if (key === "space" || key.startsWith("sp_")) return readLaunchNode(reader, undefined, machine);
+  if (key.startsWith("p_")) return readLaunchNode(reader, key, machine);
+  return readLaunchTask(reader, key, machine, options);
+}
+
+/**
  * A project (`id`) or the space (none) as a launch reads it: its key (the project's ID or
  * "space"), title and version, and the folder it opens in: its own here, else the nearest above,
  * else none (the space's work folder).
