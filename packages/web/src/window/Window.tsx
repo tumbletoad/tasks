@@ -50,8 +50,8 @@ function typing(): boolean {
 }
 
 /**
- * The overlay: Escape closes it unless something inside took the key first (a picker, an editor),
- * and a click on the dimmed view closes it unless words were being typed when it was pressed: by
+ * The overlay: Escape closes it wherever the focus is, unless something inside took the key first (a
+ * picker, a menu, an editor), and a click on the dimmed view closes it unless words were being typed when it was pressed: by
  * the time the overlay asks, the press has already taken the focus from the field. A click on
  * another layer of the page (a toast and its Undo) is not a click on the view.
  */
@@ -83,6 +83,20 @@ export function WindowOverlay({
       window.removeEventListener("pointerdown", press, true);
     };
   }, []);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // On the window and after the page's own handlers: a key a field or a menu took is theirs.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      close.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
   return (
     <ModalOverlay
       className={styles.overlay}
@@ -105,17 +119,7 @@ export function WindowOverlay({
           data-key={id}
           data-ref={name}
         >
-          <div
-            className={styles.frame}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || event.defaultPrevented) return;
-              if (event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              onClose();
-            }}
-          >
-            {children}
-          </div>
+          <div className={styles.frame}>{children}</div>
         </Dialog>
       </Modal>
     </ModalOverlay>
