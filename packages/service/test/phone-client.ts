@@ -49,6 +49,8 @@ export type Opened =
   | { readonly kind: "pin_rejected" }
   | { readonly kind: "served"; readonly link: PhoneLink; readonly hello: Record<string, unknown> }
   | { readonly kind: "removed" }
+  /** The computer names its own protocol, refusing another. */
+  | { readonly kind: "update"; readonly protocol: unknown }
   | { readonly kind: "refused" };
 
 /** TLS to `addr`, with the pin checked before anything is written. */
@@ -80,7 +82,12 @@ export async function openLink(
   addr: string,
   pin: string,
   key: PhoneKey,
-  open: { space: string; pair?: { code: string; name?: string; platform?: string } },
+  open: {
+    space: string;
+    pair?: { code: string; name?: string; platform?: string };
+    /** Another protocol than this build's, as an older or a newer phone sends it. */
+    protocol?: number;
+  },
 ): Promise<Opened> {
   const { socket, pinned } = await tlsTo(addr, pin, key);
   if (!pinned) {
@@ -155,5 +162,6 @@ export async function openLink(
   const first = await next(() => true, 10_000).catch(() => undefined);
   if (first?.["type"] === "hello") return { kind: "served", link, hello: first };
   if (first?.["type"] === "removed") return { kind: "removed" };
+  if (first?.["type"] === "update") return { kind: "update", protocol: first["protocol"] };
   return { kind: "refused" };
 }

@@ -7534,6 +7534,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S5.link.version",
+      "title": "A paired phone whose open names another protocol is told this one and closed, and Settings > Phones says whether the phone or the computer is older; a key that is not paired and a removed phone learn nothing; the phone on this protocol is served and the line goes",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S5.link.rights",
       "title": "A paired phone calls only the entries its screens use, whatever their remote class, and the list is exactly those; it watches a task's runs, gets Run and Stop only once switched on for it, reaches no machine, space or sign-in route, and can neither open nor subscribe to another space",
       "owner": "M6",
@@ -7683,6 +7690,13 @@
     {
       "id": "S5.phone.search",
       "title": "Search on the phone finds the open tasks whose title or project's name holds every word typed, own titles first, and the live projects by name, whatever the case or accents; no words find nothing",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S5.phone.version",
+      "title": "The phone reads a computer's answer of another version of the link as which side to update, a close without a word after its open as refused, and no answer as away",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

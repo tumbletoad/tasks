@@ -553,7 +553,9 @@ export const EVENTS = {
   "http.link_refused": {
     lvl: "info",
     c: "http",
-    fields: { reason: ["peer", "request", "certificate", "code", "removed", "not_paired"] },
+    fields: {
+      reason: ["peer", "request", "certificate", "code", "removed", "not_paired", "protocol"],
+    },
   },
   "http.link_paired": { lvl: "info", c: "http", fields: {} },
   // The MCP endpoint's events (M2.02): a connection, a tool of the generated list, fixed words.

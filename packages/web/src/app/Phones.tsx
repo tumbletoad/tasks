@@ -237,6 +237,11 @@ function PhoneRow({
           </Button>
         </>
       )}
+      {phone.update === null ? null : (
+        <span className={styles.unsaved} role="status">
+          {t(phone.update === "phone" ? "phones.updatePhone" : "phones.updateComputer")}
+        </span>
+      )}
       {again === undefined ? null : (
         <span className={styles.unsaved} role="status">
           <span>{again.said}</span>

@@ -26,6 +26,7 @@ const PHONE = {
   paired_at: "2026-11-01T10:00:00.000Z",
   last_used_at: null,
   run: false,
+  update: null,
   unsaved: null,
 };
 
@@ -154,6 +155,18 @@ describe("[S5.phones.web] Settings > Phones", () => {
       action: "phone_rights",
       body: { phone: "gr_phone", run: true },
     });
+  });
+
+  test("a phone that was refused for another version of the link says which side to update", async () => {
+    phones = [{ ...PHONE, update: "phone" }];
+    await render();
+    expect(container.textContent).toContain(
+      "TTasks on this phone is older than on this computer, so it cannot connect. Update TTasks on the phone.",
+    );
+    expect(readPhones({ phones: [{ ...PHONE, update: "computer" }] }).phones[0]?.update).toBe(
+      "computer",
+    );
+    expect(readPhones({ phones: [{ ...PHONE, update: "both" }] }).phones[0]?.update).toBeNull();
   });
 
   test("Remove asks first, then removes", async () => {

@@ -14,6 +14,8 @@ export interface Phone {
   readonly pairedAt: string;
   readonly lastUsedAt: string | null;
   readonly run: boolean;
+  /** Its last connection was refused for another version of the link: the side to update. */
+  readonly update: "phone" | "computer" | null;
   /** A change the computer holds but did not save: a removal, or Run switched off. */
   readonly unsaved: "remove" | "run_off" | null;
 }
@@ -55,6 +57,7 @@ export function readPhones(value: unknown): PhonesView {
       pairedAt: text(p["paired_at"]),
       lastUsedAt: typeof p["last_used_at"] === "string" ? p["last_used_at"] : null,
       run: p["run"] === true,
+      update: p["update"] === "phone" || p["update"] === "computer" ? p["update"] : null,
       unsaved: p["unsaved"] === "remove" || p["unsaved"] === "run_off" ? p["unsaved"] : null,
     }))
     .filter((p) => p.id !== "");

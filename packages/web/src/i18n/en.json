@@ -629,6 +629,8 @@
   "phones.removeAgain": "Remove again",
   "phones.runOnUnsaved": "Run on was not saved, so Run stays off for this phone.",
   "phones.notReached": "That did not reach the computer, so nothing changed. The list shows what it holds.",
+  "phones.updatePhone": "{product} on this phone is older than on this computer, so it cannot connect. Update {product} on the phone.",
+  "phones.updateComputer": "{product} on this phone is newer than on this computer, so it cannot connect. Update {product} on this computer.",
   "phones.runOffUnsaved": "Run is off for this phone now. This was not saved, so it could come back after {product} restarts.",
   "phones.runOffAgain": "Switch Run off again",
   "phones.pairTitle": "Pair a phone",
