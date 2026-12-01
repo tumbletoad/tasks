@@ -169,6 +169,16 @@ describe("[S2.replay.shapes] a commit's record in each shape reads, undoes and r
         }),
       );
     }
+    // A finish an agent's Trash came after: Undo keeps it, and says why.
+    const made = (await said("task.add", { tasks: [{ title: "Fixture latch" }] })) as {
+      tasks?: { ref: string }[];
+    };
+    const latch = made.tasks?.[0]?.ref;
+    if (latch === undefined) throw new Error(JSON.stringify(made));
+    const finished = await said("task.finish", { task: latch, base: await asOf() });
+    const trashed = await said("task.delete", { tasks: [latch], base: await asOf() }, AGENT_CALLER);
+    const undone = await said("history.undo", {});
+    transcript.add(named.value({ kept: latch, finished, trashed, undone }));
     transcript.close();
     expect(n).toBeGreaterThan(0);
   }, 120_000);
