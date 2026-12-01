@@ -14,6 +14,8 @@ type UpdateResult = Awaited<ReturnType<Client["task"]["update"]>>;
 
 interface Task {
   readonly ref: string;
+  /** What its toast names it by. */
+  readonly title: string;
 }
 
 type SourceWrite = (task: Task, source: SourceOutput, base?: string) => Promise<unknown>;
@@ -39,14 +41,14 @@ export function sourceWrites(client: Client, edits: Pick<Edits, "write">): Sourc
     detach: (task, source, base) =>
       update(
         { task: task.ref, remove_sources: [source.id] },
-        { id: "toast.sourceRemoved", values: { ref: task.ref } },
+        { id: "toast.sourceRemoved", values: { title: task.title } },
         base,
       ),
     // While another active task holds the key the service refuses it, naming that task.
     putBack: (task, source, base) =>
       update(
         { task: task.ref, put_back_sources: [source.id] },
-        { id: "toast.sourcePutBack", values: { ref: task.ref } },
+        { id: "toast.sourcePutBack", values: { title: task.title } },
         base,
       ),
   };

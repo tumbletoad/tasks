@@ -29,10 +29,15 @@ interface Added {
   readonly tasks: readonly { readonly ref: string }[];
 }
 
+/** The title each task added here was given, by its reference: the toasts name a task so. */
+const titles = new Map<string, string>();
+const titled = (ref: string): string => titles.get(ref) ?? ref;
+
 async function addTask(world: World, draft: Record<string, unknown>): Promise<string> {
   const added = (await world.op(world.mira.id, "task.add", { tasks: [draft] })) as Added;
   const ref = added.tasks[0]?.ref;
   if (ref === undefined) throw new Error("the task was not added");
+  titles.set(ref, String(draft["title"]));
   return ref;
 }
 
@@ -69,7 +74,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     // Move to Trash at the foot of the card's facts; the toast's Undo brings it back.
     const card = taskWindow(page, one);
     await trashFrom(card);
-    await expect(toast(page)).toHaveText(`Moved ${one} to the Trash`);
+    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(one)}`);
     // The toast goes by itself after a few seconds; the pointer resting on it keeps it until its
     // Undo is pressed below, however long the service takes to answer.
     await toast(page).hover();
@@ -114,7 +119,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     const restore = rowOf(page, one).locator('[data-part="restore"]');
     await restore.focus();
     await page.keyboard.press("Enter");
-    await expect(toast(page)).toHaveText(`${one} is back in Open, in Home`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, { timeout: SLOW_MS });
     await expect(rowOf(page, one)).toHaveCount(0, { timeout: SLOW_MS });
 
     // Restore these brings back the change's tasks, with one Undo for them.
@@ -141,7 +146,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
       .locator('[data-part="facts"] [data-part="restore"], dd [data-part="restore"]')
       .first()
       .click();
-    await expect(toast(page)).toHaveText(`${one} is back in Open, in Home`, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText(`Back in Open, in Home: ${titled(one)}`, { timeout: SLOW_MS });
     await expect(shown.locator('[data-part="in-trash"]')).toHaveCount(0, { timeout: SLOW_MS });
     expect(await violations(page)).toEqual([]);
   });
@@ -357,7 +362,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
 
     // Restored into Completed: the foot lets them go at once, and the card shows each.
     await rowOf(page, ref).locator('[data-part="restore"]').click();
-    await expect(toast(page)).toContainText(`${ref} is back`, { timeout: SLOW_MS });
+    await expect(toast(page)).toContainText(`: ${titled(ref)}`, { timeout: SLOW_MS });
     await expect(unsent).toHaveCount(0);
     await page.goto(`${world.origin}/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
@@ -637,7 +642,7 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
     await rowOf(page, removed)
       .locator('[data-part="agents-in-trash"] [data-part="restore"]')
       .click();
-    await expect(toast(page)).toContainText(`${removed} is back`, { timeout: SLOW_MS });
+    await expect(toast(page)).toContainText(`: ${titled(removed)}`, { timeout: SLOW_MS });
     await expect(rowOf(page, removed).locator('[data-part="agents-in-trash"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
@@ -819,7 +824,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     const below = await after(second);
     await titleOf(second).focus();
     await page.keyboard.press("Delete");
-    await expect(toast(page)).toHaveText(`Moved ${second} to the Trash`);
+    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(second)}`);
     await expect(titleOf(below)).toBeFocused();
     await expect(rowOf(page, second)).toHaveCount(0, { timeout: SLOW_MS });
     await toast(page).hover();
@@ -836,7 +841,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await page.keyboard.down("Delete");
     await page.keyboard.down("Delete");
     await page.keyboard.up("Delete");
-    await expect(toast(page)).toHaveText(`Moved ${first} to the Trash`);
+    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(first)}`);
     await expect(rowOf(page, first)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(titleOf(next)).toBeFocused();
     await expect(rowOf(page, next)).toBeVisible();
@@ -866,7 +871,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     const kept = last === third ? second : third;
     await titleOf(last).focus();
     await page.keyboard.press("Delete");
-    await expect(toast(page)).toHaveText(`Moved ${last} to the Trash`);
+    await expect(toast(page)).toHaveText(`Moved to the Trash: ${titled(last)}`);
     await expect(rowOf(page, last)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(rowOf(page, kept)).toBeVisible();
     await expect(rowOf(page, next)).toBeVisible();

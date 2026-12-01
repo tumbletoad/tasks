@@ -200,7 +200,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
 
     // Check-off through the one edit path: the toast's Undo; the row stays, checked, after its hold.
     await row.locator('[data-part="check"]').click();
-    await expect(toast(page)).toHaveText("Done");
+    await expect(toast(page)).toHaveText(/^Checked off: /u);
     await expect(toastAction(page)).toHaveText("Undo");
     await expect(page.getByRole("status").filter({ hasText: "Results changed." })).toBeVisible();
     await expect(row).not.toHaveAttribute("data-leaving", /./, { timeout: SLOW_MS });

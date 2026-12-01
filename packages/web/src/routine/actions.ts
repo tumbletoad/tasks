@@ -95,7 +95,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
               : part === "context"
                 ? "toast.context"
                 : "routine.saidWords",
-          values: { ref: routine.ref },
+          values: { title: routine.title },
         }),
         { base, undo: true },
       );

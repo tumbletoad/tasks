@@ -703,7 +703,7 @@ export function Context({
   write,
   partial,
 }: {
-  readonly task: Pick<TaskRow, "id" | "ref">;
+  readonly task: Pick<TaskRow, "id" | "ref" | "title">;
   readonly text: string;
   /** Where the feed was when the context was read: a correction is made from it. */
   readonly base: string | undefined;
