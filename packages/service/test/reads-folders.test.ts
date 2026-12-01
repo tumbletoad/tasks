@@ -14,6 +14,7 @@ import {
   readMove,
   readProjectFolderAll,
   readProjectFolders,
+  taskRow,
 } from "../src/ops/read.ts";
 import { Normaliser, Transcript } from "../../testkit/src/transcript.ts";
 import { tempRoot } from "./harness.ts";
@@ -142,8 +143,13 @@ describe("[S2.replay.reads-folders] the folders a launch, a move, a bind and her
     transcript.add(named.value({ here: compared }));
     const ids = { machine: TREE_MACHINE.id, tasks: [own, trashed, done], projects: [attic, shed] };
     const hereTasks = await readHereTasks(space.reader, ids);
-    const byTitle = byTitleOf(hereTasks.rows);
-    transcript.add(named.value({ hereTasks: byTitle }));
+    // As `here` takes them: each row as a task shows, with what it matches by.
+    const seen = byTitleOf(hereTasks.rows).map((row) => ({
+      ...taskRow(row, hereTasks.space.refPrefix),
+      project_id: row["project_id"],
+      x_own_here: row["x_own_here"],
+    }));
+    transcript.add(named.value({ hereTasks: seen }));
 
     // The groups with their open tasks, and the names a draft resolves against.
     send("project.archive", { project: shed });
