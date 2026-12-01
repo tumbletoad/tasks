@@ -29,6 +29,7 @@ import {
   type Registry,
   type RegReadOptions,
   type RegTree,
+  type RegType,
   type RegValue,
 } from "../src/install/registry.ts";
 import { serviceNames } from "../src/install/render.ts";
@@ -80,6 +81,22 @@ export class MemoryRegistry implements Registry {
     this.beforeWrite?.(key);
     this.writes.push(`set ${key} ${name}`);
     this.set(key, { name, kind: "REG_SZ", data });
+    this.afterWrite?.(key);
+    return Promise.resolve();
+  }
+
+  /** As `reg export` shows each type: REG_EXPAND_SZ as UTF-16 bytes, a REG_DWORD as 8 digits. */
+  setValue(key: string, name: string, type: RegType, data: string): Promise<void> {
+    this.beforeWrite?.(key);
+    this.writes.push(`set ${key} ${name}`);
+    this.set(
+      key,
+      type === "REG_SZ"
+        ? { name, kind: "REG_SZ", data }
+        : type === "REG_EXPAND_SZ"
+          ? { name, kind: "hex(2)", data: Buffer.from(`${data}\0`, "utf16le").toString("hex") }
+          : { name, kind: "REG_DWORD", data: Number(data).toString(16).padStart(8, "0") },
+    );
     this.afterWrite?.(key);
     return Promise.resolve();
   }

@@ -4780,6 +4780,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.install.windows-entries",
+      "title": "The per-user Windows install's entries: the Start menu shortcut runs ttasksw.exe open with that launcher's icon; PATH gains the command's folder once, at its end, keeping its type, every other entry and its variables, and Explorer is told; Settings > Apps names the product, its publisher and a quoted absolute uninstall command; a second finish changes nothing; the uninstall takes back the shortcut, only this folder's PATH entry and only the Apps key that names this install",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.install.daily-uninstall",
       "title": "The daily install's stable command goes to ~/.local/bin as a link to current, recorded by its absolute path; its uninstall names and removes the versions, current, the command, the entry and install.json, and keeps the data folder, the backups, a file in the root and another tool's command, and the folders that hold them",
       "owner": "M2",
