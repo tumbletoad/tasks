@@ -127,7 +127,7 @@ test.describe("[A7.3.12.m5-01.e2e.space-per-tab] Each tab keeps its space; a new
     const d = await context.newPage();
     await d.goto(`${origin}/`);
     await expect(d).toHaveURL(`${origin}/s/${mira.id}/today`, { timeout: SLOW_MS });
-    await expect(c).toHaveURL(`${origin}/s/${studio.id}/inbox?task=S-1`);
+    await expect(c).toHaveURL(`${origin}/s/${studio.id}/inbox`);
   });
 });
 

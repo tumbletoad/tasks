@@ -146,8 +146,8 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 1000 });
             await page.reload();
-            // At 390 px the properties are behind Details.
-            if (width === 390) await row.locator('[data-part="window-details"]').click();
+            // At 390 px the properties are behind Details, opened by keyboard as the tip below is.
+            if (width === 390) await row.locator('[data-part="window-details"]').press("Enter");
             const chosen = effort.getByRole("radio", { name: largest, exact: true });
             await expect(chosen).toHaveAttribute("aria-checked", "true", { timeout: SLOW_MS });
             expect(await sideways(page), `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
