@@ -84,6 +84,7 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
 
     const plan = planUninstall(layout, platform);
     const named = plan.removals.map((r) => r.path);
+    expect(new Set(named).size, "each path is named once").toBe(named.length);
     expect(named).toContain(join(layout.root, "versions", "1.0.0"));
     expect(named).toContain(join(layout.root, "current"));
     expect(named).toContain(join(layout.bin, windows ? `${PRODUCT_ID}.exe` : PRODUCT_ID));

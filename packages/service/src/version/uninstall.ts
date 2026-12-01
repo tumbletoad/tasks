@@ -92,7 +92,13 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
   removals.push({ path: join(layout.state, INSTALL_FILE), kind: "file" });
   // The folders the install made, deepest first, each only once empty.
   const folders = [...created]
-    .filter((entry) => entry !== "." && entry !== "state" && entry !== VERSIONS)
+    .filter(
+      (entry) =>
+        entry !== "." &&
+        entry !== "state" &&
+        entry !== VERSIONS &&
+        !entry.startsWith(`${VERSIONS}/`),
+    )
     .map((entry) => createdPath(root, entry))
     .filter((path) => {
       try {
