@@ -184,17 +184,22 @@ function TodayQuestions({
       ].sort((a, b) => (b.questions?.[0]?.at ?? 0) - (a.questions?.[0]?.at ?? 0)),
     [tasks, asking, nodes, spaceAsks, space],
   );
-  const [opening, setOpening] = useState<string | undefined>();
+  /** The task whose window opens, and whether its newest question is a run's, answered in its field. */
+  const [opening, setOpening] = useState<{ readonly id: string; readonly reply: boolean }>();
   // The rest open here: a project's or the space's question has no other list.
   const [allShown, setAllShown] = useState(false);
   // The window opens once the list has the task (a finished one is read first): then its field.
   useEffect(() => {
     if (opening === undefined) return;
-    // Its field, where a note answers; a window without one (a finished task's) its first control.
+    // A run's question: the field its answer is typed in, once its runs are read. Else the
+    // composer, where a note answers; a window without one (a finished task's) its first control.
     const field = () => {
       const card = document.querySelector<HTMLElement>(
-        `[data-part="window-dialog"][data-key="${CSS.escape(opening)}"]`,
+        `[data-part="window-dialog"][data-key="${CSS.escape(opening.id)}"]`,
       );
+      if (opening.reply) {
+        return card?.querySelector<HTMLElement>('[data-part="reply-words"]') ?? null;
+      }
       return (
         card?.querySelector<HTMLElement>('[data-part="composer"]:not([readonly])') ??
         card?.querySelector<HTMLElement>("textarea, input, button, a[href]") ??
@@ -256,7 +261,10 @@ function TodayQuestions({
                 className={styles.askingTask}
                 onClick={() => {
                   onExpand(row);
-                  setOpening(row.id);
+                  setOpening({
+                    id: row.id,
+                    reply: row.questions?.[0]?.ref.startsWith("ru_") === true,
+                  });
                 }}
               >
                 {row.title}

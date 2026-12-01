@@ -406,6 +406,16 @@ test.describe("[M6.page.e2e.needs] A run that needs the person, and one that fai
     );
     await expect(asked.locator('[data-part="run-said"]')).toContainText(FAKE_QUESTION);
     await expect(markerOf(page, ref)).toHaveAttribute("data-kind", "needs_input");
+    // From Needs you on Today, the task's line opens its window with the focus in that field.
+    await signIn(page, world, `/s/${world.mira.id}/today`);
+    await showsSpace(page, world.mira.name);
+    await page
+      .locator('[data-part="today-questions"]')
+      .getByRole("button", { name: /^Prepare the monthly export/u })
+      .click();
+    await expect(taskWindow(page, ref).locator('[data-part="reply-words"]')).toBeFocused({
+      timeout: SLOW_MS,
+    });
     // Under the question, where the answer is typed, and Reply beside Continue.
     const reply = asked.locator('[data-part="reply"]');
     await expect(
@@ -981,7 +991,7 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
       path: title,
     })) as { group: { id: string } };
     const project = made.group.id;
-    world.codex(project, ["ask"]);
+    world.codex(project, ["ask", "answer"]);
     world.codex("space", ["ask"]);
     // A task's question beside them, an agent's entry.
     const task = await addTask(world, "Fixture porch light");

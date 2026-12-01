@@ -3165,7 +3165,7 @@
     },
     {
       "id": "M6.page.e2e.needs",
-      "title": "In the browser: a run that needs the person shows its question with the field its answer is typed in, Reply and Continue, and is findable from the row and Agents; Reply is a run of its own with the answer as its words, after which the question no longer waits; a signed-out agent's failure is said in its own words",
+      "title": "In the browser: a run that needs the person shows its question with the field its answer is typed in, Reply and Continue, and is findable from the row and Agents, Needs you opening it with the focus in that field; Reply is a run of its own with the answer as its words, after which the question no longer waits; a signed-out agent's failure is said in its own words",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
