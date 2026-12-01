@@ -5,6 +5,7 @@
 // (serve-entry.ts).
 import { expect, type Page } from "@playwright/test";
 import { LINK_PROTOCOL } from "../../packages/contracts/src/link.ts";
+import { PHONES_REREAD_MS } from "../../packages/web/src/app/phones.ts";
 import {
   openLink,
   phoneKey,
@@ -69,22 +70,24 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
     page,
     world,
   }) => {
+    // The page's own clock, so the list's next read of its own accord comes when the test says.
+    await page.clock.install();
     await open(page, world);
     const phone = await pairThroughDialog(page, "Fixture phone");
     await dialog(page).getByRole("button", { name: "Done" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(phones(page)).toContainText("Fixture phone");
     await expect(phones(page)).toContainText(world.mira.name);
-    // The phone on an older version of the link: Settings says to update it, until it connects.
+    // The phone on an older version of the link: Settings, open all along, says to update it, and
+    // stops saying so once the phone connects.
     expect(await reopen(phone, LINK_PROTOCOL - 1)).toBe("update");
-    await page.reload();
-    await showsSpace(page, world.mira.name);
+    await expect(phones(page)).not.toContainText(OLDER);
+    await page.clock.runFor(PHONES_REREAD_MS);
     await expect(phones(page)).toContainText(OLDER);
     expect(await reopen(phone, LINK_PROTOCOL)).toBe("served");
-    await page.reload();
-    await showsSpace(page, world.mira.name);
-    await expect(phones(page)).toContainText("Fixture phone");
+    await page.clock.runFor(PHONES_REREAD_MS);
     await expect(phones(page)).not.toContainText(OLDER);
+    await expect(phones(page)).toContainText("Fixture phone");
     const run = phones(page).getByRole("switch", { name: "Run from Fixture phone" });
     await expect(run).not.toBeChecked();
     await run.click({ force: true });
@@ -120,6 +123,7 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
       });
       try {
         const page = await context.newPage();
+        await page.clock.install();
         await open(page, world);
         const phone = await pairThroughDialog(page, `Screens phone ${name}`);
         await dialog(page).getByRole("button", { name: "Done" }).click();
@@ -133,13 +137,12 @@ test.describe("[S5.phones.e2e] Settings > Phones pairs a phone with its QR code,
           await picture(phones(page), `phones-${name}-${String(width)}.png`);
           // The phone on an older version of the link, as Settings says it.
           expect(await reopen(phone, LINK_PROTOCOL - 1)).toBe("update");
-          await page.reload();
+          await page.clock.runFor(PHONES_REREAD_MS);
           await expect(phones(page)).toContainText(OLDER);
           await phones(page).scrollIntoViewIfNeeded();
           await picture(phones(page), `phones-update-${name}-${String(width)}.png`);
           expect(await reopen(phone, LINK_PROTOCOL)).toBe("served");
-          await page.reload();
-          await expect(phones(page)).toContainText(`Screens phone ${name}`);
+          await page.clock.runFor(PHONES_REREAD_MS);
           await expect(phones(page)).not.toContainText(OLDER);
           // A Run off the computer holds but could not save, as the service reports it: the
           // switch's save is refused, and the list says what the service holds.

@@ -4,6 +4,12 @@
 import { encode } from "uqr";
 import type { Api } from "../api.ts";
 
+/**
+ * How often the open list is read again: a phone's state changes on the phone's side (it updates,
+ * it connects), where nobody touches this page.
+ */
+export const PHONES_REREAD_MS = 15_000;
+
 /** A paired phone, as the service lists it (link/service.ts PhoneView). */
 export interface Phone {
   readonly id: string;
