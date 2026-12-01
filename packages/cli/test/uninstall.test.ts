@@ -4,6 +4,7 @@
 // agent apps, the window and the OS's service are recorded stand-ins. Linux only, as the command:
 // elsewhere it says so in one sentence and removes nothing.
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -156,6 +157,31 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       });
       expect(script.code).toBe(5);
       expect(existsSync(join(root, "versions", "1.0.0"))).toBe(true);
+    },
+  );
+
+  test.runIf(linux && process.getuid?.() !== 0)(
+    "a removal that fails names what is left to remove by hand and says the data is untouched",
+    async () => {
+      const { root, versionFolder } = separateInstall();
+      chmodSync(join(root, "versions"), 0o500);
+      try {
+        const ran = await runMain(["uninstall", "--yes"], {
+          home: root,
+          tty: true,
+          main: { versionFolder, uninstallSteps: steps().uninstallSteps },
+        });
+        expect(ran.code).toBe(1);
+        expect(ran.stderr).toContain(`Left ${join(root, "versions", "1.0.0")}`);
+        expect(ran.stderr).toContain(
+          `TTasks's program is not fully uninstalled: remove the paths above by hand. Your data in ${root} is untouched.`,
+        );
+        expect(ran.stdout).not.toContain("is uninstalled.");
+        expect(existsSync(join(root, "state", "install.json"))).toBe(true);
+        expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
+      } finally {
+        chmodSync(join(root, "versions"), 0o700);
+      }
     },
   );
 

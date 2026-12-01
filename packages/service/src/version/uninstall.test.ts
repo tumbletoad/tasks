@@ -109,6 +109,24 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
     writeFileSync(join(versions, ".mine", "keep.txt"), "mine");
     mkdirSync(join(versions, "2.0.0"));
     writeFileSync(join(versions, "2.0.0", "keep.txt"), "mine");
+    // The names an interrupted install, update or removal uses prove nothing: a file, a folder and
+    // a link under them stay, and so does a version folder whose manifest is a link.
+    writeFileSync(join(versions, ".download-notes"), "mine");
+    mkdirSync(join(versions, ".staging-manual"));
+    writeFileSync(join(versions, ".staging-manual", "keep.txt"), "mine");
+    const linked = join(versions, "3.0.0");
+    mkdirSync(linked);
+    writeFileSync(
+      join(layout.root, "notes.json"),
+      readFileSync(join(versions, VERSION, "manifest.json")),
+    );
+    if (!windows) {
+      symlinkSync(
+        join(layout.root, "notes.txt"),
+        join(versions, ".retiring-1.0.0-0123456789abcdef"),
+      );
+      symlinkSync(join(layout.root, "notes.json"), join(linked, "manifest.json"));
+    }
 
     const plan = planUninstall(layout, platform);
     const named = plan.removals.map((r) => r.path);
@@ -118,10 +136,23 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
     if (!windows) expect(named).toContain(join(layout.bin, PRODUCT_ID));
     expect(named).toContain(desktopEntryPath(layout.root));
     expect(plan.receipt).toBe(join(layout.state, "install.json"));
+    const theirs = [
+      join(versions, "notes.txt"),
+      join(versions, ".mine"),
+      join(versions, "2.0.0"),
+      join(versions, ".download-notes"),
+      join(versions, ".staging-manual"),
+      join(versions, "3.0.0"),
+      ...(windows ? [] : [join(versions, ".retiring-1.0.0-0123456789abcdef")]),
+    ];
+    expect([...plan.unproven].sort()).toEqual([...theirs].sort());
     for (const theirs of [
       join(versions, "notes.txt"),
       join(versions, ".mine"),
       join(versions, "2.0.0"),
+      join(versions, ".download-notes"),
+      join(versions, ".staging-manual"),
+      join(versions, "3.0.0"),
     ]) {
       expect(named).not.toContain(theirs);
     }
@@ -142,6 +173,9 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       [join(versions, "notes.txt"), "mine"],
       [join(versions, ".mine", "keep.txt"), "mine"],
       [join(versions, "2.0.0", "keep.txt"), "mine"],
+      [join(versions, ".download-notes"), "mine"],
+      [join(versions, ".staging-manual", "keep.txt"), "mine"],
+      [join(layout.root, "notes.json"), readFileSync(join(layout.root, "notes.json"), "utf8")],
       [join(layout.spaces, "mine", "space.db"), "tasks"],
       [join(layout.backups, "backup.db"), "backup"],
     ] as const) {

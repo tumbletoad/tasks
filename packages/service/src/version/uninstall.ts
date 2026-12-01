@@ -4,15 +4,15 @@
 // the install's, by the proofs retirement uses (retire.ts):
 //   - nothing at all unless the install is `owned`: install.json names this root and this state's
 //     install ID, `versions` is a plain folder, current reads, no update was cut off;
-//   - in `versions/`, each version folder (a folder named a release version whose manifest names
-//     it) and what an install, an update or a removal left under its own prefixes (`.download-`,
-//     `.staging-`, `.retiring-`); anything else stays, and so does `versions/` then;
+//   - in `versions/`, each proven version folder (a folder, not a link, named a release version,
+//     whose manifest.json is a regular file naming it); anything else stays and is named, what an
+//     interrupted install or update left there too, and so does `versions/` then;
 //   - `current`, the stable command while it is still the install's link, and the launcher entry
 //     while it is still exactly the text the install wrote (install/desktop.ts);
 //   - of the folders install.json records as created, only the root, the command's folder and the
 //     applications folder, each only when empty;
-//   - install.json last, and only when everything else went: a removal that failed leaves the
-//     receipt, so a second run finds the install again.
+//   - install.json last, and only when everything else went: after a removal that failed it stays
+//     as a record, and what is left is named for the person to remove by hand.
 // It never touches the data folder or the backups.
 import { existsSync, lstatSync, readdirSync, readlinkSync, rmdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -34,14 +34,13 @@ export interface UninstallPlan {
   /** The stable command, which the person ran. */
   readonly command: string;
   readonly removals: readonly Removal[];
+  /** What is in `versions/` and is no proven version folder: it stays, and is named. */
+  readonly unproven: readonly string[];
   /** install.json: removed last, and only when every removal went. */
   readonly receipt: string;
   /** What stays: the data folder and the backups. */
   readonly kept: readonly string[];
 }
-
-/** The folders an install, an update or a removal leaves in `versions/` under their own names. */
-const LEFTOVER = /^\.(?:download|staging|retiring)-[A-Za-z0-9.+-]+$/;
 
 const isLink = (path: string): boolean => {
   try {
@@ -82,10 +81,11 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     }
   }
   removals.push({ path: join(root, "current"), kind: "file" });
+  const unproven: string[] = [];
   for (const name of readdirSync(install.versions).sort()) {
-    if (isVersionFolder(install.versions, name) || LEFTOVER.test(name)) {
-      removals.push({ path: join(install.versions, name), kind: "tree" });
-    }
+    const path = join(install.versions, name);
+    if (isVersionFolder(install.versions, name)) removals.push({ path, kind: "tree" });
+    else unproven.push(path);
   }
   removals.push({ path: install.versions, kind: "empty-folder" });
   if (created.has("home.marker")) removals.push({ path: join(root, "home.marker"), kind: "file" });
@@ -101,6 +101,7 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
     root,
     command,
     removals,
+    unproven,
     receipt: join(layout.state, INSTALL_FILE),
     kept: [layout.data, layout.backups],
   };

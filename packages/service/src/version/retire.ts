@@ -151,13 +151,18 @@ export function owned({
 }
 
 /**
- * Whether `versions/<name>` is a version folder as retirement judges one: a folder, not a link,
- * named a release version, whose manifest names that version.
+ * Whether `versions/<name>` is provably a version folder: a folder, not a link, named a release
+ * version, whose manifest.json is a regular file (not a link) that names that version.
  */
 export function isVersionFolder(versions: string, name: string): boolean {
   const folder = join(versions, name);
   try {
-    return isDir(folder) && isAppVersion(name) && readVersionManifest(folder).version === name;
+    return (
+      isDir(folder) &&
+      isAppVersion(name) &&
+      lstatSync(join(folder, MANIFEST_FILE)).isFile() &&
+      readVersionManifest(folder).version === name
+    );
   } catch {
     return false;
   }

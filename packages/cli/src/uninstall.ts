@@ -141,6 +141,12 @@ export async function uninstallCommand(
           : `  - ${removal.path}`,
       ),
       `It keeps your data in ${plan.kept[0] ?? ""} and the backups of your spaces in ${plan.kept[1] ?? ""}.`,
+      ...(plan.unproven.length === 0
+        ? []
+        : [
+            "It also keeps what it cannot prove is a version it installed (an install or update that was cut off can leave such a folder; remove it by hand if you want it gone):",
+            ...plan.unproven.map((path) => `  - ${path}`),
+          ]),
       "",
     ].join("\n"),
   );
@@ -167,10 +173,10 @@ export async function uninstallCommand(
   for (const path of done.kept)
     io.stdout(`Kept ${path}: it holds files the install did not place.\n`);
   if (done.failed.length > 0) {
-    // The receipt stays, so a second run finds what is left.
+    // What went first (the command, current) cannot be run again: these go by hand.
     for (const path of done.failed) io.stderr(`Left ${path}\n`);
     io.stderr(
-      `\n${PRODUCT_NAME}'s program is not fully uninstalled: the paths above are left. Fix what keeps them, then run ${CLI_NAME} uninstall again.\n`,
+      `\n${PRODUCT_NAME}'s program is not fully uninstalled: remove the paths above by hand. Your data in ${plan.kept[0] ?? ""} is untouched.\n`,
     );
     return 1;
   }
