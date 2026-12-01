@@ -2263,6 +2263,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S2.replay.shapes",
+      "title": "A commit's record in each of its three shapes, by its operations alone as a build before the tree's own commands wrote it, by its operations with the command that stood for them, and by a command alone, held by a pinned clock to the transcript the repository keeps: each action a person takes back written, undone and redone with the tasks' histories after each, a task's sources added, detached and put back, and an agent's writes as Activity lists them",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.replay.recorded",
       "title": "Named sequences of the write path held by pinned clocks to the transcript the repository keeps, every answer, refusal and read with each sequence's feed batch, task histories and activity list: notes written, edited, removed and put back on a project and the space; drafts with their log and sources, one matching an existing task by its key with its log, sources and new groups left out, and a finish's follow-up in new groups; a launch refused for a task in the Trash and sent again once it is back; a routine made, done, skipped and paused, and an agent's check-off refused; a page edited, appended to and renamed; Undo held back by a script's log and by its change, then taken anyway and redone; and every receipt each sequence's space keeps, its results by their slots",
       "owner": "M3",
