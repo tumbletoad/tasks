@@ -15,7 +15,7 @@
 // navigation, redirect, subframe, popup, webview and permission is refused; a web link a person
 // clicked opens in their browser.
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "electron";
@@ -36,6 +36,7 @@ import {
   readPlace,
   readSignIn,
   routeOf,
+  shortcutOf,
   SIGN_IN_AGAIN_MS,
   signInArgs,
   targetOf,
@@ -309,6 +310,23 @@ ipcMain.on(SIGN_IN, (event) => {
   }
   void signIn({});
 });
+
+// `ttasks install --finish` on Windows: only the Start menu shortcut, with the window's identity, so
+// the shortcut owns the taskbar pin. Nothing else of the app starts.
+const shortcut = shortcutOf(process.argv);
+if (shortcut !== undefined) {
+  const written =
+    process.platform === "win32" &&
+    shell.writeShortcutLink(shortcut.path, existsSync(shortcut.path) ? "replace" : "create", {
+      target: shortcut.target,
+      args: shortcut.args,
+      description: PRODUCT_NAME,
+      icon: shortcut.icon,
+      iconIndex: 0,
+      appUserModelId: DESKTOP_APP_ID,
+    });
+  app.exit(written ? 0 : 1);
+}
 
 if (process.platform === "linux") {
   // The Wayland app ID and the X11 window class, taken from the desktop entry's name: the dock

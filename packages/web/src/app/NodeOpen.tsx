@@ -1,4 +1,4 @@
-// Open and Copy on a project or the space: an agent started there reads its overview, the person's
+// Open, Run and Copy on a project or the space: an agent started there reads its overview, the person's
 // notes for agents and what is under it, and logs on it. Open uses the agent app the space last
 // opened in here, else the first in Settings' order, and its menu offers the others, as a task's
 // does; the answer is told as a task's is (useOpenAnswer). A task's own window stays the place
@@ -17,6 +17,7 @@ import { receiptText } from "../task/Thread.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
+import { NodeRunButton } from "./NodeRun.tsx";
 
 const styles = classes(css, ["add"]);
 const NONE: LastUsed = {};
@@ -141,6 +142,7 @@ export function NodeOpen({ on, name }: { readonly on: string; readonly name: str
           />
         </>
       )}
+      <NodeRunButton on={on} name={name} last={last} />
       <Button
         className={styles.add}
         data-part="node-copy"

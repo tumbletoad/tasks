@@ -7,6 +7,9 @@ import {
   readPlace,
   readSignIn,
   routeOf,
+  shortcutArg,
+  shortcutOf,
+  SHORTCUT_ARG,
   signInArgs,
   targetOf,
 } from "../src/rules.ts";
@@ -107,5 +110,26 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
     expect(readPlace({ bounds: { x: 0, y: 0, width: 10, height: 10 } })).toBeUndefined();
     expect(readPlace({ bounds: { x: "0" } })).toBeUndefined();
     expect(readPlace(null)).toBeUndefined();
+  });
+
+  test("a start asks for the Start menu shortcut only with absolute Windows paths, an .lnk, an .exe and plain arguments", () => {
+    const asked = {
+      path: String.raw`C:\Users\mira\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\TTasks.lnk`,
+      target: String.raw`C:\Users\mira\.local\bin\ttasksw.exe`,
+      args: "open",
+      icon: String.raw`C:\Users\mira\.local\bin\ttasksw.exe`,
+    };
+    expect(shortcutOf(["app.exe", shortcutArg(asked)])).toEqual(asked);
+    expect(shortcutOf(["app.exe"])).toBeUndefined();
+    expect(shortcutOf([`${SHORTCUT_ARG}not-json`])).toBeUndefined();
+    for (const bad of [
+      { ...asked, path: "TTasks.lnk" },
+      { ...asked, path: String.raw`C:\x\TTasks.url` },
+      { ...asked, target: String.raw`C:\x\ttasksw.bat` },
+      { ...asked, args: "open & calc" },
+      { ...asked, icon: String.raw`\\server\share\a.exe` },
+    ]) {
+      expect(shortcutOf([shortcutArg(bad)]), JSON.stringify(bad)).toBeUndefined();
+    }
   });
 });

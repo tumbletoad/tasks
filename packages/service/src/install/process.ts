@@ -21,6 +21,8 @@ export interface RunOptions {
   readonly verbatim?: boolean;
   /** The folder the program keeps its temp files in (TEMP and TMP), else this process's. */
   readonly tempDir?: string;
+  /** Variables the program gets on top of this process's: what it reads that is not a word to quote. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 export type Runner = (
@@ -44,9 +46,17 @@ export const runProcess: Runner = (file, args, options = {}) =>
         windowsVerbatimArguments: options.verbatim === true,
         timeout: options.timeoutMs ?? TOOL_TIMEOUT_MS,
         maxBuffer: 4 * 1024 * 1024,
-        ...(options.tempDir === undefined
+        ...(options.tempDir === undefined && options.env === undefined
           ? {}
-          : { env: { ...process.env, TEMP: options.tempDir, TMP: options.tempDir } }),
+          : {
+              env: {
+                ...process.env,
+                ...(options.tempDir === undefined
+                  ? {}
+                  : { TEMP: options.tempDir, TMP: options.tempDir }),
+                ...options.env,
+              },
+            }),
       },
       (error, stdout, stderr) => {
         if (error === null) {

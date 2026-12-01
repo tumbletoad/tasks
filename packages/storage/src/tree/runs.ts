@@ -71,7 +71,6 @@ const SQL = {
     "JOIN nodes o ON o.id = f.owner_id LEFT JOIN tasks t ON t.id = o.id " +
     "WHERE f.machine_id = $machine AND f.is_default = 1 AND f.deleted_at IS NULL",
   ref: "SELECT ref FROM tasks WHERE id = $id",
-  task: "SELECT n.id, n.deleted_at FROM nodes n JOIN tasks t ON t.id = n.id WHERE n.id = $id",
   /** A node a launch opens on: a task or routine, a project, or the space. */
   node: "SELECT id, deleted_at FROM nodes WHERE id = $id",
   folder: "SELECT * FROM folders WHERE id = $id",
@@ -114,13 +113,6 @@ function liveNode(tx: Tx, id: unknown): string {
   if (node === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, "task");
   if (node["deleted_at"] !== null) problem("DELETED", TASK_DELETED, "task");
   return String(node["id"]);
-}
-
-function liveTask(tx: Tx, id: unknown): string {
-  const task = tx.get(SQL.task, { id: String(id) });
-  if (task === undefined) return problem("NOT_FOUND", NO_SUCH_TASK, "task");
-  if (task["deleted_at"] !== null) problem("DELETED", TASK_DELETED, "task");
-  return String(task["id"]);
 }
 
 /** A folder a launch or a run names: there, not removed, and on the request's machine. */
@@ -200,7 +192,8 @@ const launchTransition: Run = (tx, input) => {
 };
 
 const runCreate: Run = (tx, input) => {
-  const task = liveTask(tx, input["task"]);
+  // A run works on a task or routine, a project or the space, as a launch opens on one.
+  const task = liveNode(tx, input["task"]);
   const working = tx.get(SQL.routineRun, { task });
   if (working !== undefined) return { run: { id: String(working["id"]) } };
   const machine = machineOf(tx);

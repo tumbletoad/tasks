@@ -5,8 +5,9 @@
 // - Reads use `reg export`, which writes a UTF-16 file. `reg query` prints through the console code
 //   page when its output is a pipe, so a path such as `C:\Users\Mïra` comes back altered: a status
 //   would then call an entry foreign that is ours.
-// - Every key must be under `HKCU\Software\`. Nothing here can touch another hive, so a mistake can
-//   only ever reach this user's own software settings. The tests pass a scratch key there.
+// - Every key must be under `HKCU\Software\`, or be `HKCU\Environment` itself, where this user's
+//   PATH is. Nothing here can touch another hive, so a mistake can only ever reach this user's own
+//   settings. The tests pass a scratch key under `HKCU\Software\`.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, join, relative } from "node:path";
@@ -169,6 +170,16 @@ export function parseRegExport(text: string): RegTree {
   return tree;
 }
 
+/** A value's text: REG_SZ as it is, REG_EXPAND_SZ (`hex(2)`) unexpanded; undefined for others. */
+export function regText(value: RegValue): string | undefined {
+  if (value.kind === "REG_SZ") return value.data;
+  if (value.kind !== "hex(2)") return undefined;
+  return Buffer.from(value.data, "hex").toString("utf16le").replace(/\0+$/, "");
+}
+
+/** The types `setValue` writes. */
+export type RegType = "REG_SZ" | "REG_EXPAND_SZ" | "REG_DWORD";
+
 /** The bytes of a REG_BINARY value's data. */
 export const regBytes = (value: RegValue): Uint8Array =>
   Uint8Array.from(Buffer.from(value.data, "hex"));
@@ -186,6 +197,8 @@ export interface Registry {
   values(key: string, options?: RegReadOptions): Promise<Map<string, RegValue> | undefined>;
   /** Creates or replaces a REG_SZ value, creating the key and any missing key above it. */
   setString(key: string, name: string, data: string): Promise<void>;
+  /** Creates or replaces a value of `type` (a REG_DWORD as decimal text), as setString does. */
+  setValue(key: string, name: string, type: RegType, data: string): Promise<void>;
   /** Removes one value. */
   remove(key: string, name: string): Promise<void>;
   /**
@@ -225,7 +238,11 @@ export async function missingKeys(
 
 const ALLOWED = /^HKCU\\Software\\[^\\]/i;
 
+/** This user's environment, where PATH is: the one key outside `HKCU\Software` that is used. */
+export const ENVIRONMENT_KEY = "HKCU\\Environment";
+
 function checkKey(key: string): void {
+  if (key.toLowerCase() === ENVIRONMENT_KEY.toLowerCase()) return;
   if (!ALLOWED.test(key) || key.includes("\\\\") || key.endsWith("\\")) {
     throw new RegistryError("Only keys under HKCU\\Software are used");
   }
@@ -348,6 +365,22 @@ export class RegExe implements Registry {
     if (result.code !== 0) throw new RegistryError(`reg add failed (exit ${String(result.code)})`);
   }
 
+  async setValue(key: string, name: string, type: RegType, data: string): Promise<void> {
+    checkKey(key);
+    const result = await this.#run(this.#reg, [
+      "add",
+      key,
+      "/v",
+      name,
+      "/t",
+      type,
+      "/d",
+      data,
+      "/f",
+    ]);
+    if (result.code !== 0) throw new RegistryError(`reg add failed (exit ${String(result.code)})`);
+  }
+
   async remove(key: string, name: string): Promise<void> {
     checkKey(key);
     const result = await this.#run(this.#reg, ["delete", key, "/v", name, "/f"]);
@@ -361,6 +394,7 @@ export const NO_REGISTRY: Registry = {
   tree: () => Promise.reject(new RegistryError("No registry on this platform")),
   values: () => Promise.reject(new RegistryError("No registry on this platform")),
   setString: () => Promise.reject(new RegistryError("No registry on this platform")),
+  setValue: () => Promise.reject(new RegistryError("No registry on this platform")),
   remove: () => Promise.reject(new RegistryError("No registry on this platform")),
   removeEmptyKey: () => Promise.reject(new RegistryError("No registry on this platform")),
 };

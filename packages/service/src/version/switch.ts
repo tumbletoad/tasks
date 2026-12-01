@@ -648,7 +648,8 @@ export interface InstallRecord {
   readonly versions: readonly string[];
   /**
    * What the installer created, relative to the root (`.` is the root itself): files, and folders
-   * that an uninstall removes only when empty. Never something that was there before.
+   * that an uninstall removes only when empty; and on Windows the account entries it added
+   * (`windows:*`, install/windows-entries.ts). Never something that was there before.
    */
   readonly created: readonly string[];
   /**

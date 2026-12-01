@@ -77,14 +77,17 @@ const NOT_STARTED: ReadonlySet<string> = new Set([
 /** A running run says how long it has said nothing, from a minute on. */
 const QUIET_SHOWN_MS = 60_000;
 
-/** A run as its thread entry shows it, at `now`. */
-export function runView(run: Run, label: string, now = Date.now()): RunView {
-  const view = stateView(run, label, now);
+/** What a run works on, as its words say it. */
+export type RunOn = "task" | "project" | "space";
+
+/** A run as its thread entry shows it, at `now`; `on` says what it works on. */
+export function runView(run: Run, label: string, now = Date.now(), on: RunOn = "task"): RunView {
+  const view = stateView(run, label, now, on);
   if (run.resumable !== true) return view;
   return { ...view, continues: view.stoppable ? "after_stop" : "now" };
 }
 
-function stateView(run: Run, label: string, now: number): RunView {
+function stateView(run: Run, label: string, now: number, on: RunOn): RunView {
   // How its processes ended is said after a stop or a time limit, where the person asked for an
   // end; after an end of its own only when something it left had to be ended.
   const ended =
@@ -115,7 +118,7 @@ function stateView(run: Run, label: string, now: number): RunView {
     case "queued":
       return {
         tone: "waiting",
-        status: [msg("run.waiting", { why: run.waiting ?? "none", label })],
+        status: [msg("run.waiting", { why: run.waiting ?? "none", label, on })],
         stoppable: true,
       };
     case "starting":

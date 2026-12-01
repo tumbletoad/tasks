@@ -3150,6 +3150,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "M6.page.e2e.run-node",
+      "title": "In the browser: Run on a project works through it in the background; its question shows under the project's heading, and a reply there is a run of its own whose answer shows in its place",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "M6.page.e2e.needs",
       "title": "In the browser: a run that needs the person shows its question and is findable from the row and Agents; a signed-out agent's failure is said in its own words",
       "owner": "M6",
@@ -4781,15 +4788,29 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A2.install.windows-uninstall",
+      "title": "The per-user Windows install's uninstall: a stable launcher that is a copy with the current version's bytes goes, one that changed stays and is named; a file a running program holds is moved aside to go once it ended, and a space, a backup and an unrelated file in the command's folder stay",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A2.install.windows-entries",
+      "title": "The per-user Windows install's entries: the Start menu shortcut runs ttasksw.exe open with that launcher's icon; PATH gains the command's folder once, at its end, keeping its type, every other entry and its variables, and Explorer is told; Settings > Apps names the product, its publisher and a quoted absolute uninstall command; a second finish changes nothing; a failed write puts back only what that run changed, so a reinstall that fails leaves the working install's entries; the uninstall takes back only what the install record says this install added: the shortcut, the PATH entry only when the install added it and no other program is in that folder, and only the Apps key that names this install; a separate install takes back none; the processes the uninstall does not end itself are told apart from the window and the supervisor's",
+      "owner": "M2",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A2.install.daily-uninstall",
-      "title": "The daily install's stable command goes to ~/.local/bin as a link to current, recorded by its absolute path; its uninstall names and removes the versions, current, the command, the entry and install.json, and keeps the data folder, the backups, a file in the root and another tool's command, and the folders that hold them",
+      "title": "The daily install's stable command goes to ~/.local/bin as a link to current, recorded by its absolute path; its uninstall names and removes the versions, current, the command, the entry and install.json, and keeps the data folder, the backups, a file in the root and another tool's command, and the folders that hold them; a version folder goes only when its manifest proves every file in it, and one with a file saved in it or a changed file stays, named with why",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
     },
     {
       "id": "A2.cli.uninstall",
-      "title": "ttasks uninstall names everything it removes and keeps before it changes anything, changes nothing without a yes, takes the agent apps' entries back before the window, the service and the files, changes nothing else when that fails, keeps the person's files and data, and refuses a script",
+      "title": "ttasks uninstall names everything it removes and keeps before it changes anything, changes nothing without a yes, takes the agent apps' entries back before the window, the service and the files, changes nothing else when that fails, keeps the person's files and data, and refuses a script; on Windows a process of the program it would not end itself stops it before anything changes; from Settings > Apps it does not ask again and its window stays until Enter",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
@@ -4810,7 +4831,7 @@
     },
     {
       "id": "A2.desktop.windows-exe",
-      "title": "The Windows window's executable: the icon is an ICO of PNG images at the sizes Windows asks for, and Electron's executable is rewritten to carry it in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; the same input gives the same bytes",
+      "title": "The Windows executables: Electron's is rewritten to carry TTasks's icon at the sizes Windows asks for in place of its first icon group, with a version resource naming the product, its publisher, the version and the file's own name; a launcher gets the same icon and keeps the rest; the same input gives the same bytes",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]
@@ -6939,6 +6960,13 @@
     {
       "id": "A4.3.11.run.brief-as-typed",
       "title": "The person's request reaches the agent as typed, in a run's brief byte for byte and in the context pack without the blank lines around it: every line keeps its indent and its line breaks; blank words ask to work on the task",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A4.3.11.run.brief-node",
+      "title": "A run on a project or the space names it in its brief, reads its overview without task as its session, logs on it, quotes an earlier run's question on it, and without the person's words works through what is under it; a task's brief is as it was",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

@@ -604,9 +604,9 @@ export async function readBatch(
     if (typeof field === "string" && !found.changed.includes(field)) found.changed.push(field);
     // A source, link, folder, run or launch of a task, and a folder of a level above it, change what
     // the task's row shows: the event carries the task's row too, after the child, as a change
-    // that names no field of the task.
+    // that names no field of the task. A run or launch on a project or the space has no task row.
     const owners =
-      task !== undefined
+      task?.startsWith("t_") === true
         ? (ROW_CHILDREN as readonly string[]).includes(type) || type === "run" || type === "launch"
           ? [`task:${task}`]
           : []

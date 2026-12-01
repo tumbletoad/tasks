@@ -1893,27 +1893,31 @@ async function launchNodeOf(call: Call, on: string): Promise<string | undefined>
 }
 
 /**
- * The first read of a launch on a project or the space: the node as `read` gives it, the person's
- * request, and the map of what is under it, with the skills, as a task's first read has them.
+ * The first read of a project or the space (`on`, its node's ID), by a launch on it or by the
+ * session of one (a run's): the node as `read` gives it, the launch's request, and the map of what
+ * is under it, with the skills, as a task's first read has them.
  */
-async function overviewOf(call: Call, launch: FoundLaunch): Promise<Record<string, unknown>> {
+async function overviewOf(
+  call: Call,
+  on: string,
+  launch?: FoundLaunch,
+): Promise<Record<string, unknown>> {
   const reader = readerOf(call.space);
-  const isSpace = launch.task.startsWith("sp_");
-  const key = isSpace ? "space" : launch.task;
+  const isSpace = on.startsWith("sp_");
+  const key = isSpace ? "space" : on;
   let answer: Record<string, unknown>;
   try {
     const space = await readSpace(reader);
     const target = await targetIn(call, key, space.refPrefix, "launch");
     if ("page" in target) throw launchUnknown(false);
     const node = await nodeView(reader, target.node, undefined);
-    const tree = await readTree(reader, isSpace ? undefined : launch.task, key);
-    const asked = launch.request;
-    const body =
-      asked === undefined ? undefined : await readPersonsNote(reader, launch.task, asked);
+    const tree = await readTree(reader, isSpace ? undefined : on, key);
+    const asked = launch?.request;
+    const body = asked === undefined ? undefined : await readPersonsNote(reader, on, asked);
     answer = {
       view: "overview",
       as_of: tree.space.asOf,
-      bound: sessionIn(call)?.anchor.id === launch.task,
+      bound: sessionIn(call)?.anchor.id === on,
       ...(asked === undefined
         ? {}
         : {
@@ -1928,7 +1932,7 @@ async function overviewOf(call: Call, launch: FoundLaunch): Promise<Record<strin
     if (error instanceof AppError) throw error;
     throw storageFailure(error);
   }
-  await markConnected(call, launch);
+  if (launch !== undefined) await markConnected(call, launch);
   return answer;
 }
 
@@ -4659,9 +4663,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       if (input["task"] !== undefined) throw invalid("task", "Pass task or launch, not both");
       launch = await launchOf(call, input["launch"]);
       // A launch on a project or the space reads as its overview.
-      if (!launch.task.startsWith("t_")) return overviewOf(call, launch);
+      if (!launch.task.startsWith("t_")) return overviewOf(call, launch.task, launch);
       task = launch.task;
     } else {
+      // A session on a project or the space reads its own node's overview, as its start did.
+      const anchor = sessionIn(call)?.anchor;
+      if (input["task"] === undefined && anchor !== undefined && anchor.kind !== "task") {
+        return overviewOf(call, anchor.id);
+      }
       task = await taskOf(call);
     }
     // A routine reads as what it is: its schedule, its open time and its last entries.

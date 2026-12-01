@@ -6,6 +6,7 @@
 // tests: packages/web/src/theme/contrast.test.ts, scripts/lint-rules.test.ts.)
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { SUMI, WASHI } from "../../packages/web/src/theme/themes.ts";
 import { test } from "./fixture.ts";
 import {
   eachTheme,
@@ -152,19 +153,24 @@ test.describe("[A7.3.12.m5-01.e2e.strict-csp] The shell under the strict CSP", (
     await page.getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(`${world.origin}/s/${world.mira.id}/today?settings=`);
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(await background()).toBe("rgb(23, 22, 20)");
+    /** A theme's ground as the browser computes it. */
+    const ground = (hex: string) =>
+      `rgb(${[1, 3, 5].map((at) => String(Number.parseInt(hex.slice(at, at + 2), 16))).join(", ")})`;
+    const sumiGround = ground(SUMI.tokens.bg);
+    const washiGround = ground(WASHI.tokens.bg);
+    expect(await background()).toBe(sumiGround);
     await choose(page, "Washi");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "washi");
-    expect(await background()).toBe("rgb(245, 242, 235)");
+    expect(await background()).toBe(washiGround);
     await page.emulateMedia({ colorScheme: "dark" });
     // A choice made while another is on its way is sent after that one's answer: the reload waits
     // until the service kept System.
     const system = kept(page, "system");
     await choose(page, "System");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
-    expect(await background()).toBe("rgb(23, 22, 20)");
+    expect(await background()).toBe(sumiGround);
     await page.emulateMedia({ colorScheme: "light" });
-    expect(await background()).toBe("rgb(245, 242, 235)");
+    expect(await background()).toBe(washiGround);
     // The choice holds after a reload.
     await system;
     await page.reload();

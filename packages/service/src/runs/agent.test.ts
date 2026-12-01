@@ -1,8 +1,9 @@
 // A run's brief carries the person's request as they typed it, and keeps an earlier agent's
 // question apart from the person's words. Fixture text only.
 import fc from "fast-check";
+import { PRODUCT_NAME } from "@ttasks/brand";
 import { describe, expect, test } from "vitest";
-import { ASK_IN_LOG, runBrief, WORK_ON_IT } from "./agent.ts";
+import { ASK_IN_LOG, runBrief, WORK_ON_IT, WORK_THROUGH_IT } from "./agent.ts";
 
 describe("[A4.3.11.run.brief-as-typed] the person's request reaches the agent as typed", () => {
   test("an indented block keeps every line's indent and its line breaks; blank words ask to work on the task", () => {
@@ -91,5 +92,25 @@ describe("[A4.3.11.run.reply-quoted] the agent can tell the person's words from 
       questions: ["Fixture which?"],
       words: null,
     });
+  });
+});
+
+describe("[A4.3.11.run.brief-node] a run on a project or the space is told what it is and how to read it", () => {
+  test("it names the project or the space, reads its overview without task, logs on it, and without words works through it", () => {
+    const project = runBrief("p_4g8k2m6q0s4w8y2b6d0f4h8k2m", "Fixture yard", null).split("\n");
+    expect(project[0]).toBe(`${PRODUCT_NAME} project p_4g8k2m6q0s4w8y2b6d0f4h8k2m "Fixture yard".`);
+    expect(project[1]).toContain("without task: this run is its session.");
+    expect(project).toContain(ASK_IN_LOG);
+    expect(project.at(-1)).toBe(WORK_THROUGH_IT);
+    const space = runBrief("space", "Fixture home", "Fixture reply", ["Fixture which?"]);
+    expect(space.split("\n")[0]).toBe(`${PRODUCT_NAME} space "Fixture home".`);
+    expect(space).toContain(
+      "An earlier run on the space stopped to ask the person, quoted between the lines of tildes:",
+    );
+    expect(space.endsWith("The person's reply:\n\nFixture reply")).toBe(true);
+    // A task's brief is as it was.
+    expect(runBrief("M-1", "Fixture", null).split("\n")[0]).toBe(
+      `${PRODUCT_NAME} task M-1 "Fixture".`,
+    );
   });
 });
