@@ -27,12 +27,7 @@ import {
   sessionOf,
   SpaceExecutionStore,
 } from "@ttasks/launch";
-import {
-  asToday,
-  decodeRunRow,
-  type SpaceWriterHandle,
-  type WorkerConnection,
-} from "@ttasks/storage";
+import { decodeRunRow, type SpaceWriterHandle, type WorkerConnection } from "@ttasks/storage";
 import {
   processGroups as platformGroups,
   FallbackProcessGroups,
@@ -634,7 +629,7 @@ export class RunService {
     const rows = await readRunRows(served.reader, id);
     return rows.flatMap(({ row, ref }) => {
       try {
-        return [{ run: decodeRun(decodeRunRow(asToday(row))), task: ref }];
+        return [{ run: decodeRun(decodeRunRow(row)), task: ref }];
       } catch {
         return [];
       }
@@ -652,7 +647,7 @@ export class RunService {
     if (found === undefined) return undefined;
     let record: RunRecord;
     try {
-      record = decodeRun(decodeRunRow(asToday(found.row)));
+      record = decodeRun(decodeRunRow(found.row));
     } catch {
       return undefined;
     }

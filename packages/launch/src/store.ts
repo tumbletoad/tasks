@@ -90,9 +90,6 @@ export interface LaunchIntent {
   machine: string;
   instance: string;
   route: Route;
-  place: string | null;
-  /** `place` when the folder came from a place, else the space's TTasks work folder. */
-  folderKind: "place" | "work_folder";
   taskVersion: number | null;
   briefHash: string | null;
   state: IntentState;

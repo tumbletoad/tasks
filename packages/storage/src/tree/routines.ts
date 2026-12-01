@@ -40,7 +40,6 @@ import {
   type Check,
   type Input,
 } from "./commands.ts";
-import { asToday } from "./runs.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -174,7 +173,7 @@ function cancelQueued(tx: Tx, routine: string, due: number | null): void {
     if (row["state"] !== "queued") continue;
     const id = String(row["id"]);
     const moved = runAfter(
-      decodeRun(asToday(row)),
+      decodeRun(row),
       {
         run: id as Id<"ru">,
         expect: "queued",

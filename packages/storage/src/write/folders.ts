@@ -172,38 +172,9 @@ export function decodeFolder(row: Row): FolderRow {
   };
 }
 
-export const FOLDER_SQL = {
-  hasTable: "SELECT 1 AS found FROM sqlite_schema WHERE type = 'table' AND name = 'folders'",
-  folder: "SELECT * FROM folders WHERE id = $id",
-  /** An owner's live folder on one machine: at most one (the unique index). */
-  liveOf:
-    "SELECT * FROM folders WHERE owner_kind = $kind AND owner_id = $owner " +
-    "AND machine_id = $machine AND deleted_at IS NULL",
-  /** An owner's live folders on every machine, newest first. */
-  liveOfOwner:
-    "SELECT * FROM folders WHERE owner_kind = $kind AND owner_id = $owner " +
-    "AND deleted_at IS NULL ORDER BY created_seq DESC, id",
-  /** Every folder row of an owner, removed ones included. */
-  allOfOwner: "SELECT * FROM folders WHERE owner_kind = $kind AND owner_id = $owner ORDER BY id",
-  /** An owner's removed folders on one machine. */
-  removedOn:
-    "SELECT * FROM folders WHERE owner_kind = $kind AND owner_id = $owner " +
-    "AND machine_id = $machine AND deleted_at IS NOT NULL ORDER BY id",
-  /** Every live folder on a machine, a project's or a task's, whatever its owner's state. */
-  liveOn: "SELECT * FROM folders WHERE machine_id = $machine AND deleted_at IS NULL ORDER BY id",
-  machineOs: "SELECT os FROM machines WHERE id = $id",
-  machine: "SELECT id, name, os FROM machines WHERE id = $id",
-  task: "SELECT id, project_id FROM tasks WHERE id = $id",
-} as const;
-
-/** Whether the space's schema has the folders table (0.5 on). */
-export function hasFolders(conn: Connection): boolean {
-  return conn.prepare(FOLDER_SQL.hasTable).get() !== undefined;
-}
-
 /** A machine's OS as its record holds it, or undefined for a machine the space does not know. */
 export function machineOs(conn: Connection, machine: string): FolderOs | undefined {
-  const os = conn.prepare(FOLDER_SQL.machineOs).get({ id: machine })?.["os"];
+  const os = conn.prepare("SELECT os FROM machines WHERE id = $id").get({ id: machine })?.["os"];
   return os === "linux" || os === "windows" || os === "macos" ? os : undefined;
 }
 
@@ -221,15 +192,6 @@ const viewOf = (f: FolderRow): FolderView => ({
   path: f.path,
   version: f.version,
 });
-
-/** An owner's live folders, one per machine, newest first. Empty before schema 0.5. */
-export function foldersOf(conn: Connection, kind: "project" | "task", owner: string): FolderView[] {
-  if (!hasFolders(conn)) return [];
-  return conn
-    .prepare(FOLDER_SQL.liveOfOwner)
-    .all({ kind, owner })
-    .map((row) => viewOf(decodeFolder(row)));
-}
 
 /**
  * The folder a launch of `task` uses on `machine`:
