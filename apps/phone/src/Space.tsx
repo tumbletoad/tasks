@@ -21,6 +21,8 @@ import {
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { phoneCapture, type CaptureDraft } from "@ttasks/client/capture";
 import {
+  keepDraft,
+  keptDraft,
   spaceSession,
   type PageLink,
   type Saved,
@@ -135,11 +137,17 @@ export function Space(props: {
   const insets = useSafeAreaInsets();
   const [chosen, setPlace] = useState<Place>(TODAY);
   /** The capture field is open at the foot, in the bar's place. */
-  const [capturing, setCapturing] = useState(false);
+  /** Unsent words, kept from the first key so they outlast Android closing the app. */
+  const [text, setText] = useState(() => keptDraft(keep, saved));
+  const write = (next: string) => {
+    setText(next);
+    keepDraft(keep, saved, next);
+  };
+  // Words that were kept show at once, in the field they were typed in.
+  const [capturing, setCapturing] = useState(text !== "");
   const [view, setView] = useState<SpaceView | undefined>(undefined);
   const [space, setSpace] = useState(saved.space.name);
   const [held, setHeld] = useState<ReadonlyMap<string, Held>>(new Map());
-  const [text, setText] = useState("");
   const [mine, setMine] = useState<string | undefined>(undefined);
   const [note, setNote] = useState<string | undefined>(undefined);
   const session = useRef<SpaceSession | undefined>(undefined);
@@ -322,7 +330,7 @@ export function Space(props: {
     }
     setMine(live.add(capture.draft, text));
     setNote(undefined);
-    setText("");
+    write("");
   };
 
   const link = view?.link ?? { kind: "connecting" as const };
@@ -636,7 +644,7 @@ export function Space(props: {
               style={[shared.input, { color: colors.text, borderColor: colors.accent }]}
               value={text}
               onChangeText={(next) => {
-                setText(next);
+                write(next);
                 setNote(undefined);
               }}
               onSubmitEditing={add}

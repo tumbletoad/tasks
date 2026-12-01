@@ -169,6 +169,32 @@ class LinkTest {
     shown(device, "Changes")
   }
 
+  /** Words typed into the capture and not sent; the end of the test ends the app's process. */
+  @Test
+  fun typesDraft() {
+    val device = launch()
+    shown(device, "Connected")
+    val plus = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+      ?: throw AssertionError("no plus")
+    plus.click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: throw AssertionError("no capture field")
+    field.click()
+    field.text = "Pick up the parcel"
+  }
+
+  /** Started again after its process ended, the app shows the words in the field, and Enter sends them. */
+  @Test
+  fun findsDraft() {
+    val device = launch()
+    val field = device.wait(Until.findObject(By.text("Pick up the parcel")), WAIT_MS)
+      ?: throw AssertionError("the words typed before the app ended are gone")
+    shown(device, "Connected")
+    field.click()
+    device.pressEnter()
+    shown(device, "Added to Inbox")
+  }
+
   /**
    * The bar and Browse: the Inbox lists the capture, Browse the views and the project tree, a
    * project its tasks; Back goes up the tree, then to Browse, then to Today.
