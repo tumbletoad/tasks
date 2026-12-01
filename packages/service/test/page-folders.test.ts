@@ -15,7 +15,9 @@ import {
   type ListFs,
   type Listing,
 } from "../src/ops/listing.ts";
+import { GLANCE_MS, LOOK_MS } from "../src/ops/folders.ts";
 import { tempRoot } from "./harness.ts";
+import { holdLookClock, settled } from "./look-clock.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 
@@ -337,6 +339,45 @@ describe("[A7.3.12.m5-14.folders-list] The chooser lists folders by name, bounde
     });
     expect(await listFolders("\\\\nas\\", windows)).toMatchObject({ reason: "share_needed" });
     expect(await listFolders("\\\\nas", windows)).toMatchObject({ reason: "share_needed" });
+  });
+
+  it("leaves out of the first screen a drive that does not answer a glance, and waits longer for one the person opens", async () => {
+    const asked = new Set<string>();
+    const disk = fakeFs({ "C:\\": { Users: "dir" }, "D:\\": {} }, { hang: ["E:\\"] });
+    const fs: ListFs = {
+      ...disk,
+      entries: (path) => {
+        asked.add(path);
+        return disk.entries(path);
+      },
+      isFolder: (path) => {
+        asked.add(path);
+        return disk.isFolder(path);
+      },
+    };
+    const windows: ListFacts = { home: "C:\\Users\\mira", platform: "win32", fs };
+    const askedFor = async (path: string) => {
+      while (!asked.has(path)) await new Promise((resolve) => setImmediate(resolve));
+      asked.clear();
+    };
+    const clock = holdLookClock();
+    try {
+      const start = listFolders("", windows);
+      await askedFor("E:\\");
+      // The other drives have answered: only E: is still looked at.
+      await clock.waiting(1);
+      clock.advance(GLANCE_MS);
+      expect(await start).toMatchObject({ kind: "start", roots: ["C:\\", "D:\\"] });
+      const opened = listFolders("E:\\", windows);
+      await askedFor("E:\\");
+      await clock.waiting(1);
+      clock.advance(GLANCE_MS);
+      expect(await settled(opened)).toBe(false);
+      clock.advance(LOOK_MS);
+      expect(await opened).toMatchObject({ reason: "not_answering" });
+    } finally {
+      clock.restore();
+    }
   });
 
   it("makes a folder in one that exists, takes one that is there, and refuses one without its parent", async () => {

@@ -24,7 +24,12 @@ import {
   type VersionManifest,
 } from "../../packages/service/src/version/folder.ts";
 import { buildWeb } from "../../packages/web/build.ts";
-import { fetchElectron, linuxApp, type ElectronPlatform } from "../../apps/desktop/build.ts";
+import {
+  fetchElectron,
+  linuxApp,
+  windowsApp,
+  type ElectronPlatform,
+} from "../../apps/desktop/build.ts";
 import {
   INSTALLER_KINDS,
   bootstrapName,
@@ -188,7 +193,14 @@ async function makeVersionFolder(
             identity,
           ),
         }
-      : {}),
+      : platform === "win-x64"
+        ? {
+            app: await windowsApp(
+              await fetchElectron("win32-x64", join(options.work, "cache")),
+              identity,
+            ),
+          }
+        : {}),
   });
   const problems = checkVersionFolder(out);
   if (problems.length > 0)

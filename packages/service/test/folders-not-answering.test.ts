@@ -1,9 +1,11 @@
 // A project's folder that does not answer, in a call that binds it: the look is bounded, so the
-// call is refused in time and the space's other calls that decide on names go on. A real service
-// in this process, real sessions, fixture text only; the folder that does not answer is a stand-in
-// for node:fs/promises that waits at one folder's stat until the test lets it go, and says when
-// that late look has come back.
-import { mkdirSync } from "node:fs";
+// call is refused once a drive would have woken and the space's other calls that decide on names
+// go on. A folder that is only slow is bound, and a list does not call a folder missing because its
+// look is late. A real service in this process, real sessions, fixture text only; the folder that
+// does not answer is a stand-in for node:fs/promises that waits at one folder's stat until the test
+// lets it go, and says when that late look has come back. The looks' clock is the test's, moved
+// by hand: nothing waits real seconds.
+import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { GroupListResult } from "@ttasks/contracts";
@@ -39,8 +41,40 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 const { startService } = await import("../src/hub/service.ts");
+const { deepestProject, GLANCE_MS, LOOK_MS, storedForm } = await import("../src/ops/folders.ts");
+const { hereOf } = await import("../src/ops/here.ts");
+const { holdLookClock, settled } = await import("./look-clock.ts");
 const { classSession, errorOf, ownSpace } = await import("./ops-helpers.ts");
 const { removeRuntimeDir, serviceEnv, tempRoot } = await import("./harness.ts");
+
+const clock = holdLookClock();
+/** Moves the looks' clock once the held look is the only one still waiting. */
+const advance = async (ms: number) => {
+  await clock.waiting(1);
+  clock.advance(ms);
+};
+
+/** Holds the next stat of `path` until the returned release; `entered` once it was asked. */
+function hold(path: string) {
+  let release = (): void => undefined;
+  const entered = new Promise<void>((done) => {
+    gate.entered = done;
+  });
+  const finished = new Promise<void>((done) => {
+    gate.finished = done;
+  });
+  gate.release = new Promise<void>((done) => {
+    release = done;
+  });
+  gate.path = resolve(path);
+  return {
+    entered,
+    finished,
+    release: () => {
+      release();
+    },
+  };
+}
 
 let service: Awaited<ReturnType<typeof startService>>;
 let home: string;
@@ -54,6 +88,7 @@ beforeAll(async () => {
   home = join(temp.root, "h");
   work = join(temp.root, "work");
   mkdirSync(join(work, "repo"), { recursive: true });
+  mkdirSync(join(work, "slow"), { recursive: true });
   service = await startService({
     env: serviceEnv(home),
     identity: () => ({ root: false, elevated: false, package: null }),
@@ -66,6 +101,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
+  clock.restore();
   for (const s of sessions) s.close();
   await service.stop();
   removeRuntimeDir(service);
@@ -73,21 +109,11 @@ afterAll(async () => {
 });
 
 describe("[A1.3.15.folders.request-path] a project's folder that does not answer", () => {
-  test("is refused in time, holds up no other call of the space, and its late answer writes nothing", async () => {
+  test("is refused once a drive would have woken, holds up only the space's naming calls until then, and its late answer writes nothing", async () => {
     const first = await classSession(home, service.endpoint.path, "cli-script");
     const second = await classSession(home, service.endpoint.path, "cli-script");
     sessions.push(first, second);
-    let release = (): void => undefined;
-    const entered = new Promise<void>((done) => {
-      gate.entered = done;
-    });
-    const finished = new Promise<void>((done) => {
-      gate.finished = done;
-    });
-    gate.release = new Promise<void>((done) => {
-      release = done;
-    });
-    gate.path = resolve(join(work, "repo"));
+    const { entered, finished, release } = hold(join(work, "repo"));
     try {
       const stuck = first
         .call(
@@ -108,22 +134,30 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
           (error: unknown) => error,
         );
       await entered;
-      // Another call that decides on names goes on while the folder still does not answer.
-      const other = GroupListResult.parse(
-        await second.call(
-          "op/call",
-          {
-            op: "group.manage",
-            input: { action: "create", path: "Errands", request_id: "fixture-folder-late-0000002" },
-          },
-          { timeoutMs: 60_000 },
-        ),
+      // A call that decides nothing by name answers while the folder still does not answer.
+      const read = GroupListResult.parse(
+        await second.call("op/call", { op: "group.manage", input: { action: "list" } }),
       );
-      expect(other.action).toBe("create");
+      expect(read.action).toBe("list");
+      // One that decides on names takes its turn after the bind: once the look is given up.
+      const other = second.call(
+        "op/call",
+        {
+          op: "group.manage",
+          input: { action: "create", path: "Errands", request_id: "fixture-folder-late-0000002" },
+        },
+        { timeoutMs: 60_000 },
+      );
+      // A read sent after it on the same connection answers, so the create has arrived: it waits.
+      await second.call("op/call", { op: "group.manage", input: { action: "list" } });
+      expect(await settled(other)).toBe(false);
+      // A drive that wakes answers well within LOOK_MS; this one has not.
+      await advance(LOOK_MS);
       expect(errorOf(await stuck)).toMatchObject({
         code: "invalid_input",
         data: { reason: "not_answering" },
       });
+      expect(GroupListResult.parse(await other).action).toBe("create");
     } finally {
       release();
     }
@@ -135,4 +169,96 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
     expect(JSON.stringify(listed)).not.toContain("Stuck");
     expect(JSON.stringify(listed)).toContain("Errands");
   }, 60_000);
+
+  test("that is only slow is bound, and a list does not call it missing while its look is late", async () => {
+    const user = await classSession(home, service.endpoint.path, "cli-interactive");
+    sessions.push(user);
+    // The folder answers after three seconds: later than a glance, well within a person's wait.
+    let held = hold(join(work, "slow"));
+    const binding = user.call(
+      "op/call",
+      {
+        op: "group.manage",
+        input: {
+          action: "create",
+          path: "Slow/Fixture slow",
+          folder: join(work, "slow"),
+          request_id: "fixture-folder-late-0000003",
+        },
+      },
+      { timeoutMs: 60_000 },
+    );
+    await held.entered;
+    await advance(GLANCE_MS + 1_000);
+    held.release();
+    expect(GroupListResult.parse(await binding).action).toBe("create");
+    await held.finished;
+
+    const added = (await user.call("op/call", {
+      op: "task.add",
+      input: {
+        tasks: [{ title: "Fixture slow task", area: "Slow", project: "Fixture slow" }],
+        request_id: "fixture-folder-late-0000004",
+      },
+    })) as { tasks: { ref: string }[] };
+    const task = added.tasks[0]?.ref ?? "";
+    // Its digest looks at the folder only briefly: a late look leaves "missing" unsaid.
+    held = hold(join(work, "slow"));
+    const reading = user.call("op/call", { op: "task.get", input: { task } });
+    await held.entered;
+    await advance(GLANCE_MS);
+    const digest = (await reading) as { task: { folder?: Record<string, unknown> } };
+    held.release();
+    await held.finished;
+    expect(digest.task.folder).toMatchObject({ path: expect.stringContaining("slow") as string });
+    expect(digest.task.folder).not.toHaveProperty("missing");
+  }, 60_000);
+
+  test("a call's own working folder is matched while another project's folder does not answer", async () => {
+    mkdirSync(join(work, "gone"), { recursive: true });
+    const held = hold(join(work, "gone"));
+    const found = hereOf(
+      join(work, "repo"),
+      {
+        projects: [
+          { project: "p_repo", path: join(work, "repo") },
+          { project: "p_gone", path: join(work, "gone") },
+        ],
+        tasks: [],
+      },
+      { home, platform: process.platform },
+    );
+    await held.entered;
+    // The other project's folder is only glanced at.
+    await advance(GLANCE_MS);
+    const here = await found;
+    held.release();
+    await held.finished;
+    expect(here?.projects.get("p_repo")).toBe("exact");
+    expect(here?.projects.has("p_gone")).toBe(false);
+  }, 20_000);
+
+  test("a capture through a link to a project's folder keeps that project while its folder answers slowly", async () => {
+    mkdirSync(join(work, "linked"), { recursive: true });
+    symlinkSync(join(work, "linked"), join(work, "link"), "junction");
+    const platform = process.platform;
+    const folder = storedForm(join(work, "link"), home, platform);
+    const project = storedForm(join(work, "linked"), home, platform);
+    if (typeof folder === "string" || typeof project === "string") throw new Error("no folder");
+    // The link's own folder decides where the capture goes: it is waited for, past a glance.
+    const held = hold(realpathSync(join(work, "linked")));
+    const found = deepestProject(
+      folder,
+      [{ project: "p_linked", name: "Fixture", stored: project.stored }],
+      {
+        home,
+        platform,
+      },
+    );
+    await held.entered;
+    await advance(GLANCE_MS + 1_000);
+    held.release();
+    expect(await found).toMatchObject({ exact: true, projects: [{ project: "p_linked" }] });
+    await held.finished;
+  }, 20_000);
 });

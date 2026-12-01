@@ -205,12 +205,6 @@ const REFERENCE_LENGTH_STAND_IN = "L00000";
 export const CHECK_MS = 30_000;
 
 /**
- * How long a launch's look at its folder may take: long enough for a drive to spin up, short
- * enough that a share that does not answer gives the person its reason instead of a hung click.
- */
-const RESOLVE_MS = 10_000;
-
-/**
  * At most this many via_login_shell bases are kept for their claims at once; a launch past it has
  * its claim take the snapshot itself.
  */
@@ -1774,13 +1768,11 @@ ${instance}`;
    * or for none the space's work folder. `open` and the dispatch step ask it.
    */
   async resolveFolder(space: string, folder: PlanFolder | null): Promise<FolderResolution> {
-    const found = await bounded(
-      () =>
-        resolveLaunchFolder(folder, space, {
-          stateDir: this.#options.stateDir,
-          platform: this.#options.platform,
-        }),
-      RESOLVE_MS,
+    const found = await bounded(() =>
+      resolveLaunchFolder(folder, space, {
+        stateDir: this.#options.stateDir,
+        platform: this.#options.platform,
+      }),
     );
     return found === "not_answering" ? { status: "failed", reason: "not_answering" } : found;
   }

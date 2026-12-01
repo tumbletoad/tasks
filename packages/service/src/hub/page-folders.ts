@@ -150,7 +150,8 @@ export function pageFolderVerbs(host: PageFoldersHost): {
       return {
         here: {
           folder: mine.stored,
-          state,
+          // A folder whose look did not answer yet is not shown as missing.
+          state: state === "missing" ? "missing" : "here",
           ...(repo === undefined ? {} : { repo }),
         },
         elsewhere,
