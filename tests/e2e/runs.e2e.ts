@@ -889,3 +889,48 @@ test.describe("[M6.page.e2e.run-node] Two runs on a project: each that may still
     await expect(entries).toHaveCount(1);
   });
 });
+
+test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question under Needs you", () => {
+  test("each is listed on Today without Dismiss, its line opens the project, and the runs make no page read the whole snapshot again @one-browser", async ({
+    page,
+    runs: world,
+  }) => {
+    const title = `Fixture porch (${test.info().project.name})`;
+    const made = (await world.op(world.mira.id, "group.manage", {
+      action: "create",
+      path: title,
+    })) as { group: { id: string } };
+    const project = made.group.id;
+    world.codex(project, ["ask"]);
+    world.codex("space", ["ask"]);
+    // Snapshots the feed sends this page: one at the start, and none for a run's steps.
+    let snapshots = 0;
+    page.on("websocket", (ws) => {
+      ws.on("framereceived", ({ payload }) => {
+        if (String(payload).startsWith('{"type":"snapshot"')) snapshots += 1;
+      });
+    });
+    const asks = page.locator('[data-part="node-runs"] [data-part="run-said"]');
+    await signIn(page, world, `/s/${world.mira.id}/library`);
+    await showsSpace(page, world.mira.name);
+    await page.locator('[data-part="space-open"] [data-part="node-run"]').click();
+    await expect(asks).toContainText(FAKE_QUESTION, { timeout: SLOW_MS });
+    await page.getByRole("navigation").getByRole("link", { name: title }).click();
+    await page.locator('[data-part="node-run"]').click();
+    await expect(asks).toContainText(FAKE_QUESTION, { timeout: SLOW_MS });
+
+    await page.getByRole("navigation").getByRole("link", { name: "Today" }).click();
+    const needs = page.locator('[data-part="today-questions"]');
+    for (const name of [title, world.mira.name]) {
+      const line = needs.locator("li").filter({ has: page.getByRole("link", { name }) });
+      await expect(line.locator('[data-part="question"]')).toContainText(FAKE_QUESTION, {
+        timeout: SLOW_MS,
+      });
+      await expect(line.locator('[data-part="dismiss-question"]')).toHaveCount(0);
+    }
+    expect(snapshots).toBe(1);
+    await runPictures(page, "needs-nodes", () => needs.scrollIntoViewIfNeeded());
+    await needs.getByRole("link", { name: title }).click();
+    await expect(page).toHaveURL(new RegExp(`/project/${project}$`, "u"));
+  });
+});

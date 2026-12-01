@@ -5,7 +5,6 @@
 // second Run of an agent's routine while a run of it is queued or working gets that run. Their
 // moves take no base: the compare-and-set guards them. A folder is a node's default one on the
 // request's machine, as that machine spells it.
-import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { OPEN_RUN } from "../questions.ts";
 import {
@@ -124,9 +123,6 @@ function folderOn(tx: Tx, id: unknown, machine: string): string | null {
   return id;
 }
 
-/** A launch or a run row as today's decoders read one: the tree names a folder, not a place. */
-export const asToday = (row: Row): Row => ({ ...row, place_id: null });
-
 // The operation keeps its input names, so a request sent again across the change of the table
 // still replays: `task` names the node and `task_version` its version.
 const launchCreate: Run = (tx, input) => {
@@ -187,7 +183,7 @@ const launchTransition: Run = (tx, input) => {
   }
   const refused = launchMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
-  const after = launchAfter(decodeLaunch(asToday(row)), op, tx.at);
+  const after = launchAfter(decodeLaunch(row), op, tx.at);
   if (after === undefined) return { launch: { id } };
   if ("problem" in after)
     return problem(after.problem.code, after.problem.message, after.problem.field);
@@ -262,7 +258,7 @@ const runTransition: Run = (tx, input) => {
   }
   const refused = runMoveProblem(op);
   if (refused !== undefined) problem(refused.code, refused.message, refused.field);
-  const after = runAfter(decodeRun(asToday(row)), op, tx.at);
+  const after = runAfter(decodeRun(row), op, tx.at);
   if (after === undefined) return { run: { id } };
   if ("problem" in after)
     return problem(after.problem.code, after.problem.message, after.problem.field);

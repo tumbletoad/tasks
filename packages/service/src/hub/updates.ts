@@ -41,6 +41,8 @@ export const CHECK_EVERY_MS = 6 * 60 * 60_000;
 export interface UpdateStatus {
   /** Whether this install checks at all: one the installer made, from a release build. */
   readonly eligible: boolean;
+  /** The version this service runs: the one to name when no installed version is known. */
+  readonly running: string;
   /** The switch, `[updates] check`. */
   readonly check: boolean;
   /** The version current names. */
@@ -69,6 +71,8 @@ export interface UpdatesOptions {
   readonly configDir: string;
   readonly platform: NodeJS.Platform;
   readonly eligible: boolean;
+  /** The version this service runs. */
+  readonly running: string;
   /** machine.toml's `[updates] check` at the start. */
   readonly check: boolean;
   readonly manager: Manager;
@@ -175,6 +179,7 @@ export class Updates {
     const newer = this.#newer;
     return {
       eligible: this.#o.eligible,
+      running: this.#o.running,
       check: this.#check,
       installed: current,
       checked: this.#checked,

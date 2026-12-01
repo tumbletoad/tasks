@@ -39,7 +39,14 @@ import {
   TASK_OF,
 } from "../ops/tree-changes.ts";
 import { COMPACT_PAGE, compactPage, LIVE_PAGES } from "../ops/library.ts";
-import { taskColumns, taskRows, type CompactRow, type FeedHere } from "../ops/task-rows.ts";
+import {
+  nodeQuestions,
+  questionsOf,
+  taskColumns,
+  taskRows,
+  type CompactRow,
+  type FeedHere,
+} from "../ops/task-rows.ts";
 import { PREFERENCE_ROWS, spacePreferencesOf } from "../ops/preferences.ts";
 import { compactRoutine, LIVE_ROUTINES, ROUTINE_ROWS } from "../ops/routines.ts";
 
@@ -300,13 +307,16 @@ const LAUNCH_TASKS =
   `(${changedOf("c.entity = 'launches'", "c.seq > $after")})`;
 /** The space's projects, read from its tree at any depth: the feed sends them as they are. */
 const NODE_COLUMNS =
-  "n.id, n.parent_id, n.title, n.brief, n.position, n.color, n.archived_at, n.deleted_at";
+  "n.id, n.parent_id, n.title, n.brief, n.position, n.color, n.archived_at, n.deleted_at, " +
+  `${nodeQuestions("n.id")} AS x_questions`;
 const LIVE_NODES =
   `SELECT ${NODE_COLUMNS} FROM nodes n JOIN nodes p ON p.id = n.parent_id ` +
   "WHERE n.kind = 'project' AND n.deleted_at IS NULL ORDER BY p.kind <> 'space', n.position, n.id";
+/** The projects a batch changed, and those whose runs it changed: their questions may have. */
 const NODE_ROWS =
   `SELECT ${NODE_COLUMNS} FROM nodes n JOIN nodes p ON p.id = n.parent_id ` +
-  `WHERE n.kind = 'project' AND n.id IN (${changedOf(OF_PROJECT())})`;
+  `WHERE n.kind = 'project' AND (n.id IN (${changedOf(OF_PROJECT())}) OR n.id IN ` +
+  `(SELECT node_id FROM main.runs WHERE id IN (${touched("runs")})))`;
 
 /** A project's brief as a node row carries it: none when it has none. */
 const briefOf = (row: Row): { brief?: string } => {
@@ -318,6 +328,7 @@ const briefOf = (row: Row): { brief?: string } => {
 function nodeOf(row: Row): CompactNode & CompactRow {
   const color = row["color"];
   const deleted = row["deleted_at"];
+  const questions = questionsOf(row["x_questions"]);
   return {
     id: String(row["id"]),
     kind: "project",
@@ -328,6 +339,7 @@ function nodeOf(row: Row): CompactNode & CompactRow {
     ...(typeof color === "string" ? { color } : {}),
     state: row["archived_at"] === null ? "active" : "archived",
     ...(typeof deleted === "number" ? { deleted_at: deleted } : {}),
+    ...(questions.length === 0 ? {} : { questions }),
   };
 }
 /**
@@ -604,29 +616,36 @@ export async function readBatch(
     if (typeof field === "string" && !found.changed.includes(field)) found.changed.push(field);
     // A source, link, folder, run or launch of a task, and a folder of a level above it, change what
     // the task's row shows: the event carries the task's row too, after the child, as a change
-    // that names no field of the task. A run or launch on a project or the space has no task row.
+    // that names no field of the task. A run or launch on a project or the space has no task row;
+    // a project's run carries the project's row, which shows its questions.
     const owners =
       task?.startsWith("t_") === true
         ? (ROW_CHILDREN as readonly string[]).includes(type) || type === "run" || type === "launch"
           ? [`task:${task}`]
           : []
-        : type === "folder"
-          ? tasksOf(id)
-          : [];
+        : type === "run" && rows.has(`node:${task ?? ""}`)
+          ? [`node:${task ?? ""}`]
+          : type === "folder"
+            ? tasksOf(id)
+            : [];
     // A task moved takes its steps along: their rows say where they sit now.
     if (type === "task" && field === "grouping") owners.push(...(below.get(id) ?? []));
     for (const owner of owners) {
       if (entities.has(owner)) continue;
-      const of = owner.slice("task:".length);
+      const node = owner.startsWith("node:");
+      const of = owner.slice(owner.indexOf(":") + 1);
+      const row = withheld.has(owner) ? null : (rows.get(owner) ?? null);
+      // A project's row a later commit changes comes with that change: none is sent empty here.
+      if (node && row === null) continue;
       // One array, as above: a later change of the task's own fields in the commit adds to it.
       const fields: string[] = [];
       entities.set(owner, {
         changed: fields,
         entity: {
-          type: "task",
+          type: node ? "node" : "task",
           id: of,
-          task: of,
-          row: withheld.has(owner) ? null : (rows.get(owner) ?? null),
+          ...(node ? {} : { task: of }),
+          row,
           changed: fields,
         },
       });

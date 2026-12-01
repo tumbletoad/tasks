@@ -7,12 +7,11 @@ import { normaliseStored, WRITE_LIMITS } from "./request.ts";
 export const EXCERPT_CHARS = 1_200;
 
 /**
- * Whether page row `p` is shown: what holds it lives. A page on a task in the Trash goes with it,
- * unwritten; one on a routine is not shown.
+ * Whether page row `p` is shown: what holds it lives. A page on a task or a routine in the Trash
+ * goes with it, unwritten.
  */
 export const PAGE_SHOWN =
-  "EXISTS (SELECT 1 FROM main.nodes o WHERE o.id = p.owner_id AND o.kind <> 'routine' " +
-  "AND o.deleted_at IS NULL)";
+  "EXISTS (SELECT 1 FROM main.nodes o WHERE o.id = p.owner_id AND o.deleted_at IS NULL)";
 
 /**
  * How often `words` stand in `text`, overlapping ones too (`..` stands twice in `...`), and where

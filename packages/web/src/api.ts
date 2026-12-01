@@ -61,6 +61,8 @@ export interface Run {
   readonly resumable?: true;
   /** Grows with every change of the run: of two reads, the higher is newer. */
   readonly version: number;
+  /** On a project or the space: its question still waits for the person, as the service decides. */
+  readonly waits?: true;
 }
 
 /** The states a launch's record moves through. */
@@ -506,6 +508,14 @@ export class Api {
   async machineCall(
     action: "phones" | "phone_pair" | "phone_rights" | "phone_remove",
     input: Record<string, unknown>,
+  ): Promise<unknown> {
+    return this.#result(`/api/v1/machine/${action}`, input);
+  }
+
+  /** Settings > Updates (`updates`, `updates_check`, `updates_switch`, `update`). */
+  async updatesCall(
+    action: "updates" | "updates_check" | "updates_switch" | "update",
+    input: Record<string, unknown> = {},
   ): Promise<unknown> {
     return this.#result(`/api/v1/machine/${action}`, input);
   }

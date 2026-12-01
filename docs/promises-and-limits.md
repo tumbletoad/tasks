@@ -329,8 +329,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   keeps your words in its box, as not saved, with Try again. The same holds for a Library page's
   title, brief and body, and the texts of the space, an area or a project.
 - A question an agent logs on a task, or a background run ends with, waits for you under Needs you
-  on the Agents page and on Today, also once the task is finished or dropped, until you write a note on the task
-  after it or dismiss it. A run's question is also answered by a run you start after it that gets
+  on the Agents page and on Today, also once the task is finished or dropped, until you write a note or a log entry
+  on the task after it or dismiss it. A run's question is also answered by a run you start after it that gets
   to work; a logged one is not. A note you take back answers nothing. Dismiss sets aside every
   question up to the newest one the row shows, also those past the ten it shows; one asked after
   that still waits, and Undo brings them back. A task in the Trash whose run asks shows there with

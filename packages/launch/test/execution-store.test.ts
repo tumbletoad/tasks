@@ -228,7 +228,6 @@ describe("[A4.5.execution-store.contract] a launch row read back from the space"
     instance_id: "codex-work",
     machine_id: "m_0000000000000000000000000c",
     route: "terminal",
-    place_id: null,
     node_version: 3,
     brief_hash: "f".repeat(64),
     state: "dispatched",
@@ -243,7 +242,6 @@ describe("[A4.5.execution-store.contract] a launch row read back from the space"
   test("leaves out evidence a newer build added, and refuses a damaged row", () => {
     expect(decodeLaunch(row)).toMatchObject({
       state: "dispatched",
-      folderKind: "work_folder",
       evidence: { claim: "claim-1" },
       at: { prepared: 1, dispatching: 2, dispatched: 3 },
     });

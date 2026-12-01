@@ -212,7 +212,7 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     expect(container.textContent).not.toContain("The search could not be read.");
   });
 
-  test("on a tree space, a project whose notes hold the words opens its Notes; a routine shows above the tasks with no check-off and links to its card; sources follow the pages, each opening its address or its Library, with how many more match; the status line counts them", async () => {
+  test("on a tree space, a project whose notes hold the words opens its Notes; a routine shows above the tasks with no check-off and links to its window over the search; sources follow the pages, each opening its address or its Library, with how many more match; the status line counts them", async () => {
     pagesFail = false;
     tree = true;
     show();
@@ -231,7 +231,7 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
     expect(routine?.querySelector('[data-part="routine-check"]')).toBeNull();
     expect(routine?.querySelector('[data-part="routine-skip"]')).toBeNull();
     expect(routine?.querySelector('[data-part="routine-open"]')?.getAttribute("href")).toBe(
-      `/s/${SPACE.id}/routines?task=M-30`,
+      `/s/${SPACE.id}/search?routine=M-30`,
     );
     // Above the tasks' list and the pages, in the order a person reads them.
     const parts = [...container.querySelectorAll("[data-part^='found-']")].map((el) =>
@@ -255,7 +255,7 @@ describe("[A5.3.13.web.search] the pages a search of words finds", () => {
       `/s/${SPACE.id}/project/${KITCHEN}/library`,
     );
     expect(notes?.querySelector('[data-part="source-holder"]')?.getAttribute("href")).toBe(
-      `/s/${SPACE.id}/routines?task=M-30`,
+      `/s/${SPACE.id}/routines?routine=M-30`,
     );
   });
 });

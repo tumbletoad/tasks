@@ -161,7 +161,14 @@ export type {
   QueryMode,
   QueryResult,
 } from "./worker/protocol.ts";
-export { OPEN_RUN, RUN_WAITS, runAsked, treeQuestionWaits, WAITS } from "./questions.ts";
+export {
+  NODE_RUN_WAITS,
+  OPEN_RUN,
+  RUN_WAITS,
+  runAsked,
+  treeQuestionWaits,
+  WAITS,
+} from "./questions.ts";
 export { EFFORT_HOLDERS_SQL, inTrashSql, removalSeqSql } from "./write/trash.ts";
 export { appliedSql, UNDO_TARGET_SQL } from "./write/steps.ts";
 // One writer per space across processes (A2 3.4): writer.lock and writer.json, which every
@@ -272,7 +279,6 @@ export {
   folderKey,
   folderProblem,
   folderView,
-  foldersOf,
   isFolderForm,
   rebased,
   segmentsOf,
@@ -400,4 +406,3 @@ export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export { commandStands, type TreeResult } from "./tree/core.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";
-export { asToday } from "./tree/runs.ts";

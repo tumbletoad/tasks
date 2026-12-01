@@ -12,7 +12,6 @@ import { readReceipt, type Receipt, type ReceiptLookup } from "../write/receipts
 import { normaliseStored, type WriteResult } from "../write/request.ts";
 import { decodeRun, RUN_SQL, type RunRow } from "../write/runs.ts";
 import { TreeWriter, type TreeWriterOptions } from "./core.ts";
-import { asToday } from "./runs.ts";
 
 const MACHINE_OS = ["linux", "windows", "macos"] as const;
 export type MachineOs = (typeof MACHINE_OS)[number];
@@ -112,12 +111,10 @@ export class TreeSpaceWriter {
     return this.#rows(isId(machine, "m"), RUN_SQL.open, { machine }).map(decodeRun);
   }
 
-  /** Launch or run rows as today's decoders read them, none for a key that is not one. */
+  /** Launch or run rows, none for a key that is not one. */
   #rows(valid: boolean, sql: string, params: Record<string, SqlValue>): Row[] {
     if (!valid) return [];
-    return this.#conn.transaction("deferred", () =>
-      this.#conn.prepare(sql).all(params).map(asToday),
-    );
+    return this.#conn.transaction("deferred", () => this.#conn.prepare(sql).all(params));
   }
 
   /** What the projector and today's index ask of a space: a tree has its own. */
