@@ -31,7 +31,7 @@ import { classes } from "../app/css.ts";
 import { readOnly, type RowActions } from "./actions.ts";
 import { tileClick, type BusyOf } from "./launch.ts";
 import { formatInstant } from "@ttasks/client/today";
-import { renderRow, type RowContext, type RowModel } from "./model.ts";
+import { priorityTip, renderRow, type RowContext, type RowModel } from "./model.ts";
 import { sayMsg } from "./say.ts";
 import { useServes } from "../store/hooks.ts";
 import { useHasDraft, useKeptActions } from "../unsent.ts";
@@ -46,6 +46,9 @@ import {
   StarIcon,
 } from "./icons.tsx";
 import css from "./Row.module.css";
+import priorityCss from "./priority.module.css";
+
+const { cue } = classes(priorityCss, ["cue"]);
 
 const styles = classes(css, [
   "row",
@@ -65,7 +68,6 @@ const styles = classes(css, [
   "slots",
   "due",
   "age",
-  "prio",
   "effort",
   "sources",
   "source",
@@ -152,9 +154,6 @@ function Slots({
         data-tip={model.age === undefined ? undefined : say(model.age.tip)}
       >
         {model.age === undefined ? null : say(model.age.text)}
-      </span>
-      <span className={styles.prio} data-level={model.priority?.level}>
-        {model.priority === undefined ? null : say(model.priority.text)}
       </span>
       {/* Focusable, so the keyboard brings up what the level means as the mouse does. */}
       <span
@@ -389,6 +388,10 @@ function RowView({
           time: formatInstant(leaving.at ?? 0, ctx.clock, { timeStyle: "short" }),
         });
   const described = `row-${task.id}-desc`;
+  const tipOf = (priority: RowModel["priority"]) => {
+    const tip = priorityTip(priority);
+    return tip === undefined ? undefined : sayMsg(t, tip);
+  };
   const show = () => {
     actions.show(task);
   };
@@ -448,9 +451,11 @@ function RowView({
           {trashed ? null : (
             <input
               type="checkbox"
-              className={styles.box}
+              className={`${styles.box} ${cue}`}
               data-part="check"
               data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
+              data-priority={model.priority}
+              data-tip={tipOf(model.priority)}
               aria-label={sayMsg(t, model.done)}
               checked={checked}
               disabled={!checkable}

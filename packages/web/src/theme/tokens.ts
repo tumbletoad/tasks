@@ -108,6 +108,12 @@ export const ALLOWED_PAIRS: readonly Pair[] = [
   { fg: "late", bg: "late-soft", min: TEXT_MIN },
   { fg: "waiting", bg: "waiting-soft", min: TEXT_MIN },
   { fg: "review", bg: "review-soft", min: TEXT_MIN },
+  // Needs you: an agent's question stands on the wisteria tint.
+  { fg: "text", bg: "review-soft", min: TEXT_MIN },
+  { fg: "text-2", bg: "review-soft", min: TEXT_MIN },
+  { fg: "muted", bg: "review-soft", min: TEXT_MIN },
+  { fg: "control", bg: "review-soft", min: NON_TEXT_MIN },
+  { fg: "focus", bg: "review-soft", min: NON_TEXT_MIN },
   { fg: "running", bg: "running-soft", min: TEXT_MIN },
   { fg: "text", bg: "accent-soft", min: TEXT_MIN },
   { fg: "accent", bg: "accent-soft", min: TEXT_MIN },

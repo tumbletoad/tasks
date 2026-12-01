@@ -60,7 +60,9 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
     await expect(found).toBeChecked({ timeout: SLOW_MS });
     await expect(found).toBeDisabled({ timeout: SLOW_MS });
     await expect(steps.getByRole("checkbox")).toHaveCount(2);
-    await expect(steps.getByRole("checkbox").first()).toHaveAccessibleName("Write the outline");
+    await expect(steps.getByRole("checkbox").first()).toHaveAccessibleName(
+      "Done: Write the outline",
+    );
     await page.reload();
     await expect(steps.getByRole("checkbox", { name: "Find three sources" })).toBeChecked({
       timeout: SLOW_MS,

@@ -65,6 +65,7 @@ const SAMPLE = {
   years: 2,
   n: 3,
   level: 1,
+  priority: 1,
   person: "Tom Haas",
   text: "Wrong appointment times since Sunday · Ana Reyes",
   domain: "mail.example",

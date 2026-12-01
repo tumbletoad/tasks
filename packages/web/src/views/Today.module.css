@@ -1,7 +1,7 @@
 /*
  * Today's day line: the date, then a few numbers, each a quiet link to what it counts. A
- * number keeps its place and width as it changes: tabular figures in cells of one width. Only a
- * late count above zero takes a colour. Tokens only.
+ * number keeps its place and width as it changes: tabular figures in cells of one width. A count
+ * above zero takes its meaning's hue: late red, due ochre, waiting indigo, done moss. Tokens only.
  */
 
 .day {
@@ -63,6 +63,18 @@
   color: var(--k-late);
 }
 
+.number[data-kind="due"] .value:not([data-zero]) {
+  color: var(--k-due);
+}
+
+.number[data-kind="waiting"] .value:not([data-zero]) {
+  color: var(--k-waiting);
+}
+
+.number[data-kind="done"] .value:not([data-zero]) {
+  color: var(--k-accent);
+}
+
 .label {
   overflow: hidden;
   font-size: 0.75rem;
@@ -99,13 +111,25 @@
   }
 }
 
-/* The questions that wait, each under its task's title, aligned with the task rows' titles. */
+/* The questions that wait, a task's, a project's or the space's, each on a wisteria tint with an
+   edge, its words aligned with the task rows' titles. */
 .asking {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0 0 12px;
-  padding: 0 0 0 20px;
+  padding: 0 0 0 8px;
   list-style: none;
+}
+
+.asking > li {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--k-review-soft);
+  box-shadow: inset 3px 0 0 var(--k-review);
+}
+
+[dir="rtl"] .asking > li {
+  box-shadow: inset -3px 0 0 var(--k-review);
 }
 
 .askingTask {

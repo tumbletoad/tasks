@@ -101,7 +101,7 @@ function columns(id: string) {
   const li = container.querySelector<HTMLElement>(`li[data-key="${id}"]`);
   return {
     tip: li?.querySelector("[data-tone]")?.getAttribute("data-tip") ?? undefined,
-    priority: li?.querySelector("[data-level]") !== null,
+    priority: li?.querySelector("[data-priority]") !== null,
     effort: (li?.querySelector('[data-part="row-effort"]')?.textContent ?? "") !== "",
   };
 }

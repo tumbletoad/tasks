@@ -5583,6 +5583,14 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.3.12.e2e.priority-circle",
+      "title": "In Chromium and Firefox against the real service: a task's priority is its check circle: the ring is heavier the higher the priority, also in forced colours, its tip names the priority on hover and on keyboard focus, and its name says it",
+      "source": "A7 3.12",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.12.m5-11.e2e.theme-cards",
       "title": "In Chromium and Firefox against the real service: Appearance in Settings offers System, Washi and Sumi in that order, as one radio group of cards each drawn in its theme's colours; with no choice made System is chosen, and the page follows a light and a dark machine; pictures at 1,440 and 390 px, axe clean, no sideways scroll",
       "source": "A7 3.12 M5.11",

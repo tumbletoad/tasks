@@ -1,0 +1,24 @@
+/*
+ * A task's priority on its circle, for a row, a step and a routine alike: a ring in seal red, ochre
+ * or indigo with a soft fill, and the higher the priority the heavier the ring, so the weight tells
+ * it where colour does not (forced colours keep a border's width). The circle reads --ring, --fill
+ * and --weight; none set, it is its plain self. Tokens only.
+ */
+
+.cue[data-priority="1"] {
+  --ring: var(--k-late);
+  --fill: var(--k-late-soft);
+  --weight: 3px;
+}
+
+.cue[data-priority="2"] {
+  --ring: var(--k-due);
+  --fill: var(--k-due-soft);
+  --weight: 2px;
+}
+
+.cue[data-priority="3"] {
+  --ring: var(--k-waiting);
+  --fill: var(--k-waiting-soft);
+  --weight: 1.5px;
+}
