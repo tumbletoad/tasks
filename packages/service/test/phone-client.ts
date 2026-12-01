@@ -49,9 +49,12 @@ export type Opened =
   | { readonly kind: "pin_rejected" }
   | { readonly kind: "served"; readonly link: PhoneLink; readonly hello: Record<string, unknown> }
   | { readonly kind: "removed" }
-  /** The computer names its own protocol, refusing another. */
+  /** The computer names its own protocol in the one frame before it closes, refusing another. */
   | { readonly kind: "update"; readonly protocol: unknown }
-  | { readonly kind: "refused" };
+  /** Closed without a frame: the computer's silent refusal. */
+  | { readonly kind: "refused" }
+  /** Neither a frame nor a close in time. */
+  | { readonly kind: "timeout" };
 
 /** TLS to `addr`, with the pin checked before anything is written. */
 export function tlsTo(
@@ -159,9 +162,29 @@ export async function openLink(
     },
   };
   ws.send(JSON.stringify({ type: "open", protocol: LINK_PROTOCOL, ...open }));
-  const first = await next(() => true, 10_000).catch(() => undefined);
-  if (first?.["type"] === "hello") return { kind: "served", link, hello: first };
-  if (first?.["type"] === "removed") return { kind: "removed" };
-  if (first?.["type"] === "update") return { kind: "update", protocol: first["protocol"] };
-  return { kind: "refused" };
+  let first: Record<string, unknown>;
+  try {
+    first = await next(() => true, 10_000);
+  } catch {
+    // No frame: a close is the computer's silent refusal, and no close either is a timeout.
+    return ws.readyState === WebSocket.CLOSED ? { kind: "refused" } : { kind: "timeout" };
+  }
+  if (first["type"] === "hello") return { kind: "served", link, hello: first };
+  if (first["type"] === "removed") return { kind: "removed" };
+  if (first["type"] === "update") {
+    // One frame, then the close: nothing more comes on a link that was not served.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      closed,
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 10_000);
+      }),
+    ]);
+    clearTimeout(timer);
+    if (ws.readyState !== WebSocket.CLOSED || messages.length !== 1) {
+      throw new Error("an update is the one frame before the link closes");
+    }
+    return { kind: "update", protocol: first["protocol"] };
+  }
+  throw new Error(`the first frame was ${JSON.stringify(first["type"])}`);
 }
