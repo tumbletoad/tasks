@@ -78,7 +78,7 @@ export function readTrialInput(text: string): TrialInput | undefined {
   if (input.format !== TRIAL_FORMAT || !Array.isArray(input.spaces)) return undefined;
   const spaces = input.spaces as unknown[];
   if (!spaces.every((id) => typeof id === "string")) return undefined;
-  return { format: TRIAL_FORMAT, spaces: spaces as string[] };
+  return { format: TRIAL_FORMAT, spaces };
 }
 
 /**

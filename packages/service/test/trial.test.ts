@@ -43,7 +43,7 @@ function setUp(machine: Id<"m">) {
 
 /** A space this machine's service opened as its writer in `folder`. */
 async function written(home: string, folder: string, machine: Id<"m">) {
-  const made = await createSpace(await checkedDriver(), folder, {
+  const made = createSpace(await checkedDriver(), folder, {
     name: "Work",
     ownerLabel: "Mira",
     machineId: machine,
