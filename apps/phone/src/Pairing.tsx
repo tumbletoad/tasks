@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Text, TextInput, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { pairWith, type Saved } from "@ttasks/client/link";
-import { parsePairing, type Pairing } from "@ttasks/contracts/link";
+import { LINK_PROTOCOL, pairingVersion, parsePairing, type Pairing } from "@ttasks/contracts/link";
 import { connectSocket, native } from "./link/socket.ts";
 import { Button, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
@@ -28,7 +28,15 @@ export function Scanner(props: {
     if (taken.current) return;
     const qr = parsePairing(text);
     if (qr === undefined) {
-      setNote(WORDS.notACode);
+      // A code of another version of the link says which side to update.
+      const version = pairingVersion(text);
+      setNote(
+        version === undefined
+          ? WORDS.notACode
+          : version > LINK_PROTOCOL
+            ? WORDS.updatePhone
+            : WORDS.updateComputer,
+      );
       return;
     }
     taken.current = true;
@@ -135,9 +143,13 @@ export function Name(props: {
     setProblem(
       paired.kind === "removed"
         ? WORDS.codeGone
-        : paired.pin
+        : paired.why === "pin"
           ? WORDS.codeOtherKey
-          : WORDS.couldNotPair,
+          : paired.why === "update-phone"
+            ? WORDS.updatePhone
+            : paired.why === "update-computer"
+              ? WORDS.updateComputer
+              : WORDS.couldNotPair,
     );
   };
 

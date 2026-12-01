@@ -372,7 +372,13 @@ export function Space(props: {
     link.kind === "connected"
       ? WORDS.connected
       : link.kind === "offline"
-        ? WORDS.away
+        ? link.why === "update-phone"
+          ? WORDS.updatePhone
+          : link.why === "update-computer"
+            ? WORDS.updateComputer
+            : link.why === "refused"
+              ? WORDS.refused
+              : WORDS.away
         : WORDS.connecting;
   const lastHold = [...held.values()].at(-1);
   const captured =
@@ -596,7 +602,7 @@ export function Space(props: {
           {closed === undefined ? null : (
             <Text style={[shared.small, { color: colors.text }]}>{closed}</Text>
           )}
-          {link.kind === "offline" && link.pin ? (
+          {link.kind === "offline" && link.why === "pin" ? (
             <Text style={[shared.small, { color: colors.muted }]}>{WORDS.otherKey}</Text>
           ) : null}
           {link.kind === "offline" ? (

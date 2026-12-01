@@ -603,6 +603,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   once. When this computer refuses it,
   the phone says so with your words. A check-off still on the phone is taken back by its Undo
   without this computer hearing of it.
+- When the phone and this computer run versions of TTasks that cannot talk to each other, both say
+  which one to update: the phone in place of "Can't reach the computer", Settings > Phones beside
+  that phone. The phone keeps its pairing and everything that waits on it. Only a paired phone
+  learns this computer's version. A TTasks from before this cannot say it: such a phone says it
+  cannot reach the computer, and a newer phone says such a computer would not open the link.
 
 ## Installing and updating
 

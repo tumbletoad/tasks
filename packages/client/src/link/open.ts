@@ -2,7 +2,9 @@
 // pairing with a code the first time and without one after, the hello read for the space, and
 // `removed` told apart from a lost connection. Each of the computer's addresses in turn, each
 // attempt bounded through the hello. A connection that closes or never comes leaves the pairing as
-// it is: only the computer's explicit `removed` ends it.
+// it is: only the computer's explicit `removed` ends it. A computer on another version of the link
+// says its own (`update`), so the phone can say which side to update; one too old to say it closes
+// without a word once it read the `open`, and the phone tells that apart from no answer at all.
 //
 // It runs over a socket it is handed (`Connect`): the phone app hands it its native link, the tests
 // a Node one against the real service.
@@ -38,6 +40,14 @@ export interface Hello {
   readonly link: { readonly space: { readonly id: string; readonly name: string } };
 }
 
+/**
+ * Why the link is not up: no answer (`away`); another key at an address (`pin`); the paired computer
+ * closed without a word once it read the `open` (`refused`: TTasks there may be older than this
+ * phone's, or it no longer knows this phone); or TTasks on one side is older than on the other and
+ * that side is to be updated (`update-phone`, `update-computer`).
+ */
+export type Down = "away" | "pin" | "refused" | "update-phone" | "update-computer";
+
 export type Opened =
   | {
       readonly kind: "served";
@@ -47,8 +57,7 @@ export type Opened =
       readonly saved: Saved;
     }
   | { readonly kind: "removed" }
-  /** `pin`: an address answered with another key. */
-  | { readonly kind: "offline"; readonly pin: boolean };
+  | { readonly kind: "offline"; readonly why: Down };
 
 /** One address, from the TCP connect through the hello. */
 const ATTEMPT_MS = 10_000;
@@ -93,11 +102,28 @@ interface Pair {
   readonly platform: "android";
 }
 
-/** `sent`: the `open` went out, so the computer may have acted on it. */
+/**
+ * `sent`: the `open` went out, so the computer may have acted on it. `refused`: then the computer
+ * closed the connection without a word.
+ */
 type Attempt =
   | { readonly kind: "served"; readonly hello: Hello; readonly socket: LinkSocket }
   | { readonly kind: "removed" }
-  | { readonly kind: "failed"; readonly pin: boolean; readonly sent: boolean };
+  | { readonly kind: "update"; readonly why: "update-phone" | "update-computer" }
+  | {
+      readonly kind: "failed";
+      readonly pin: boolean;
+      readonly sent: boolean;
+      readonly refused: boolean;
+    };
+
+/** The computer's other version of the link, which it names when it will not serve this one. */
+function updateOf(message: unknown): Attempt | undefined {
+  if (!isRecord(message) || message["type"] !== "update") return undefined;
+  const theirs = message["protocol"];
+  if (typeof theirs !== "number" || theirs === LINK_PROTOCOL) return undefined;
+  return { kind: "update", why: theirs > LINK_PROTOCOL ? "update-phone" : "update-computer" };
+}
 
 /**
  * One walk over the computer's addresses. Cancelling it ends its attempt now, closes that socket
@@ -145,20 +171,20 @@ function attempt(
         }
         if (helloFor(message, saved.space.id)) finish({ kind: "served", hello: message, socket });
         else if (isRecord(message) && message["type"] === "removed") finish({ kind: "removed" });
-        else finish({ kind: "failed", pin, sent });
+        else finish(updateOf(message) ?? { kind: "failed", pin, sent, refused: false });
       },
       error: (kind) => {
         pin = kind === "pin";
       },
       close: () => {
-        finish({ kind: "failed", pin, sent });
+        finish({ kind: "failed", pin, sent, refused: sent });
       },
     });
     walk.end = () => {
-      finish({ kind: "failed", pin, sent });
+      finish({ kind: "failed", pin, sent, refused: false });
     };
     const timer = setTimeout(() => {
-      finish({ kind: "failed", pin, sent });
+      finish({ kind: "failed", pin, sent, refused: false });
     }, ATTEMPT_MS);
   });
 }
@@ -181,11 +207,16 @@ export interface Opening {
   cancel(): void;
 }
 
+/** Why a walk over the addresses served nothing: the computer's own refusal over another key. */
+const downOf = (refused: boolean, pin: boolean): Down =>
+  refused ? "refused" : pin ? "pin" : "away";
+
 /** The link to the paired computer, at the first of its addresses that serves the phone. */
 export function openLink(connect: Connect, saved: Saved): Opening {
   const walk: Walk = { cancelled: false };
   const run = async (): Promise<Opened> => {
     let pin = false;
+    let refused = false;
     for (const addr of saved.addrs) {
       // A cancel comes while an attempt waits: it ends that attempt, and this stops the walk.
       const outcome = await attempt(connect, addr, saved, walk);
@@ -195,9 +226,11 @@ export function openLink(connect: Connect, saved: Saved): Opening {
       }
       if (outcome.kind === "served") return served(outcome, addr, saved);
       if (outcome.kind === "removed") return outcome;
+      if (outcome.kind === "update") return { kind: "offline", why: outcome.why };
       pin ||= outcome.pin;
+      refused ||= outcome.refused;
     }
-    return { kind: "offline", pin };
+    return { kind: "offline", why: downOf(refused, pin) };
   };
   return {
     done: run(),
@@ -222,12 +255,14 @@ export async function pairWith(connect: Connect, qr: Pairing, name: string): Pro
     const first = await attempt(connect, addr, qr, walk, pair);
     if (first.kind === "served") return served(first, addr, qr);
     if (first.kind === "removed") return first;
+    if (first.kind === "update") return { kind: "offline", why: first.why };
     if (first.sent) {
       const again = await attempt(connect, addr, qr, walk);
       if (again.kind === "served") return served(again, addr, qr);
-      return again.kind === "removed" ? again : { kind: "offline", pin: false };
+      if (again.kind === "update") return { kind: "offline", why: again.why };
+      return again.kind === "removed" ? again : { kind: "offline", why: "away" };
     }
     pin ||= first.pin;
   }
-  return { kind: "offline", pin };
+  return { kind: "offline", why: pin ? "pin" : "away" };
 }
