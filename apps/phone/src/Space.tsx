@@ -43,6 +43,7 @@ import {
   countedViewOf,
   formatDay,
   formatWhen,
+  searchOf,
   subtreeGroups,
   todayOf,
   underFilter,
@@ -56,7 +57,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
-import { searchOf } from "./search.ts";
 import { connectSocket, keep, native } from "./link/socket.ts";
 import { Button, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";

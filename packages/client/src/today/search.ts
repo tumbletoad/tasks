@@ -1,8 +1,9 @@
-// What Search finds among the rows the phone holds: the open tasks whose title or project's name
+// What the phone's Search finds among the rows it holds: the open tasks whose title or project's name
 // holds every word typed, then the live projects whose name holds them all, as Browse lists them.
 // Case and accents do not count. Finished tasks, notes and pages are on the computer only.
-import { trail, type NodeRow, type TaskRow } from "@ttasks/client/store";
-import { sidebarTree, type TreeEntry } from "@ttasks/client/today";
+import type { NodeRow, TaskRow } from "../store/rows.ts";
+import { trail } from "../store/tree.ts";
+import { sidebarTree, type TreeEntry } from "./groups.ts";
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 

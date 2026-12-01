@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TaskRow } from "@ttasks/client/store";
-import { areaNode, projectNode, treeOf } from "@ttasks/client/test/nodes";
+import { areaNode, projectNode, treeOf } from "../../test/nodes.ts";
+import type { TaskRow } from "../store/rows.ts";
 import { searchOf } from "./search.ts";
 
 const garden = areaNode({ id: "p_garden", title: "Garden", position: "a" });
