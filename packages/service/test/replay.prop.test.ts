@@ -1070,6 +1070,8 @@ const ticket = (key: string) => ({
   title: "Fixture ticket",
 });
 
+const DEDUPE = "tasks.dedupe_window_days";
+
 /**
  * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
  * one in the other (50 named by its area): one more operation for each.
@@ -2486,8 +2488,9 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.add", input: { tasks: [{ title: "A" }] } },
     { op: "task.add", input: { tasks: [{ title: "A", focus: true }] } },
   ],
-  // Undo and Redo as main answers them: each refusal, and an Undo then a Redo of each kind of
-  // change a person makes; and where the writer's rule and the service's script check differ.
+  // Undo and Redo: each refusal, and an Undo then a Redo after each kind of change a person makes,
+  // those Undo passes over among them (a task made, a priority, sources, a folder, a preference);
+  // and where the writer's rule and the service's script check differ.
   "undo-redo": [
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
@@ -2601,16 +2604,23 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       user: true,
       base: true,
     },
+    // A page's text and a preference are read after each step, as no task's view shows them.
+    { op: "page.read", input: { target: "{g0}" }, user: true },
     { op: "history.undo", input: {}, user: true },
+    { op: "page.read", input: { target: "{g0}" }, user: true },
     { op: "history.redo", input: {}, user: true },
+    { op: "page.read", input: { target: "{g0}" }, user: true },
     {
       op: "prefs.manage",
       input: { action: "set", set: [{ key: "tasks.dedupe_window_days", value: 9 }] },
       user: true,
       base: true,
     },
+    { op: "prefs.manage", input: { action: "get", keys: [DEDUPE] }, user: true },
     { op: "history.undo", input: {}, user: true },
+    { op: "prefs.manage", input: { action: "get", keys: [DEDUPE] }, user: true },
     { op: "history.redo", input: {}, user: true },
+    { op: "prefs.manage", input: { action: "get", keys: [DEDUPE] }, user: true },
     // A change undone already, named again.
     {
       op: "task.update",
