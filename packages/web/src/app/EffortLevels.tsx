@@ -710,6 +710,15 @@ function Cell(props: CellProps) {
     });
     return true;
   };
+  // A field that goes away with words in it (Back, Close, another section) saves what is valid.
+  const leave = useRef(settle);
+  leave.current = settle;
+  useEffect(
+    () => () => {
+      leave.current();
+    },
+    [],
+  );
 
   const line =
     problem ??
