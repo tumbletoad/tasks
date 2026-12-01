@@ -57,7 +57,7 @@ import { Facts } from "./Facts.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
 import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
-import { Add, NotSaved, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
+import { Add, KeptWords, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
 import { useTextWrites, type TextWrites } from "./textWrites.ts";
 import {
   keepTitleDraft,
@@ -719,6 +719,8 @@ export function Context({
   const [long, setLong] = useState(false);
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
+  // The pen or Add that opens the box: a box closed by a key gives the focus back to it.
+  const opens = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useEditing(
     space,
     task.id,
@@ -735,7 +737,9 @@ export function Context({
   }, [text, open, editing]);
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
-    write === undefined ? null : <NotSaved space={space} owner={task.id} part="context" />;
+    write === undefined ? null : (
+      <KeptWords space={space} owner={task.id} part="context" open={editing} />
+    );
   if (editing && write !== undefined) {
     return (
       <div className={styles.context} data-part="context">
@@ -755,9 +759,7 @@ export function Context({
             saved(words);
             setEditing(false);
           }}
-          reopen={() => {
-            setEditing(true);
-          }}
+          opener={opens}
         />
         {notSaved}
       </div>
@@ -771,6 +773,7 @@ export function Context({
             <Add
               label={t("text.addContext")}
               part="add-context"
+              opens={opens}
               onPress={() => {
                 setEditing(true);
               }}
@@ -792,6 +795,7 @@ export function Context({
             <Pen
               label={t("text.editContext")}
               why={partial ? t("text.partial") : undefined}
+              opens={opens}
               onPress={() => {
                 setEditing(true);
               }}
@@ -1215,6 +1219,7 @@ export function TaskWindow({
   // task's line says how it ended.
   const summary = task.summary ?? "";
   const [summing, setSumming] = useEditing(space, task.id, "summary", summary, editable);
+  const sums = useRef<HTMLButtonElement>(null);
   const [summed, setSummed] = useSaved(summary);
   const ending =
     !active && task.ending !== undefined && task.ending !== "" ? task.ending : undefined;
@@ -1237,9 +1242,7 @@ export function TaskWindow({
         setSummed(words);
         setSumming(false);
       }}
-      reopen={() => {
-        setSumming(true);
-      }}
+      opener={sums}
     />
   ) : brief === undefined && !texts ? null : (
     <div
@@ -1257,6 +1260,7 @@ export function TaskWindow({
         <Add
           label={t("text.addSummary")}
           part="add-summary"
+          opens={sums}
           onPress={() => {
             setSumming(true);
           }}
@@ -1264,6 +1268,7 @@ export function TaskWindow({
       ) : (
         <Pen
           label={t("text.editSummary")}
+          opens={sums}
           onPress={() => {
             setSumming(true);
           }}
@@ -1371,7 +1376,9 @@ export function TaskWindow({
       }
       main={
         <div className={`${styles.body} ${styles.window}`} hidden={hidden} data-part="task-main">
-          {editable ? <NotSaved space={space} owner={task.id} part="summary" /> : null}
+          {editable ? (
+            <KeptWords space={space} owner={task.id} part="summary" open={summing} />
+          ) : null}
           {/* A title the person typed while the task was finished stays readable, with Copy and
               Discard; Try again only once the task is active again. */}
           <Unsaved task={task.id} field="title" finished={!active} trashed={trashed} />

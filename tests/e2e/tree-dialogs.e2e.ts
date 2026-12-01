@@ -438,7 +438,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(page.locator('[data-part="archived-line"]')).toHaveCount(0, { timeout: SLOW_MS });
   });
 
-  test("the card's picker: a typo takes the live project it is close to, never an archived one; a new name close to one is one Down away; Enter makes it and files the task, and Ctrl+Z takes back the filing, then the project", async ({
+  test("the card's picker: a typo takes the live project it is close to, never an archived one; a new name close to one is two Downs away, the first staying on the match; Enter makes it and files the task, and Ctrl+Z takes back the filing, then the project", async ({
     page,
     tree: world,
   }) => {
@@ -478,12 +478,15 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       timeout: SLOW_MS,
     });
 
-    // A new name close to a live one: that one first, the new one a Down away; Enter makes it.
+    // A new name close to a live one: that one first, and the first Down stays on it; the new one
+    // is the second Down away, and Enter makes it.
     await cardOf(page, world, tree.handles.ref);
     await pill(page, tree.handles.ref).click();
     await page.keyboard.type("Sedling");
     await expect(places(page).first()).toHaveText("Sedlings");
     await expect(places(page).nth(1)).toHaveText("New project “Sedling”");
+    await page.keyboard.press("ArrowDown");
+    await expect(places(page).first()).toHaveAttribute("data-focused", "true");
     await page.keyboard.press("ArrowDown");
     await expect(places(page).nth(1)).toHaveAttribute("data-focused", "true");
     await page.keyboard.press("Enter");
@@ -561,7 +564,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  test("Enter takes the highlighted choice when Down follows the last letter at once", async ({
+  test("Enter takes the highlighted choice when the Downs follow the last letter at once", async ({
     page,
     tree: world,
   }) => {
@@ -588,6 +591,8 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(places(page).first()).toHaveAttribute("data-focused", "true");
     await page.keyboard.type(garden.slice(-1));
     await expect(places(page).first()).toHaveText(existing);
+    // The first Down stays on the match; the second goes on to the new one.
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await expect(places(page).nth(1)).toHaveText(`New project “${garden}”`);
     await expect(places(page).nth(1)).toHaveAttribute("data-focused", "true");

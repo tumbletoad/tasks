@@ -24,7 +24,7 @@ import { useT } from "../i18n/intl.tsx";
 import { useEdits } from "../edit/useEdits.ts";
 import { useLive } from "../store/hooks.ts";
 import { Markdown } from "../task/markdown.tsx";
-import { readTextDraft, TEXT_MAX, useRefusedTexts, type TextPart } from "../unsent.ts";
+import { TEXT_MAX, useKeptTexts, type TextPart } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { Change } from "@ttasks/client/store";
 import type { NodeView } from "./calls.ts";
@@ -111,10 +111,9 @@ export function LibraryLink({
   );
 }
 
-/** Whether the person's words wait for a text: kept from before a reload, or refused by a save. */
+/** Whether the person's words wait for a text: a draft of any tab, or words a save had refused. */
 function useWaiting(space: string, owner: string, part: TextPart): boolean {
-  const refused = useRefusedTexts(space, owner, part);
-  return refused.length > 0 || readTextDraft(space, owner, part) !== undefined;
+  return useKeptTexts(space, owner, part).length > 0;
 }
 
 /** The node's own texts, as the service last read them: those it holds, and behind Details the empty ones. */
