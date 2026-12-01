@@ -70,9 +70,23 @@ jobs:
           EXPO_NO_GIT_STATUS: "1"
         run: pnpm exec expo prebuild --platform android --no-install --clean
 
+      # A download that fails (a Maven repository's file, the SDK manager's NDK) fails the build
+      # before any of our code compiles. Only then is it run once more, from fresh downloads: the
+      # SDK manager's partial ones are dropped and Gradle asks the repositories again. Any other
+      # failure, a compile error among them, fails here at once with its own words.
       - name: Build the release APK and the installed-app test
         working-directory: apps/phone/android
-        run: ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest -PreactNativeArchitectures=arm64-v8a,x86_64
+        run: |
+          build() {
+            ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest -PreactNativeArchitectures=arm64-v8a,x86_64 "$@" 2>&1 | tee "$RUNNER_TEMP/build.log"
+            return "${PIPESTATUS[0]}"
+          }
+          build && exit 0
+          downloads='Could not (resolve|find) [A-Za-z0-9._-]+:[A-Za-z0-9._-]+:|Could not (GET|HEAD|download) .?https?://|Could not parse POM https?://|Failed to install the following SDK components|InstallFailedException'
+          grep -Eq "$downloads" "$RUNNER_TEMP/build.log" || exit 1
+          echo "::warning title=Android build::A download failed; building once more from fresh downloads."
+          rm -rf "$ANDROID_HOME/.temp"
+          build --refresh-dependencies
 
       # One OkHttp: the one React Native ships, which the link module compiles against.
       - name: OkHttp on the release runtime classpath
