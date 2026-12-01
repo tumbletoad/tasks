@@ -622,7 +622,11 @@ export function refuseRealAccount(
     }
     return;
   }
-  if (windows) return;
+  // Without a root install.ps1 makes this account's daily install, and Windows has no throwaway
+  // account to give it: the smoke on a throwaway runner covers that one.
+  if (windows) {
+    throw new Error(`refusing to install for the real account: give the run a root in ${within}`);
+  }
   // The account the installer will see, asked as it asks (getent), in the run's own environment.
   const home = env === undefined ? undefined : accountHomeIn(env);
   if (home === undefined || home !== env?.["HOME"] || !isInside(home, within)) {
