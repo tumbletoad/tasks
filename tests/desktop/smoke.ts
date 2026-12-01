@@ -123,6 +123,9 @@ async function pictures(page: WindowPage, electron: ElectronApplication): Promis
         .locator("label", { hasText: theme })
         .click();
       await page.keyboard.press("Escape");
+      // Settings gives the focus back to its button once it has closed: only then is it taken away.
+      await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "hidden" });
+      await page.waitForTimeout(500);
       // No focus ring or tip left from Settings, and the pointer on no row.
       await page.evaluate(() => {
         (
