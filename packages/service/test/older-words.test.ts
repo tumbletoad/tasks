@@ -64,6 +64,7 @@ const asOf = async (): Promise<unknown> =>
 describe("[S2.older-words.receipts] a write sent under the older field names, sent again", () => {
   test("changes nothing and is answered from its receipt; a new request under those names is refused", async () => {
     const before = await asOf();
+    expect(typeof before).toBe("string");
     for (const one of fixture.sent) {
       const again = (await said(CALLERS[one.caller], one.op, one.input)) as Record<string, unknown>;
       const id = String(one.input["request_id"]);

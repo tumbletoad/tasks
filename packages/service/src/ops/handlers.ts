@@ -438,7 +438,7 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
 }
 
 /** A task's texts: cleared, they are empty, where another field is none. */
-const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
+export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
 
 /**
  * One of today's operations of an update, as the tree's own command that stands for it: a slot

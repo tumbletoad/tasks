@@ -6,10 +6,11 @@ import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import formatjs from "eslint-plugin-formatjs";
 import tseslint from "typescript-eslint";
+import knownSpreadKeys from "./scripts/eslint/known-spread-keys.js";
 import noShellExec from "./scripts/eslint/no-shell-exec.js";
 
 // Local rules that no-restricted-syntax cannot express, because they follow bindings.
-const ttasks = { rules: { "no-shell-exec": noShellExec } };
+const ttasks = { rules: { "known-spread-keys": knownSpreadKeys, "no-shell-exec": noShellExec } };
 
 const TEST_FILES = ["**/*.test.{ts,tsx,js,jsx,mjs}", "**/test/**", "tests/**"];
 
@@ -265,6 +266,8 @@ export default defineConfig([
       "no-restricted-imports": ["error", { paths: [...tmpdirImports, ...umaskImports] }],
       // exec and execSync always run a shell (A4). Applies everywhere, tests included.
       "ttasks/no-shell-exec": "error",
+      // A key spread into a typed literal is a key of its type: TypeScript does not check it.
+      "ttasks/known-spread-keys": "error",
     },
   },
   {

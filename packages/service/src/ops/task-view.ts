@@ -103,6 +103,7 @@ export type DigestFolder =
       readonly of: "task" | "project";
       readonly level?: string;
       readonly missing?: true;
+      readonly repo?: string;
     }
   | { readonly machine: string };
 

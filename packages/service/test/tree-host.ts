@@ -23,6 +23,7 @@ import {
 } from "@ttasks/storage";
 import { checkedDriver } from "@ttasks/testkit";
 import { FIXTURE_MACHINE } from "../../storage/test/fixture-requests.ts";
+import { TEXTS } from "../src/ops/handlers.ts";
 import type { OpsHost, ServedSpace } from "../src/ops/index.ts";
 import { readerOf } from "./harness.ts";
 
@@ -277,8 +278,6 @@ export function entryCommand(op: EntryOp): TreeCommand {
   }
 }
 
-/** A task's fields as the tree names them: a summary is its brief, a context its description. */
-const TREE_FIELD: Readonly<Record<string, string>> = { summary: "brief", context: "description" };
 
 /** An operation's fields, without its kind. */
 function inputOf(op: FixtureOp): Record<string, unknown> {
@@ -308,9 +307,9 @@ function toolCommand(op: FixtureOp): TreeCommand {
       };
     case "task.patch": {
       const set: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(op.set ?? {})) set[TREE_FIELD[key] ?? key] = value;
+      for (const [key, value] of Object.entries(op.set ?? {})) set[key] = value;
       // A text cleared is empty; another field, none.
-      for (const key of op.unset ?? []) set[TREE_FIELD[key] ?? key] = key in TREE_FIELD ? "" : null;
+      for (const key of op.unset ?? []) set[key] = TEXTS.has(key) ? "" : null;
       return { command: "task.patch", input: { task: op.task, set } };
     }
     case "task.context_append":
@@ -363,7 +362,7 @@ function draftOf(op: Extract<FixtureOp, { kind: "task.create" }>): Record<string
   for (const [key, value] of Object.entries(op)) {
     if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key))
       continue;
-    draft[TREE_FIELD[key] ?? key] = value;
+    draft[key] = value;
   }
   if (op.dedupe === "new") draft["on_existing"] = "create_new";
   else if (op.link_sources === true) draft["on_existing"] = "add_sources";
