@@ -631,7 +631,9 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
       { timeout: SLOW_MS },
     );
 
-    // Restore: the same group and the same answer, without the mark.
+    // Restore from the row: the same group and the same answer, without the mark.
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, removed)).toHaveCount(0);
     await rowOf(page, removed)
       .locator('[data-part="agents-in-trash"] [data-part="restore"]')
       .click();
@@ -640,10 +642,11 @@ test.describe("[A5.trash.e2e.answer] A run on a removed task that answers afterw
       timeout: SLOW_MS,
     });
     await expect(groupOf(removed)).toContainText("Needs you");
+    await expect(rowOf(page, removed).locator('[data-part="dismiss-question"]')).toBeVisible();
+    await rowOf(page, removed).locator('[data-part="title"]').click();
     await expect(taskWindow(page, removed).locator('[data-entry="run"]').first()).toContainText(
       FAKE_QUESTION,
     );
-    await expect(rowOf(page, removed).locator('[data-part="dismiss-question"]')).toBeVisible();
   });
 });
 
