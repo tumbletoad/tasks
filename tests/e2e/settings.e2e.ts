@@ -453,10 +453,10 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     await page.keyboard.press("Enter");
     await expect(heading(page)).toHaveText("Effort levels");
     await expect(page).toHaveURL(/\?settings=levels$/u);
-    // One stop: Tab from the list leaves it.
+    // One stop: Tab from the list goes on to the header's Close.
     await current.focus();
     await page.keyboard.press("Tab");
-    await expect(sections(page).filter({ has: page.locator(":focus") })).toHaveCount(0);
+    await expect(settings(page).getByRole("button", { name: "Close" })).toBeFocused();
 
     // Escape closes what is open over it first: the sheet of keys, from Keyboard.
     await sections(page).filter({ hasText: "Keyboard" }).click();
@@ -499,6 +499,59 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     await expect(settings(page)).toHaveCount(0);
     await page.locator('[data-part="top-new"]').click();
     await expect(title).toHaveValue(words);
+  });
+
+  test("a description typed in Effort levels is kept when Back closes Settings with the field still focused", async ({
+    page,
+    world,
+  }) => {
+    // Each browser edits a level of its own: the two may run at once against the one world.
+    const at = test.info().project.name === "chromium" ? 0 : 1;
+    const about = () => settings(page).locator('[data-part="level-about"]').nth(at);
+    await open(page, world, "/inbox");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await sections(page).filter({ hasText: "Effort levels" }).click();
+    await expect(about()).toBeVisible({ timeout: SLOW_MS });
+    const before = await about().inputValue();
+    try {
+      const words = `Kept through Back (${test.info().project.name})`;
+      await about().fill(words);
+      await expect(about()).toBeFocused();
+      await page.goBack();
+      await expect(settings(page)).toHaveCount(0);
+      await page.goForward();
+      await expect(about()).toHaveValue(words, { timeout: SLOW_MS });
+    } finally {
+      await about().fill(before);
+      await about().press("Enter");
+      await expect(about()).toHaveValue(before);
+    }
+  });
+
+  test("the view under Settings keeps its scroll, and a click outside closes it after a choice", async ({
+    page,
+    world,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 320 });
+    await open(page, world, "/today");
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    const scrolled = await page.evaluate(() => window.scrollY);
+    expect(scrolled).toBeGreaterThan(0);
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(heading(page)).toHaveText("Appearance");
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    await sections(page).filter({ hasText: "Keyboard" }).click();
+    await expect(heading(page)).toHaveText("Keyboard");
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+    // A choice made, the first click on the dimmed view closes Settings.
+    await sections(page).filter({ hasText: "Appearance" }).click();
+    await choose(theme(page), "Sumi");
+    await page.mouse.click(100, 200);
+    await expect(settings(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 
   test("at 390 px it fills the screen and starts at the list; a section has the way back to it", async ({
