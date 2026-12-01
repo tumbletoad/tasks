@@ -1,33 +1,59 @@
-// The app's few building blocks: its colours, light and dark, and its buttons.
+// The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
+// page's own (Sumi in the dark, Washi in the light), so one hue means the same thing in both apps.
 import { Pressable, StyleSheet, Text, useColorScheme } from "react-native";
+import { SUMI, WASHI, type Token } from "./colors.ts";
 
 export interface Colors {
   readonly background: string;
+  /** A surface above the background. */
+  readonly raised: string;
+  /** The ground of the bar at the foot, as the page's side menu's. */
+  readonly sunken: string;
   readonly text: string;
   readonly muted: string;
   readonly line: string;
+  /** Moss: where you are, done, the one action. */
   readonly accent: string;
   readonly onAccent: string;
+  readonly accentSoft: string;
+  /** The check's ring by priority, 1 to 3: seal red, ochre, indigo. */
+  readonly priority: readonly (readonly [ring: string, fill: string])[];
+  /** A project's colour, by its top-level project's slot (1 to 8, here from 0). */
+  readonly slots: readonly string[];
 }
 
+const colorsOf = (t: Readonly<Record<Token, string>>): Colors => ({
+  background: t.bg,
+  raised: t.raised,
+  sunken: t.sunken,
+  text: t.text,
+  muted: t.muted,
+  line: t.line,
+  accent: t.accent,
+  onAccent: t["accent-ink"],
+  accentSoft: t["accent-soft"],
+  priority: [
+    [t.late, t["late-soft"]],
+    [t.due, t["due-soft"]],
+    [t.waiting, t["waiting-soft"]],
+  ],
+  slots: [
+    t["slot-1"],
+    t["slot-2"],
+    t["slot-3"],
+    t["slot-4"],
+    t["slot-5"],
+    t["slot-6"],
+    t["slot-7"],
+    t["slot-8"],
+  ],
+});
+const DARK = colorsOf(SUMI);
+const LIGHT = colorsOf(WASHI);
+
+/** The phone's own light or dark setting. */
 export function useColors(): Colors {
-  return useColorScheme() === "dark"
-    ? {
-        background: "#16181c",
-        text: "#eceef1",
-        muted: "#9aa1ab",
-        line: "#2a2e35",
-        accent: "#8ab4ff",
-        onAccent: "#0d1a33",
-      }
-    : {
-        background: "#ffffff",
-        text: "#16181c",
-        muted: "#5b626d",
-        line: "#e4e6ea",
-        accent: "#2457c5",
-        onAccent: "#ffffff",
-      };
+  return useColorScheme() === "dark" ? DARK : LIGHT;
 }
 
 export function Button(props: {

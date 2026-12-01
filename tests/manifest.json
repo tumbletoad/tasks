@@ -7623,6 +7623,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S5.phone.draft",
+      "title": "The capture's unsent words are kept per pairing from the first key, come back when the app starts again, also on the emulator after its process ended, and are cleared once sent",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S5.phone.colors",
+      "title": "The phone's colours are the page's Sumi tokens in the dark and its Washi tokens in the light",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S5.link.page-rows",
       "title": "A phone's feed carries each page's row, in the snapshot and in a batch, with its title, brief, owner, task and who changed it last, never its body; a page's change no longer reaches a phone as a withheld row",
       "owner": "M6",

@@ -256,7 +256,17 @@ try {
   );
   check(captured, "and the screen says where it went: Added to Inbox");
   await pull("capture.png", "6-capture");
-  // The end of an instrumented test ends the app's process: start it as a person does.
+  // The end of an instrumented test ends the app's process, as Android ends it in the background.
+  check(await instrument("typesDraft"), "words typed into the capture and not sent");
+  check(
+    await instrument("findsDraft"),
+    "are in the field when the app starts again, and Enter sends them",
+  );
+  check(
+    await until(async () => (await found('"Pick up the parcel"')) === 1, 60_000),
+    "the kept words reached the computer once",
+  );
+  // Start it as a person does.
   await restart();
 
   // A task's card: opened from Today, a note the computer adds while it is open, and back.
@@ -318,6 +328,20 @@ try {
   await shot("10-changes");
   check(await instrument("opensChange"), "its card opens from Changes, with what the agent wrote");
   await pull("change-card.png", "11-change-card");
+  await restart();
+
+  // The bar and Browse: the Inbox holds the capture, and a project opens its list.
+  await op("task.add", {
+    tasks: [{ title: "Prune the roses", area: "Garden", project: "Roses" }],
+    request_id: `fixture-${String(Date.now())}-roses`,
+  });
+  check(
+    await instrument("browses"),
+    "the Inbox lists the capture, Browse the views and projects, a project its tasks, and Back goes up to Today",
+  );
+  await pull("inbox.png", "12-inbox");
+  await pull("browse.png", "13-browse");
+  await pull("project.png", "14-project");
   await restart();
 
   const vet = await added("Call the vet");

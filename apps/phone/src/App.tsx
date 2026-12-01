@@ -1,15 +1,16 @@
-// The app: Today for the paired space, or the way to pair. Not paired: scan the code from
-// Settings > Phones, name the phone, pair. Scan a new code from Today pairs again; a new pairing
+// The app: the paired space, or the way to pair. Not paired: scan the code from Settings > Phones,
+// name the phone, pair. Scan a new code from Browse pairs again; a new pairing
 // replaces the saved one only once it succeeded. Only the computer's `removed` forgets the pairing;
 // a lost connection keeps it.
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { forgetReads, readSaved, type Saved } from "@ttasks/client/link";
 import type { Pairing } from "@ttasks/contracts/link";
 import { keep, native } from "./link/socket.ts";
 import { Name, Scanner } from "./Pairing.tsx";
-import { Today } from "./Today.tsx";
+import { Space } from "./Space.tsx";
 import { Button, shared, useColors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
@@ -21,7 +22,16 @@ type Screen =
   | { readonly kind: "scan"; readonly back: Screen }
   | { readonly kind: "name"; readonly qr: Pairing; readonly back: Screen };
 
+/** The screen's insets (the system's bars, a cutout) reach every screen below. */
 export function App() {
+  return (
+    <SafeAreaProvider>
+      <Screens />
+    </SafeAreaProvider>
+  );
+}
+
+function Screens() {
   const [screen, setScreen] = useState<Screen>(() => {
     const saved = readSaved(native.pairing());
     return saved === undefined ? { kind: "unpaired" } : { kind: "paired", saved };
@@ -43,7 +53,7 @@ export function App() {
         </View>
       ) : null}
       {screen.kind === "paired" ? (
-        <Today
+        <Space
           key={`${screen.saved.pin}:${screen.saved.space.id}`}
           saved={screen.saved}
           colors={colors}

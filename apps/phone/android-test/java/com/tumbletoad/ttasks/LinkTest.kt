@@ -118,12 +118,15 @@ class LinkTest {
     shown(device, "1 change waits for the computer.")
   }
 
-  /** A capture: a title and Enter. The task goes to the computer, which puts it in the Inbox. */
+  /** A capture: the plus, a title and Enter. The task goes to the computer, which puts it in the Inbox. */
   @Test
   fun captures() {
     val device = launch()
     shown(device, "Connected")
-    val field = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+    val plus = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+      ?: throw AssertionError("no plus")
+    plus.click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
       ?: throw AssertionError("no capture field")
     // Enter goes to the view with the focus, as a person's tap gives it.
     field.click()
@@ -166,6 +169,60 @@ class LinkTest {
     shown(device, "Changes")
   }
 
+  /** Words typed into the capture and not sent; the end of the test ends the app's process. */
+  @Test
+  fun typesDraft() {
+    val device = launch()
+    shown(device, "Connected")
+    val plus = device.wait(Until.findObject(By.desc("New task")), WAIT_MS)
+      ?: throw AssertionError("no plus")
+    plus.click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: throw AssertionError("no capture field")
+    field.click()
+    field.text = "Pick up the parcel"
+  }
+
+  /** Started again after its process ended, the app shows the words in the field, and Enter sends them. */
+  @Test
+  fun findsDraft() {
+    val device = launch()
+    val field = device.wait(Until.findObject(By.text("Pick up the parcel")), WAIT_MS)
+      ?: throw AssertionError("the words typed before the app ended are gone")
+    shown(device, "Connected")
+    field.click()
+    device.pressEnter()
+    shown(device, "Added to Inbox")
+  }
+
+  /**
+   * The bar and Browse: the Inbox lists the capture, Browse the views and the project tree, a
+   * project its tasks; Back goes up the tree, then to Browse, then to Today.
+   */
+  @Test
+  fun browses() {
+    val device = launch()
+    shown(device, "Connected")
+    place(device, "Inbox").click()
+    shown(device, "Buy milk")
+    picture(device, "inbox.png")
+    place(device, "Browse").click()
+    shown(device, "Open")
+    shown(device, "Garden")
+    picture(device, "browse.png")
+    shown(device, "Roses").click()
+    shown(device, "Prune the roses")
+    picture(device, "project.png")
+    device.pressBack()
+    // Garden's list: Roses heads its tasks.
+    shown(device, "Prune the roses")
+    if (device.hasObject(By.text("Open"))) throw AssertionError("Back left the project for Browse")
+    device.pressBack()
+    shown(device, "Open")
+    device.pressBack()
+    shown(device, "Focus")
+  }
+
   private fun checkOff(title: String, device: UiDevice = launch()) {
     shown(device, title)
     val box = device.wait(Until.findObject(By.desc("Done: $title")), WAIT_MS)
@@ -190,6 +247,10 @@ class LinkTest {
   private fun picture(device: UiDevice, name: String) {
     instrumentation.targetContext.getExternalFilesDir(null)?.let { device.takeScreenshot(java.io.File(it, name)) }
   }
+
+  /** A place in the bar, by the word it is read with. */
+  private fun place(device: UiDevice, name: String): UiObject2 =
+    device.wait(Until.findObject(By.desc(name)), WAIT_MS) ?: throw AssertionError("no place \"$name\" in the bar")
 
   private fun shown(device: UiDevice, text: String): UiObject2 =
     device.wait(Until.findObject(By.text(text)), WAIT_MS) ?: throw AssertionError("\"$text\" is not on the screen")
