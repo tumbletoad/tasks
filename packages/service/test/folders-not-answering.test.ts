@@ -5,7 +5,7 @@
 // does not answer is a stand-in for node:fs/promises that waits at one folder's stat until the test
 // lets it go, and says when that late look has come back. The looks' clock is the test's, moved
 // by hand: nothing waits real seconds.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { GroupListResult } from "@ttasks/contracts";
@@ -41,22 +41,18 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 const { startService } = await import("../src/hub/service.ts");
-const { GLANCE_MS, LOOK_MS, lookClock } = await import("../src/ops/folders.ts");
+const { deepestProject, GLANCE_MS, LOOK_MS, storedForm } = await import("../src/ops/folders.ts");
+const { hereOf } = await import("../src/ops/here.ts");
+const { holdLookClock, settled } = await import("./look-clock.ts");
 const { classSession, errorOf, ownSpace } = await import("./ops-helpers.ts");
 const { removeRuntimeDir, serviceEnv, tempRoot } = await import("./harness.ts");
 
-/** The looks' clock: each look's limit, by the time it falls due, fired as the test moves it. */
-let now = 0;
-const limits = new Set<{ readonly at: number; readonly late: () => void }>();
-/** Moves the looks' clock on by `ms`: every look whose limit has come is given up. */
-function advance(ms: number): void {
-  now += ms;
-  for (const limit of [...limits]) {
-    if (limit.at > now) continue;
-    limits.delete(limit);
-    limit.late();
-  }
-}
+const clock = holdLookClock();
+/** Moves the looks' clock once the held look is the only one still waiting. */
+const advance = async (ms: number) => {
+  await clock.waiting(1);
+  clock.advance(ms);
+};
 
 /** Holds the next stat of `path` until the returned release; `entered` once it was asked. */
 function hold(path: string) {
@@ -87,11 +83,6 @@ let cleanup: () => void;
 const sessions: RpcSession[] = [];
 
 beforeAll(async () => {
-  lookClock((ms, late) => {
-    const limit = { at: now + ms, late };
-    limits.add(limit);
-    return () => limits.delete(limit);
-  });
   const temp = tempRoot("folders-late");
   cleanup = temp.cleanup;
   home = join(temp.root, "h");
@@ -110,7 +101,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  lookClock();
+  clock.restore();
   for (const s of sessions) s.close();
   await service.stop();
   removeRuntimeDir(service);
@@ -157,8 +148,11 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
         },
         { timeoutMs: 60_000 },
       );
+      // A read sent after it on the same connection answers, so the create has arrived: it waits.
+      await second.call("op/call", { op: "group.manage", input: { action: "list" } });
+      expect(await settled(other)).toBe(false);
       // A drive that wakes answers well within LOOK_MS; this one has not.
-      advance(LOOK_MS);
+      await advance(LOOK_MS);
       expect(errorOf(await stuck)).toMatchObject({
         code: "invalid_input",
         data: { reason: "not_answering" },
@@ -195,7 +189,7 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
       { timeoutMs: 60_000 },
     );
     await held.entered;
-    advance(GLANCE_MS + 1_000);
+    await advance(GLANCE_MS + 1_000);
     held.release();
     expect(GroupListResult.parse(await binding).action).toBe("create");
     await held.finished;
@@ -212,11 +206,59 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
     held = hold(join(work, "slow"));
     const reading = user.call("op/call", { op: "task.get", input: { task } });
     await held.entered;
-    advance(GLANCE_MS);
+    await advance(GLANCE_MS);
     const digest = (await reading) as { task: { folder?: Record<string, unknown> } };
     held.release();
     await held.finished;
     expect(digest.task.folder).toMatchObject({ path: expect.stringContaining("slow") as string });
     expect(digest.task.folder).not.toHaveProperty("missing");
   }, 60_000);
+
+  test("a call's own working folder is matched while another project's folder does not answer", async () => {
+    mkdirSync(join(work, "gone"), { recursive: true });
+    const held = hold(join(work, "gone"));
+    const found = hereOf(
+      join(work, "repo"),
+      {
+        projects: [
+          { project: "p_repo", path: join(work, "repo") },
+          { project: "p_gone", path: join(work, "gone") },
+        ],
+        tasks: [],
+      },
+      { home, platform: process.platform },
+    );
+    await held.entered;
+    // The other project's folder is only glanced at.
+    await advance(GLANCE_MS);
+    const here = await found;
+    held.release();
+    await held.finished;
+    expect(here?.projects.get("p_repo")).toBe("exact");
+    expect(here?.projects.has("p_gone")).toBe(false);
+  }, 20_000);
+
+  test("a capture through a link to a project's folder keeps that project while its folder answers slowly", async () => {
+    mkdirSync(join(work, "linked"), { recursive: true });
+    symlinkSync(join(work, "linked"), join(work, "link"), "junction");
+    const platform = process.platform;
+    const folder = storedForm(join(work, "link"), home, platform);
+    const project = storedForm(join(work, "linked"), home, platform);
+    if (typeof folder === "string" || typeof project === "string") throw new Error("no folder");
+    // The link's own folder decides where the capture goes: it is waited for, past a glance.
+    const held = hold(realpathSync(join(work, "linked")));
+    const found = deepestProject(
+      folder,
+      [{ project: "p_linked", name: "Fixture", stored: project.stored }],
+      {
+        home,
+        platform,
+      },
+    );
+    await held.entered;
+    await advance(GLANCE_MS + 1_000);
+    held.release();
+    expect(await found).toMatchObject({ exact: true, projects: [{ project: "p_linked" }] });
+    await held.finished;
+  }, 20_000);
 });

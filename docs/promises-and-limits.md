@@ -791,8 +791,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   way.
 - A folder on a drive or share that does not answer is refused after ten seconds, time enough for
   a drive to wake, but the look at it keeps one of TTasks's file threads busy until the system
-  gives up. Meanwhile the space's other calls that create groups or set folders wait. A list or a
-  task's details that cannot look at a folder within two seconds do not call it missing.
+  gives up. Meanwhile the space's other calls that create groups or set folders wait. A folder
+  that only decides what is shown (in a list, a task's details, the folders your working folder is
+  compared with, a drive on the chooser's first screen) is given two seconds, and one that has not
+  answered is not called missing. A cleared folder that does not answer in two seconds keeps its
+  marker.
 - A folder TTasks cannot write to, such as a read-only one, gets no marker and opens as before,
   without that check, and so does a folder whose marker cannot be read within ten seconds. When
   Open asked about such a folder and you chose to use it, it does not ask again while it stays

@@ -28,7 +28,7 @@ import {
 } from "@ttasks/files";
 import { identityKey, identityOf } from "@ttasks/launch";
 import { folderKey } from "@ttasks/storage";
-import { bounded, openPath, osOf } from "./folders.ts";
+import { bounded, GLANCE_MS, LOOK_MS, openPath, osOf } from "./folders.ts";
 
 /** A project or a task of a space, as a marker names it. */
 export interface MarkerOwner {
@@ -372,12 +372,12 @@ export class FolderMarkers {
    * Whether the stored folder is a folder here now, where it opens, what identifies it as marked
    * (identityFrom) and the directory it is (identityKey).
    */
-  async #folder(stored: string): Promise<Looked | undefined> {
-    const found = await this.#look(stored);
+  async #folder(stored: string, ms = LOOK_MS): Promise<Looked | undefined> {
+    const found = await this.#look(stored, ms);
     return found === "not_answering" ? undefined : found;
   }
 
-  async #look(stored: string): Promise<Looked | undefined | "not_answering"> {
+  async #look(stored: string, ms = LOOK_MS): Promise<Looked | undefined | "not_answering"> {
     const open = openPath(stored, this.#home, this.#platform);
     if (open === undefined) return undefined;
     const found = await bounded(async () => {
@@ -387,7 +387,7 @@ export class FolderMarkers {
       } catch {
         return false;
       }
-    });
+    }, ms);
     if (found === false) return undefined;
     if (found === "not_answering") return found;
     const identity = identityFrom(found);
@@ -459,15 +459,19 @@ export class FolderMarkers {
     return written === true;
   }
 
-  /** Takes `owner` off the folder `stored`: its folder there was cleared. */
+  /**
+   * Takes `owner` off the folder `stored`: its folder there was cleared. The old folder is only
+   * glanced at (GLANCE_MS): the marker queue is every Open's, and a late answer leaves the old
+   * folder's marker.
+   */
   unmark(owner: MarkerOwner, stored: string): Promise<void> {
     return this.#turn(async () => {
       this.#marks.set(this.#key(owner, stored), false);
-      const open = (await this.#folder(stored))?.open;
+      const open = (await this.#folder(stored, GLANCE_MS))?.open;
       if (open === undefined) return;
-      const before = await bounded(() => readMarker(open));
+      const before = await bounded(() => readMarker(open), GLANCE_MS);
       if (before !== "not_answering") {
-        await bounded((signal) => removeOwnerNow(open, owner, before, signal));
+        await bounded((signal) => removeOwnerNow(open, owner, before, signal), GLANCE_MS);
       }
     });
   }

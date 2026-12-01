@@ -116,7 +116,7 @@ import type { ConnectionInfo, RpcContext, RpcHandlers } from "../local/index.ts"
 import type { SpaceWriterHandle } from "@ttasks/storage";
 import { readT3Threads, type ServedSpace, type T3ThreadRow } from "../ops/index.ts";
 import { copyOf } from "../ops/copies.ts";
-import { bounded, LOOK_MS, openPath } from "../ops/folders.ts";
+import { bounded, openPath } from "../ops/folders.ts";
 import type { FolderMarkers } from "../ops/marker.ts";
 import { readRestoredLaunches, type TaskFolder } from "../ops/read.ts";
 import { runsWith } from "../runs/drivers.ts";
@@ -1766,13 +1766,11 @@ ${instance}`;
    * or for none the space's work folder. `open` and the dispatch step ask it.
    */
   async resolveFolder(space: string, folder: PlanFolder | null): Promise<FolderResolution> {
-    const found = await bounded(
-      () =>
-        resolveLaunchFolder(folder, space, {
-          stateDir: this.#options.stateDir,
-          platform: this.#options.platform,
-        }),
-      LOOK_MS,
+    const found = await bounded(() =>
+      resolveLaunchFolder(folder, space, {
+        stateDir: this.#options.stateDir,
+        platform: this.#options.platform,
+      }),
     );
     return found === "not_answering" ? { status: "failed", reason: "not_answering" } : found;
   }

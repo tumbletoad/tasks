@@ -327,7 +327,9 @@ export async function checkFolder(
  * The projects whose folder holds `folder` most closely: the folder itself, or the deepest of the
  * project folders it lies in, every project that has that folder. A project folder holds it by its
  * stored text with the machine's case rule, or by identity, so a folder reached through a link
- * still belongs to its project. A project folder that does not answer is judged by its text alone.
+ * still belongs to its project. The folder's own identities decide where a capture is filed and are
+ * waited for (LOOK_MS); a project folder that does not answer within GLANCE_MS is judged by its
+ * text alone.
  * `exact`: the folder is theirs. `looks` keeps the project folders' identities for the next folder
  * of the same call.
  */
@@ -354,7 +356,7 @@ export async function deepestProject<P extends ProjectFolder>(
     } catch {
       return [];
     }
-  }, GLANCE_MS);
+  });
   const byIdentity = await Promise.all(
     projects.map(async (p) => {
       if (up === "not_answering" || up.length === 0) return undefined;
