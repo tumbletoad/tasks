@@ -242,18 +242,17 @@ export function Space(props: {
     for (const [id, hold] of held) tasks.set(id, hold.task);
     return tasks;
   }, [view, held]);
-  const sections = useMemo(
-    (): ListSection[] =>
-      todayOf(shown.values(), clock, { changes: view?.changes ?? [] }).sections.map((section) => ({
+  /** The place's sections: Today's, or a list's, grouped as the page groups the same list. */
+  const listed = useMemo((): ListSection[] => {
+    if (place.kind === "today") {
+      const today = todayOf(shown.values(), clock, { changes: view?.changes ?? [] });
+      return today.sections.map((section) => ({
         key: section.key,
         title: WORDS.section[section.key],
         data: [...section.tasks],
-      })),
-    [shown, view, clock],
-  );
-  /** A list's sections, grouped as the page groups the same list. */
-  const listed = useMemo((): ListSection[] => {
-    if (place.kind === "today" || place.kind === "browse") return [];
+      }));
+    }
+    if (place.kind === "browse") return [];
     const tree = nodes ?? new Map<string, NodeRow>();
     const counted = place.kind === "view" ? place.view : "inbox";
     const [holds, group] =
@@ -282,7 +281,7 @@ export function Space(props: {
         data: [...part.tasks],
       }));
     });
-  }, [place, shown, nodes]);
+  }, [place, shown, nodes, view, clock]);
 
   const changeOf = useMemo(
     () =>
@@ -391,41 +390,12 @@ export function Space(props: {
           .map((node) => node.title)
           .join(" › ")
       : "";
+  /** Today's foot lists the pages agents changed. */
+  const pagesShown = place.kind === "today" ? changedPages : [];
   const go = (next: Place) => {
     setPlace(next);
     setCapturing(false);
   };
-  const rowOf = ({ item, section }: { item: TaskRow; section: ListSection }) => (
-    <Row
-      change={section.key === "changes" ? changeOf.get(item.id) : undefined}
-      task={item}
-      done={held.has(item.id)}
-      colors={colors}
-      clock={clock}
-      onCheck={check}
-      onOpen={setOpen}
-    />
-  );
-  const headingOf = ({ section }: { section: ListSection }) => (
-    <View>
-      {section.group === undefined ? null : section.node === undefined ? (
-        <Text style={[styles.group, { color: colors.text }]}>{section.group}</Text>
-      ) : (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => {
-            if (section.node !== undefined) go({ kind: "project", id: section.node });
-          }}
-          style={styles.groupLink}
-        >
-          <Text style={[styles.group, { color: colors.accent }]}>{section.group}</Text>
-        </Pressable>
-      )}
-      {section.title === undefined ? null : (
-        <Text style={[styles.section, { color: colors.muted }]}>{section.title}</Text>
-      )}
-    </View>
-  );
 
   return (
     <View ref={root} style={[shared.fill, { paddingBottom: cover }]}>
@@ -546,64 +516,82 @@ export function Space(props: {
             }}
             onScan={onScan}
           />
-        ) : place.kind === "today" ? (
-          <SectionList
-            style={shared.fill}
-            sections={sections}
-            keyExtractor={(task) => task.id}
-            stickySectionHeadersEnabled={false}
-            renderSectionHeader={headingOf}
-            renderItem={rowOf}
-            ListEmptyComponent={
-              <Text style={[shared.body, styles.empty, { color: colors.muted }]}>
-                {view?.loaded === true ? WORDS.nothing : WORDS.loading}
-              </Text>
-            }
-            ListFooterComponent={
-              changedPages.length === 0 ? (
-                <View style={styles.footer} />
-              ) : (
-                <View style={[styles.footer, styles.pages]}>
-                  <Text style={[styles.sectionLabel, { color: colors.muted }]}>
-                    {WORDS.pagesChanged}
-                  </Text>
-                  {changedPages.map((page) => (
-                    <Pressable
-                      key={page.id}
-                      accessibilityRole="link"
-                      onPress={() => {
-                        setReading({ ref: page.ref, title: page.title, brief: page.brief });
-                      }}
-                    >
-                      <Text style={[shared.body, { color: colors.accent }]}>{page.title}</Text>
-                      <Text style={[shared.small, { color: colors.muted }]}>
-                        {`${WORDS.who(page.by)} · ${formatWhen(page.at, clock)}`}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )
-            }
-          />
         ) : (
           <SectionList
-            key={place.kind === "project" ? place.id : place.kind === "view" ? place.view : "inbox"}
+            key={
+              place.kind === "project" ? place.id : place.kind === "view" ? place.view : place.kind
+            }
             style={shared.fill}
             sections={listed}
             keyExtractor={(task) => task.id}
             stickySectionHeadersEnabled={false}
-            renderSectionHeader={headingOf}
-            renderItem={rowOf}
+            renderSectionHeader={({ section }) => (
+              <View>
+                {section.group === undefined ? null : section.node === undefined ? (
+                  <Text style={[styles.group, { color: colors.text }]}>{section.group}</Text>
+                ) : (
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => {
+                      if (section.node !== undefined) go({ kind: "project", id: section.node });
+                    }}
+                    style={styles.groupLink}
+                  >
+                    <Text style={[styles.group, { color: colors.accent }]}>{section.group}</Text>
+                  </Pressable>
+                )}
+                {section.title === undefined ? null : (
+                  <Text style={[styles.section, { color: colors.muted }]}>{section.title}</Text>
+                )}
+              </View>
+            )}
+            renderItem={({ item, section }) => (
+              <Row
+                change={section.key === "changes" ? changeOf.get(item.id) : undefined}
+                task={item}
+                done={held.has(item.id)}
+                colors={colors}
+                clock={clock}
+                onCheck={check}
+                onOpen={setOpen}
+              />
+            )}
             ListEmptyComponent={
               <Text style={[shared.body, styles.empty, { color: colors.muted }]}>
                 {view?.loaded !== true
                   ? WORDS.loading
-                  : place.kind === "project"
-                    ? WORDS.empty.open
-                    : WORDS.empty[place.kind === "view" ? place.view : "inbox"]}
+                  : WORDS.empty[
+                      place.kind === "view"
+                        ? place.view
+                        : place.kind === "project"
+                          ? "open"
+                          : place.kind
+                    ]}
               </Text>
             }
-            ListFooterComponent={<View style={styles.footer} />}
+            ListFooterComponent={
+              <View style={[styles.footer, styles.pages]}>
+                {pagesShown.length === 0 ? null : (
+                  <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+                    {WORDS.pagesChanged}
+                  </Text>
+                )}
+                {pagesShown.map((page) => (
+                  <Pressable
+                    key={page.id}
+                    accessibilityRole="link"
+                    onPress={() => {
+                      setReading({ ref: page.ref, title: page.title, brief: page.brief });
+                    }}
+                  >
+                    <Text style={[shared.body, { color: colors.accent }]}>{page.title}</Text>
+                    <Text style={[shared.small, { color: colors.muted }]}>
+                      {`${WORDS.who(page.by)} · ${formatWhen(page.at, clock)}`}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            }
           />
         )}
         {lastHold === undefined ? null : (
