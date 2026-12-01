@@ -18,11 +18,19 @@ import {
   generateKeyPairSync,
   type KeyObject,
 } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { RELEASE_PUBLIC_KEYS } from "../../packages/service/src/version/release-keys.ts";
-import { trustedKeys } from "../../packages/service/src/version/release.ts";
+import { releaseAssets, trustedKeys } from "../../packages/service/src/version/release.ts";
 import { readTarGz, readZip } from "../build/archive.ts";
 import { ARCHIVE_NAME } from "../build/platforms.ts";
 import {
@@ -467,6 +475,42 @@ export function rehearsalSign(
     ...folder,
     pinned: [opensshPublicKey(createPublicKey(privateKey))],
   });
+}
+
+/**
+ * The files a rehearsal holds: a release's (releaseAssets), with its install scripts under their
+ * test names, and the marker of the key that signed it.
+ */
+export function rehearsalFiles(version: string): string[] {
+  const released = new Set([
+    ...INSTALLER_KINDS.map((kind) => installerName(kind, version, "release")),
+    bootstrapName("release"),
+  ]);
+  return [
+    ...releaseAssets(version).filter((name) => !released.has(name)),
+    ...INSTALLER_KINDS.map((kind) => installerName(kind, version, "test")),
+    bootstrapName("test"),
+    TEST_KEY_FILE,
+  ].sort();
+}
+
+/**
+ * `pnpm release check-files`: a rehearsal's folder holds exactly the files a release of its version
+ * would, by their rehearsal names, so the release a tag makes is the list the product looks for.
+ */
+export function checkRehearsalFiles(dist: string, version: string): void {
+  const expected = rehearsalFiles(version);
+  const present = readdirSync(dist).sort();
+  const extra = present.filter((name) => !expected.includes(name));
+  const missing = expected.filter((name) => !present.includes(name));
+  if (extra.length > 0 || missing.length > 0) {
+    throw new Refusal(
+      [
+        ...(extra.length > 0 ? [`It holds files a release would not: ${extra.join(", ")}.`] : []),
+        ...(missing.length > 0 ? [`It lacks ${missing.join(", ")}.`] : []),
+      ].join(" "),
+    );
+  }
 }
 
 export interface Secrets {

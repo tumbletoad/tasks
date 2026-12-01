@@ -54,6 +54,8 @@ export interface OpenOptions {
    * do, so an update swaps both stable launchers (distinctLaunchers).
    */
   readonly distinctLaunchers?: boolean;
+  /** More environment for every process of the install: its command, service and updater. */
+  readonly env?: () => Readonly<Record<string, string>>;
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -95,7 +97,7 @@ async function assemble(folders: ReturnType<typeof installsFolder>, options: Ope
   const stable = stableCommand(root);
   /** The supervisor: `<root>\bin\ttasksw.exe` (Windows). */
   const supervisor = join(root, "bin", `${PRODUCT_ID}w.exe`);
-  const env = () => testEnv();
+  const env = () => testEnv(options.env?.() ?? {});
 
   const archiveOf = (version: string): string => {
     const release = releases[version];

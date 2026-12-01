@@ -29,6 +29,7 @@ import {
   redact,
   Refusal,
   refuseInCi,
+  checkRehearsalFiles,
   rehearsalSign,
   releaseSign,
   takeSecrets,
@@ -40,6 +41,7 @@ const USAGE = [
   "       pnpm release sign --key <release key file> --dist <folder of archives> [--expect <.pub file>]",
   "       pnpm release sign-ci --dist <folder of archives>",
   "       pnpm release rehearse --dist <folder of archives> [--trust-from <commit>]",
+  "       pnpm release check-files --dist <rehearsal folder> --version <v>",
   "       pnpm release plan --mode release --tag <v-tag> --run <n> [--repo <owner/name>]",
   "       pnpm release plan --mode rehearsal --ref <commit> [--base <commit>] --run <n> [--repo <owner/name>]",
   "       pnpm release hold --tag <v-tag> [--repo <owner/name>]",
@@ -177,6 +179,12 @@ async function main(
         ),
       );
       console.log("A rehearsal: no product trusts this key, and nothing here is ever released.");
+      return 0;
+    }
+    case "check-files": {
+      const values = options(rest, { dist: str, version: str }, ["dist", "version"]);
+      checkRehearsalFiles(resolve(values.dist ?? ""), values.version ?? "");
+      log("check-files: exactly the files a release holds");
       return 0;
     }
     case "plan": {
