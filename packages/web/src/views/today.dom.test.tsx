@@ -15,11 +15,17 @@ import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { Unserved, type Api } from "../api.ts";
+import { Unserved, type Api, type Run } from "../api.ts";
 import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
-import type { BatchMessage, RoutineRow, SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import type {
+  BatchMessage,
+  NodeRow,
+  RoutineRow,
+  SnapshotMessage,
+  TaskRow,
+} from "@ttasks/client/store";
 import { TodayPage } from "./Today.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 
@@ -108,6 +114,8 @@ let api: Api;
 /** The service's finished tasks, newest first, as `task.finished` answers. */
 let finished: Record<string, unknown>[];
 let finishedReads: number;
+/** The runs the service reads for a task, a project or `space`. */
+let runsOn: (on: string) => Promise<readonly Run[]>;
 /** Held: the service's answer to `task.finished` waits until it is released. */
 let finishedGate: Promise<void>;
 /** The service cannot be reached: `task.finished` fails. */
@@ -115,6 +123,7 @@ let finishedFails: boolean;
 
 beforeEach(() => {
   seq = CURSOR.seq;
+  runsOn = () => Promise.resolve([]);
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
@@ -159,7 +168,7 @@ beforeEach(() => {
     },
     busy: () => Promise.resolve({ busy: [], last: {} }),
     receipts: () => Promise.resolve([]),
-    runs: () => Promise.resolve([]),
+    runs: (on: string) => runsOn(on),
     unserved: new Unserved(),
   } as unknown as Api;
   live = new Live({
@@ -464,6 +473,111 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(container.textContent).not.toContain("agent:");
   });
 
+  test("a project's and the space's questions are listed without Dismiss, the fourth reached in place; an archived project's leaves, and comes back once restored", async () => {
+    const asked = (ref: string, minutes: number) => ({
+      ref,
+      by: "codex-work",
+      instance: "codex-work",
+      text: `Fixture ${ref}?`,
+      at: NOW - minutes * 60_000,
+    });
+    // The space's run asks, by the service's rule: a reply stopped before it started answers nothing.
+    runsOn = (on) =>
+      Promise.resolve(
+        on === "space"
+          ? [
+              {
+                id: "ru_space",
+                instance: "codex-work",
+                state: "failed",
+                reason: "needs_input",
+                queued_at: NOW - 4 * 60_000,
+                started_at: NOW - 4 * 60_000,
+                ended_at: NOW - 3 * 60_000,
+                asked: null,
+                answer: "Fixture space?",
+                answer_final: true,
+                answer_cut: false,
+                version: 3,
+                waits: true,
+              },
+              {
+                id: "ru_reply",
+                instance: "codex-work",
+                state: "cancelled",
+                reason: null,
+                queued_at: NOW - 60_000,
+                started_at: null,
+                ended_at: NOW - 60_000,
+                asked: "Fixture reply",
+                answer: null,
+                answer_final: false,
+                answer_cut: false,
+                version: 2,
+              },
+            ]
+          : [],
+      );
+    const yard: NodeRow = {
+      ...areaNode({ id: "a_3", title: "Yard", position: "c" }, SPACE.id),
+      questions: [asked("ru_yard", 9)],
+    };
+    const rows = [
+      task(30, { title: "Asks first", questions: [asked("M-30.L1", 1)] }),
+      task(31, { title: "Asks second", questions: [asked("M-31.L1", 2)] }),
+    ];
+    await mount(<TodayPage onExpand={() => undefined} />);
+    apply({ ...snapshot(rows), nodes: [...snapshot([]).nodes, yard] });
+    await settle();
+    const needs = () => document.querySelector<HTMLElement>('[data-part="today-questions"]');
+    const lines = () =>
+      [...(needs()?.querySelectorAll(":scope > ul > li") ?? [])].map(
+        (li) => li.querySelector("a, button")?.textContent,
+      );
+    expect(lines()).toEqual(["Asks first", "Asks second", "Mira"]);
+    act(() => {
+      needs()?.querySelector<HTMLButtonElement>('[data-part="all-questions"]')?.click();
+    });
+    expect(lines()).toEqual(["Asks first", "Asks second", "Mira", "Yard"]);
+    const line = [...(needs()?.querySelectorAll(":scope > ul > li") ?? [])].at(-1);
+    expect(line?.querySelector("a")?.getAttribute("href")).toBe(`/s/${SPACE.id}/project/a_3`);
+    expect(line?.querySelector('[data-part="dismiss-question"]')).toBeNull();
+    const archived = (state: string): BatchMessage => {
+      seq += 1;
+      return {
+        type: "batch",
+        space_id: SPACE.id,
+        epoch: CURSOR.epoch,
+        incarnation: CURSOR.incarnation,
+        from: seq - 1,
+        through: seq,
+        events: [
+          {
+            seq,
+            request_id: `r${String(seq)}`,
+            actor: { kind: "user", label: "user" },
+            kind: "group.manage",
+            entities: [
+              {
+                type: "node",
+                id: yard.id,
+                row: { ...yard, state },
+                changed: ["archived"],
+                created: false,
+              },
+            ],
+          },
+        ],
+      };
+    };
+    apply(archived("archived"));
+    await settle();
+    expect(lines()).toEqual(["Asks first", "Asks second", "Mira"]);
+    apply(archived("active"));
+    await settle();
+    expect(lines()).toEqual(["Asks first", "Asks second", "Mira", "Yard"]);
+  });
+
   test("Today shows three tasks' questions and a line to all of them; a title opens its card with the focus in its field", async () => {
     const asking = Array.from({ length: 5 }, (_, i) =>
       task(20 + i, {
@@ -497,9 +611,18 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       (b) => b.textContent,
     );
     expect(titles).toEqual(["Asks 0", "Asks 1", "Asks 2"]);
-    const all = needs?.querySelector<HTMLAnchorElement>('[data-part="all-questions"]');
-    expect(all?.textContent).toBe("All 5 questions, under Needs you in Agents");
-    expect(all?.getAttribute("href")).toBe(`/s/${SPACE.id}/agents`);
+    // The rest open in place: a project's or the space's question has no other list.
+    const all = needs?.querySelector<HTMLButtonElement>('[data-part="all-questions"]');
+    expect(all?.textContent).toBe("All 5 questions");
+    act(() => {
+      all?.click();
+    });
+    expect(
+      [...(needs?.querySelectorAll<HTMLButtonElement>("li > button") ?? [])].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Asks 0", "Asks 1", "Asks 2", "Asks 3", "Asks 4"]);
+    expect(needs?.querySelector('[data-part="all-questions"]')).toBeNull();
 
     await act(async () => {
       needs?.querySelector<HTMLButtonElement>("li > button")?.click();

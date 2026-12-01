@@ -22,7 +22,8 @@ export function Questions({
   instances,
   onDismiss,
 }: {
-  readonly row: TaskRow;
+  /** A task's row, or a project's or the space's questions, which nothing dismisses. */
+  readonly row: Pick<TaskRow, "questions" | "questions_more"> & { readonly ref?: string };
   readonly instances: readonly Instance[];
   readonly onDismiss: ((newest: string) => void) | undefined;
 }) {
@@ -57,7 +58,7 @@ export function Questions({
           type="button"
           className={styles.dismiss}
           data-part="dismiss-question"
-          aria-label={t("agents.dismissLabel", { count, ref: row.ref })}
+          aria-label={t("agents.dismissLabel", { count, ref: row.ref ?? "" })}
           onClick={(event) => {
             focusAfter(event.currentTarget);
             onDismiss(newest.ref);
