@@ -22,6 +22,7 @@ import { claimRoutines } from "../src/runs/routines.ts";
 import { runView } from "../src/runs/verbs.ts";
 import { heldSessions } from "../src/monitor/index.ts";
 import { pageFolderVerbs } from "../src/hub/page-folders.ts";
+import { renderResult } from "../src/mcp/render.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 import { instanceToml } from "./harness.ts";
 import { classSession } from "./ops-helpers.ts";
@@ -633,6 +634,200 @@ describe("[S2.replay.reads] an agent's work on a task, as the person and the age
           changed: () => undefined,
         });
         record("launches of the restored space", await launches.list(space.id, { task }));
+      } finally {
+        await space.close();
+        transcript.close();
+      }
+    },
+    LONG,
+  );
+});
+
+/** A step of the task named `of`, made by the person, named `as`. */
+const step = (as: string, of: string, title: string, more: Record<string, unknown> = {}): Step => ({
+  op: "task.add",
+  input: { tasks: [{ title, under: `{${of}}`, ...more }] },
+  as,
+  user: true,
+});
+
+/**
+ * What an agent reads of a task without steps, of a task with steps (some finished, one with a
+ * step of its own) and of a step, with the person's notes for agents on the task and the project
+ * above; and what Copy and Open of such tasks say.
+ */
+const MAP_STEPS: readonly Step[] = [
+  { op: "group.manage", input: { action: "create", path: "Garden" }, user: true },
+  {
+    op: "entry.add",
+    input: { on: "Garden", kind: "note", for_agents: true, text: "Keep the tools in the shed" },
+    user: true,
+  },
+  {
+    op: "task.add",
+    input: { tasks: [{ title: "Paint the fence", area: "Garden", summary: "Two coats" }] },
+    as: "t0",
+    user: true,
+  },
+  {
+    op: "task.add",
+    input: {
+      tasks: [{ title: "Build the shelf", area: "Garden", context: "Along the north wall." }],
+    },
+    as: "p0",
+    user: true,
+  },
+  {
+    op: "entry.add",
+    input: { task: "{p0}", kind: "note", for_agents: true, text: "Use the oak boards, not pine" },
+    user: true,
+  },
+  step("s0", "p0", "Measure the wall", {
+    summary: "Borrow the laser first",
+    context: "The north wall only; the door frame counts as wall.",
+  }),
+  step("s1", "p0", "Order the boards"),
+  step("s2", "p0", "Cut the boards"),
+  step("s3", "p0", "Fix the brackets"),
+  step("s4", "p0", "Clear the corner"),
+  step("s5", "s3", "Pick the screws"),
+  { op: "task.finish", input: { task: "{s4}", outcome: "Cleared" }, user: true, base: true },
+  {
+    op: "task.update",
+    input: { task: "{s1}", set: { due: "2026-12-10", status: "waiting", waiting_on: "the yard" } },
+    user: true,
+    base: true,
+  },
+  { op: "launch.open", input: { task: "{t0}" }, user: true },
+  { op: "launch.open", input: { task: "{p0}" }, user: true },
+  {
+    op: "launch.open",
+    input: { task: "{p0}", instance: "claude-work", text: "Plan the shelf" },
+    user: true,
+    launch: "shelf",
+  },
+  { op: "task.get", input: { task: "{t0}" } },
+  { op: "task.get", input: { launch: "{shelf}" } },
+  { op: "task.get", input: { task: "{s3}" } },
+  { op: "task.get", input: { task: "{s5}" } },
+  // What list_tree lists: an archived project and a step in the Trash are counted, not listed.
+  { op: "group.manage", input: { action: "create", path: "Garden/Old" }, user: true },
+  { op: "group.manage", input: { action: "archive", path: "Garden/Old" }, user: true, base: true },
+  step("s6", "p0", "Sweep the floor"),
+  { op: "task.delete", input: { tasks: ["{s6}"] }, user: true, base: true },
+  { op: "tree.list", input: { root: "Garden" } },
+  { op: "tree.list", input: { root: "space", depth: 1 } },
+  { op: "tree.list", input: { root: "{p0}" } },
+  { op: "task.get", input: { task: "{p0}" } },
+  // A root that is archived, or in the Trash, is listed and says so.
+  { op: "tree.list", input: { root: "Garden/Old" } },
+  { op: "tree.list", input: { root: "{s6}" } },
+  // A task with more steps than a page: 60 under it.
+  { op: "task.add", input: { tasks: [{ title: "Sort the bolts" }] }, as: "b0", user: true },
+  ...[0, 1, 2].map((k): Step => ({
+    op: "task.add",
+    input: {
+      tasks: Array.from({ length: k === 2 ? 10 : 25 }, (_, i) => ({
+        title: `Bolt ${String(k * 25 + i)}`,
+        under: "{b0}",
+      })),
+    },
+    as: `b${String(k + 1)}`,
+    user: true,
+  })),
+  // One of them with 55 steps of its own, so a page of every depth ends among them.
+  ...[25, 25, 5].map((n, k): Step => ({
+    op: "task.add",
+    input: {
+      tasks: Array.from({ length: n }, (_, i) => ({
+        title: `Nut ${String(k * 25 + i)}`,
+        under: "{b1}",
+      })),
+    },
+    user: true,
+  })),
+];
+
+describe("[S2.replay.reads] what an agent reads of a task with steps, and what Copy and Open say of it", () => {
+  test(
+    "a task without steps, a task with steps by its launch, a step with a step of its own, and a step of a step: the answer and its text; Copy's pointer and Open's brief",
+    async () => {
+      const transcript = new Transcript(
+        join(
+          process.env["TTASKS_TRANSCRIPTS"] ?? join(import.meta.dirname, "transcripts", "replay"),
+          "reads-map.jsonl",
+        ),
+        true,
+      );
+      const named = new Normaliser({ root: w.root }, ["sent"]);
+      const FENCE = /ttasks-data [0-9A-Z]{4,8}\b/gu;
+      const record = (read: string, value: unknown): void => {
+        const text = JSON.stringify(value, (_, v: unknown) =>
+          typeof v === "string" ? v.replace(FENCE, "ttasks-data <fence>") : v,
+        );
+        transcript.add(named.value({ read, value: JSON.parse(text) as unknown }));
+      };
+      now[0] = START;
+      const space = await newSpace(w, "reads-map", undefined, {
+        now: () => START,
+        random: seeded("reads-map"),
+      });
+      try {
+        const reader = () => w.service.ops.spaces().find((s) => s.id === space.id)?.reader;
+        const played = await play(w, space, MAP_STEPS, outside, {
+          ops: pinned,
+          beforeStep: (i) => {
+            now[0] = START + (i + 1) * 60_000;
+          },
+          afterStep: async (done) => {
+            if (done.op !== "launch.open") return;
+            await w.recovered(space.id);
+            for (;;) {
+              const newest = await reader()?.get(
+                "SELECT state FROM main.launches ORDER BY created_seq DESC LIMIT 1",
+              );
+              const state = newest?.["state"];
+              if (state !== "prepared" && state !== "dispatching") break;
+              await new Promise((settle) => setTimeout(settle, 10));
+            }
+          },
+        });
+        for (const [i, { step: done, answer }] of played.entries()) {
+          record(`step ${String(i + 1)}`, { op: done.op, input: done.input, answer });
+          if ((done.op === "task.get" || done.op === "tree.list") && answer.status === "ok") {
+            record(
+              `step ${String(i + 1)} as an agent reads it`,
+              renderResult(done.op, answer.said),
+            );
+          }
+        }
+        // A depth-1 read of the bolts goes on at depth 1 by its cursor, whatever depth comes with
+        // it; a read of every depth names, on its second page, the rows that page stands under.
+        const bolts = refOf(played, "b0");
+        const list = async (input: Record<string, unknown>) =>
+          (await opCall(pinned, USER, { op: "tree.list", input, space: space.id })) as {
+            rows: { depth: number }[];
+            continues?: { key: string }[];
+            cursor?: string;
+          };
+        const shallow = await list({ root: bolts, depth: 1 });
+        expect(shallow.cursor).toBe("r50d1");
+        const next = await list({ root: bolts, depth: 5, cursor: shallow.cursor });
+        expect(next.rows.map((row) => row.depth)).toEqual(Array<number>(10).fill(1));
+        const first = await list({ root: bolts });
+        const second = await list({ root: bolts, cursor: first.cursor });
+        expect(second.continues?.map((above) => above.key)).toEqual([refOf(played, "b1")]);
+        record("bolts at depth 1, page 2", next);
+        record("bolts, page 2", second);
+        record("bolts, page 2, as an agent reads it", renderResult("tree.list", second));
+        // Open's brief is held by its hash: the launch keeps the hash, never the text.
+        record(
+          "the briefs Open sent",
+          await reader()?.all(
+            "SELECT reference, route, brief_hash FROM main.launches WHERE route <> 'clipboard' " +
+              "ORDER BY created_seq",
+          ),
+        );
       } finally {
         await space.close();
         transcript.close();

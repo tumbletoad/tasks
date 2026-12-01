@@ -1117,7 +1117,7 @@ const TREE_LEVELS = {
   stepOf:
     "WITH RECURSIVE up(id, depth) AS (SELECT parent_id, 1 FROM nodes WHERE id = $id " +
     "UNION ALL SELECT n.parent_id, depth + 1 FROM nodes n JOIN up ON n.id = up.id " +
-    "WHERE n.kind = 'task' AND n.parent_id IS NOT NULL) SELECT t.ref, n.title, " +
+    "WHERE n.kind = 'task' AND n.parent_id IS NOT NULL) SELECT n.id, t.ref, n.title, " +
     "(SELECT count(*) FROM pages p WHERE p.owner_id = n.id AND p.deleted_at IS NULL) AS pages, " +
     `CASE WHEN n.deleted_at IS NULL THEN NULL WHEN ${TRASHED_BY("n")} = (SELECT ` +
     `${TRASHED_BY("s")} FROM nodes s WHERE s.id = $id) THEN 'together' ELSE 'apart' END AS trash ` +
@@ -1229,12 +1229,24 @@ export async function treeTrail(
     { sql: TREE_LEVELS.count, mode: "get", params: { id } },
     { sql: TREE_LEVELS.stepOf, mode: "all", params: { id, limit: TRAIL_LEVELS } },
   ]);
-  const stepOf = (above as Row[]).map((t) => ({
-    ref: formatTaskRef(space.refPrefix, Number(t["ref"])),
-    title: text(t["title"]),
-    pages: Number(t["pages"]),
-    ...(typeof t["trash"] === "string" ? { trash: t["trash"] as "together" | "apart" } : {}),
-  }));
+  // The person's notes to agents on a task hold for its steps, as a level's hold for its tasks.
+  const stepOf = await Promise.all(
+    (above as Row[]).map(async (t) => {
+      const told = await readNodeNotes(served, text(t["id"]), {
+        which: "instructions",
+        limit: INSTRUCTIONS_SHOWN,
+      });
+      const more = told.total - told.notes.length;
+      return {
+        ref: formatTaskRef(space.refPrefix, Number(t["ref"])),
+        title: text(t["title"]),
+        pages: Number(t["pages"]),
+        ...(typeof t["trash"] === "string" ? { trash: t["trash"] as "together" | "apart" } : {}),
+        ...(told.notes.length === 0 ? {} : { instructions: told.notes }),
+        ...(more > 0 ? { instructions_more: more } : {}),
+      };
+    }),
+  );
   return {
     trail: await treeLevelsAbove(served, space, id, addresses),
     pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
@@ -1253,5 +1265,7 @@ export interface Trail {
     title: string;
     pages: number;
     trash?: "together" | "apart";
+    instructions?: Record<string, unknown>[];
+    instructions_more?: number;
   }[];
 }

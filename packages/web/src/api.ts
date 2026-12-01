@@ -312,6 +312,7 @@ export const READ_ENTRIES: ReadonlySet<string> = new Set([
   "task.get",
   "task.search",
   "task.trash",
+  "tree.list",
 ]);
 
 /** Whether a call of the tab's space changes it or starts something from it. */
