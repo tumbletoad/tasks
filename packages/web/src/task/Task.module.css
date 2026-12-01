@@ -96,9 +96,10 @@
   overflow-wrap: anywhere;
 }
 
+/* A link is moss wherever it stands: one colour for every link. */
 .body [data-md] a,
 .links a {
-  color: inherit;
+  color: var(--k-accent);
   text-decoration: underline;
   text-decoration-color: var(--k-line-strong);
   text-underline-offset: 2px;
@@ -666,6 +667,25 @@ a + .muted,
   color: var(--k-text);
 }
 
+/* A chosen priority in its hue, as the rows' circles show it. */
+.segButton[data-selected][data-tone="1"] {
+  background: var(--k-late-soft);
+  box-shadow: inset 0 0 0 1px var(--k-late);
+  color: var(--k-late);
+}
+
+.segButton[data-selected][data-tone="2"] {
+  background: var(--k-due-soft);
+  box-shadow: inset 0 0 0 1px var(--k-due);
+  color: var(--k-due);
+}
+
+.segButton[data-selected][data-tone="3"] {
+  background: var(--k-waiting-soft);
+  box-shadow: inset 0 0 0 1px var(--k-waiting);
+  color: var(--k-waiting);
+}
+
 .segButton[data-focus-visible] {
   outline: 2px solid var(--k-focus);
   outline-offset: 1px;
@@ -676,7 +696,7 @@ a + .muted,
   padding: 0;
   border: 0;
   background: none;
-  color: var(--k-accent-strong);
+  color: var(--k-accent);
   font-size: 0.75rem;
   font-weight: 500;
   text-decoration: underline;
@@ -1169,7 +1189,15 @@ a + .muted,
 }
 
 /* The check box before the title, as a row's. */
+/* The window's check: an 18 px circle in a 24 px target, drawn as a border so forced colours keep
+   its weight; its priority is the ring's colour, fill and weight, as on a row
+   (row/priority.module.css). */
 .box {
+  --ring: var(--k-control);
+  --fill: transparent;
+  --weight: 1.25px;
+
+  position: relative;
   appearance: none;
   display: block;
   width: 24px;
@@ -1177,41 +1205,43 @@ a + .muted,
   margin: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    transparent 7.5px,
-    var(--k-control) 7.75px 9px,
-    transparent 9.25px
-  );
+  background: none;
   cursor: pointer;
+}
+
+.box::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: var(--weight) solid var(--ring);
+  border-radius: 50%;
+  background: var(--fill);
 }
 
 .box:disabled {
   cursor: default;
 }
 
-.box:checked {
-  background: radial-gradient(circle, var(--k-accent) 9px, transparent 9.25px);
+.box:checked::before {
+  border: 9px solid var(--k-accent);
+  background: var(--k-accent);
 }
 
 .box:checked::after {
   content: "";
-  display: block;
+  position: absolute;
+  top: 6px;
+  left: 9.5px;
   width: 5px;
   height: 9px;
-  margin: 6px auto 0;
   border: solid var(--k-accent-ink);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
 
-.box[data-dropped]:checked {
-  background: radial-gradient(
-    circle,
-    transparent 7.5px,
-    var(--k-muted) 7.75px 9px,
-    transparent 9.25px
-  );
+.box[data-dropped]:checked::before {
+  border: 1.25px solid var(--k-muted);
+  background: none;
 }
 
 .box[data-dropped]:checked::after {

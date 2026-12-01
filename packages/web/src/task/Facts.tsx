@@ -100,8 +100,9 @@ function dueOf(
   task: TaskRow,
   clock: Clock,
   t: Translate,
-): { text: string; tip: string } | undefined {
+): { text: string; tip: string; tone: string | undefined } | undefined {
   const model = renderRow({ task, instances: [] }, contextFor("open", "flat", clock, []));
+  const tone = model.due?.tone;
   const relative = model.due === undefined ? "" : sayMsg(t, model.due.text);
   if (task.due_at !== undefined) {
     const date = shortDate(localDate(task.due_at, clock.timeZone), clock, t);
@@ -110,10 +111,10 @@ function dueOf(
       minute: "2-digit",
       hourCycle: "h23",
     });
-    return { text: t("fact.dueAt", { date, time }), tip: relative };
+    return { text: t("fact.dueAt", { date, time }), tip: relative, tone };
   }
   if (task.due_date !== undefined) {
-    return { text: shortDate(task.due_date, clock, t), tip: relative };
+    return { text: shortDate(task.due_date, clock, t), tip: relative, tone };
   }
   return undefined;
 }
@@ -192,6 +193,8 @@ export function Segmented({
     readonly key: string;
     readonly text: string;
     readonly tip?: string;
+    /** A hue the option takes when chosen: a priority's. */
+    readonly tone?: string;
   }[];
   readonly value: string | undefined;
   readonly clearable: boolean;
@@ -217,6 +220,7 @@ export function Segmented({
           key={option.key}
           id={option.key}
           className={styles.segButton}
+          data-tone={option.tone}
           {...(option.tip === undefined
             ? {}
             : { "data-tip": option.tip, "aria-describedby": `${ids}-${String(i)}` })}
@@ -603,6 +607,7 @@ export function Facts({
           options={PRIORITIES.map((n) => ({
             key: String(n),
             text: t("row.priority", { level: n }),
+            tone: String(n),
           }))}
           value={priority}
           clearable
@@ -636,6 +641,7 @@ export function Facts({
           clock={clock}
           shown={due?.text}
           tip={due?.tip}
+          tone={due?.tone}
           shortOf={(date) => shortDate(date, clock, t)}
           onRepeat={
             repeatable(task, state)

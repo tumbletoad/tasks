@@ -290,6 +290,7 @@ export function NewTaskWindow({
                 options={PRIORITIES.map((n) => ({
                   key: String(n),
                   text: t("row.priority", { level: n }),
+                  tone: String(n),
                 }))}
                 value={level === 1 || level === 2 || level === 3 ? String(level) : undefined}
                 clearable

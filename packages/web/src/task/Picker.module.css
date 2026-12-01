@@ -20,6 +20,18 @@
   cursor: pointer;
 }
 
+/* A due date that is late, or today, says so as the row's due column does. */
+.pill[data-tone="late"] {
+  background: var(--k-late-soft);
+  box-shadow: inset 0 0 0 1px var(--k-late);
+  color: var(--k-late);
+}
+
+.pill[data-tone="today"] {
+  color: var(--k-accent);
+  font-weight: 600;
+}
+
 .pill > span {
   overflow: hidden;
   text-overflow: ellipsis;

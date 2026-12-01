@@ -51,6 +51,7 @@ import { trail, type TaskRow } from "@ttasks/client/store";
 import { Composer, KeptDraft } from "./Composer.tsx";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
 import css from "./Task.module.css";
+import priorityCss from "../row/priority.module.css";
 import { Facts } from "./Facts.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
@@ -110,6 +111,7 @@ const styles = classes(css, [
   "line",
 ]);
 const line = classes(folderCss, ["act"]);
+const { cue } = classes(priorityCss, ["cue"]);
 
 export interface TaskWindowProps {
   readonly task: TaskRow;
@@ -1348,8 +1350,9 @@ export function TaskWindow({
         trashed ? null : (
           <input
             type="checkbox"
-            className={styles.box}
+            className={`${styles.box} ${cue}`}
             data-part="check"
+            data-priority={priorityOf(task.priority)}
             data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
             aria-label={sayMsg(
               t,
