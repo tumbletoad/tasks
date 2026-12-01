@@ -637,12 +637,16 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Applying writes what you were shown: when a settings file, `machine.toml` or an app's access
   changed since, nothing is written there and you see how it stands now.
 - An update is checked before it runs. A failed update returns to the version before it.
-- `ttasks update` asks GitHub for the newest stable release only when you run it. Each request
-  names TTasks as its program, and the question about releases asks for GitHub's format; beside
-  that it carries only what every web request carries. It sends nothing about you, this computer
-  or your spaces; GitHub sees your address, and the download shows which version and platform you
-  take. What it downloads runs only once it verifies with the keys your installed version carries.
-  Without a network, `ttasks update --from` takes the release's files.
+- TTasks asks GitHub for the newest stable release by itself, a minute after its service starts
+  and then every six hours, when it was installed by its installer; `[updates] check = false` in
+  `machine.toml` turns that off. It downloads a release only when you press Update or run `ttasks
+  update`. Each request names TTasks as its program, and the question about releases asks for
+  GitHub's format; beside that it carries only what every web request carries. It sends nothing
+  about you, this computer or your spaces; GitHub sees your address, and the download shows which
+  version and platform you take. What it downloads runs only once it verifies with the keys your
+  installed version carries. Without a network, `ttasks update --from` takes the release's files.
+- Update from the page never stops a background run: with runs working it waits up to 15 minutes
+  for them, and then gives the update up with nothing changed.
 - Before it switches, an update tries the new version with each space the service has open for
   changes, while you keep working: the new version checks that it would open the space, and
   upgrades a copy of it when it needs to. When one does not pass, nothing is changed, you stay on
@@ -680,6 +684,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   after it, or a disk that fills during the real upgrade; it does not show that the new service
   starts. The first update into a version with the trial runs none. A trial that is cut off can
   leave one copy of a space's database in that space's backups folder until its next trial.
+- Update from the page does not reach past a container: a service that is a container's first
+  process ends with its container, and the container's own manager decides what runs next.
 
 - The one line trusts the release page for the script it pipes into `sh`: that script pins the
   installer it runs, and the installer the release keys.

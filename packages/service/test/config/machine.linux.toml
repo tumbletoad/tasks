@@ -9,9 +9,7 @@ port = 7713
 open_mode = "tab"
 
 [updates]
-channel = "stable"
 check = true
-auto = false
 
 [log]
 level = "debug"

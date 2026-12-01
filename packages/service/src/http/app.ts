@@ -130,6 +130,8 @@ export interface AppOptions {
   readonly folders?: UiFolders;
   /** The paired phones (link/service.ts), for Settings > Phones. None: no phone pairs. */
   readonly phones?: () => UiPhones | undefined;
+  /** The update from inside the app (hub/updates.ts), for Settings > Updates. None: no offer. */
+  readonly updates?: UiUpdates;
   /** The Agent Monitor, asked at the pace of the tabs that show an Agents page. None: no part. */
   readonly monitor?: Pick<Monitor, "ask" | "recheck" | "status">;
   /** The agent sessions TTasks holds, which link the monitor's agents to tasks. Default: none. */
@@ -150,6 +152,14 @@ export interface UiFolders {
 }
 
 /** Settings > Phones: the paired phones, a pairing code, the Run switch, Remove. */
+/** Settings > Updates: the status, Check again, the switch and Update (hub/updates.ts). */
+export interface UiUpdates {
+  status(): unknown;
+  checkNow(): Promise<void>;
+  setCheck(on: unknown): unknown;
+  update(wait: unknown): Promise<unknown>;
+}
+
 export interface UiPhones {
   view(input: Record<string, unknown>): unknown;
   pair(input: Record<string, unknown>): Promise<unknown>;
@@ -1039,6 +1049,25 @@ export class HttpApp {
               : action === "phone_rights"
                 ? await phones.rights(input)
                 : await phones.remove(input);
+        this.#json(res, port, 200, { result });
+        return;
+      }
+      if (action.startsWith("update")) {
+        const updates = this.options.updates;
+        if (updates === undefined) {
+          throw new AppError({
+            code: "service_unavailable",
+            message: "This service offers no update.",
+            data: { reason: "ui_unavailable", retryable: false },
+          });
+        }
+        if (action === "updates_check") await updates.checkNow();
+        const result =
+          action === "updates_switch"
+            ? updates.setCheck(input["check"])
+            : action === "update"
+              ? await updates.update(input["wait"])
+              : updates.status();
         this.#json(res, port, 200, { result });
         return;
       }
