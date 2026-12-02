@@ -1733,14 +1733,14 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
           ),
         );
       }
-      expect(check(defineEntry({ ...entryAdd, ops: ["log.add", "proposal.accept"] }))).toEqual([
-        'entry.add: an agent-allowed entry cannot emit the user-only "proposal.accept"',
+      expect(check(defineEntry({ ...entryAdd, ops: ["log.add", "undo"] }))).toEqual([
+        'entry.add: an agent-allowed entry cannot emit the user-only "undo"',
       ]);
       // The same operations are fine on a user-only entry with the right scope.
       const userEntry = defineEntry({
         ...base,
         actors: "user",
-        ops: ["proposal.accept"],
+        ops: ["undo"],
         faces: { ui: true, cli: { verb: "fixture-note", positional: ["task", "text"] } },
         examples: [{ ...example, actor: "user" }],
       });
@@ -1783,13 +1783,13 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
         examples: [{ ...example, input: { ...example.input, link_version: 3 } }],
       });
       expect(check(unlink)).toEqual([]);
-      // A base only for an existing place, a link version only for a removal or a revival.
-      for (const op of ["place.set", "place.clear", "source.add", "task.label"]) {
+      // A base only for an existing folder, a link version only for a removal or a revival.
+      for (const op of ["task.folder_set", "task.folder_clear", "source.add"]) {
         expect(check(defineEntry({ ...base, ops: [op] })), op).toEqual([]);
       }
       // An unconditional base stays required.
-      expect(check(defineEntry({ ...base, ops: ["log.delete"] }))).toEqual([
-        "fixture.note: a write entry that may emit log.delete takes base",
+      expect(check(defineEntry({ ...base, ops: ["task.patch"] }))).toEqual([
+        "fixture.note: a write entry that may emit task.patch takes base",
       ]);
     });
 
