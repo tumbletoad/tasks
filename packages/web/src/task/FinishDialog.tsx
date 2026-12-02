@@ -7,7 +7,7 @@ import { classes } from "../app/css.ts";
 import setup from "../app/Setup.module.css";
 import { useT } from "../i18n/intl.tsx";
 import css from "./FinishDialog.module.css";
-import { dimMotion, windowMotion } from "../theme/motion.ts";
+import { dimMotion } from "../theme/motion.ts";
 
 const sheet = classes(setup, [
   "dialog",
@@ -48,7 +48,7 @@ export function FinishDialog({
         if (!isOpen) onCancel();
       }}
     >
-      <Modal ref={windowMotion} className={`${sheet.modal} ${styles.wide}`}>
+      <Modal className={`${sheet.modal} ${styles.wide}`}>
         <Dialog
           className={sheet.dialog}
           role="alertdialog"

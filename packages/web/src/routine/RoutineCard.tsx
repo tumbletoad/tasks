@@ -57,7 +57,7 @@ const WORDS_MAX = 16_000;
 import setupCss from "../app/Setup.module.css";
 import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
-import { dimMotion, surfaceMotion, windowMotion } from "../theme/motion.ts";
+import { dimMotion, surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "words",
@@ -449,7 +449,7 @@ export function RoutineCard({
             if (!open) setFinishing(false);
           }}
         >
-          <Modal ref={windowMotion} className={sheet.modal}>
+          <Modal className={sheet.modal}>
             <Dialog
               className={sheet.dialog}
               role="alertdialog"

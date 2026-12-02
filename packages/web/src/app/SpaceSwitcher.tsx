@@ -37,7 +37,7 @@ import {
 import css from "./SpaceSwitcher.module.css";
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
-import { dimMotion, surfaceMotion, windowMotion } from "../theme/motion.ts";
+import { dimMotion, surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "attention",
@@ -263,7 +263,7 @@ export function SpaceSwitcher({
         }}
         isDismissable
       >
-        <Modal ref={windowMotion} className={sheet.modal}>
+        <Modal className={sheet.modal}>
           <Dialog
             className={sheet.dialog}
             aria-label={t(adding === "open" ? "start.openTitle" : "start.title")}

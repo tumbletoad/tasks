@@ -10,7 +10,7 @@ import { classes } from "../app/css.ts";
 import { actionsIn, type KeyScope } from "./keymap.ts";
 import { useKeyCaps } from "./labels.ts";
 import css from "./Sheet.module.css";
-import { dimMotion, windowMotion } from "../theme/motion.ts";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "body",
@@ -59,7 +59,7 @@ export function Sheet({
       onOpenChange={onOpenChange}
       isDismissable
     >
-      <Modal ref={windowMotion} className={styles.sheet}>
+      <Modal className={styles.sheet}>
         {/* Named by aria-label, as the drawer is: named through its heading, the dialog crashed
             Firefox's page process when axe read its name. */}
         <Dialog className={styles.body} aria-label={t("keys.sheet")}>

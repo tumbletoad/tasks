@@ -36,7 +36,7 @@ function msOf(value: string): number {
 }
 
 /** What arrives, at its own scale: each comes from where it belongs. */
-type Arrival = "row" | "surface" | "toast" | "window" | "dim";
+type Arrival = "row" | "surface" | "toast" | "dim";
 
 const ARRIVALS: Readonly<Record<Arrival, { readonly tempo: Tempo; readonly from: Keyframe }>> = {
   // A row of a list, or a branch of a tree, unfolds from its top as fast as what is below it makes
@@ -46,9 +46,8 @@ const ARRIVALS: Readonly<Record<Arrival, { readonly tempo: Tempo; readonly from:
   surface: { tempo: "quick", from: { opacity: 0, translate: "0 -4px" } },
   // The toast rises from the edge it stands on.
   toast: { tempo: "quick", from: { opacity: 0, translate: "0 6px" } },
-  // A window grows a little into its place; the dimmed page it stands in fades in around it.
-  window: { tempo: "move", from: { scale: "0.98" } },
-  // The page behind a window dims.
+  // A window or a dialog fades in with the dimmed page it stands in, and never moves: what is
+  // read in it stays put from its first frame.
   dim: { tempo: "quick", from: { opacity: 0 } },
 };
 
@@ -63,8 +62,23 @@ export function arrive(element: Element | null | undefined, kind: Arrival): Anim
   return element.animate([from, to], time);
 }
 
-/** Attributes a picture of a thing must not carry: it is no longer that thing. */
-const NOT_COPIED = ["id", "data-key", "data-task", "data-window", "data-part", "data-current"];
+/** What names a thing, which its picture must not carry: it is no longer that thing. */
+const NOT_COPIED = [
+  "id",
+  "name",
+  "for",
+  "role",
+  "aria-label",
+  "aria-labelledby",
+  "aria-describedby",
+  "aria-live",
+  "data-key",
+  "data-task",
+  "data-ref",
+  "data-window",
+  "data-part",
+  "data-current",
+];
 
 /**
  * The thing is going: a picture of it, inert and hidden from assistive technology, fades where it
@@ -167,25 +181,17 @@ let leftWindow: HTMLElement | undefined;
 const stillLeaving = (): boolean => leftWindow?.isConnected === true;
 
 /**
- * The dimmed page behind a window or a dialog, with the window in it as it goes. A window that
- * opens while another still fades (a new task's window that becomes the task's) takes its place
- * without moving.
+ * The dimmed page behind a window or a dialog, with the window in it. A window that opens while
+ * another still fades (a new task's window that becomes the task's) takes its place at once.
  */
 export const dimMotion = (element: HTMLElement | null): (() => void) | undefined => {
   if (element === null) return undefined;
-  // React attaches the window inside first: it has seen the picture already.
   if (!stillLeaving()) endOnExit(element, arrive(element, "dim"));
   leftWindow?.remove();
   leftWindow = undefined;
   return () => {
     leftWindow = leave(element);
   };
-};
-
-/** The window or the dialog itself, inside its dimmed page. */
-export const windowMotion = (element: HTMLElement | null): undefined => {
-  if (element !== null && !stillLeaving()) endOnExit(element, arrive(element, "window"));
-  return undefined;
 };
 
 /** Where each item of a list stands on screen, by its key. */

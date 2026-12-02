@@ -23,7 +23,7 @@ import { useMachineApi } from "./session.tsx";
 import css from "./Phones.module.css";
 import settingsCss from "./Settings.module.css";
 import setupCss from "./Setup.module.css";
-import { dimMotion, windowMotion } from "../theme/motion.ts";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "list",
@@ -340,7 +340,7 @@ function PairDialog({ space, onClose }: { readonly space: string; readonly onClo
         if (!isOpen) onClose();
       }}
     >
-      <Modal ref={windowMotion} className={sheet.modal}>
+      <Modal className={sheet.modal}>
         <Dialog className={sheet.dialog} aria-label={t("phones.pairTitle")}>
           <Heading slot="title" level={2} className={sheet.title}>
             {t("phones.pairTitle")}
@@ -424,7 +424,7 @@ function RemoveDialog({
         if (!isOpen) onClose(false);
       }}
     >
-      <Modal ref={windowMotion} className={sheet.modal}>
+      <Modal className={sheet.modal}>
         <Dialog
           className={sheet.dialog}
           role="alertdialog"

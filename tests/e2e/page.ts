@@ -342,6 +342,8 @@ export async function axeFound(
   rules: Readonly<Record<string, { readonly enabled: boolean }>> = {},
 ): Promise<string[]> {
   if (!pictures()) return [];
+  // Contrast is judged on what a person reads, not on a frame of a fade.
+  await atRest(page);
   if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(AXE);
   return page.evaluate(
     async ({ include, rules }) => {

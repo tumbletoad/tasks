@@ -24,7 +24,7 @@ import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useFocusReturn } from "../library/parts.tsx";
 import css from "./Window.module.css";
-import { dimMotion, windowMotion } from "../theme/motion.ts";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "overlay",
@@ -119,7 +119,7 @@ export function WindowOverlay({
         if (!open) onClose();
       }}
     >
-      <Modal ref={windowMotion} className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
+      <Modal className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
         <Dialog
           className={styles.dialog}
           aria-label={label}
