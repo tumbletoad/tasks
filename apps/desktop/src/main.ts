@@ -250,7 +250,8 @@ function createWindow(target: Target): void {
     autoHideMenuBar: true,
     backgroundColor: BACKGROUND,
     title: PRODUCT_NAME,
-    icon: join(__dirname, "icon.png"),
+    // On Windows the executable's own icon, drawn at each size: the 512 scaled down blurs.
+    ...(process.platform === "win32" ? {} : { icon: join(__dirname, "icon.png") }),
     webPreferences: {
       // Per window, not per origin: the scale stays on the status page and on a new port.
       zoomMode: "isolated",

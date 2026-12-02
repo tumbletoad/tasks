@@ -18,6 +18,11 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Build the best solution you can defend. When a plan, a rule, a comment, a test or existing code
   stands in the way of a better product, say so. Change it when it is yours to change. Propose it
   in your pull request when it is outside your task, also for code that was written earlier.
+- Build it finished. What we build meets the bar of the finished product at once: the best
+  design, the best experience for the person and the best architecture we can make, not a first
+  version to polish later. What is left half-done gets forgotten. The exception is what the owner
+  asks for as a test or an experiment, and it is named as one. Finished is not more: build fewer
+  things, and finish each.
 - Serve the common use, and leave the rare corner. A small, intuitive solution that serves how
   the product is normally used beats a complicated one that covers a little more: lean and 98%
   over ten times the rules and 99%. An unlikely corner case is left unhandled and stated as a
