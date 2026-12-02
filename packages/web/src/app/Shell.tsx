@@ -114,6 +114,14 @@ export function Shell({ space }: { readonly space: string }) {
       }),
     [edits],
   );
+  // The window's keys or Ctrl and the wheel changed the scale: its percent, briefly.
+  useEffect(
+    () =>
+      desktop?.scale.onChange((scale) => {
+        say(t("scale.now", { scale }));
+      }),
+    [say, t],
+  );
   const done = useCallback((key: number) => {
     setToast((shown) => (shown?.key === key ? undefined : shown));
   }, []);

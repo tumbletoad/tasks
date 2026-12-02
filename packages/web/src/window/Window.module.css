@@ -139,6 +139,11 @@
   content: "›";
 }
 
+/* Where the window is now, at the path's end. */
+.path > [aria-current="page"] {
+  color: var(--k-text);
+}
+
 .path a,
 .path button {
   padding: 0;
@@ -381,6 +386,12 @@
   }
 
   .frame:has(> .nav:not([data-listing])) .path {
+    display: none;
+  }
+
+  /* The list of a window's parts names only the window: the part after it is not shown. */
+  .frame:has(> .nav[data-listing]) .path > [data-sep],
+  .frame:has(> .nav[data-listing]) .path > [data-sep] ~ * {
     display: none;
   }
 

@@ -65,6 +65,213 @@
   gap: 10px;
 }
 
+/* One setting of a section: what a search leads to. */
+.setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  align-self: stretch;
+  border-radius: 10px;
+}
+
+.setting + .setting {
+  margin-block-start: 14px;
+}
+
+/* The setting a search led to, until the next key or press: a still moss tint around it, apart
+   from the focus ring of its control. */
+.setting[data-found] {
+  background: var(--k-accent-soft);
+  box-shadow: 0 0 0 8px var(--k-accent-soft);
+}
+
+/* The search above the sections: a field like the top one, in the list's width. */
+.find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-block-end: 10px;
+}
+
+.find > svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  color: var(--k-muted);
+  pointer-events: none;
+}
+
+.findInput {
+  width: 100%;
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 32px 34px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 8px;
+  background: var(--k-raised);
+  color: var(--k-text);
+  font: inherit;
+}
+
+.findInput::placeholder {
+  color: var(--k-muted);
+  opacity: 1;
+}
+
+.findInput:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 0;
+}
+
+.findHint {
+  position: absolute;
+  inset-inline-end: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 4px;
+  color: var(--k-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  pointer-events: none;
+}
+
+.findInput:focus ~ .findHint {
+  visibility: hidden;
+}
+
+.findClear {
+  position: absolute;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.findClear:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+/* The matches, in the sections' place: the setting, and the page it is on under it. */
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found > li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.found > li:hover {
+  background: var(--k-hover);
+}
+
+.found > li[aria-selected="true"] {
+  background: var(--k-accent-soft);
+  box-shadow: inset 3px 0 0 var(--k-accent);
+}
+
+[dir="rtl"] .found > li[aria-selected="true"] {
+  box-shadow: inset -3px 0 0 var(--k-accent);
+}
+
+.foundPage {
+  color: var(--k-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.none {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+/* Restore defaults, in the window's header beside Close: quiet, with its words. */
+.restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--k-text-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.restore[data-hovered] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.restore[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 0;
+}
+
+/* The scale's steps: one row of percentages, the chosen one filled. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--k-line);
+  border-radius: 8px;
+  color: var(--k-text-2);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--k-fast) var(--k-ease);
+}
+
+.step[data-hovered] {
+  background: var(--k-hover);
+}
+
+.step[data-selected] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+  font-weight: 600;
+}
+
+.step[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
 @media (forced-colors: active) {
   .sections a[aria-current="page"] {
     outline: 1px solid CanvasText;
@@ -350,6 +557,16 @@
 }
 
 @media (forced-colors: active) {
+  .setting[data-found] {
+    outline: 2px solid Highlight;
+    outline-offset: 6px;
+  }
+
+  .step[data-selected],
+  .found > li[aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+
   .option[data-selected] .dot {
     border-color: Highlight;
   }
