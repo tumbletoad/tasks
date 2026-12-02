@@ -280,17 +280,20 @@ export function List({
     if (Math.abs(top - margin) > 0.5) setMargin(top);
   });
 
-  // Scroll anchoring: before an update lands, where the anchor row is on screen. A change the
-  // person made moves the list (motion.ts): what it takes away leaves from where it stands, and
-  // where everything stood is kept for the move after it lands.
+  // Scroll anchoring: before an update lands, where the anchor row is on screen. For a change the
+  // person made the top of what they see stays and the rows below close in, so a pointer that
+  // stays checks off the next row; the focused row is kept only through changes from elsewhere.
+  // A change the person made moves the list (motion.ts): what it takes away leaves from where it
+  // stands, and where everything stood is kept for the move after it lands.
   const anchor = useRef<{ readonly key: string; readonly top: number } | undefined>(undefined);
   const anchored = useRef<Items | undefined>(undefined);
   const moved = useRef<{ readonly before: Places; readonly was: Items } | undefined>(undefined);
   if (anchored.current !== shown) {
     const was = anchored.current;
     if (was !== undefined) {
-      anchor.current = readAnchor(root.current, focused);
-      const before = movesExpected() ? places(root.current) : undefined;
+      const mine = movesExpected();
+      anchor.current = readAnchor(root.current, mine ? undefined : focused);
+      const before = mine ? places(root.current) : undefined;
       if (before !== undefined) {
         parting(root.current, (key) => shown.index.has(key));
         moved.current = { before, was };

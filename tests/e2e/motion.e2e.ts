@@ -139,55 +139,124 @@ test.describe("[A5.e2e.motion.during] What a person does while a row moves takes
   });
 });
 
-test.describe("[A5.e2e.motion.anchor] On a long list, an update that lands while rows move leaves the page where it was", () => {
-  test("a focused row still moving into its place keeps that place when another change lands, and the page does not scroll", async ({
+/**
+ * A project of 240 rows, scrolled to `at` (the end: as far as the page goes), and the rows fully
+ * on screen there, from the top.
+ */
+async function longList(page: Page, world: World, name: string, at: number): Promise<string[]> {
+  const tag = test.info().project.name;
+  const { address } = await project(
+    world,
+    `${name} ${tag}`,
+    Array.from({ length: 240 }, (_, i) => `Fixture task ${String(i)} (${tag})`),
+  );
+  await signIn(page, world, address);
+  await expect(page.locator("[data-list]")).toHaveAttribute("data-virtual", "true", {
+    timeout: SLOW_MS,
+  });
+  await page.evaluate((at) => {
+    window.scrollTo(0, Math.min(at, document.documentElement.scrollHeight));
+  }, at);
+  const onScreen = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("main li[data-task]")]
+        .filter((row) => {
+          const { top, bottom } = row.getBoundingClientRect();
+          return top > 120 && bottom < window.innerHeight;
+        })
+        .map((row) => row.dataset["task"] ?? ""),
+    );
+  // The list draws the rows where the page now is.
+  await expect.poll(async () => (await onScreen()).length).toBeGreaterThan(6);
+  return onScreen();
+}
+
+const near = (a: number, b: number) => {
+  expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+};
+
+test.describe("[A5.e2e.motion.top] For a change the person makes, the top of what they see stays and the rows below close in", () => {
+  test("on a scrolled list of 240 rows, a row checked off in the middle of the view: the first row on screen and the page stay, and the row below takes its place", async ({
     page,
     world,
   }) => {
-    const tag = test.info().project.name;
-    const { address } = await project(
-      world,
-      `Barn ${tag}`,
-      Array.from({ length: 240 }, (_, i) => `Fixture task ${String(i)} (${tag})`),
-    );
-    await signIn(page, world, address);
-    await expect(page.locator("[data-list]")).toHaveAttribute("data-virtual", "true", {
-      timeout: SLOW_MS,
-    });
-    // Down the list, where the page can scroll either way.
-    await page.evaluate(() => {
-      window.scrollTo(0, 2000);
-    });
-    const onScreen = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("main li[data-task]")]
-          .filter((row) => {
-            const top = row.getBoundingClientRect().top;
-            return top > 200 && top < window.innerHeight - 200;
-          })
-          .map((row) => row.dataset["task"] ?? ""),
-      );
-    // The list draws the rows where the page now is.
-    await expect.poll(async () => (await onScreen()).length).toBeGreaterThan(1);
-    const [above, done] = await onScreen();
-    if (above === undefined || done === undefined) throw new Error("no rows on screen");
-    await slow(page);
+    const shown = await longList(page, world, "Loft", 2000);
+    const [first, , , done, below] = shown;
+    if (first === undefined || done === undefined || below === undefined) {
+      throw new Error("no rows on screen");
+    }
+    const was = {
+      first: await placeOf(rowOf(page, first)),
+      done: await placeOf(rowOf(page, done)),
+    };
 
-    // The first change: a check-off. The page keeps the row below in place, so the rows above
-    // move down into the gap.
+    const box = await rowOf(page, done).locator('[data-part="check"]').boundingBox();
+    if (box === null) throw new Error("the check is not on screen");
+    const pressed = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.click(pressed.x, pressed.y);
+    await expect(rowOf(page, done)).toHaveCount(0);
+    await endMotion(page);
+    expect(await placeOf(rowOf(page, first))).toEqual(was.first);
+    near((await placeOf(rowOf(page, below))).top, was.done.top);
+    // A pointer that stays where it pressed is on the next row's check, and so is the focus.
+    expect(
+      await page.evaluate(
+        ({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest<HTMLElement>("li[data-task]")?.dataset["task"],
+        pressed,
+      ),
+    ).toBe(below);
+    await expect(rowOf(page, below).locator('[data-part="title"]')).toBeFocused();
+  });
+
+  test("at the end of the list, where the page can only get shorter, the rows above come down into the gap and the rows below stay where they were", async ({
+    page,
+    world,
+  }) => {
+    const shown = await longList(page, world, "Cellar", Number.MAX_SAFE_INTEGER);
+    const done = shown.at(-3);
+    const above = shown.at(-4);
+    const below = shown.at(-2);
+    if (done === undefined || above === undefined || below === undefined) {
+      throw new Error("no rows on screen");
+    }
+    const was = {
+      done: await placeOf(rowOf(page, done)),
+      below: await placeOf(rowOf(page, below)),
+    };
+
     await rowOf(page, done).locator('[data-part="check"]').click();
     await expect(rowOf(page, done)).toHaveCount(0);
-    const moving = rowOf(page, above);
+    await endMotion(page);
+    near((await placeOf(rowOf(page, above))).top, was.done.top);
+    near((await placeOf(rowOf(page, below))).top, was.below.top);
+  });
+});
+
+test.describe("[A5.e2e.motion.anchor] On a long list, a change from elsewhere that lands while rows move leaves the page where it was", () => {
+  test("a focused row still moving into its place keeps that place when another device's change lands, and the page does not scroll", async ({
+    page,
+    world,
+  }) => {
+    const [, done, below] = await longList(page, world, "Barn", 2000);
+    if (done === undefined || below === undefined) throw new Error("no rows on screen");
+    await slow(page);
+
+    // The person's check-off: the rows below come up into the gap, the focused one among them.
+    await rowOf(page, done).locator('[data-part="check"]').click();
+    await expect(rowOf(page, done)).toHaveCount(0);
+    const moving = rowOf(page, below);
+    await expect(moving.locator('[data-part="title"]')).toBeFocused();
     expect(await playing(moving)).toBe(true);
-    await moving.locator('[data-part="title"]').focus();
     const before = await placeOf(moving);
 
-    // The second, while that row still moves: a rename from another device.
+    // While it still moves: a rename from another device.
+    const tag = test.info().project.name;
     const renamed = `Fixture task renamed (${tag})`;
-    const { as_of: base } = (await world.op(world.mira.id, "task.get", { task: above })) as {
+    const { as_of: base } = (await world.op(world.mira.id, "task.get", { task: below })) as {
       as_of: string;
     };
-    await world.op(world.mira.id, "task.update", { task: above, set: { title: renamed }, base });
+    await world.op(world.mira.id, "task.update", { task: below, set: { title: renamed }, base });
     await expect(moving.locator('[data-part="title"]')).toContainText(renamed);
     expect(await placeOf(moving)).toEqual(before);
     await expect(moving.locator('[data-part="title"]')).toBeFocused();
