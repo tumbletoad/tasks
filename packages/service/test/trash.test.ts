@@ -353,6 +353,8 @@ describe("[A3.trash] the Trash through real requests", () => {
         "u",
       ),
     );
+    // Its header says where it is, not that it is open.
+    expect(text.split("\n")[1]).toMatch(new RegExp(`^${a} · in the Trash · P\\d`, "u"));
   });
 
   test("a restore says where each task is back: a finished one in Completed, one in a project by its path", async () => {

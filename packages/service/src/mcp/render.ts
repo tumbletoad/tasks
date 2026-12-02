@@ -453,9 +453,12 @@ function headerLine(
   stepOf?: StepOf,
 ): string {
   const trash = trashLine(task, asOf, stepOf, calls);
+  // A task in the Trash is not open: the header says where it is instead.
+  const trashed = task.deleted !== undefined;
   return `${trash === undefined ? "" : `${trash}\n`}${join(
     task.ref,
-    task.lifecycle,
+    !(trashed && task.lifecycle === "active") && task.lifecycle,
+    trashed && "in the Trash",
     wrapWords(task.wrap_state),
     `P${String(task.priority)}`,
     task.due !== undefined && `due ${dueText(task.due) ?? ""}`,
