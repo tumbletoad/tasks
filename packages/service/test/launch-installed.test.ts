@@ -1,4 +1,4 @@
-// `ttasks shim` from a build (A4 3.6.3): with `pnpm accept m2 --part build --installed <folder>`
+// `ttasks shim` from a build (A4 3.6.3): with `pnpm accept build --installed <folder>`
 // the lab's home is a test install of the built version folder (testkit's layoutTestInstall), the
 // terminal starts `<home>/bin/ttasks shim <ticket>` through the stable launcher, which runs the
 // folder's lib/ttasks.mjs and its lib/shim.mjs on the folder's own Node, and the service is the

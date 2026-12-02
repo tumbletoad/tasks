@@ -1343,6 +1343,12 @@ async function buildWorld(t: ContractTransport): Promise<{ asOf(): Promise<strin
     title: TITLES[i + 1] ?? `Fixture task ${String(i + 1)}`,
   }));
   await t.call("task.add", { tasks, request_id: rid() }, "user");
+  // The level the examples' new projects go below: an add makes only a path's last level.
+  await t.call(
+    "group.manage",
+    { action: "create", path: "Client work", request_id: rid() },
+    "user",
+  );
 
   // M-14 and M-15 in the portal folder, as the user gives it them: the tasks `here` names.
   for (const task of ["M-14", "M-15"]) await t.folder(task);

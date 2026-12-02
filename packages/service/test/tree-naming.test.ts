@@ -90,22 +90,24 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
   });
 
   test("a new name after a path is one new project there, made once for every draft that names it", async () => {
+    // A path's last level is made: a new branch goes top down, an earlier draft's level first.
     const added = await w.call(
       "task.add",
       {
         tasks: [
+          { title: "Clean the stencils", under: "Workshop/Maps/Print/Stencils" },
           { title: "Cut the stencils", under: "Workshop/Maps/Print/Stencils/Large" },
           {
             title: "Cut the small stencils",
             under: "Workshop/Maps/Print/Stencils/Small",
           },
-          { title: "Clean the stencils", under: "Workshop/Maps/Print/Stencils" },
+          { title: "Oil the press", under: "Workshop/Maps/Print/Stencils/Large" },
         ],
       },
       AGENT,
     );
     expect(added["warnings"]).toEqual([
-      "Made 3 new projects for names that matched none: tasks.0.under, tasks.1.under.",
+      "Made 3 new projects for names that matched none: tasks.0.under, tasks.1.under, tasks.2.under.",
     ]);
     const paths = (await listed()).map((p) => p.path);
     expect(paths.filter((p) => p.includes("Stencils"))).toEqual([

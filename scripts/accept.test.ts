@@ -1,67 +1,45 @@
-// pnpm accept: the arguments, and which manifest entries a run takes.
+// pnpm accept: the arguments, and the parts' tests.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import {
-  currentFolderOf,
-  parseAcceptArgs,
-  PARTS,
-  runnable,
-  selectEntries,
-  versionFolderOf,
-  type AcceptArgs,
-} from "./accept.ts";
-import { parseManifest, type ManifestEntry } from "./manifest.ts";
+import { currentFolderOf, parseAcceptArgs, PARTS, unselected, versionFolderOf } from "./accept.ts";
 import { repoRoot } from "./run.ts";
+import { IDS_FILE, parseIds } from "./test-ids.ts";
 
-const entry = (id: string, owner: string, kind: ManifestEntry["kind"] = "ci"): ManifestEntry => ({
-  id,
-  title: id,
-  source: "A7 3.18.6",
-  owner,
-  kind,
-  profiles: ["v1"],
-});
-
-describe("[A7.3.18.6.accept.parts] pnpm accept m<N> [--part <name>]", () => {
+describe("[A7.3.18.6.accept.parts] pnpm accept <part> --installed <folder>", () => {
   test("arguments", () => {
-    expect(parseAcceptArgs(["m1", "--part", "cli"])).toEqual({
-      milestone: 1,
-      part: "cli",
-      profile: "v1",
-      installed: undefined,
-    });
-    expect(parseAcceptArgs(["m1", "--part", "nothing"])).toBe("m1 has no part nothing");
-    expect(parseAcceptArgs(["x"])).toMatch(/^usage/);
-    expect(parseAcceptArgs(["m2", "--profile", "v9"])).toBe("unknown profile v9");
-  });
-
-  test("entries owned by M1 to M<N>, in the profile and the part", () => {
-    const entries = [
-      entry("A0.a", "M0"),
-      entry("A1.b", "M1"),
-      entry("A2.3.10.cli.accept", "M1"),
-      entry("A2.c", "M2"),
-    ];
-    const all: AcceptArgs = { milestone: 1, part: undefined, profile: "v1", installed: undefined };
-    expect(selectEntries(entries, all).map((e) => e.id)).toEqual(["A1.b", "A2.3.10.cli.accept"]);
-    expect(selectEntries(entries, { ...all, part: "cli" }).map((e) => e.id)).toEqual([
-      "A2.3.10.cli.accept",
-    ]);
-    expect(PARTS["m1"]?.["cli"]).toEqual(["A2.3.10.cli.accept"]);
-    expect(PARTS["m1"]?.["build"]).toEqual(["A2.3.10.cli.accept", "A2.3.10.cli.space"]);
-    // M2's build part is M1's and the launch shim from the build.
-    expect(PARTS["m2"]?.["build"]).toEqual([
-      ...(PARTS["m1"]?.["build"] ?? []),
-      "A4.5.shim.installed",
-    ]);
-    expect(parseAcceptArgs(["m1", "--part", "build", "--installed", "dist/linux-x64"])).toEqual({
-      milestone: 1,
+    expect(parseAcceptArgs(["build", "--installed", "dist/linux-x64"])).toEqual({
       part: "build",
-      profile: "v1",
       installed: "dist/linux-x64",
     });
+    expect(parseAcceptArgs(["smoke", "--installed", "home"])).toEqual({
+      part: "smoke",
+      installed: "home",
+    });
+    expect(parseAcceptArgs(["nothing", "--installed", "home"])).toMatch(/^no part nothing\. usage/);
+    expect(parseAcceptArgs(["build"])).toMatch(/^usage/);
+    expect(parseAcceptArgs(["build", "--installed", "a", "b"])).toMatch(/^usage/);
+  });
+
+  test("every test ID a part runs is a listed one, so a test the part names cannot vanish", () => {
+    // The test-ID check holds the list equal to the IDs the tests carry. A part naming an ID that
+    // no test carries would run nothing and pass.
+    const listed = new Set(parseIds(readFileSync(join(repoRoot, IDS_FILE), "utf8")).ids);
+    for (const [part, ids] of Object.entries(PARTS)) {
+      expect(ids.length, part).toBeGreaterThan(0);
+      for (const id of ids) expect(listed.has(id), `${part}: ${id}`).toBe(true);
+    }
+  });
+
+  test("a run fails for an ID of its part that no test of the run carries", () => {
+    // An ID carried only by a Playwright test is listed, but the run's Vitest project has no test
+    // for it: the part would pass without running anything for it.
+    const ran = ["[A7.a] suite > case", "[A7.other] not selected"];
+    expect(unselected("build", ["A7.a"], ran)).toEqual([]);
+    expect(unselected("build", ["A7.a", "A7.browser-only"], ran)).toEqual([
+      'build: no test of the product project carries "A7.browser-only", so nothing runs it',
+    ]);
   });
 
   test("--installed names a version folder, or the one version folder inside a folder", () => {
@@ -96,43 +74,6 @@ describe("[A7.3.18.6.accept.parts] pnpm accept m<N> [--part <name>]", () => {
       expect(currentFolderOf(version)).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test("from source a run takes the ci and installed entries, against an installed build only the installed ones", () => {
-    const chosen = [
-      entry("A1.a", "M1", "ci"),
-      entry("A1.b", "M1", "installed"),
-      entry("A1.c", "M1", "manual"),
-    ];
-    const args: AcceptArgs = { milestone: 1, part: undefined, profile: "v1", installed: undefined };
-    expect(runnable(chosen, args).map((e) => e.id)).toEqual(["A1.a", "A1.b"]);
-    expect(runnable(chosen, { ...args, installed: "root" }).map((e) => e.id)).toEqual(["A1.b"]);
-  });
-
-  test("every part runs all of its entries against an installed build, in the real manifest", () => {
-    // An installed run takes only `installed` entries: a part naming a `ci` entry would run nothing
-    // there and still pass.
-    const { entries, errors } = parseManifest(
-      JSON.parse(readFileSync(join(repoRoot, "tests", "manifest.json"), "utf8")) as unknown,
-    );
-    expect(errors).toEqual([]);
-    for (const [milestone, parts] of Object.entries(PARTS)) {
-      for (const [part, ids] of Object.entries(parts)) {
-        const args: AcceptArgs = {
-          milestone: Number(milestone.slice(1)),
-          part,
-          profile: "v1",
-          installed: "root",
-        };
-        // In manifest order, which need not be the part's.
-        expect(
-          runnable(selectEntries(entries, args), args)
-            .map((e) => e.id)
-            .sort(),
-          `${milestone} --part ${part}`,
-        ).toEqual([...ids].sort());
-      }
     }
   });
 });

@@ -33,9 +33,9 @@ const sources: Record<string, string> = {
   "packages/k/src/fakes/index.ts": 'const here = (n) => n; export const T = here("terminal.ts");',
   "packages/k/src/fakes/terminal.ts": "process.stdin.pipe(process.stdout);",
   "packages/k/test/fake.test.ts": 'import "../src/fakes/index.ts";',
-  "tests/manifest.json": "{}",
-  "scripts/accept.test.ts": 'readFileSync(join(root, "tests", "manifest.json"));',
-  "packages/v/test/version.test.ts": 'readFileSync(join(folder, "manifest.json"));',
+  "tests/ids.txt": "",
+  "scripts/accept.test.ts": 'readFileSync(join(root, "tests", "ids.txt"));',
+  "packages/v/test/version.test.ts": 'readFileSync(join(folder, "ids.txt"));',
   "eslint.config.js": "export default [];",
   "scripts/lint-rules.test.ts": 'const config = join(repoRoot, "eslint.config.js");',
   [SETUP]: 'import "./stand-ins.ts";',
@@ -134,7 +134,7 @@ describe("[A7.3.3.check.selection] pnpm check selects the tests a change can rea
   });
 
   test("a bare file name counts only with its folder named too, or for a file at the root", () => {
-    expect(selected(["tests/manifest.json"])).toEqual(["scripts/accept.test.ts"]);
+    expect(selected(["tests/ids.txt"])).toEqual(["scripts/accept.test.ts"]);
     expect(selected(["eslint.config.js"])).toEqual(["scripts/lint-rules.test.ts"]);
   });
 

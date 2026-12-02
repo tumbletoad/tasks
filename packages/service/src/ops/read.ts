@@ -1991,8 +1991,8 @@ export async function readMove(
 
 /** Where a new task lands, as a duplicate check compares it (similar.ts). */
 export interface Destination {
+  /** The project a task sits in directly, whatever level it is at: none at the top. */
   readonly project: string | null;
-  readonly area: string | null;
   readonly inbox: boolean;
 }
 

@@ -656,13 +656,17 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
 
   test("an agent files a task into a project it names first, which is created with it", async () => {
     const agent = await session("cli-agent", { TTASKS_SPACE: space });
+    // A path's last level is made: a new branch goes top down, an earlier draft's level first.
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
-        tasks: [{ title: "Draft the release notes", under: "Releases/Spring release" }],
+        tasks: [
+          { title: "Plan the releases", under: "Releases" },
+          { title: "Draft the release notes", under: "Releases/Spring release" },
+        ],
         request_id: rid(),
       }),
     );
-    expect(added.tasks[0]?.result).toBe("created");
+    expect(added.tasks.map((t) => t.result)).toEqual(["created", "created"]);
     const user = await session("cli-interactive");
     const listed = (await call(user, "group.manage", { action: "list" })) as {
       projects: { path: string; active: number }[];
@@ -676,6 +680,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const agent = await session("cli-agent", { TTASKS_SPACE: space });
     await call(agent, "task.add", {
       tasks: [
+        { title: "Plan the season", under: "Launches" },
         { title: "Plan the launch", under: "Launches/Autumn launch" },
         { title: "Book the venue", under: "Autumn launch" },
       ],

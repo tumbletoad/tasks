@@ -20,7 +20,7 @@ import { MemoryDurable, MemoryExecutionStore, randomId } from "./memory-store.ts
 import { MACHINE } from "./stores.ts";
 
 const SLOW = 60_000;
-// The folder is only named here and made in beforeAll: verify's manifest step loads every test file
+// The folder is only named here and made in beforeAll: verify's test-ID step loads every test file
 // through Vitest's collection, which runs a file's top level but none of its hooks, so a folder made
 // at module level would be left behind on every verify.
 const TMP = realpathSync.native(tmpdir());
