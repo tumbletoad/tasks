@@ -251,7 +251,8 @@ export function releaseReadiness(repo: string, version: string, gh: Gh = runGh):
 
 /**
  * The release's own text, above GitHub's generated list of the pull requests it holds. Linux: the
- * one line, by this release's exact tag. Windows: the installer from a folder of the release's files.
+ * one line, by this release's exact tag. Windows: the installer from a folder of the release's
+ * files, the command that runs it, and what Windows does with a program that is not signed.
  */
 export const notes = (repo: string, version: string): string =>
   [
@@ -261,8 +262,19 @@ export const notes = (repo: string, version: string): string =>
     `curl -fsSL https://github.com/${repo}/releases/download/${releaseTag(version)}/install.sh | sh`,
     "```",
     "",
-    `On Windows, run install-${version}.ps1 from a folder that holds this release's files. Each installer checks the signature of SHA256SUMS and the archive's hash before anything of it runs. An installed ${PRODUCT_NAME} updates itself with \`ttasks update\`.`,
+    `On Windows, put this release's files in one folder and run its installer from PowerShell in that folder:`,
+    "",
+    "```powershell",
+    `powershell -ExecutionPolicy Bypass -File .\\install-${version}.ps1`,
+    "```",
+    "",
+    `Each installer checks the signature of SHA256SUMS and the archive's hash before anything of it runs. An installed ${PRODUCT_NAME} updates itself with \`ttasks update\`.`,
+    "",
+    UNSIGNED_ON_WINDOWS,
   ].join("\n");
+
+/** What Windows does with a program that is not signed: said wherever a person installs it. */
+export const UNSIGNED_ON_WINDOWS = `${PRODUCT_NAME}'s programs for Windows are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop ${PRODUCT_NAME} from starting, and says so in its own notice.`;
 
 /** A new draft for the existing tag; `--verify-tag` keeps gh from ever making the tag. */
 function createDraft(gh: Gh, repo: string, version: string): void {
