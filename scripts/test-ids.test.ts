@@ -1,25 +1,27 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { testFiles } from "../vitest.config.ts";
+import { repoRoot } from "./run.ts";
 import {
+  checkIds,
   checkIdsQuickly,
-  checkManifest,
+  checkListed,
   checkTestFiles,
   describeError,
   idsInTitle,
-  parseManifest,
+  parseIds,
   testLikeFiles,
+  withCarried,
   type CollectedTest,
-} from "./manifest.ts";
-import { repoRoot } from "./run.ts";
+} from "./test-ids.ts";
 
 async function writeTree(files: Record<string, string>): Promise<string> {
   // The long form of the path: a temporary folder given by its 8.3 name leads Vitest to name some
   // of its files by the long one, and the check reports paths relative to the root.
-  const root = await realpath(await mkdtemp(join(tmpdir(), "ttasks-manifest-")));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "ttasks-test-ids-")));
   for (const [path, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), content);
@@ -48,21 +50,33 @@ async function writeChange(
   return root;
 }
 
-const entry = (id: string, kind = "ci") => ({
-  id,
-  title: "An entry",
-  source: "A7 3.18.6",
-  owner: "M0",
-  kind,
-  profiles: ["v1"],
-});
-
-const run = (entries: unknown[], tests: CollectedTest[]) => {
-  const parsed = parseManifest({ version: 1, entries });
-  return [...parsed.errors, ...checkManifest(parsed.entries, tests)];
+/** The Vitest config of a fixture tree: the repository's test files, with globals. */
+const config = () => {
+  const { include, exclude } = testFiles;
+  return `export default ${JSON.stringify({ test: { include, exclude, globals: true } })};\n`;
 };
 
-describe("[A7.3.18.6.manifest-check] the test-manifest check", () => {
+/** Runs `pnpm ids` with the arguments on a fixture tree. */
+const ids = (root: string, ...args: string[]) =>
+  spawnSync(process.execPath, [join(repoRoot, "scripts", "test-ids.ts"), ...args, "--root", root], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 120_000,
+  });
+
+const lines = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== "")
+    .sort();
+
+const run = (listed: string[], tests: CollectedTest[]) => [
+  ...checkIds(new Set(listed), tests),
+  ...checkListed(listed, tests),
+];
+
+describe("[A7.3.18.6.manifest-check] the test-ID check", () => {
   test("reads IDs from bracketed tags anywhere in the full test name", () => {
     expect(idsInTitle("[A1.5.receipts.noop-retry] replays the receipt")).toEqual([
       "A1.5.receipts.noop-retry",
@@ -75,97 +89,63 @@ describe("[A7.3.18.6.manifest-check] the test-manifest check", () => {
     expect(idsInTitle("[not an id] text")).toEqual([]);
   });
 
-  test("passes when every test carries a known ID and every ci entry has a test", () => {
-    const errors = run(
-      [entry("A7.one"), entry("A7.two", "manual")],
-      [{ name: "[A7.one] does a thing", file: "a.test.ts" }],
-    );
-    expect(errors).toEqual([]);
+  test("the list is one ID per line, each once, sorted", () => {
+    expect(parseIds("A7.a\nA7.b\n")).toEqual({ ids: ["A7.a", "A7.b"], errors: [] });
+    expect(parseIds("A7.a\r\nA7.b")).toEqual({ ids: ["A7.a", "A7.b"], errors: [] });
+    expect(parseIds("")).toEqual({ ids: [], errors: [] });
+    expect(parseIds("A7.a\nlower.case\n\nA7.a\n").errors).toEqual([
+      'tests/ids.txt line 2: "lower.case" is not a test ID',
+      'tests/ids.txt line 3: "" is not a test ID',
+      'tests/ids.txt line 4: "A7.a" is listed twice',
+    ]);
+    expect(parseIds("A7.b\nA7.a\n").errors).toEqual([
+      "tests/ids.txt is not sorted (pnpm ids --write sorts it)",
+    ]);
   });
 
-  test("accepts an ID carried by an enclosing suite", () => {
-    const errors = run(
-      [entry("A7.suite")],
-      [
-        { name: "[A7.suite] suite > first", file: "a.test.ts" },
-        { name: "[A7.suite] suite > second", file: "a.test.ts" },
-      ],
-    );
-    expect(errors).toEqual([]);
+  test("passes when every test carries a listed ID and every listed ID has a test", () => {
+    expect(run(["A7.one"], [{ name: "[A7.one] does a thing", file: "a.test.ts" }])).toEqual([]);
+    // An ID carried by an enclosing suite, for each of its tests.
+    expect(
+      run(
+        ["A7.suite"],
+        [
+          { name: "[A7.suite] suite > first", file: "a.test.ts" },
+          { name: "[A7.suite] suite > second", file: "a.test.ts" },
+        ],
+      ),
+    ).toEqual([]);
   });
 
-  test("fails on a test without an ID", () => {
+  test("fails on a test without an ID, and on an ID the list does not hold", () => {
     const errors = run(
-      [entry("A7.one")],
+      ["A7.one"],
       [
         { name: "[A7.one] tagged", file: "a.test.ts" },
         { name: "untagged", file: "b.test.ts", line: 3 },
+        { name: "[A7.ghost] unknown", file: "a.test.ts", line: 7 },
       ],
     );
     expect(errors).toEqual([
-      expect.stringContaining('b.test.ts:3 "untagged" carries no manifest ID'),
+      'b.test.ts:3 "untagged" carries no test ID',
+      'a.test.ts:7 "[A7.ghost] unknown" carries "A7.ghost", which tests/ids.txt does not list (pnpm ids --write)',
     ]);
   });
 
-  test("fails on an ID that is not in the manifest", () => {
-    const errors = run(
-      [entry("A7.one")],
-      [
-        { name: "[A7.one] tagged", file: "a.test.ts" },
-        { name: "[A7.ghost] unknown", file: "a.test.ts" },
-      ],
-    );
-    expect(errors).toEqual([expect.stringContaining('unknown manifest ID "A7.ghost"')]);
-  });
-
-  test("fails on a ci or installed entry without a test, but not on a manual one", () => {
-    const errors = run(
-      [entry("A7.ci"), entry("A7.installed", "installed"), entry("A7.manual", "manual")],
-      [],
-    );
-    expect(errors).toEqual([
-      expect.stringContaining('"A7.ci" (ci) has no test'),
-      expect.stringContaining('"A7.installed" (installed) has no test'),
+  test("fails on a listed ID that no collected test carries", () => {
+    // What a suite that stops being collected leaves behind, while its tag stays in a helper.
+    expect(run(["A7.gone", "A7.one"], [{ name: "[A7.one] x", file: "a.test.ts" }])).toEqual([
+      'tests/ids.txt lists "A7.gone", which no test carries (delete its line if the ID is retired)',
     ]);
   });
 
-  test("fails on duplicate IDs", () => {
-    const errors = run([entry("A7.one"), entry("A7.one")], [{ name: "[A7.one] x", file: "a" }]);
-    expect(errors).toEqual([expect.stringContaining('duplicate ID "A7.one"')]);
-  });
-
-  test("fails on malformed entries", () => {
-    const errors = run(
-      [
-        { ...entry("lower.case") },
-        { ...entry("A7.kind"), kind: "sometimes" },
-        { ...entry("A7.owner"), owner: "later" },
-        { ...entry("A7.profile"), profiles: ["v2"] },
-        { ...entry("A7.source"), source: 3 },
-      ],
-      [],
-    );
-    expect(errors).toHaveLength(5);
-    expect(errors.join("\n")).toMatch(/invalid ID "lower\.case"/);
-    expect(errors.join("\n")).toMatch(/A7\.kind.*kind/);
-    expect(errors.join("\n")).toMatch(/A7\.owner.*owner/);
-    expect(errors.join("\n")).toMatch(/A7\.profile.*profile/);
-    expect(errors.join("\n")).toMatch(/A7\.source.*source/);
-  });
-
-  test("takes an entry without a source, or with any text there", () => {
-    const bare: Record<string, unknown> = { ...entry("A7.bare") };
-    delete bare["source"];
-    const errors = run(
-      [bare, { ...entry("A7.free"), source: "" }],
-      [{ name: "[A7.bare] [A7.free] x", file: "a.test.ts" }],
-    );
-    expect(errors).toEqual([]);
-  });
-
-  test("fails on a manifest that is not the expected shape", () => {
-    expect(parseManifest([]).errors).not.toEqual([]);
-    expect(parseManifest({ version: 2, entries: [] }).errors).not.toEqual([]);
+  test("writing adds the carried IDs, sorted, and keeps every listed one", () => {
+    const tests = [
+      { name: "[A7.c] one > [A7.a] two", file: "a.test.ts" },
+      { name: "[A7.c] three", file: "b.test.ts" },
+    ];
+    expect(withCarried(["A7.b", "A7.retired"], tests)).toBe("A7.a\nA7.b\nA7.c\nA7.retired\n");
+    expect(withCarried([], [])).toBe("");
   });
 
   test("renders any error without throwing", () => {
@@ -243,13 +223,12 @@ describe("[A7.3.18.6.manifest-check] the test-manifest check", () => {
     }
   });
 
-  test("the quick check names a test it did not run whose ID the manifest no longer holds", async () => {
-    // The state a merge of main can leave: main's test file stays, and the branch took its entry
-    // out. The change does not reach the file, so pnpm check does not run it.
-    const { include, exclude } = testFiles;
+  test("the quick check names a test it did not run whose ID the list no longer holds", async () => {
+    // The state a merge of main can leave: main's test file stays, and the branch took its ID out
+    // of the list. The change does not reach the file, so pnpm check does not run it.
     const root = await writeChange({
-      "vitest.config.mjs": `export default ${JSON.stringify({ test: { include, exclude, globals: true } })};\n`,
-      "tests/manifest.json": JSON.stringify({ version: 1, entries: [entry("A7.one")] }),
+      "vitest.config.mjs": config(),
+      "tests/ids.txt": "A7.one\n",
       "a/kept.test.ts":
         'describe("[A7.gone] kept by the merge", () => {\n  test("still here", () => {});\n});\n',
       "a/ran.test.ts": 'test("[A7.one] ran", () => {});\n',
@@ -260,24 +239,18 @@ describe("[A7.3.18.6.manifest-check] the test-manifest check", () => {
       const ran = [{ name: "[A7.one] ran", file: "a/ran.test.ts", line: 1 }];
       const { errors } = await checkIdsQuickly(ran, { base: "HEAD" }, root);
       expect(errors).toEqual([
-        'a/kept.test.ts:2 "[A7.gone] kept by the merge > still here" carries unknown manifest ID "A7.gone"',
+        'a/kept.test.ts:2 "[A7.gone] kept by the merge > still here" carries "A7.gone", which tests/ids.txt does not list (pnpm ids --write)',
       ]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   }, 120_000);
 
-  test("the quick check names an entry whose test the change deleted or renamed, and only that", async () => {
-    const { include, exclude } = testFiles;
+  test("the quick check names a listed ID whose test the change deleted or renamed, and only that", async () => {
     const root = await writeChange(
       {
-        "vitest.config.mjs": `export default ${JSON.stringify({ test: { include, exclude, globals: true } })};\n`,
-        "tests/manifest.json": JSON.stringify({
-          version: 1,
-          entries: ["A7.deleted", "A7.renamed", "A7.moved", "A7.shared", "A7.untouched"].map((id) =>
-            entry(id),
-          ),
-        }),
+        "vitest.config.mjs": config(),
+        "tests/ids.txt": "A7.deleted\nA7.moved\nA7.renamed\nA7.shared\nA7.untouched\n",
         "a/deleted.test.ts": 'test("[A7.deleted] goes", () => {});\n',
         "a/renamed.test.ts": 'test("[A7.renamed] old name", () => {});\n',
         "a/from.test.ts": 'test("[A7.moved] moves", () => {});\n',
@@ -298,28 +271,29 @@ describe("[A7.3.18.6.manifest-check] the test-manifest check", () => {
     try {
       const { errors } = await checkIdsQuickly([], { base: "HEAD" }, root);
       expect(errors.sort()).toEqual([
-        'a/renamed.test.ts:1 "[A7.new-name] new name" carries unknown manifest ID "A7.new-name"',
-        'manifest entry "A7.deleted" (ci) has no test carrying its ID',
-        'manifest entry "A7.renamed" (ci) has no test carrying its ID',
+        'a/renamed.test.ts:1 "[A7.new-name] new name" carries "A7.new-name", which tests/ids.txt does not list (pnpm ids --write)',
+        'tests/ids.txt lists "A7.deleted", which no test carries (delete its line if the ID is retired)',
+        'tests/ids.txt lists "A7.renamed", which no test carries (delete its line if the ID is retired)',
       ]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   }, 120_000);
 
-  test("the check fails on stray test files, untagged skipped and todo tests, and .only", async () => {
+  test("the check fails on stray test files, untagged tests, .only, the list against the tests, and the old list", async () => {
     // A small tree checked by the real script with the repository's include and exclude (the union
     // of the product and lab projects).
     // Test files use Vitest globals, so they need no vitest package next to them.
     // The script exits 1, and its stderr holds exactly the problems, one per line.
-    const { include, exclude } = testFiles;
     const root = await writeTree({
-      "vitest.config.mjs": `export default ${JSON.stringify({ test: { include, exclude, globals: true } })};\n`,
-      "tests/manifest.json": JSON.stringify({
-        version: 1,
-        entries: [{ ...entry("A7.one"), title: "One" }],
-      }),
-      "a/good.test.ts": 'describe("[A7.one] suite", () => {\n  test("runs", () => {});\n});\n',
+      "vitest.config.mjs": config(),
+      // A7.helper's only test file is gone; its tag stays in the helper, which nothing loads.
+      "tests/ids.txt": "A7.helper\nA7.one\n",
+      "tests/manifest.json": "{}",
+      "a/helper.ts": 'export const suite = () => test("[A7.helper] from the helper", () => {});\n',
+      "a/good.test.ts":
+        'describe("[A7.one] suite", () => {\n  test("runs", () => {});\n});\n' +
+        'test("[A7.new] not listed", () => {});\n',
       "a/skipped.test.ts":
         'test.skip("skipped untagged", () => {});\ntest.todo("todo untagged");\n' +
         'test.skipIf(true)("[A7.one] skipped but tagged", () => {});\n',
@@ -338,31 +312,63 @@ describe("[A7.3.18.6.manifest-check] the test-manifest check", () => {
       "dist/built.test.js": "",
     });
     try {
-      const result = spawnSync(process.execPath, [join(repoRoot, "scripts", "manifest.ts"), root], {
-        cwd: repoRoot,
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: 120_000,
-      });
-      const lines = result.stderr
-        .split(/\r?\n/)
-        .filter((l) => l.trim() !== "")
-        .sort();
+      const result = ids(root, "--check");
+      const all = lines(result.stderr);
       // Vitest may add its own follow-up to an unhandled error ("Closing rpc while ... was
       // pending"), depending on timing. The fixture's message must come through intact.
-      const unhandled = lines.filter((l) => l.startsWith("vitest: unhandled error"));
+      const unhandled = all.filter((l) => l.startsWith("vitest: unhandled error"));
       expect(unhandled).toContain("vitest: unhandled error during collection: fixture unhandled");
-      const problems = lines.filter((l) => !l.startsWith("vitest: unhandled error"));
+      const problems = all.filter((l) => !l.startsWith("vitest: unhandled error"));
       expect(problems).toEqual([
         expect.stringContaining("a/__tests__/helper.ts looks like a test file"),
         expect.stringMatching(/^a\/focus\.test\.ts:1 "\[A7\.one\] focused": .*Unexpected \.only/),
-        'a/generated.test.ts:4 "title built" carries no manifest ID',
+        'a/generated.test.ts:4 "title built" carries no test ID',
+        'a/good.test.ts:4 "[A7.new] not listed" carries "A7.new", which tests/ids.txt does not list (pnpm ids --write)',
         expect.stringContaining("a/old.test.js looks like a test file"),
-        'a/skipped.test.ts:1 "skipped untagged" carries no manifest ID',
-        'a/skipped.test.ts:2 "todo untagged" carries no manifest ID',
+        'a/skipped.test.ts:1 "skipped untagged" carries no test ID',
+        'a/skipped.test.ts:2 "todo untagged" carries no test ID',
         expect.stringContaining("a/stray.spec.ts looks like a test file"),
+        'tests/ids.txt lists "A7.helper", which no test carries (delete its line if the ID is retired)',
+        "tests/manifest.json is retired: tests/ids.txt lists the IDs. Remove it (git rm tests/manifest.json) and run pnpm ids --write.",
       ]);
       expect(result.status).toBe(1);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  test("pnpm ids --write adds what the tests carry and removes nothing; pnpm ids lists every test", async () => {
+    const root = await writeTree({
+      "vitest.config.mjs": config(),
+      // Both sides of a merge conflict, which writing turns into one sorted list.
+      "tests/ids.txt": "<<<<<<< ours\nA7.retired\n=======\nA7.theirs\n>>>>>>> theirs\n",
+      // A test a helper registers: Vitest's static listing does not see it.
+      "a/helper.ts": 'export const suite = () => test("[A7.a] from a helper", () => {});\n',
+      "a/a.test.ts": 'import { suite } from "./helper.ts";\nsuite();\n',
+      "a/b.test.ts": 'test("[A7.b] [A7.theirs] two", () => {});\n',
+    });
+    try {
+      const written = ids(root, "--write");
+      expect(written.status).toBe(0);
+      expect(await readFile(join(root, "tests", "ids.txt"), "utf8")).toBe(
+        "A7.a\nA7.b\nA7.retired\nA7.theirs\n",
+      );
+      expect(lines(written.stdout)).toEqual([
+        "added A7.a",
+        "added A7.b",
+        "tests/ids.txt: 2 added, none removed",
+      ]);
+      const listed = ids(root);
+      expect(listed.status).toBe(0);
+      expect(lines(listed.stdout)).toEqual([
+        expect.stringMatching(/^A7\.a {2}a\/a\.test\.ts(:\d+)? {2}\[A7\.a\] from a helper$/),
+        "A7.b  a/b.test.ts:1  [A7.b] [A7.theirs] two",
+        "A7.theirs  a/b.test.ts:1  [A7.b] [A7.theirs] two",
+      ]);
+      expect(lines(ids(root, "theirs").stdout)).toEqual([
+        "A7.b  a/b.test.ts:1  [A7.b] [A7.theirs] two",
+        "A7.theirs  a/b.test.ts:1  [A7.b] [A7.theirs] two",
+      ]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -65,6 +65,9 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Create files and folders through `packages/files`, so each gets its exact mode whatever the umask.
 - No task text, prompts or tokens in logs, command lines or URLs; a task's title may stand in the
   session name and the brief of a session the person opens.
+- Every test carries an ID in square brackets in its title or its `describe`, such as
+  `[S5.tree.move]`. `tests/ids.txt` lists every ID once: `pnpm ids --write` adds a new one.
+  Retiring an ID is deleting its line by hand.
 - A test that fails only under load assumes something about time or the machine: remove the
   assumption, not the assertion.
 - Name a new dependency with its version and licence in the pull request.
