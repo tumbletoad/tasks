@@ -86,6 +86,12 @@
   box-shadow: 0 0 0 8px var(--k-accent-soft);
 }
 
+/* A setting without a control of its own takes the focus itself: the ring goes round the tint. */
+.setting:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 10px;
+}
+
 /* The search above the sections: a field like the top one, in the list's width. */
 .find {
   position: relative;
@@ -507,6 +513,11 @@
   color: var(--k-muted);
   font-size: 0.8125rem;
   line-height: 1.25rem;
+}
+
+/* Under a control that starts at the column's edge, its help starts there too. */
+.description.flush {
+  padding-inline: 0;
 }
 
 /* Where the readable files are: a path, broken anywhere on a narrow screen. */

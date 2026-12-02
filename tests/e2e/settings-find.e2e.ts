@@ -87,7 +87,11 @@ test.describe("[A7.3.12.settings.e2e.find] A word finds its setting on any page 
     await page.keyboard.press("/");
     await expect(find(page)).toBeFocused();
     await page.keyboard.type("screen reader");
-    await expect(found(page).getByRole("option")).toHaveText(["Single-letter keysKeyboard"]);
+    // One match: the setting, and the page it is on.
+    const option = found(page).getByRole("option");
+    await expect(option).toHaveCount(1);
+    await expect(option).toContainText("Single-letter keys");
+    await expect(option).toContainText("Keyboard");
     await expect(told(page)).toHaveText("1 setting found.");
     await page.keyboard.press("Enter");
 
@@ -220,13 +224,43 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
   });
 });
 
+test.describe("[A7.3.12.settings.e2e.restore] Undo returns only what Restore changed", () => {
+  test("Restore with only the theme changed, a scale chosen after it: Undo brings the theme back and keeps the scale", async ({
+    browser,
+    world,
+  }) => {
+    const context = await browser.newContext();
+    await context.addInitScript(windowBridge);
+    const page = await context.newPage();
+    try {
+      await open(page, world, "appearance");
+      await choose(page.getByRole("radiogroup", { name: "Theme" }), "Washi");
+      await restore(page).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+      await choose(scale(page), "125%");
+      await toast(page).getByRole("button", { name: "Undo" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "washi");
+      await expect(scale(page).getByRole("radio", { name: "125%" })).toBeChecked();
+      expect(await kept(page)).toBe(1.25);
+    } finally {
+      await world.machine("ui.theme", null);
+      await context.close();
+    }
+  });
+});
+
 test.describe("[A7.3.12.settings.e2e.scale] The scale: a setting in TTasks's window, the browser's own zoom in a browser", () => {
-  test("in a browser, Appearance says the browser's zoom is the scale and offers no control", async ({
+  test("in a browser, Appearance says the browser's zoom is the scale and offers no control; its words find it", async ({
     page,
     world,
   }) => {
-    await open(page, world, "appearance");
-    await expect(settings(page)).toContainText("In a browser its own zoom scales the page");
+    await open(page, world, "terminal");
+    await find(page).fill("browser zoom");
+    await page.keyboard.press("Enter");
+    await expect(where(page)).toHaveText("Appearance");
+    const explained = settings(page).getByRole("group", { name: "Scale" });
+    await expect(explained).toContainText("In a browser its own zoom scales the page");
+    await expect(explained).toBeFocused();
     await expect(scale(page)).toHaveCount(0);
   });
 
@@ -262,6 +296,15 @@ test.describe("[A7.3.12.settings.e2e.scale] The scale: a setting in TTasks's win
       await expect(scale(page).getByRole("radio", { name: "150%" })).toBeChecked();
       expect(await kept(page)).toBe(1.5);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "washi");
+
+      // A key after a Restore leaves its Undo in place: the window shows the scale anyway.
+      await restore(page).click();
+      await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
+      await page.evaluate(() => {
+        (globalThis as unknown as { windowScale: WindowScale }).windowScale.key(1.25);
+      });
+      await expect(scale(page).getByRole("radio", { name: "125%" })).toBeChecked();
+      await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
     } finally {
       await world.machine("ui.theme", null);
       await context.close();

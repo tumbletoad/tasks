@@ -68,6 +68,7 @@ const styles = classes(css, [
   "card",
   "description",
   "dot",
+  "flush",
   "folder",
   "group",
   "label",
@@ -186,10 +187,12 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
       const target = root.querySelector<HTMLElement>(`[data-setting="${setting}"]`);
       if (target === null) return false;
       target.scrollIntoView({ block: "nearest" });
+      // Its control, or a setting without one (an explanation) itself.
       const control =
         target.querySelector<HTMLElement>("input:checked") ??
-        target.querySelector<HTMLElement>("input, button, a[href]");
-      control?.focus({ preventScroll: true });
+        target.querySelector<HTMLElement>("input, button, a[href]") ??
+        target;
+      control.focus({ preventScroll: true });
       target.setAttribute("data-found", "");
       marked = target;
       window.addEventListener("keydown", unmark, true);
@@ -439,13 +442,15 @@ function Appearance() {
   useRestore(
     machine.theme !== DEFAULT_THEME || (scale !== undefined && scale.value !== 1),
     async () => {
+      // Only what differs is restored, and Undo returns only that. The theme's write to the
+      // service can fail, so it goes first: a refusal leaves the scale as it was.
       const theme = machine.theme;
       const before = scale?.value ?? 1;
-      scale?.set(1);
       if (theme !== DEFAULT_THEME) await machine.setTheme(DEFAULT_THEME);
+      if (before !== 1) scale?.set(1);
       return async () => {
-        scale?.set(before);
         if (theme !== DEFAULT_THEME) await machine.setTheme(theme);
+        if (before !== 1) scale?.set(before);
       };
     },
   );
@@ -503,9 +508,19 @@ function Scale() {
   };
   if (scale === undefined) {
     return (
-      <div className={styles.setting} data-setting="scale">
-        <span className={styles.label}>{t("settings.scale")}</span>
-        <p className={styles.description}>{t("settings.scaleBrowser", keys)}</p>
+      <div
+        className={styles.setting}
+        data-setting="scale"
+        role="group"
+        aria-labelledby={`${note}-label`}
+        tabIndex={-1}
+      >
+        <span id={`${note}-label`} className={styles.label}>
+          {t("settings.scale")}
+        </span>
+        <p className={`${styles.description} ${styles.flush}`}>
+          {t("settings.scaleBrowser", keys)}
+        </p>
       </div>
     );
   }
@@ -531,7 +546,7 @@ function Scale() {
           ))}
         </div>
       </RadioGroup>
-      <p id={note} className={styles.description}>
+      <p id={note} className={`${styles.description} ${styles.flush}`}>
         {t("settings.scaleNote", keys)}
       </p>
     </div>
