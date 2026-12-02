@@ -161,7 +161,12 @@ export function Card(props: {
       <View style={[styles.bar, { borderColor: colors.line }]}>
         <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>
-      <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
+      <ScrollView
+        ref={props.scroll}
+        contentContainerStyle={styles.body}
+        // A tap on a button in the card, such as a subtask's Add, does not put the keyboard away.
+        keyboardShouldPersistTaps="handled"
+      >
         {props.notice === undefined ? null : (
           <Text style={[shared.small, { color: colors.text }]}>{props.notice}</Text>
         )}

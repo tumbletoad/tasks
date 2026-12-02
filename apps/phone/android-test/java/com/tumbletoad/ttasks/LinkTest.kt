@@ -453,15 +453,17 @@ class LinkTest {
   private fun inSteps(selector: androidx.test.uiautomator.BySelector) =
     selector.hasAncestor(By.res("steps"))
 
-  /** "+ Subtask", its title, Enter: the field empties for the next. */
+  /** "+ Subtask", its title, Add: the field empties for the next. */
   private fun addStep(device: UiDevice, title: String) {
     shown(device, "+ Subtask").click()
     val field = device.wait(Until.findObject(By.desc("New subtask of Plan the trip")), WAIT_MS)
       ?: failed(device, "no field for a step")
     holds(device, "the keyboard did not come up for the step") { keyboardUp() }
     field.text = title
-    device.pressEnter()
-    holds(device, "Enter did not add the step") {
+    // Add, as a person taps it: a hardware Enter makes the field put the keyboard away itself.
+    (device.wait(Until.findObject(inSteps(By.text("Add"))), WAIT_MS)
+      ?: failed(device, "no Add beside the field")).click()
+    holds(device, "Add did not add the step") {
       device.findObject(By.desc("New subtask of Plan the trip"))?.text != title
     }
   }

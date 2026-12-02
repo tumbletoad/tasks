@@ -1,9 +1,10 @@
-// A task's steps in its card, as on the page: each open one with its check, which checks it off as
-// a row's does, with Undo for a moment; the finished ones quiet below, checked when done and named
-// "Dropped: …" when dropped; then "+ Step", which adds one under the task. A step's title opens it
-// in the same sheet. The open steps are the feed's rows; the finished ones come from the task's
-// read. A step added while the computer is away waits here until the computer has it, then stands
-// with the open ones; refused, it stands here with the reason, as in the space's refusals.
+// A task's subtasks (steps, in the code) in its card, as on the page: each open one with its check,
+// which checks it off as a row's does, with Undo for a moment; the finished ones quiet below,
+// checked when done and named "Dropped: …" when dropped; then "+ Subtask", which opens a field with
+// Add beside it. A step's title opens it in the same sheet. The open steps are the feed's rows; the
+// finished ones come from the task's read. A step added while the computer is away waits here
+// until the computer has it, then stands with the open ones; refused, it stands here with the
+// reason, as in the space's refusals.
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -147,27 +148,40 @@ export function Steps(props: {
         <Text style={[shared.small, { color: colors.muted }]}>{WORDS.moreSteps(more)}</Text>
       )}
       {!canAdd ? null : adding ? (
-        <TextInput
-          style={[
-            shared.input,
-            { color: colors.text, borderColor: colors.muted, backgroundColor: colors.background },
-          ]}
-          value={title}
-          onChangeText={(next) => {
-            setTitle(next);
-            session.keepDraft("step", task.id, next);
-          }}
-          onSubmitEditing={add}
-          submitBehavior="submit"
-          returnKeyType="done"
-          onBlur={() => {
-            if (title.trim() === "") setAdding(false);
-          }}
-          autoFocus
-          placeholder={WORDS.stepTitle}
-          placeholderTextColor={colors.muted}
-          accessibilityLabel={WORDS.newStep(task.title)}
-        />
+        <View style={styles.row}>
+          <TextInput
+            style={[
+              shared.input,
+              styles.grow,
+              { color: colors.text, borderColor: colors.muted, backgroundColor: colors.background },
+            ]}
+            value={title}
+            onChangeText={(next) => {
+              setTitle(next);
+              session.keepDraft("step", task.id, next);
+            }}
+            onSubmitEditing={add}
+            submitBehavior="submit"
+            returnKeyType="done"
+            onBlur={() => {
+              if (title.trim() === "") setAdding(false);
+            }}
+            autoFocus
+            placeholder={WORDS.stepTitle}
+            placeholderTextColor={colors.muted}
+            accessibilityLabel={WORDS.newStep(task.title)}
+          />
+          {/* Beside the field, as the note's Send: the next subtask is typed with the keyboard up. */}
+          <View style={styles.send}>
+            <Button
+              label={WORDS.add}
+              onPress={add}
+              colors={colors}
+              primary
+              disabled={title.trim() === ""}
+            />
+          </View>
+        </View>
       ) : (
         <View style={styles.add}>
           <Button
@@ -188,6 +202,8 @@ const styles = StyleSheet.create({
   step: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   grow: { flex: 1 },
   add: { alignSelf: "flex-start" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  send: { minWidth: 84 },
   // A finished step's circle: quiet, filled when done, empty when dropped; empty too for a step
   // the computer added that the feed does not show yet, which takes no check until it does.
   quiet: {
