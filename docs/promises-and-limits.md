@@ -644,7 +644,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   folders stay; a version folder with a file you saved in it stays whole, and it says which and
   why. On Windows it takes back only the Start menu, Path and Settings > Apps entries this install
   added, keeps the Path entry while another program is in that folder, and changes nothing while
-  a TTasks command runs elsewhere (another terminal, an agent app), and says which.
+  a TTasks command runs elsewhere (another terminal, an agent app), and says which. Uninstall in
+  Settings > Apps runs this same uninstall.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
