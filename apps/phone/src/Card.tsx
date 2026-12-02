@@ -102,6 +102,10 @@ export function Card(props: {
   notice: string | undefined;
   /** Where the thread starts in the card's scroll, for Send to bring it into sight. */
   threadAt: RefObject<number | undefined>;
+  /** The card laid out anew: its content's size or the thread's place changed. */
+  onSettled: () => void;
+  /** The person drags the card's scroll. */
+  onDragged: () => void;
   onClose: () => void;
   onCheck: (task: TaskRow) => void;
   onPage: (page: PageLink) => void;
@@ -169,6 +173,8 @@ export function Card(props: {
         contentContainerStyle={styles.body}
         // A tap on a button in the card, such as a subtask's Add, does not put the keyboard away.
         keyboardShouldPersistTaps="handled"
+        onContentSizeChange={props.onSettled}
+        onScrollBeginDrag={props.onDragged}
       >
         {props.notice === undefined ? null : (
           <Text style={[shared.small, { color: colors.text }]}>{props.notice}</Text>
@@ -294,6 +300,7 @@ export function Card(props: {
             colors={colors}
             onLayout={(e) => {
               props.threadAt.current = e.nativeEvent.layout.y;
+              props.onSettled();
             }}
           >
             {detail.entries.length === 0 && !detail.partial ? (

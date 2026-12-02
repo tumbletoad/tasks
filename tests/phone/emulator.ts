@@ -600,6 +600,36 @@ try {
     (await answered("Fixture second note from the phone")) === 1,
     "and that note is on the task once",
   );
+  // A note that answers a question: the question's block above the thread goes as the note lands,
+  // after Send has scrolled, and the thread moves up under the scroll.
+  const askedAgain = await added("Fixture asked again");
+  const again = await classSession(world.home, world.service.endpoint.path, "cli-agent", {
+    CLAUDECODE: "1",
+  });
+  try {
+    await again.call(
+      "op/call",
+      {
+        op: "entry.add",
+        input: {
+          task: askedAgain,
+          kind: "question",
+          text: "Fixture: the long way or the short one, and which of the two bridges on the way?",
+          request_id: `fixture-${String(Date.now())}-agent-question-again`,
+        },
+        space: "Mira",
+      },
+      { timeoutMs: 60_000 },
+    );
+  } finally {
+    again.close();
+  }
+  checkPhone(
+    await instrument("noteAnswersInSight"),
+    "a note that answers a question stays in sight as the question's block above the thread goes",
+  );
+  await pull("note-answers.png", "31-note-answers");
+  await restart();
   check(await shows("Connected"), "and Today is live again");
   check((await found('"Buy milk"')) === 1, "and the capture is still there once");
 
