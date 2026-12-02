@@ -618,7 +618,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     );
     expect(taken).toMatchObject({
       code: "invalid_input",
-      message: "A project there has this name already",
+      message: "A project there has this name already: it is archived",
       data: { issues: [{ path: "to" }] },
     });
     // Create given a project's ID names that project, and changes nothing; an ID no project has

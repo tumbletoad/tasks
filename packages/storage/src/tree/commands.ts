@@ -68,8 +68,10 @@ const SQL = {
     "WHERE p.id = $id AND p.kind = 'project' AND g.kind = 'project'",
   child:
     "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND (slug = $slug OR lower(title) = $title)",
+  /** Another project in `$parent` of the name `$title`, both sides folded by SQLite alike. */
   titled:
-    "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
+    "SELECT archived_at FROM nodes WHERE parent_id = $parent AND kind = 'project' " +
+    "AND id <> $id AND lower(title) = lower($title)",
   lastPosition: "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind",
   positionHeld:
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = $kind AND position = $position",
@@ -940,26 +942,33 @@ function projectOf(tx: Tx, key: unknown): Row {
 }
 
 /**
- * A project renamed. A name a sibling has, in any case, is refused: a path names a project by its
- * name in any case, so two of one name could no longer be told apart. Its own name in other
- * letters is a rename.
+ * Refuses `title` in `parent` when another project there has it, A to Z in any case (a path names
+ * a project so), and says when that one is archived: the page shows it only under Archived.
  */
+function nameFree(
+  tx: Tx,
+  parent: string,
+  title: string,
+  id: string,
+  ...refusal: ["VALIDATION_FAILED" | "INVALID_TRANSITION", string]
+): void {
+  const taken = tx.get(SQL.titled, { parent, title, id });
+  if (taken === undefined) return;
+  const archived = taken["archived_at"] !== null ? ": it is archived" : "";
+  problem(refusal[0], `A project there has this name already${archived}`, refusal[1]);
+}
+
+/** A project renamed, to a name no other project beside it has; its own in other letters too. */
 const projectSet: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
   const id = String(project["id"]);
   tx.named.push({ entity: "node", id });
   const title = str(input, "title") ?? "";
   const renamed = project["title"] !== title;
-  const other = title.toLowerCase() !== String(project["title"]).toLowerCase();
-  if (
-    renamed &&
-    other &&
-    tx.get(SQL.titled, { parent: String(project["parent_id"]), title: title.toLowerCase() }) !==
-      undefined
-  ) {
-    problem("VALIDATION_FAILED", "A project there has this name already", "title");
+  if (renamed) {
+    nameFree(tx, String(project["parent_id"]), title, id, "VALIDATION_FAILED", "title");
+    tx.set("nodes", id, id, { title });
   }
-  if (renamed) tx.set("nodes", id, id, { title });
   return { project: { id }, renamed };
 };
 
@@ -981,9 +990,7 @@ const projectMove: Run = (tx, input) => {
   }
   if (project["parent_id"] === to) return { project: { id }, moved: false };
   const title = String(project["title"]);
-  if (tx.get(SQL.titled, { parent: to, title: title.toLowerCase() }) !== undefined) {
-    problem("INVALID_TRANSITION", "A project there has this name already", "under");
-  }
+  nameFree(tx, to, title, id, "INVALID_TRANSITION", "under");
   const taken = (slug: string) => tx.get(SQL.slugTaken, { parent: to, slug }) !== undefined;
   const slug = taken(String(project["slug"])) ? freeSlug(title, "project", taken) : undefined;
   tx.set("nodes", id, id, {

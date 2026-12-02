@@ -54,7 +54,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   only when you press it until you resume it on its schedule.
 - Projects, at any depth, move with everything under them. A move into the project itself or one
   below it is refused, and so is one beside a project of the same name, and a rename to the name
-  of a project beside it, in any letters; the name it had before a rename no longer counts. A move is on Undo, for a task and a project alike: it goes back under its
+  of a project beside it, archived ones too; capitals A to Z count as their small letters, other
+  letters as written. The name it had before a rename no longer counts. A move is on Undo, for a task and a project alike: it goes back under its
   parent at its place there, also into a project archived since. A rename is not: you rename it
   back.
 - Subtasks: finishing a task with open subtasks asks first, this task alone or with all of them, and

@@ -425,6 +425,10 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         rename("Home/Bath", "Bath"),
         rename("Home/Bath", "BATH"),
         rename("Garden/Bath", "Kitchen"),
+        // The same spelling outside A to Z is the same name too.
+        organize({ action: "create", path: "École" }, { user: true }),
+        organize({ action: "create", path: "Atelier" }, { user: true }),
+        rename("Atelier", "École"),
       ]);
       expect(got.map((a) => (a.status === "error" ? a.code : said(a)["result"]))).toEqual([
         "created",
@@ -438,13 +442,20 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         "no_change",
         "renamed",
         "renamed",
+        "created",
+        "created",
+        "invalid_input",
       ]);
-      // The refusal says why, at the field that named the new name.
+      // The refusal says why, at the field that named the new name, and that one only the
+      // Archived list shows is archived.
       expect(said(got[4])).toMatchObject({
         message: "A project there has this name already",
         data: { issues: [{ path: "to", message: "A project there has this name already" }] },
       });
-      expect(got.slice(9).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
+      expect(said(got[7])).toMatchObject({
+        message: "A project there has this name already: it is archived",
+      });
+      expect(got.slice(9, 11).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
         "Home/BATH",
         "Garden/Kitchen",
       ]);
