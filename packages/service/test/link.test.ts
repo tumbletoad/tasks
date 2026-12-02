@@ -333,6 +333,7 @@ describe("[S5.link.rights] a paired phone calls only what its screens use, in it
         "/api/v1/op/task.finish",
         "/api/v1/op/task.get",
         "/api/v1/op/task.reopen",
+        "/api/v1/op/task.search",
       ]);
       for (const path of [
         "/api/v1/machine/apps",
@@ -708,6 +709,59 @@ describe("[S5.link.fields] a phone's calls send and show only a task's own field
       ]) {
         expect(ruleOf((await link.call(path, { task: ref })).body)?.rule).toBe("phone_rights");
       }
+    },
+  );
+});
+
+describe("[S5.link.search] a phone searches its whole space, one page of tasks with where they matched", () => {
+  test(
+    "open and finished tasks with a snippet and the count; no cursor, routines, projects or sources; another scope, a cursor or a time zone is refused by name",
+    SLOW,
+    async () => {
+      const p = await page("link-search");
+      const { link } = await paired(p);
+      const added = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture lantern open" }, { title: "Fixture lantern finished" }],
+        request_id: "fixture-request-search-01",
+      });
+      const [, done] = (added.body["result"] as { tasks: { ref: string }[] }).tasks;
+      const base = (await link.call("/api/v1/op/task.get", { task: done?.ref })).body["result"] as {
+        as_of: string;
+      };
+      await link.call("/api/v1/op/task.finish", {
+        task: done?.ref,
+        base: base.as_of,
+        request_id: "fixture-request-search-02",
+      });
+
+      const found = await link.call("/api/v1/op/task.search", {
+        q: "lantern",
+        scope: "all",
+        limit: 25,
+      });
+      expect(found.status).toBe(200);
+      const result = found.body["result"] as Record<string, unknown>;
+      const rows = result["rows"] as Record<string, unknown>[];
+      expect(rows.map((r) => [r["title"], r["lifecycle"]]).sort()).toEqual([
+        ["Fixture lantern finished", "completed"],
+        ["Fixture lantern open", "active"],
+      ]);
+      expect(rows.find((r) => r["lifecycle"] === "completed")?.["completed"]).toBeDefined();
+      expect(result["total"]).toBe(2);
+      for (const field of ["cursor", "routines", "projects", "sources", "try_scope"]) {
+        expect(result).not.toHaveProperty(field);
+      }
+
+      const refused = async (body: Record<string, unknown>) => {
+        const answer = await link.call("/api/v1/op/task.search", { q: "lantern", ...body });
+        expect(answer.status).toBe(403);
+        return (answer.body["error"] as { data?: { field?: string } }).data?.field;
+      };
+      expect(await refused({ scope: "library" })).toBe("scope");
+      expect(await refused({ scope: "learnings" })).toBe("scope");
+      expect(await refused({ cursor: "c_0000000000000000" })).toBe("cursor");
+      expect(await refused({ tz: "Europe/Amsterdam" })).toBe("tz");
+      expect(await refused({ cwd: "/" })).toBe("cwd");
     },
   );
 });

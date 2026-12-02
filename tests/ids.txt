@@ -1011,6 +1011,7 @@ S5.link.routines
 S5.link.rows
 S5.link.run-saved
 S5.link.saved
+S5.link.search
 S5.link.snapshot
 S5.link.steps
 S5.link.told
@@ -1031,6 +1032,7 @@ S5.phone.pairing
 S5.phone.run-badge
 S5.phone.run-line
 S5.phone.search
+S5.phone.search-all
 S5.phone.sequences
 S5.phone.step-outbox
 S5.phone.steps-read

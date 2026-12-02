@@ -255,11 +255,52 @@ function noteOnly(body: Record<string, unknown>): string | undefined {
   return typeof body["task"] === "string" ? undefined : "task";
 }
 
+/** The scopes a phone searches: tasks, open or finished. Learnings and the library are not its. */
+const PHONE_SEARCH_SCOPES: readonly unknown[] = ["active", "finished", "all"];
+
+/**
+ * A search of the space, one page: its tasks, each with where it matched, and how many there are.
+ * In these scopes the rows are tasks, and tasks gone since the search ran.
+ */
+const TASK_SEARCH: Spec = {
+  ...keep("as_of", "scope", "parsed", "total", "first", "some_words"),
+  rows: [
+    keep(
+      "kind",
+      "id",
+      "ref",
+      "title",
+      "lifecycle",
+      "status",
+      "inbox",
+      "priority",
+      "effort",
+      "due",
+      "under",
+      "completed",
+      "snippet",
+      "snippet_from",
+      "ending",
+      "changed",
+    ),
+  ],
+};
+
 export const PHONE_CALLS: Readonly<Record<string, PhoneCall>> = {
   "/api/v1/op/task.get": {
     right: "edit",
     input: ["task", "sections", "log_limit", "before", "notes"],
     output: TASK_GET,
+  },
+  // Search the whole space from the phone: one page, no cursor; more words find the rest.
+  "/api/v1/op/task.search": {
+    right: "edit",
+    input: ["q", "scope", "limit"],
+    check: (body) =>
+      body["scope"] === undefined || PHONE_SEARCH_SCOPES.includes(body["scope"])
+        ? undefined
+        : "scope",
+    output: TASK_SEARCH,
   },
   "/api/v1/op/task.add": {
     right: "edit",

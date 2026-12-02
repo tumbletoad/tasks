@@ -443,6 +443,30 @@ try {
   await pull("search.png", "16-search");
   await restart();
 
+  // Found by the computer only: a finished task, and an open one by a word in its description.
+  const lantern = await added("Fixture lantern finished");
+  const lanternAt = (await op("task.get", { task: lantern })).result?.["as_of"];
+  await op("task.finish", {
+    task: lantern,
+    base: lanternAt,
+    request_id: `fixture-${String(Date.now())}-lantern-done`,
+  });
+  await op("task.add", {
+    tasks: [
+      {
+        title: "Fixture open task with a word inside",
+        description: "Fixture: the brass lantern by the door.",
+      },
+    ],
+    request_id: `fixture-${String(Date.now())}-lantern-inside`,
+  });
+  check(
+    await instrument("searchesAll"),
+    "Search shows what only the computer found under the phone's own, with where it matched; a finished one opens read-only, done",
+  );
+  await pull("search-all.png", "26-search-all");
+  await restart();
+
   // A task with steps: two open, one finished.
   const trip = await added("Plan the trip");
   const stepped = await op("task.add", {
@@ -528,6 +552,11 @@ try {
     "with the service stopped, a step added to a task waits in its Steps",
   );
   await pull("step-waits.png", "25-step-waits");
+  check(
+    await instrument("searchesAway"),
+    "with the service stopped, Search finds what the phone holds and says what waits for the computer",
+  );
+  await pull("search-away.png", "27-search-away");
   await restart();
   check(
     await shows("3 changes wait for the computer."),
