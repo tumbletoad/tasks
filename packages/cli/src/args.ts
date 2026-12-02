@@ -389,10 +389,12 @@ export async function parseVerb(
       any = true;
       continue;
     }
-    // A key the verb does not take, said as such rather than as one argument too many.
-    if (!ended && verb.keyValue !== undefined && /^[a-z][a-z_]{0,40}$/u.test(name)) {
+    // A key the verb does not take, said as such rather than as one argument too many. Only a
+    // name shaped as one is repeated: the rest of the word may be text of a task.
+    if (!ended && verb.keyValue !== undefined && name !== "") {
+      const said = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/u.test(name) ? `no key ${name}=` : "no such key";
       throw new UsageError(
-        `ttasks ${verb.verb} has no key ${name}=. It takes ${[...keys.keys()].map((k) => `${k}=`).join(", ")}; other fields go in --input`,
+        `ttasks ${verb.verb} has ${said}. It takes ${[...keys.keys()].map((k) => `${k}=`).join(", ")}; other fields go in --input`,
         verb.verb,
       );
     }
