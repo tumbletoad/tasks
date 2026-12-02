@@ -10,8 +10,8 @@ import { runProcess } from "../src/install/process.ts";
 import { regText } from "../src/install/registry.ts";
 import {
   placeWindowsEntries,
+  processList,
   removeWindowsEntries,
-  runningFrom,
   shortcutPath,
   uninstallCommand,
   WINDOWS_CREATED,
@@ -20,7 +20,13 @@ import {
   type ShortcutToWrite,
   type WindowsEntryOptions,
 } from "../src/install/windows-entries.ts";
-import { notEndedByUninstall } from "../src/version/uninstall.ts";
+import type { Layout } from "../src/hub/paths.ts";
+import {
+  endRunning,
+  programProcesses,
+  runningElsewhere,
+  type ProcessTable,
+} from "../src/version/uninstall.ts";
 import { MemoryRegistry } from "./install-fakes.ts";
 
 const folders: string[] = [];
@@ -148,7 +154,7 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     await placeWindowsEntries(s.options);
     const removed = await removeWindowsEntries({ ...s.options, created: ALL_ADDED });
     expect(removed).toEqual({
-      removed: [shortcutPath(s.options.places), `PATH: ${bin}`, appsKey],
+      removed: [WINDOWS_CREATED.startMenu, WINDOWS_CREATED.path, WINDOWS_CREATED.apps],
       kept: [],
     });
     expect(existsSync(shortcutPath(s.options.places))).toBe(false);
@@ -189,7 +195,7 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     // The record keeps what the first install said, so a reinstall cannot claim the entry either.
     const created = new Set(placed.created);
     const done = await removeWindowsEntries({ ...s.options, created });
-    expect(done.removed).not.toContain(`PATH: ${bin}`);
+    expect(done.removed).not.toContain(WINDOWS_CREATED.path);
     expect(pathOf(s.registry, environmentKey)?.text).toBe(before);
   });
 
@@ -203,7 +209,7 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     }
     writeFileSync(join(shared, "claude.exe"), "another tool");
     const done = await removeWindowsEntries({ ...s.options, created: ALL_ADDED });
-    expect(done.removed).not.toContain(`PATH: ${shared}`);
+    expect(done.removed).not.toContain(WINDOWS_CREATED.path);
     expect(done.kept).toEqual([
       `the PATH entry ${shared}: other programs are in that folder (claude.exe)`,
     ]);
@@ -212,7 +218,7 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     // Without the other program, the entry goes.
     rmSync(join(shared, "claude.exe"));
     const again = await removeWindowsEntries({ ...s.options, created: ALL_ADDED });
-    expect(again.removed).toContain(`PATH: ${shared}`);
+    expect(again.removed).toContain(WINDOWS_CREATED.path);
   });
 
   test("an install that added no entries (a separate install) takes none back: the daily install's shortcut, PATH entry and Apps entry stay", async () => {
@@ -273,35 +279,132 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     expect(pathOf(t.registry, t.options.places.environmentKey)).toBeUndefined();
     expect(t.registry.has(t.options.places.appsKey)).toBe(false);
   });
+});
 
-  test("the processes the uninstall does not end itself: a command in a terminal, an agent app's tools; not the window or what the supervisor started", () => {
-    const root = String.raw`C:\Users\mira\.local\share\ttasks`;
-    const found = [
-      { pid: 10, ppid: 1, path: `${bin}\\ttasksw.exe` },
-      { pid: 11, ppid: 10, path: `${root}\\versions\\1.0.0\\runtime\\node.exe` },
-      { pid: 12, ppid: 11, path: `${root}\\versions\\1.0.0\\runtime\\node.exe` },
-      { pid: 20, ppid: 2, path: `${root}\\versions\\1.0.0\\app\\ttasks-app.exe` },
-      { pid: 21, ppid: 20, path: `${root}\\versions\\1.0.0\\app\\ttasks-app.exe` },
-      { pid: 30, ppid: 3, path: `${bin}\\ttasks.exe` },
-      { pid: 31, ppid: 30, path: `${root}\\versions\\1.0.0\\runtime\\node.exe` },
-    ];
-    expect(notEndedByUninstall(found, bin).map((p) => p.pid)).toEqual([30, 31]);
+describe("[A2.install.uninstall-ends] what the Windows uninstall ends of the program", () => {
+  const root = String.raw`C:\Users\mira\.local\share\ttasks`;
+  const node = `${root}\\versions\\1.0.0\\runtime\\node.exe`;
+  // The programs of a desktop where TTasks still runs, and look-alikes that must survive.
+  const desktop = [
+    { pid: 1, ppid: 0, path: String.raw`C:\Windows\explorer.exe` },
+    { pid: 2, ppid: 1, path: String.raw`C:\Program Files\PowerShell\7\pwsh.exe` },
+    { pid: 3, ppid: 1, path: String.raw`C:\Users\mira\AppData\Local\AnthropicClaude\claude.exe` },
+    // The uninstall itself: its launcher and its node.
+    { pid: 40, ppid: 2, path: `${bin}\\ttasks.exe` },
+    { pid: 41, ppid: 40, path: node },
+    // The supervisor and its service, and the window: asked to end before anything is ended.
+    { pid: 10, ppid: 1, path: `${bin}\\ttasksw.exe` },
+    { pid: 11, ppid: 10, path: node },
+    { pid: 20, ppid: 1, path: `${root}\\versions\\1.0.0\\app\\ttasks-app.exe` },
+    { pid: 21, ppid: 20, path: `${root}\\versions\\1.0.0\\app\\ttasks-app.exe` },
+    // A command in another terminal, and an agent app's TTasks tools.
+    { pid: 30, ppid: 2, path: `${bin}\\TTASKS.EXE` },
+    { pid: 31, ppid: 30, path: node },
+    { pid: 50, ppid: 3, path: `${bin}\\ttasks.exe` },
+    { pid: 51, ppid: 50, path: node },
+    // Another program in the shared command folder, one named like TTasks, a folder that starts
+    // with the root's name, a TTasks launcher of another install, one Windows gives no path for.
+    { pid: 60, ppid: 2, path: `${bin}\\other-tool.exe` },
+    { pid: 61, ppid: 2, path: `${bin}\\ttasks-helper.exe` },
+    { pid: 62, ppid: 2, path: `${root}-old\\node.exe` },
+    { pid: 63, ppid: 2, path: String.raw`C:\tools\bin\ttasks.exe` },
+    { pid: 64, ppid: 2, path: "" },
+  ];
+  const lookAlikes = [1, 2, 3, 60, 61, 62, 63, 64];
+
+  test("only the program's own processes are ever ended: below its root or its two launchers by exact path, never by name, never the uninstall or what it runs under", () => {
+    const ids = (self: number[]) =>
+      programProcesses(desktop, root, bin, self)
+        .map((p) => p.pid)
+        .sort((a, b) => a - b);
+    expect(ids([41, 40])).toEqual([10, 11, 20, 21, 30, 31, 50, 51]);
+    // Its launcher is spared as what it runs under, also when only its own ID is known.
+    expect(ids([41])).toEqual([10, 11, 20, 21, 30, 31, 50, 51]);
   });
 
-  test.runIf(process.platform === "win32")(
-    "the programs running from a folder or as an exact file are found by their executable's path, all but those left out",
+  /** A desktop's processes in memory: `kill` ends one unless it is `stubborn`; `later` start meanwhile. */
+  function stand(options: { stubborn?: number[]; endsSoon?: number[]; later?: typeof desktop }) {
+    let running = [...desktop];
+    const killed: { pid: number; at: number }[] = [];
+    let lists = 0;
+    const table: ProcessTable = {
+      list: () => {
+        lists += 1;
+        // What was asked to end and does so on its own; what starts during the wait.
+        if (lists === 2) {
+          running = running.filter((p) => !(options.endsSoon ?? []).includes(p.pid));
+          running.push(...(options.later ?? []));
+        }
+        return Promise.resolve(running.map((p) => ({ ...p })));
+      },
+      kill: (pid) => {
+        killed.push({ pid, at: Date.now() });
+        if (!(options.stubborn ?? []).includes(pid)) running = running.filter((p) => p.pid !== pid);
+      },
+      self: [41, 40],
+    };
+    return { table, killed };
+  }
+
+  // The command folder beside `share` is the daily install's, which only Windows paths make.
+  const onWindows = test.runIf(process.platform === "win32");
+
+  onWindows(
+    "the plan names each command that still runs once, with what started it; not the window, the service or itself",
     async () => {
-      const folder = dirname(process.execPath);
-      const found = await runningFrom([folder], [], [], runProcess);
-      expect(found.some((p) => p.pid === process.pid && p.ppid > 0)).toBe(true);
-      expect(found.every((p) => p.path.toLowerCase().startsWith(folder.toLowerCase()))).toBe(true);
-      const left = await runningFrom([folder], [], [process.pid], runProcess);
-      expect(left.some((p) => p.pid === process.pid)).toBe(false);
-      // By exact path only: a folder's other programs are not looked at.
-      const exact = await runningFrom([], [process.execPath.toUpperCase()], [], runProcess);
-      expect(exact.some((p) => p.pid === process.pid)).toBe(true);
-      const elsewhere = await runningFrom([], [join(folder, "not-node.exe")], [], runProcess);
-      expect(elsewhere).toEqual([]);
+      const { table, killed } = stand({});
+      expect(await runningElsewhere({ root } as Layout, table)).toEqual([
+        "TTASKS.EXE (process 30, started by pwsh.exe)",
+        "ttasks.exe (process 50, started by claude.exe)",
+      ]);
+      expect(killed).toEqual([]);
     },
   );
+
+  onWindows(
+    "it ends a command at once, also one started meanwhile, gives the window time to close itself, and leaves every look-alike running",
+    async () => {
+      const { table, killed } = stand({
+        endsSoon: [10, 11, 20],
+        stubborn: [70],
+        later: [
+          { pid: 52, ppid: 3, path: `${bin}\\ttasks.exe` },
+          { pid: 70, ppid: 2, path: node },
+        ],
+      });
+      const began = Date.now();
+      const { ended, left } = await endRunning({ root } as Layout, 1_000, table);
+      // One that cannot be ended (an elevated one) runs on: its files go once it ended.
+      expect(left).toEqual([70]);
+      // What it ended, each command once.
+      expect(ended).toEqual([
+        "TTASKS.EXE (process 30, started by pwsh.exe)",
+        "ttasks.exe (process 50, started by claude.exe)",
+        "ttasks.exe (process 52, started by claude.exe)",
+        "ttasks-app.exe (process 21, started by ttasks-app.exe)",
+      ]);
+      const pids = new Set(killed.map((k) => k.pid));
+      expect([...pids].sort((a, b) => a - b)).toEqual([21, 30, 31, 50, 51, 52, 70]);
+      for (const spared of [...lookAlikes, 40, 41, 10, 11, 20])
+        expect(pids.has(spared)).toBe(false);
+      // The window's last process is ended only after its time to close, a command at once.
+      const first = (pid: number) => killed.find((k) => k.pid === pid)?.at ?? 0;
+      expect(first(21) - began).toBeGreaterThanOrEqual(1_000);
+      expect(first(30)).toBeLessThan(first(21));
+    },
+    20_000,
+  );
+
+  onWindows("the process list holds this process, its parent and its executable", async () => {
+    const all = await processList(runProcess);
+    const me = all.find((p) => p.pid === process.pid);
+    expect(me?.ppid).toBe(process.ppid);
+    expect(me?.path.toLowerCase()).toBe(process.execPath.toLowerCase());
+    // Found below a root, and spared as the uninstall itself.
+    const folder = dirname(process.execPath);
+    const there = (self: number[]) =>
+      programProcesses(all, folder, bin, self).some((p) => p.pid === process.pid);
+    expect(there([])).toBe(true);
+    expect(there([process.pid])).toBe(false);
+  });
 });

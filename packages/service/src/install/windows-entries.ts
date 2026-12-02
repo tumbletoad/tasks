@@ -43,6 +43,9 @@ export const WINDOWS_CREATED = {
   apps: "windows:apps",
 } as const;
 
+/** One of the account entries an install adds, by its record in install.json. */
+export type WindowsEntry = (typeof WINDOWS_CREATED)[keyof typeof WINDOWS_CREATED];
+
 export const APPS_KEY = `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${PRODUCT_ID}`;
 
 /**
@@ -293,13 +296,13 @@ const OWN_IN_BIN = new RegExp(`^${PRODUCT_ID}w?\\.exe(?:\\.old-\\d+)?$`, "i");
  */
 export async function removeWindowsEntries(
   o: Omit<WindowsEntryOptions, "writeShortcut"> & { readonly created: ReadonlySet<string> },
-): Promise<{ removed: string[]; kept: string[] }> {
-  const removed: string[] = [];
+): Promise<{ removed: WindowsEntry[]; kept: string[] }> {
+  const removed: WindowsEntry[] = [];
   const kept: string[] = [];
   const shortcut = shortcutPath(o.places);
   if (o.created.has(WINDOWS_CREATED.startMenu) && existsSync(shortcut)) {
     rmSync(shortcut, { force: true });
-    removed.push(shortcut);
+    removed.push(WINDOWS_CREATED.startMenu);
   }
   if (o.created.has(WINDOWS_CREATED.path)) {
     const path = await readPath(o);
@@ -313,7 +316,7 @@ export async function removeWindowsEntries(
       if (next === "") await o.registry.remove(o.places.environmentKey, "Path");
       else await o.registry.setValue(o.places.environmentKey, "Path", path.type, next);
       await announceEnvironment(o.run);
-      removed.push(`PATH: ${o.bin}`);
+      removed.push(WINDOWS_CREATED.path);
     }
   }
   const apps = await o.registry.values(o.places.appsKey);
@@ -325,7 +328,7 @@ export async function removeWindowsEntries(
       if (apps.has(name.toLowerCase())) await o.registry.remove(o.places.appsKey, name);
     }
     await o.registry.removeEmptyKey(o.places.appsKey);
-    removed.push(o.places.appsKey);
+    removed.push(WINDOWS_CREATED.apps);
   }
   return { removed, kept };
 }
@@ -354,34 +357,21 @@ export function appWritesShortcut(app: string): (shortcut: ShortcutToWrite) => P
     });
 }
 
-/** A running process: its ID, its parent's, and its executable. */
+/** A running process: its ID, its parent's, and its executable ("" when Windows does not say). */
 export interface Running {
   readonly pid: number;
   readonly ppid: number;
   readonly path: string;
 }
 
-/**
- * The processes whose executable is below one of `folders` or is exactly one of `files`. `except`
- * leaves out the uninstall's own process and its launcher. The paths reach PowerShell through the
- * environment, never its command line.
- */
-export async function runningFrom(
-  folders: readonly string[],
-  files: readonly string[],
-  except: readonly number[],
-  run: Runner,
-): Promise<Running[]> {
-  const asked = await run(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $folders = @($env:TTASKS_FOLDERS -split [char]10 | Where-Object { $_ }); $files = @($env:TTASKS_FILES -split [char]10 | Where-Object { $_ }); Get-CimInstance Win32_Process | Where-Object { $p = $_.ExecutablePath; $p -and (($files -contains $p) -or @($folders | Where-Object { $p.StartsWith($_ + [char]92, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) } | ForEach-Object { '{0}|{1}|{2}' -f $_.ProcessId, $_.ParentProcessId, $_.ExecutablePath }",
-    ],
-    { env: { TTASKS_FOLDERS: folders.join("\n"), TTASKS_FILES: files.join("\n") } },
-  );
+/** Every running process: what to end is chosen from it in code (version/uninstall.ts). */
+export async function processList(run: Runner): Promise<Running[]> {
+  const asked = await run("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { '{0}|{1}|{2}' -f $_.ProcessId, $_.ParentProcessId, $_.ExecutablePath }",
+  ]);
   if (asked.code !== 0) throw new Error("Windows did not list the running programs");
   return asked.stdout
     .split(/\r?\n/)
@@ -389,7 +379,7 @@ export async function runningFrom(
       const [pid = "", ppid = "", ...path] = line.split("|");
       return { pid: Number(pid), ppid: Number(ppid), path: path.join("|") };
     })
-    .filter((p) => Number.isSafeInteger(p.pid) && p.pid > 0 && !except.includes(p.pid));
+    .filter((p) => Number.isSafeInteger(p.pid) && p.pid > 0);
 }
 
 /**

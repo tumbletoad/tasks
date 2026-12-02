@@ -99,6 +99,11 @@ export interface EntryIO {
   readonly style?: TerminalStyle;
   /** Install's result for a caller that says it in its own message: then nothing goes to out. */
   readonly installed?: (result: ServiceInstalled) => void;
+  /**
+   * Uninstall `--yes`'s result for a caller that says it in its own message: whether there was an
+   * entry to take back. Then nothing goes to out.
+   */
+  readonly uninstalled?: (changed: boolean) => void;
 }
 
 /** What `install --yes` did. */
@@ -426,9 +431,12 @@ async function changeEntry(
 ): Promise<number> {
   const plan = verb === "install" ? await planInstall(ctx) : await planUninstall(ctx);
   const asked = flags.yes !== true || flags.dryRun === true || plan.steps.length === 0;
-  if (flags.json !== true && asked) io.out(previewText(ctx, plan));
+  const told = verb === "uninstall" && flags.yes === true && flags.dryRun !== true;
+  const uninstalled = told && flags.json !== true ? io.uninstalled : undefined;
+  if (flags.json !== true && asked && uninstalled === undefined) io.out(previewText(ctx, plan));
   if (plan.steps.length === 0 || flags.dryRun === true) {
     if (flags.json === true) io.out(json({ ...(planJson(plan) as object), applied: false }));
+    uninstalled?.(false);
     return 0;
   }
   if (flags.yes !== true) {
@@ -466,7 +474,8 @@ async function changeEntry(
         note: applied.started === undefined ? "" : portText(applied.started.status),
       });
     } else io.out(installedText(ctx, plan, applied.started, io.style ?? PLAIN_STYLE));
-  } else {
+  } else if (uninstalled !== undefined) uninstalled(true);
+  else {
     io.out(
       applied.stopped !== undefined && applied.stopped.outcome === "stopped"
         ? `${PRODUCT_NAME}'s service has stopped, and it no longer starts by itself.\n`

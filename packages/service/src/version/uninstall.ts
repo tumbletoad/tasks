@@ -33,12 +33,13 @@ import { system32 } from "../hub/identity.ts";
 import { runProcess } from "../install/process.ts";
 import { RegExe } from "../install/registry.ts";
 import {
+  processList,
   removeWhenEnded,
   removeWindowsEntries,
-  runningFrom,
   windowsPlaces,
   WINDOWS_CREATED,
   type Running,
+  type WindowsEntry,
 } from "../install/windows-entries.ts";
 import type { Layout } from "../hub/paths.ts";
 import { checkVersionFolder, commandFolder, sha256File } from "./folder.ts";
@@ -58,6 +59,10 @@ export interface UninstallPlan {
   readonly root: string;
   /** The stable command, which the person ran. */
   readonly command: string;
+  /** The command's folder, which other programs may share. */
+  readonly bin: string;
+  /** Linux: the launcher entry in the person's apps, when it is still the install's. */
+  readonly desktopEntry: string | undefined;
   readonly removals: readonly Removal[];
   /** What is in `versions/` and is no proven version folder: it stays, and is named with why. */
   readonly unproven: readonly { readonly path: string; readonly why: string }[];
@@ -122,8 +127,8 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
   );
   const command = plan[0]?.path ?? "";
   const removals: Removal[] = [];
-  if (isOwnDesktopEntry(root, command))
-    removals.push({ path: desktopEntryPath(root), kind: "file" });
+  const desktopEntry = isOwnDesktopEntry(root, command) ? desktopEntryPath(root) : undefined;
+  if (desktopEntry !== undefined) removals.push({ path: desktopEntry, kind: "file" });
   for (const step of plan) {
     if (step.link !== undefined && isLink(step.path) && readlinkSync(step.path) === step.link) {
       removals.push({ path: step.path, kind: "file" });
@@ -160,6 +165,8 @@ export function planUninstall(layout: Layout, platform: NodeJS.Platform): Uninst
   return {
     root,
     command,
+    bin: commandFolder(root),
+    desktopEntry,
     removals,
     unproven,
     created,
@@ -250,7 +257,7 @@ export function applyUninstall(
 export async function removeOwnWindowsEntries(
   layout: Layout,
   created: ReadonlySet<string>,
-): Promise<{ removed: string[]; kept: string[] }> {
+): Promise<{ removed: WindowsEntry[]; kept: string[] }> {
   const folder = system32();
   if (folder === undefined) throw new InstallError("Windows' System32 folder was not found.", 1);
   return removeWindowsEntries({
@@ -268,56 +275,140 @@ export async function removeOwnWindowsEntries(
   });
 }
 
-/** The program's own processes: what runs from its root, and its two stable launchers. */
-async function programRunning(layout: Layout): Promise<Running[]> {
-  const bin = commandFolder(layout.root);
-  return runningFrom(
-    [layout.root],
-    [win32.join(bin, `${PRODUCT_ID}.exe`), win32.join(bin, `${PRODUCT_ID}w.exe`)],
-    [process.pid, process.ppid],
-    runProcess,
+/** Where the uninstall reads the running processes and ends one; the tests give a stand-in. */
+export interface ProcessTable {
+  readonly list: () => Promise<Running[]>;
+  readonly kill: (pid: number) => void;
+  /** The uninstall's own process and its launcher. */
+  readonly self: readonly number[];
+}
+
+const PROCESSES: ProcessTable = {
+  list: () => processList(runProcess),
+  kill: (pid) => {
+    try {
+      process.kill(pid);
+    } catch {
+      // Ended already, or an elevated one this account cannot end: its files are moved aside.
+    }
+  },
+  self: [process.pid, process.ppid],
+};
+
+/**
+ * The program's processes, the only ones an uninstall ends: an executable below this install's
+ * root, or exactly one of its two stable launchers in its command folder `bin`. Never a process
+ * by its name, so another program in the shared command folder is never one; and never the
+ * uninstall itself or a process it runs under, whose end would cut it short.
+ */
+export function programProcesses(
+  all: readonly Running[],
+  root: string,
+  bin: string,
+  self: readonly number[],
+): Running[] {
+  const launchers = [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`].map((exe) =>
+    win32.join(bin, exe).toLowerCase(),
   );
+  const below = `${win32.normalize(root).replace(/\\+$/, "")}\\`.toLowerCase();
+  const byPid = new Map(all.map((p) => [p.pid, p]));
+  const spared = new Set<number>();
+  for (const start of self) {
+    for (let pid: number | undefined = start; pid !== undefined && !spared.has(pid);) {
+      spared.add(pid);
+      pid = byPid.get(pid)?.ppid;
+    }
+  }
+  return all.filter((p) => {
+    const path = p.path.toLowerCase();
+    return !spared.has(p.pid) && (path.startsWith(below) || launchers.includes(path));
+  });
 }
 
 /**
- * Of the program's processes, those the uninstall does not end itself: anything but the window
- * and what the supervisor (`ttasksw.exe`) started, such as a command in another terminal or an
- * agent app's TTasks tools. Pure, for the tests.
+ * Of the program's processes, those the uninstall did not ask to end: anything but the window and
+ * the supervisor (`ttasksw.exe`) with what it started, such as a command in another terminal or an
+ * agent app's TTasks tools.
  */
-export function notEndedByUninstall(found: readonly Running[], bin: string): Running[] {
+function notAsked(found: readonly Running[], bin: string): Running[] {
   const supervisor = win32.join(bin, `${PRODUCT_ID}w.exe`).toLowerCase();
   const window = `\\app\\${PRODUCT_ID}-app.exe`;
   const byPid = new Map(found.map((p) => [p.pid, p]));
-  const endsWithUninstall = (p: Running, depth = 0): boolean => {
+  const asked = (p: Running, depth = 0): boolean => {
     const path = p.path.toLowerCase();
     if (path === supervisor || path.endsWith(window)) return true;
     const parent = byPid.get(p.ppid);
-    return parent !== undefined && depth < 16 && endsWithUninstall(parent, depth + 1);
+    return parent !== undefined && depth < 16 && asked(parent, depth + 1);
   };
-  return found.filter((p) => !endsWithUninstall(p));
+  return found.filter((p) => !asked(p));
 }
 
 /**
- * Windows, before anything is removed: the program's processes the uninstall would not end
- * itself, which the person closes first. Only the program's root and its two launchers by exact
- * path are looked at, never another program in the shared command folder.
+ * Windows, for the plan: what runs from the program that the uninstall ends without asking, each
+ * command named once by its first process and what started it. Nothing when the list fails.
  */
-export async function blockingUninstall(layout: Layout): Promise<string[]> {
-  const found = notEndedByUninstall(await programRunning(layout), commandFolder(layout.root));
-  return found.map((p) => `${p.path} (process ${String(p.pid)})`);
+export async function runningElsewhere(
+  layout: Layout,
+  table: ProcessTable = PROCESSES,
+): Promise<string[]> {
+  let all: Running[];
+  try {
+    all = await table.list();
+  } catch {
+    return [];
+  }
+  const bin = commandFolder(layout.root);
+  return named(notAsked(programProcesses(all, layout.root, bin, table.self), bin), all);
+}
+
+/** Each command once, by its first process, with what started it: `ttasks.exe (process 7, started by pwsh.exe)`. */
+function named(found: readonly Running[], all: readonly Running[]): string[] {
+  const ids = new Set(found.map((p) => p.pid));
+  const byPid = new Map(all.map((p) => [p.pid, p]));
+  return found
+    .filter((p) => !ids.has(p.ppid))
+    .map((p) => {
+      const parent = byPid.get(p.ppid)?.path ?? "";
+      const by = parent === "" ? "" : `, started by ${win32.basename(parent)}`;
+      return `${win32.basename(p.path)} (process ${String(p.pid)}${by})`;
+    });
 }
 
 /**
- * Windows, once the window and the service were asked to end: the IDs of the program's processes
- * that still run after up to `waitMs`. Their files are moved aside, and go once they ended.
+ * Windows, once the window was asked to close and the service stopped: ends what still runs of
+ * the program. What nobody asked to end goes at once, also one started meanwhile; the window and
+ * the supervisor get `waitMs` to end on their own first. Returns what it ended, named, and the IDs
+ * that still run then: their files are moved aside, and go once they ended.
  */
-export async function stillRunning(layout: Layout, waitMs = 30_000): Promise<number[]> {
-  const end = Date.now() + waitMs;
+export async function endRunning(
+  layout: Layout,
+  waitMs = 30_000,
+  table: ProcessTable = PROCESSES,
+): Promise<{ ended: string[]; left: number[] }> {
+  const bin = commandFolder(layout.root);
+  const asked = Date.now() + waitMs;
+  const last = asked + 5_000;
+  const ended = new Map<number, Running>();
+  const seen = new Map<number, Running>();
   for (;;) {
-    const found = await programRunning(layout);
-    if (found.length === 0 || Date.now() >= end) return found.map((p) => p.pid);
+    let left: Running[];
+    try {
+      const listed = await table.list();
+      for (const p of listed) seen.set(p.pid, p);
+      left = programProcesses(listed, layout.root, bin, table.self);
+    } catch {
+      left = [];
+    }
+    if (left.length === 0 || Date.now() >= last) {
+      const gone = [...ended.values()].filter((p) => !left.some((l) => l.pid === p.pid));
+      return { ended: named(gone, [...seen.values()]), left: left.map((p) => p.pid) };
+    }
+    for (const p of Date.now() >= asked ? left : notAsked(left, bin)) {
+      table.kill(p.pid);
+      ended.set(p.pid, p);
+    }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }
 
-export { removeWhenEnded };
+export { removeWhenEnded, type WindowsEntry };

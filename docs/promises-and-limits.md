@@ -639,12 +639,13 @@ the behaviour it describes, and keep each one to a sentence or two.
   adds a Start menu entry, one entry on your Path and an entry in Settings > Apps; it keeps every
   other Path entry as you wrote it. Its programs are not signed: where Smart App Control is on,
   Windows can refuse to start them.
-- `ttasks uninstall` names everything it removes before it removes anything, and removes only
-  what the installer placed: your data, the backups of your spaces, and any file you put in its
-  folders stay; a version folder with a file you saved in it stays whole, and it says which and
+- `ttasks uninstall` names what it removes, ends and keeps before it changes anything, and removes
+  only what the installer placed: your data, the backups of your spaces, and any file you put in
+  its folders stay; a version folder with a file you saved in it stays whole, and it says which and
   why. On Windows it takes back only the Start menu, Path and Settings > Apps entries this install
-  added, keeps the Path entry while another program is in that folder, and changes nothing while
-  a TTasks command runs elsewhere (another terminal, an agent app), and says which.
+  added, keeps the Path entry while another program is in that folder, and ends what still runs
+  of this TTasks itself (a command in another terminal, an agent app's TTasks tools) once your
+  work is saved, never another program, also not one in the same folder.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
