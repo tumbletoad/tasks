@@ -97,7 +97,7 @@ async function instrument(method: string): Promise<boolean> {
   );
   const passed = out.includes("OK (1 test)");
   if (!passed) console.log(out);
-  for (const [, line] of out.matchAll(/^INSTRUMENTATION_STATUS: seen=(.*)$/gm)) {
+  for (const [, line] of out.matchAll(/^seen: (.*)$/gm)) {
     console.log(`${method}: ${String(line)}`);
   }
   return passed;
@@ -487,6 +487,7 @@ try {
     "on the phone the question is gone from the card, and a note sent with the sheet open comes into its thread",
   );
   await pull("note-landed.png", "23-note-landed");
+  await restart();
   check(
     (await answered("Fixture second note from the phone")) === 1,
     "and that note is on the task once",

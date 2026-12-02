@@ -363,9 +363,11 @@ class LinkTest {
     seen("the note stood in neither place for at most $gap ms")
   }
 
-  /** A line for the harness's log, after the test passes. */
+  /** A line for the harness's log: `am instrument` prints a status's stream text. */
   private fun seen(line: String) {
-    instrumentation.sendStatus(0, android.os.Bundle().apply { putString("seen", line) })
+    val status = android.os.Bundle()
+    status.putString(android.app.Instrumentation.REPORT_KEY_STREAMRESULT, "\nseen: $line\n")
+    instrumentation.sendStatus(0, status)
   }
 
   /** Whether the keyboard is up, as the input method service says. */
