@@ -204,7 +204,7 @@ const declarations = (theme: Theme, indent: string): string =>
  */
 export function themeCss(sumi: Theme, washi: Theme): string {
   return [
-    "/* Generated at build time from src/theme/*.json (tokens.ts). */",
+    "/* Generated at build time from @ttasks/brand/palette (tokens.ts). */",
     `:root {\n${declarations(sumi, "  ")}\n}`,
     `:root[data-theme="washi"] {\n${declarations(washi, "  ")}\n}`,
     `@media (prefers-color-scheme: light) {\n  :root[data-theme="system"] {\n${declarations(washi, "    ")}\n  }\n}`,

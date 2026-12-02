@@ -1,7 +1,8 @@
 // The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
-// page's own (Sumi in the dark, Washi in the light), so one hue means the same thing in both apps.
+// palette the page and the mark share (Sumi in the dark, Washi in the light), so one hue means the
+// same thing everywhere.
 import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
-import { SUMI, WASHI, type Token } from "./colors.ts";
+import { SUMI, WASHI, type Tokens } from "@ttasks/brand/palette";
 
 export interface Colors {
   readonly background: string;
@@ -22,7 +23,7 @@ export interface Colors {
   readonly slots: readonly string[];
 }
 
-const colorsOf = (t: Readonly<Record<Token, string>>): Colors => ({
+const colorsOf = (t: Tokens): Colors => ({
   background: t.bg,
   raised: t.raised,
   sunken: t.sunken,
@@ -48,8 +49,8 @@ const colorsOf = (t: Readonly<Record<Token, string>>): Colors => ({
     t["slot-8"],
   ],
 });
-const DARK = colorsOf(SUMI);
-const LIGHT = colorsOf(WASHI);
+const DARK = colorsOf(SUMI.tokens);
+const LIGHT = colorsOf(WASHI.tokens);
 
 /** The phone's own light or dark setting. */
 export function useColors(): Colors {
