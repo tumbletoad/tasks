@@ -42,19 +42,6 @@
   background: var(--k-raised);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .popover[data-entering] {
-    animation: appear var(--k-quick) var(--k-quick-ease);
-  }
-}
-
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
 .dialog {
   padding: 6px;
 }

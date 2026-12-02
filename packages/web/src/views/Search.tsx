@@ -454,7 +454,6 @@ function Results({ q, task, onExpand }: ResultsProps) {
           filter={filter}
           groups={groups}
           empty={ready && nothing && !found.failed ? t("search.none") : undefined}
-          keepsFinished
           expand={task}
           onExpand={onExpand}
           onRead={onRead}

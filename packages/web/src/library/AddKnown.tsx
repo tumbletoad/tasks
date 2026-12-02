@@ -29,6 +29,7 @@ import { useT, type MessageId } from "../i18n/intl.tsx";
 import { useLive } from "../store/hooks.ts";
 import { enterTakes, pickerStyles } from "../task/PlaceList.tsx";
 import css from "./Library.module.css";
+import { surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "newPage",
@@ -328,7 +329,7 @@ export function LinkPage({
         <PlusIcon />
         {t("known.linkPage")}
       </Button>
-      <Popover className={pickerStyles.popover} placement="bottom start">
+      <Popover ref={surfaceMotion} className={pickerStyles.popover} placement="bottom start">
         <Dialog className={pickerStyles.dialog} aria-label={t("known.linkPage")}>
           <Autocomplete
             filter={(text, input) => contains(text, input)}

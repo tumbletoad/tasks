@@ -77,8 +77,6 @@ function readOnlyText(error: unknown): Msg | undefined {
 
 /** How long a checked-off row stays where it is: long enough to see the check land. */
 export const HOLD_MS = 300;
-/** Then it collapses. */
-export const COLLAPSE_MS = 180;
 /** A row whose undo answered waits this long at most for the feed to bring it back. */
 const RETURN_MS = 10_000;
 
@@ -127,8 +125,6 @@ export interface Leaving {
   readonly row: TaskRow;
   /** Checked and struck through; false once its check-off was undone. */
   readonly done: boolean;
-  /** The hold is over: the row collapses. */
-  readonly out: boolean;
   /** Who completed it, when it was not this tab (an agent, another window). */
   readonly by?: string;
   readonly at?: number;
@@ -197,6 +193,8 @@ export interface EditDeps {
   readonly actions?: ActionKeeper;
   /** Resolves when the page goes away (`pageGone`). */
   readonly leaving?: () => Promise<unknown>;
+  /** The page moves its lists with the change that follows, until the returned function is called. */
+  readonly moves?: () => () => void;
 }
 
 /** The task a kept action is shown on, and the request ID its Try again sends. */
@@ -557,6 +555,8 @@ export class Edits {
   readonly #remote = new Map<string, Remote>();
   /** The timers of the rows that leave, per task. */
   readonly #holds = new Map<string, unknown[]>();
+  /** An undo's or a redo's request, until the feed brings its commit: the page moves with it. */
+  readonly #moving = new Map<string, () => void>();
   /**
    * Per task and field, the newest edit of the tab's whose value the screen shows until its write
    * settles, with what it was made against: a newer value behind it is not on the screen.
@@ -846,7 +846,7 @@ export class Edits {
 
   /**
    * Check-off: final at once, no model. The row stays checked and struck through
-   * for the hold, then collapses; the toast's Undo names the commit.
+   * for the hold, then leaves; the toast's Undo names the commit.
    */
   checkOff(
     task: TaskRow,
@@ -1361,6 +1361,8 @@ export class Edits {
     // Fixed when the person acts: a kept undo sent again by the next load is applied once.
     const request = asked.request ?? this.#deps.newRequest();
     this.#mine.add(request);
+    const moved = this.#deps.moves?.();
+    if (moved !== undefined) this.#moving.set(request, moved);
     const run = (async (): Promise<HistoryResult> => {
       try {
         const known = await this.#turnOf(ahead, (): KeptAction | undefined => {
@@ -1392,9 +1394,13 @@ export class Edits {
         );
         made(call);
         if (asked.request !== undefined) this.#decidedKept(request, call);
-        return await call.answer;
+        const result = await call.answer;
+        // Kept by newer work: no change of it will come through the feed.
+        if (result.result === "kept") this.#landed(request);
+        return result;
       } catch (error) {
         made(undefined);
+        this.#landed(request);
         throw error;
       }
     })();
@@ -1943,20 +1949,16 @@ export class Edits {
 
   #leave(row: TaskRow, who: { by?: string; at?: number }): void {
     const leaving = new Map(this.#state.leaving);
-    leaving.set(row.id, { row, done: true, out: false, ...who });
+    leaving.set(row.id, { row, done: true, ...who });
     this.#set({ ...this.#state, leaving });
-    const timers = this.#timers;
-    const out = timers.set(() => {
-      const entry = this.#state.leaving.get(row.id);
-      if (entry?.done !== true) return;
-      const next = new Map(this.#state.leaving);
-      next.set(row.id, { ...entry, out: true });
-      this.#set({ ...this.#state, leaving: next });
+    const gone = this.#timers.set(() => {
+      if (this.#state.leaving.get(row.id)?.done !== true) return;
+      // The person's own check-off moves the list as the row leaves; another's leaves still.
+      const moved = who.by === undefined ? this.#deps.moves?.() : undefined;
+      this.#drop(row.id);
+      moved?.();
     }, HOLD_MS);
-    const gone = timers.set(() => {
-      if (this.#state.leaving.get(row.id)?.done === true) this.#drop(row.id);
-    }, HOLD_MS + COLLAPSE_MS);
-    this.#holds.set(row.id, [out, gone]);
+    this.#holds.set(row.id, [gone]);
   }
 
   /** The deps' timers, or the window's. */
@@ -1997,7 +1999,7 @@ export class Edits {
         continue;
       }
       const next = new Map(this.#state.leaving);
-      next.set(id, { ...entry, done: false, out: false });
+      next.set(id, { ...entry, done: false });
       this.#set({ ...this.#state, leaving: next });
       for (const handle of this.#holds.get(id) ?? []) this.#timers.clear(handle);
       const back = this.#timers.set(() => {
@@ -2008,9 +2010,16 @@ export class Edits {
     }
   }
 
+  /** An undo or redo landed, or will not: the page stops moving with it. */
+  #landed(request: string): void {
+    this.#moving.get(request)?.();
+    this.#moving.delete(request);
+  }
+
   /** What the feed brought: others' changes for open editors, and rows back from an undo. */
   #heard(changes: readonly FeedChange[]): void {
     for (const change of changes) {
+      this.#landed(change.request_id);
       // A request of this tab's whose outcome was unknown is decided: its outcome can be read.
       this.#calls.get(change.request_id)?.heard();
       if (change.type !== "task" || change.task === undefined) continue;

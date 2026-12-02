@@ -26,7 +26,6 @@ import { AGAIN_MS, ASK_MS, Unanswered } from "./calls.ts";
 import {
   Edits,
   HOLD_MS,
-  COLLAPSE_MS,
   type ActionKeeper,
   type KeptAction,
   type Toast,
@@ -80,6 +79,9 @@ class World {
   instances: readonly Instance[] = [];
   /** Hears the tab go offline. */
   readonly #gone = new Set<() => void>();
+  /** The changes the page moved its lists with, and those it still moves them for. */
+  moved = 0;
+  moving = 0;
 
   constructor(
     rows: readonly TaskRow[],
@@ -133,6 +135,13 @@ class World {
       instances: () => this.instances,
       levels: () => this.levels,
       newRequest: () => `rq-${String((requests += 1))}`,
+      moves: () => {
+        this.moving += 1;
+        return () => {
+          this.moving -= 1;
+          this.moved += 1;
+        };
+      },
       gone: (then) => {
         this.#gone.add(then);
         return () => this.#gone.delete(then);
@@ -1122,6 +1131,15 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
       ? String(text)
       : sayMsg((id, values) => intl.formatMessage({ id }, values), text);
 
+  test("[A5.web.motion.others] a task another completed holds and leaves without moving the list", async () => {
+    const w = new World([task(1), task(2)]);
+    w.edits.hold(task(1), "Claude", 0);
+    expect(w.edits.getState().leaving.get("t_00001")).toMatchObject({ done: true, by: "Claude" });
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    expect(w.edits.getState().leaving.has("t_00001")).toBe(false);
+    expect({ moved: w.moved, moving: w.moving }).toEqual({ moved: 0, moving: 0 });
+  });
+
   test("a check-off shows the row checked for a moment and then it leaves, never open again while its write is on its way; clicking again during the hold undoes it", async () => {
     const w = new World([task(1), task(2)]);
     let answer!: (value: unknown) => void;
@@ -1131,17 +1149,16 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
       name: "task.finish",
       input: { task: "t_00001", base: w.asOf(10) },
     });
-    expect(w.edits.getState().leaving.get("t_00001")).toMatchObject({ done: true, out: false });
+    expect(w.edits.getState().leaving.get("t_00001")).toMatchObject({ done: true });
     expect(w.lastToast()).toMatchObject({ kind: "undo", text: { id: "toast.done" } });
     // The store's row goes at once: only the hold shows it, checked, and every view of the task
     // shows it finished until the write is confirmed.
     expect(w.row("t_00001")).toBeUndefined();
     expect(w.edits.getState().finishing.get("t_00001")?.lifecycle).toBe("completed");
-    expect(HOLD_MS + COLLAPSE_MS).toBeLessThan(600);
+    // Then it leaves, and the list moves with it: the person's own change.
     await vi.advanceTimersByTimeAsync(HOLD_MS);
-    expect(w.edits.getState().leaving.get("t_00001")?.out).toBe(true);
-    await vi.advanceTimersByTimeAsync(COLLAPSE_MS);
     expect(w.edits.getState().leaving.has("t_00001")).toBe(false);
+    expect({ moved: w.moved, moving: w.moving }).toEqual({ moved: 1, moving: 0 });
     // The answer and the feed come late: the row stays gone, and the feed holds it no second time.
     await vi.advanceTimersByTimeAsync(3_000);
     expect(w.row("t_00001")).toBeUndefined();
@@ -1194,10 +1211,13 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
       name: "history.undo",
       input: { commit: `op_${"12".padStart(26, "0")}` },
     });
-    // Unchecked at once, and kept until the feed brings the row back.
+    // Unchecked at once, and kept until the feed brings the row back; the page moves with the
+    // undo until then.
     expect(w.edits.getState().leaving.get("t_00002")).toMatchObject({ done: false });
+    expect(w.moving).toBe(1);
     w.feed([task(2, { version: 3 })], String(w.calls[2]?.input["request_id"]), ["lifecycle"]);
     expect(w.edits.getState().leaving.has("t_00002")).toBe(false);
+    expect(w.moving).toBe(0);
     expect(w.row("t_00002")?.lifecycle).toBe("active");
   });
 
@@ -1283,6 +1303,8 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     expect(shown?.action).toBeUndefined();
     await flush();
     expect(w.calls.length).toBe(sent);
+    // No change of it will come: others' changes stop moving the list at once.
+    expect(w.moving).toBe(0);
   });
 
   test("a redone check-off's box undoes the redo's commit, never the person's newest change elsewhere", async () => {

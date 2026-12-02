@@ -10,6 +10,11 @@
   container-type: inline-size;
 }
 
+/* An item that arrives unfolds from its top (motion.ts). */
+.list [data-key] {
+  transform-origin: top;
+}
+
 .list[data-virtual="true"] {
   height: var(--k-h, auto);
 }
