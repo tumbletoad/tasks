@@ -439,3 +439,13 @@ export async function endRunning(
 }
 
 export { removeWhenEnded, type WindowsEntry };
+export {
+  deleteBookkeeping,
+  deleteData,
+  planDeletion,
+  RegistrationUnreadable,
+  type Deleted,
+  type Deletion,
+  type DeletionPlan,
+  type PlannedSpace,
+} from "./delete.ts";

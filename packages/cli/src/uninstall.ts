@@ -1,6 +1,7 @@
-// `ttasks uninstall [--yes]`: removes what the installer placed for this account, and nothing of
-// the person's. A person at a terminal runs it; it names what it removes, ends and keeps, asks once
-// (unless --yes), then, in this order:
+// `ttasks uninstall [--yes] [--delete-settings | --delete-data]`: removes what the installer placed
+// for this account, and nothing of the person's unless a flag asks for it. A person at a terminal
+// runs it; it names what it removes, ends, deletes and keeps, asks once (unless --yes), then, in
+// this order:
 //   1. takes back the agent apps' TTasks entries and instruction blocks, as `ttasks setup agents
 //      --remove` does: their access first, through the service when it runs. One the person
 //      changed stays, and is named. When one cannot be taken back, nothing else is changed;
@@ -11,36 +12,49 @@
 //      app's TTasks tools, the window after a while), then takes back the Start menu entry, the
 //      PATH entry and the Settings > Apps entry that this install added
 //      (install/windows-entries.ts);
-//   5. removes the program's files (packages/service/src/version/uninstall.ts). On Windows a file
+//   5. with a flag, deletes what it named of the data folder (version/delete.ts), only once the
+//      service is known to have stopped, and stops at the first failure with the program still
+//      there, so running it again goes on;
+//   6. removes the program's files (packages/service/src/version/uninstall.ts). On Windows a file
 //      still in use (its own node.exe and launcher, a process that did not end yet) goes into a
-//      temporary folder that a hidden helper removes once those processes ended.
-// The data folder and the backups stay; it says where they are. Settings > Apps runs it as
-// `uninstall --from-settings`: Settings has asked already, and its console stays open on what was
-// removed and kept until the person presses Enter.
+//      temporary folder that a hidden helper removes once those processes ended;
+//   7. with a flag, what is left of the state folder and, with --delete-data, the data folder,
+//      each when empty.
+// Without a flag the data folder and the backups stay; it says where they are. Settings > Apps
+// runs it as `uninstall --from-settings`, which takes no flag: Settings has asked already, and its
+// console stays open on what was removed and kept until the person presses Enter.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { terminalStyle } from "@ttasks/brand/terminal";
-import { hostFacts, resolveLayout } from "@ttasks/service/paths";
+import { homeFolder, hostFacts, resolveLayout, type Layout } from "@ttasks/service/paths";
 import { appLabel, type AgentApp } from "@ttasks/service/setup";
-import type { WindowsEntry } from "@ttasks/service/version-uninstall";
+import type {
+  Deleted,
+  Deletion,
+  DeletionPlan,
+  WindowsEntry,
+} from "@ttasks/service/version-uninstall";
 import type { Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
 import { personAtTerminal, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 import type { HomesRemoved } from "./setup-agents.ts";
 import {
+  deletionStoppedMessage,
   uninstalledMessage,
   uninstallPlanMessage,
   type AgentsTaken,
   type UninstallFacts,
 } from "./uninstall-message.ts";
 
-export const UNINSTALL_USAGE = `${CLI_NAME} uninstall [--yes]`;
+export const UNINSTALL_USAGE = `${CLI_NAME} uninstall [--yes] [--delete-settings | --delete-data]`;
 
 const FROM_SETTINGS = "--from-settings";
+const DELETE_SETTINGS = "--delete-settings";
+const DELETE_DATA = "--delete-data";
 
 export interface UninstallOptions extends ConnectOptions {
   readonly versionFolder?: string;
@@ -59,8 +73,13 @@ export interface UninstallSteps {
   readonly agents: () => Promise<AgentsTaken>;
   /** The window closed, when one is open. */
   readonly closeWindow: () => Promise<void>;
-  /** The service uninstalled and stopped; whether there was an entry to take back. */
-  readonly service: () => Promise<StepSaid & { readonly removed: boolean }>;
+  /**
+   * The service uninstalled and stopped; whether there was an entry to take back, and whether it
+   * is known to have stopped.
+   */
+  readonly service: () => Promise<
+    StepSaid & { readonly removed: boolean; readonly stopped: boolean }
+  >;
   /** Windows, for the plan: what runs from the program that the uninstall ends without asking. */
   readonly elsewhere: () => Promise<string[]>;
   /** Windows: what still runs of the program ended, named; those that run on, by ID and named. */
@@ -69,6 +88,8 @@ export interface UninstallSteps {
   readonly windowsEntries: (
     created: ReadonlySet<string>,
   ) => Promise<{ removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] }>;
+  /** `--delete-settings` or `--delete-data`: what the plan names deleted, up to a first failure. */
+  readonly deleteData: (plan: DeletionPlan, layout: Layout) => Promise<Deleted>;
 }
 
 /** Why an entry or a block stays, in a few words. */
@@ -184,10 +205,14 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
         () => install.defaultServiceContext({ env: io.env }),
       );
       // Its entry's stop ends only a service the entry starts; one started by hand stops here.
+      let stopped = false;
       if (code === 0) {
-        await install.stopService(install.defaultServiceContext({ env: io.env })).catch(() => {});
+        stopped = await install.stopService(install.defaultServiceContext({ env: io.env })).then(
+          () => true,
+          () => false,
+        );
       }
-      return { code, said, removed };
+      return { code, said, removed, stopped };
     },
     elsewhere: async () =>
       (await import("@ttasks/service/version-uninstall")).runningElsewhere(
@@ -202,6 +227,16 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
         resolveLayout(hostFacts(io.env, io.platform)),
         created,
       ),
+    deleteData: async (plan, layout) => {
+      // A marker's folder is recorded with `~` for the person's home; without one, those stay.
+      let home: string | undefined;
+      try {
+        home = homeFolder(hostFacts(io.env, io.platform));
+      } catch {
+        home = undefined;
+      }
+      return (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, home);
+    },
   };
 }
 
@@ -211,8 +246,18 @@ export async function uninstallCommand(
   args: readonly string[],
   options: UninstallOptions,
 ): Promise<number> {
-  if (args.some((a) => a !== "--yes" && a !== "-y" && a !== FROM_SETTINGS)) {
-    return printUsage(io, globals.json, UNINSTALL_USAGE);
+  const known = ["--yes", "-y", FROM_SETTINGS, DELETE_SETTINGS, DELETE_DATA];
+  if (args.some((a) => !known.includes(a))) return printUsage(io, globals.json, UNINSTALL_USAGE);
+  // Settings > Apps asks one question of its own, which is not this one.
+  if (
+    args.includes(FROM_SETTINGS) &&
+    (args.includes(DELETE_SETTINGS) || args.includes(DELETE_DATA))
+  ) {
+    return printUsage(
+      io,
+      globals.json,
+      `${DELETE_SETTINGS} and ${DELETE_DATA} are for ${CLI_NAME} uninstall in a terminal, not from Settings > Apps`,
+    );
   }
   try {
     return await uninstall(io, globals, args, options);
@@ -237,6 +282,13 @@ async function uninstall(
   options: UninstallOptions,
 ): Promise<number> {
   const yes = args.includes("--yes") || args.includes("-y") || args.includes(FROM_SETTINGS);
+  // --delete-data takes the settings too.
+  const deletion: Deletion | undefined = args.includes(DELETE_DATA)
+    ? "data"
+    : args.includes(DELETE_SETTINGS)
+      ? "settings"
+      : undefined;
+  const flag = deletion === "data" ? DELETE_DATA : DELETE_SETTINGS;
   // macOS has no installer yet, so nothing there is an installer's.
   if (io.platform !== "linux" && io.platform !== "win32") {
     io.stderr(
@@ -260,15 +312,33 @@ async function uninstall(
   }
   const files = await import("@ttasks/service/version-uninstall");
   const install = await import("@ttasks/service/version-install");
+  const layout = resolveLayout(hostFacts(io.env, io.platform));
   let plan: ReturnType<typeof files.planUninstall>;
   try {
-    plan = files.planUninstall(resolveLayout(hostFacts(io.env, io.platform)), io.platform);
+    plan = files.planUninstall(layout, io.platform);
   } catch (error) {
     if (error instanceof install.InstallError) {
       io.stderr(`${error.message}\n`);
       return error.exitCode;
     }
     throw error;
+  }
+  let deletionPlan: DeletionPlan | undefined;
+  if (deletion !== undefined) {
+    try {
+      deletionPlan = files.planDeletion(
+        layout,
+        deletion,
+        plan.created,
+        plan.removals.map((r) => r.path),
+      );
+    } catch (error) {
+      if (!(error instanceof files.RegistrationUnreadable)) throw error;
+      io.stderr(
+        `${error.file} cannot be read, and it says where your spaces are, so ${CLI_NAME} uninstall cannot tell what to delete. Nothing was changed.\n`,
+      );
+      return 1;
+    }
   }
   const facts: UninstallFacts = {
     platform: io.platform,
@@ -280,11 +350,17 @@ async function uninstall(
     windowsEntries: windows ? plan.windowsEntries : { startMenu: false, path: false, apps: false },
     data: plan.kept[0] ?? "",
     backups: plan.kept[1] ?? "",
+    ...(deletionPlan === undefined ? {} : { deletion: deletionPlan }),
   };
+  const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
   const style = terminalStyle(io.tty.stdout, io.env);
   const steps = { ...defaultSteps(io, globals, options), ...options.uninstallSteps };
   io.stdout(uninstallPlanMessage(facts, windows ? await steps.elsewhere() : [], style));
-  if (!yes && !(await (io.ask?.("Uninstall? [y/N] ") ?? Promise.resolve(false)))) {
+  const question =
+    deleting === undefined
+      ? "Uninstall? [y/N] "
+      : `Uninstall ${PRODUCT_NAME} and permanently delete what is listed above? [y/N] `;
+  if (!yes && !(await (io.ask?.(question) ?? Promise.resolve(false)))) {
     io.stdout("Nothing was changed.\n");
     return 0;
   }
@@ -311,6 +387,14 @@ async function uninstall(
       `the service could not be uninstalled, so the program stays. Fix what it names, then run ${CLI_NAME} uninstall again.`,
     );
   }
+  // Nothing of the person's goes while the service may still write it.
+  if (deleting !== undefined && !service.stopped) {
+    return stopped(
+      io,
+      service.said,
+      `the service did not stop, so nothing was deleted and the program stays. Run ${CLI_NAME} service stop, then ${CLI_NAME} uninstall ${flag} again.`,
+    );
+  }
   let holding: string | undefined;
   let ended: { ended: string[]; left: number[]; running: string[] } = {
     ended: [],
@@ -333,16 +417,31 @@ async function uninstall(
     }
     // In the state folder, which stays: on the same drive as the program, so a file in use can
     // be moved there.
-    holding = join(
-      resolveLayout(hostFacts(io.env, io.platform)).tmp,
-      `${PRODUCT_ID}-uninstall-${randomBytes(6).toString("hex")}`,
-    );
+    holding = join(layout.tmp, `${PRODUCT_ID}-uninstall-${randomBytes(6).toString("hex")}`);
   }
-  const done = files.applyUninstall(plan, holding);
+  if (deleting !== undefined) {
+    const went = await steps.deleteData(deleting, layout);
+    if (went.failed !== undefined) {
+      io.stdout(deletionStoppedMessage({ ...went, failed: went.failed }, flag, style));
+      return 1;
+    }
+  }
+  // With --delete-data the data folder goes last, once the program's bookkeeping in it went.
+  const done = files.applyUninstall(
+    deleting?.what === "data"
+      ? { ...plan, removals: plan.removals.filter((r) => r.path !== deleting.home) }
+      : plan,
+    holding,
+  );
+  const aside = holding !== undefined && done.aside.length > 0 ? holding : undefined;
+  const after: Deleted & { readonly later: readonly string[] } =
+    deleting !== undefined && done.failed.length === 0
+      ? files.deleteBookkeeping(deleting, layout, aside)
+      : { deleted: [], later: [] };
   // Its own node.exe and launcher still run, and maybe another of its processes: a hidden helper
-  // removes their files once they ended.
-  if (holding !== undefined && done.aside.length > 0) {
-    files.removeWhenEnded(holding, [process.pid, process.ppid, ...ended.left]);
+  // removes their files once they ended, then the folders around them that are empty then.
+  if (aside !== undefined) {
+    files.removeWhenEnded(aside, [process.pid, process.ppid, ...ended.left], after.later);
   }
   io.stdout(
     uninstalledMessage(
@@ -361,12 +460,13 @@ async function uninstall(
         running: ended.running,
         removed: done.removed,
         kept: done.kept,
-        failed: done.failed,
+        failed: [...done.failed, ...(after.failed === undefined ? [] : [after.failed])],
       },
       style,
     ),
   );
-  return done.failed.length === 0 && entries.failed.length === 0 ? 0 : 1;
+  const whole = done.failed.length === 0 && entries.failed.length === 0;
+  return whole && after.failed === undefined ? 0 : 1;
 }
 
 /** The Windows entries the install record says this install added. */

@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -19,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
+import { newId } from "@ttasks/storage";
 import { serviceEntry } from "@ttasks/service/install";
 import {
   captureIO,
@@ -128,7 +130,7 @@ function steps(
       },
       service: () => {
         calls.push("service");
-        return Promise.resolve({ code: 0, said: "", removed: true });
+        return Promise.resolve({ code: 0, said: "", removed: true, stopped: true });
       },
     },
   };
@@ -483,7 +485,12 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
                   heard.io,
                   () => fake.ctx,
                 );
-                return { code, said: heard.text() + heard.errors(), removed: code === 0 };
+                return {
+                  code,
+                  said: heard.text() + heard.errors(),
+                  removed: code === 0,
+                  stopped: code === 0,
+                };
               },
             },
           },
@@ -499,6 +506,207 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
           expect(existsSync(join(root, "versions"))).toBe(true);
         }
       }
+    },
+  );
+});
+
+/**
+ * The install's space `spaces/mine` registered as TTasks registers it, with a backup beside the
+ * home; the backups folder is the test's to clean up.
+ */
+function registered(root: string): { id: string; backups: string } {
+  const id = newId("sp");
+  const config = join(root, "config");
+  mkdirSync(config, { recursive: true, mode: 0o700 });
+  writeFileSync(
+    join(config, "machine.toml"),
+    `[[spaces]]\nid = "${id}"\npath = '${join(root, "spaces", "mine")}'\n`,
+    { mode: 0o600 },
+  );
+  const backups = `${root}-backups`;
+  work.push(backups);
+  mkdirSync(join(backups, id), { recursive: true });
+  writeFileSync(join(backups, id, "backup-1.db"), "backup");
+  mkdirSync(join(root, "cache"));
+  writeFileSync(join(root, "cache", "latest.json"), "{}");
+  mkdirSync(join(root, "skills", "mine"), { recursive: true });
+  writeFileSync(join(root, "skills", "mine", "SKILL.md"), "my skill");
+  writeFileSync(join(root, "state", "machine.json"), "{}");
+  return { id, backups };
+}
+
+const QUESTION = "Uninstall TTasks and permanently delete what is listed above? [y/N] ";
+
+describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-settings", () => {
+  test.runIf(linux || process.platform === "win32")(
+    "it names what it deletes and asks the one question; no changes nothing",
+    async () => {
+      const { root, versionFolder } = installHere();
+      registered(root);
+      const s = steps();
+      const asked: string[] = [];
+      const ran = await run(["uninstall", "--delete-data"], {
+        home: root,
+        tty: true,
+        ask: (question) => {
+          asked.push(question);
+          return Promise.resolve(false);
+        },
+        main: { versionFolder, uninstallSteps: s.uninstallSteps },
+      });
+      expect(ran.code).toBe(0);
+      expect(asked).toEqual([QUESTION]);
+      expect(ran.stdout).toMatch(
+        new RegExp(`Deletes +the space mine, in ${escaped(join(root, "spaces", "mine"))}\\n`),
+      );
+      expect(ran.stdout).toContain(`${join(root, "notes.txt")}, which is not TTasks's`);
+      expect(ran.stdout).toContain("Nothing was changed.");
+      expect(s.calls.filter((c) => c !== "elsewhere")).toEqual([]);
+      expect(existsSync(join(root, "config", "machine.toml"))).toBe(true);
+      expect(existsSync(join(root, "versions"))).toBe(true);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "--yes --delete-data: the program, the spaces, their backups and the settings go; what is not TTasks's stays, named",
+    async () => {
+      const { root, versionFolder } = installHere();
+      const { backups } = registered(root);
+      const s = steps();
+      const ran = await run(["uninstall", "--yes", "--delete-data"], {
+        home: root,
+        tty: true,
+        main: { versionFolder, uninstallSteps: s.uninstallSteps },
+      });
+      expect(ran.code, ran.stderr + ran.stdout).toBe(0);
+      expect(ran.stdout).toContain("TTasks's program is uninstalled, and your data is deleted.");
+      expect(ran.stdout).toMatch(/Leaves +.*notes\.txt, which is not TTasks's\n/);
+      expect(readdirSync(root)).toEqual(["notes.txt"]);
+      expect(readFileSync(join(root, "notes.txt"), "utf8")).toBe("mine");
+      expect(existsSync(backups)).toBe(false);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "--delete-settings: the spaces, their backups and the skills stay as they were; the rest goes",
+    async () => {
+      const { root, versionFolder } = installHere();
+      const { id, backups } = registered(root);
+      const ran = await run(["uninstall", "--yes", "--delete-settings"], {
+        home: root,
+        tty: true,
+        main: { versionFolder, uninstallSteps: steps().uninstallSteps },
+      });
+      expect(ran.code, ran.stderr + ran.stdout).toBe(0);
+      expect(ran.stdout).toContain("its settings are deleted.");
+      expect(readdirSync(root).sort()).toEqual(["notes.txt", "skills", "spaces"]);
+      expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
+      expect(readFileSync(join(root, "skills", "mine", "SKILL.md"), "utf8")).toBe("my skill");
+      expect(readFileSync(join(backups, id, "backup-1.db"), "utf8")).toBe("backup");
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "from Settings > Apps a deletion is refused, and nothing changes",
+    async () => {
+      const { root, versionFolder } = installHere();
+      registered(root);
+      const s = steps();
+      for (const flag of ["--delete-data", "--delete-settings"]) {
+        const ran = await run(["uninstall", "--from-settings", flag], {
+          home: root,
+          tty: true,
+          ask: () => Promise.resolve(true),
+          main: { versionFolder, uninstallSteps: s.uninstallSteps },
+        });
+        expect(ran.code).not.toBe(0);
+        expect(ran.stderr).toContain("not from Settings > Apps");
+      }
+      expect(s.calls).toEqual([]);
+      expect(existsSync(join(root, "config", "machine.toml"))).toBe(true);
+      expect(existsSync(join(root, "versions"))).toBe(true);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "a service that did not stop: nothing is deleted and the program stays",
+    async () => {
+      const { root, versionFolder } = installHere();
+      registered(root);
+      const s = steps();
+      const ran = await run(["uninstall", "--yes", "--delete-data"], {
+        home: root,
+        tty: true,
+        main: {
+          versionFolder,
+          uninstallSteps: {
+            ...s.uninstallSteps,
+            service: () => Promise.resolve({ code: 0, said: "", removed: true, stopped: false }),
+          },
+        },
+      });
+      expect(ran.code).toBe(1);
+      expect(ran.stderr).toContain("the service did not stop, so nothing was deleted");
+      expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
+      expect(existsSync(join(root, "config", "machine.toml"))).toBe(true);
+      expect(existsSync(join(root, "versions"))).toBe(true);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "a deletion that stops half-way leaves the program, and the same command run again finishes",
+    async () => {
+      const { root, versionFolder } = installHere();
+      const { backups } = registered(root);
+      const first = await run(["uninstall", "--yes", "--delete-data"], {
+        home: root,
+        tty: true,
+        main: {
+          versionFolder,
+          uninstallSteps: {
+            ...steps().uninstallSteps,
+            deleteData: () =>
+              Promise.resolve({
+                deleted: [join(root, "spaces", "mine")],
+                failed: { path: join(root, "cache"), code: "EBUSY" },
+              }),
+          },
+        },
+      });
+      expect(first.code).toBe(1);
+      expect(first.stdout).toContain("TTasks is not uninstalled: deleting stopped");
+      expect(first.stdout).toContain("run ttasks uninstall --delete-data again");
+      expect(existsSync(join(root, "versions"))).toBe(true);
+      expect(existsSync(join(root, "state", "install.json"))).toBe(true);
+      const again = await run(["uninstall", "--yes", "--delete-data"], {
+        home: root,
+        tty: true,
+        main: { versionFolder, uninstallSteps: steps().uninstallSteps },
+      });
+      expect(again.code, again.stderr + again.stdout).toBe(0);
+      expect(readdirSync(root)).toEqual(["notes.txt"]);
+      expect(existsSync(backups)).toBe(false);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "a registration that cannot be read stops it before anything is changed",
+    async () => {
+      const { root, versionFolder } = installHere();
+      registered(root);
+      writeFileSync(join(root, "config", "machine.toml"), "[[spaces]\nid = ");
+      const s = steps();
+      const ran = await run(["uninstall", "--yes", "--delete-data"], {
+        home: root,
+        tty: true,
+        main: { versionFolder, uninstallSteps: s.uninstallSteps },
+      });
+      expect(ran.code).toBe(1);
+      expect(ran.stderr).toContain("cannot be read");
+      expect(ran.stderr).toContain("Nothing was changed.");
+      expect(s.calls).toEqual([]);
+      expect(existsSync(join(root, "versions"))).toBe(true);
+      expect(existsSync(join(root, "spaces", "mine", "space.db"))).toBe(true);
     },
   );
 });

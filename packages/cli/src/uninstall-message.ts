@@ -4,6 +4,7 @@
 import { posix, win32 } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import type { TerminalStyle } from "@ttasks/brand/terminal";
+import type { DeletionPlan } from "@ttasks/service/version-uninstall";
 
 /** What the uninstall's plan names (version/uninstall.ts planUninstall). */
 export interface UninstallFacts {
@@ -20,6 +21,8 @@ export interface UninstallFacts {
   };
   readonly data: string;
   readonly backups: string;
+  /** `--delete-settings` or `--delete-data`: what it deletes, keeps and leaves. */
+  readonly deletion?: DeletionPlan;
 }
 
 /** The agent apps' step: the homes it took an entry or a block from, what stays, what failed. */
@@ -58,6 +61,12 @@ export interface UninstallDone {
   readonly kept: readonly string[];
   /** What could not be removed, and the code the OS gave: it is left for the person. */
   readonly failed: readonly { readonly path: string; readonly code: string | undefined }[];
+}
+
+/** What a deletion did, when it ran: what went, and where it stopped. */
+export interface DeletionDone {
+  readonly deleted: readonly string[];
+  readonly failed?: { readonly path: string; readonly code: string | undefined };
 }
 
 /** Why a path could not be removed, in words. */
@@ -125,13 +134,81 @@ const entryWords = (desktop: boolean, windows: { startMenu: boolean; apps: boole
   ...(windows.apps ? ["its entry in Settings > Apps"] : []),
 ];
 
-const keptLines = (facts: UninstallFacts, style: TerminalStyle): string[] => [
-  `your data, in ${style.dim(facts.data)}`,
-  `the backups of your spaces, in ${style.dim(facts.backups)}`,
-  ...facts.unproven.map(
-    (u) => `${style.dim(u.path)}, which it cannot prove it installed: ${u.why}`,
-  ),
-];
+const unprovenLines = (facts: UninstallFacts, style: TerminalStyle): string[] =>
+  facts.unproven.map((u) => `${style.dim(u.path)}, which it cannot prove it installed: ${u.why}`);
+
+/** What stays of the person's: the data and the backups, or what a deletion keeps. */
+function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
+  const d = facts.deletion;
+  if (d === undefined || !d.own) {
+    return [
+      `your data, in ${style.dim(facts.data)}`,
+      `the backups of your spaces, in ${style.dim(facts.backups)}`,
+      ...unprovenLines(facts, style),
+    ];
+  }
+  if (d.what === "data") return unprovenLines(facts, style);
+  return [
+    // Outside `spaces/` a new install does not find it by itself.
+    ...d.spaces.map(
+      (s) =>
+        `the space ${s.name}, in ${style.dim(s.folder)}${s.inside ? "" : ": a new install opens it again from its folder"}`,
+    ),
+    `the backups of your spaces, in ${style.dim(facts.backups)}`,
+    `your skills, in ${style.dim(skillsOf(facts))}`,
+    ...unprovenLines(facts, style),
+  ];
+}
+
+const skillsOf = (facts: UninstallFacts): string =>
+  (facts.platform === "win32" ? win32 : posix).join(facts.data, "skills");
+
+const FOLDER_WORDS: Readonly<Record<string, string>> = {
+  config: "your settings and the list of your spaces",
+  cache: "the cache",
+  skills: "your skills",
+  state: "what TTasks keeps about this computer (access, pairings, the window, logs)",
+};
+
+/** What a deletion takes, before the question and once it went. */
+function deletesLines(d: DeletionPlan, style: TerminalStyle): string[] {
+  const going = d.what === "data" ? d.spaces.filter((s) => s.inside) : [];
+  return [
+    ...going.map((s) => `the space ${s.name}, in ${style.dim(s.folder)}`),
+    ...(d.backups === undefined ? [] : [`the backups of your spaces, in ${style.dim(d.backups)}`]),
+    ...(going.length === 0
+      ? []
+      : ["the markers TTasks put in these spaces' project folders, where no other space uses one"]),
+    ...d.folders.map((f) => `${FOLDER_WORDS[f.name] ?? f.name}, in ${style.dim(f.path)}`),
+  ];
+}
+
+/** What a deletion does not take, each with why or what to do. */
+function leavesLines(d: DeletionPlan, style: TerminalStyle): string[] {
+  const data = d.what === "data";
+  return [
+    ...(data
+      ? d.spaces
+          .filter((s) => !s.inside)
+          .map(
+            (s) =>
+              `the space ${s.name}, in ${style.dim(s.folder)}, and its backups: a new install opens it again from its folder`,
+          )
+      : []),
+    ...d.spaces
+      .filter((s) => s.chosen)
+      .map((s) =>
+        data
+          ? `the backup folder you chose for ${s.name}, ${style.dim(s.backups)}: what is in it stays`
+          : `the backup folder you chose for ${s.name}, ${style.dim(s.backups)}: it stays, and TTasks forgets this choice`,
+      ),
+    ...d.strangers.map((path) => `${style.dim(path)}, which is not ${PRODUCT_NAME}'s`),
+    ...(d.pairings.t3 ? ["T3 Code's record of the pairing: remove TTasks there"] : []),
+    ...(d.pairings.phone
+      ? ["a paired phone's record of this computer: remove it in the phone app"]
+      : []),
+  ];
+}
 
 /** Before the question: what goes, what is ended and what stays. */
 export function uninstallPlanMessage(
@@ -154,15 +231,44 @@ export function uninstallPlanMessage(
       : []),
     "its entries and instruction blocks in your agent apps",
   ];
+  const d = facts.deletion;
+  const deleting = d?.own === true;
+  const headline = !deleting
+    ? `This removes ${PRODUCT_NAME}'s program from this account.`
+    : d.what === "data"
+      ? `This removes ${PRODUCT_NAME}'s program from this account, and deletes your data.`
+      : `This removes ${PRODUCT_NAME}'s program from this account, and deletes its settings.`;
   return [
-    `This removes ${PRODUCT_NAME}'s program from this account.`,
+    headline,
     "",
     ...rows(style, [
       ["Removes", removes],
       ["Ends", elsewhere],
+      ["Deletes", deleting ? deletesLines(d, style) : []],
+      [
+        "Look in",
+        deleting
+          ? d.workdirs.map(
+              (w) =>
+                `${style.dim(w)}: what an agent made there outside a project folder may be its only copy`,
+            )
+          : [],
+      ],
       ["Keeps", keptLines(facts, style)],
+      ["Leaves", deleting ? leavesLines(d, style) : []],
     ]),
     "",
+    ...(d === undefined
+      ? []
+      : deleting
+        ? [
+            style.warn("Everything in the folders under Deletes goes, and cannot be brought back."),
+            "",
+          ]
+        : [
+            `${style.dim(d.home)} was a folder before ${PRODUCT_NAME} was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+            "",
+          ]),
     "",
   ].join("\n");
 }
@@ -202,20 +308,57 @@ export function uninstalledMessage(
     ...done.running.map((name) => `${style.warn(name)}: its files go once it ends`),
   ];
   const whole = done.failed.length === 0 && done.windowsEntries.failed.length === 0;
+  const d = facts.deletion?.own === true ? facts.deletion : undefined;
   const result = whole
-    ? `${style.done(`${PRODUCT_NAME}'s program is uninstalled`)}.`
+    ? `${style.done(`${PRODUCT_NAME}'s program is uninstalled`)}${d === undefined ? "" : d.what === "data" ? ", and your data is deleted" : ", and its settings are deleted"}.`
     : `${style.warn(`${PRODUCT_NAME}'s program is not fully uninstalled`)}: remove what is left by hand.`;
+  const reinstall =
+    d === undefined
+      ? `install ${PRODUCT_NAME} again, and your spaces are there as you left them`
+      : d.what === "data"
+        ? `install ${PRODUCT_NAME} again to start afresh`
+        : `install ${PRODUCT_NAME} again: it starts as on a first install, and finds your spaces in ${style.dim((facts.platform === "win32" ? win32 : posix).join(facts.data, "spaces"))}`;
   return [
     result,
     "",
     ...rows(style, [
       ["Removed", removed],
       ["Ended", done.ended],
+      ["Deleted", d === undefined ? [] : deletesLines(d, style)],
       ["Left", left],
       ["Kept", kept],
+      ["Leaves", d === undefined ? [] : leavesLines(d, style)],
+      ["Reinstall", whole ? [reinstall] : []],
+    ]),
+    "",
+    "",
+  ].join("\n");
+}
+
+/**
+ * A deletion that stopped at its first failure, before the program went: what went, the path that
+ * may be partly gone, and that running the uninstall again goes on where it stopped.
+ */
+export function deletionStoppedMessage(
+  deleted: DeletionDone & { readonly failed: NonNullable<DeletionDone["failed"]> },
+  flag: string,
+  style: TerminalStyle,
+): string {
+  return [
+    `${style.warn(`${PRODUCT_NAME} is not uninstalled`)}: deleting stopped, and the program stays.`,
+    "",
+    ...rows(style, [
+      ["Deleted", deleted.deleted.map((p) => style.dim(p))],
       [
-        "Reinstall",
-        whole ? [`install ${PRODUCT_NAME} again, and your spaces are there as you left them`] : [],
+        "Stopped",
+        [
+          `${style.warn(deleted.failed.path)}: ${failedWhy(deleted.failed.code)}; it may be partly gone`,
+        ],
+      ],
+      ["Left", ["the rest of what was listed to delete, and the program"]],
+      [
+        "Go on",
+        [`fix what is named, then run ${style.command(`${CLI_NAME} uninstall ${flag}`)} again`],
       ],
     ]),
     "",

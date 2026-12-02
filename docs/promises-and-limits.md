@@ -648,6 +648,12 @@ the behaviour it describes, and keep each one to a sentence or two.
   of this TTasks itself (a command in another terminal, an agent app's TTasks tools) once your
   work is saved, never another program, also not one in the same folder. Uninstall in Settings >
   Apps runs this same uninstall.
+- `ttasks uninstall --delete-data` also deletes your data, and `--delete-settings` only TTasks's
+  settings and what it keeps about this computer. Each names every folder that goes and what stays
+  before one question that defaults to no, and deletes nothing while the service still runs. It
+  deletes only from a data folder the install made, never what is not TTasks's in it, a space
+  outside its `spaces` folder, or a backup folder you chose; it removes a link, never what it leads
+  to. When it stops half-way the program stays, and running it again goes on.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
@@ -720,6 +726,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   made there yourself goes with it; the program's last files go once the uninstall's own window,
   and any TTasks program still running, have ended, and stay in TTasks's state folder (`tmp`) if
   the computer restarts before that.
+- `ttasks uninstall --delete-data` deletes the backups of spaces that are no longer registered with
+  the rest of the backups folder. It does not reach another computer's copy of a space, the
+  browser's storage of TTasks's page, or a pairing's record in T3 Code or on the phone. An agent
+  session that still runs keeps running until its tools fail; on Windows its TTasks processes are
+  ended and named. A marker in a project folder that this computer has no record of stays.
 - A Path too long for a command line of `reg.exe` (near 32,000 characters) makes the Windows install
   fail and change nothing; another installer that changes your Path in the same moment can lose
   its change or TTasks's.

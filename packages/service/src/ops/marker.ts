@@ -15,7 +15,7 @@
 // keeps the protection. A folder TTasks cannot write to (read-only, a share) gets no marker and is
 // opened as before: that is the limit of the protection, not a refusal. When the person chose to
 // use such a folder, its identity is what is remembered.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { lstat, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { FOLDER_MARKER, PRODUCT_NAME } from "@ttasks/brand";
@@ -560,4 +560,54 @@ interface Looked {
   readonly identity?: string;
   /** The directory it is (identityKey), as a launch's resolution names it. */
   readonly at?: string;
+}
+
+/**
+ * Takes back the markers this machine's record (`file`, FolderMarks) names for the spaces in
+ * `spaces`, when the uninstall deletes them: only a marker whose every owner is of those spaces,
+ * as the last owner's removal takes one away. A marker shared with another space, one TTasks did
+ * not write, one behind a link and one the record does not name stay. `home` is what `~` means in
+ * a recorded folder. Returns the folders whose marker went.
+ */
+export async function removeMarkersOf(
+  file: string,
+  spaces: ReadonlySet<string>,
+  platform: NodeJS.Platform,
+  home?: string,
+): Promise<string[]> {
+  if (spaces.size === 0) return [];
+  let marked: unknown;
+  try {
+    marked = (JSON.parse(readFileSync(file, "utf8")) as { marked?: unknown }).marked;
+  } catch {
+    return [];
+  }
+  const sep = platform === "win32" ? "\\" : "/";
+  const folders = new Set<string>();
+  for (const key of Array.isArray(marked) ? marked : []) {
+    if (typeof key !== "string") continue;
+    const [space = "", , , ...segments] = key.split("\n");
+    if (!spaces.has(space) || segments.length === 0) continue;
+    const open = openPath(segments.join(sep), home, platform);
+    if (open === undefined) continue;
+    // The key folds case on Windows and macOS: the folder's own name is what a person reads.
+    try {
+      folders.add(realpathSync.native(open));
+    } catch {
+      // Gone, and its marker with it.
+    }
+  }
+  const gone: string[] = [];
+  const never = new AbortController().signal;
+  for (const folder of folders) {
+    let read = await readMarker(folder);
+    if (read.state !== "owners" || !read.owners.every((o) => spaces.has(o.space))) continue;
+    for (const owner of read.owners) {
+      await removeOwnerNow(folder, owner, read, never);
+      read = await readMarker(folder);
+      if (read.state !== "owners") break;
+    }
+    if (read.state === "none") gone.push(join(folder, FOLDER_MARKER));
+  }
+  return gone;
 }
