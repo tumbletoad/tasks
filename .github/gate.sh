@@ -9,28 +9,31 @@ set -euo pipefail
 gate=$1
 expected=$2
 
-# GitHub's own API fails now and then (a 502 was seen): the question which jobs ran is asked again
-# before the gate fails for it. A gate that failed this way says so, and blames no job.
+# GitHub's own API fails now and then (a 502 was seen), and after an outage it has answered with a
+# leg still running: every leg ended before this job started, so that answer is behind. Either way
+# the question which jobs ran is asked again before the gate fails for it. A gate that got no
+# answer says so, and blames no job.
 jobs=
+legs=
 for try in 1 2 3 4 5; do
   if jobs=$(gh api --paginate --slurp \
     "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"); then
-    break
+    legs=$(
+      jq -r --arg gate "$gate" --argjson attempt "$GITHUB_RUN_ATTEMPT" '
+        [.[].jobs[] | select(.name != $gate and .run_attempt <= $attempt)]
+        | group_by(.name)[] | max_by([.run_attempt, .id])
+        | "\(.conclusion // "unfinished")\t\(.name)"' <<<"$jobs"
+    )
+    if ! grep -q $'^unfinished\t' <<<"$legs"; then break; fi
+  else
+    jobs=
   fi
-  jobs=
   if [ "$try" -lt 5 ]; then sleep $((try * 10)); fi
 done
 if [ -z "$jobs" ]; then
   echo "GitHub did not say which jobs of this run ran, asked five times. Re-run this job."
   exit 1
 fi
-
-legs=$(
-  jq -r --arg gate "$gate" --argjson attempt "$GITHUB_RUN_ATTEMPT" '
-    [.[].jobs[] | select(.name != $gate and .run_attempt <= $attempt)]
-    | group_by(.name)[] | max_by([.run_attempt, .id])
-    | "\(.conclusion // .status)\t\(.name)"' <<<"$jobs"
-)
 printf '%s\n' "$legs"
 
 found=$(grep -c . <<<"$legs" || true)
