@@ -50,7 +50,7 @@ export const TaskFinishInput = z.strictObject({
   follow_ups: z.array(TaskDraft).max(10).describe("Tasks to create, as for task.add").optional(),
   subtasks: z
     .enum(["only", "all"])
-    .describe("A task with open subtasks: finish it alone, or its open subtasks too")
+    .describe("Open subtasks: only leaves them open; all finishes them, wrapped up with it")
     .optional(),
   finished: PastInput.describe(
     "When it was done, only for work done before it was recorded: ISO date or instant",

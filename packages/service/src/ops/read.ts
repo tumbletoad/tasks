@@ -371,10 +371,11 @@ export function historyOf(row: Row): { seq: number; actor: string; what: string 
     typeof value === "string" && value !== "" ? value.split(",") : [];
   const parts = [list(row["ops"]).join(", "), list(row["fields"]).join(", ")];
   const entries = list(row["entries"]).join(", ");
+  const along = typeof row["with_task"] === "string" ? `with its task ${row["with_task"]}` : "";
   return {
     seq: Number(row["seq"]),
     actor: text(row["actor"]),
-    what: [...parts, entries].filter((part) => part !== "").join(" "),
+    what: [...parts, entries, along].filter((part) => part !== "").join(" "),
   };
 }
 

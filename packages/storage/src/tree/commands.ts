@@ -499,7 +499,18 @@ const taskMove: Run = (tx, input) => {
   return { task: { id, ref: refText(tx, task["ref"]) }, moved };
 };
 
-function finishOne(tx: Tx, id: string, dropped: boolean, at: number, reason: string | null) {
+/**
+ * A task completed, or archived when `dropped`. A completed one waits for its wrap-up, unless it
+ * is finished `withTask`: a subtask its task's finish took along, which that wrap-up covers.
+ */
+function finishOne(
+  tx: Tx,
+  id: string,
+  dropped: boolean,
+  at: number,
+  reason: string | null,
+  withTask = false,
+) {
   tx.set("tasks", id, id, {
     lifecycle: dropped
       ? { lifecycle: "archived", completed_at: null, completed_by: null, archived_reason: reason }
@@ -509,7 +520,13 @@ function finishOne(tx: Tx, id: string, dropped: boolean, at: number, reason: str
           completed_by: tx.request.actor.principal_id,
           archived_reason: null,
         },
-    ...(dropped ? {} : { wrap: { wrap_state: "pending" } }),
+    ...(dropped
+      ? {}
+      : {
+          wrap: withTask
+            ? { wrap_state: "wrapped", wrapped_at: at, wrapped_by: tx.author }
+            : { wrap_state: "pending" },
+        }),
   });
 }
 
@@ -533,7 +550,9 @@ const taskFinish: Run = (tx, input) => {
   const finishing = task["lifecycle"] === "active";
   if (finishing) finishOne(tx, id, dropped, at, reason);
   // "All" finishes every open task below, whether or not the task itself was still open.
-  if (choice === "all") for (const t of open) finishOne(tx, String(t["id"]), dropped, at, null);
+  if (choice === "all") {
+    for (const t of open) finishOne(tx, String(t["id"]), dropped, at, null, true);
+  }
   if (outcome !== undefined) {
     const wrapped = task["wrap_state"] === "wrapped" && !finishing;
     if (wrapped && task["outcome"] !== outcome) {
@@ -918,12 +937,26 @@ function projectOf(tx: Tx, key: unknown): Row {
   return project;
 }
 
+/**
+ * A project renamed. A name a sibling has, in any case, is refused: a path names a project by its
+ * name in any case, so two of one name could no longer be told apart. Its own name in other
+ * letters is a rename.
+ */
 const projectSet: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
   const id = String(project["id"]);
   tx.named.push({ entity: "node", id });
   const title = str(input, "title") ?? "";
   const renamed = project["title"] !== title;
+  const other = title.toLowerCase() !== String(project["title"]).toLowerCase();
+  if (
+    renamed &&
+    other &&
+    tx.get(SQL.titled, { parent: String(project["parent_id"]), title: title.toLowerCase() }) !==
+      undefined
+  ) {
+    problem("VALIDATION_FAILED", "A project there has this name already", "title");
+  }
   if (renamed) tx.set("nodes", id, id, { title });
   return { project: { id }, renamed };
 };

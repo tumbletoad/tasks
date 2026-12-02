@@ -107,7 +107,7 @@ Usage: `ttasks done [<task>] [flags]`
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
 | `--status` | `status` | "done" \| "dropped" | dropped: abandoned |
 | `--outcome` | `outcome` | string | What changed and the evidence; agents must give it, in at most 600 characters |
-| `--subtasks` | `subtasks` | "only" \| "all" | A task with open subtasks: finish it alone, or its open subtasks too |
+| `--subtasks` | `subtasks` | "only" \| "all" | Open subtasks: only leaves them open; all finishes them, wrapped up with it |
 | `--finished` | `finished` | string | When it was done, only for work done before it was recorded: ISO date or instant |
 | `--base` | `base` | string | The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one |
 | `--mode` | `mode` | "apply" | Always apply in this build |

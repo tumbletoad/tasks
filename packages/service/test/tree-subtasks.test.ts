@@ -81,8 +81,16 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     expect(done.rows.map((r) => r.ref)).toEqual(
       expect.arrayContaining([refs["tape"], refs["coat"]]),
     );
+    const wrap = async (task: string) =>
+      (
+        (await w.call("task.get", { task: refs[task], sections: ["outcome"] })) as {
+          sections: { outcome?: { wrap_state?: string } };
+        }
+      ).sections.outcome?.wrap_state;
+    expect(await wrap("tape")).toBe("wrapped");
     await w.call("history.undo", {});
     for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("active");
+    expect(await wrap("tape")).toBeUndefined();
     await step();
   });
 
@@ -165,5 +173,56 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     await w.call("history.undo", {});
     await step();
     for (const t of ["buy", "colour"]) expect(await trashed(t)).toBeUndefined();
+  });
+});
+
+describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapped up with it", () => {
+  test("its outcome covers them: wrapped, no outcome of their own, out of Review; one checked off alone waits for its own", async () => {
+    const [shelf] = (
+      (await w.call("task.add", { tasks: [{ title: "Fixture build the shelf" }] }, USER)) as {
+        tasks: { ref: string }[];
+      }
+    ).tasks.map((t) => t.ref);
+    const [cut, sand] = (
+      (await w.call(
+        "task.add",
+        {
+          tasks: [
+            { title: "Fixture cut the boards", under: shelf },
+            { title: "Fixture sand the edges", under: shelf },
+          ],
+        },
+        USER,
+      )) as { tasks: { ref: string }[] }
+    ).tasks.map((t) => t.ref);
+    // The person checks one subtask off by itself: its wrap-up waits, as any task's.
+    await w.call("task.finish", { task: cut, base: w.seen() }, USER);
+    await w.call(
+      "task.finish",
+      { task: shelf, subtasks: "all", outcome: "Built and hung.", base: w.seen() },
+      AGENT,
+    );
+    const read = async (task: string | undefined) =>
+      (await w.call("task.get", { task, sections: ["outcome", "history"] })) as {
+        task: { lifecycle: string };
+        sections: {
+          outcome?: { wrap_state?: string; outcome?: string };
+          history?: { what: string }[];
+        };
+      };
+    const swept = await read(sand);
+    expect(swept.task.lifecycle).toBe("completed");
+    expect(swept.sections.outcome).toMatchObject({ wrap_state: "wrapped" });
+    expect(swept.sections.outcome?.outcome).toBeUndefined();
+    expect(swept.sections.history?.[0]?.what).toContain(`with its task ${String(shelf)}`);
+    expect((await read(cut)).sections.outcome).toMatchObject({ wrap_state: "pending" });
+    // The person's Review holds the one checked off alone, not the one its task's outcome covers.
+    const status = (await w.call("space.status", { include: ["review"] })) as {
+      sections: { name: string; tasks: { ref: string }[] }[];
+    };
+    const review = status.sections.find((x) => x.name === "review")?.tasks.map((t) => t.ref);
+    expect(review).toContain(cut);
+    expect(review).not.toContain(sand);
+    await step();
   });
 });

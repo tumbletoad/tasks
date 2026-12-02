@@ -187,7 +187,13 @@ const TREE: Record<string, Statement> = {
       "(SELECT group_concat(CASE e.kind WHEN 'note' THEN 'n' ELSE 'l' END || e.ordinal, ',') " +
       "FROM changes c JOIN notes e ON e.id = c.entity_id WHERE c.seq = k.seq " +
       `AND c.node_id = ${MATCH} AND c.action = 'create' AND c.entity = 'notes' ` +
-      "AND e.kind <> 'learning') AS entries " +
+      "AND e.kind <> 'learning') AS entries, " +
+      // A task above it that the same commit finished or reopened: it was changed with that one.
+      "(WITH RECURSIVE up(id) AS (SELECT parent_id FROM nodes WHERE id = " +
+      `${MATCH} UNION SELECT n.parent_id FROM nodes n JOIN up ON n.id = up.id ` +
+      "WHERE n.parent_id IS NOT NULL) SELECT (SELECT ref_prefix FROM space) || '-' || t.ref " +
+      "FROM changes c JOIN tasks t ON t.id = c.node_id WHERE c.seq = k.seq " +
+      "AND c.field = 'lifecycle' AND c.node_id IN (SELECT id FROM up) LIMIT 1) AS with_task " +
       "FROM commits k JOIN actors x ON x.id = k.author_id WHERE k.seq IN " +
       `(SELECT DISTINCT seq FROM changes WHERE node_id = ${MATCH} ` +
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",

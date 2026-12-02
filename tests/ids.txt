@@ -975,6 +975,7 @@ S2.tree.space
 S2.tree.subtasks.generated
 S2.tree.subtasks.service
 S2.tree.subtasks.web.items
+S2.tree.subtasks.wrapped
 S2.tree.undo
 S2.tree.web.dialogs
 S2.tree.web.organize

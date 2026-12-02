@@ -421,7 +421,7 @@
         {
           "field": "subtasks",
           "flag": "--subtasks",
-          "help": "A task with open subtasks: finish it alone, or its open subtasks too",
+          "help": "Open subtasks: only leaves them open; all finishes them, wrapped up with it",
           "repeat": false,
           "required": false,
           "type": "string",
