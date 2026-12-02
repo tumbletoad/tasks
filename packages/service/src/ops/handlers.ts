@@ -255,6 +255,7 @@ import {
 } from "./tree-read.ts";
 import {
   lookupProject,
+  pathOf as projectPath,
   projectToCreate,
   treeGroupList,
   type TreeGroups,
@@ -3597,8 +3598,17 @@ function nameNow(read: GroupRead | undefined, id: string): { name?: string } {
 
 /** A project's path now, as a call names it, from one read of the groups. */
 function pathNow(read: GroupRead | undefined, id: string): { path?: string } {
-  const row = [...(read?.projects ?? []), ...(read?.areas ?? [])].find((p) => p["id"] === id);
-  return typeof row?.["path"] === "string" ? { path: row["path"] } : {};
+  if (read === undefined) return {};
+  const tree = [...read.areas, ...read.projects].map((row): TreeProject => ({
+    id: String(row["id"]),
+    parent: typeof row["area_id"] === "string" ? row["area_id"] : "",
+    slug: String(row["slug"]),
+    title: String(row["title"]),
+    position: String(row["position"]),
+    archived: row["lifecycle"] !== "active",
+  }));
+  const project = tree.find((p) => p.id === id);
+  return project === undefined ? {} : { path: projectPath(tree, project) };
 }
 
 /**
@@ -6100,11 +6110,13 @@ async function treeGroupAnswer(
 ): Promise<Record<string, unknown>> {
   const read = await now(view, (reader) => treeGroupsHere(view, reader));
   const byId = new Map(read?.projects.map((p) => [p.id, p]));
-  const path = byId.get(said.id)?.path;
+  const projects = read?.projects ?? [];
+  const self = byId.get(said.id);
+  const path = self === undefined ? undefined : projectPath(projects, self);
   let archivedIn: string | undefined;
-  for (let p = byId.get(byId.get(said.id)?.parent ?? ""); p !== undefined; p = byId.get(p.parent)) {
+  for (let p = byId.get(self?.parent ?? ""); p !== undefined; p = byId.get(p.parent)) {
     if (p.archived) {
-      archivedIn = p.path;
+      archivedIn = projectPath(projects, p);
       break;
     }
   }

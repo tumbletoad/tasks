@@ -2,7 +2,7 @@
 // functions. The tree's columns are named as the digest names them: a node's brief is the summary,
 // its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
-import { formatTaskRef, UNDER, UNDER_PATH, type Row, type WorkerConnection } from "@ttasks/storage";
+import { formatTaskRef, UNDER, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import {
@@ -346,8 +346,8 @@ export async function readTreeTask(
 
 const PROJECTS = {
   rows:
-    "SELECT o.id, o.parent_id, o.slug, o.title, o.position, o.archived_at, " +
-    `${UNDER_PATH("o.id")} AS path FROM nodes o WHERE o.kind = 'project' ORDER BY o.position, o.id`,
+    "SELECT id, parent_id, slug, title, position, archived_at FROM nodes WHERE kind = 'project' " +
+    "ORDER BY position, id",
   /** For each project, the open tasks at any depth below it. */
   active:
     "WITH RECURSIVE up(task, at) AS (SELECT n.id, n.parent_id FROM nodes n JOIN tasks t " +
@@ -408,7 +408,6 @@ async function projectsRead(served: WorkerConnection, machine: string, counted: 
       parent: text(r["parent_id"]),
       slug: text(r["slug"]),
       title: text(r["title"]),
-      path: text(r["path"]),
       position: text(r["position"]),
       archived: r["archived_at"] !== null,
     })),

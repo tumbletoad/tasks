@@ -1772,15 +1772,14 @@ const PROJECTS =
 
 const AREA_LIST: Statement = {
   sql:
-    `SELECT a.id, a.slug, a.title, ${LIFECYCLE("a")}, a.position, ${UNDER_PATH("a.id")} AS path, ` +
+    `SELECT a.id, a.slug, a.title, ${LIFECYCLE("a")}, a.position, ` +
     `${ACTIVE_IN(AREA_ID, "a")} AS active FROM ${AREAS} ORDER BY a.position, a.id`,
   mode: "all",
 };
 const PROJECT_LIST: Statement = {
   sql:
     `SELECT p.id, p.slug, p.title, ${LIFECYCLE("p")}, p.position, p.parent_id AS area_id, ` +
-    `${UNDER_PATH("p.id")} AS path, ${ACTIVE_IN(PROJECT_ID, "p")} AS active FROM ${PROJECTS} ` +
-    "ORDER BY p.position, p.id",
+    `${ACTIVE_IN(PROJECT_ID, "p")} AS active FROM ${PROJECTS} ORDER BY p.position, p.id`,
   mode: "all",
 };
 

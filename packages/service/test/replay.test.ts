@@ -435,11 +435,13 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         "renamed",
         "no_change",
       ]);
+      // Where two in a level have one name, only the ID names one of them.
+      const kitchen = (said(got[1])["project"] as { id: string }).id;
       expect(got.slice(4, 8).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
-        "Home/Bath",
+        kitchen,
         "Home/bath",
         "Home/Attic",
-        "Home/Attic",
+        kitchen,
       ]);
     },
     LONG,

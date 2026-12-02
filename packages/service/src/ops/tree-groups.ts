@@ -20,8 +20,6 @@ interface TreeProject {
   readonly parent: string;
   readonly slug: string;
   readonly title: string;
-  /** How a call names it, as every read gives a place: its path, or its ID where none names it. */
-  readonly path: string;
   readonly position: string;
   readonly archived: boolean;
 }
@@ -48,12 +46,48 @@ function narrowed(found: readonly TreeProject[], wanted: string): readonly TreeP
   return out;
 }
 
-/** How to name each of `found` in a next call. */
-const namesOf = (found: readonly TreeProject[]): string[] =>
-  found.slice(0, SUGGESTIONS).map((p) => p.path);
+/** A name that reads as a task's reference, as UNDER_PATH's GLOB '[A-Z]*-[1-9]*' does. */
+const REF_LIKE = /^[A-Z].*-[1-9]/su;
 
-const closeTo = (level: readonly TreeProject[], wanted: string): string[] =>
-  namesOf(level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))));
+/**
+ * How a call names `project`, by the rule storage's UNDER_PATH gives a task's place: its names
+ * from the top joined by `/`, or its ID where that path would not name it alone (a level's name
+ * holds a `/`, a sibling has the same name, or the one name at the top reads as `space` or as a
+ * task's reference).
+ */
+export function pathOf(projects: readonly TreeProject[], project: TreeProject): string {
+  const levels: TreeProject[] = [];
+  for (let at: TreeProject | undefined = project; at !== undefined;) {
+    levels.unshift(at);
+    const parent: string = at.parent;
+    at = projects.find((p) => p.id === parent);
+  }
+  const plain = levels.every(
+    (level) =>
+      !level.title.includes("/") &&
+      !projects.some(
+        (p) => p.parent === level.parent && p.id !== level.id && p.title === level.title,
+      ),
+  );
+  const top =
+    levels.length === 1 &&
+    (project.title.toLowerCase() === "space" || REF_LIKE.test(project.title));
+  return plain && !top ? levels.map((p) => p.title).join("/") : project.id;
+}
+
+/** How to name each of `found` in a next call. */
+const namesOf = (projects: readonly TreeProject[], found: readonly TreeProject[]): string[] =>
+  found.slice(0, SUGGESTIONS).map((p) => pathOf(projects, p));
+
+const closeTo = (
+  projects: readonly TreeProject[],
+  level: readonly TreeProject[],
+  wanted: string,
+): string[] =>
+  namesOf(
+    projects,
+    level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))),
+  );
 
 function notFound(
   field: string,
@@ -123,6 +157,7 @@ function walk(
   }
   const among = (level: readonly TreeProject[], part: string) =>
     pick(
+      projects,
       level.filter((p) => named(p, part)),
       part,
       field,
@@ -151,12 +186,17 @@ function elsewhere(projects: readonly TreeProject[], id: TreeProject, field: str
     hint: "Name the project by its ID alone, or by its path: see the suggestions.",
     data: {
       issues: [{ path: field, message: "A project in another project" }],
-      ...(parent === undefined ? {} : { suggestions: [parent.path] }),
+      ...(parent === undefined ? {} : { suggestions: [pathOf(projects, parent)] }),
     },
   });
 }
 
-function pick(found: readonly TreeProject[], wanted: string, field: string) {
+function pick(
+  projects: readonly TreeProject[],
+  found: readonly TreeProject[],
+  wanted: string,
+  field: string,
+) {
   const kept = narrowed(found, wanted);
   if (kept.length < 2) return kept[0];
   throw new AppError({
@@ -165,7 +205,7 @@ function pick(found: readonly TreeProject[], wanted: string, field: string) {
     hint: "Name the one you mean as in the suggestions: by its path, or by its ID.",
     data: {
       issues: [{ path: field, message: "Several have this name" }],
-      suggestions: namesOf(kept),
+      suggestions: namesOf(projects, kept),
     },
   });
 }
@@ -181,7 +221,7 @@ export function lookupProject(
   const { found, rest, level } = walk(projects, space, given, field, true);
   const missing = rest[0];
   if (missing === undefined && found !== undefined) return found;
-  throw notFound(field, missing === undefined ? [] : closeTo(level, missing), face);
+  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing), face);
 }
 
 /**
@@ -208,7 +248,7 @@ export function projectToCreate(
     const { found, rest, level } = walk(projects, space, given, field, false);
     const [missing, ...after] = rest;
     if (missing !== undefined && !isId(missing, "p")) {
-      const close = closeTo(level, missing);
+      const close = closeTo(projects, level, missing);
       if (close.length > 0) throw closeName(field, close, face);
       if (after.length > 0) {
         const issue = `No project "${missing}" here: only the last level of a path is made`;
@@ -232,7 +272,7 @@ export function projectToCreate(
     });
   }
   // A level named only to hold the new project keeps the typo check.
-  const close = after.length > 0 ? closeTo(level, first) : [];
+  const close = after.length > 0 ? closeTo(projects, level, first) : [];
   if (close.length > 0) throw closeName(field, close, face);
   const names = [first, ...after];
   return {
@@ -305,7 +345,7 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
     const shown = scope.archived || !p.archived || p.id === scope.only;
     const entry = { project: p, place, shown, ...(archivedIn === undefined ? {} : { archivedIn }) };
     order.push(entry);
-    const below = p.archived ? p.path : archivedIn;
+    const below = p.archived ? pathOf(read.projects, p) : archivedIn;
     for (const child of children.get(p.id) ?? []) {
       entry.shown = visit(child, place.positions, below) || entry.shown;
     }
@@ -323,7 +363,9 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
     visit(
       root,
       above.map((p) => p.position),
-      above.findLast((p) => p.archived)?.path,
+      ((at) => (at === undefined ? undefined : pathOf(read.projects, at)))(
+        above.findLast((p) => p.archived),
+      ),
     );
   }
   const all = order.filter((o) => o.shown);
@@ -331,11 +373,12 @@ export function treeGroupList(read: TreeGroups, scope: TreeListScope): Record<st
   const rest = after === undefined ? all : all.filter((o) => isAfter(o.place, after));
   const row = ({ project: p, place, archivedIn }: (typeof order)[number]) => {
     const folder = read.folders.get(p.id);
+    const path = pathOf(read.projects, p);
     return {
       id: p.id,
-      path: p.path,
+      path,
       // Where no path names it, its own name says which it is.
-      ...(p.path === p.id ? { name: p.title } : {}),
+      ...(path === p.id ? { name: p.title } : {}),
       depth: place.positions.length,
       active: p.active,
       ...(folder === undefined ? {} : { folder: folder.stored }),
