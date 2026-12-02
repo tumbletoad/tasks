@@ -7602,8 +7602,15 @@
     },
     {
       "id": "S5.link.routines",
-      "title": "A paired phone does not act on a routine: Run with its own words, check off and reopen of a routine are refused by name, also with Run switched on, and a task stays the phone's as before",
+      "title": "A paired phone does not act on a routine: Run with its own words, check off, reopen and a note on a routine are refused by name, by reference and by ID, also with Run switched on and for a task that became a routine while the note waited, whose question still waits; a task stays the phone's as before",
       "source": "Routines design, pull request 235",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S5.link.note",
+      "title": "A paired phone writes a note on a task with its kind named, as the person, once per request; an omitted or a log kind, a project, the space or a page, links, a note to agents and a backdated time are refused by name, and the answer shows only what a write shows",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

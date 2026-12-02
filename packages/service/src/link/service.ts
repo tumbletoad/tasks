@@ -17,8 +17,9 @@
 //   calls: `{type: "call", id, path, body, copy?}`, answered `{type: "reply", id, status, body}`.
 //   A call reaches only what the app's screens use (allowed.ts), with the fields a phone may
 //   send and may see, always in the grant's space found by its ID, and Run and Stop only with
-//   the Run right. A phone does not run, check off or change a routine. The grant is read again
-//   for every call, so a change of rights or a removal applies to the next one. Remove and the Run switch answer once they are saved.
+//   the Run right. A phone does not run, check off, change or write on a routine. The grant is
+//   read again for every call, so a change of rights or a removal applies to the next one. Remove
+//   and the Run switch answer once they are saved.
 //
 // The listener runs only while a phone is paired or a pairing code waits: it closes with the
 // last phone removed. A removed phone is told so when it reaches the listener while it is open.
@@ -153,6 +154,7 @@ const forbidden = (message: string, rule: string) => phoneRefusal("forbidden", m
 
 /** The calls that act on the task or run they name. */
 const ACTS_ON: ReadonlySet<string> = new Set([
+  "/api/v1/op/entry.add",
   "/api/v1/op/task.finish",
   "/api/v1/op/task.reopen",
   "/api/v1/launch/run",
@@ -791,7 +793,7 @@ export class LinkService {
     }
     if (ACTS_ON.has(path) && (await namesRoutine(reader, body))) {
       throw forbidden(
-        `A phone does not run, check off or change a routine. Use ${PRODUCT_NAME} on the computer.`,
+        `A phone does not run, check off, change or write on a routine. Use ${PRODUCT_NAME} on the computer.`,
         "phone_routine",
       );
     }
