@@ -2,22 +2,34 @@
 // that nearly meets in the middle and opens in a V, so the two T's stay apart. Every icon of
 // TTasks is drawn from here (scripts/icons.ts, the phone's adaptive icon): a changed measure
 // changes them all. The measures are the owner's sketch's, five times enlarged, with the origin
-// at the gate's middle and y = 0 at the roof's tips. SMALL is the same gate cut heavier, for 32 px
-// and below, where the regular cut's thin parts would blur away. gatePath gives the gate on its own,
-// for any other use of the mark.
+// at the gate's middle and y = 0 at the roof's tips. SMALL is the same gate cut heavier, for 40 px
+// and below, where the regular cut's thin parts would blur away. The icon is the gate in ink on a
+// paper tile with a red sun setting between its poles; gatePath gives the gate on its own, for any
+// other use of the mark.
 import { SUMI, WASHI } from "./palette.ts";
 
-/** The four colours: the themes' own grounds and text. */
+/** The colours: the themes' text, Washi's ground, and the palette's seal red. */
 export const GATE_COLORS = {
   /** Washi's text: the gate on a light ground. */
   ink: WASHI.tokens.text,
   /** Sumi's text: the gate on a dark ground. */
   paper: SUMI.tokens.text,
-  /** Washi's ground. */
+  /** Washi's ground: the tile. */
   washi: WASHI.tokens.bg,
-  /** Sumi's ground. */
-  sumi: SUMI.tokens.bg,
+  /** The sun, in the red that stands on Washi's ground. */
+  seal: WASHI.tokens.late,
 } as const;
+
+/** The sun between the poles: half a disc on a waterline, and its reflection under it. */
+export interface SunMeasures {
+  /** How far the disc stays in from the poles' inner sides. */
+  readonly inset: number;
+  /** Each reflected line's share of the disc's width, top down. */
+  readonly lines: readonly number[];
+  /** A line's thickness, and the space above each line. */
+  readonly line: number;
+  readonly space: number;
+}
 
 export interface GateMeasures {
   /** From the middle to a roof tip. */
@@ -45,6 +57,7 @@ export interface GateMeasures {
   readonly kiss: number;
   /** How much of a tile's width the gate takes on it (the owner's choice). */
   readonly tile: number;
+  readonly sun: SunMeasures;
 }
 
 export const REGULAR: GateMeasures = {
@@ -57,11 +70,12 @@ export const REGULAR: GateMeasures = {
   poleWidth: 66,
   foot: 595,
   footRound: 10,
-  beamTop: 225,
+  beamTop: 193,
   beam: 45,
   beamHalf: 371,
   kiss: 4,
-  tile: 0.76,
+  tile: 0.86,
+  sun: { inset: 32, lines: [0.86, 0.6, 0.34], line: 24, space: 16 },
 };
 
 export const SMALL: GateMeasures = {
@@ -69,21 +83,46 @@ export const SMALL: GateMeasures = {
   gap: 36,
   roof: 112,
   poleWidth: 92,
-  beamTop: 228,
+  beamTop: 202,
   beam: 66,
   kiss: 14,
   footRound: 6,
-  tile: 0.84,
+  tile: 0.91,
+  sun: { inset: 24, lines: [0.78, 0.42], line: 36, space: 24 },
 };
 
 /** The cut for an icon shown `px` large. */
-export const cutFor = (px: number): GateMeasures => (px <= 32 ? SMALL : REGULAR);
+export const cutFor = (px: number): GateMeasures => (px <= 40 ? SMALL : REGULAR);
+
+/** Below 24 px the sun is a blot, and the tile carries the gate alone. */
+export const sunFor = (px: number): boolean => px >= 24;
 
 const r = (n: number): string => String(Math.round(n * 10) / 10);
 
-/** The left T's three shapes as path data; `at` places a point. */
-function half(p: GateMeasures, at: (x: number, y: number) => readonly [number, number]): string {
-  const P = (x: number, y: number) => at(x, y).map(r).join(" ");
+/** Where a drawing in the gate's measures lands: `scale` large, its middle at `cx`, its top at `top`. */
+export interface Place {
+  readonly scale: number;
+  readonly cx: number;
+  readonly top: number;
+}
+
+const AS_DRAWN: Place = { scale: 1, cx: 0, top: 0 };
+
+/** The gate centred in a square `size` wide, `share` of it wide. */
+export function placeIn(p: GateMeasures, size: number, share: number): Place {
+  const scale = (size * share) / (2 * p.half);
+  return { scale, cx: size / 2, top: (size - p.foot * scale) / 2 };
+}
+
+/** A point of the drawing, placed, and mirrored when `side` is -1. */
+const point =
+  (at: Place, side: 1 | -1 = 1) =>
+  (x: number, y: number): string =>
+    `${r(at.cx + side * x * at.scale)} ${r(at.top + y * at.scale)}`;
+
+/** The left T's three shapes as path data, or the right T's when `side` is -1. */
+function half(p: GateMeasures, at: Place, side: 1 | -1): string {
+  const P = point(at, side);
   const roofFoot = p.rise + p.roof;
   const beamLean = (p.lean * p.beam) / p.roof;
   // Every shape runs the same way round, so where two overlap the fill stays whole.
@@ -104,46 +143,61 @@ function half(p: GateMeasures, at: (x: number, y: number) => readonly [number, n
   return roof + pole + beam;
 }
 
-/** The whole gate's path data, `scale` large, with its middle at `cx` and its top at `top`. */
-export function gatePath(p: GateMeasures, scale = 1, cx = 0, top = 0): string {
-  const left = half(p, (x, y) => [cx + x * scale, top + y * scale]);
-  const right = half(p, (x, y) => [cx - x * scale, top + y * scale]);
-  return left + right;
-}
-
-/** The gate's path data centred in a square `size` wide, `share` of it wide. */
-export function gateIn(p: GateMeasures, size: number, share: number): string {
-  const scale = (size * share) / (2 * p.half);
-  return gatePath(p, scale, size / 2, (size - p.foot * scale) / 2);
-}
-
-const AUTO = (ground: boolean): string =>
-  `<style>.m{fill:${GATE_COLORS.ink}}${ground ? `.g{fill:${GATE_COLORS.washi}}` : ""}` +
-  `@media (prefers-color-scheme:dark){.m{fill:${GATE_COLORS.paper}}` +
-  `${ground ? `.g{fill:${GATE_COLORS.sumi}}` : ""}}</style>`;
-
-/** The gate alone on nothing: ink, paper, or "auto" to follow the system's light or dark. */
-export function markSvg(p: GateMeasures, fill: "ink" | "paper" | "auto"): string {
-  const pad = 26;
-  const box = `${r(-p.half - pad)} ${r(-pad)} ${r(2 * (p.half + pad))} ${r(p.foot + 2 * pad)}`;
-  const paint =
-    fill === "auto" ? `${AUTO(false)}<path class="m"` : `<path fill="${GATE_COLORS[fill]}"`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${paint} d="${gatePath(p)}"/></svg>\n`;
+/** The whole gate's path data. */
+export function gatePath(p: GateMeasures, at: Place = AS_DRAWN): string {
+  return half(p, at, 1) + half(p, at, -1);
 }
 
 /**
- * The gate on its rounded tile, 1024 wide: Washi (ink on paper), Sumi (paper on ink), or "auto" to
- * follow the system's light or dark. Where one icon must do for both, it is Sumi's, as the owner
- * drew it.
+ * The sun's path data: half a disc between the poles, on a waterline set so that the lowest line of
+ * its reflection ends level with the poles' feet, and under it the reflection as lines with round
+ * ends that shorten downward.
  */
-export function tileSvg(p: GateMeasures, look: "washi" | "sumi" | "auto"): string {
-  const d = gateIn(p, 1024, p.tile);
-  const body =
-    look === "auto"
-      ? `${AUTO(true)}<rect class="g" width="1024" height="1024" rx="224"/><path class="m" d="${d}"/>`
-      : `<rect width="1024" height="1024" rx="224" fill="${look === "washi" ? GATE_COLORS.washi : GATE_COLORS.sumi}"/>` +
-        `<path fill="${look === "washi" ? GATE_COLORS.ink : GATE_COLORS.paper}" d="${d}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${body}</svg>\n`;
+export function sunPath(p: GateMeasures, at: Place = AS_DRAWN): string {
+  const P = point(at);
+  const { inset, lines, line, space } = p.sun;
+  const radius = p.pole - p.poleWidth / 2 - inset;
+  const sea = p.foot - lines.length * (line + space);
+  const arc = (round: number) => `A${r(round * at.scale)} ${r(round * at.scale)} 0 0 1 `;
+  const disc = `M${P(-radius, sea)}${arc(radius)}${P(radius, sea)}Z`;
+  const reflection = lines.map((share, i) => {
+    const y = sea + space + i * (line + space);
+    const end = radius * share - line / 2;
+    return (
+      `M${P(-end, y)}L${P(end, y)}${arc(line / 2)}${P(end, y + line)}` +
+      `L${P(-end, y + line)}${arc(line / 2)}${P(-end, y)}Z`
+    );
+  });
+  return disc + reflection.join("");
+}
+
+/**
+ * The icon, 1024 wide: the gate in ink on a paper tile, with the sun behind it when `sun`. One icon
+ * for a light and a dark ground alike.
+ */
+export function tileSvg(p: GateMeasures, sun: boolean): string {
+  const at = placeIn(p, 1024, p.tile);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">` +
+    `<rect width="1024" height="1024" rx="224" fill="${GATE_COLORS.washi}"/>` +
+    (sun ? `<path fill="${GATE_COLORS.seal}" d="${sunPath(p, at)}"/>` : "") +
+    `<path fill="${GATE_COLORS.ink}" d="${gatePath(p, at)}"/></svg>\n`
+  );
+}
+
+/** The icon as it is shown `px` large: its cut, and the sun from 24 px up. */
+export const iconSvg = (px: number): string => tileSvg(cutFor(px), sunFor(px));
+
+/** Ink on a light ground and paper on a dark one, as the system chooses. */
+const FOLLOW_SYSTEM =
+  `<style>.m{fill:${GATE_COLORS.ink}}` +
+  `@media (prefers-color-scheme:dark){.m{fill:${GATE_COLORS.paper}}}</style>`;
+
+/** The gate alone on nothing, following the system's light or dark: the page's favicon. */
+export function markSvg(p: GateMeasures): string {
+  const pad = 26;
+  const box = `${r(-p.half - pad)} ${r(-pad)} ${r(2 * (p.half + pad))} ${r(p.foot + 2 * pad)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${FOLLOW_SYSTEM}<path class="m" d="${gatePath(p)}"/></svg>\n`;
 }
 
 /**
@@ -177,7 +231,8 @@ export function wordmarkSvg(
 ): string {
   const pad = 30;
   const box = `${r(-p.half - pad)} ${r(-pad)} ${r(p.half + letters.end + 2 * pad)} ${r(p.foot + 2 * pad)}`;
-  const paint = fill === "auto" ? `${AUTO(false)}<g class="m">` : `<g fill="${GATE_COLORS[fill]}">`;
+  const paint =
+    fill === "auto" ? `${FOLLOW_SYSTEM}<g class="m">` : `<g fill="${GATE_COLORS[fill]}">`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${paint}` +
     `<path d="${gatePath(p)}"/><path d="${letters.d}"/></g></svg>\n`

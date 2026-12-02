@@ -860,6 +860,7 @@ A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
 A7.3.2.brand.names
 A7.3.2.brand.old-names
+A7.3.2.brand.sun
 A7.3.2.brand.wordmark
 A7.3.2.dependency-rules
 A7.3.3.check.browser
