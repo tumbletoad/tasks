@@ -9,8 +9,18 @@
   /* Bundled faces first, then the fallbacks A5 names. */
   --k-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --k-font-mono: "Fira Code Variable", ui-monospace, "Cascadia Code", monospace;
-  --k-ease: cubic-bezier(0.2, 0, 0, 1);
-  --k-fast: 120ms;
+  /*
+   * Motion has two tempos, and every movement takes one. Quick is daily use: a change is
+   * acknowledged and the page is still before the next key. Calm is the first opening only, where
+   * taking time is the welcome. Neither ever holds back a key. Reduced motion sets every duration
+   * to 0 below, so nothing moves and every end state shows.
+   */
+  --k-quick: 120ms; /* a change of state: a hover, a press, a colour */
+  --k-quick-move: 200ms; /* something that moves or opens: a row, a window, a popover */
+  --k-quick-ease: cubic-bezier(0.2, 0, 0, 1);
+  --k-calm: 640ms; /* a step of the first opening arriving */
+  --k-calm-long: 1100ms; /* the mark that opens the welcome */
+  --k-calm-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --k-gutter: 48px;
   --k-sidebar: 260px;
   --k-top: 64px;
@@ -30,7 +40,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --k-fast: 0ms;
+    --k-quick: 0ms;
+    --k-quick-move: 0ms;
+    --k-calm: 0ms;
+    --k-calm-long: 0ms;
   }
 }
 

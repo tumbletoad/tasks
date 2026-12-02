@@ -268,8 +268,7 @@ export function SpaceSwitcher({
           >
             <SpaceForm
               mode={adding ?? "new"}
-              headingLevel={2}
-              onMode={setAdding}
+              dialog={{ onMode: setAdding, headingLevel: 2 }}
               onMade={(made) => {
                 setAdding(undefined);
                 if (made.notRemembered !== undefined) say(made.notRemembered);

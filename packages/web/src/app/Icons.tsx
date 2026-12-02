@@ -175,6 +175,13 @@ export const ChevronIcon = () => (
   </Icon>
 );
 
+/** An arrow to the left: back to the step before. */
+export const BackIcon = () => (
+  <Icon>
+    <path d="M19 12H5M11 18l-6-6 6-6" />
+  </Icon>
+);
+
 export const PlusIcon = () => (
   <Icon>
     <path d="M12 5v14M5 12h14" />

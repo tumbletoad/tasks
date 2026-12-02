@@ -53,10 +53,8 @@ const instances = (work: string, gone: string) =>
     "",
   ].join("\n");
 
-/** Codex's login line for its default home: an override the terminal has is unset for it. */
-const codexLogin = windows
-  ? "& { $was = $env:CODEX_HOME; $env:CODEX_HOME = $null; try { codex login } finally { $env:CODEX_HOME = $was } }"
-  : "env -u CODEX_HOME codex login";
+/** Codex's login line for its default home: the vendor's own command. */
+const codexLogin = "codex login";
 const OTHER = "(a key in the environment or a gateway also works without a login)";
 
 describe("[A3.3.14.doctor.readiness] doctor and setup agents say what each instance's app reported: installed, its version, and whether its own status command found a login", () => {

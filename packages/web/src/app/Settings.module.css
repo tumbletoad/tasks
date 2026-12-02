@@ -259,7 +259,7 @@
   color: var(--k-text-2);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .step[data-hovered] {
@@ -313,7 +313,7 @@
   padding: 0 10px;
   border-radius: 8px;
   cursor: pointer;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .option[data-hovered] {
@@ -370,8 +370,8 @@
   text-align: center;
   cursor: pointer;
   transition:
-    background-color var(--k-fast) var(--k-ease),
-    border-color var(--k-fast) var(--k-ease);
+    background-color var(--k-quick) var(--k-quick-ease),
+    border-color var(--k-quick) var(--k-quick-ease);
 }
 
 .card[data-hovered] {
@@ -481,7 +481,7 @@
   padding: 2px;
   border: 1.5px solid var(--k-control);
   border-radius: 9px;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .thumb {
@@ -489,7 +489,7 @@
   height: 11px;
   border-radius: 50%;
   background: var(--k-control);
-  transition: transform var(--k-fast) var(--k-ease);
+  transition: transform var(--k-quick) var(--k-quick-ease);
 }
 
 .switch[data-selected] .track {

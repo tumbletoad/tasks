@@ -29,17 +29,11 @@ import {
 } from "react-aria-components";
 import { Refused, type TerminalView, type ViewFiles } from "../api.ts";
 import { Session } from "../context.ts";
-import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
+import { useT, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
 import { actionOf } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
-import {
-  DEFAULT_THEME,
-  isThemeChoice,
-  THEME_CHOICES,
-  type ThemeChoice,
-} from "../theme/preference.ts";
-import type { ThemeName } from "../theme/tokens.ts";
+import { DEFAULT_THEME } from "../theme/preference.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
@@ -51,6 +45,7 @@ import { Phones } from "./Phones.tsx";
 import { RestoreContext, useRestore, type Restore } from "./restore.ts";
 import { useScale } from "./scale.ts";
 import { SettingsFind } from "./SettingsFind.tsx";
+import { failure, ThemeCards } from "./ThemeCards.tsx";
 import { Updates } from "./Updates.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
@@ -65,23 +60,16 @@ import type { Findable } from "./settings-find.ts";
 
 const styles = classes(css, [
   "button",
-  "card",
   "description",
   "dot",
   "flush",
   "folder",
   "group",
   "label",
-  "menu",
   "name",
-  "note",
   "option",
   "options",
-  "page",
-  "press",
   "restore",
-  "sample",
-  "screen",
   "section",
   "sections",
   "setting",
@@ -90,29 +78,13 @@ const styles = classes(css, [
   "step",
   "steps",
   "switch",
-  "themes",
   "thumb",
   "track",
   "where",
 ]);
 
-const LABELS: Readonly<Record<ThemeChoice, readonly [MessageId, MessageId]>> = {
-  sumi: ["settings.sumi", "settings.sumiNote"],
-  washi: ["settings.washi", "settings.washiNote"],
-  system: ["settings.system", "settings.systemNote"],
-};
-
 /** An adapter's word as the catalogue's select takes it. */
 const word = (app: string) => app.replaceAll("-", "_");
-
-/**
- * Why a setting was not saved: machine.toml changed meanwhile, a terminal went away or the network
- * failed, and trying again helps; any other refusal is machine.toml's, and trying again does not.
- */
-const failure = (error: unknown): MessageId =>
-  error instanceof Refused && error.code !== "conflict" && error.code !== "not_found"
-    ? "settings.fileProblem"
-    : "settings.failed";
 
 const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
   appearance: () => <Appearance />,
@@ -436,7 +408,6 @@ function ReadableFiles({ space }: { readonly space: string }) {
 
 function Appearance() {
   const t = useT();
-  const say = useToast();
   const machine = useMachine();
   const scale = useScale();
   useRestore(
@@ -456,37 +427,9 @@ function Appearance() {
   );
   return (
     <section className={styles.section}>
-      <RadioGroup
-        className={`${styles.group} ${styles.setting}`}
-        data-setting="theme"
-        value={machine.theme}
-        onChange={(value) => {
-          if (isThemeChoice(value)) {
-            machine.setTheme(value).catch((error: unknown) => {
-              say(t(failure(error)));
-            });
-          }
-        }}
-      >
-        <Label className={styles.label}>{t("settings.theme")}</Label>
-        <div className={styles.themes}>
-          {THEME_CHOICES.map((choice) => {
-            const [name, note] = LABELS[choice];
-            return (
-              <RadioField key={choice} value={choice}>
-                <RadioButton className={styles.card}>
-                  <span className={styles.sample} aria-hidden="true">
-                    <Screen theme={choice === "sumi" ? "sumi" : "washi"} />
-                    {choice === "system" ? <Screen theme="sumi" half /> : null}
-                  </span>
-                  <span className={styles.name}>{t(name)}</span>
-                  <span className={styles.note}>{t(note)}</span>
-                </RadioButton>
-              </RadioField>
-            );
-          })}
-        </div>
-      </RadioGroup>
+      <div className={styles.setting} data-setting="theme">
+        <ThemeCards label={{ shown: t("settings.theme") }} />
+      </div>
       <Scale />
     </section>
   );
@@ -550,27 +493,6 @@ function Scale() {
         {t("settings.scaleNote", keys)}
       </p>
     </div>
-  );
-}
-
-/**
- * The page drawn small in one theme's own tokens: the side menu with the current view, two lines
- * of text and a button. System's card lays Sumi's half over Washi's.
- */
-function Screen({ theme, half = false }: { readonly theme: ThemeName; readonly half?: boolean }) {
-  return (
-    <span className={styles.screen} data-theme-sample={theme} data-half={half || undefined}>
-      <span className={styles.menu}>
-        <span />
-        <span />
-        <span />
-      </span>
-      <span className={styles.page}>
-        <span />
-        <span />
-        <span className={styles.press} />
-      </span>
-    </span>
   );
 }
 

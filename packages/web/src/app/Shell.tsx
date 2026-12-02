@@ -77,6 +77,7 @@ export function Shell({ space }: { readonly space: string }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   // The one window the address shows, of those the shell holds: Settings or a routine's.
   const shown = useRouterState({ select: (s) => windowShown(s.location) });
+  const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
   const settings = useRouterState({
     select: (s) => settingsOf(s.location.search as Record<string, unknown>),
   });
@@ -198,7 +199,11 @@ export function Shell({ space }: { readonly space: string }) {
   return (
     <ToastContext.Provider value={say}>
       <SheetContext.Provider value={sheetControl}>
-        <div className={styles.frame} data-phase={state.phase}>
+        <div
+          className={styles.frame}
+          data-phase={state.phase}
+          data-welcomed={welcomed || undefined}
+        >
           {/* Focus moves without following the link: a `#main` entry would not hold the search the
               tab's entry holds (route.ts). */}
           <a

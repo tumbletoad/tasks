@@ -85,8 +85,8 @@
   font: inherit;
   cursor: pointer;
   transition:
-    background-color var(--k-fast) var(--k-ease),
-    color var(--k-fast) var(--k-ease);
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
 .primary {
@@ -205,10 +205,6 @@
   overflow-wrap: anywhere;
 }
 
-.ready:is([data-state="no_login"], [data-state="not_installed"]) {
-  color: var(--k-late);
-}
-
 .ready code {
   color: var(--k-text);
   font-family: var(--k-font-mono);
@@ -305,4 +301,183 @@
   .primary {
     border: 1px solid ButtonText;
   }
+}
+
+/* "Choose another prefix or folder", opened: the two choices together in one quiet panel. */
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-self: stretch;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--k-line);
+  border-radius: 12px;
+  background: var(--k-raised);
+  animation: unfold var(--k-quick-move) var(--k-quick-ease) both;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.field[data-short] {
+  align-self: flex-start;
+}
+
+.field[data-short] .input {
+  width: 9em;
+}
+
+/* The first opening heads the form itself and gives it the step's whole width. */
+.form[data-place="first"] {
+  align-items: stretch;
+  gap: 10px;
+  max-width: none;
+}
+
+.form[data-place="first"] .input {
+  min-height: 40px;
+  font-size: 0.9375rem;
+}
+
+.form[data-place="first"] .more {
+  animation-duration: var(--k-calm);
+  animation-timing-function: var(--k-calm-ease);
+}
+
+.form[data-place="first"] .actions,
+.apps[data-first] .actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-block-start: 14px;
+}
+
+.form[data-place="first"] .actions .quiet,
+.apps[data-first] .note {
+  align-self: center;
+  text-align: center;
+}
+
+.form[data-place="first"] .primary,
+.apps[data-first] .primary,
+.apps[data-first] .secondary {
+  min-height: 40px;
+}
+
+/* A refusal with its way on beside it. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.form[data-place="first"] .refusal {
+  align-items: stretch;
+}
+
+/* The first opening's agent apps: one row per app, its name and switch on one line, how it stands
+   under the name. */
+.brief {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--k-line);
+  border-radius: 12px;
+  background: var(--k-raised);
+}
+
+.one {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px 10px;
+}
+
+.one + .one {
+  border-top: 1px solid var(--k-line);
+}
+
+/* The name at the start, the switch at the end: the whole line turns it over. */
+.line {
+  display: flex;
+}
+
+.line > * {
+  flex: 1;
+}
+
+.one .name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: -6px 0 0;
+  padding-inline: 10px;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.state .quiet {
+  min-height: 24px;
+  padding: 0;
+}
+
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 10px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--k-sunken);
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  animation: unfold var(--k-quick-move) var(--k-quick-ease) both;
+}
+
+.how p {
+  margin: 0;
+}
+
+.how code {
+  color: var(--k-text);
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.promise {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.promise p {
+  margin: 0;
+}
+
+.promise .quiet {
+  min-height: 24px;
+  padding: 0;
 }

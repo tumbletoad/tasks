@@ -284,5 +284,7 @@ declare module "@tanstack/react-router" {
     routine?: boolean;
     /** A project's window stands on this entry (window/address.ts). */
     project?: boolean;
+    /** The first opening led here: New task takes the focus, and the empty Inbox asks for the first task. */
+    welcomed?: boolean;
   }
 }

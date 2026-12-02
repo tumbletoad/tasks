@@ -2,11 +2,13 @@
 // return the exit code. The CLI (packages/cli/src/service.ts, A2 3.10.1) parses the command
 // line and calls serviceEntry with the verb and its flags.
 //
-// install and uninstall print their plan first, the preview, and ask once before they change
-// anything. `--yes` applies without asking, `--dry-run` shows the preview and changes nothing. A
-// run that cannot ask (no terminal, or `--json`) and has neither flag changes nothing and exits 2.
+// install and uninstall print their plan, the preview, and ask once before they change anything.
+// `--yes` applies without asking and says only what was done: a plan nobody is asked about reads
+// as something still to do. `--dry-run` shows the preview and changes nothing. A run that cannot
+// ask (no terminal, or `--json`) and has neither flag changes nothing and exits 2.
 import { createInterface } from "node:readline/promises";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { blockedMessage, movedMessage, portUnsaved, unsavedMessage } from "../http/messages.ts";
 import {
   autostartLine,
@@ -93,12 +95,26 @@ export interface EntryIO {
   readonly err: (text: string) => void;
   /** Asks a yes-or-no question. Undefined when no one can answer (no terminal). */
   readonly ask: ((question: string) => Promise<boolean>) | undefined;
+  /** How the result looks on stdout. Plain by default. */
+  readonly style?: TerminalStyle;
+  /** Install's result for a caller that says it in its own message: then nothing goes to out. */
+  readonly installed?: (result: ServiceInstalled) => void;
+}
+
+/** What `install --yes` did. */
+export interface ServiceInstalled {
+  readonly starts: NonNullable<Plan["starts"]>;
+  /** The service runs now. */
+  readonly runs: boolean;
+  /** That the UI's port could not be saved, when it could not; else empty. */
+  readonly note: string;
 }
 
 /** The process's own streams, and a question on the terminal when stdin and stdout are one. */
 export function processIO(): EntryIO {
   const interactive = isTty(process.stdin) && isTty(process.stdout);
   return {
+    style: terminalStyle(isTty(process.stdout), process.env),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
     ask: interactive
@@ -221,13 +237,48 @@ const minutes = (ms: number): string => {
       : `${String(Math.round(total / 60))} h`;
 };
 
-function runningText(outcome: StartOutcome, plain = false): string {
+function runningText(outcome: StartOutcome): string {
   const s = outcome.status;
   const head =
-    outcome.outcome === "already_running" && !plain
+    outcome.outcome === "already_running"
       ? `${PRODUCT_NAME}'s service already runs`
       : `${PRODUCT_NAME}'s service runs`;
   return `${head}: ${s.state}, PID ${String(s.pid)}, version ${s.version} (${s.build}), started by ${s.manager}.\n${portText(s)}`;
+}
+
+/** Where a person finds the entry that starts the service, as a sentence. */
+function entryPlace(ctx: ServiceContext, plan: Plan): string {
+  switch (ctx.platform) {
+    case "win32":
+      return "Task Manager lists it in Startup apps";
+    case "linux":
+      return `Its systemd user unit is ${plan.entry.name}`;
+    case "darwin":
+      return `Its launch agent is ${plan.entry.name}`;
+  }
+}
+
+/** What install did: when the service starts from now on, that it runs, where its entry is, and the undo. */
+function installedText(
+  ctx: ServiceContext,
+  plan: Plan,
+  started: StartOutcome | undefined,
+  style: TerminalStyle,
+): string {
+  const runs = started !== undefined;
+  const head =
+    plan.starts === "turned_off"
+      ? style.warn(
+          `${PRODUCT_NAME} does not start when you sign in: it is turned off in Startup apps (Task Manager).${runs ? " It runs now." : ""}`,
+        )
+      : style.done(
+          `${PRODUCT_NAME} starts by itself ${plan.starts === "boot" ? "at boot" : "when you sign in"}${runs ? ", and it runs now" : ""}.`,
+        );
+  const detail =
+    plan.starts === "turned_off"
+      ? "Turn it on there to have it start by itself."
+      : `${entryPlace(ctx, plan)}. To stop it starting by itself: ${style.command(`${CLI_NAME} service uninstall`)}`;
+  return `${head}\n  ${style.dim(detail)}\n${runs ? portText(started.status) : ""}`;
 }
 
 /** After a start: the line that the UI's port could not be saved, when it could not. */
@@ -374,7 +425,8 @@ async function changeEntry(
   io: EntryIO,
 ): Promise<number> {
   const plan = verb === "install" ? await planInstall(ctx) : await planUninstall(ctx);
-  if (flags.json !== true) io.out(previewText(ctx, plan));
+  const asked = flags.yes !== true || flags.dryRun === true || plan.steps.length === 0;
+  if (flags.json !== true && asked) io.out(previewText(ctx, plan));
   if (plan.steps.length === 0 || flags.dryRun === true) {
     if (flags.json === true) io.out(json({ ...(planJson(plan) as object), applied: false }));
     return 0;
@@ -406,12 +458,20 @@ async function changeEntry(
     return 0;
   }
   if (verb === "install") {
-    io.out(`Done. ${PRODUCT_NAME}'s service is installed.\n`);
-    // After install the service runs, whether this start or the manager's own load started it.
-    if (applied.started !== undefined) io.out(runningText(applied.started, true));
+    const starts = plan.starts ?? "sign_in";
+    if (io.installed !== undefined) {
+      io.installed({
+        starts,
+        runs: applied.started !== undefined,
+        note: applied.started === undefined ? "" : portText(applied.started.status),
+      });
+    } else io.out(installedText(ctx, plan, applied.started, io.style ?? PLAIN_STYLE));
   } else {
-    if (applied.stopped !== undefined) io.out(stoppedText(applied.stopped));
-    io.out(`Done. ${PRODUCT_NAME}'s service no longer starts by itself.\n`);
+    io.out(
+      applied.stopped !== undefined && applied.stopped.outcome === "stopped"
+        ? `${PRODUCT_NAME}'s service has stopped, and it no longer starts by itself.\n`
+        : `${PRODUCT_NAME}'s service no longer starts by itself.\n`,
+    );
   }
   return 0;
 }

@@ -109,7 +109,8 @@ describe.skipIf(!posix)(
         `file .config/systemd/user/${UNIT} ${text}`,
         `link .config/systemd/user/default.target.wants/${UNIT} -> ../${UNIT}`,
       ]);
-      expect(installed.io.text()).toContain("started by systemd");
+      // The result says it runs now; status says the unit's manager started it.
+      expect(installed.io.text()).toContain("it runs now");
 
       const status = await run(fake, "status", { json: true });
       expect(JSON.parse(status.io.text())).toMatchObject({
@@ -146,9 +147,6 @@ describe.skipIf(!posix)(
         `systemctl --user disable ${UNIT}`,
         "systemctl --user daemon-reload",
       ]);
-      expect(removed.io.text()).toContain(
-        `Remove the folder ${join(home, ".config")} if it is empty: install created it.`,
-      );
       // From a home without .config: every folder install made, .config included, is gone again,
       // and so is the note.
       expect(snapshot(home)).toEqual(before);
@@ -279,9 +277,7 @@ describe.skipIf(!posix)(
 
       const installed = await run(fake, "install");
       expect(installed.code).toBe(0);
-      expect(installed.io.text()).toContain(
-        "Linger is on: the service starts at boot, before you sign in.",
-      );
+      expect(installed.io.text()).toContain("TTasks starts by itself at boot");
       expect((await run(fake, "uninstall")).code).toBe(0);
       expect(snapshot(fake.ctx.home)).toEqual(before);
 
@@ -475,7 +471,7 @@ describe.skipIf(!posix)(
       const installed = await run(fake, "install");
       expect(installed.code).toBe(0);
       expect(fake.service.events.slice(events)).toEqual(["stop", "start systemd"]);
-      expect(installed.io.text()).toContain("started by systemd");
+      expect(installed.io.text()).toContain("it runs now");
       expect(changes(fake)).toEqual([
         "systemctl --user daemon-reload",
         `systemctl --user enable ${UNIT}`,
@@ -617,7 +613,7 @@ describe.skipIf(!posix)(
         `file Library/LaunchAgents/${LABEL}.plist ${text}`,
       ]);
       expect(changes(fake)).toEqual([`launchctl bootstrap gui/501 ${plistPath}`]);
-      expect(installed.io.text()).toContain("TTasks's service runs: ready");
+      expect(installed.io.text()).toContain("it runs now");
 
       const stopped = await run(fake, "stop", { json: true });
       expect(JSON.parse(stopped.io.text())).toEqual({ outcome: "stopped", via: "launchd" });

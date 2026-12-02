@@ -119,7 +119,7 @@
   width: 14px;
   height: 14px;
   stroke-width: 2.2;
-  transition: transform var(--k-fast) var(--k-ease);
+  transition: transform var(--k-quick) var(--k-quick-ease);
 }
 
 [data-folded="true"] .fold svg {

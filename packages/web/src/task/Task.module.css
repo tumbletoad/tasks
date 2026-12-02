@@ -247,7 +247,7 @@ a + .muted,
 [data-part="place"] [data-quiet],
 [data-part="source"] [data-quiet] {
   opacity: 0;
-  transition: opacity var(--k-fast) var(--k-ease);
+  transition: opacity var(--k-quick) var(--k-quick-ease);
 }
 
 [data-part="place"]:hover [data-quiet],
@@ -1025,7 +1025,7 @@ a + .muted,
   cursor: pointer;
   /* "Open the project" is a link that reads as the strip's other actions. */
   text-decoration: none;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .button:hover {

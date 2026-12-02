@@ -120,16 +120,16 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     // Explorer gets only the time start has left.
     expect(fake.tools.options.at(-1)).toMatchObject({ verbatim: true });
     expect(fake.tools.options.at(-1)?.timeoutMs).toBeLessThanOrEqual(fake.ctx.readyTimeoutMs);
-    expect(out.text()).toContain("Done. TTasks's service is installed.");
-    expect(out.text()).toContain(
-      "runs: ready, PID 4121, version 0.0.0-test (test), started by ttasksw.",
-    );
+    // Nobody was asked, so no plan: what was done, that it runs, and the undo.
+    expect(out.text()).not.toContain("This will:");
+    expect(out.text()).toContain("TTasks starts by itself when you sign in");
+    expect(out.text()).toContain("it runs now");
+    expect(out.text()).toContain("ttasks service uninstall");
 
     // A second install finds its value and changes nothing, and the service already runs.
     const again = captureIO();
     expect(await run("install", { yes: true }, again)).toBe(0);
-    expect(again.text()).toContain("It is already there and the same, so it is left as it is.");
-    expect(again.text()).toContain("TTasks's service runs: ready");
+    expect(again.text()).toContain("it runs now");
     expect(fake.tools.lines().filter((line) => line.startsWith("explorer.exe"))).toHaveLength(1);
     expect(registry.writes).toHaveLength(1);
   });
@@ -261,7 +261,8 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     const reinstall = captureIO();
     const writes = registry.writes.length;
     expect(await run("install", { yes: true }, reinstall)).toBe(0);
-    expect(reinstall.text()).toContain("TTasks is turned off in Startup apps (Task Manager)");
+    expect(reinstall.text()).toContain("turned off in Startup apps (Task Manager)");
+    expect(reinstall.text()).not.toContain("starts by itself");
     expect(registry.writes).toHaveLength(writes);
     expect(registry.dump().some((line) => line.includes(`${RUN_NAME} | REG_BINARY | 03`))).toBe(
       true,
@@ -269,11 +270,9 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
 
     const removed = captureIO();
     expect(await run("uninstall", { yes: true }, removed)).toBe(0);
-    expect(removed.text()).toContain(`Remove the value "${RUN_NAME}" from ${keys.run}.`);
     expect(removed.text()).toContain(
-      `Remove Task Manager's on or off record for "${RUN_NAME}" from ${keys.approved}.`,
+      "TTasks's service has stopped, and it no longer starts by itself.",
     );
-    expect(removed.text()).toContain("TTasks's service has stopped.");
     expect(fake.service.running).toBe(false);
     // The key-level diff: exactly what was there before install.
     expect(registry.dump()).toEqual(before);
@@ -842,10 +841,6 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     });
     const removed = captureIO();
     expect(await serviceEntry("uninstall", { yes: true }, removed.io, () => later.ctx)).toBe(0);
-    expect(removed.text()).toContain(
-      `Remove the key ${freshKeys.run} if it is empty: install created it.`,
-    );
-    expect(removed.text()).toContain(`Remove the key ${root} if it is empty: install created it.`);
     expect(fresh.dump()).toEqual([]);
     expect(fresh.has(root)).toBe(false);
     expect(existsSync(join(later.ctx.layout.state, "service-entry.json"))).toBe(false);

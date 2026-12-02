@@ -59,6 +59,16 @@ $MaxRoot = 168
 $ReleaseKeys = @('@@RELEASE_KEYS@@')
 # -------------------------------------------------------------------------------------------------
 
+# One line of the install on stderr: "<product> install:" in its colour (red for a failure, yellow
+# for a warning) when stderr is a console that shows colour, then the words, which say it alone.
+function Write-Said([ConsoleColor]$Color, [string]$Text) {
+  $colored = -not ([Console]::IsErrorRedirected -or $env:NO_COLOR -or $env:TERM -eq 'dumb')
+  if ($colored) { [Console]::ForegroundColor = $Color }
+  [Console]::Error.Write("$Product install:")
+  if ($colored) { [Console]::ResetColor() }
+  [Console]::Error.WriteLine(" $Text")
+}
+
 function New-VerifyError([string]$Reason) {
   return "Cannot verify this download ($Reason). Stopped before anything from the archive ran."
 }
@@ -337,7 +347,7 @@ $lockPath = $null
 $code = 0
 try {
   if ($BuildKind -eq 'test') {
-    [Console]::Error.WriteLine("$Product install: this installer was made by a test and trusts a throwaway key. Never use it for a real install.")
+    Write-Said Yellow 'this installer was made by a test and trusts a throwaway key. Never use it for a real install.'
   }
   if (@('', 'ssh-keygen', 'node') -notcontains $Verifier) { throw '-Verifier is ssh-keygen or node.' }
 
@@ -585,7 +595,7 @@ process.exitCode = verified ? 0 : 1;
   $versionsNew = $null
   $rootNew = $null
 } catch {
-  [Console]::Error.WriteLine("$Product install: " + $_.Exception.Message)
+  Write-Said Red $_.Exception.Message
   $code = 1
 } finally {
   # Removes what this run created, and nothing else: the download and staging folders, a version
@@ -609,7 +619,7 @@ process.exitCode = verified ? 0 : 1;
       $rootNew = $null
       if ([System.IO.File]::Exists($currentFile) -and
           [System.IO.File]::ReadAllText($currentFile) -ceq $Version) {
-        [Console]::Error.WriteLine("$Product install: current names $Version now, so it stays installed.")
+        Write-Said Yellow "current names $Version now, so it stays installed."
       }
     } elseif ($rootNew) {
       foreach ($entry in [System.IO.Directory]::GetFileSystemEntries($rootNew)) {
@@ -631,7 +641,7 @@ process.exitCode = verified ? 0 : 1;
       }
     }
   } catch {
-    [Console]::Error.WriteLine("$Product install: could not remove everything this run created: " + $_.Exception.Message)
+    Write-Said Red ("could not remove everything this run created: " + $_.Exception.Message)
     $code = 1
   }
   if ($null -ne $lock) { $lock.Dispose() }
@@ -640,7 +650,7 @@ process.exitCode = verified ? 0 : 1;
     try {
       [System.IO.Directory]::Delete($made, $false)
     } catch {
-      [Console]::Error.WriteLine("$Product install: $made was left: something else is in it now.")
+      Write-Said Yellow "$made was left: something else is in it now."
     }
   }
 }
