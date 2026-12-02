@@ -24,7 +24,7 @@ import { EXIT_CODES } from "@ttasks/contracts";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import type { SpaceNote, SpacesReport, UpdateResult } from "@ttasks/service/version-update";
 import type { Globals } from "./args.ts";
-import type { Io } from "./io.ts";
+import { currentFolder, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 
 export const UPDATE_USAGE =
@@ -246,7 +246,7 @@ async function runUpdate(
   try {
     result =
       parsed.verb === "from"
-        ? await update.updateFromArchive(resolve(io.cwd, parsed.archive), options)
+        ? await update.updateFromArchive(resolve(currentFolder(io), parsed.archive), options)
         : parsed.verb === "latest" && latest !== undefined
           ? await update.updateToLatest(options, latest.newer ?? latest.latest)
           : parsed.verb === "rollback"

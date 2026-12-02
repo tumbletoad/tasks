@@ -283,7 +283,10 @@ A2.3.8.http.tokens
 A2.3.9.cli.open
 A2.3.9.cli.open-start
 A2.3.9.cli.open-window
+A2.cli.cwd-removed
 A2.cli.uninstall
+A2.cli.uninstall.message
+A2.cli.uninstall.no-service
 A2.desktop.scale
 A2.desktop.window-rules
 A2.desktop.windows-exe
@@ -291,6 +294,7 @@ A2.files.rename-when-free
 A2.install.bootstrap
 A2.install.daily-uninstall
 A2.install.desktop-entry
+A2.install.uninstall-ends
 A2.install.windows-entries
 A2.install.windows-uninstall
 A3.2.cli.base

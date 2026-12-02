@@ -29,7 +29,22 @@ import {
 import { packageIdentity } from "../../service/src/hub/identity.ts";
 import { writeVersionManifest } from "../../service/src/version/folder.ts";
 import { currentFor, writeCurrent, writeInstallRecord } from "../../service/src/version/switch.ts";
+import type { WindowsEntry } from "@ttasks/service/version-uninstall";
+import type { HomesRemoved } from "../src/setup-agents.ts";
+import type { AgentsTaken } from "../src/uninstall-message.ts";
+import { agentsTaken } from "../src/uninstall.ts";
 import { runMain } from "./cli-harness.ts";
+
+const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
+
+/** `ttasks <argv>` at a terminal, read for its words: how they look is uninstall-message.test.ts. */
+async function run(...args: Parameters<typeof runMain>) {
+  const ran = await runMain(...args);
+  return { ...ran, stdout: ran.stdout.replace(ANSI, ""), stderr: ran.stderr.replace(ANSI, "") };
+}
+
+/** A path as it stands in a regular expression. */
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const linux = process.platform === "linux";
 const work: string[] = [];
@@ -75,27 +90,33 @@ function separateInstall(): { root: string; versionFolder: string } {
   return { root, versionFolder };
 }
 
-function steps(agents = 0, blocking: string[] = []) {
+/** The steps that reach outside the install, recorded; `agents` as the take-back's outcome. */
+function steps(
+  agents: AgentsTaken = { removed: [], kept: [], failed: [] },
+  elsewhere: string[] = [],
+) {
   const calls: string[] = [];
   const created: ReadonlySet<string>[] = [];
   return {
     calls,
     created,
     uninstallSteps: {
-      blocking: () => {
-        calls.push("blocking");
-        return Promise.resolve(blocking);
+      elsewhere: () => {
+        calls.push("elsewhere");
+        return Promise.resolve(elsewhere);
       },
-      running: () => {
-        calls.push("running");
-        return Promise.resolve([]);
+      end: () => {
+        calls.push("end");
+        return Promise.resolve({ ended: elsewhere, left: [], running: [] });
       },
       windowsEntries: (added: ReadonlySet<string>) => {
         calls.push("entries");
         created.push(added);
         // As the real step: only what the install record says this install added.
-        const removed = [...added].filter((entry) => entry.startsWith("windows:"));
-        return Promise.resolve({ removed, kept: [] });
+        const removed = [...added].filter((entry): entry is WindowsEntry =>
+          entry.startsWith("windows:"),
+        );
+        return Promise.resolve({ removed, kept: [], failed: [] });
       },
       agents: () => {
         calls.push("agents");
@@ -107,7 +128,7 @@ function steps(agents = 0, blocking: string[] = []) {
       },
       service: () => {
         calls.push("service");
-        return Promise.resolve(0);
+        return Promise.resolve({ code: 0, said: "", removed: true });
       },
     },
   };
@@ -121,16 +142,16 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = separateInstall();
       const s = steps();
-      const ran = await runMain(["uninstall"], {
+      const ran = await run(["uninstall"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
       });
       expect(ran.code).toBe(0);
-      expect(ran.stdout).toContain("This removes TTasks's program from this account:");
-      expect(ran.stdout).toContain(`  - ${join(root, "versions", "1.0.0")}\n`);
-      expect(ran.stdout).toContain(`  - ${join(root, "current")}\n`);
-      expect(ran.stdout).toContain(`It keeps your data in ${root}`);
+      expect(ran.stdout).toContain("This removes TTasks's program from this account.");
+      expect(ran.stdout).toMatch(/Removes +the program \(1\.0\.0\), in /);
+      expect(ran.stdout).toContain(`the ttasks command, in ${join(root, "bin")}`);
+      expect(ran.stdout).toMatch(new RegExp(`Keeps +your data, in ${escaped(root)}\\n`));
       expect(ran.stdout).toContain("Nothing was changed.");
       expect(s.calls).toEqual([]);
       expect(existsSync(join(root, "versions", "1.0.0"))).toBe(true);
@@ -142,7 +163,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = separateInstall();
       const s = steps();
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
@@ -150,6 +171,8 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       expect(ran.code, ran.stderr).toBe(0);
       expect(s.calls).toEqual(["agents", "window", "service"]);
       expect(ran.stdout.indexOf("This removes")).toBeLessThan(ran.stdout.indexOf("Removed "));
+      // A step with nothing to do says nothing.
+      expect(ran.stdout).not.toContain("Nothing to do.");
       for (const gone of [
         "versions",
         "current",
@@ -161,25 +184,36 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       }
       expect(readFileSync(join(root, "notes.txt"), "utf8")).toBe("mine");
       expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
-      expect(ran.stdout).toContain(`Kept ${root}: it holds files the install did not place.`);
+      expect(ran.stdout).toContain(`${root}, which holds files the install did not place`);
       expect(ran.stdout).toContain("TTasks's program is uninstalled.");
+      expect(ran.stdout).toMatch(/Reinstall +install TTasks again, and your spaces are there/);
     },
   );
 
   test.runIf(linux)(
-    "when the agent apps' entries cannot be taken back, nothing else changes; a script is refused",
+    "when an agent app's entry cannot be taken back, nothing else changes; a script is refused",
     async () => {
       const { root, versionFolder } = separateInstall();
-      const s = steps(1);
-      const ran = await runMain(["uninstall", "--yes"], {
+      const s = steps({
+        removed: [],
+        kept: [],
+        failed: [
+          "its entry in Codex, /home/mira/.codex/config.toml: the file could not be written",
+        ],
+      });
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
       });
       expect(ran.code).toBe(1);
       expect(s.calls).toEqual(["agents"]);
+      // What failed, then why the uninstall stopped there and what it changed.
+      expect(ran.stderr).toContain(
+        "config.toml: the file could not be written\nttasks uninstall: not every agent app's entry could be taken back, so nothing was changed.",
+      );
       expect(existsSync(join(root, "versions", "1.0.0"))).toBe(true);
-      const script = await runMain(["uninstall", "--yes"], {
+      const script = await run(["uninstall", "--yes"], {
         home: root,
         main: { versionFolder, uninstallSteps: steps().uninstallSteps },
       });
@@ -188,22 +222,63 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
+  test.runIf(linux)(
+    "what the person changed in an agent app never stops the uninstall: it is kept and named, and each app's home is one line",
+    async () => {
+      const { root, versionFolder } = separateInstall();
+      const s = steps({
+        removed: [
+          { app: "Claude Code", home: "/home/mira/.claude" },
+          { app: "Codex", home: "/home/mira/.codex" },
+        ],
+        kept: [
+          {
+            what: "its instruction block",
+            file: "/home/mira/.claude/CLAUDE.md",
+            why: "you changed it",
+          },
+        ],
+        failed: [],
+      });
+      const ran = await run(["uninstall", "--yes"], {
+        home: root,
+        tty: true,
+        main: { versionFolder, uninstallSteps: s.uninstallSteps },
+      });
+      expect(ran.code, ran.stderr).toBe(0);
+      expect(s.calls).toEqual(["agents", "window", "service"]);
+      expect(ran.stdout).toContain(
+        "its entries in your agent apps\n               Claude Code, in /home/mira/.claude\n               Codex, in /home/mira/.codex\n",
+      );
+      expect(ran.stdout).toContain(
+        "its instruction block, in /home/mira/.claude/CLAUDE.md: you changed it",
+      );
+      expect(ran.stdout).toContain("TTasks's program is uninstalled.");
+    },
+  );
+
   test.runIf(linux && process.getuid?.() !== 0)(
-    "a removal that fails names what is left to remove by hand and says the data is untouched",
+    "a removal that fails names what is left to remove by hand, in words, and says the data is untouched",
     async () => {
       const { root, versionFolder } = separateInstall();
       chmodSync(join(root, "versions"), 0o500);
       try {
-        const ran = await runMain(["uninstall", "--yes"], {
+        const ran = await run(["uninstall", "--yes"], {
           home: root,
           tty: true,
           main: { versionFolder, uninstallSteps: steps().uninstallSteps },
         });
         expect(ran.code).toBe(1);
-        expect(ran.stderr).toContain(`Left ${join(root, "versions", "1.0.0")}`);
-        expect(ran.stderr).toContain(
-          `TTasks's program is not fully uninstalled: remove the paths above by hand. Your data in ${root} is untouched.`,
+        expect(ran.stdout).toMatch(
+          new RegExp(`Left +${escaped(join(root, "versions", "1.0.0"))}: no permission\\n`),
         );
+        // What stays is not called the program's removal, nor a folder of the person's.
+        expect(ran.stdout).not.toMatch(/Removed +the program/);
+        expect(ran.stdout).not.toContain(`${join(root, "versions")}, which holds`);
+        expect(ran.stdout).toContain(
+          "TTasks's program is not fully uninstalled: remove what is left by hand.",
+        );
+        expect(ran.stdout).toMatch(new RegExp(`Kept +your data, in ${escaped(root)}\\n`));
         expect(ran.stdout).not.toContain("is uninstalled.");
         expect(existsSync(join(root, "state", "install.json"))).toBe(true);
         expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
@@ -219,7 +294,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ttasks-uninstall-cli-")));
       work.push(root);
       const s = steps();
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder: join(root, "versions", "1.0.0"), uninstallSteps: s.uninstallSteps },
@@ -232,32 +307,29 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
   );
 
   test.runIf(process.platform === "win32")(
-    "on Windows a process of the program it would not end itself stops it before anything changes; then it takes back the entries and removes only the program",
+    "on Windows a command of the program that still runs is named in the plan and ended after the service, never a refusal; it takes back the entries and removes only the program",
     async () => {
       const { root, versionFolder } = windowsInstall();
-      const busy = steps(0, [String.raw`C:\Users\mira\.local\bin\ttasks.exe (process 4242)`]);
-      const stopped = await runMain(["uninstall", "--yes"], {
-        home: root,
-        tty: true,
-        main: { versionFolder, uninstallSteps: busy.uninstallSteps },
-      });
-      expect(stopped.code).toBe(1);
-      expect(stopped.stderr).toMatch(/Still running: .*ttasks\.exe \(process 4242\)/);
-      expect(stopped.stderr).toMatch(/Nothing was changed/);
-      expect(busy.calls).toEqual(["blocking"]);
-      expect(existsSync(versionFolder)).toBe(true);
-
-      const s = steps();
-      const ran = await runMain(["uninstall", "--yes"], {
+      const s = steps(undefined, ["ttasks.exe (process 4242, started by pwsh.exe)"]);
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
       });
-      expect(ran.code).toBe(0);
+      expect(ran.code, ran.stderr).toBe(0);
+      // Named before it is ended, and said once it was.
+      expect(ran.stdout).toMatch(
+        /\n {2}Ends +ttasks\.exe \(process 4242, started by pwsh\.exe\)\n/,
+      );
+      expect(ran.stdout).toMatch(
+        /\n {2}Ended +ttasks\.exe \(process 4242, started by pwsh\.exe\)\n/,
+      );
       // A separate install added no account entries, so it names none and takes back none.
       expect(ran.stdout).not.toMatch(/Start menu|Settings > Apps|your Path/);
       expect([...(s.created[0] ?? [])].filter((e) => e.startsWith("windows:"))).toEqual([]);
-      expect(s.calls).toEqual(["blocking", "agents", "window", "service", "running", "entries"]);
+      // Ended only once the agent apps' access is off, the window asked to close and the service
+      // stopped.
+      expect(s.calls).toEqual(["elsewhere", "agents", "window", "service", "end", "entries"]);
       expect(existsSync(join(root, "versions"))).toBe(false);
       expect(existsSync(join(root, "bin", `${PRODUCT_ID}.exe`))).toBe(false);
       expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
@@ -270,14 +342,16 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = installHere();
       writeFileSync(join(versionFolder, "bin", "my-notes.txt"), "mine");
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: steps().uninstallSteps },
       });
       expect(ran.code, ran.stderr).toBe(0);
-      expect(ran.stdout).toContain(`  - ${versionFolder}: not in manifest.json: bin/my-notes.txt`);
-      expect(ran.stdout).not.toContain(`Removed ${versionFolder}\n`);
+      expect(ran.stdout).toContain(
+        `${versionFolder}, which it cannot prove it installed: not in manifest.json: bin/my-notes.txt`,
+      );
+      expect(ran.stdout).not.toContain("1.0.0)");
       expect(readFileSync(join(versionFolder, "bin", "my-notes.txt"), "utf8")).toBe("mine");
       expect(existsSync(join(versionFolder, "manifest.json"))).toBe(true);
       expect(existsSync(join(root, "current"))).toBe(false);
@@ -289,7 +363,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = installHere();
       const asked: string[] = [];
-      const ran = await runMain(["uninstall", "--from-settings"], {
+      const ran = await run(["uninstall", "--from-settings"], {
         home: root,
         tty: true,
         ask: (question) => {
@@ -299,9 +373,72 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
         main: { versionFolder, uninstallSteps: steps().uninstallSteps },
       });
       expect(ran.code, ran.stderr).toBe(0);
-      expect(asked).toEqual(["\nPress Enter to close this window. "]);
+      expect(asked).toEqual(["Press Enter to close this window. "]);
       expect(ran.stdout).toContain("program is uninstalled.");
       expect(existsSync(join(root, "versions"))).toBe(false);
+    },
+  );
+
+  test.runIf(process.platform === "win32")(
+    "an entry that cannot be taken back is named in Left, and from Settings the summary and the Enter wait still come",
+    async () => {
+      const { root, versionFolder } = windowsInstall();
+      const s = steps();
+      const asked: string[] = [];
+      const ran = await run(["uninstall", "--from-settings"], {
+        home: root,
+        tty: true,
+        ask: (question) => {
+          asked.push(question);
+          return Promise.resolve(true);
+        },
+        main: {
+          versionFolder,
+          uninstallSteps: {
+            ...s.uninstallSteps,
+            end: () =>
+              Promise.resolve({
+                ended: [],
+                left: [70],
+                running: ["node.exe (process 70, started by pwsh.exe)"],
+              }),
+            windowsEntries: () => Promise.reject(new Error("reg.exe failed")),
+          },
+        },
+      });
+      expect(ran.code).toBe(0);
+      expect(ran.stdout).toMatch(
+        /Left +node\.exe \(process 70, started by pwsh\.exe\): its files go once it ends\n/,
+      );
+      expect(ran.stdout).not.toContain("Ended");
+      expect(ran.stdout).toContain("program is uninstalled.");
+      expect(asked).toEqual(["Press Enter to close this window. "]);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "from Settings > Apps the Enter wait comes also when a step throws",
+    async () => {
+      const { root, versionFolder } = installHere();
+      const asked: string[] = [];
+      await expect(
+        run(["uninstall", "--from-settings"], {
+          home: root,
+          tty: true,
+          ask: (question) => {
+            asked.push(question);
+            return Promise.resolve(true);
+          },
+          main: {
+            versionFolder,
+            uninstallSteps: {
+              ...steps().uninstallSteps,
+              service: () => Promise.reject(new Error("the service step broke")),
+            },
+          },
+        }),
+      ).resolves.toBeDefined();
+      expect(asked).toEqual(["Press Enter to close this window. "]);
     },
   );
 
@@ -329,7 +466,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
           identity: { ...NOT_ELEVATED, package: packageIdentity({ TTASKS_PACKAGE: pkg }) },
         });
         const s = steps();
-        const ran = await runMain(["uninstall", "--from-settings"], {
+        const ran = await run(["uninstall", "--from-settings"], {
           home: root,
           tty: true,
           env: { TTASKS_PACKAGE: pkg },
@@ -338,8 +475,16 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
             versionFolder,
             uninstallSteps: {
               ...s.uninstallSteps,
-              service: () =>
-                serviceEntry("uninstall", { yes: true }, captureIO().io, () => fake.ctx),
+              service: async () => {
+                const heard = captureIO();
+                const code = await serviceEntry(
+                  "uninstall",
+                  { yes: true },
+                  heard.io,
+                  () => fake.ctx,
+                );
+                return { code, said: heard.text() + heard.errors(), removed: code === 0 };
+              },
             },
           },
         });
@@ -398,3 +543,46 @@ function windowsInstall(): { root: string; versionFolder: string } {
   writeFileSync(join(root, "notes.txt"), "mine");
   return { root, versionFolder };
 }
+
+describe("[A2.cli.uninstall] the agent apps' step as the uninstall says it", () => {
+  const home = (app: string, path: string, instance = "default") => ({
+    app,
+    home: path,
+    instance,
+    file: `${path}/settings.json`,
+  });
+  test("each home once; what was changed by the person is kept with why; only a real failure fails", () => {
+    const claude = home("claude-code", "/h/.claude");
+    const work = home("claude-code", "/h/.claude-work", "work");
+    const codex = home("codex", "/h/.codex");
+    const taken = agentsTaken({
+      outcomes: [
+        { home: claude, result: "removed" },
+        { home: work, result: "removed" },
+        { home: codex, result: "left", reason: "edited", kept: "edited" },
+      ],
+      blocks: [
+        { view: { home: claude, file: "/h/.claude/CLAUDE.md" }, result: "removed" },
+        { view: { home: codex, file: "/h/.codex/AGENTS.md" }, result: "left", reason: "edited" },
+        {
+          view: { home: work, file: "/h/.claude-work/CLAUDE.md" },
+          result: "failed",
+          reason: "changed_meanwhile",
+        },
+      ],
+      notes: [],
+      rowsStay: true,
+    } as unknown as HomesRemoved);
+    expect(taken.removed).toEqual([
+      { app: "Claude Code", home: "/h/.claude", instance: "default" },
+      { app: "Claude Code", home: "/h/.claude-work", instance: "work" },
+    ]);
+    expect(taken.kept).toEqual([
+      { what: "its entry in Codex", file: "/h/.codex/settings.json", why: "you changed it" },
+      { what: "its instruction block", file: "/h/.codex/AGENTS.md", why: "you changed it" },
+    ]);
+    expect(taken.failed).toEqual([
+      "its instruction block in /h/.claude-work/CLAUDE.md: the file changed while it was read",
+    ]);
+  });
+});

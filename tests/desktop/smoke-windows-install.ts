@@ -10,7 +10,8 @@
 //      Settings > Apps entry from the registry. The installed window says ready and takes a second
 //      start, as after `ttasks open`.
 //   3. The uninstall's own steps (packages/service/src/version/uninstall.ts), as `ttasks uninstall`
-//      runs them: nothing of the program runs that would stop it; the entries this install added
+//      runs them: a command of the program that still runs is named and ended, and another
+//      program's that runs from the command's folder is not; the entries this install added
 //      go, but the PATH entry stays while another program's file is in the command's folder, and
 //      goes once it is not; the program's files go. `ttasks uninstall` itself needs a person at a
 //      terminal, which a runner has not: its order and words are packages/cli/test/uninstall.test.ts.
@@ -20,12 +21,15 @@
 // sign-in is not part of this.
 import "../../packages/bridge/src/safe-exit.ts";
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
@@ -37,10 +41,10 @@ import { hostFacts, resolveLayout } from "../../packages/service/src/hub/paths.t
 import { APPS_KEY } from "../../packages/service/src/install/windows-entries.ts";
 import {
   applyUninstall,
-  blockingUninstall,
+  endRunning,
   planUninstall,
   removeOwnWindowsEntries,
-  stillRunning,
+  runningElsewhere,
 } from "../../packages/service/src/version/uninstall.ts";
 
 if (process.platform !== "win32" || process.env["GITHUB_ACTIONS"] !== "true") {
@@ -402,23 +406,42 @@ const version = readdirSync(join(layout.root, "versions"))[0] ?? "";
 const versionFolder = join(layout.root, "versions", version);
 writeFileSync(join(versionFolder, "my-notes.txt"), "mine");
 
-// 3. The uninstall's own steps.
-const blocking = await within(
-  "the uninstall's look for what would stop it",
-  WAIT_MS,
-  blockingUninstall(layout),
-);
-check(
-  "nothing of the program runs that would stop the uninstall",
-  blocking.length === 0,
-  blocking.join("\n"),
-);
-const running = await within(
+// 3. The uninstall's own steps. A command of the program still runs, and another program in the
+// command folder: the uninstall names and ends the first, never the second.
+const lookAlike = join(bin, "look-alike.exe");
+copyFileSync(process.execPath, lookAlike);
+const forever = ["-e", "setInterval(() => {}, 1000)"];
+const command = spawn(join(versionFolder, "runtime", "node.exe"), forever, { stdio: "ignore" });
+const theirs = spawn(lookAlike, forever, { stdio: "ignore" });
+const commandEnded = once(command, "exit");
+const theirsEnded = once(theirs, "exit");
+await Promise.all([once(command, "spawn"), once(theirs, "spawn")]);
+const named = await within(
   "the uninstall's look for what runs from the program",
   WAIT_MS,
-  stillRunning(layout, 5_000),
+  runningElsewhere(layout),
 );
-check("nothing runs from the program", running.length === 0, running.join("\n"));
+check(
+  "the plan names the command that still runs, and only it",
+  named.length === 1 && named[0]?.includes(`process ${String(command.pid)}`) === true,
+  named.join("\n"),
+);
+const running = await within(
+  "the uninstall's end of what runs from the program",
+  WAIT_MS,
+  endRunning(layout, 5_000),
+);
+check("nothing runs from the program", running.left.length === 0, running.left.join("\n"));
+check(
+  "the command is ended and named as ended",
+  running.ended.some((name) => name.includes(`process ${String(command.pid)}`)),
+  running.ended.join("\n"),
+);
+await within("the command's end", WAIT_MS, commandEnded);
+check("another program in the command folder runs on", theirs.exitCode === null);
+theirs.kill();
+await theirsEnded;
+rmSync(lookAlike);
 const plan = planUninstall(layout, "win32");
 check(
   "the version folder with a file saved in it is kept, and why is named",

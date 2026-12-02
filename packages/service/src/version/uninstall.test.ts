@@ -31,7 +31,7 @@ import {
   writeCurrent,
   writeInstallRecord,
 } from "./switch.ts";
-import { applyUninstall, planUninstall } from "./uninstall.ts";
+import { applyUninstall, endRunning, planUninstall } from "./uninstall.ts";
 
 const platform = process.platform;
 const windows = platform === "win32";
@@ -255,7 +255,7 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
   });
 
   test.runIf(!windows && process.getuid?.() !== 0)(
-    "a removal that fails leaves install.json, so a second run finds what is left",
+    "a removal that fails leaves install.json, so a second run finds what is left, and its folders are not called the person's",
     () => {
       const layout = dailyLayout();
       installed(layout);
@@ -263,8 +263,11 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       chmodSync(versions, 0o500);
       try {
         const done = applyUninstall(planUninstall(layout, platform));
-        expect(done.failed.join("\n")).toContain(join(versions, VERSION));
+        expect(done.failed).toEqual([{ path: join(versions, VERSION), code: "EACCES" }]);
         expect(existsSync(join(layout.state, "install.json"))).toBe(true);
+        // versions/ and the root hold only what could not go: that is said once, as failed.
+        expect(done.kept).not.toContain(versions);
+        expect(done.kept).not.toContain(layout.root);
       } finally {
         chmodSync(versions, 0o700);
       }
@@ -369,5 +372,38 @@ describe("[A2.install.windows-uninstall] the per-user Windows install's uninstal
       rmSync(holding, { recursive: true, force: true });
       expect(existsSync(holding)).toBe(false);
     },
+  );
+
+  test.runIf(windows)(
+    "what runs from the program is ended; another program in the command folder runs on",
+    async () => {
+      const layout = dailyLayout();
+      installed(layout);
+      const runtime = join(layout.root, "versions", VERSION, "runtime");
+      mkdirSync(runtime, { recursive: true });
+      const node = join(runtime, "node.exe");
+      copyFileSync(process.execPath, node);
+      const other = join(layout.bin, "other-tool.exe");
+      copyFileSync(process.execPath, other);
+      const start = (exe: string) => {
+        const child = spawn(exe, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+        return { child, ended: once(child, "exit"), spawned: once(child, "spawn") };
+      };
+      const ours = start(node);
+      const theirs = start(other);
+      await Promise.all([ours.spawned, theirs.spawned]);
+      try {
+        expect((await endRunning(layout, 1_000)).left).toEqual([]);
+        await ours.ended;
+        expect(ours.child.exitCode !== null || ours.child.signalCode !== null).toBe(true);
+        expect(theirs.child.exitCode).toBeNull();
+        expect(theirs.child.signalCode).toBeNull();
+      } finally {
+        ours.child.kill();
+        theirs.child.kill();
+        await Promise.all([ours.ended, theirs.ended]);
+      }
+    },
+    60_000,
   );
 });

@@ -6,6 +6,15 @@ import type { Io } from "./io.ts";
 /** A stream that is no terminal has no `isTTY` at run time, whatever its type says. */
 const isTty = (stream: { readonly isTTY?: boolean }): boolean => stream.isTTY === true;
 
+/** A command run from a folder that was removed meanwhile still runs: only what needs it fails. */
+function currentOrNone(): string | undefined {
+  try {
+    return process.cwd();
+  } catch {
+    return undefined;
+  }
+}
+
 /** The process's Io, and what Ctrl+C prints before the process ends (run.ts). */
 export function processIo(): Io & { readonly interrupted: () => void } {
   let stdin: Promise<string> | undefined;
@@ -13,7 +22,7 @@ export function processIo(): Io & { readonly interrupted: () => void } {
   return {
     argv: process.argv.slice(2),
     env: process.env,
-    cwd: process.cwd(),
+    cwd: currentOrNone(),
     platform: process.platform,
     tty: {
       stdin: isTty(process.stdin),

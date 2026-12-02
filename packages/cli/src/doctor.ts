@@ -77,7 +77,7 @@ import {
 } from "./connect.ts";
 import { readAccounts, type AccountFacts } from "./accounts.ts";
 import { accountsCheck, httpCheck, type HttpStatusView } from "./doctor-http.ts";
-import type { Io } from "./io.ts";
+import { helperFolder, type Io } from "./io.ts";
 import { migratedLine, migratedSince, type Migrated } from "./migrations.ts";
 import { bodyOf, printUsage, RESTART_HINT } from "./output.ts";
 import type { AgentsSetupOptions } from "./setup-agents.ts";
@@ -871,7 +871,7 @@ export async function doctor(
   // The OS's account list can take seconds on a slow machine: it is read while the other rows run.
   const accounts =
     connect.accounts === undefined
-      ? readAccounts(io.platform, io.env, io.cwd).catch(() => undefined)
+      ? readAccounts(io.platform, io.env, helperFolder(io)).catch(() => undefined)
       : Promise.resolve(connect.accounts());
   const before = [
     ...localChecks(io, layout, now),

@@ -25,7 +25,7 @@ import {
   type VerbSpec,
 } from "./args.ts";
 import { connectService, transportError, type ConnectOptions, type Session } from "./connect.ts";
-import { agentShell, personAtTerminal, type Io } from "./io.ts";
+import { agentShell, currentFolder, personAtTerminal, type Io } from "./io.ts";
 import { bodyOf, printError, printUsage, render } from "./output.ts";
 
 /** A new request ID: 128 random bits, 22 characters of base64url. */
@@ -40,12 +40,10 @@ export function asAppError(error: unknown): unknown {
 
 /** `--input`'s JSON object, from its file or stdin. */
 export async function readInput(io: Io, source: string): Promise<Record<string, unknown>> {
+  const path = source === "-" || isAbsolute(source) ? source : join(currentFolder(io), source);
   let text: string;
   try {
-    text =
-      source === "-"
-        ? await io.readStdin()
-        : await io.readFile(isAbsolute(source) ? source : join(io.cwd, source));
+    text = source === "-" ? await io.readStdin() : await io.readFile(path);
   } catch {
     throw new UsageError("--input cannot be read");
   }
@@ -71,7 +69,7 @@ const namesItself = (value: string): boolean =>
  * own working folder. Every folder field of the input: organize's `folder`, a task update's
  * `set.folder`, a draft's or a follow-up's `folder`.
  */
-function absoluteFolders(input: Record<string, unknown>, cwd: string): void {
+function absoluteFolders(input: Record<string, unknown>, cwd: () => string): void {
   const fix = (holder: unknown): void => {
     if (typeof holder !== "object" || holder === null || Array.isArray(holder)) return;
     const record = holder as Record<string, unknown>;
@@ -82,7 +80,7 @@ function absoluteFolders(input: Record<string, unknown>, cwd: string): void {
       !namesItself(folder) &&
       !isAbsolute(folder)
     ) {
-      record["folder"] = resolve(cwd, folder);
+      record["folder"] = resolve(cwd(), folder);
     }
   };
   fix(input);
@@ -232,7 +230,7 @@ export async function runVerb(
   const named = given.space;
   const globals: Globals =
     named !== undefined && (isAbsolute(named) || named.includes("/") || named.includes("\\"))
-      ? { ...given, space: resolve(io.cwd, named) }
+      ? { ...given, space: resolve(currentFolder(io), named) }
       : given;
   let input: Record<string, unknown>;
   let verb = chosen;
@@ -252,8 +250,10 @@ export async function runVerb(
   }
   // A mixed verb's read action (`ttasks project list`) is a read: no request ID, no base.
   const write = writes(verb, input);
-  if (verb.auto.includes("cwd") && input["cwd"] === undefined) input["cwd"] = io.cwd;
-  absoluteFolders(input, io.cwd);
+  if (verb.auto.includes("cwd") && input["cwd"] === undefined && io.cwd !== undefined) {
+    input["cwd"] = io.cwd;
+  }
+  absoluteFolders(input, () => currentFolder(io));
   hooks?.input?.(input);
   let generated = false;
   if (write && verb.auto.includes("request_id")) {
