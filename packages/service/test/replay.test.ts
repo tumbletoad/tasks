@@ -197,6 +197,8 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         user: true,
       });
       const steps: Step[] = [
+        // An add makes only a path's last level: the level above is there first.
+        { op: "group.manage", input: { action: "create", path: "Home" }, user: true },
         {
           op: "task.add",
           input: {
@@ -252,7 +254,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
       expect(got.map((a) => a.code ?? a.status)).toEqual(got.map(() => "ok"));
       const ref = refsOf(got, steps);
       const [a, b, c] = ["a", "b", "c"].map((name) => ref.get(name) ?? name);
-      const found = got.slice(6).map((answer) => refs(answer).sort());
+      const found = got.slice(7).map((answer) => refs(answer).sort());
       expect(found).toEqual([
         [a],
         [a, b].sort(),
@@ -632,6 +634,8 @@ describe("[S2.replay.pages] a project's brief on a tree space", () => {
           w,
           space,
           [
+            // An add makes only a path's last level: the level above is there first.
+            { op: "group.manage", input: { action: "create", path: "Home" }, user: true },
             {
               op: "task.add",
               input: { tasks: [{ title: "Renew the passport", under: "Home/Papers" }] },
@@ -1078,9 +1082,13 @@ describe("[S2.replay.projects] a filing with Undo and Redo, and from an older re
       const got = await answers("filing", [
         {
           op: "task.add",
-          // The second draft makes the projects the moves go in: a move makes none.
+          // The later drafts make the projects the moves go in, top down: a move makes none.
           input: {
-            tasks: [{ title: "To be filed" }, { title: "Keep the deeds", under: "Home/Papers" }],
+            tasks: [
+              { title: "To be filed" },
+              { title: "Keep the house", under: "Home" },
+              { title: "Keep the deeds", under: "Home/Papers" },
+            ],
           },
           as: "t",
           user: true,
@@ -1143,7 +1151,7 @@ describe("[S2.replay.pages] a page's earlier version", () => {
       const got = await answers("page-version", [
         {
           op: "task.add",
-          input: { tasks: [{ title: "Renew the passport", under: "Home/Papers" }] },
+          input: { tasks: [{ title: "Renew the passport", under: "Papers" }] },
           as: "t",
           user: true,
         },

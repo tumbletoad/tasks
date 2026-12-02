@@ -1,6 +1,6 @@
 // Fixture tasks in bulk for the list's end-to-end tests (the design scale is 5,000 open
 // tasks): written straight through the tree space's writer, before the service opens the space,
-// in requests of 50 creates, each as the tree's own commands. Deterministic: task n is the same on every run, and its dates are set
+// in requests of 50 creates, as the tree's own blocks of at most 25 drafts each, a block's limit. Deterministic: task n is the same on every run, and its dates are set
 // relative to the day the test runs, so the rows show late, soon and later dues,
 // stars, every status chip, long titles and summaries. Fixture text only. Tests only.
 import {
@@ -56,11 +56,16 @@ interface Command {
 /** A task's draft, in the tree's names; `project` is a project's slug, `under` its ID. */
 type Draft = Record<string, unknown> & { project?: string };
 
-/** Drafts as the tree's block of drafts takes them, each a create with nothing more. */
-const drafted = (drafts: readonly Record<string, unknown>[]): Command => ({
-  command: "tasks.draft",
-  input: { groups: [], drafts: drafts.map((draft) => ({ draft, sources: [] })), folders: [] },
-});
+/** Drafts as the tree's blocks of drafts take them, 25 a block, each a create with nothing more. */
+const drafted = (drafts: readonly Record<string, unknown>[]): Command[] =>
+  Array.from({ length: Math.ceil(drafts.length / 25) }, (_, k) => ({
+    command: "tasks.draft",
+    input: {
+      groups: [],
+      drafts: drafts.slice(k * 25, k * 25 + 25).map((draft) => ({ draft, sources: [] })),
+      folders: [],
+    },
+  }));
 
 /** The space's projects by slug, at any depth: where a draft's `project` puts it. */
 const projectsBySlug = (read: (sql: string) => Row[]): Map<string, string> =>
@@ -188,7 +193,7 @@ export async function addBulkTasks(folder: string, machine: Machine, count: numb
     for (let n = from; n < Math.min(count, from + 50); n += 1) drafts.push(bulkTask(n));
     requests.push((read) => {
       const slugs = projectsBySlug(read);
-      return [drafted(drafts.map((draft) => placed(draft, slugs)))];
+      return drafted(drafts.map((draft) => placed(draft, slugs)));
     });
   }
   // Spread over the last ten days, so the rows' ages differ.
@@ -272,7 +277,7 @@ export async function addLargeSpace(folder: string, machine: Machine): Promise<v
   await writeRequests(
     folder,
     machine,
-    [groups, [drafted(tasks.slice(0, 42))], [drafted(tasks.slice(42))]],
+    [groups, drafted(tasks.slice(0, 42)), drafted(tasks.slice(42))],
     (request) => Math.floor(start + request * 86_400_000),
   );
 }
@@ -398,21 +403,19 @@ export async function addFinishedTasks(
       const ids = Array.from({ length: Math.min(25, count - from) }, () => newId("t"));
       requests.push((read) => {
         const slugs = projectsBySlug(read);
-        return [
-          drafted(
-            ids.map((id, i) =>
-              placed(
-                {
-                  id,
-                  title: `${title} ${String(from + i + 1)}`,
-                  brief: "Check the beds after the frost",
-                  project: "garden",
-                },
-                slugs,
-              ),
+        return drafted(
+          ids.map((id, i) =>
+            placed(
+              {
+                id,
+                title: `${title} ${String(from + i + 1)}`,
+                brief: "Check the beds after the frost",
+                project: "garden",
+              },
+              slugs,
             ),
           ),
-        ];
+        );
       });
       requests.push(
         ids.flatMap((task, i): Command[] => {

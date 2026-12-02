@@ -372,11 +372,24 @@ try {
   await pull("change-card.png", "11-change-card");
   await restart();
 
-  // The bar and Browse: the Inbox holds the capture, and a project opens its list.
-  await op("task.add", {
-    tasks: [{ title: "Prune the roses", under: "Garden/Roses" }],
-    request_id: `fixture-${String(Date.now())}-roses`,
-  });
+  // The bar and Browse: the Inbox holds the capture, and a project opens its list. An add makes
+  // only a path's last level, so Garden is made first.
+  for (const [name, body] of [
+    [
+      "group.manage",
+      { action: "create", path: "Garden", request_id: `fixture-${String(Date.now())}-garden` },
+    ],
+    [
+      "task.add",
+      {
+        tasks: [{ title: "Prune the roses", under: "Garden/Roses" }],
+        request_id: `fixture-${String(Date.now())}-roses`,
+      },
+    ],
+  ] as const) {
+    const made = await op(name, body);
+    if (made.result === undefined) throw new Error(`${name} answered ${String(made.status)}`);
+  }
   check(
     await instrument("browses"),
     "the Inbox lists the capture, Browse the views and projects, a project its tasks, and Back goes up to Today",

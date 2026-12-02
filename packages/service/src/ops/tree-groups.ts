@@ -75,7 +75,12 @@ const closeTo = (
     level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))),
   );
 
-function notFound(field: string, suggestions: readonly string[], face: Face): AppError {
+function notFound(
+  field: string,
+  suggestions: readonly string[],
+  face: Face,
+  issue = "No such project",
+): AppError {
   return new AppError({
     code: "not_found",
     message: "No project has this name.",
@@ -84,8 +89,24 @@ function notFound(field: string, suggestions: readonly string[], face: Face): Ap
         ? `List the names: ${String(way(face, "group.manage", "list"))}`
         : "Call organize with action list for the names.",
     data: {
-      issues: [{ path: field, message: "No such project" }],
+      issues: [{ path: field, message: issue }],
       ...(suggestions.length === 0 ? {} : { suggestions }),
+    },
+  });
+}
+
+/** A new project's name that is close to one there: most likely that one, mistyped. */
+function closeName(field: string, close: readonly string[], face: Face): AppError {
+  const tool = way(face, "group.manage", 'create "<project>/<project>"');
+  const how =
+    tool === undefined ? "" : face === "mcp" ? ` with ${tool} action create` : `: ${tool}`;
+  return new AppError({
+    code: "invalid_input",
+    message: "No project has this name, and one is close to it.",
+    hint: `Use the existing name if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
+    data: {
+      issues: [{ path: field, message: "Close to an existing name" }],
+      suggestions: close,
     },
   });
 }
@@ -193,7 +214,8 @@ export function lookupProject(
  * What naming `given` makes: nothing when the project is there already, else the new projects
  * under the last one found (none: the space), top down, the last one as named. `create`: the call
  * asks for a project by this name (organize's create), so it is read from the top and a last name
- * close to another is new; else the call files a task, which a nested project's name finds.
+ * close to another is new; else the call files a task, which a nested project's name finds, and
+ * only the path's last level is made.
  */
 export function projectToCreate(
   projects: readonly TreeProject[],
@@ -207,6 +229,22 @@ export function projectToCreate(
   if (!create) {
     const named = walk(projects, space, given, field, true);
     if (named.rest.length === 0 && named.found !== undefined) return { exists: named.found };
+    // A task's new project is named from the top, and only its last level is made, under levels
+    // that exist: a typo higher up would otherwise leave a branch of stray projects.
+    const { found, rest, level } = walk(projects, space, given, field, false);
+    const [missing, ...after] = rest;
+    if (missing !== undefined && !isId(missing, "p")) {
+      const close = closeTo(projects, level, missing);
+      if (close.length > 0) throw closeName(field, close, face);
+      if (after.length > 0) {
+        const issue = `No project "${missing}" here: only the last level of a path is made`;
+        throw new AppError({
+          ...notFound(field, [], face, issue).toBody(),
+          hint: "Make the level above first: name it in an earlier draft of this call, or create it with organize.",
+        });
+      }
+      return { under: found?.id ?? space, above: [], title: missing };
+    }
   }
   const { found, rest, level } = walk(projects, space, given, field, false);
   const [first, ...after] = rest;
@@ -220,21 +258,8 @@ export function projectToCreate(
     });
   }
   // A level named only to hold the new project keeps the typo check.
-  const close = after.length > 0 || !create ? closeTo(projects, level, first) : [];
-  if (close.length > 0) {
-    const tool = way(face, "group.manage", 'create "<project>/<project>"');
-    const how =
-      tool === undefined ? "" : face === "mcp" ? ` with ${tool} action create` : `: ${tool}`;
-    throw new AppError({
-      code: "invalid_input",
-      message: "No project has this name, and one is close to it.",
-      hint: `Use the existing name if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
-      data: {
-        issues: [{ path: field, message: "Close to an existing name" }],
-        suggestions: close,
-      },
-    });
-  }
+  const close = after.length > 0 ? closeTo(projects, level, first) : [];
+  if (close.length > 0) throw closeName(field, close, face);
   const names = [first, ...after];
   return {
     under: found?.id ?? space,

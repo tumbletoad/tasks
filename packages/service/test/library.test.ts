@@ -49,6 +49,8 @@ describe("[A3.pages.service] the library through the request path", () => {
   let page = "";
 
   test("an agent's page goes to its task's project, with a brief it must give", async () => {
+    // An add makes only the last level of its path: the level above is there first.
+    await call("group.manage", { action: "create", path: "Home", request_id: rid() }, USER);
     const added = await call(
       "task.add",
       {

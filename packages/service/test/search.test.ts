@@ -136,11 +136,11 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
           title: "Fix appointment time zones",
           brief: "Convert once from UTC",
           description: "Times are stored without zone and converted twice.",
-          project: fx.project,
+          under: fx.project,
           priority: 1,
           due: { date: "2026-11-13" },
         },
-        { kind: "task.create", title: "Clinic report export", status: "waiting", area: "home" },
+        { kind: "task.create", title: "Clinic report export", status: "waiting", under: "home" },
       ]),
     );
     if (a === undefined || b === undefined) throw new Error("fixture tasks missing");
@@ -248,7 +248,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
         { kind: "task.create", title: "Another task", brief: "Plain summary." },
         { kind: "task.create", title: "Rankword finished long ago" },
         { kind: "task.create", title: "Starred rankword", focus: "2026-11-12", priority: 2 },
-        { kind: "task.create", title: "Lumen rankword", area: "lumen", priority: 3 },
+        { kind: "task.create", title: "Lumen rankword", under: "lumen", priority: 3 },
       ]),
     ) as [string, string, string, string, string];
     submit(fx, [
@@ -321,7 +321,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
           kind: "task.create",
           title: "Spread holder",
           description: "The radarword sits in the context.",
-          area: "lumen",
+          under: "lumen",
         },
         { kind: "task.create", title: "Radarword only", brief: "Nothing else here." },
       ]),
@@ -433,7 +433,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
 
   test("a renamed project is found by its new title at once and by its former name until the names are refreshed; then the former name is no project", async () => {
     const [moved = ""] = created(
-      submit(fx, [{ kind: "task.create", title: "Vocabword task", area: fx.areas.home }]),
+      submit(fx, [{ kind: "task.create", title: "Vocabword task", under: fx.areas.home }]),
     );
     // A rename moves nothing: the project keeps the name it is stored under (#397).
     send("project.set", { project: fx.areas.home, title: "Elsewhere" });
@@ -453,7 +453,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
 
   test("filter names resolve in the query's own snapshot, so a rename between the reads never mixes two", async () => {
     const [moved = ""] = created(
-      submit(fx, [{ kind: "task.create", title: "Racingword task", area: fx.areas.lumen }]),
+      submit(fx, [{ kind: "task.create", title: "Racingword task", under: fx.areas.lumen }]),
     );
     // Between the search's reads, the project named Home is renamed, its names refreshed, and the
     // task moves into it: it never was in a project named Home.
