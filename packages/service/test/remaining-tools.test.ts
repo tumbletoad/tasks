@@ -584,7 +584,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     for (const name of projects) expect(all.split(name).length - 1, name).toBe(1);
   });
 
-  test("every project can be named: by its exact name first, a live one first, else by its ID", async () => {
+  test("every project can be named: by its exact name, else by its ID; a sibling's name is no new name", async () => {
     const write = async (input: Record<string, unknown>) =>
       GroupListResult.parse(
         await call(named, script, "group.manage", {
@@ -603,20 +603,24 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     expect((await list()).projects.find((p) => p.id === slashed)?.path).toBe("One/Two");
     expect(pathsOf(await list({ path: slashed }))).toEqual(["One/Two"]);
     expect(renderResult("group.manage", await list())).toContain(`One/Two (0, id ${slashed})`);
-    // An archived One beside a live ONE: each exact name names its own, another spelling the live one.
+    // An archived One keeps its name in its level: a rename to it, in any letters, is refused.
     await write({ action: "create", path: "Box/One" });
     await write({ action: "archive", path: "Box/One" });
     await write({ action: "create", path: "Box/Other" });
-    await write({ action: "rename", path: "Box/Other", to: "ONE" });
-    const box = (await list({ path: "Box" })).projects.filter((p) => p.path !== "Box");
-    expect(box.map((p) => [p.path, p.archived ?? false])).toEqual([
-      ["Box/One", true],
-      ["Box/ONE", false],
-    ]);
-    const only = async (path: string) =>
-      (await list({ path })).projects.map((p) => [p.path, p.archived ?? false]);
-    expect(await only("Box/One")).toEqual([["Box/One", true]]);
-    expect(await only("Box/one")).toEqual([["Box/ONE", false]]);
+    const taken = await refusal(
+      call(named, script, "group.manage", {
+        action: "rename",
+        path: "Box/Other",
+        to: "ONE",
+        base: named.base(),
+        request_id: rid(),
+      }),
+    );
+    expect(taken).toMatchObject({
+      code: "invalid_input",
+      message: "A project there has this name already",
+      data: { issues: [{ path: "to" }] },
+    });
     // Create given a project's ID names that project, and changes nothing; an ID no project has
     // is not found, and the hint says a new project takes a name.
     expect(await write({ action: "create", path: slashed })).toMatchObject({

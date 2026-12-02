@@ -53,12 +53,13 @@ the behaviour it describes, and keep each one to a sentence or two.
   app's words, which you read and change on its card, and after that a press runs it now. It runs
   only when you press it until you resume it on its schedule.
 - Projects, at any depth, move with everything under them. A move into the project itself or one
-  below it is refused, and so is one beside a project of the same name; the name it had before a
-  rename no longer counts. A move is on Undo, for a task and a project alike: it goes back under its
+  below it is refused, and so is one beside a project of the same name, and a rename to the name
+  of a project beside it, in any letters; the name it had before a rename no longer counts. A move is on Undo, for a task and a project alike: it goes back under its
   parent at its place there, also into a project archived since. A rename is not: you rename it
   back.
 - Subtasks: finishing a task with open subtasks asks first, this task alone or with all of them, and
-  an agent must say which. "All" is one step, and one Undo takes all of it back. The Trash takes a
+  an agent must say which. "All" is one step, and one Undo takes all of it back. The subtasks it
+  finishes are wrapped up with the task: they ask for no outcome of their own. The Trash takes a
   task with its subtasks, and they come back together.
 - Undo and Redo never write over a change made since: not where what your change wrote was changed
   again, by anyone, you included, not where a wrap-up was written since a finish, and never by

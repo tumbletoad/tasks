@@ -409,7 +409,7 @@ describe("[S2.replay.projects] a project an Undo took back", () => {
 
 describe("[S2.replay.projects] a rename to a name taken", () => {
   test(
-    "a rename to another project's name in its level, in other letters, and of an archived one is made; to its own name it changes nothing",
+    "a rename to another project's name in its level, in any letters and archived or not, is refused; in another level, or its own name in other letters, it is made",
     async () => {
       const rename = (path: string, to: string): Step =>
         organize({ action: "rename", path, to }, { base: true, user: true });
@@ -423,23 +423,30 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         organize({ action: "archive", path: "Home/Attic" }, { base: true, user: true }),
         rename("Home/Kitchen", "Attic"),
         rename("Home/Bath", "Bath"),
+        rename("Home/Bath", "BATH"),
+        rename("Garden/Bath", "Kitchen"),
       ]);
-      expect(got.map((a) => said(a)["result"])).toEqual([
+      expect(got.map((a) => (a.status === "error" ? a.code : said(a)["result"]))).toEqual([
         "created",
         "created",
         "created",
         "created",
-        "renamed",
-        "renamed",
+        "invalid_input",
+        "invalid_input",
         "archived",
-        "renamed",
+        "invalid_input",
         "no_change",
+        "renamed",
+        "renamed",
       ]);
-      expect(got.slice(4, 8).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
-        "Home/Bath",
-        "Home/bath",
-        "Home/Attic",
-        "Home/Attic",
+      // The refusal says why, at the field that named the new name.
+      expect(said(got[4])).toMatchObject({
+        message: "A project there has this name already",
+        data: { issues: [{ path: "to", message: "A project there has this name already" }] },
+      });
+      expect(got.slice(9).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
+        "Home/BATH",
+        "Garden/Kitchen",
       ]);
     },
     LONG,

@@ -5864,8 +5864,12 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
     });
     return await answerOf(call, result);
   } catch (error) {
-    // The tree names where a project goes `under`; the caller named it `to`.
-    if (error instanceof AppError && error.data["field"] === "under") {
+    // The tree names where a project goes `under`, and its new name `title`; the caller named
+    // either `to`.
+    if (
+      error instanceof AppError &&
+      (error.data["field"] === "under" || error.data["field"] === "title")
+    ) {
       throw new AppError({
         code: error.code,
         message: error.message,
