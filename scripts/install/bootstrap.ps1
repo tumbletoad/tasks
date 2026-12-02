@@ -32,8 +32,20 @@
   $InstallerSha256 = '@@INSTALLER_SHA256@@'
   $Archive = "$Product-$Version-win-x64.zip"
 
+  # "<product> install:" in its colour when stderr is a console that shows colour, then the words.
+  function Write-Said([ConsoleColor]$Color, [string]$Text) {
+    $colored = -not ([Console]::IsErrorRedirected -or $env:NO_COLOR -or $env:TERM -eq 'dumb')
+    if ($colored) { [Console]::ForegroundColor = $Color }
+    [Console]::Error.Write("$Product install:")
+    if ($colored) { [Console]::ResetColor() }
+    [Console]::Error.WriteLine(" $Text")
+  }
+
+  # Says why, then stops the line as Ctrl+C stops it: no error record on the screen, and a failed
+  # exit for `powershell -Command`.
   function Stop-Install([string]$Why) {
-    throw "$Product install: $Why"
+    Write-Said Red $Why
+    throw (New-Object System.Management.Automation.PipelineStoppedException)
   }
 
   if (-not [Environment]::Is64BitOperatingSystem) { Stop-Install 'This installer is for 64-bit Windows.' }

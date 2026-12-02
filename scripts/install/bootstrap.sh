@@ -25,8 +25,18 @@ BASE='https://github.com/@@REPOSITORY@@/releases/download/v@@VERSION@@'
 INSTALLER='@@INSTALLER@@'
 INSTALLER_SHA256='@@INSTALLER_SHA256@@'
 
+# say <colour> <words>: one line of the install on stderr, "<product> install:" in its colour (31
+# red for a failure, 33 yellow for a warning) when stderr is a terminal that shows colour.
+say() {
+  if [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; then
+    printf '\033[%sm%s install:\033[39m %s\n' "$1" "$PRODUCT" "$2" >&2
+  else
+    printf '%s install: %s\n' "$PRODUCT" "$2" >&2
+  fi
+}
+
 fail() {
-  printf '%s install: %s\n' "$PRODUCT" "$1" >&2
+  say 31 "$1"
   exit 1
 }
 

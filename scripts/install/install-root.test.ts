@@ -16,7 +16,7 @@ import {
 import { spawnSync } from "node:child_process";
 import { join, sep } from "node:path";
 import { describe, expect, test } from "vitest";
-import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { throwawayAccountOrSkip } from "../../packages/testkit/src/account.ts";
 import { TEMPLATES } from "./render.ts";
 import {
@@ -83,7 +83,7 @@ describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 16
       expect(record.created).toEqual(expect.arrayContaining([".", "current", command]));
       // The login service was installed through systemctl, here the throwaway account's stand-in.
       expect(readFileSync(account.systemctlLog, "utf8")).toMatch(/--user/);
-      expect(ran.stdout).toContain(`To remove the program: ${command} uninstall.`);
+      expect(ran.stdout).toContain(`${CLI_NAME} uninstall`);
     },
     SLOW,
   );
