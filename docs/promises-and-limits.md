@@ -620,7 +620,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   key checks out.
 - On Windows the installer, run without a folder, installs for your account in your profile and
   adds a Start menu entry, one entry on your Path and an entry in Settings > Apps; it keeps every
-  other Path entry as you wrote it.
+  other Path entry as you wrote it. Its programs are not signed: where Smart App Control is on,
+  Windows can refuse to start them.
 - `ttasks uninstall` names everything it removes before it removes anything, and removes only
   what the installer placed: your data, the backups of your spaces, and any file you put in its
   folders stay; a version folder with a file you saved in it stays whole, and it says which and
