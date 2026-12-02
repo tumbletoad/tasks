@@ -436,8 +436,8 @@ export async function readTreeSiblings(
   served: WorkerConnection,
   destinations: readonly Destination[],
 ): Promise<Sibling[]> {
-  const places = new Set(destinations.flatMap((d) => d.project ?? d.area ?? []));
-  const loose = destinations.some((d) => d.project === null && d.area === null);
+  const places = new Set(destinations.flatMap((d) => d.project ?? []));
+  const loose = destinations.some((d) => d.project === null);
   const [space, rows] = await served.transaction("deferred", [
     TREE["space"] as Statement,
     {
@@ -452,7 +452,6 @@ export async function readTreeSiblings(
     title: text(row["title"]),
     destination: {
       project: row["top"] === 1 ? null : text(row["parent_id"]),
-      area: null,
       inbox: row["inbox"] === 1,
     },
   }));

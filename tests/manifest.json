@@ -2294,6 +2294,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.tree.drafts-checked",
+      "title": "A block's drafts are held to the draft's own reader before anything is decided: a source's key in another case finds the task its key names and the draft's new project stays unmade; a log or sources of the wrong type is refused at the draft's slot, never dropped",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S3.add.service",
+      "title": "New tasks and the projects their paths make on a tree space: a draft makes at most the last level of its under, below levels that exist or that an earlier draft of the same call made; a missing level higher up, a typo or not, is refused at that draft's under with the nearest paths and nothing is made; a nested project's name finds it; a draft's refused field and a bad source key are named at that draft; a finish's follow-up likewise; a re-import with a key in another case finds its task and makes no project, two keys of two tasks are ambiguous in either case; a pasted under with spaces around a task's reference is a step of it",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S3.update.service",
       "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; a description past its size, appended or replaced, is refused at description.text; a status or an effort the space does not know is refused at its field in set with the values the space knows; a source's key that is no key is refused at that source; a task in the Trash or finished is refused at task with the way to restore or reopen it",
       "owner": "M3",
@@ -2533,7 +2547,7 @@
     },
     {
       "id": "A7.calm.page.e2e",
-      "title": "In the page against the real service, an undone check-off from its row and from its window comes back where a reload puts it; Archive keeps a project's heading where it stood, the way back where its actions were; a new subtask's field is not drawn in the control colour; a project's window says its folder line whole; a routine made in the page's own form and due today offers Skip in its window",
+      "title": "In the page against the real service, an undone check-off from its row and from its window comes back where a reload puts it, also above a row that holds the focus; Archive keeps a project's heading where it stood, the way back where its actions were; a new subtask's field is not drawn in the control colour; a project's window says its folder line whole; a routine made in the page's own form and due today offers Skip in its window",
       "owner": "M5",
       "kind": "ci",
       "profiles": ["v1"]
@@ -5365,14 +5379,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A7.3.2.brand.gate-colors",
-      "title": "The icon is drawn in the themes' own colours: the gate's ink and Washi's ground are Washi's text and ground, its paper and Sumi's ground are Sumi's",
-      "source": "A7 3.2",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A5.3.19.web.theme-data",
       "title": "A theme is validated token data: only allowlisted token names, every token present, colours only as #rrggbb, a known name and scheme; anything else, CSS fragments included, is refused",
       "source": "A5 3.19, A7 3.12 M5.01",
@@ -6128,7 +6134,7 @@
     },
     {
       "id": "A5.3.22.web.list-keys",
-      "title": "The list's keyboard in a DOM: one row title in the tab order, j and k and the arrows, Home and End, [ and ] move it, Escape collapses the expanded row and focuses its title, rows carry aria-posinset and aria-setsize, and a focused row keeps its element and its place until focus leaves: when it leaves the view, moves to another group, is re-sorted inside its list, or is the view's last row, and a held row stays the current row for the tab order and the keys",
+      "title": "The list's keyboard in a DOM: one row title in the tab order, j and k and the arrows, Home and End, [ and ] move it, Escape collapses the expanded row and focuses its title, rows carry aria-posinset and aria-setsize, and a focused row keeps its element and its place until focus leaves: when it leaves the view, moves to another group, is re-sorted inside its list, or is the view's last row, and a held row stays the current row for the tab order and the keys; a row that comes or goes beside it, as an undone check-off comes back above it, is no re-sort of it",
       "source": "A5 3.22, A5 3.21, A5 3.15, A7 3.12 M5.03",
       "owner": "M5",
       "kind": "ci",
@@ -7609,8 +7615,15 @@
     },
     {
       "id": "S5.link.routines",
-      "title": "A paired phone does not act on a routine: Run with its own words, check off and reopen of a routine are refused by name, also with Run switched on, and a task stays the phone's as before",
+      "title": "A paired phone does not act on a routine: Run with its own words, check off, reopen and a note on a routine are refused by name, by reference and by ID, also with Run switched on and for a task that became a routine while the note waited, whose question still waits; a task stays the phone's as before",
       "source": "Routines design, pull request 235",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S5.link.note",
+      "title": "A paired phone writes a note on a task with its kind named, as the person, once per request; an omitted or a log kind, a project, the space or a page, links, a note to agents and a backdated time are refused by name, and the answer shows only what a write shows",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
@@ -7786,13 +7799,6 @@
     {
       "id": "S5.phone.icon",
       "title": "The phone app's icon is the brand's gate as an adaptive icon: the gate in front, its ground behind, ink on Washi's ground by day and paper on Sumi's at night as colour resources, a monochrome layer for themed icons, and the whole gate inside the circle a launcher may show",
-      "owner": "M6",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S5.phone.colors",
-      "title": "The phone's colours are the page's Sumi tokens in the dark and its Washi tokens in the light",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]

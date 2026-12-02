@@ -480,65 +480,6 @@ export interface Base {
 
 export type Due = { date: string } | { at: number; tz: string };
 
-/** The fields a task can be created with and `task.patch` can set. */
-export interface TaskValues {
-  title?: string;
-  brief?: string;
-  description?: string;
-  status?: string;
-  inbox?: boolean;
-  priority?: number;
-  effort?: string | null;
-  planned_for?: string | null;
-  focus?: string | null;
-  owner?: string | null;
-  waiting_on?: string | null;
-  source_at?: number | null;
-  reviewed_at?: number | null;
-  due?: Due | null;
-}
-
-/** Where a task goes: a group and, optionally, a sibling to stand next to. */
-export interface Placement {
-  /** An area ID or slug. `null`: no area. */
-  area?: string | null;
-  /** A project ID or slug. The task's area follows the project's. `null`: no project. */
-  project?: string | null;
-  /** A sibling task: the new position is right after it, or right before it. */
-  after?: string;
-  before?: string;
-}
-
-/**
- * How a `task.create` deduplicates by the source keys of its draft (A1 3.6, R4): the keys of the
- * `source.add` operations of the request that name the draft's ID.
- * - `source_key` (the default): an active task that holds a key is returned (`existing`), else a
- *   task finished within the window, else the task is created.
- * - `new`: a new task whatever the keys match (A3's `create_new`). A key an active task holds is
- *   linked to the new task without the key, so it keeps its one active holder.
- */
-const DEDUPE_MODES = ["source_key", "new"] as const;
-export type DedupeMode = (typeof DEDUPE_MODES)[number];
-
-export interface TaskCreate extends TaskValues, Placement {
-  kind: "task.create";
-  /** A client-supplied ID (A1 3.3). Later operations of the request may name it. */
-  id?: Id<"t">;
-  title: string;
-  /** Default `source_key` (DEDUPE_MODES). Only a draft with a client ID has sources to match. */
-  dedupe?: DedupeMode;
-  /**
-   * On one active match, link the draft's sources to the matched task (A3's `add_sources`).
-   * Without it a matched draft takes only its entries there (A1 3.6). Only with `source_key`.
-   */
-  link_sources?: boolean;
-  /**
-   * The creation instant of work that existed before it was added here, such as an agent's from
-   * the tool it recreates. Absent: the commit's instant.
-   */
-  created_at?: number;
-}
-
 export interface TaskComplete {
   kind: "task.complete";
   task: string;
@@ -615,26 +556,9 @@ export interface TaskRestore {
   change?: Id<"op">;
 }
 
-/** Who a note is for (A1 3.4): the user, or the user's agents. */
-
-/** A1 3.4's log kinds. */
-export const LOG_KINDS = [
-  "progress",
-  "evidence",
-  "blocker",
-  "decision",
-  "question",
-  "handoff",
-] as const;
-export type LogKind = (typeof LOG_KINDS)[number];
-
 /** A1 3.4's source kinds, an open set that the writer checks (A1 3.4). */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
 export type SourceKind = (typeof SOURCE_KINDS)[number];
-
-/** What a source is to a task (A1 3.4). */
-const LINK_ROLES = ["origin", "related", "evidence"] as const;
-export type LinkRole = (typeof LINK_ROLES)[number];
 
 /** What holds a page: the space, an area or a project by ID or slug, or a task by reference. */
 export type PageOwner =
@@ -642,17 +566,6 @@ export type PageOwner =
   | { kind: "area"; area: string }
   | { kind: "project"; project: string }
   | { kind: "task"; task: string };
-
-/** `log.add` (A1 3.6): a new log entry. Its session and run come from the credential. */
-export interface LogAdd {
-  kind: "log.add";
-  task: string;
-  body: string;
-  /** Default `progress`. */
-  log_kind?: LogKind;
-  /** The instant of an entry made before it was added here. Absent: the commit's instant. */
-  at?: number;
-}
 
 /** A source's own fields (A1 3.4). `key` is `<namespace>:<id>` (A1 3.6). */
 export interface SourceFields {
@@ -664,20 +577,6 @@ export interface SourceFields {
   url?: string;
   /** When it was sent, in milliseconds. */
   at?: number;
-}
-
-/**
- * `source.add` (A1 3.6): finds the source by its key or creates it, then links it to the task. A
- * live link is unchanged. A removed link is revived, which needs the link's version or a base.
- */
-export interface SourceAdd {
-  kind: "source.add";
-  task: string;
-  source: SourceFields;
-  /** Default `origin`. */
-  role?: LinkRole;
-  /** The link's version, for a revival (A1 3.5). */
-  link_version?: number;
 }
 
 /** A launch's states (A4 3.9.1). */
@@ -936,27 +835,21 @@ export type Operation =
   | ProjectCreate
   | FolderSet
   | FolderClear
-  | TaskCreate
   | TaskComplete
   | TaskReopen
   | TaskArchive
   | TaskWrapUp
   | TaskDelete
-  | TaskRestore
-  | LogAdd
-  | SourceAdd;
+  | TaskRestore;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
-  "task.create",
   "task.complete",
   "task.reopen",
   "task.archive",
   "task.wrap_up",
   "task.delete",
   "task.restore",
-  "log.add",
-  "source.add",
   "area.create",
   "project.create",
   "project.folder_set",
@@ -1376,47 +1269,8 @@ export class Fields {
   }
 }
 
-/** Reads the task values present in `f`. */
-function taskValues(f: Fields): TaskValues {
-  const values: TaskValues = {};
-  const line = { chars: WRITE_LIMITS.line, line: true };
-  if (f.has("title")) values.title = f.text("title", { chars: WRITE_LIMITS.title, line: true });
-  if (f.has("brief")) {
-    values.brief = f.text("brief", { chars: WRITE_LIMITS.brief, line: true, empty: true });
-  }
-  if (f.has("description")) {
-    values.description = f.text("description", { bytes: WRITE_LIMITS.description, empty: true });
-  }
-  if (f.has("status")) values.status = f.key("status");
-  if (f.has("inbox")) values.inbox = f.boolean("inbox");
-  if (f.has("priority")) values.priority = f.int("priority", 1, 4);
-  if (f.has("effort")) values.effort = f.raw("effort") === null ? null : f.level("effort");
-  if (f.has("planned_for")) values.planned_for = f.dateOrNull("planned_for");
-  if (f.has("focus")) values.focus = f.dateOrNull("focus");
-  const owner = f.nullableText("owner", line);
-  if (owner !== undefined) values.owner = owner;
-  const waiting = f.nullableText("waiting_on", line);
-  if (waiting !== undefined) values.waiting_on = waiting;
-  if (f.has("source_at")) values.source_at = f.instantOrNull("source_at");
-  if (f.has("reviewed_at")) values.reviewed_at = f.instantOrNull("reviewed_at");
-  if (f.has("due")) values.due = f.due("due");
-  return values;
-}
-
 /** A slug of an area or a project: lower-case ASCII letters and digits, `-` between. */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-function placement(f: Fields): Placement {
-  const where: Placement = {};
-  if (f.has("area")) where.area = f.group("area");
-  if (f.has("project")) where.project = f.group("project");
-  if (f.has("after")) where.after = f.reference("after");
-  if (f.has("before")) where.before = f.reference("before");
-  if (where.after !== undefined && where.before !== undefined) {
-    f.fail("VALIDATION_FAILED", "Give after or before, not both", "before");
-  }
-  return where;
-}
 
 const fields = (value: unknown, path: string, op?: number): Fields => new Fields(value, path, op);
 
@@ -1430,26 +1284,6 @@ export function checkOperation(value: unknown, i: number): Operation {
   const kind = f.oneOf("kind", OPERATION_KINDS);
   let op: Operation;
   switch (kind) {
-    case "task.create": {
-      if (!f.has("title")) f.fail("VALIDATION_FAILED", "A new task needs a title", "title");
-      const values = taskValues(f);
-      const create: TaskCreate = { kind, title: values.title ?? "", ...values, ...placement(f) };
-      if (f.has("id")) create.id = f.id("id", "t");
-      if (f.has("created_at")) create.created_at = f.instant("created_at");
-      if (f.has("dedupe")) create.dedupe = f.oneOf("dedupe", DEDUPE_MODES);
-      if (f.has("link_sources")) {
-        create.link_sources = f.boolean("link_sources");
-        if (create.link_sources && (create.dedupe ?? "source_key") !== "source_key") {
-          f.fail(
-            "VALIDATION_FAILED",
-            "Linking on a match needs dedupe by source key",
-            "link_sources",
-          );
-        }
-      }
-      op = create;
-      break;
-    }
     case "task.complete": {
       const complete: TaskComplete = { kind, task: f.reference("task") };
       const outcome = f.optText("outcome", { bytes: WRITE_LIMITS.outcome });
@@ -1494,28 +1328,6 @@ export function checkOperation(value: unknown, i: number): Operation {
       const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
       if (reason !== undefined) reopen.reason = reason;
       op = reopen;
-      break;
-    }
-    case "log.add": {
-      const log: LogAdd = {
-        kind,
-        task: f.reference("task"),
-        body: f.text("body", { bytes: WRITE_LIMITS.log }),
-      };
-      if (f.has("log_kind")) log.log_kind = f.oneOf("log_kind", LOG_KINDS);
-      if (f.has("at")) log.at = f.instant("at");
-      op = log;
-      break;
-    }
-    case "source.add": {
-      const add: SourceAdd = {
-        kind,
-        task: f.reference("task"),
-        source: sourceFields(fields(f.raw("source"), `ops[${String(i)}].source`, i)),
-      };
-      if (f.has("role")) add.role = f.oneOf("role", LINK_ROLES);
-      if (f.has("link_version")) add.link_version = f.int("link_version", 0, RANGES.seq.max);
-      op = add;
       break;
     }
     case "area.create":
@@ -2034,63 +1846,7 @@ export function checkOperations(list: readonly unknown[]): Operation[] {
   if (list.length > WRITE_LIMITS.ops) {
     fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} operations`, "ops");
   }
-  const ops = list.map((op, i) => checkOperation(op, i));
-  checkMatchableDrafts(ops);
-  return ops;
-}
-
-/**
- * The operations that may name a draft that dedupes by source key: its entries, sources, place and
- * folder.
- */
-const MATCHABLE_DRAFT_OPS: ReadonlySet<Operation["kind"]> = new Set([
-  "log.add",
-  "source.add",
-  "task.folder_set",
-]);
-
-/**
- * A draft that may match a task by its source keys (A1 3.6: a `task.create` with a client ID, the
- * default `dedupe`, and a keyed `source.add` naming it) is named only by its entries, its sources
- * and its place, and never as a sibling. Anything else would change a task the caller never read
- * as this one, or be dropped unseen, so it is refused from the input alone: whether a request is
- * valid never depends on what the space holds under its keys.
- */
-function checkMatchableDrafts(ops: readonly Operation[]): void {
-  const keyed = new Set<string>();
-  for (const op of ops) {
-    if (op.kind === "source.add" && op.source.key !== undefined) keyed.add(op.task);
-  }
-  const matchable = new Set<string>();
-  for (const op of ops) {
-    if (
-      op.kind === "task.create" &&
-      op.id !== undefined &&
-      (op.dedupe ?? "source_key") === "source_key" &&
-      keyed.has(op.id)
-    ) {
-      matchable.add(op.id);
-    }
-  }
-  if (matchable.size === 0) return;
-  const message =
-    "A draft that may match a task by source key takes only entries, sources and a place: " +
-    "change it in a later request, or create it with dedupe new or none";
-  ops.forEach((op, i) => {
-    const at = `ops[${String(i)}]`;
-    const named = "task" in op ? op.task : undefined;
-    if (named !== undefined && matchable.has(named) && !MATCHABLE_DRAFT_OPS.has(op.kind)) {
-      fail("VALIDATION_FAILED", message, `${at}.task`, i);
-    }
-    if (op.kind === "task.create") {
-      for (const side of ["after", "before"] as const) {
-        const sibling = op[side];
-        if (sibling !== undefined && matchable.has(sibling)) {
-          fail("VALIDATION_FAILED", message, `${at}.${side}`, i);
-        }
-      }
-    }
-  });
+  return list.map((op, i) => checkOperation(op, i));
 }
 
 /**
