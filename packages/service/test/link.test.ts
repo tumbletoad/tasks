@@ -715,7 +715,7 @@ describe("[S5.link.fields] a phone's calls send and show only a task's own field
 
 describe("[S5.link.search] a phone searches its whole space, one page of tasks with where they matched", () => {
   test(
-    "open and finished tasks with a snippet and the count; no cursor, routines, projects or sources; another scope, a cursor or a time zone is refused by name",
+    "open and finished tasks with a snippet and the count; no cursor, routines, projects or sources; another scope, a cursor or a time zone is refused by name; words it cannot search for say what was wrong with them",
     SLOW,
     async () => {
       const p = await page("link-search");
@@ -762,6 +762,21 @@ describe("[S5.link.search] a phone searches its whole space, one page of tasks w
       expect(await refused({ cursor: "c_0000000000000000" })).toBe("cursor");
       expect(await refused({ tz: "Europe/Amsterdam" })).toBe("tz");
       expect(await refused({ cwd: "/" })).toBe("cwd");
+
+      // Words the computer cannot search for: what was wrong with them, and nothing more.
+      const words = async (q: string) =>
+        (await link.call("/api/v1/op/task.search", { q, scope: "all", limit: 25 })).body["error"];
+      expect(await words("status:opn")).toEqual({
+        code: "invalid_input",
+        message: "Unknown status.",
+        data: { rule: "phone_search", field: "q" },
+      });
+      expect(await words("p<=9")).toMatchObject({ message: "A priority is 1, 2, 3 or 4." });
+      expect(await words("project:Nowhere")).toEqual({
+        code: "not_found",
+        message: "No project has this name.",
+        data: { rule: "phone_search", field: "q" },
+      });
     },
   );
 });

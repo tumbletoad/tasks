@@ -165,6 +165,18 @@ const stillOpen = (n: number): string =>
   `${n === 1 ? "1 subtask is" : `${String(n)} subtasks are`} still open. ` +
   "Check them off first, or finish this task on the computer.";
 
+/** Whether every issue of a refusal is with the words of a search (`q`). */
+const aboutWords = (error: AppError): boolean => {
+  const issues = error.data["issues"];
+  return (
+    Array.isArray(issues) &&
+    issues.length > 0 &&
+    issues.every(
+      (i: unknown) => typeof i === "object" && i !== null && "path" in i && i.path === "q",
+    )
+  );
+};
+
 /** The calls that act on the task or run they name. */
 const ACTS_ON: ReadonlySet<string> = new Set([
   "/api/v1/op/entry.add",
@@ -855,6 +867,11 @@ export class LinkService {
           throw phoneRefusal(error.code, stillOpen(Array.isArray(open) ? open.length : 1), {
             rule: "phone_steps",
           });
+        }
+        // A search refused for the person's own words says what was wrong with them: such a
+        // message is about the words alone. Its hint is for agents and stays here.
+        if (path === "/api/v1/op/task.search" && error instanceof AppError && aboutWords(error)) {
+          throw phoneRefusal(error.code, error.message, { rule: "phone_search", field: "q" });
         }
         throw error;
       }
