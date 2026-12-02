@@ -432,6 +432,11 @@ const running = await within(
   endRunning(layout, 5_000),
 );
 check("nothing runs from the program", running.left.length === 0, running.left.join("\n"));
+check(
+  "the command is ended and named as ended",
+  running.ended.some((name) => name.includes(`process ${String(command.pid)}`)),
+  running.ended.join("\n"),
+);
 await within("the command's end", WAIT_MS, commandEnded);
 check("another program in the command folder runs on", theirs.exitCode === null);
 theirs.kill();

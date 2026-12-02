@@ -238,6 +238,8 @@ async function uninstall(
     io.stdout("Nothing was changed.\n");
     return 0;
   }
+  // A blank line after the answer; with no question, the plan's own ends it.
+  if (!yes) io.stdout("\n");
   const agents = await steps.agents();
   if (agents.code !== 0) {
     return stopped(

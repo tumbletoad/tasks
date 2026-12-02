@@ -46,7 +46,9 @@ export interface UninstallDone {
 
 /** "a", "a and b", "a, b and c". */
 const listed = (items: readonly string[]): string =>
-  items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 
 /** The rows, each label once beside its first line, as the install's message has them. */
 function rows(style: TerminalStyle, list: readonly [string, readonly string[]][]): string[] {
@@ -103,7 +105,7 @@ export function uninstallPlanMessage(
       versions,
       style,
     ),
-    `${listed(["its service", ...entryWords(facts.desktopEntry !== undefined, facts.windowsEntries)])}`,
+    listed(["its service", ...entryWords(facts.desktopEntry !== undefined, facts.windowsEntries)]),
     ...(facts.windowsEntries.path
       ? ["the entry it added to your Path, unless another program is in that folder"]
       : []),
@@ -149,7 +151,6 @@ export function uninstalledMessage(
     ? `${style.done(`${PRODUCT_NAME}'s program is uninstalled`)}.`
     : `${style.warn(`${PRODUCT_NAME}'s program is not fully uninstalled`)}: remove what is left by hand.`;
   return [
-    "",
     result,
     "",
     ...rows(style, [
