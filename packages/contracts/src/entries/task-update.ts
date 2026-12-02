@@ -120,7 +120,7 @@ export const TaskUpdateResult = z.strictObject({
 export const taskUpdate = defineEntry({
   name: "task.update",
   summary:
-    "Change a task's fields, brief, description, group or sources; a finished one's sources only.",
+    "Change a task's fields, brief, description, where it sits or sources; a finished one's sources only.",
   kind: "write",
   actors: "agent",
   scope: "space:write",
@@ -162,7 +162,7 @@ export const taskUpdate = defineEntry({
       tool: "update_task",
       title: "Update a task",
       description:
-        "Use to change a task's fields, brief, description, group or sources. Pass base: the " +
+        "Use to change a task's fields, brief, description, under or sources. Pass base: the " +
         "as_of of your last get_task that showed those fields, the add_tasks that made it or " +
         "your update_task that set them; an append needs none, nor is one. Set focus or " +
         "priority only when the user asks.",

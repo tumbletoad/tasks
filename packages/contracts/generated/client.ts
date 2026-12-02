@@ -88,7 +88,7 @@ export function createClient(transport: ClientTransport) {
       search: (input: InputOf<"task.search">): Promise<OutputOf<"task.search">> => call("task.search", input),
       /** What is in the Trash, newest change first, a page at a time. */
       trash: (input: InputOf<"task.trash">): Promise<OutputOf<"task.trash">> => call("task.trash", input),
-      /** Change a task's fields, brief, description, group or sources; a finished one's sources only. */
+      /** Change a task's fields, brief, description, where it sits or sources; a finished one's sources only. */
       update: (input: InputOf<"task.update">): Promise<OutputOf<"task.update">> => call("task.update", input),
     },
   };

@@ -88,8 +88,6 @@ function dueText(due: RowLike["due"]): string | undefined {
 const join = (...parts: (string | false | undefined)[]): string =>
   parts.filter((part): part is string => typeof part === "string" && part !== "").join(" · ");
 
-const group = (row: Pick<RowLike, "under">): string | undefined => row.under;
-
 /** One task as a list line: ref, state, priority, effort, due, title. Stored names: data only. */
 function rowLine(row: RowLike): string {
   return join(
@@ -197,7 +195,7 @@ function statusParts(result: Status, surface: Surface): Part[] {
       units: result.here.map((row) => [
         `  ${join(
           rowLine(row),
-          group(row),
+          row.under,
           row.match,
           row.live_sessions > 0 &&
             `${String(row.live_sessions)} live session${row.live_sessions === 1 ? "" : "s"}`,
@@ -475,7 +473,7 @@ function statusLine(task: DigestTask): string[][] {
   const line = join(
     task.lifecycle === "active" && `Status: ${task.status}`,
     task.effort !== undefined && `Effort: ${task.effort}`,
-    group(task) !== undefined && `Group: ${group(task) ?? ""}`,
+    task.under !== undefined && `Under: ${task.under}`,
   );
   return line === "" ? [] : [[line]];
 }
@@ -1590,7 +1588,7 @@ function searchLine(row: SearchRow): string {
     case "redacted":
       return `${row.ref} · ${row.kind} since this search`;
     case "learning":
-      return `${join(row.task, row.date, group(row), `"${clip(row.text, SEARCH_CUTS.learning)}"`)}${changed}`;
+      return `${join(row.task, row.date, row.under, `"${clip(row.text, SEARCH_CUTS.learning)}"`)}${changed}`;
     case "page":
       return `${join(`${row.ref} ${row.title}`, row.brief === "" ? undefined : row.brief, `on ${row.on}`, `${row.by} ${day(row.at)}`, row.snippet === undefined ? undefined : `"${row.snippet}"`)}${changed}`;
     default: {
@@ -1616,7 +1614,7 @@ function searchLine(row: SearchRow): string {
         row.effort,
         row.due !== undefined && `due ${dueText(row.due) ?? ""}`,
         row.inbox && "inbox",
-        group(row),
+        row.under,
         clip(row.title, SEARCH_CUTS.title),
       )}${snippet}${changed}`;
     }
@@ -3018,7 +3016,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
     parts.push({
       data: true,
       title: () => "Candidates",
-      units: candidates.slice(0, 3).map((row) => [`- ${join(rowLine(row), group(row))}`]),
+      units: candidates.slice(0, 3).map((row) => [`- ${join(rowLine(row), row.under)}`]),
     });
   }
   // Close names from the space (A3 3.5: stored values only in data.suggestions), as data.

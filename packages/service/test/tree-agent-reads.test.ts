@@ -191,7 +191,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     );
     expect(finished).toContain(" · completed · ");
     expect(finished).not.toContain("Status:");
-    expect(finished).toContain("\nGroup: Press\n");
+    expect(finished).toContain("\nUnder: Press\n");
     const reopened = await w.call(
       "task.reopen",
       { task: refs["ink"], reason: "More to mix", base: w.seen() },
@@ -199,7 +199,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     );
     expect(renderResult("task.reopen", reopened)).toContain("Status: open");
     const open = renderResult("task.get", await w.call("task.get", { task: refs["ink"] }, AGENT));
-    expect(open).toContain("\nStatus: open · Group: Press\n");
+    expect(open).toContain("\nStatus: open · Under: Press\n");
   });
 });
 

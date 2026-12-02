@@ -443,8 +443,8 @@ export function readAgainHints(
 /** The way on from a task no reference names in the space: find it by its words. */
 export const FIND_TASK = "Find the task with search (ttasks find).";
 
-/** The way on from a group's change sent without the base of a list that showed the group. */
-export const LISTED_BASE = "Pass base: the as_of of the answer that last listed the group.";
+/** The way on from a project's change sent without the base of a list that showed it. */
+export const LISTED_BASE = "Pass base: the as_of of the answer that last listed the project.";
 
 /**
  * A refusal as a command line's text call says it: a way on that is a fixed sentence for every

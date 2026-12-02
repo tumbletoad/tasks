@@ -31,7 +31,7 @@ description append needs none.
 | `ttasks redo` | `history.redo` | Redo the change you undid last, unless someone changed it since. |
 | `ttasks reopen` | `task.reopen` | Reopen a completed or archived task. Its earlier outcome and learnings stay. |
 | `ttasks restore` | `task.delete` | Move tasks to the Trash, or restore them. Nothing is deleted for good. |
-| `ttasks set` | `task.update` | Change a task's fields, brief, description, group or sources; a finished one's sources only. |
+| `ttasks set` | `task.update` | Change a task's fields, brief, description, where it sits or sources; a finished one's sources only. |
 | `ttasks show` | `task.get` | Load a task as a bounded digest, or selected sections in full, by task or launch reference. |
 | `ttasks status` | `space.status` | Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts. |
 | `ttasks trash` | `task.trash` | What is in the Trash, newest change first, a page at a time. |
@@ -226,7 +226,7 @@ Usage: `ttasks project <action> [<path>] [<to>] [flags]`
 
 | Argument | Field | Type | Description |
 |---|---|---|---|
-| `<action>` | `action` | string | list reads; the others change a group |
+| `<action>` | `action` | string | list reads; the others change a project |
 | `<path>` | `path` | string | A project by path ("Home/Garden") or ID; list: it and all under it |
 | `<to>` | `to` | string | rename: the new name; move: the project it goes in, by path or ID, or "space" |
 | `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
@@ -297,7 +297,7 @@ Sets `restore: true`.
 
 ## `ttasks set`
 
-Change a task's fields, brief, description, group or sources; a finished one's sources only.
+Change a task's fields, brief, description, where it sits or sources; a finished one's sources only.
 
 Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 

@@ -5438,7 +5438,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         throw invalid(
           "base",
           `Required to ${action}`,
-          "Pass base: the as_of of the answer that last listed the group.",
+          "Pass base: the as_of of the answer that last listed the project.",
         );
       }
       if (input["cursor"] !== undefined) throw invalid("cursor", "Only a list takes a cursor");
