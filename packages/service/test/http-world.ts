@@ -4,13 +4,15 @@
 // persists a port itself. Tests only.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DEFAULT_DRIVER, StorageWorker, type Row } from "@ttasks/storage";
 import { WebSocket } from "ws";
 import type { RpcSession } from "@ttasks/bridge/protocol";
 import type { HttpStart } from "../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";
 import type { LaunchOptions } from "../src/launch/index.ts";
 import { post } from "./http-client.ts";
-import { configOf, removeRuntimeDir, serviceEnv, tempRoot } from "./harness.ts";
+import { SERVICE_DB } from "../src/http/service-db.ts";
+import { configOf, removeRuntimeDir, serviceEnv, stateOf, tempRoot } from "./harness.ts";
 import { classSession, ownSpace } from "./ops-helpers.ts";
 
 export interface HttpWorld {
@@ -217,4 +219,26 @@ export async function openFeed(port: number, token: string): Promise<FeedClient>
       }
     },
   };
+}
+
+/**
+ * service.sqlite's grants and port sightings, read by a reader of the test's own. A stop gives
+ * service.sqlite's close a bound and leaves the rest to the process's exit, so a test that reads it
+ * in the same process right after a stop never opens it as a second writer.
+ */
+export async function serviceRows(home: string): Promise<{ grants: Row[]; sightings: Row[] }> {
+  const worker = await StorageWorker.start({ driver: DEFAULT_DRIVER });
+  try {
+    const conn = await worker.open(join(stateOf(home), SERVICE_DB), "reader");
+    try {
+      return {
+        grants: await conn.all("SELECT * FROM grants ORDER BY created_at, grant_id"),
+        sightings: await conn.all("SELECT port, seen_at, owner FROM port_holders ORDER BY id"),
+      };
+    } finally {
+      await conn.close();
+    }
+  } finally {
+    await worker.close();
+  }
 }
