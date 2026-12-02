@@ -108,12 +108,6 @@ function shown(url: string): string {
 const PICTURES = join(process.env["RUNNER_TEMP"] ?? home, "window-pictures");
 
 /**
- * The window on the space's Today, in Sumi and then Washi, as the window shows its page. It moves
- * as a person does, by the side menu and Settings: loading an address again would drop the
- * window's sign-in, which it keeps only in memory. An extra: whatever fails here is said and fails
- * nothing. Under Xvfb no window manager runs, so there is no frame, title bar or panel to picture.
- */
-/**
  * Ctrl + makes everything larger and Ctrl 0 puts it back. The keys go through the window's own
  * input, as a person's do: Playwright's reach the page past the window's handler.
  */
@@ -163,6 +157,12 @@ async function scaleKeys(page: WindowPage, electron: ElectronApplication): Promi
   );
 }
 
+/**
+ * The window on the space's Today, in Sumi and then Washi, as the window shows its page. It moves
+ * as a person does, by the side menu and Settings: loading an address again would drop the
+ * window's sign-in, which it keeps only in memory. An extra: whatever fails here is said and fails
+ * nothing. Under Xvfb no window manager runs, so there is no frame, title bar or panel to picture.
+ */
 async function pictures(page: WindowPage, electron: ElectronApplication): Promise<void> {
   try {
     mkdirSync(PICTURES, { recursive: true });
