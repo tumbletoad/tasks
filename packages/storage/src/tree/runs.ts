@@ -123,8 +123,6 @@ function folderOn(tx: Tx, id: unknown, machine: string): string | null {
   return id;
 }
 
-// `task` names the node and `task_version` its version: a store's receipt fingerprints these names
-// (`recorded`).
 const launchCreate: Run = (tx, input) => {
   const node = liveNode(tx, input["task"]);
   const machine = machineOf(tx);
@@ -354,13 +352,12 @@ const checkFolderClear: Check = (f) => {
 
 /**
  * A launch's or a run's record as the service's stores write it: one slot, the record it made or
- * moved (a second click's launch still opening, `existing`). A store's request carries no intent:
- * its receipt fingerprints it as a plan of its one operation (`identity`), its folder as `place`.
+ * moved (a second click's launch still opening, `existing`).
  */
 const recorded = (
   kind: "launch.create" | "launch.transition" | "run.create" | "run.transition",
   run: Command["run"],
-): Pick<Command, "run" | "stands" | "identity"> => ({
+): Pick<Command, "run" | "stands"> => ({
   run: (tx, input) => {
     const said = run(tx, input) as {
       launch?: { id: string; existing?: true };
@@ -376,13 +373,6 @@ const recorded = (
     return said;
   },
   stands: () => [kind],
-  identity: (input) => {
-    const { folder, ...rest } = input;
-    const op = kind.endsWith(".create")
-      ? { kind, ...rest, place: folder ?? null }
-      : { kind, ...rest };
-    return { entry: "plan", input: { ops: [op] } };
-  },
 });
 
 export const RUNS: Readonly<Record<string, Command>> = {

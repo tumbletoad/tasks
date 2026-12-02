@@ -6339,6 +6339,11 @@ async function prefsSet(call: Call): Promise<unknown> {
       {
         ...(call.input["dry_run"] === true ? { dryRun: true } : {}),
         answer: { changed: sets },
+        // Each change is one command of one slot, in the order of `set`.
+        pathOf: (i, field) => {
+          const path = changes[i]?.path;
+          return path === undefined || field === undefined ? path : `${path}.${field}`;
+        },
         hints: {
           conflict:
             "It changed since you read it: read it again, make your change to what it holds now, and set it again.",
