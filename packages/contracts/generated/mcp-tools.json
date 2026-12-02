@@ -214,6 +214,7 @@
                       "url": {
                         "description": "Link",
                         "maxLength": 2048,
+                        "pattern": "^\\P{Cc}*$",
                         "type": "string"
                       },
                       "who": {
@@ -399,6 +400,7 @@
                       "url": {
                         "description": "Link",
                         "maxLength": 2048,
+                        "pattern": "^\\P{Cc}*$",
                         "type": "string"
                       },
                       "who": {
@@ -1017,6 +1019,7 @@
                 "url": {
                   "description": "Link",
                   "maxLength": 2048,
+                  "pattern": "^\\P{Cc}*$",
                   "type": "string"
                 },
                 "who": {
@@ -1299,6 +1302,7 @@
               "url": {
                 "description": "Link",
                 "maxLength": 2048,
+                "pattern": "^\\P{Cc}*$",
                 "type": "string"
               },
               "who": {

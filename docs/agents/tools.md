@@ -1613,7 +1613,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `source.remove`, `source.put_back`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1467, reported |
+| Definition, estimated tokens | 1479, reported |
 | Result budget, estimated tokens | typical 150, max 1500 |
 
 ### Input
@@ -2857,7 +2857,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set`, `tasks.add` |
 | Faces | MCP `add_tasks`, CLI `ttasks add`, UI |
 | Errors | `invalid_input`, `too_large`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1698, reported |
+| Definition, estimated tokens | 1710, reported |
 | Result budget, estimated tokens | typical 80, max 2000 |
 
 ### Input
@@ -3116,7 +3116,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2251, reported |
+| Definition, estimated tokens | 2262, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -4940,7 +4940,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, brief, d
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 1981, reported |
+| Definition, estimated tokens | 1993, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input

@@ -131,7 +131,12 @@ export const SourceInput = z.strictObject({
   kind: z.enum(SOURCE_KINDS_IN).describe("Source kind"),
   title: safeLine(USER_LIMITS.sourceTitle).describe("Subject, chat or ticket title"),
   who: safeLine(120).describe("Sender or counterpart").optional(),
-  url: z.string().max(USER_LIMITS.url).describe("Link").optional(),
+  url: z
+    .string()
+    .max(USER_LIMITS.url)
+    .regex(/^\P{Cc}*$/u)
+    .describe("Link")
+    .optional(),
   at: z
     .string()
     .max(40)
