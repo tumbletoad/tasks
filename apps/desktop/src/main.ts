@@ -14,6 +14,11 @@
 // The page is the service's: the window shows that origin and its own status page only. Every other
 // navigation, redirect, subframe, popup, webview and permission is refused; a web link a person
 // clicked opens in their browser.
+//
+// The window shows everything at one scale of SCALES (scale.ts), kept in the window's profile, so
+// it is the same after a restart, and the same on the status page and whatever port the service
+// moves to. Ctrl + and Ctrl - (Cmd on a Mac) and Ctrl with the wheel step through it, Ctrl 0 puts it
+// back to 100 %, and the page's Settings sets it.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,7 +27,7 @@ import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "elect
 import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
-import { OPEN, SIGN_IN } from "./channels.ts";
+import { OPEN, SCALE, SCALED, SIGN_IN } from "./channels.ts";
 import {
   boundsToOpen,
   checkedTarget,
@@ -45,6 +50,7 @@ import {
   type SignIn,
   type Target,
 } from "./rules.ts";
+import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "./scale.ts";
 
 /** The page's background (Sumi's), so the window shows no white flash before the page paints. */
 const BACKGROUND = "#171614";
@@ -54,6 +60,7 @@ const STDOUT_MAX = 64 * 1024;
 
 const profile = join(resolveLayout(hostFacts()).state, "desktop");
 const placeFile = join(profile, "window.json");
+const scaleFile = join(profile, "scale.json");
 const statusPage = join(__dirname, "status.html");
 const STATUS_URL = pathToFileURL(statusPage).href;
 /** This window's build, from its package.json (apps/desktop/build.ts writes both fields). */
@@ -65,6 +72,7 @@ let origin: string | undefined;
 let signingIn = false;
 let lastSignIn = 0;
 let lastGesture = 0;
+let scale = 1;
 
 /** One word to `ttasks open`, which reads it from the pipe. Nothing else is ever printed. */
 function announce(word: "ready" | "handed"): void {
@@ -203,6 +211,27 @@ function savePlace(window: BrowserWindow): void {
   }
 }
 
+function readSavedScale(): number {
+  try {
+    return readScale(readFileSync(scaleFile, "utf8"));
+  } catch {
+    return 1;
+  }
+}
+
+/** Shows everything at `next` and keeps it; the page hears of it unless it asked for it itself. */
+function setScale(next: number, tell: boolean): void {
+  if (win === undefined || next === scale) return;
+  scale = next;
+  win.webContents.setZoomFactor(next);
+  if (tell) win.webContents.send(SCALED, next);
+  try {
+    atomicWrite(scaleFile, scaleText(next), 0o600);
+  } catch {
+    // The window opens at the scale it kept before.
+  }
+}
+
 function openOutside(url: string): void {
   if (isWebLink(url) && Date.now() - lastGesture < GESTURE_MS) void shell.openExternal(url);
 }
@@ -223,6 +252,9 @@ function createWindow(target: Target): void {
     title: PRODUCT_NAME,
     icon: join(__dirname, "icon.png"),
     webPreferences: {
+      // Per window, not per origin: the scale stays on the status page and on a new port.
+      zoomMode: "isolated",
+      zoomFactor: scale,
       preload: join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
@@ -255,6 +287,16 @@ function createWindow(target: Target): void {
     win = undefined;
   });
   const contents = window.webContents;
+  contents.on("before-input-event", (event, input) => {
+    const step = scaleKeyOf(input, process.platform === "darwin");
+    if (step === undefined) return;
+    event.preventDefault();
+    setScale(stepScale(scale, step), true);
+  });
+  // Ctrl and the wheel: Electron only reports it.
+  contents.on("zoom-changed", (_event, direction) => {
+    setScale(stepScale(scale, direction), true);
+  });
   contents.on("did-fail-load", (_event, code, _text, url, isMainFrame) => {
     // -3 is a load the window itself replaced (ERR_ABORTED).
     if (isMainFrame && code !== -3 && onOrigin(url, origin)) {
@@ -309,6 +351,15 @@ ipcMain.on(SIGN_IN, (event) => {
     return;
   }
   void signIn({});
+});
+
+ipcMain.on(SCALE, (event, value: unknown) => {
+  const frame = event.senderFrame;
+  if (win === undefined || frame === null || frame !== win.webContents.mainFrame) return;
+  if (!onOrigin(frame.url, origin)) return;
+  if (typeof value === "number" && (SCALES as readonly number[]).includes(value)) {
+    setScale(value, false);
+  }
 });
 
 // `ttasks install --finish` on Windows: only the Start menu shortcut, with the window's identity, so
@@ -380,6 +431,7 @@ if (!app.requestSingleInstanceLock(quitting ? { quit: true } : target)) {
       (_contents, permission, requestingOrigin) =>
         permission === "clipboard-sanitized-write" && requestingOrigin === origin,
     );
+    scale = readSavedScale();
     createWindow(target);
   });
 }
