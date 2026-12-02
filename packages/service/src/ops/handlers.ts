@@ -185,6 +185,7 @@ import {
   readFoldersHere,
   readHereTasks,
   readMove,
+  readPlaces,
   readRemoval,
   readReceipt,
   readScriptChange,
@@ -1198,7 +1199,10 @@ async function submit(
         hints = { ...hints, VALIDATION_FAILED: allowedHint(keyed, keys[keyed]) };
       }
     }
-    const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
+    const failure = await readablePlaces(
+      call,
+      resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf),
+    );
     // The task a refusal is of, as the request gave it: the one the entry writes on, else the task
     // the refused command names.
     const at = result.error?.op;
@@ -1211,6 +1215,35 @@ async function submit(
 }
 
 const keyText = (key: unknown): string | undefined => (typeof key === "string" ? key : undefined);
+
+/**
+ * A conflict on `under` with its current value as a read gives it and a caller sends it back, in
+ * place of the stored placement. The refusal stands as it was when the place cannot be read.
+ */
+async function readablePlaces(call: Call, failure: AppError): Promise<AppError> {
+  const conflicts = failure.data["conflicts"];
+  if (!Array.isArray(conflicts)) return failure;
+  const parentOf = (c: Record<string, unknown>): string | undefined => {
+    const value = c["value"];
+    return c["field"] === "under" && isRecord(value) && typeof value["parent_id"] === "string"
+      ? value["parent_id"]
+      : undefined;
+  };
+  const ids = (conflicts as Record<string, unknown>[]).flatMap((c) => parentOf(c) ?? []);
+  if (ids.length === 0) return failure;
+  const places = await readPlaces(readerOf(call.space), ids).catch(() => undefined);
+  if (places === undefined) return failure;
+  return new AppError({
+    ...failure.toBody(),
+    data: {
+      ...failure.data,
+      conflicts: (conflicts as Record<string, unknown>[]).map((c) => {
+        const place = places.get(parentOf(c) ?? "");
+        return place === undefined ? c : { ...c, value: place };
+      }),
+    },
+  });
+}
 
 /**
  * A write refused because its task is in the Trash, or a restore because an earlier version undid

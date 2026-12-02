@@ -1,6 +1,7 @@
 // A conflict as a caller reads it on a tree space: the task itself by its fields alone, any other
 // row by the tree's table and that row's ID, and where a task sits as `under`. Fixture text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { renderError } from "../src/mcp/render.ts";
 import { treeWorld, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
@@ -86,7 +87,9 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
       base: read,
     });
     expect(moved.code).toBe("conflict");
-    expect(conflictsOf(moved.toBody()).map((c) => c["field"])).toEqual(["under"]);
+    expect(conflictsOf(moved.toBody()).map((c) => [c["field"], c["value"]])).toEqual([
+      ["under", "Home"],
+    ]);
     await w.call("group.manage", { action: "create", path: "Fixture Shelf" });
     const listed = w.seen();
     await w.call("group.manage", {
@@ -102,6 +105,31 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
       base: listed,
     });
     expect(project.code).toBe("conflict");
-    expect(conflictsOf(project.toBody()).map((c) => c["field"])).toEqual(["under"]);
+    expect(conflictsOf(project.toBody()).map((c) => [c["field"], c["value"]])).toEqual([
+      ["under", "Home"],
+    ]);
+  });
+
+  test("the current place of a conflict on under reads as get_task's Under: and goes back as under", async () => {
+    const added = (await w.call("task.add", {
+      tasks: [{ title: "Fixture fix the fence" }, { title: "Fixture buy nails" }],
+    })) as { tasks: { ref: string }[] };
+    const [parent, task] = added.tasks.map((t) => t.ref);
+    await w.call("task.get", { task });
+    const read = w.seen();
+    await w.call("task.update", { task, set: { under: parent }, base: read });
+    const moved = await w.refused("task.update", { task, set: { under: "Home" }, base: read });
+    const [conflict] = conflictsOf(moved.toBody());
+    expect(conflict).toMatchObject({ field: "under", value: parent });
+    expect(renderError(moved.toBody())).toContain(`${String(task)} under = "${String(parent)}"`);
+    // The value sent back as under is taken.
+    await w.call("task.update", { task, set: { under: "space" }, base: w.seen() });
+    const top = await w.refused("task.update", { task, set: { under: "Home" }, base: read });
+    expect(conflictsOf(top.toBody())[0]).toMatchObject({ field: "under", value: "space" });
+    await w.call("task.update", {
+      task,
+      set: { under: conflictsOf(top.toBody())[0]?.["value"] },
+      base: w.seen(),
+    });
   });
 });
