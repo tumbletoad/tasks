@@ -566,10 +566,10 @@ export function resultFailure(
   }
   const conflicts = result.conflicts.map((c) => ({
     ...(c.ref === undefined ? {} : { task: c.ref }),
-    // A row other than the task itself, by its table and ID: a link, a place, or a child row that
+    // A row other than the task itself, by its table and ID: a link, a page, or a child row that
     // keeps a create from being undone or a redo from taking a key (A1 3.10). A source belongs to
     // no one task, so its ID is all that names it.
-    ...(c.entity === "tasks" ? {} : { entity: c.entity, id: c.id }),
+    ...(c.id === c.task ? {} : { entity: c.entity, id: c.id }),
     field: c.field,
     ...(c.value === undefined ? {} : { value: c.value }),
     // An undo's: what the change wrote, and what undoing it would set back.

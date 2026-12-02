@@ -165,7 +165,7 @@ export const TASK_FIELD_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   source_at: ["source_at"],
   reviewed_at: ["reviewed_at"],
   due: ["due_date", "due_at", "due_tz"],
-  grouping: ["parent", "position"],
+  under: ["parent", "position"],
   lifecycle: ["lifecycle", "completed_at", "completed_by", "archived_reason"],
   wrap: ["wrap_state", "outcome", "wrapped_at", "wrapped_by"],
   deleted: ["deleted_at", "deleted_by"],

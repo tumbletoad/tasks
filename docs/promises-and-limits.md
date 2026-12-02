@@ -608,11 +608,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   connection keeps it.
 - A capture the phone sends again after its answer was lost, also after you removed and paired
   the same phone again, makes one task.
-- What you check off or capture on the phone while it cannot reach this computer, or while the
-  space is closed here, is kept on the phone, also when the app is closed, and sent when it can,
-  once. When this computer refuses it,
-  the phone says so with your words. A check-off still on the phone is taken back by its Undo
-  without this computer hearing of it.
+- What you check off, capture or write as a note on the phone while it cannot reach this
+  computer, or while the space is closed here, is kept on the phone, also when the app is closed,
+  and sent when it can, once. A note's words are kept from the first key you type. When this
+  computer refuses something, the phone says so with your words. A check-off still on the phone
+  is taken back by its Undo without this computer hearing of it.
 - When the phone and this computer run versions of TTasks that cannot talk to each other, both say
   which one to update: the phone in place of "Can't reach the computer", Settings > Phones beside
   that phone. The phone keeps its pairing and everything that waits on it. Only a paired phone
@@ -621,10 +621,13 @@ the behaviour it describes, and keep each one to a sentence or two.
 
 ## Installing and updating
 
-- TTasks installs for your account without administrator rights. On Linux the one line from the
-  release page runs nothing from the download until the archive's signature by a pinned release
-  key checks out.
-- On Windows the installer, run without a folder, installs for your account in your profile and
+- TTasks installs for your account without administrator rights. The one line from the release
+  page, on Linux or Windows, runs the release's short bootstrap as GitHub serves it; the bootstrap
+  takes the installer only when its SHA-256 is the one it names, and the installer runs nothing
+  from the archive until its signature by a pinned release key and its hash check out, and
+  changes nothing when a check fails.
+- On Windows one line in PowerShell, or the installer run without a folder, installs for your
+  account in your profile and
   adds a Start menu entry, one entry on your Path and an entry in Settings > Apps; it keeps every
   other Path entry as you wrote it. Its programs are not signed: where Smart App Control is on,
   Windows can refuse to start them.

@@ -82,8 +82,8 @@ describe("[A5.while-away.service.recent] a snapshot holds the tasks agents chang
     submit(fx.codex, [{ kind: "log.add", task: logged, body: "Fixture one" }], now - 3 * DAY);
     submit(fx.claude, [create(finished, "Fixture finished")], now - 2 * DAY);
     submit(fx.codex, [{ kind: "log.add", task: deleted, body: "Fixture two" }], now - 2 * DAY);
-    submit(fx.human, [{ kind: "task.delete", task: deleted }], now - 2 * DAY);
-    submit(fx.claude, [{ kind: "task.complete", task: finished }], now - DAY);
+    submit(fx.human, [{ command: "task.delete", input: { task: deleted } }], now - 2 * DAY);
+    submit(fx.claude, [{ command: "task.complete", input: { task: finished } }], now - DAY);
     // The person's later change leaves the agent's in place.
     submit(
       fx.human,
@@ -270,7 +270,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     for (const end of ["task.complete", "task.archive"] as const) {
       const { task, ask, next } = asking();
       ask(fx.codex, "Fixture after the end?");
-      submit(fx.human, [{ kind: end, task }], next());
+      submit(fx.human, [{ command: end, input: { task } }], next());
       // A month on, long out of the recent changes.
       const shown = async () =>
         (await readSnapshot(fx.reader, undefined, clock + 30 * DAY)).asking.find(
@@ -416,7 +416,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
 
     const later = queue(id);
     asks(later);
-    submit(fx.human, [{ kind: "task.complete", task: id }], (clock += 60_000));
+    submit(fx.human, [{ command: "task.complete", input: { task: id } }], (clock += 60_000));
     const asking = async () =>
       (await readSnapshot(fx.reader, undefined, clock)).asking.find((r) => r["id"] === id);
     expect(await asking()).toMatchObject({ questions: [{ ref: later }] });
@@ -591,8 +591,8 @@ describe("[A5.while-away.service.reads] a waiting question breaks no read of tas
       );
     }
     // Checked off: Completed's first list.
-    submit(fx.human, [{ kind: "task.complete", task: done }], next());
-    submit(fx.human, [{ kind: "task.archive", task: dropped }], next());
+    submit(fx.human, [{ command: "task.complete", input: { task: done } }], next());
+    submit(fx.human, [{ command: "task.archive", input: { task: dropped } }], next());
 
     const snapshot = await readSnapshot(fx.reader, undefined, clock);
     expect(snapshot.tasks.find((t) => t["id"] === active)?.["questions"]).toMatchObject([
@@ -657,7 +657,7 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
     }
     submit(
       fx.human,
-      deleted.map((task): FixtureOp | EntryOp => ({ kind: "task.delete", task })),
+      deleted.map((task): FixtureOp | EntryOp => ({ command: "task.delete", input: { task } })),
       (clock += 60_000),
     );
     const listed = (await readSnapshot(fx.reader, undefined, clock)).agent_changes;

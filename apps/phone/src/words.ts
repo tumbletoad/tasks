@@ -45,6 +45,9 @@ export const WORDS = {
   notSaved: (words: string, why: string | undefined) =>
     `Not saved: “${words}”. ${why ?? "The computer refused it."}`,
   dismiss: "Dismiss",
+  writeNote: "Write a note",
+  send: "Send",
+  noteWaits: (words: string) => `Waits for the computer: “${words}”`,
 
   tab: { today: "Today", inbox: "Inbox", search: "Search", browse: "Browse" },
   searchFor: "Search tasks and projects",

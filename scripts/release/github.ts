@@ -251,8 +251,9 @@ export function releaseReadiness(repo: string, version: string, gh: Gh = runGh):
 
 /**
  * The release's own text, above GitHub's generated list of the pull requests it holds. Linux: the
- * one line, by this release's exact tag. Windows: the installer from a folder of the release's
- * files, the command that runs it, and what Windows does with a program that is not signed.
+ * one line, by this release's exact tag. Windows: its own one line by the exact tag, then the
+ * installer from a folder of the release's files with the command that runs it, and what Windows
+ * does with a program that is not signed.
  */
 export const notes = (repo: string, version: string): string =>
   [
@@ -262,7 +263,13 @@ export const notes = (repo: string, version: string): string =>
     `curl -fsSL https://github.com/${repo}/releases/download/${releaseTag(version)}/install.sh | sh`,
     "```",
     "",
-    `On Windows, put this release's files in one folder and run its installer from PowerShell in that folder:`,
+    `On Windows, install ${PRODUCT_NAME} ${version} in one line in PowerShell:`,
+    "",
+    "```powershell",
+    `irm https://github.com/${repo}/releases/download/${releaseTag(version)}/install.ps1 | iex`,
+    "```",
+    "",
+    `Or put this release's files in one folder and run its installer from PowerShell in that folder:`,
     "",
     "```powershell",
     `powershell -ExecutionPolicy Bypass -File .\\install-${version}.ps1`,
@@ -400,15 +407,17 @@ export function checkReleaseFolder(
       );
     }
   }
-  // The one line's bootstrap must take exactly this release's Linux installer.
-  const bootstrap = bootstrapName("release");
-  const installer = join(dist, installerName("sh", version, "release"));
-  if (
-    !existsSync(join(dist, bootstrap)) ||
-    readFileSync(join(dist, bootstrap), "utf8") !==
-      renderBootstrap(version, readFileSync(installer, "utf8"), "release")
-  ) {
-    throw new Refusal(`${bootstrap} is not the bootstrap of this release's installer.`);
+  // Each one line's bootstrap must take exactly this release's installer.
+  for (const kind of INSTALLER_KINDS) {
+    const bootstrap = bootstrapName("release", kind);
+    const installer = join(dist, installerName(kind, version, "release"));
+    if (
+      !existsSync(join(dist, bootstrap)) ||
+      readFileSync(join(dist, bootstrap), "utf8") !==
+        renderBootstrap(version, readFileSync(installer, "utf8"), "release", kind)
+    ) {
+      throw new Refusal(`${bootstrap} is not the bootstrap of this release's installer.`);
+    }
   }
 }
 

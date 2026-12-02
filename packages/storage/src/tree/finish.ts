@@ -4,7 +4,7 @@ import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatTaskRef } from "../refs.ts";
 import { UNDER_PATH } from "../search/rows.ts";
-import { NOT_NOW, type OpResult } from "../write/request.ts";
+import { NOT_NOW, WRITE_LIMITS, type OpResult } from "../write/request.ts";
 import {
   nodesRestore,
   nodesTrash,
@@ -258,7 +258,7 @@ const checkWrapUp: Check = (f) => {
   required(f, "task");
   return read(f, {
     task: (k) => f.name(k),
-    outcome: (k) => f.text(k, { bytes: 65_536 }),
+    outcome: (k) => f.text(k, { bytes: WRITE_LIMITS.outcome }),
     once: (k) => f.boolean(k),
   });
 };

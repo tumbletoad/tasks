@@ -60,6 +60,7 @@ import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
 import { NewTask } from "./NewTask.tsx";
+import { NoteField, Refusal } from "./NoteField.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
 import { Button, Check, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
@@ -619,17 +620,12 @@ export function Space(props: {
             </Text>
           ) : null}
           {view?.refused.map((refusal) => (
-            <View key={refusal.request} style={styles.refused}>
-              <Text style={[shared.small, styles.grow, { color: colors.text }]}>
-                {WORDS.notSaved(refusal.words, refusal.why)}
-              </Text>
-              <Button
-                label={WORDS.dismiss}
-                onPress={() => session.current?.dismiss(refusal.request)}
-                colors={colors}
-                quiet
-              />
-            </View>
+            <Refusal
+              key={refusal.request}
+              refusal={refusal}
+              colors={colors}
+              onDismiss={() => session.current?.dismiss(refusal.request)}
+            />
           ))}
         </View>
         {/* The place Search opened over stays mounted under it, scrolled where it was. */}
@@ -717,6 +713,23 @@ export function Space(props: {
         // the card's scroll view does too.
         style={shared.fill}
         scrollableRef={reading === undefined ? cardScroll : pageScroll}
+        // A note on the task at the foot while its card is in front: it floats over the card and
+        // rises with the keyboard, which brings the sheet to its full height.
+        {...(reading === undefined && cardShown !== undefined && session.current !== undefined
+          ? {
+              footer: (
+                <NoteField
+                  key={cardShown.id}
+                  task={cardShown}
+                  session={session.current}
+                  waiting={view?.waiting ?? []}
+                  refused={view?.refused ?? []}
+                  colors={colors}
+                />
+              ),
+            }
+          : {})}
+        footerOptions={{ position: "absolute" }}
         onDidDismiss={() => {
           leaving.current = undefined;
           setOpen(undefined);
@@ -743,6 +756,9 @@ export function Space(props: {
                   colors={colors}
                   session={session.current}
                   live={live}
+                  sending={(view?.waiting ?? [])
+                    .filter((e) => e.kind === "note" && e.task === cardShown.id)
+                    .map((e) => e.request)}
                   scroll={cardScroll}
                   onClose={close}
                   onCheck={(task) => {
@@ -860,7 +876,6 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: "line-through" },
   empty: { padding: 20 },
   footer: { padding: 20, paddingBottom: CLEAR_OF_PLUS },
-  refused: { flexDirection: "row", alignItems: "center", gap: 8 },
   toast: {
     flexDirection: "row",
     alignItems: "center",
