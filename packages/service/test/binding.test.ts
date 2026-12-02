@@ -430,7 +430,13 @@ describe("[A3.3.7.binding.cli] an agent's shell is the session when a live value
       const atGate = new Promise<void>((resolve) => {
         reached = resolve;
       });
-      // The space's writer, holding the shell's first write until the gate opens.
+      let retried = (): void => undefined;
+      const retryArrived = new Promise<void>((resolve) => {
+        retried = resolve;
+      });
+      let receipts = 0;
+      // The space's writer, holding the shell's first write until the gate opens, and saying when
+      // the retry has read its receipt: it then waits for the first write's turn.
       let holding = true;
       const held = (own: OpsHost): Partial<OpsHost> => ({
         spaces: () =>
@@ -449,6 +455,13 @@ describe("[A3.3.7.binding.cli] an agent's shell is the session when a live value
                         await gate;
                       }
                       return target.submit(request_);
+                    };
+                  }
+                  if (key === "receipt") {
+                    return async (asked: { readonly request_id: string }) => {
+                      const found = await target.receipt(asked as never);
+                      if (asked.request_id === request && (receipts += 1) === 2) retried();
+                      return found;
                     };
                   }
                   const value: unknown = Reflect.get(target, key, target);
@@ -470,12 +483,15 @@ describe("[A3.3.7.binding.cli] an agent's shell is the session when a live value
       const [original, retry] = await onHost(w, held, async () => {
         const original = sh.call("entry.add", input);
         await atGate;
-        const retry = await agent.call("entry.add", input);
+        const retry = agent.call("entry.add", input);
+        await retryArrived;
         open();
-        return [await original, retry] as const;
+        return [await original, await retry] as const;
       });
-      expect(original).toMatchObject({ task: "M-4", replayed: true });
-      expect(retry).not.toContain("(replayed)");
+      // The first write commits; its retry, in turn after it, is answered with that change.
+      expect(original).toMatchObject({ task: "M-4" });
+      expect(original).not.toHaveProperty("replayed");
+      expect(retry).toContain("(replayed)");
       const log = JSON.stringify(await logOf("M-4"));
       expect(log.split(input.text).length - 1).toBe(1);
       expect(await written(w, w.space, request)).toHaveLength(1);

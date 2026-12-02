@@ -18,6 +18,7 @@ import { newId, type Id, type Receipt, type WriteRequest, type WriteResult } fro
 import { toolCaller } from "../src/mcp/index.ts";
 import { renderError } from "../src/mcp/render.ts";
 import { appliedEarlier } from "../src/ops/errors.ts";
+import { storedForm } from "../src/ops/folders.ts";
 import { opCall, principalOf, type Binding, type Caller, type OpsHost } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
 
@@ -568,16 +569,18 @@ describe("[A3.answers.what-the-writer-did] an answer says what the writer did, n
       request_id: rid(),
     };
     // The service decides to carry the child along; before the writer takes the request, an
-    // agent's update_task gives the child a folder of its own elsewhere.
+    // agent's update_task gives the child a folder of its own elsewhere. Written straight on the
+    // writer: through the request path it would wait for the folder's own turn.
     const elsewhere = folder("child-elsewhere");
+    const stored = storedForm(elsewhere, w.service.ops.home ?? "", process.platform);
+    if (typeof stored === "string") throw new Error(`the fixture folder is ${stored}`);
     const host = held({
       entry: "folder.manage",
       before: async () => {
-        await call("task.update", {
-          task: child,
-          set: { folder: elsewhere },
-          base: await asOf(),
-          request_id: rid(),
+        await decidedBefore(AGENT, {
+          entry: "task.update",
+          input: { task: child, set: { folder: elsewhere } },
+          sent: { command: "task.folder_set", input: { node: child, path: stored.stored } },
         });
       },
     });
@@ -605,14 +608,15 @@ describe("[A3.answers.what-the-writer-did] an answer says what the writer did, n
       base: await asOf(),
       request_id: rid(),
     };
+    // Straight on the writer: through the request path the rename would wait for the move's turn.
     const host = held({
       entry: "group.manage",
       before: async () => {
-        await call(
-          "group.manage",
-          { action: "rename", path: project, to: "Tower", base: await asOf(), request_id: rid() },
-          USER,
-        );
+        await decidedBefore(USER, {
+          entry: "group.manage",
+          input: { action: "rename", path: project, to: "Tower" },
+          sent: { command: "project.set", input: { project, title: "Tower" } },
+        });
       },
     });
     const moved = (await opCall(host, USER, { op: "group.manage", input: move })) as Json;

@@ -73,7 +73,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   does one that can no longer be applied, such as to a task in the Trash, which says why. A run you
   queued or stopped and a session you opened are yours; what a run did since, from its start on, is
   the run's work.
-- Your undo history survives a restart and is shared by your windows and the command line.
+- Your undo history survives a restart and is shared by your windows and the command line. Undo
+  takes your edits back newest first, in the order you made them: each edit to a space is saved
+  after the edits that reached TTasks before it.
 - Every version of a page and of a description is kept, also of a page in the Trash; bringing back
   an earlier one is a new change of its own. A page's reference, such as M-180, is never given to a
   task or another page.
@@ -848,9 +850,10 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Restore compares folders by the text they were given in, not by what is on disk.
   One folder reached by two spellings, such as through a link, can end up on two projects that
   way.
-- A folder on a drive or share that does not answer is refused after ten seconds, time enough for
-  a drive to wake, but the look at it keeps one of TTasks's file threads busy until the system
-  gives up. Meanwhile the space's other calls that create groups or set folders wait. A folder
+- A folder on a drive or share that does not answer is refused: each look at it is given ten
+  seconds, time enough for a drive to wake, and keeps one of TTasks's file threads busy until the
+  system gives up. The space's other edits wait until a bind of such a folder has finished, then go
+  through in the order they came: a check-off shows at once and is saved after it. A folder
   that only decides what is shown (in a list, a task's details, the folders your working folder is
   compared with, a drive on the chooser's first screen) is given two seconds, and one that has not
   answered is not called missing. A cleared folder that does not answer in two seconds keeps its
