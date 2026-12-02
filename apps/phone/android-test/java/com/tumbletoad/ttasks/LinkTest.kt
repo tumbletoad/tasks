@@ -293,6 +293,41 @@ class LinkTest {
     place(device, "Browse")
   }
 
+  /**
+   * A note written while the computer is away: Send moves it beside the field, where it waits for
+   * the computer. With the keyboard up, the first Back hides it and the sheet stays; the next closes
+   * the sheet.
+   */
+  @Test
+  fun writesNoteAway() {
+    val device = launch()
+    device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
+      ?: failed(device, "the app did not say the computer is away")
+    shown(device, "Answer the agent").click()
+    val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
+      ?: failed(device, "no field for a note")
+    field.click()
+    field.text = "Fixture answer from the phone"
+    shown(device, "Send").click()
+    shown(device, "Waits for the computer: \u201cFixture answer from the phone\u201d")
+    picture(device, "note-waits.png")
+    // The keyboard up for the next note, as a person taps the field again.
+    (device.findObject(By.desc("Write a note")) ?: failed(device, "the field for a note went")).click()
+    holds(device, "the keyboard did not come up for the note") { keyboardUp() }
+    device.pressBack()
+    holds(device, "the first Back did not hide the keyboard") { !keyboardUp() }
+    if (bar(device) == -1) failed(device, "the first Back closed the sheet with the keyboard up")
+    device.pressBack()
+    holds(device, "the next Back did not close the sheet") { bar(device) == -1 }
+  }
+
+  /** Whether the keyboard is up, as the input method service says. */
+  private fun keyboardUp(): Boolean {
+    val fd = instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")
+    val text = ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().toString(Charsets.UTF_8) }
+    return text.contains("mInputShown=true")
+  }
+
   /** A task an agent changed, under Today's Changes: its card opens with what the agent wrote. */
   @Test
   fun opensChange() {

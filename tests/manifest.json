@@ -7692,6 +7692,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S5.phone.note-outbox",
+      "title": "A note's words are kept by task from the first key, move from the draft into what waits in one write, send as a note on their task and nothing else, and refused keep their task and words; a note is no link in a task's chain of check-offs",
+      "owner": "M6",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S5.phone.outbox",
       "title": "The phone's outbox keeps what waits under the computer's pin and the space; Undo of a check-off never sent takes it out, one on its way becomes a reopening from where the check-off landed, and each later change of the task goes from where the one before it landed; an applied check-off stays hidden until the feed covers it; a refusal moves to the refusals in one write, takes its Undo along and outlasts a restart; a 5xx is tried again unless it says it will never work, and a space not open on the computer now is always tried again",
       "owner": "M6",

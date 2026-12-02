@@ -400,6 +400,30 @@ try {
 
   const vet = await added("Call the vet");
   check(await shows("Call the vet"), "a second task shows");
+  // A task an agent asked on, to answer with a note while the computer is away.
+  const asked = await added("Answer the agent");
+  const asker = await classSession(world.home, world.service.endpoint.path, "cli-agent", {
+    CLAUDECODE: "1",
+  });
+  try {
+    await asker.call(
+      "op/call",
+      {
+        op: "entry.add",
+        input: {
+          task: asked,
+          kind: "question",
+          text: "Fixture: which of the two exports?",
+          request_id: `fixture-${String(Date.now())}-agent-question`,
+        },
+        space: "Mira",
+      },
+      { timeoutMs: 60_000 },
+    );
+  } finally {
+    asker.close();
+  }
+  check(await shows("Answer the agent"), "a task an agent asked on shows");
   await world.stop();
   check(
     await instrument("checksOffAway"),
@@ -411,12 +435,34 @@ try {
     "started again without the service, it still waits",
   );
   await shot("8-away");
+  check(
+    await instrument("writesNoteAway"),
+    "with the service stopped, a note on a task waits beside its field; the first Back hides the keyboard, the next closes the sheet",
+  );
+  await pull("note-waits.png", "22-note-waits");
+  await restart();
+  check(
+    await shows("2 changes wait for the computer."),
+    "started again without the service, the note waits too",
+  );
   await world.restart(link);
   ({ token } = await signIn(world));
   check(
     await until(async () => (await lifecycle(vet)) === "completed", 120_000),
     "with the service back, the check-off reached it",
   );
+  const answered = async () => {
+    const got = (await op("task.get", { task: asked })).result?.["task"] as
+      { notes?: { text: string }[] } | undefined;
+    return (got?.notes ?? []).filter((n) => n.text === "Fixture answer from the phone").length;
+  };
+  check(
+    await until(async () => (await answered()) === 1, 120_000),
+    "and the note reached it, once",
+  );
+  const rows = (await op("task.search", { q: '"Answer the agent"' })).result?.["tasks"] as
+    { questions?: unknown[] }[] | undefined;
+  check((rows?.[0]?.questions ?? []).length === 0, "and the question it answers no longer waits");
   check(await shows("Connected"), "and Today is live again");
   check((await found('"Buy milk"')) === 1, "and the capture is still there once");
 
