@@ -193,6 +193,8 @@ export interface WorldOptions {
    * task in the background. `World.codex` picks the cases its runs play.
    */
   readonly runs?: boolean;
+  /** The fake Codex's label in a world with runs, in place of `CODEX_INSTANCE.label`. */
+  readonly codexLabel?: string;
   /** The test kit's fake `ttam` as the Agent Monitor, in the mode `World.monitor` sets. */
   readonly monitor?: boolean;
   /**
@@ -377,7 +379,7 @@ export async function startWorld(
               instanceToml({
                 id: codex.key,
                 target: "codex-cli",
-                label: codex.label,
+                label: codex === CODEX_INSTANCE ? (options.codexLabel ?? codex.label) : codex.label,
                 exec: process.execPath,
                 args_prefix: [FAKE_CODEX],
                 env: { FAKE_CODEX_CASES: cases },
