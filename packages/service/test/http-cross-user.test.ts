@@ -6,10 +6,8 @@
 // else they are skipped. The same cases run everywhere with injected identities (http.test.ts).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { ServiceDb } from "../src/http/index.ts";
 import { send } from "./http-client.ts";
-import { httpWorld, persistPort, signIn, type HttpWorld } from "./http-world.ts";
-import { stateOf } from "./harness.ts";
+import { httpWorld, persistPort, serviceRows, signIn, type HttpWorld } from "./http-world.ts";
 
 const RUNNER =
   process.platform === "linux" &&
@@ -99,14 +97,9 @@ describe("[A2.3.8.http.cross-user] another account on the UI's port (CI runners 
         "foreign_port_holder",
       );
       await w.stop();
-      const db = await ServiceDb.open(stateOf(w.home));
-      try {
-        const seen = await db.observations(port);
-        expect(seen.length).toBeGreaterThan(0);
-        expect(seen[0]?.owner).toMatch(/^\d+$/);
-      } finally {
-        await db.close();
-      }
+      const seen = (await serviceRows(w.home)).sightings.filter((o) => o["port"] === port);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen[0]?.["owner"]).toMatch(/^\d+$/);
     },
   );
 

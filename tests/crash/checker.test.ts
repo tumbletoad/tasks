@@ -210,8 +210,11 @@ const facts = (record: BackupRecord): BackupFacts => ({
 });
 
 const NEWEST = "(SELECT max(seq) FROM commits)";
+/** The commit of an agent actor's registration. */
+const REGISTER = "json_extract(ops, '$[0].command') = 'actor.register'";
 
-// Each test builds one to three spaces and some take backups: room for a slow runner.
+// A test builds one to three spaces (about 40 ms each on a developer's machine) and some take
+// backups. 60 s leaves room for a CI runner seen 60 times slower than that, and a stall on it.
 describe(
   "[A1.5.crash.checker] the crash harness's checker names each broken guarantee",
   { timeout: 60_000 },
@@ -690,52 +693,58 @@ describe(
       expect(names(await check(built))).toEqual(["incarnation"]);
     });
 
-    test("a system commit no system writes, an actor.register that does not hold its actor, an actor that joined without one, an agent's commit under another actor", async () => {
-      const REGISTER = "json_extract(ops, '$[0].command') = 'actor.register'";
-      // A system commit whose operation the system never writes: here the machine's registration
-      // renamed, its machine row and change left as they were.
-      const unknown = await build();
+    test("a system commit whose operation no system writes", async () => {
+      // The machine's registration renamed, its machine row and change left as they were.
+      const built = await build();
       damage(
-        unknown,
+        built,
         "UPDATE commits SET ops = json_set(ops, '$[0].command', 'space.rename') " +
           "WHERE json_extract(ops, '$[0].command') = 'machine.register'",
       );
-      expect(names(await check(unknown))).toEqual(["system-commit"]);
-      // The registration names another label than the actor row holds.
-      const label = await build();
+      expect(names(await check(built))).toEqual(["system-commit"]);
+    });
+
+    test("an actor.register that names another label than its actor holds", async () => {
+      const built = await build();
       damage(
-        label,
+        built,
         `UPDATE commits SET ops = json_set(ops, '$[0].input.label', 'other') WHERE ${REGISTER}`,
       );
-      expect(names(await check(label))).toEqual(["system-commit"]);
-      // A change row in the registration's commit: actors carry no versions.
-      const changed = await build();
+      expect(names(await check(built))).toEqual(["system-commit"]);
+    });
+
+    test("a change row in an actor.register's commit: actors carry no versions", async () => {
+      const built = await build();
       damage(
-        changed,
+        built,
         "INSERT INTO changes SELECT (SELECT seq FROM commits WHERE " +
           REGISTER +
           "), n, entity, entity_id, node_id, action, field, before, after, before_ver, " +
           "before_prov, after_prov, op FROM changes WHERE entity = 'machines'",
       );
-      expect(names(await check(changed))).toContain("system-commit");
-      // An agent actor that joined around the writer: no actor.register accounts for it.
-      const stray = await build();
+      expect(names(await check(built))).toContain("system-commit");
+    });
+
+    test("an agent actor that joined around the writer, with no actor.register", async () => {
+      const built = await build();
       damage(
-        stray,
+        built,
         "INSERT INTO actors (id, kind, label, created_at) " +
           `VALUES ('${newId("ac")}', 'agent', 'stray', 1)`,
       );
-      expect(names(await check(stray))).toEqual(["system-commit"]);
-      // The agent's request recorded as the human's: everything it created still names the
-      // agent, so only the commit's principal tells.
-      const principal = await build();
+      expect(names(await check(built))).toEqual(["system-commit"]);
+    });
+
+    test("an agent's request recorded as the human's", async () => {
+      // Everything it created still names the agent, so only the commit's principal tells.
+      const built = await build();
       damage(
-        principal,
-        `UPDATE commits SET principal_id = '${principal.ledger.owner}', ` +
-          `author_id = '${principal.ledger.owner}', actor_kind = 'human' ` +
+        built,
+        `UPDATE commits SET principal_id = '${built.ledger.owner}', ` +
+          `author_id = '${built.ledger.owner}', actor_kind = 'human' ` +
           "WHERE actor_kind = 'agent'",
       );
-      const byHuman = await check(principal);
+      const byHuman = await check(built);
       expect(names(byHuman)).toContain("request-whole");
       expect(byHuman.map((v) => v.detail).join()).toContain("is not by its request's agent actor");
     });

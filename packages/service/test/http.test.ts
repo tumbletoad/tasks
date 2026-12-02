@@ -4,7 +4,7 @@
 // and the change feed over WebSocket with snapshot, batches, coverage and the cursor (A1 3.7).
 // Foreign holders are injected identities: no account is ever made. Ports are the OS's choice or
 // ports the test holds itself; the listener's own timers are virtual (clock.ts).
-import fs, { readFileSync } from "node:fs";
+import fs, { mkdirSync, readFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
@@ -16,8 +16,15 @@ import { DEFAULT_HTTP_LIMITS } from "../src/http/limits.ts";
 import { FeedHub } from "../src/http/ws.ts";
 import { testClock } from "./clock.ts";
 import { post, send } from "./http-client.ts";
-import { httpWorld, openFeed, persistPort, signIn, type HttpWorld } from "./http-world.ts";
-import { configOf, readLog, readServiceJson, stateOf } from "./harness.ts";
+import {
+  httpWorld,
+  openFeed,
+  persistPort,
+  serviceRows,
+  signIn,
+  type HttpWorld,
+} from "./http-world.ts";
+import { configOf, readLog, readServiceJson, stateOf, tempRoot } from "./harness.ts";
 import { classSession, errorOf } from "./ops-helpers.ts";
 
 const SLOW = { timeout: 180_000 };
@@ -82,14 +89,9 @@ describe("[A2.3.8.http.hub] the listener in the service", () => {
       const port = w.port();
       await w.stop();
       await expect(send(port, { path: "/healthz" })).rejects.toThrow();
-      const db = await ServiceDb.open(stateOf(w.home));
-      try {
-        const rows = await db.grants();
-        expect(rows.map((r) => r.kind)).toEqual(["ui"]);
-        expect(JSON.stringify(rows)).not.toContain(token);
-      } finally {
-        await db.close();
-      }
+      const { grants } = await serviceRows(w.home);
+      expect(grants.map((r) => r["kind"])).toEqual(["ui"]);
+      expect(JSON.stringify(grants)).not.toContain(token);
     },
   );
 
@@ -230,14 +232,10 @@ describe("[A2.3.8.http.hub] the listener in the service", () => {
       // The sighting is recorded with the other user's ID; the next start stays blocked though the
       // port is free now, and the revocation held across the restart.
       await w.stop();
-      const db = await ServiceDb.open(stateOf(w.home));
-      try {
-        expect((await db.observations(port)).map((o) => o.owner)).toEqual(["1002"]);
-        const rows = await db.grants();
-        expect(rows.filter((r) => r.kind === "ui" && r.revoked_at === null)).toEqual([]);
-      } finally {
-        await db.close();
-      }
+      const held = await serviceRows(w.home);
+      const owners = held.sightings.filter((o) => o["port"] === port).map((o) => o["owner"]);
+      expect(owners).toEqual(["1002"]);
+      expect(held.grants.filter((r) => r["kind"] === "ui" && r["revoked_at"] === null)).toEqual([]);
       const later = await w.restart({ holders: () => [] });
       expect(later.status().http?.blocked).toBe("foreign_port_holder");
       // `ttasks service port <n>` resolves it: a new port, the sightings cleared, a restart (75).
@@ -253,12 +251,7 @@ describe("[A2.3.8.http.hub] the listener in the service", () => {
         `port = ${String(free.port)}`,
       );
       await w.stop();
-      const after = await ServiceDb.open(stateOf(w.home));
-      try {
-        expect(await after.observations()).toEqual([]);
-      } finally {
-        await after.close();
-      }
+      expect((await serviceRows(w.home)).sightings).toEqual([]);
     },
   );
 
@@ -294,6 +287,28 @@ describe("[A2.3.8.http.hub] the listener in the service", () => {
       await expect(send(fallback, { path: "/healthz" })).rejects.toThrow();
     },
   );
+});
+
+describe("[A2.3.8.http.rows] service.sqlite read in the process while its writer still holds it", () => {
+  test("a stopping service's writer may still hold it: a second writer is refused, a reader reads", async () => {
+    const temp = tempRoot("rows");
+    try {
+      mkdirSync(stateOf(temp.root), { recursive: true });
+      const held = await ServiceDb.open(stateOf(temp.root));
+      try {
+        await held.recordHolders(4711, new Date(0), ["1002"]);
+        await expect(ServiceDb.open(stateOf(temp.root))).rejects.toMatchObject({
+          code: "SPACE_WRITER_TAKEN",
+        });
+        const { sightings } = await serviceRows(temp.root);
+        expect(sightings.map((o) => [o["port"], o["owner"]])).toEqual([[4711, "1002"]]);
+      } finally {
+        await held.close();
+      }
+    } finally {
+      temp.cleanup();
+    }
+  });
 });
 
 describe("[A2.3.8.http.feed] the change feed over WebSocket", () => {

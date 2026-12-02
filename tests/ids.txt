@@ -273,6 +273,7 @@ A2.3.8.http.installed
 A2.3.8.http.listener
 A2.3.8.http.matrix
 A2.3.8.http.port
+A2.3.8.http.rows
 A2.3.8.http.tags
 A2.3.8.http.tokens
 A2.3.9.cli.open
