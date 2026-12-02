@@ -16,11 +16,15 @@ export function NoteField(props: {
   waiting: readonly Entry[];
   refused: readonly Refused[];
   colors: Colors;
+  /** After Send: the card brings its thread into sight above the field. */
+  onSent: () => void;
 }) {
-  const { task, session, waiting, refused, colors } = props;
+  const { task, session, waiting, refused, colors, onSent } = props;
   const [text, setText] = useState(() => session.noteDraft(task.id));
   const send = () => {
-    if (session.sendNote(task) !== undefined) setText("");
+    if (session.sendNote(task) === undefined) return;
+    setText("");
+    onSent();
   };
   const mine = waiting
     .filter(isNote)

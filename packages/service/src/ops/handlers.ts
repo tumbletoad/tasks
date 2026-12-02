@@ -46,6 +46,7 @@ import {
   readsOnly,
   receiptResult,
   registry,
+  RESTORE_MAX,
   SEARCH_IDS,
   shapeText,
   shownSchemaFor,
@@ -59,9 +60,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
-  checkOperations,
   commandStands,
-  RequestProblem,
   folderKey,
   formatEntryRef,
   formatTaskRef,
@@ -76,7 +75,6 @@ import {
   type InsideFolder,
   type Id,
   type EffortMove,
-  type Operation,
   type OpResult,
   type PageOwner,
   type SourceFields,
@@ -448,113 +446,6 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
 
 /** A task's texts: cleared, they are empty, where another field is none. */
 export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
-
-/**
- * One of today's operations, as the tree's own command that stands for it: a slot
- * each, answered as the operation is.
- */
-function toolCommand(op: Operation): TreeCommand {
-  switch (op.kind) {
-    case "project.create":
-      return {
-        command: "project.make",
-        input: {
-          ...(op.id === undefined ? {} : { id: op.id }),
-          title: op.title,
-          ...(typeof op.area === "string" ? { under: op.area } : {}),
-        },
-      };
-    case "task.folder_set":
-      return {
-        command: op.kind,
-        input: {
-          node: op.task,
-          path: op.path,
-          ...(op.carry === undefined ? {} : { carry: op.carry }),
-        },
-      };
-    case "task.folder_clear":
-      return { command: op.kind, input: { node: op.task } };
-    case "project.folder_set":
-      return {
-        command: op.kind,
-        input: {
-          node: op.project,
-          path: op.path,
-          ...(op.carry === undefined ? {} : { carry: op.carry }),
-        },
-      };
-    case "project.folder_clear":
-      return { command: op.kind, input: { node: op.project } };
-    case "area.create":
-      return {
-        command: "area.create",
-        input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
-      };
-    case "task.complete":
-    case "task.archive":
-    case "task.wrap_up":
-    case "task.delete":
-    case "task.restore":
-    case "task.reopen":
-      return { command: op.kind, input: inputOf(op) };
-    default:
-      throw new AppError({
-        code: "internal",
-        message: "The service built an operation it sends no command of the tree's for.",
-      });
-  }
-}
-
-/** An operation's fields, without its kind. */
-function inputOf(op: Operation): Record<string, unknown> {
-  const input: Record<string, unknown> = { ...op };
-  delete input["kind"];
-  return input;
-}
-
-/**
- * Sends today's operations as the tree's commands that stand for them, and after them `block`, a
- * command of the tree's own (a call's drafts). The operations are held to today's rules first, by
- * the names and indexes they have there. A refusal's task is found from the operations.
- */
-function submitOperations(
-  call: Call,
-  sent: readonly Operation[],
-  options: Parameters<typeof submit>[2] = {},
-  block?: TreeCommand,
-): Promise<WriteResult> {
-  const checked = checkedOperations(call, sent);
-  const commands = [...checked.map(toolCommand), ...(block === undefined ? [] : [block])];
-  return submit(call, { commands }, { ...options, operations: checked });
-}
-
-/**
- * A request's operations held to today's rules, as the writer held a request of them: how many,
- * each by its own rules at its index, and a draft that may match by source key. A refusal is in
- * its words and names its field (`ops`, `ops[i]...`); the checked operations, normalised as the
- * writer took them, go on.
- */
-function checkedOperations(call: Call, sent: readonly Operation[]): Operation[] {
-  try {
-    return checkOperations(sent);
-  } catch (error) {
-    if (!(error instanceof RequestProblem)) throw error;
-    const { code, message, field } = error.problem;
-    const refused: WriteResult = {
-      status: "rejected",
-      as_of: "",
-      epoch: 0,
-      incarnation: "" as Id<"ai">,
-      seq: 0,
-      results: [],
-      conflicts: [],
-      warnings: [],
-      error: { code, message, ...(field === undefined ? {} : { field }) },
-    };
-    throw resultFailure(refused, {}, undefined, faceOf(call));
-  }
-}
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
 function taskOfCommand(sent: TreeCommand | undefined): string | undefined {
@@ -1218,8 +1109,6 @@ async function submit(
     readonly inserted?: { readonly at: number; readonly count: number };
     /** The input path of the caller's own operation `i`, with the field a refusal names. */
     readonly pathOf?: PathOf;
-    /** Today's operations the tree's commands stand for, by slot: whose task a refusal is of. */
-    readonly operations?: readonly Operation[];
     /** The task every command of the request writes on, as the caller named it. */
     readonly task?: string;
   } = {},
@@ -1314,23 +1203,11 @@ async function submit(
     // on a task, which answers as the operation it stands for.
     const at = result.error?.op;
     const task =
-      options.task ??
-      (options.operations !== undefined
-        ? refusedTask(options.operations, result)
-        : at === undefined
-          ? undefined
-          : taskOfCommand(commandAt(sent, at)));
+      options.task ?? (at === undefined ? undefined : taskOfCommand(commandAt(sent, at)));
     throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
   return result;
-}
-
-/** The task a refused operation names, as the request gave it (a reference or an ID). */
-function refusedTask(ops: readonly Operation[], result: WriteResult): string | undefined {
-  const at = result.error?.op;
-  const op = at === undefined ? undefined : ops[at];
-  return keyText(op !== undefined && "task" in op ? op.task : undefined);
 }
 
 const keyText = (key: unknown): string | undefined => (typeof key === "string" ? key : undefined);
@@ -2137,15 +2014,6 @@ interface FolderMark {
   readonly path: string;
 }
 
-/** The folders a request of today's operations gives. */
-const marksOf = (ops: readonly Operation[]): FolderMark[] =>
-  ops.flatMap((op, at): FolderMark[] => {
-    if (op.kind !== "project.folder_set" && op.kind !== "task.folder_set") return [];
-    const owner = op.kind === "project.folder_set" ? op.project : op.task;
-    const kind = op.kind === "project.folder_set" ? "project" : "task";
-    return owner === undefined ? [] : [{ at, kind, owner, path: op.path }];
-  });
-
 /**
  * After a write applied (marker.ts): each folder it gave an owner takes that owner's marker, a
  * folder it cleared loses it, and the folders the writer moved along keep theirs, which moved with
@@ -2616,6 +2484,13 @@ function draftsSent(
     },
   };
 }
+
+/** A finish's own fields by the caller's names. */
+const FINISH_FIELDS: Readonly<Record<string, string | undefined>> = {
+  task: "task",
+  outcome: "outcome",
+  at: "finished",
+};
 
 /** Status values that mean a finished task: complete_task's, never update_task's (A3 3.4.6). */
 const FINISHED: ReadonlySet<string> = new Set(["done", "completed", "dropped"]);
@@ -5093,32 +4968,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const finishedAt = pastAt(call, input["finished"], "finished");
     // A3 3.4.8, decided by the writer on the task as it finds it: an active task is completed
     // (done) or archived (dropped), one the user finished first is left as it is (`if_active`),
-    // and the outcome and learnings are its wrap-up, `once`: a task wrapped already is no change
-    // with the same outcome and a conflict otherwise. The operations follow from the input alone,
-    // so a replay's stored result lines up with them whatever the task's state is now.
+    // and the outcome is its wrap-up, `once`: a task wrapped already is no change with the same
+    // outcome and a conflict otherwise. The commands follow from the input alone, so a replay's
+    // stored result lines up with them whatever the task's state is now.
     const subtasks = input["subtasks"] as "only" | "all" | undefined;
     const below = subtasks === undefined ? {} : { subtasks };
-    const ops: Operation[] = [
+    const commands: TreeCommand[] = [
       dropped
-        ? { kind: "task.archive", task, if_active: true, ...below }
+        ? { command: "task.archive", input: { task, if_active: true, ...below } }
         : {
-            kind: "task.complete",
-            task,
-            if_active: true,
-            ...(finishedAt === undefined ? {} : { at: finishedAt }),
-            ...below,
+            command: "task.complete",
+            input: {
+              task,
+              if_active: true,
+              ...(finishedAt === undefined ? {} : { at: finishedAt }),
+              ...below,
+            },
           },
     ];
-    if (outcome !== undefined || learnings.length > 0) {
-      ops.push({
-        kind: "task.wrap_up",
-        task,
-        ...(outcome === undefined ? {} : { outcome }),
-        ...(learnings.length === 0 ? {} : { learnings: { add: learnings } }),
-        once: true,
-      });
+    if (outcome !== undefined) {
+      commands.push({ command: "task.wrap_up", input: { task, outcome, once: true } });
     }
-    const own = ops.length;
+    const own = commands.length;
     const at = (k: number): string => `follow_ups.${String(k)}`;
     const named = await resolvedDrafts(call, drafts(input["follow_ups"]), at);
     const folders = await draftFolders(call, named.list, at);
@@ -5127,22 +4998,29 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // projects' slots come first in the block, and the results are read without them.
     const block =
       follow.length === 0 ? undefined : draftsSent(call, named, folders, follow, at, own);
-    const submitted = await submitOperations(
+    const submitted = await submit(
       call,
-      ops,
+      { commands: [...commands, ...(block === undefined ? [] : [block.command])] },
       {
         ...(own > 1 ? { wrapUp: 1 } : {}),
         inserted: { at: own, count: named.groups.length },
+        task,
         warnings: [...folders.warnings, ...unnamed],
         answer: {
           made: named.made,
-          paths: [...ops.map(() => ""), ...(block?.paths ?? [])],
+          paths: [...commands.map(() => ""), ...(block?.paths ?? [])],
           shared: folders.shared,
           ...(library === undefined ? {} : { library }),
         },
-        ...(block === undefined ? {} : { pathOf: block.pathOf }),
+        // The task's own refusals by the caller's names (`at` is when it was `finished`); a
+        // follow-up's, of its draft.
+        pathOf: (i, field) =>
+          i >= own
+            ? block?.pathOf(i, field)
+            : field !== undefined && Object.hasOwn(FINISH_FIELDS, field)
+              ? FINISH_FIELDS[field]
+              : undefined,
       },
-      block?.command,
     );
     await markersAfter(call, block?.marks ?? [], ownResults(submitted));
     return answerOf(call, submitted);
@@ -5158,9 +5036,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const task = await taskOf(call);
     const reason = input["reason"];
-    const result = await submitOperations(call, [
-      { kind: "task.reopen", task, ...(typeof reason === "string" ? { reason } : {}) },
-    ]);
+    // A list of one, so a refusal of its check has its slot and names the caller's field.
+    const reopen = { task, ...(typeof reason === "string" ? { reason } : {}) };
+    const result = await submit(
+      call,
+      { commands: [{ command: "task.reopen", input: reopen }] },
+      { task, pathOf: (_, field) => (field === "task" ? "task" : undefined) },
+    );
     return answerOf(call, result);
   },
 
@@ -5183,9 +5065,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (change === undefined && named.length === 0) {
       throw invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
     }
-    let ops: Operation[];
+    let commands: TreeCommand[];
     if (change === undefined) {
-      ops = named.map((task) => ({ kind: restore ? "task.restore" : "task.delete", task }));
+      commands = named.map((task) => ({
+        command: restore ? "task.restore" : "task.delete",
+        input: { task },
+      }));
     } else {
       // Every task the change moved, whether still there or not: the writer restores those whose
       // tombstone it still holds and names the rest, so the answer says how many were back.
@@ -5204,9 +5089,23 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           "The Trash shows what is there now, with each change's ID.",
         );
       }
-      ops = found.tasks.map((task) => ({ kind: "task.restore", task, change: change as Id<"op"> }));
+      if (found.tasks.length > RESTORE_MAX) {
+        throw new AppError({
+          code: "too_large",
+          message: `This change moved ${String(found.tasks.length)} tasks to the Trash, and a restore brings back at most ${String(RESTORE_MAX)} at once, so nothing was restored.`,
+          hint: "Restore them by their references, up to 100 a call.",
+          data: {
+            issues: [{ path: "change", message: "More tasks than one restore brings back" }],
+          },
+        });
+      }
+      commands = found.tasks.map((task) => ({ command: "task.restore", input: { task, change } }));
     }
-    return answerOf(call, await submitOperations(call, ops));
+    // A refusal names the task as the caller named it, or the change it named.
+    const given = Array.isArray(input["tasks"]) ? (input["tasks"] as string[]) : [];
+    const pathOf: PathOf = (i) =>
+      change === undefined ? `tasks.${String(given.indexOf(named[i] ?? ""))}` : "change";
+    return answerOf(call, await submit(call, { commands }, { pathOf }));
   },
 
   "task.trash": async (call) => {
@@ -5636,6 +5535,29 @@ function decidesOnNames(entry: string, input: Record<string, unknown>): boolean 
   }
 }
 
+/** A project made, as the tree's command takes it: in the project `under`, else at the top. */
+const projectMade = (id: string, title: string, under?: string): TreeCommand => ({
+  command: "project.make",
+  input: { id, title, ...(under === undefined ? {} : { under }) },
+});
+
+/** A folder given to a project or a task, with the owners inside the old one it takes along. */
+const folderSet = (
+  kind: "project" | "task",
+  owner: string,
+  path: string,
+  carry: { carry?: string[] } = {},
+): TreeCommand => ({
+  command: `${kind}.folder_set`,
+  input: { node: owner, path, ...carry },
+});
+
+/** A project's or a task's folder cleared. */
+const folderClear = (kind: "project" | "task", owner: string): TreeCommand => ({
+  command: `${kind}.folder_clear`,
+  input: { node: owner },
+});
+
 async function folderWrite(
   call: Call,
   action: string,
@@ -5669,7 +5591,7 @@ async function folderWrite(
     const projectId = newId("p");
     const read = await bindRead(call, "project", projectId);
     const also = await projectFolderChecked(facts, projectId, folder, read);
-    const ops: Operation[] = [];
+    const commands: TreeCommand[] = [];
     let area: string | undefined;
     const parent = typeof input["under"] === "string" ? input["under"].trim() : undefined;
     if (parent !== undefined && (parseTaskRef(parent) !== undefined || isId(parent, "t"))) {
@@ -5690,7 +5612,7 @@ async function folderWrite(
       if ("exists" in to) area = to.exists.id;
       else if (to.under === tree.space.id && to.above.length === 0) {
         area = newId("p");
-        ops.push({ kind: "project.create", id: area as Id<"p">, title: to.title });
+        commands.push(projectMade(area, to.title));
       } else {
         lookupProject(tree.projects, tree.space.id, parent, "under", faceOf(call));
       }
@@ -5704,21 +5626,23 @@ async function folderWrite(
     );
     if (same !== undefined) {
       const exists = { id: same.project, folder: same.stored };
-      return answerOf(call, await submitOperations(call, [], { answer: { action, exists } }));
+      return answerOf(call, await submit(call, { commands: [] }, { answer: { action, exists } }));
     }
-    ops.push(
-      {
-        kind: "project.create",
-        id: projectId,
-        title: name,
-        ...(area === undefined ? {} : { area }),
-      },
-      { kind: "project.folder_set", project: projectId, path: folder.stored },
+    commands.push(
+      projectMade(projectId, name, area),
+      folderSet("project", projectId, folder.stored),
     );
-    const result = await submitOperations(call, ops, {
-      answer: { action, project: projectId, folder: folder.stored, ...alsoOf(also) },
-    });
-    await markersAfter(call, marksOf(ops), result);
+    const result = await submit(
+      call,
+      { commands },
+      { answer: { action, project: projectId, folder: folder.stored, ...alsoOf(also) } },
+    );
+    const at = commands.length - 1;
+    await markersAfter(
+      call,
+      [{ at, kind: "project", owner: projectId, path: folder.stored }],
+      result,
+    );
     return answerOf(call, result);
   }
 
@@ -5744,17 +5668,14 @@ async function folderWrite(
     }
     move = await folderMove(call, facts, owner, folder);
   }
-  const carry = carryOf(move);
-  const op: Operation =
+  const sent =
     action === "set"
-      ? owner.kind === "project"
-        ? { kind: "project.folder_set", project: owner.id, path: must(stored).stored, ...carry }
-        : { kind: "task.folder_set", task: owner.id, path: must(stored).stored, ...carry }
-      : owner.kind === "project"
-        ? { kind: "project.folder_clear", project: owner.id }
-        : { kind: "task.folder_clear", task: owner.id };
+      ? folderSet(owner.kind, owner.id, must(stored).stored, carryOf(move))
+      : folderClear(owner.kind, owner.id);
   const cleared = action === "clear" ? await clearedOf(call, owner) : undefined;
-  const result = await submitOperations(call, [op], {
+  const result = await submit(call, sent, {
+    // A task's refusal is of the task as the caller named it (in the Trash, finished).
+    ...(owner.kind === "task" ? { task: owner.id } : {}),
     answer: {
       action,
       owner,
@@ -5763,7 +5684,11 @@ async function folderWrite(
       ...alsoOf(also, move, stored?.stored),
     },
   });
-  await markersAfter(call, marksOf([op]), result, { cleared });
+  const marks: FolderMark[] =
+    action === "set"
+      ? [{ at: 0, kind: owner.kind, owner: owner.id, path: must(stored).stored }]
+      : [];
+  await markersAfter(call, marks, result, { cleared });
   return answerOf(call, result);
 }
 
@@ -5878,14 +5803,18 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
     if ("exists" in made) {
       // Nothing is written, and the request keeps its receipt, so a retry after an Undo makes
       // nothing again.
-      const found = await submitOperations(call, [], {
-        answer: {
-          action,
-          done: "no_change",
-          group: { kind: "project", id: made.exists.id },
-          ...(archived ? { archived: true } : {}),
+      const found = await submit(
+        call,
+        { commands: [] },
+        {
+          answer: {
+            action,
+            done: "no_change",
+            group: { kind: "project", id: made.exists.id },
+            ...(archived ? { archived: true } : {}),
+          },
         },
-      });
+      );
       return answerOf(call, found);
     }
     id = newId("p");
@@ -5972,7 +5901,7 @@ async function treeFolderWrite(
     });
     return sharers(to.folder, others, to.facts);
   };
-  const ops: Operation[] = [];
+  const commands: TreeCommand[] = [];
   let id: string;
   let done = GROUP_DONE[action] ?? "no_change";
   let move = NO_MOVE;
@@ -6004,47 +5933,45 @@ async function treeFolderWrite(
       id = newId("p");
       for (const [k, title] of [...made.above, made.title].entries()) {
         const level = k === made.above.length ? id : newId("p");
-        ops.push({
-          kind: "project.create",
-          id: level as Id<"p">,
-          title,
-          ...(above === undefined ? {} : { area: above }),
-        });
+        commands.push(projectMade(level, title, above));
         above = level;
       }
     }
     if (!there) {
       also = await sharing(bound, id);
-      ops.push({ kind: "project.folder_set", project: id, path: bound.folder.stored });
+      commands.push(folderSet("project", id, bound.folder.stored));
     }
   } else {
     id = lookupProject(projects, space, given, "path", faceOf(call)).id;
     if (bound === undefined) {
       cleared = await clearedOf(call, { kind: "project", id });
-      ops.push({ kind: "project.folder_clear", project: id });
+      commands.push(folderClear("project", id));
     } else {
       also = await sharing(bound, id);
       move = await folderMove(call, bound.facts, { kind: "project", id }, bound.folder);
-      ops.push({
-        kind: "project.folder_set",
-        project: id,
-        path: bound.folder.stored,
-        ...carryOf(move),
-      });
+      commands.push(folderSet("project", id, bound.folder.stored, carryOf(move)));
     }
   }
-  const result = await submitOperations(call, ops, {
-    answer: {
-      action,
-      done,
-      group: { kind: "project", id, ...(folder === undefined ? {} : { folder }) },
-      ...(archived ? { archived: true } : {}),
-      ...stayedOf(move),
-      ...alsoOf(also, move, bound?.folder.stored),
+  const result = await submit(
+    call,
+    { commands },
+    {
+      answer: {
+        action,
+        done,
+        group: { kind: "project", id, ...(folder === undefined ? {} : { folder }) },
+        ...(archived ? { archived: true } : {}),
+        ...stayedOf(move),
+        ...alsoOf(also, move, bound?.folder.stored),
+      },
+      hints: groupHints(faceOf(call)),
     },
-    hints: groupHints(faceOf(call)),
-  });
-  await markersAfter(call, marksOf(ops), result, { cleared });
+  );
+  const set = commands.at(-1)?.command === "project.folder_set" && bound !== undefined;
+  const marks: FolderMark[] = set
+    ? [{ at: commands.length - 1, kind: "project", owner: id, path: bound.folder.stored }]
+    : [];
+  await markersAfter(call, marks, result, { cleared });
   return answerOf(call, result);
 }
 

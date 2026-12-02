@@ -324,7 +324,8 @@ class LinkTest {
 
   /**
    * With the computer there: the note written away is in the thread and the question it answers is
-   * gone from the card. A note sent with the sheet open comes into its thread, and the sheet stays.
+   * gone from the card. A note sent with the sheet open comes into its thread, in sight above the
+   * field with the keyboard up, and the sheet stays.
    */
   @Test
   fun writesNoteHere() {
@@ -359,6 +360,13 @@ class LinkTest {
       else gap = maxOf(gap, now - since)
     }
     if (bar(device) == -1) failed(device, "the sheet closed when the note landed")
+    // In sight, keyboard up: below the sheet's bar and above the field, not under it.
+    holds(device, "the landed note is not in sight between the bar and the field") {
+      val shownAt = device.findObject(By.text(note))?.visibleBounds
+      val fieldAt = device.findObject(By.desc("Write a note"))?.visibleBounds
+      keyboardUp() && shownAt != null && fieldAt != null &&
+        shownAt.top > bar(device) && shownAt.bottom <= fieldAt.top
+    }
     picture(device, "note-landed.png")
     seen("the note stood in neither place for at most $gap ms")
   }

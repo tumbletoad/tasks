@@ -1,9 +1,10 @@
 // A task in its sheet, in the order of its window on the page: where it sits, its check and title,
 // a question an agent left, its properties as rows and its Brief (from its live row), its agent's
-// run, its Description, its Steps, its Knowledge, and its thread of notes and log entries newest first with who
-// wrote each (from the computer, read again when the row moves and when a note sent from it lands). A page opens from the Knowledge to
-// read in the same sheet. Without the computer the sheet shows the phone's last read with its age,
-// or says it has not been loaded. Both drag the sheet by their one scroll view (`scroll`).
+// run, its Description, its Steps, its Knowledge, and its thread of notes and log entries newest
+// first with who wrote each (from the computer, read again when the row moves and when a note sent
+// from it lands). A page opens from the Knowledge to read in the same sheet. Without the computer
+// the sheet shows the phone's last read with its age, or says it has not been loaded. Both drag the
+// sheet by their one scroll view (`scroll`).
 import {
   useEffect,
   useRef,
@@ -12,7 +13,15 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import {
   runGoes,
   runLine,
@@ -89,6 +98,8 @@ export function Card(props: {
   sending: readonly string[];
   /** Its steps, as `Steps` shows them: they open in this sheet. */
   steps: ReactNode;
+  /** Where the thread starts in the card's scroll, for Send to bring it into sight. */
+  threadAt: RefObject<number | undefined>;
   onClose: () => void;
   onCheck: (task: TaskRow) => void;
   onPage: (page: PageLink) => void;
@@ -265,7 +276,13 @@ export function Card(props: {
           </Section>
         )}
         {detail === undefined ? null : (
-          <Section label={WORDS.thread} colors={colors}>
+          <Section
+            label={WORDS.thread}
+            colors={colors}
+            onLayout={(e) => {
+              props.threadAt.current = e.nativeEvent.layout.y;
+            }}
+          >
             {detail.entries.length === 0 && !detail.partial ? (
               <Text style={[shared.small, { color: colors.muted }]}>{WORDS.nothingYet}</Text>
             ) : (
@@ -292,9 +309,17 @@ function statusWord(status: string): string {
     : status;
 }
 
-export function Section(props: { label: string; colors: Colors; children: ReactNode }) {
+export function Section(props: {
+  label: string;
+  colors: Colors;
+  children: ReactNode;
+  onLayout?: (e: LayoutChangeEvent) => void;
+}) {
   return (
-    <View style={styles.section}>
+    <View
+      style={styles.section}
+      {...(props.onLayout === undefined ? {} : { onLayout: props.onLayout })}
+    >
       <Text style={[styles.label, { color: props.colors.muted }]}>{props.label}</Text>
       {props.children}
     </View>

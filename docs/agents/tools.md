@@ -363,7 +363,7 @@ Give a project or a task its folder on this machine, or make a project for a fol
 | Scope | `space:write` |
 | Remote class | never |
 | Audience filter | none |
-| A1 operations | `area.create`, `project.create`, `project.folder_set`, `project.folder_clear`, `task.folder_set`, `task.folder_clear` |
+| A1 operations | `project.create`, `project.folder_set`, `project.folder_clear`, `task.folder_set`, `task.folder_clear` |
 | Faces | UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `conflict`, `forbidden`, `space_unavailable`, `read_only`, `request_id_conflict`, `applied_earlier` |
 
@@ -455,7 +455,7 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `area.create`, `area.patch`, `area.move`, `area.archive`, `project.create`, `project.patch`, `project.move`, `project.archive`, `area.unarchive`, `project.unarchive`, `project.set`, `project.folder_set`, `project.folder_clear` |
+| A1 operations | `area.patch`, `area.move`, `area.archive`, `project.create`, `project.patch`, `project.move`, `project.archive`, `area.unarchive`, `project.unarchive`, `project.set`, `project.folder_set`, `project.folder_clear` |
 | Faces | MCP `organize`, CLI `ttasks project`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `conflict`, `forbidden`, `space_unavailable`, `request_id_conflict`, `applied_earlier` |
 | Definition, estimated tokens | 850, reported |
@@ -2854,7 +2854,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.set`, `tasks.add` |
+| A1 operations | `task.create`, `log.add`, `source.add`, `task.folder_set`, `project.create`, `routine.set`, `tasks.add` |
 | Faces | MCP `add_tasks`, CLI `ttasks add`, UI |
 | Errors | `invalid_input`, `too_large`, `forbidden`, `request_id_conflict`, `applied_earlier` |
 | Definition, estimated tokens | 1707, reported |
@@ -3011,10 +3011,10 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `result` | "moved" \| "restored" \| "no_change" | yes | moved to the Trash, restored from it, or every task was there already |
-| `moved` | string[], max 100 items | yes | The tasks this moved |
-| `already` | string[], max 100 items | no | Tasks that were where you asked already: in the Trash, or back |
-| `later` | string[], max 100 items | no | Tasks of the change in the Trash from a later change, which restores them |
-| `restored` | object[], max 100 items | no | Where each is back |
+| `moved` | string[], max 400 items | yes | The tasks this moved |
+| `already` | string[], max 400 items | no | Tasks that were where you asked already: in the Trash, or back |
+| `later` | string[], max 400 items | no | Tasks of the change in the Trash from a later change, which restores them |
+| `restored` | object[], max 400 items | no | Where each is back |
 | `restored[].id` | string | yes | Task ID |
 | `restored[].ref` | string | yes | Task reference |
 | `restored[].lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |
@@ -3113,7 +3113,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | Scope | `space:write` |
 | Remote class | write |
 | Audience filter | caller |
-| A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `area.create`, `project.create`, `routine.done` |
+| A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
 | Definition, estimated tokens | 2259, reported |

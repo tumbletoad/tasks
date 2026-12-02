@@ -6,7 +6,7 @@
 // the last rows stay, with how old they are, and what the person does waits to be sent. One session
 // holds the link: it opens at launch and when the app comes back to the front, again on another
 // network, retries while it is down, and holds nothing in the background.
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import {
   AppState,
   BackHandler,
@@ -407,6 +407,9 @@ export function Space(props: {
   const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const stepScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** Where each card's thread starts in its scroll: the card's, and a step's over it. */
+  const threadAt = useRef<number | undefined>(undefined);
+  const stepThreadAt = useRef<number | undefined>(undefined);
   // The sheet stays mounted and rises when a card or a page opens. What it shows stays until it has
   // gone (`onDidDismiss`), so nothing empties while it slides down. A drag, a tap above it and Back
   // close it from the sheet's side; everything else closes it through `close`.
@@ -578,7 +581,13 @@ export function Space(props: {
     setStep(next);
   };
   /** A task's card, with its steps. Checked off there, it goes back to where it was opened from. */
-  const cardFor = (task: TaskRow, scroll: Scroll, checked: () => void, linked: SpaceSession) => {
+  const cardFor = (
+    task: TaskRow,
+    scroll: Scroll,
+    thread: RefObject<number | undefined>,
+    checked: () => void,
+    linked: SpaceSession,
+  ) => {
     const hold = held.get(task.id);
     return (
       <Card
@@ -600,6 +609,7 @@ export function Space(props: {
           .filter((e) => e.kind === "note" && e.task === task.id)
           .map((e) => e.request)}
         scroll={scroll}
+        threadAt={thread}
         steps={
           <Steps
             task={task}
@@ -802,6 +812,12 @@ export function Space(props: {
                   waiting={view?.waiting ?? []}
                   refused={view?.refused ?? []}
                   colors={colors}
+                  onSent={() => {
+                    // The thread's head at the top of what shows, so the note is seen as it lands.
+                    const at = (shownStep === undefined ? threadAt : stepThreadAt).current;
+                    const scroll = shownStep === undefined ? cardScroll : stepScroll;
+                    if (at !== undefined) scroll.current?.scrollTo({ y: at });
+                  }}
                 />
               ),
             }
@@ -824,7 +840,7 @@ export function Space(props: {
                   reading === undefined && shownStep === undefined ? null : styles.hidden,
                 ]}
               >
-                {cardFor(cardShown, cardScroll, close, session.current)}
+                {cardFor(cardShown, cardScroll, threadAt, close, session.current)}
               </View>
             )}
             {shownStep === undefined ? null : (
@@ -835,6 +851,7 @@ export function Space(props: {
                 {cardFor(
                   shownStep,
                   stepScroll,
+                  stepThreadAt,
                   () => {
                     setStep(undefined);
                   },

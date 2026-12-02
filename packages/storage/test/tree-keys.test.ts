@@ -178,7 +178,6 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "note.put_back": (r) => ({ task: r.ref, ordinal: 1 }),
   "project.create": (r) => ({ title: "Shed", under: r.home }),
   "project.make": (r) => ({ title: "Shed", under: r.home }),
-  "area.create": () => ({ title: "Yard" }),
   "project.set": (r) => ({ project: r.garden, title: "Yard" }),
   "project.move": (r) => ({ project: r.garden }),
   "project.archive": (r) => ({ project: r.garden }),
