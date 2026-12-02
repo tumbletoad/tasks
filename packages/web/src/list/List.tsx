@@ -120,7 +120,8 @@ const estimate = (item: Item | undefined): number => {
  * A focused row the update took out of the view stays with its last data; one the update moved to
  * another group or project stays under its old heading with its new data; one the update re-sorted
  * inside its list keeps its place there with its new data. It goes where the view puts it once
- * focus leaves.
+ * focus leaves. A row that comes or goes beside it is no re-sort of it: an undone check-off comes
+ * back at its place above the focused row.
  */
 function withHeld(items: Items, before: Items | undefined, focused: string | undefined): Items {
   if (focused === undefined || before === undefined) return items;
@@ -130,7 +131,7 @@ function withHeld(items: Items, before: Items | undefined, focused: string | und
   const now = items.index.get(focused);
   const moved = now === undefined ? undefined : items.items[now];
   if (moved?.kind === "row" && moved.group === held.group && moved.section === held.section) {
-    return moved.posinset === held.posinset ? items : inPlace(items, moved, held.posinset);
+    return resorted(before, items, moved) ? inPlace(items, moved, held.posinset) : items;
   }
   const kept: RowItem =
     moved?.kind === "row"
@@ -142,6 +143,26 @@ function withHeld(items: Items, before: Items | undefined, focused: string | und
   const index = new Map<string, number>();
   list.forEach((item, i) => index.set(item.key, i));
   return { items: list, index, rows: now === undefined ? items.rows + 1 : items.rows };
+}
+
+/**
+ * Whether `row` stands elsewhere among the rows of its list that both `before` and `now` hold: the
+ * update moved it, not a row that came or went.
+ */
+function resorted(before: Items, now: Items, row: RowItem): boolean {
+  const keys = (items: Items) =>
+    items.items
+      .filter(
+        (item): item is RowItem =>
+          item.kind === "row" && item.group === row.group && item.section === row.section,
+      )
+      .map((item) => item.key);
+  const was = keys(before);
+  const is = keys(now);
+  const kept = new Set(is);
+  const both = new Set(was.filter((key) => kept.has(key)));
+  const rank = (list: readonly string[]) => list.filter((key) => both.has(key)).indexOf(row.key);
+  return rank(was) !== rank(is);
 }
 
 /**
