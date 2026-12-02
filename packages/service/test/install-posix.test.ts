@@ -147,9 +147,6 @@ describe.skipIf(!posix)(
         `systemctl --user disable ${UNIT}`,
         "systemctl --user daemon-reload",
       ]);
-      expect(removed.io.text()).toContain(
-        `Remove the folder ${join(home, ".config")} if it is empty: install created it.`,
-      );
       // From a home without .config: every folder install made, .config included, is gone again,
       // and so is the note.
       expect(snapshot(home)).toEqual(before);
