@@ -325,7 +325,7 @@ jobs:
         env:
           DIST: ${{ runner.temp }}/signed/current
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb x11-utils libnss-wrapper
+          bash .github/apt-install.sh xvfb x11-utils libnss-wrapper
           xvfb-run -a pnpm desktop-smoke "$DIST"
 
       # Windows' per-user install from the same files with their own install script: the Start
