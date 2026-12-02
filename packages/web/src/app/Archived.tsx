@@ -62,7 +62,12 @@ export function useUnarchive(): (group: Pick<NodeRow, "id" | "title">) => Promis
             ? { id: "archived.back", values: { thing: name, routines } }
             : {
                 id: "archived.backInProject",
-                values: { thing: name, area: stays, routines },
+                // Where no path names it, the answer gives its ID: the page has its name.
+                values: {
+                  thing: name,
+                  area: live.getState().nodes.get(stays)?.title ?? stays,
+                  routines,
+                },
               };
         },
         { undo: true },
