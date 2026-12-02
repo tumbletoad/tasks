@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TTasks: a calm task list for you and your coding agents</title>
+    <meta
+      name="description"
+      content="A task app for you and your coding agents, on your own computer: one tree of your work and what is known about it, one click from the agent you choose."
+    />
+    <link rel="icon" href="brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="brand/icon-192.png" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <header class="column">
+      <h1>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-paper.svg" />
+          <img src="brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </h1>
+      <p class="lead">A calm task list for you and your coding agents, on your own computer.</p>
+    </header>
+
+    <main>
+      <section class="column" aria-labelledby="what">
+        <h2 id="what">What it is</h2>
+        <p>
+          TTasks keeps your work as one tree: projects inside projects, tasks under them, and pages
+          of what was learned, at the level where the next task will find them. A task is one click
+          from an agent: it opens in the agent app you choose, in the task's folder, and the agent
+          is handed what is known above it.
+        </p>
+        <p>
+          Agents keep the list and the library current as they work. Every change keeps what changed
+          and who made it. Your work stays on your computer.
+        </p>
+      </section>
+
+      <section class="pictures" aria-labelledby="looks">
+        <h2 id="looks" class="column">What it looks like</h2>
+        <figure>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="pictures/today-sumi.png" />
+            <img
+              src="pictures/today-washi.png"
+              alt="Today: an agent's question at the top, then the tasks in focus, this week's and the next."
+              width="1440"
+              height="900"
+            />
+          </picture>
+          <figcaption>
+            Today: what you chose to focus on, what is due, and the question an agent is waiting on.
+          </figcaption>
+        </figure>
+        <figure>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="pictures/task-sumi.png" />
+            <img
+              src="pictures/task-washi.png"
+              alt="A task's window: its context, an agent's log entry, its status, priority and effort, and the buttons Open in Claude Code and Run."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </picture>
+          <figcaption>
+            A task's window: open it in your agent app, or let an agent run it in the background.
+          </figcaption>
+        </figure>
+        <figure>
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="pictures/activity-sumi.png" />
+            <img
+              src="pictures/activity-washi.png"
+              alt="Activity: one line per change, each with its time, the agent and the task."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </picture>
+          <figcaption>Activity: what each agent did, and to what, newest first.</figcaption>
+        </figure>
+        <figure class="phone">
+          <img
+            src="pictures/phone-sheet.png"
+            alt="The phone app: Today, with a task open as a sheet from the bottom."
+            width="320"
+            height="640"
+            loading="lazy"
+          />
+          <figcaption>
+            The phone app for Android, in development: Today, and a task as a sheet. The work stays
+            on your computer, and the phone reaches it there.
+          </figcaption>
+        </figure>
+        <p class="column note">The pictures show a sample space.</p>
+      </section>
+
+      <section class="column" aria-labelledby="get">
+        <h2 id="get">Get it</h2>
+        <p class="release">
+          There is no release yet. Until the first one, TTasks is built and run from its source:
+          <a href="https://github.com/tumbletoad/tasks">the repository</a> says how.
+        </p>
+        <p>
+          TTasks runs on Linux and on Windows, and installs for your account without administrator
+          rights.
+        </p>
+        <dl>
+          <dt>Linux</dt>
+          <dd>
+            One line from the release page. It runs nothing from the download until the archive's
+            signature by the release key checks out.
+          </dd>
+          <dt>Windows</dt>
+          <dd>
+            The installer from the release's files. It checks the same signature first, and adds a
+            Start menu entry and one entry on your Path.
+          </dd>
+        </dl>
+        <p>
+          Once installed, <code>ttasks update</code> keeps it current and can go back.
+          <code>ttasks uninstall</code> removes only what the installer placed: your work stays.
+        </p>
+      </section>
+
+      <section class="column" aria-labelledby="agents">
+        <h2 id="agents">With your agents</h2>
+        <dl>
+          <dt>Tools</dt>
+          <dd>
+            <code>ttasks setup agents</code> gives Claude Code and Codex the TTasks tools. With them
+            an agent reads a task and what is known above it, logs what it found, adds the follow-up
+            it discovered, and finishes the task with its outcome.
+          </dd>
+          <dt>Open</dt>
+          <dd>
+            Open a task in Claude Code, Codex or T3 Code, in the task's folder. The conversation is
+            yours to continue.
+          </dd>
+          <dt>Run</dt>
+          <dd>
+            Or let an agent work on it in the background, and come back to what it did, what it
+            found and what remains.
+          </dd>
+          <dt>Questions</dt>
+          <dd>
+            When a choice is yours, the agent asks. Its question waits on Today until you answer.
+          </dd>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="column">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>
