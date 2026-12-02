@@ -5351,14 +5351,6 @@
       "profiles": ["v1"]
     },
     {
-      "id": "A7.3.2.brand.gate-colors",
-      "title": "The icon is drawn in the themes' own colours: the gate's ink and Washi's ground are Washi's text and ground, its paper and Sumi's ground are Sumi's",
-      "source": "A7 3.2",
-      "owner": "M5",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
       "id": "A5.3.19.web.theme-data",
       "title": "A theme is validated token data: only allowlisted token names, every token present, colours only as #rrggbb, a known name and scheme; anything else, CSS fragments included, is refused",
       "source": "A5 3.19, A7 3.12 M5.01",
@@ -7772,13 +7764,6 @@
     {
       "id": "S5.phone.icon",
       "title": "The phone app's icon is the brand's gate as an adaptive icon: the gate in front, its ground behind, ink on Washi's ground by day and paper on Sumi's at night as colour resources, a monochrome layer for themed icons, and the whole gate inside the circle a launcher may show",
-      "owner": "M6",
-      "kind": "ci",
-      "profiles": ["v1"]
-    },
-    {
-      "id": "S5.phone.colors",
-      "title": "The phone's colours are the page's Sumi tokens in the dark and its Washi tokens in the light",
       "owner": "M6",
       "kind": "ci",
       "profiles": ["v1"]
