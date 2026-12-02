@@ -19,7 +19,7 @@ import {
 import type { TaskRow } from "@ttasks/client/store";
 import { Section, useRead } from "./Card.tsx";
 import { Refusal } from "./NoteField.tsx";
-import { Button, Check, shared, type Colors } from "./ui.tsx";
+import { Button, Check, shared, useFreshField, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 type Step = Extract<Entry, { kind: "step" }>;
@@ -60,8 +60,12 @@ export function Steps(props: {
   // The words typed for a step are kept from the first key: a sheet dragged away keeps them.
   const [title, setTitle] = useState(() => session.draft("step", task.id));
   const [adding, setAdding] = useState(title !== "");
+  const field = useFreshField();
+  const made = field.key;
   const add = () => {
-    if (session.send("step", task) !== undefined) setTitle("");
+    if (session.send("step", task) === undefined) return;
+    setTitle("");
+    field.renew();
   };
   const empty =
     open.length === 0 &&
@@ -150,6 +154,7 @@ export function Steps(props: {
       {!canAdd ? null : adding ? (
         <View style={styles.row}>
           <TextInput
+            key={made}
             style={[
               shared.input,
               styles.grow,
@@ -157,6 +162,7 @@ export function Steps(props: {
             ]}
             value={title}
             onChangeText={(next) => {
+              if (!field.current(made)) return;
               setTitle(next);
               session.keepDraft("step", task.id, next);
             }}
@@ -164,7 +170,7 @@ export function Steps(props: {
             submitBehavior="submit"
             returnKeyType="done"
             onBlur={() => {
-              if (title.trim() === "") setAdding(false);
+              if (field.current(made) && title.trim() === "") setAdding(false);
             }}
             autoFocus
             placeholder={WORDS.stepTitle}
