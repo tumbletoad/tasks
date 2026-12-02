@@ -3,7 +3,7 @@
 // and connects. Plain TypeScript, so the phone app's bundle loads it without Zod.
 
 /** The link protocol's number, in the phone's `open` and in the hello's `link`. */
-export const LINK_PROTOCOL = 3;
+export const LINK_PROTOCOL = 4;
 /** The one path the listener serves, as a WebSocket. */
 export const LINK_PATH = "/v1/link";
 /** What a pairing code starts with. Never a URL: nothing opens it but the app. */

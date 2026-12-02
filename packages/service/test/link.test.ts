@@ -11,6 +11,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { SPACE_HEADER } from "../src/http/app.ts";
 import { PHONE_CALLS, phoneError } from "../src/link/allowed.ts";
 import { opCall } from "../src/ops/index.ts";
+import { readRoutine } from "../src/ops/routines.ts";
+import { treeQuestionWaits } from "@ttasks/storage";
 import { LINK_PATH, LINK_PROTOCOL } from "@ttasks/contracts/link";
 import { PAIRING_MS } from "../src/link/service.ts";
 import { post } from "./http-client.ts";
@@ -325,6 +327,7 @@ describe("[S5.link.rights] a paired phone calls only what its screens use, in it
         "/api/v1/launch/run",
         "/api/v1/launch/runs",
         "/api/v1/launch/stop",
+        "/api/v1/op/entry.add",
         "/api/v1/op/page.read",
         "/api/v1/op/task.add",
         "/api/v1/op/task.finish",
@@ -373,9 +376,9 @@ describe("[S5.link.rights] a paired phone calls only what its screens use, in it
   });
 });
 
-describe("[S5.link.routines] a phone does not run, check off or change a routine", () => {
+describe("[S5.link.routines] a phone does not run, check off, change or write a note on a routine", () => {
   test(
-    "Run, check off and reopen of a routine are refused by name, whatever the phone's rights",
+    "Run, check off, reopen and a note on a routine are refused by name, whatever the phone's rights, also for a task that became a routine while the note waited",
     SLOW,
     async () => {
       const p = await page("link-routines");
@@ -408,9 +411,22 @@ describe("[S5.link.routines] a phone does not run, check off or change a routine
             request_id: "fixture-request-routine-01",
           },
         },
-      )) as { routine: { ref: string } };
+      )) as { routine: { ref: string; id: string } };
       const ref = made.routine.ref;
       for (const [path, body] of [
+        [
+          "/api/v1/op/entry.add",
+          { task: ref, kind: "note", text: "Fixture note.", request_id: "fixture-request-note-r1" },
+        ],
+        [
+          "/api/v1/op/entry.add",
+          {
+            task: made.routine.id,
+            kind: "note",
+            text: "Fixture note.",
+            request_id: "fixture-request-note-r2",
+          },
+        ],
         [
           "/api/v1/launch/run",
           { task: ref, text: "Fixture other words.", request_id: "fixture-run-01" },
@@ -433,6 +449,202 @@ describe("[S5.link.routines] a phone does not run, check off or change a routine
         request_id: "fixture-finish-02",
       });
       expect(ruleOf(finished.body)?.rule).toBeUndefined();
+
+      // A task an agent asked on, made a routine while the phone's note waited to be sent: the
+      // note is refused when it arrives, and the question still waits, so no due run is let go.
+      const asked = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture task that becomes a routine" }],
+        request_id: "fixture-request-routine-03",
+      });
+      const later = (asked.body["result"] as { tasks: { ref: string; id: string }[] }).tasks[0];
+      const laterRef = later?.ref ?? "";
+      await opCall(
+        p.world.service.ops,
+        {
+          class: "ui",
+          env: {},
+          principal: {
+            audience: "agent",
+            actorKind: "agent",
+            label: `agent:${INSTANCE}:${SESSION}`,
+            scope: `session:${SESSION}`,
+            origin: "mcp",
+          },
+        },
+        {
+          op: "entry.add",
+          space: pairing.space.id,
+          input: {
+            task: laterRef,
+            kind: "question",
+            text: "Fixture question?",
+            request_id: "fixture-request-routine-04",
+          },
+        },
+      );
+      const person = {
+        class: "ui",
+        env: {},
+        principal: {
+          audience: "user",
+          actorKind: "human",
+          label: "user",
+          scope: "user",
+          origin: "ui",
+        },
+      } as const;
+      const before = (await opCall(p.world.service.ops, person, {
+        op: "task.get",
+        space: pairing.space.id,
+        input: { task: laterRef },
+      })) as { as_of: string };
+      await opCall(p.world.service.ops, person, {
+        op: "routine.manage",
+        space: pairing.space.id,
+        input: {
+          action: "make",
+          from_task: laterRef,
+          base: before.as_of,
+          rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+          tz: "Europe/Amsterdam",
+          request_id: "fixture-request-routine-05",
+        },
+      });
+      const late = await link.call("/api/v1/op/entry.add", {
+        task: laterRef,
+        kind: "note",
+        text: "Fixture answer written while away.",
+        request_id: "fixture-request-note-r3",
+      });
+      expect(late.status).toBe(403);
+      expect(ruleOf(late.body)?.rule).toBe("phone_routine");
+      const reader = p.world.service.ops.spaces().find((s) => s.id === pairing.space.id)?.reader;
+      if (reader === undefined) throw new Error("the space has no reader");
+      // By the storage's own rule, as the routine's line says it: a question waits for the person.
+      const asks = await reader.get(
+        `SELECT CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks ` +
+          "FROM main.tasks t JOIN nodes n ON n.id = t.id WHERE t.id = $id",
+        { id: later?.id ?? "" },
+      );
+      expect(asks?.["asks"]).toBe(1);
+      expect((await readRoutine(reader, laterRef))?.row["id"]).toBe(later?.id);
+    },
+  );
+});
+
+describe("[S5.link.note] a paired phone writes a note on a task, and nothing else of the log", () => {
+  test(
+    "a note with its kind named is the person's, once per request, and answers the question that waits; an omitted or a log kind and every other field are refused by name; the answer shows only what a write shows; a task in the Trash says to restore it",
+    SLOW,
+    async () => {
+      const p = await page("link-note");
+      const { link } = await paired(p);
+      const added = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture task to note on" }],
+        request_id: "fixture-request-note-01",
+      });
+      const made = (added.body["result"] as { tasks: { ref: string; id: string }[] }).tasks[0];
+      const task = made?.ref ?? "";
+      const id = made?.id ?? "";
+      // An agent asks on it; the phone's feed shows the question waiting for the person.
+      await opCall(
+        p.world.service.ops,
+        {
+          class: "ui",
+          env: {},
+          principal: {
+            audience: "agent",
+            actorKind: "agent",
+            label: `agent:${INSTANCE}:${SESSION}`,
+            scope: `session:${SESSION}`,
+            origin: "mcp",
+          },
+        },
+        {
+          op: "entry.add",
+          space: "Mira",
+          input: {
+            task,
+            kind: "question",
+            text: "Fixture question?",
+            request_id: "fixture-request-note-q1",
+          },
+        },
+      );
+      const waiting = async () => {
+        link.send({ type: "subscribe" });
+        const snapshot = await link.next((m) => m["type"] === "snapshot");
+        const row = (snapshot["tasks"] as Record<string, unknown>[]).find((t) => t["id"] === id);
+        return ((row?.["questions"] as unknown[] | undefined) ?? []).length;
+      };
+      expect(await waiting()).toBe(1);
+      const note = {
+        task,
+        kind: "note",
+        text: "Fixture note from the phone",
+        request_id: "fixture-request-note-02",
+      };
+      const first = await link.call("/api/v1/op/entry.add", note);
+      expect(first.status).toBe(200);
+      const result = first.body["result"] as Record<string, unknown>;
+      expect(result["kind"]).toBe("note");
+      expect(
+        Object.keys(result).every((k) => ["result", "entry", "kind", "as_of"].includes(k)),
+      ).toBe(true);
+      // Sent again after a lost answer: the same note, replayed, and one note on the task.
+      const again = await link.call("/api/v1/op/entry.add", note);
+      expect((again.body["result"] as Record<string, unknown>)["replayed"]).toBe(true);
+      const read = await link.call("/api/v1/op/task.get", { task });
+      const notes =
+        (read.body["result"] as { task: { notes?: { text: string; author: string }[] } }).task
+          .notes ?? [];
+      const mine = notes.filter((n) => n.text === "Fixture note from the phone");
+      expect(mine).toHaveLength(1);
+      // It is the person's, and it answers the agent's question.
+      expect(mine[0]?.author).toBe("user");
+      expect(await waiting()).toBe(0);
+
+      const field = async (body: Record<string, unknown>) => {
+        const refused = await link.call("/api/v1/op/entry.add", {
+          task,
+          text: "Fixture refused",
+          request_id: "fixture-request-note-x3",
+          ...body,
+        });
+        expect(refused.status).toBe(403);
+        return (refused.body["error"] as { data?: { field?: string } }).data?.field;
+      };
+      expect(await field({})).toBe("kind");
+      for (const kind of ["progress", "evidence", "decision", "blocker", "question"]) {
+        expect(await field({ kind })).toBe("kind");
+      }
+      expect(await field({ kind: "note", on: "space" })).toBe("on");
+      expect(await field({ kind: "note", links: [] })).toBe("links");
+      expect(await field({ kind: "note", for_agents: true })).toBe("for_agents");
+      expect(await field({ kind: "note", at: "2026-01-01" })).toBe("at");
+
+      // A task in the Trash: the next step, and nothing of the computer.
+      const before = (await link.call("/api/v1/op/task.get", { task })).body["result"] as {
+        as_of: string;
+      };
+      const user = await p.world.user();
+      await user.call("op/call", {
+        op: "task.delete",
+        input: { tasks: [task], base: before.as_of, request_id: "fixture-request-note-trash" },
+      });
+      const trashed = await link.call("/api/v1/op/entry.add", {
+        task,
+        kind: "note",
+        text: "Fixture note on a task in the Trash",
+        request_id: "fixture-request-note-t1",
+      });
+      expect(trashed.status).toBe(404);
+      expect(trashed.body["error"]).toEqual({
+        code: "not_found",
+        message:
+          "The task is in the Trash on the computer. Restore it there, then send the note again.",
+        data: { rule: "phone_trash" },
+      });
     },
   );
 });

@@ -593,9 +593,15 @@ the behaviour it describes, and keep each one to a sentence or two.
   a backup: a phone restored from a backup, or the app installed again, pairs again.
 - A paired phone reads and edits the one space it was paired for, and is told nothing of this
   computer: not its folders, its agent apps, its backups or its name, also when something fails.
-  An agent's work reads on it by the agent app's name.
+  An agent's work reads on it by the agent app's name. What it writes is yours: a captured task,
+  a check-off or its Undo, and a note on a task, which answers what an agent asked there. It
+  writes nothing on a routine, and nothing else of a task's log.
 - A phone never starts or stops an agent unless you switched Run on for it and that was saved,
-  and nothing it asks is kept to run later.
+  and nothing it asks is kept to run later. A note from a phone starts no agent, then or later.
+  Its limit: when this computer saved a note but the phone lost the answer, and you turned that
+  task into a routine before the phone came back, the phone's retry is refused although the note
+  is there (the phone keeps its words); and a task turned into a routine in the very instant
+  between the link's check and the write can still take the note.
 - Remove ends the phone's access at once and closes its connection. When that could not be saved,
   Settings says so and offers Remove again. A removed phone is told so when it next reaches this
   computer while it listens for a phone, and then forgets the pairing. A phone that only lost its

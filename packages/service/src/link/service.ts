@@ -17,8 +17,9 @@
 //   calls: `{type: "call", id, path, body, copy?}`, answered `{type: "reply", id, status, body}`.
 //   A call reaches only what the app's screens use (allowed.ts), with the fields a phone may
 //   send and may see, always in the grant's space found by its ID, and Run and Stop only with
-//   the Run right. A phone does not run, check off or change a routine. The grant is read again
-//   for every call, so a change of rights or a removal applies to the next one. Remove and the Run switch answer once they are saved.
+//   the Run right. A phone does not run, check off, change or write on a routine. The grant is
+//   read again for every call, so a change of rights or a removal applies to the next one. Remove
+//   and the Run switch answer once they are saved.
 //
 // The listener runs only while a phone is paired or a pairing code waits: it closes with the
 // last phone removed. A removed phone is told so when it reaches the listener while it is open.
@@ -151,8 +152,13 @@ const shortText = (v: unknown, max: number): string | undefined =>
 
 const forbidden = (message: string, rule: string) => phoneRefusal("forbidden", message, { rule });
 
+/** A note refused because its task is in the Trash: what the person does next. */
+const IN_TRASH =
+  "The task is in the Trash on the computer. Restore it there, then send the note again.";
+
 /** The calls that act on the task or run they name. */
 const ACTS_ON: ReadonlySet<string> = new Set([
+  "/api/v1/op/entry.add",
   "/api/v1/op/task.finish",
   "/api/v1/op/task.reopen",
   "/api/v1/launch/run",
@@ -791,7 +797,7 @@ export class LinkService {
     }
     if (ACTS_ON.has(path) && (await namesRoutine(reader, body))) {
       throw forbidden(
-        `A phone does not run, check off or change a routine. Use ${PRODUCT_NAME} on the computer.`,
+        `A phone does not run, check off, change or write on a routine. Use ${PRODUCT_NAME} on the computer.`,
         "phone_routine",
       );
     }
@@ -802,23 +808,35 @@ export class LinkService {
     else if (path === "/api/v1/launch/stop")
       result = { run: await launches.stop(space, body, copy) };
     else {
-      result = await opCall(
-        this.#options.ops,
-        {
-          class: "ui",
-          env: {},
-          grant: grantId,
-          ...(copy === undefined ? {} : { copy }),
-          principal: {
-            audience: "user",
-            actorKind: "human",
-            label: "user",
-            scope: `device:${pin}`,
-            origin: "ui",
+      try {
+        result = await opCall(
+          this.#options.ops,
+          {
+            class: "ui",
+            env: {},
+            grant: grantId,
+            ...(copy === undefined ? {} : { copy }),
+            principal: {
+              audience: "user",
+              actorKind: "human",
+              label: "user",
+              scope: `device:${pin}`,
+              origin: "ui",
+            },
           },
-        },
-        { op: path.slice("/api/v1/op/".length), input: body, space },
-      );
+          { op: path.slice("/api/v1/op/".length), input: body, space },
+        );
+      } catch (error) {
+        // A note on a task in the Trash: the next step, in words of the link's own.
+        if (
+          path === "/api/v1/op/entry.add" &&
+          error instanceof AppError &&
+          error.data["reason"] === "in_trash"
+        ) {
+          throw phoneRefusal(error.code, IN_TRASH, { rule: "phone_trash" });
+        }
+        throw error;
+      }
     }
     return project(result, allowed.output, this.#authors(space));
   }
