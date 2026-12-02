@@ -112,7 +112,9 @@ test.describe("[A7.3.12.settings.e2e.find] A word finds its setting on any page 
       (await found(page).getByRole("option").nth(1).getAttribute("id")) ?? "",
     );
     await find(page).fill("dark");
-    await found(page).getByRole("option", { name: /^Theme/u }).click();
+    await found(page)
+      .getByRole("option", { name: /^Theme/u })
+      .click();
     await expect(where(page)).toHaveText("Appearance");
     await expect(page.getByRole("radio", { name: /^System/u })).toBeFocused();
     expect(await violations(page)).toEqual([]);
@@ -176,7 +178,9 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
     try {
       await choose(terminal(page), "kitty");
       await restore(page).click();
-      await expect(terminal(page).getByRole("radio", { name: "This machine's default" })).toBeChecked();
+      await expect(
+        terminal(page).getByRole("radio", { name: "This machine's default" }),
+      ).toBeChecked();
       await expect(restore(page)).toHaveCount(0);
       await toast(page).getByRole("button", { name: "Undo" }).click();
       await expect(terminal(page).getByRole("radio", { name: "kitty" })).toBeChecked();

@@ -2,7 +2,14 @@
 // take the list's place while there is a query, each with the page it is on. The arrows move among
 // them and Enter or a click goes to one; Escape clears the query, and a second Escape closes
 // Settings. A live region says how many match.
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import {
+  useId,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useT } from "../i18n/intl.tsx";
 import { keysOf } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
@@ -13,7 +20,15 @@ import { SECTION_NAMES } from "./settings-address.tsx";
 import { findSettings, keyOf, type Findable } from "./settings-find.ts";
 import css from "./Settings.module.css";
 
-const styles = classes(css, ["find", "findInput", "findHint", "findClear", "found", "foundPage", "none"]);
+const styles = classes(css, [
+  "find",
+  "findInput",
+  "findHint",
+  "findClear",
+  "found",
+  "foundPage",
+  "none",
+]);
 
 export function SettingsFind({
   field,
@@ -58,7 +73,13 @@ export function SettingsFind({
     }
     if (!shown) return;
     const move =
-      event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : event.key === "Enter" ? 0 : null;
+      event.key === "ArrowDown"
+        ? 1
+        : event.key === "ArrowUp"
+          ? -1
+          : event.key === "Enter"
+            ? 0
+            : null;
     if (move === null) return;
     event.preventDefault();
     if (move === 0) {

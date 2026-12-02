@@ -436,16 +436,19 @@ function Appearance() {
   const say = useToast();
   const machine = useMachine();
   const scale = useScale();
-  useRestore(machine.theme !== DEFAULT_THEME || (scale !== undefined && scale.value !== 1), async () => {
-    const theme = machine.theme;
-    const before = scale?.value ?? 1;
-    scale?.set(1);
-    if (theme !== DEFAULT_THEME) await machine.setTheme(DEFAULT_THEME);
-    return async () => {
-      scale?.set(before);
-      if (theme !== DEFAULT_THEME) await machine.setTheme(theme);
-    };
-  });
+  useRestore(
+    machine.theme !== DEFAULT_THEME || (scale !== undefined && scale.value !== 1),
+    async () => {
+      const theme = machine.theme;
+      const before = scale?.value ?? 1;
+      scale?.set(1);
+      if (theme !== DEFAULT_THEME) await machine.setTheme(DEFAULT_THEME);
+      return async () => {
+        scale?.set(before);
+        if (theme !== DEFAULT_THEME) await machine.setTheme(theme);
+      };
+    },
+  );
   return (
     <section className={styles.section}>
       <RadioGroup

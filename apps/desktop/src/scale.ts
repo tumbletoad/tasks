@@ -54,7 +54,9 @@ export function readScale(text: string): number {
   try {
     const value: unknown = JSON.parse(text);
     return nearestScale(
-      typeof value === "object" && value !== null ? (value as { scale?: unknown }).scale : undefined,
+      typeof value === "object" && value !== null
+        ? (value as { scale?: unknown }).scale
+        : undefined,
     );
   } catch {
     return 1;
