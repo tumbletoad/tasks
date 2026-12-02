@@ -252,21 +252,10 @@ Each step ships and is useful on its own. The order follows what each step needs
 
 - **A person gets:** Undo and Redo only where they help, and the corrections and fixes asked for
   in daily use.
-- **Done:** the page offers Undo only for what is a nuisance to put back by hand, with Redo beside
-  it, and a check-off leaves at once (#218). A pen corrects a task's summary and context and the
-  words of any note or log entry (#223). The card's small controls (#216), Open with the brief
-  waiting in the prompt box (#217), a search result that stays open while typing (#219) and edits
-  that wait out a stalled page (#222).
-- **Left:** the service keeps Undo, also for `ttasks undo`, for exactly what the page offers it
-  for: a check-off and a reopen, a move to the Trash and out of it, a removed note, a correction
-  of words, a move out of the Inbox, a task's first filing from no area, a change of many tasks
-  at once, a new project or area, and an unarchive. A new project or area that is undone is
-  archived. Any other change is no step on the person's stack, and Undo and Redo pass over an
-  older stored step of a kind that lost Undo. Each kept kind is undone by an ordinary operation
-  that is its opposite, and keeps today's check for newer work. Then the general inversion engine
-  goes, with `partial` in the contract, the command line and the app, and the tests and promises
-  that held it.
-- **Needs:** nothing. **Beside it:** step 1b, and the design of step 1.
+- **Done** (#216 to #225): the page and the service offer Undo, with Redo beside it, only for
+  what is a nuisance to put back by hand, each kind undone by its opposite operation; the kinds
+  are in `packages/storage/src/undo-rule.ts`. The general inversion engine and `partial` are
+  gone. A pen corrects a task's texts and the words of any note or log entry.
 
 ### Step 1. Knowledge above the task, with its trial
 
@@ -274,34 +263,17 @@ Each step ships and is useful on its own. The order follows what each step needs
   the space; a description for projects; notes for agents on the space, areas and projects. Agents
   are handed the trail and keep the pages current. A project screen with its Library, a page
   screen with History and Restore, and page edits listed under Changes.
-- **Storage:** one migration step beside today's tables, and no more than the trial needs. The
-  page edit is the first named command of the new write path. The search tables are rebuilt for
-  the new kind. Before this step indexes pages, the trial restore that guards every migration
-  must rebuild an older backup's search index by that backup's own version, so older backups keep
-  restoring.
-- **Agents:** `read`, `write_page` (create, edit, append, move), the trail in `get_task` inside one
-  measured budget, search over pages, `complete_task` asking for the pages updated or "nothing
-  reusable", the first version of `keeping-the-library`, and a brief explained as "what this is",
-  not "the next step".
-- **The trial, before step 2 starts.** Twenty scripted tasks in one project of a temporary space
-  of a few hundred tasks, with Claude Code and Codex. It counts: (a) a rule two levels up is
-  fetched and applied without being told, in 9 runs of 10, else the trail changes first; (b) a
-  fact corrected in task 2 is used in task 9 from the same page; (c) needless edits and duplicate
-  pages after twenty tasks; (d) tokens per task with the trail on and off, and if off is as good
-  the trail shrinks to titles; (e) two tasks that edit different passages of one page at once
-  both stand. Some nodes have a poor brief or none. One case has a decision that exists only in a
-  finished sibling's note: does the agent find it and put it on a page? The trial also measures
-  the bytes of history per page edit.
-- **Then:** the harvest of one real project, as an ordinary task, and one walk through it as a
+- **Done** (#229 to #278): `read`, `write_page`, the trail in every `get_task` answer within one
+  budget, search over pages, `complete_task` asking for the pages updated, the skill
+  `keeping-the-library`, and the app's Library, page and History screens. The trial of twenty
+  scripted tasks with Claude Code and Codex, and what it decided, is in
+  [`STATUS.md`](STATUS.md#step-1s-trial).
+- **Left:** the harvest of one real project, as an ordinary task, and one walk through it as a
   person: Open, the agent works and finishes, Changes, History, Restore.
-- **Needs:** the contract agreed first. **Beside it:** two lanes once the contract stands, storage
-  with the service, and the app.
 
 ### Step 1b. The Activity log
 
-- **A person gets:** the Activity screen, live, on today's model. Pages appear in it once step 1
-  has them.
-- **Needs:** only the change log and the live feed. **Beside it:** anything.
+- **Done** (#224): the Activity screen, live, with page edits in it.
 
 ### Step 2. One tree
 
