@@ -1499,18 +1499,45 @@ function linksNamed(links: readonly Row[], names: readonly string[], path: strin
  * holder's link in its conflicts, and this says where captures go, with the key from `links`.
  * Undefined for any other refusal, such as a stale base on the task's own link.
  */
-function keyHeld(error: unknown, task: Id<"t"> | undefined, links: readonly Row[]): unknown {
+async function keyHeld(
+  call: Call,
+  error: unknown,
+  task: Id<"t"> | undefined,
+  links: readonly Row[],
+): Promise<unknown> {
   if (!(error instanceof AppError) || error.code !== "conflict" || task === undefined) {
     return undefined;
   }
-  const conflicts = (error.data["conflicts"] ?? []) as { task?: string; id?: string }[];
+  const conflicts = (error.data["conflicts"] ?? []) as {
+    task?: string;
+    entity?: string;
+    id?: string;
+  }[];
+  if (conflicts.length === 0 || conflicts.some((c) => c.entity !== "links")) return undefined;
+  // Each conflict is another task's link to the source: its two ends, as the space has them.
+  const ends = new Map<string, { owner: string; target: string }>();
+  try {
+    const [rows] = await readerOf(call.space).transaction("deferred", [
+      {
+        sql: "SELECT id, owner_id, target_id FROM links WHERE id IN (SELECT value FROM json_each($ids))",
+        mode: "all",
+        params: { ids: JSON.stringify(conflicts.map((c) => c.id)) },
+      },
+    ]);
+    for (const row of rows as Row[]) {
+      ends.set(String(row["id"]), {
+        owner: String(row["owner_id"]),
+        target: String(row["target_id"]),
+      });
+    }
+  } catch (cause) {
+    throw storageFailure(cause);
+  }
   const held = new Map<string, string[]>();
   for (const c of conflicts) {
-    const [holder, source] = (c.id ?? "").split("|");
-    if (holder === undefined || source === undefined || holder === task || c.task === undefined) {
-      return undefined;
-    }
-    held.set(source, [...(held.get(source) ?? []), c.task]);
+    const end = ends.get(c.id ?? "");
+    if (end === undefined || end.owner === task || c.task === undefined) return undefined;
+    held.set(end.target, [...(held.get(end.target) ?? []), c.task]);
   }
   if (held.size === 0) return undefined;
   // A replay answers with the holders the request was refused for: they may hold it no more.
@@ -4941,7 +4968,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         },
       );
     } catch (error) {
-      throw keyHeld(error, linkTask, links) ?? error;
+      throw (await keyHeld(call, error, linkTask, links)) ?? error;
     }
     await markersAfter(call, marks, ownResults(submitted), { cleared });
     return answerOf(call, submitted);
