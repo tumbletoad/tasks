@@ -14,19 +14,29 @@ interface Next {
   readonly by: "click" | "focus";
 }
 
-/** Goes to `next` the moment no text box is open: in the tick the box closed, before a frame. */
+/**
+ * Goes to `next` the moment no text box is open: in the tick the box closed, before a frame. What
+ * it found then is kept on the page for `wentTo`.
+ */
 async function goOnClose(page: Page, next: Next): Promise<void> {
   await page.evaluate(({ selector, by }) => {
+    const kept = window as unknown as { wentTo?: string };
+    kept.wentTo = "waiting";
     const watch = new MutationObserver(() => {
       if (document.querySelector('[data-part="text-editor"]') !== null) return;
       watch.disconnect();
       const target = document.querySelector<HTMLElement>(selector);
+      kept.wentTo = target === null ? "missing" : "there";
       if (by === "click") target?.click();
       else target?.focus();
     });
     watch.observe(document.body, { childList: true, subtree: true });
   }, next);
 }
+
+/** What `goOnClose` found as the box closed: "there", "missing", or still "waiting". */
+const wentTo = (page: Page) =>
+  page.evaluate(() => (window as unknown as { wentTo?: string }).wentTo);
 
 /** Two frames drawn: a focus move a closing box put off has had its turn. */
 const twoFrames = (page: Page) =>
@@ -52,11 +62,16 @@ async function briefThen(
   next: Next,
   there: Locator,
 ): Promise<void> {
+  // The place gone to is drawn before the brief opens: the close finds it in its own tick.
+  await expect(page.locator(next.selector)).toBeVisible({ timeout: SLOW_MS });
   await pen.click();
   await page.keyboard.type("An hour, with coffee");
   await goOnClose(page, next);
   await page.keyboard.press("Enter");
   await expect(saved).toHaveText("An hour, with coffee", { timeout: SLOW_MS });
+  await expect
+    .poll(() => wentTo(page), { message: `${next.selector} was on the page as the box closed` })
+    .toBe("there");
   await twoFrames(page);
   await expect(there).toBeFocused();
 }

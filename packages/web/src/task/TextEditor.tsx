@@ -48,7 +48,7 @@ const line = classes(unsaved, ["line", "why", "act", "value"]);
 export const LOG_MAX = 16_384;
 
 /** The frame in which the last box closed gives the focus back to its pen: one at a time. */
-const returning = { frame: 0 };
+let returning = 0;
 
 /**
  * The pen that opens a text for the person to correct: always in sight, named for what it edits.
@@ -304,8 +304,8 @@ export function TextEditor({
     const inBox = box.current?.contains(document.activeElement) ?? false;
     onDone(saved);
     if (!inBox || opener === undefined) return;
-    cancelAnimationFrame(returning.frame);
-    returning.frame = requestAnimationFrame(() => {
+    cancelAnimationFrame(returning);
+    returning = requestAnimationFrame(() => {
       const pen = opener.current;
       const now = document.activeElement;
       if (pen !== null && (now === null || !now.isConnected || now.contains(pen))) {
