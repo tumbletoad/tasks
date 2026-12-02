@@ -245,7 +245,11 @@ function NewSpace({
           <Field
             label={t("start.prefix")}
             value={prefix}
-            onChange={setPrefix}
+            onChange={(value) => {
+              setPrefix(value);
+              setError(undefined);
+              setTaken(undefined);
+            }}
             maxLength={6}
             autoFocus
             short
@@ -255,7 +259,11 @@ function NewSpace({
             api={api}
             label={t("start.folder")}
             value={folder}
-            onChange={setFolder}
+            onChange={(value) => {
+              setFolder(value);
+              setError(undefined);
+              setTaken(undefined);
+            }}
             make={false}
             placeholder={proposal?.folder ?? ""}
           />

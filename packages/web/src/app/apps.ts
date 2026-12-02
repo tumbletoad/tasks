@@ -327,15 +327,16 @@ export function choose(
   return choices;
 }
 
-const PARTS = ["open", "tools"] as const;
+/** The switches of a row the page can turn over: the ones the first opening's one switch shows. */
+const turnable = (row: AppRow): PartName[] =>
+  (["open", "tools"] as const).filter((part) => (row[part]?.change ?? null) !== null);
 
-/** The first opening's one switch per app: on while any of its switches shows on. */
+/** The first opening's one switch per app: on while any switch it turns over shows on. */
 export const appOn = (choices: Choices, row: AppRow): boolean =>
-  PARTS.some((part) => shownOn(choices, row, part));
+  turnable(row).some((part) => shownOn(choices, row, part));
 
-/** Whether the app's one switch can be turned over: one of its switches can. */
-export const appTurnable = (row: AppRow): boolean =>
-  PARTS.some((part) => (row[part]?.change ?? null) !== null);
+/** Whether the app has a one switch at all: one of its switches can be turned over. */
+export const appTurnable = (row: AppRow): boolean => turnable(row).length > 0;
 
 /**
  * The app's one switch turned over: on turns on what the first start would propose, off turns off
@@ -348,9 +349,8 @@ export function chooseApp(
   on: boolean,
 ): Map<string, Action> {
   let choices = new Map(before);
-  for (const part of PARTS) {
-    const found = row[part];
-    if (found === undefined || found.change === null || (on && found.why !== undefined)) continue;
+  for (const part of turnable(row)) {
+    if (on && row[part]?.why !== undefined) continue;
     choices = choose(view, choices, row, part, on);
   }
   return choices;

@@ -295,6 +295,9 @@ describe("[A7.3.12.m5-12.web-apps-one] The first opening's one switch per app", 
     expect(pendingOf(VIEW, codexOff).map((p) => [p.row.key, p.part, p.on])).toEqual([
       ["codex", "tools", false],
     ]);
+    // Codex's Open cannot change here, so the one switch shows only the tools: off once they go.
+    expect(appOn(codexOff, codex)).toBe(false);
+    expect(appOn(chooseApp(VIEW, codexOff, codex, true), codex)).toBe(true);
     // Claude Desktop needs a step of its own first: its one switch cannot be turned over.
     expect(appTurnable(desktop)).toBe(false);
     expect(chooseApp(VIEW, new Map(), desktop, true)).toEqual(new Map());

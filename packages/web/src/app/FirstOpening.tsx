@@ -43,7 +43,12 @@ type Step =
   | { readonly kind: "welcome" }
   | { readonly kind: "name" }
   | { readonly kind: "open" }
-  | { readonly kind: "apps"; readonly made: MadeSpace }
+  | {
+      readonly kind: "apps";
+      readonly made: MadeSpace;
+      /** Back from the look: the choice was made, and what is in effect shows. */
+      readonly back?: true;
+    }
   | { readonly kind: "look"; readonly made: MadeSpace };
 
 /** Where Back and Escape lead: before the space exists, and from the look to the apps. */
@@ -53,7 +58,7 @@ function backOf(step: Step): Step | undefined {
     case "open":
       return { kind: "welcome" };
     case "look":
-      return { kind: "apps", made: step.made };
+      return { kind: "apps", made: step.made, back: true };
     default:
       return undefined;
   }
@@ -148,6 +153,7 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
             <AgentApps
               space={step.made.id}
               firstStart
+              propose={step.back !== true}
               titled={false}
               headingLevel={1}
               onDone={() => {
@@ -161,7 +167,7 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
               toList(step.made);
             }}
             onBack={() => {
-              go({ kind: "apps", made: step.made });
+              go({ kind: "apps", made: step.made, back: true });
             }}
           />
         )}

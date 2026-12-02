@@ -116,6 +116,7 @@ type Said =
 export function AgentApps({
   space,
   firstStart = false,
+  propose = firstStart,
   onDone,
   onOpenChanged,
   headingLevel = 2,
@@ -125,6 +126,8 @@ export function AgentApps({
   readonly space: string;
   /** The first start: the usual choice made, Skip, and `onDone` once it is applied or skipped. */
   readonly firstStart?: boolean;
+  /** Every switch that can be on is proposed on: the first start's first visit. */
+  readonly propose?: boolean;
   readonly onDone?: () => void;
   /** What Open offers changed: the tab takes a fresh snapshot for its tiles. */
   readonly onOpenChanged?: () => void;
@@ -166,7 +169,7 @@ export function AgentApps({
       (found) => {
         if (!current) return;
         setView(found);
-        setChoices(initialChoices(found, firstStart));
+        setChoices(initialChoices(found, propose));
       },
       (error: unknown) => {
         if (current && !signedOut(error)) setView("failed");
@@ -175,7 +178,7 @@ export function AgentApps({
     return () => {
       current = false;
     };
-  }, [api, space, firstStart, signedOut]);
+  }, [api, space, propose, signedOut]);
 
   const heading = titled ? (
     <Heading level={headingLevel} className={styles.title}>

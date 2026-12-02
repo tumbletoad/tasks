@@ -1,13 +1,12 @@
 // The three looks as cards, each with the page drawn small in its own colours: Settings'
 // Appearance and the first opening's last step. A choice shows at once and is this machine's.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Label, RadioButton, RadioField, RadioGroup } from "react-aria-components";
 import { Refused } from "../api.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from "../theme/preference.ts";
 import type { ThemeName } from "../theme/tokens.ts";
 import { classes } from "./css.ts";
-import { useToast } from "./frame.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Settings.module.css";
 
@@ -22,6 +21,7 @@ const styles = classes(css, [
   "press",
   "sample",
   "screen",
+  "status",
   "themes",
 ]);
 
@@ -50,8 +50,8 @@ export function ThemeCards({
   readonly focused?: boolean;
 }) {
   const t = useT();
-  const say = useToast();
   const machine = useMachine();
+  const [failed, setFailed] = useState<MessageId | undefined>(undefined);
   const group = useRef<HTMLDivElement>(null);
   const focus = useRef(focused);
   useEffect(() => {
@@ -65,8 +65,9 @@ export function ThemeCards({
       {...("hidden" in label ? { "aria-label": label.hidden } : {})}
       onChange={(value) => {
         if (isThemeChoice(value)) {
+          setFailed(undefined);
           machine.setTheme(value).catch((error: unknown) => {
-            say(t(failure(error)));
+            setFailed(failure(error));
           });
         }
       }}
@@ -89,6 +90,11 @@ export function ThemeCards({
           );
         })}
       </div>
+      {failed === undefined ? null : (
+        <p className={styles.status} role="alert">
+          {t(failed)}
+        </p>
+      )}
     </RadioGroup>
   );
 }

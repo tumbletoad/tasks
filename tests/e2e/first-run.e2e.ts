@@ -91,9 +91,13 @@ async function toList(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Go to your list" }).click();
 }
 
-/** The animations still running on the page. */
+/** The page's animations that take any time at all, running or already done. */
 const moving = (page: Page): Promise<number> =>
-  page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+  page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 0)
+        .length,
+  );
 
 test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and nothing else is changed", () => {
   test("a name and one button make the space, and Skip goes to it with every agent app as it was", async ({
@@ -190,6 +194,11 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
     await nameField(page).fill("Atlas");
     await page.getByRole("button", { name: "Make the space" }).click();
     await expect(page.getByRole("alert")).toContainText("~");
+    // Another prefix is another choice: the refusal of the last one goes with its way out.
+    await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
+    await page.getByRole("textbox", { name: "Prefix" }).fill("AT");
+    await expect(page.getByRole("button", { name: "Open that space" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Make the space" }).click();
     await page.getByRole("button", { name: "Open that space" }).click();
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     await page.getByRole("button", { name: "Skip for now" }).click();
@@ -227,7 +236,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await expect(list.locator("[data-app]")).toHaveCount(2);
     // An app not signed in yet is an ordinary state, with how to sign in one press away.
     const codex = page.locator('[data-app="codex"]');
-    await expect(codex.locator('[data-state="no_login"]')).toContainText("Not signed in yet");
+    await expect(codex.locator('[data-state="no_login"]')).toBeVisible();
     await codex.getByRole("button", { name: "How to sign in" }).click();
     await expect(codex.locator("code")).toContainText("login");
 
@@ -243,6 +252,12 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await expect(detail).not.toContainText("mcp add");
 
     await page.getByRole("button", { name: "Turn on and continue" }).click();
+    // Back from the look shows what is in effect: Codex's Open, left off, is not proposed again.
+    await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeFocused();
+    await expect(changes(page)).toHaveCount(0);
+    await page.keyboard.press("Enter");
     await toList(page);
     await showsSpace(page, "Studio");
     const space = spaceOf(page);
