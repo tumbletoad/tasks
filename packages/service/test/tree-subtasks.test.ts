@@ -316,11 +316,11 @@ describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapp
       ["completed", "wrapped", undefined],
     ];
     expect(await all()).toEqual(after);
-    for (const _ of [1, 2]) {
+    for (const round of ["first", "second"]) {
       await w.call("history.undo", {});
-      expect(await all()).toEqual(before);
+      expect(await all(), `${round} Undo`).toEqual(before);
       await w.call("history.redo", {});
-      expect(await all()).toEqual(after);
+      expect(await all(), `${round} Redo`).toEqual(after);
     }
     await step();
   });
