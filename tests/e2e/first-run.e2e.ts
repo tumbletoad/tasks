@@ -52,6 +52,9 @@ const toggle = (page: Page, name: string) => page.getByRole("switch", { name, ex
 const changes = (page: Page) => page.locator('[data-part="changes"]');
 const openIn = (app: string) => `Open tasks in ${app}`;
 const toolsFor = (app: string) => `Give ${app} the ${PRODUCT_NAME} tools`;
+/** The first opening's agent apps, opened to each app's two switches and what is written. */
+const everyChoice = (page: Page) =>
+  page.getByRole("button", { name: "See each choice and exactly what is written" }).click();
 
 /** Turns a switch over the way a person does: a press on its label. */
 async function flip(page: Page, name: string, on: boolean): Promise<void> {
@@ -106,8 +109,17 @@ test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and
       await expect(page.getByText(/M-1, M-2 and on/u)).toBeVisible();
       await page.getByRole("button", { name: "Make the space" }).click();
       await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
-      // The usual choice is made: every switch that can be on is on, but the folder found by its
+      // The usual choice is made: every app that can be on is on, but the folder found by its
       // name alone is listed and left off. Beside it, the usual Codex home is named by its account.
+      await expect(toggle(page, "Claude Code")).toBeChecked();
+      await expect(toggle(page, "Codex · default")).toBeChecked();
+      await expect(toggle(page, "Codex · backup")).not.toBeChecked();
+      await expect(page.locator('[data-state="by_name"]')).toContainText(
+        "Found by its folder's name alone",
+      );
+      await widths(page, "first-start-by-name");
+      // The same choice, switch by switch.
+      await everyChoice(page);
       for (const app of ["Claude Code", "Codex · default"]) {
         await expect(toggle(page, openIn(app))).toBeChecked();
         await expect(toggle(page, toolsFor(app))).toBeChecked();
@@ -117,7 +129,6 @@ test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and
       await expect(page.locator('[data-part="by-name"]')).toContainText(
         "Found by its folder's name alone",
       );
-      await widths(page, "first-start-by-name");
       await page.getByRole("button", { name: "Skip for now" }).click();
       await toList(page);
     } finally {
@@ -148,8 +159,8 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     await page.keyboard.type("Atlas");
     await page.keyboard.press("Enter");
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
-    // Apply has the focus; the person passes it by and skips.
-    await expect(page.getByRole("button", { name: "Apply" })).toBeFocused();
+    // The way on has the focus; the person passes it by and skips.
+    await expect(page.getByRole("button", { name: "Turn on and continue" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -212,19 +223,24 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     const list = page.locator("ul").filter({ has: page.locator("[data-app]") });
     await expect(list.locator("[data-app]")).toHaveCount(2);
+    // An app not signed in yet is an ordinary state, with how to sign in one press away.
+    const codex = page.locator('[data-app="codex"]');
+    await expect(codex.locator('[data-state="no_login"]')).toContainText("Not signed in yet");
+    await codex.getByRole("button", { name: "How to sign in" }).click();
+    await expect(codex.locator("code")).toContainText("login");
 
+    await everyChoice(page);
     await flip(page, openIn("Codex"), false);
     await expect(changes(page).locator("li")).toHaveCount(3);
     await expect(changes(page)).toContainText("Open offers Claude Code");
     await expect(changes(page)).toContainText(`Codex gets the ${PRODUCT_NAME} tools`);
     await expect(changes(page)).not.toContainText("Open offers Codex");
-    await page.getByRole("button", { name: "Show exactly what is written" }).click();
     const detail = changes(page).locator("pre");
     await expect(detail).toContainText("[[instance]]");
     await expect(detail).toContainText("mcpServers.ttasks.command");
     await expect(detail).not.toContainText("mcp add");
 
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Turn on and continue" }).click();
     await toList(page);
     await showsSpace(page, "Studio");
     const space = spaceOf(page);
@@ -558,10 +574,11 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await page.getByRole("button", { name: "Make the space" }).click();
       await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
       const claude = page.locator('[data-app="claude-code"]');
+      await everyChoice(page);
       const innerLine = claude.locator('[data-part="file"]', { hasText: inside });
       await expect(innerLine).toContainText(`${PRODUCT_NAME} cannot read it`);
       await widths(page, "two-files-first-start");
-      await page.getByRole("button", { name: "Apply" }).click();
+      await page.getByRole("button", { name: "Turn on and continue" }).click();
       // Set up where it can be; the page stays until the person has read the file left out.
       const left = page.locator('[data-part="left-out"]');
       await expect(left).toContainText(inside);

@@ -327,6 +327,35 @@ export function choose(
   return choices;
 }
 
+const PARTS = ["open", "tools"] as const;
+
+/** The first opening's one switch per app: on while any of its switches shows on. */
+export const appOn = (choices: Choices, row: AppRow): boolean =>
+  PARTS.some((part) => shownOn(choices, row, part));
+
+/** Whether the app's one switch can be turned over: one of its switches can. */
+export const appTurnable = (row: AppRow): boolean =>
+  PARTS.some((part) => (row[part]?.change ?? null) !== null);
+
+/**
+ * The app's one switch turned over: on turns on what the first start would propose, off turns off
+ * every switch that can be.
+ */
+export function chooseApp(
+  view: AppsView,
+  before: Choices,
+  row: AppRow,
+  on: boolean,
+): Map<string, Action> {
+  let choices = new Map(before);
+  for (const part of PARTS) {
+    const found = row[part];
+    if (found === undefined || found.change === null || (on && found.why !== undefined)) continue;
+    choices = choose(view, choices, row, part, on);
+  }
+  return choices;
+}
+
 /** Turning off a switch that shows off, or taking that choice back. */
 export function chooseOff(
   before: Choices,
