@@ -501,7 +501,9 @@ const taskMove: Run = (tx, input) => {
 
 /**
  * A task completed, or archived when `dropped`. A completed one waits for its wrap-up, unless it
- * is finished `withTask`: a subtask its task's finish took along, which that wrap-up covers.
+ * is `wrapped` at once: a subtask its task's finish took along, whose ending that task's wrap-up
+ * covers, so it has no outcome of its own (an earlier ending's stays in its history), or a redo
+ * of such a finish.
  */
 function finishOne(
   tx: Tx,
@@ -509,7 +511,7 @@ function finishOne(
   dropped: boolean,
   at: number,
   reason: string | null,
-  withTask = false,
+  wrapped = false,
 ) {
   tx.set("tasks", id, id, {
     lifecycle: dropped
@@ -523,8 +525,8 @@ function finishOne(
     ...(dropped
       ? {}
       : {
-          wrap: withTask
-            ? { wrap_state: "wrapped", wrapped_at: at, wrapped_by: tx.author }
+          wrap: wrapped
+            ? { wrap_state: "wrapped", outcome: null, wrapped_at: at, wrapped_by: tx.author }
             : { wrap_state: "pending" },
         }),
   });
@@ -548,7 +550,7 @@ const taskFinish: Run = (tx, input) => {
   }
   // A task finished already, by the person first or by a resend, is left as it is.
   const finishing = task["lifecycle"] === "active";
-  if (finishing) finishOne(tx, id, dropped, at, reason);
+  if (finishing) finishOne(tx, id, dropped, at, reason, input["wrapped"] === true);
   // "All" finishes every open task below, whether or not the task itself was still open.
   if (choice === "all") {
     for (const t of open) finishOne(tx, String(t["id"]), dropped, at, null, true);
@@ -1141,6 +1143,8 @@ const checkFinish: Check = (f) => {
     outcome: (k) => f.text(k, { bytes: WRITE_LIMITS.outcome }),
     at: (k) => f.instant(k),
     subtasks: (k) => f.oneOf(k, ["only", "all"]),
+    // A redo of a finish whose wrap-up was done without an outcome: done so again.
+    wrapped: (k) => f.boolean(k),
     follow_ups: (k) => drafts(f, k),
   });
   return out;

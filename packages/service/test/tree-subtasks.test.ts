@@ -91,6 +91,11 @@ describe("[S2.tree.subtasks.service] a task with subtasks on a tree space", () =
     await w.call("history.undo", {});
     for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("active");
     expect(await wrap("tape")).toBeUndefined();
+    // Redo gives the same end as the finish: the subtasks do not wait for a wrap-up.
+    await w.call("history.redo", {});
+    for (const t of ["tape", "coat"]) expect(await wrap(t)).toBe("wrapped");
+    await w.call("history.undo", {});
+    for (const t of ["paint", "tape", "coat"]) expect(await lifecycle(t)).toBe("active");
     await step();
   });
 
@@ -223,6 +228,63 @@ describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapp
     const review = status.sections.find((x) => x.name === "review")?.tasks.map((t) => t.ref);
     expect(review).toContain(cut);
     expect(review).not.toContain(sand);
+    await step();
+  });
+
+  test("a subtask's earlier outcome is not its new ending, and its history names the finish of the task it went with", async () => {
+    const [bench] = (
+      (await w.call("task.add", { tasks: [{ title: "Fixture build the bench" }] }, USER)) as {
+        tasks: { ref: string }[];
+      }
+    ).tasks.map((t) => t.ref);
+    const [legs] = (
+      (await w.call(
+        "task.add",
+        { tasks: [{ title: "Fixture fit the legs", under: bench }] },
+        USER,
+      )) as { tasks: { ref: string }[] }
+    ).tasks.map((t) => t.ref);
+    // Finished with an outcome, then reopened.
+    await w.call(
+      "task.finish",
+      { task: legs, outcome: "Fixture first legs", library: "nothing reusable", base: w.seen() },
+      AGENT,
+    );
+    await w.call("task.reopen", { task: legs, base: w.seen() }, USER);
+    // The task is checked off alone, then finished again with its open subtask.
+    await w.call("task.finish", { task: bench, subtasks: "only", base: w.seen() }, USER);
+    await w.call(
+      "task.finish",
+      {
+        task: bench,
+        subtasks: "all",
+        outcome: "Fixture bench done",
+        library: "nothing reusable",
+        base: w.seen(),
+      },
+      AGENT,
+    );
+    const read = (await w.call("task.get", { task: legs, sections: ["outcome", "history"] })) as {
+      task: { lifecycle: string };
+      sections: {
+        outcome?: { wrap_state?: string; outcome?: string };
+        history?: { what: string }[];
+      };
+    };
+    expect(read.task.lifecycle).toBe("completed");
+    expect(read.sections.outcome?.wrap_state).toBe("wrapped");
+    expect(read.sections.outcome?.outcome).toBeUndefined();
+    // Read from the commit that did it, not from where the subtask sits now.
+    expect(read.sections.history?.[0]?.what).toContain(`with its task ${String(bench)}`);
+    await w.call("task.update", { task: legs, set: { under: "space" }, base: w.seen() }, USER);
+    const moved = (await w.call("task.get", { task: legs, sections: ["history"] })) as {
+      sections: { history?: { what: string }[] };
+    };
+    expect(
+      moved.sections.history?.some((h) => h.what.includes(`with its task ${String(bench)}`)),
+    ).toBe(true);
+    // The earlier ending's outcome stays in its history.
+    expect(moved.sections.history?.filter((h) => h.what.includes("with its task"))).toHaveLength(1);
     await step();
   });
 });

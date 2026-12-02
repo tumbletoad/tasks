@@ -291,9 +291,15 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
             });
           }
         } else {
+          // A wrap-up done without an outcome, as a subtask finished with its task has, is done
+          // again so: it never waits again.
+          const wrapped =
+            wrap["wrap_state"] === "wrapped" && outcome.outcome === undefined
+              ? { wrapped: true }
+              : {};
           calls.push({
             command: "task.finish",
-            input: { task: id, at: was["completed_at"], subtasks: "only", ...outcome },
+            input: { task: id, at: was["completed_at"], subtasks: "only", ...outcome, ...wrapped },
           });
         }
         continue;
