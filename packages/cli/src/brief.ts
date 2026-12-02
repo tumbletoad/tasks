@@ -8,7 +8,7 @@ import { PRODUCT_NAME } from "@ttasks/brand";
 import { copyText, type CopyResult } from "@ttasks/launch/clipboard";
 import type { Globals, VerbSpec } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import type { Io } from "./io.ts";
+import { helperFolder, type Io } from "./io.ts";
 import { leftOutLine } from "./output.ts";
 import { runVerb } from "./verbs.ts";
 
@@ -21,7 +21,7 @@ export interface BriefOptions extends ConnectOptions {
 }
 
 const osClipboard: Clipboard = (text, io) =>
-  copyText(text, { platform: io.platform, env: io.env, cwd: io.cwd });
+  copyText(text, { platform: io.platform, env: io.env, cwd: helperFolder(io) });
 
 /** Why a copy did not happen, in words a person reads: tool names and codes only. */
 export function copyFailure(result: Exclude<CopyResult, { status: "copied" }>): string {

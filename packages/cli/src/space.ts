@@ -33,7 +33,7 @@ import { findSpace, onlySpace } from "@ttasks/service/copies";
 import { defaultSpaceFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
-import type { Io } from "./io.ts";
+import { currentFolder, type Io } from "./io.ts";
 import { local, migratedLine, type Migrated } from "./migrations.ts";
 import { bodyOf, printError, printUsage, str } from "./output.ts";
 import { asAppError } from "./verbs.ts";
@@ -157,7 +157,7 @@ function options(
 }
 
 const absolute = (io: Io, path: string): string =>
-  isAbsolute(path) ? resolve(path) : resolve(io.cwd, path);
+  isAbsolute(path) ? resolve(path) : resolve(currentFolder(io), path);
 
 const defaultFolder = (io: Io, name: string): string =>
   defaultSpaceFolder(resolveLayout(hostFacts(io.env, io.platform)), name);

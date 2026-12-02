@@ -9,7 +9,7 @@ import { makeDir } from "@ttasks/files";
 import { homeFolder, hostFacts } from "@ttasks/service/paths";
 import { UsageError, type Globals, type VerbSpec } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import type { Io } from "./io.ts";
+import { currentFolder, type Io } from "./io.ts";
 import { runVerb } from "./verbs.ts";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -69,7 +69,7 @@ export async function folderVerb(
           if (holder["folder"] !== undefined) {
             throw new UsageError("--here and --folder name two folders: give one");
           }
-          holder["folder"] = io.cwd;
+          holder["folder"] = currentFolder(io);
         }
         const folder = holder["folder"];
         if (!create) return;
@@ -98,7 +98,7 @@ export async function folderVerb(
 
 /** A folder to make: one under `~` in this account's home, `cwd` the working folder. */
 function expandHome(folder: string, io: Io): string {
-  if (folder === "cwd") return io.cwd;
+  if (folder === "cwd") return currentFolder(io);
   if (folder !== "~" && !folder.startsWith("~/") && !folder.startsWith("~\\")) return folder;
   return `${homeFolder(hostFacts(io.env, io.platform))}${folder.slice(1)}`;
 }

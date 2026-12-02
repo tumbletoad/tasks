@@ -8,7 +8,7 @@ import { isAbsolute, join } from "node:path";
 import { patterns } from "@ttasks/contracts";
 import { UsageError, type Globals, type VerbSpec } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
-import type { Io } from "./io.ts";
+import { currentFolder, type Io } from "./io.ts";
 import { movedText, prefChangeText } from "./output.ts";
 import { runVerb } from "./verbs.ts";
 
@@ -104,7 +104,7 @@ export async function prefsVerb(
   head.splice(at, given.startsWith("--file=") ? 1 : 2);
   let text: string;
   try {
-    text = await io.readFile(isAbsolute(path) ? path : join(io.cwd, path));
+    text = await io.readFile(isAbsolute(path) ? path : join(currentFolder(io), path));
   } catch {
     throw new UsageError("--file cannot be read");
   }
