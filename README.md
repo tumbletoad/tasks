@@ -17,7 +17,19 @@ In development. There is no release yet: you build and run it from source. What 
 
 TTasks is developed and checked on Windows 11 and on Ubuntu 24.04 without sudo rights. CI runs on Ubuntu and Windows. macOS is build-only until someone verifies it on a Mac.
 
-On Windows, TTasks's programs are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop TTasks from starting, and says so in its own notice.
+Once there is a release, it installs for your account in one line. On Linux:
+
+```sh
+curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://github.com/tumbletoad/tasks/releases/latest/download/install.ps1 | iex
+```
+
+Each checks the release's signature before anything from the download runs. On Windows, TTasks's programs are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop TTasks from starting, and says so in its own notice.
 
 ## Build and check
 

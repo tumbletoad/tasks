@@ -4910,7 +4910,7 @@
     },
     {
       "id": "A2.install.bootstrap",
-      "title": "The one line's bootstrap installs from a folder and through curl by the release's exact tag (every address it fetches is on the release page of that tag), runs only the installer whose SHA-256 it pins, and installs nothing when the installer differs or a release file is missing",
+      "title": "The one line's bootstrap installs by the release's exact tag (every address it fetches is on the release page of that tag): on Linux from a folder and through curl, on Windows the line a person pastes into PowerShell against the release served over HTTP; it runs only the installer whose SHA-256 it pins, installs nothing when the installer differs or a release file cannot be had, and a download cut off before its last line runs nothing",
       "owner": "M2",
       "kind": "ci",
       "profiles": ["v1"]

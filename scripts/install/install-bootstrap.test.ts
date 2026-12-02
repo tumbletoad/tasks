@@ -1,15 +1,19 @@
-// The one line's bootstrap (bootstrap.sh) on the run's test release, Linux: from a local folder and
-// through a stand-in `curl` that serves the release folder and records each address it was asked
-// for (no network). Each install goes into a separate TTASKS_HOME below this file's own folder, so
-// no account's daily install is touched; the daily install itself runs in CI's desktop smoke.
-import { spawnSync } from "node:child_process";
+// The one line's bootstraps on the run's test release. Linux (bootstrap.sh): from a local folder
+// and through a stand-in `curl` that serves the release folder and records each address it was
+// asked for. Windows (bootstrap.ps1): the line a person pastes, `irm <address> | iex`, in the stock
+// Windows PowerShell, against the release served over HTTP by this test, which records each
+// address. No network either way. Each install goes into a separate TTASKS_HOME below this file's
+// own folder, so no account's daily install is touched; the daily install itself runs in CI's
+// desktop smokes.
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createServer } from "node:http";
+import { basename, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../../packages/brand/src/index.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
-import { bootstrapName, installerName, renderBootstrap } from "./render.ts";
-import { HOME_VAR, refuseRealAccount, windows } from "./test/kit.ts";
+import { bootstrapName, installerName, renderBootstrap, TEST_RELEASE_VARIABLE } from "./render.ts";
+import { HOME_VAR, powershell51, refuseRealAccount, windows } from "./test/kit.ts";
 import {
   expectInstalled,
   homes,
@@ -21,15 +25,85 @@ import {
 
 useInstallFolder("bootstrap");
 
-/** The bootstrap of the run's release, in `dir`. */
+/** The bootstrap of the run's release for this system, in `dir`. */
 function bootstrapIn(dir: string): string {
+  const kind = windows ? "ps1" : "sh";
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, bootstrapName("test"));
+  const file = join(dir, bootstrapName("test", kind));
   writeFileSync(
     file,
-    renderBootstrap(release.version, readFileSync(release.installer, "utf8"), "test"),
+    renderBootstrap(release.version, readFileSync(release.installer, "utf8"), "test", kind),
   );
   return file;
+}
+
+/**
+ * The release folder served over HTTP as GitHub serves a release's files, any address ending in a
+ * file's name; `serve` may answer for a name itself. Every address asked for is kept, in order.
+ */
+async function serveRelease(
+  folder: string,
+  serve: (name: string) => string | undefined = () => undefined,
+): Promise<{ base: string; asked: string[]; close: () => void }> {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    const path = req.url ?? "";
+    asked.push(path);
+    const name = basename(path);
+    const own = serve(name);
+    if (own !== undefined) {
+      res.end(own);
+      return;
+    }
+    if (!existsSync(join(folder, name))) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.end(readFileSync(join(folder, name)));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    base: `http://127.0.0.1:${String(port)}/releases/download/v${release.version}`,
+    asked,
+    close: () => {
+      server.close();
+    },
+  };
+}
+
+/** Serves the bootstrap at `file` by its name, beside the release's files. */
+const withBootstrap =
+  (file: string) =>
+  (name: string): string | undefined =>
+    name === basename(file) ? readFileSync(file, "utf8") : undefined;
+
+/** The line a person pastes into Windows PowerShell, for `address`; this process keeps serving. */
+function paste(
+  address: string,
+  env: Record<string, string>,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  refuseRealAccount(work, env[HOME_VAR], env);
+  return new Promise((resolve) => {
+    const child = spawn(powershell51(), ["-NoProfile", "-Command", `irm ${address} | iex`], {
+      cwd: work,
+      env: testEnv(env),
+      windowsHide: true,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    child.once("close", (status) => {
+      resolve({ status, stdout, stderr });
+    });
+  });
 }
 
 function run(script: string, args: readonly string[], env: Record<string, string>) {
@@ -134,4 +208,104 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
       expect(existsSync(root), `cut after ${String(keep)} lines`).toBe(false);
     }
   });
+
+  test.runIf(windows)(
+    "the pasted line, over HTTP by the exact tag: the installer it pins, then a verified install",
+    async () => {
+      const bootstrap = bootstrapIn(join(work, "bootstrap-line"));
+      const served = await serveRelease(release.dist, withBootstrap(bootstrap));
+      try {
+        const root = join(homes, "bootstrap-line");
+        const ran = await paste(`${served.base}/${basename(bootstrap)}`, {
+          [HOME_VAR]: root,
+          [TEST_RELEASE_VARIABLE]: served.base,
+        });
+        expectInstalled(root, ran);
+        const tag = `/releases/download/v${release.version}/`;
+        expect(served.asked.slice(1)).toEqual([
+          `${tag}${installerName("ps1", release.version, "test")}`,
+          `${tag}${release.archive}`,
+          `${tag}SHA256SUMS`,
+          `${tag}SHA256SUMS.sig`,
+          `${tag}SHA256SUMS.sshsig`,
+        ]);
+      } finally {
+        served.close();
+      }
+    },
+    SLOW,
+  );
+
+  test.runIf(windows)(
+    "an installer that is not the one it pins, or a file it cannot download, installs nothing",
+    async () => {
+      const installer = installerName("ps1", release.version, "test");
+      const root = join(homes, "bootstrap-line-refused");
+      const bootstrap = bootstrapIn(join(work, "bootstrap-line-refuse"));
+      const changed = await serveRelease(release.dist, (name) =>
+        name === installer
+          ? `${readFileSync(join(release.dist, installer), "utf8")}\n# changed\n`
+          : withBootstrap(bootstrap)(name),
+      );
+      try {
+        const refused = await paste(`${changed.base}/${basename(bootstrap)}`, {
+          [HOME_VAR]: root,
+          [TEST_RELEASE_VARIABLE]: changed.base,
+        });
+        expect(refused.status).not.toBe(0);
+        expect(refused.stderr).toContain(
+          "is not the installer of this release. Nothing was installed.",
+        );
+        expect(existsSync(root)).toBe(false);
+      } finally {
+        changed.close();
+      }
+      const missing = await serveRelease(join(work, "no-such-release"));
+      try {
+        const bootstrap = bootstrapIn(join(work, "bootstrap-line-missing"));
+        const served = await serveRelease(release.dist, withBootstrap(bootstrap));
+        try {
+          const short = await paste(`${served.base}/${basename(bootstrap)}`, {
+            [HOME_VAR]: root,
+            [TEST_RELEASE_VARIABLE]: missing.base,
+          });
+          expect(short.status).not.toBe(0);
+          expect(short.stderr).toContain("Cannot download");
+          expect(existsSync(root)).toBe(false);
+        } finally {
+          served.close();
+        }
+      } finally {
+        missing.close();
+      }
+    },
+    SLOW,
+  );
+
+  test.runIf(windows)(
+    "a pasted line cut off anywhere before its last line runs nothing",
+    async () => {
+      const text = readFileSync(bootstrapIn(join(work, "bootstrap-line-cut")), "utf8");
+      const lines = text.split("\n");
+      const last = lines.findLastIndex((line) => line.trim() !== "");
+      for (const keep of [10, Math.floor(last / 3), Math.floor((2 * last) / 3), last]) {
+        const cut = await serveRelease(release.dist, (name) =>
+          name === "cut.ps1" ? `${lines.slice(0, keep).join("\n")}\n` : undefined,
+        );
+        const root = join(homes, `bootstrap-line-cut-${String(keep)}`);
+        try {
+          const ran = await paste(`${cut.base}/cut.ps1`, {
+            [HOME_VAR]: root,
+            [TEST_RELEASE_VARIABLE]: cut.base,
+          });
+          const said = `${ran.stdout}${ran.stderr}`;
+          expect(said, `cut after ${String(keep)} lines`).not.toContain("Self-test");
+          expect(cut.asked, `cut after ${String(keep)} lines`).toHaveLength(1);
+          expect(existsSync(root), `cut after ${String(keep)} lines`).toBe(false);
+        } finally {
+          cut.close();
+        }
+      }
+    },
+  );
 });

@@ -25,7 +25,7 @@ import {
   RELEASE_PUBLIC_KEYS,
 } from "../../packages/service/src/version/release-keys.ts";
 import { isVersionName } from "../../packages/service/src/version/folder.ts";
-import { BOOTSTRAP_FILE, installerFile } from "../../packages/service/src/version/release.ts";
+import { bootstrapFile, installerFile } from "../../packages/service/src/version/release.ts";
 
 export type InstallerKind = "sh" | "ps1";
 export const INSTALLER_KINDS: readonly InstallerKind[] = ["sh", "ps1"];
@@ -133,29 +133,48 @@ export function renderReleaseInstallers(
   };
 }
 
-/** The bootstrap's file name: what the one line on the release page fetches and pipes into sh. */
-export function bootstrapName(build: BuildKind): string {
-  return build === "test" ? "install-test.sh" : BOOTSTRAP_FILE;
+/** The bootstrap's file name: what the one line on the release page fetches and runs. */
+export function bootstrapName(build: BuildKind, kind: InstallerKind): string {
+  return build === "test" ? `install-test.${kind}` : bootstrapFile(kind);
 }
 
-export const BOOTSTRAP_TEMPLATE = fileURLToPath(new URL("./bootstrap.sh", import.meta.url));
+export const BOOTSTRAP_TEMPLATES: Readonly<Record<InstallerKind, string>> = {
+  sh: fileURLToPath(new URL("./bootstrap.sh", import.meta.url)),
+  ps1: fileURLToPath(new URL("./bootstrap.ps1", import.meta.url)),
+};
+
+/** The variable a test build of the Windows bootstrap takes its release's address from. */
+export const TEST_RELEASE_VARIABLE = `${ENV_PREFIX}TEST_RELEASE`;
 
 /**
- * The bootstrap of a release (bootstrap.sh): short enough to read, it downloads the release's
- * Linux installer and files by the exact tag, takes the installer only when its SHA-256 is the one
- * written here, and runs it, which verifies the archive with its pinned keys before anything from it
- * runs. `installer` is the text of install-<v>.sh as it ships.
+ * The bootstrap of a release (bootstrap.sh, bootstrap.ps1): short enough to read, it downloads the
+ * release's installer and files by the exact tag, takes the installer only when its SHA-256 is the
+ * one written here, and runs it, which verifies the archive with its pinned keys before anything
+ * from it runs. `installer` is the text of install-<v>.sh or install-<v>.ps1 as it ships. A release
+ * build names the release on GitHub and nothing else; a test build of the Windows bootstrap may be
+ * pointed at a test's own server instead (TEST_RELEASE_VARIABLE), as the Linux one's tests give it
+ * a stand-in curl.
  */
-export function renderBootstrap(version: string, installer: string, build: BuildKind): string {
+export function renderBootstrap(
+  version: string,
+  installer: string,
+  build: BuildKind,
+  kind: InstallerKind,
+): string {
   if (!isVersionName(version)) throw new Error("not a version name");
-  return substitute(readFileSync(BOOTSTRAP_TEMPLATE, "utf8"), {
+  const github = `https://github.com/${RELEASE_REPOSITORY}/releases/download/v${version}`;
+  return substitute(readFileSync(BOOTSTRAP_TEMPLATES[kind], "utf8"), {
     PRODUCT: PRODUCT_ID,
     PRODUCT_NAME,
     HOME_VAR: `${ENV_PREFIX}HOME`,
     VERSION: version,
     REPOSITORY: RELEASE_REPOSITORY,
-    INSTALLER: installerName("sh", version, build),
+    INSTALLER: installerName(kind, version, build),
     INSTALLER_SHA256: createHash("sha256").update(installer, "utf8").digest("hex"),
+    BASE:
+      build === "test"
+        ? `$(if ($env:${TEST_RELEASE_VARIABLE}) { $env:${TEST_RELEASE_VARIABLE} } else { '${github}' })`
+        : `'${github}'`,
   });
 }
 

@@ -618,7 +618,8 @@ the behaviour it describes, and keep each one to a sentence or two.
 - TTasks installs for your account without administrator rights. On Linux the one line from the
   release page runs nothing from the download until the archive's signature by a pinned release
   key checks out.
-- On Windows the installer, run without a folder, installs for your account in your profile and
+- On Windows one line in PowerShell, or the installer run without a folder, installs for your
+  account in your profile and
   adds a Start menu entry, one entry on your Path and an entry in Settings > Apps; it keeps every
   other Path entry as you wrote it. Its programs are not signed: where Smart App Control is on,
   Windows can refuse to start them.

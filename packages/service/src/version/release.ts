@@ -60,10 +60,11 @@ export const SSH_SIGNATURE = `${SUMS_FILE}.sshsig`;
 export const RELEASE_PLATFORMS: readonly Platform[] = ["linux-x64", "linux-arm64", "win-x64"];
 
 /**
- * The one line's bootstrap (`curl -fsSL …/releases/latest/download/install.sh | sh`): the only
- * name without a version, so the newest release's is always at the same address.
+ * The one line's bootstrap, Linux's (`curl -fsSL …/releases/latest/download/install.sh | sh`) or
+ * Windows's (`irm …/releases/latest/download/install.ps1 | iex`): the only names without a version,
+ * so the newest release's is always at the same address.
  */
-export const BOOTSTRAP_FILE = "install.sh";
+export const bootstrapFile = (kind: "sh" | "ps1"): string => `install.${kind}`;
 
 /** A release's installer for Linux (`sh`) or Windows (`ps1`), named after its version. */
 export const installerFile = (kind: "sh" | "ps1", version: string): string =>
@@ -78,7 +79,8 @@ export function releaseAssets(version: string): string[] {
     SSH_SIGNATURE,
     installerFile("sh", version),
     installerFile("ps1", version),
-    BOOTSTRAP_FILE,
+    bootstrapFile("sh"),
+    bootstrapFile("ps1"),
   ].sort();
 }
 
