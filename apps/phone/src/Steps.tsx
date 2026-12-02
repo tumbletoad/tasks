@@ -19,7 +19,7 @@ import {
 import type { TaskRow } from "@ttasks/client/store";
 import { Section, useRead } from "./Card.tsx";
 import { Refusal } from "./NoteField.tsx";
-import { Button, Check, shared, type Colors } from "./ui.tsx";
+import { Button, Check, shared, useSentWords, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 type Step = Extract<Entry, { kind: "step" }>;
@@ -60,8 +60,12 @@ export function Steps(props: {
   // The words typed for a step are kept from the first key: a sheet dragged away keeps them.
   const [title, setTitle] = useState(() => session.draft("step", task.id));
   const [adding, setAdding] = useState(title !== "");
+  const justSent = useSentWords();
   const add = () => {
-    if (session.send("step", task) !== undefined) setTitle("");
+    const words = title;
+    if (session.send("step", task) === undefined) return;
+    justSent.sent(words);
+    setTitle("");
   };
   const empty =
     open.length === 0 &&
@@ -157,6 +161,7 @@ export function Steps(props: {
             ]}
             value={title}
             onChangeText={(next) => {
+              if (justSent.echo(next)) return;
               setTitle(next);
               session.keepDraft("step", task.id, next);
             }}

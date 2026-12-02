@@ -1,6 +1,7 @@
 // The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
 // palette the page and the mark share (Sumi in the dark, Washi in the light), so one hue means the
 // same thing everywhere.
+import { useRef } from "react";
 import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { SUMI, WASHI, type Tokens } from "@ttasks/brand/palette";
 
@@ -153,3 +154,24 @@ const styles = StyleSheet.create({
   check: { width: 48, minHeight: 48, alignItems: "center", paddingTop: 13 },
   box: { width: 22, height: 22, borderRadius: 11 },
 });
+
+/**
+ * The words a field just sent, watched for once. A keyboard that still held an unfinished word
+ * finishes it after the send, and the field reports the sent words as a change: that change is the
+ * keyboard's, and the field stays empty (React Native sets it back to the empty value). Any other
+ * first change is the person typing on, and ends the watch.
+ */
+export function useSentWords() {
+  const sent = useRef<string | undefined>(undefined);
+  return {
+    sent: (words: string) => {
+      sent.current = words;
+    },
+    /** Whether `next`, the field's first change since, is only the words just sent. */
+    echo: (next: string) => {
+      const words = sent.current;
+      sent.current = undefined;
+      return words !== undefined && next === words;
+    },
+  };
+}
