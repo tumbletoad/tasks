@@ -1,70 +1,57 @@
-// The test-manifest check (AGENTS.md "Every new test carries its ID").
+// The test-ID check, and `pnpm ids`.
 //
-// How a test carries its ID: put the manifest ID in square brackets in the test title or in the
-// title of an enclosing `describe`, for example
+// Every test carries an ID: in square brackets in its title or in the title of an enclosing
+// `describe`, for example
 //
-//   describe("[A7.3.18.6.manifest-check] the test-manifest check", () => { test("…", …) })
+//   describe("[A7.3.18.6.manifest-check] the test-ID check", () => { test("…", …) })
 //   test("[A2.3.2.brand.names] names derive from one constant", …)
 //
-// A test may carry more than one ID. An ID has a capitalised first segment followed by lowercase
-// segments separated by dots: `A1.5.receipts.noop-retry`.
+// A test may carry more than one ID, and many tests may share one. An ID has a capitalised first
+// segment followed by lowercase segments separated by dots: `A1.5.receipts.noop-retry`.
+//
+// tests/ids.txt lists every ID once, sorted, one per line. It is the record that does not come from
+// the tests: a suite that silently stops being collected (its wrapper deleted, a file pattern
+// narrowed) leaves its IDs listed and carried by no test, and the check fails.
 //
 // The check collects every test through Vitest's own collection (the API behind `vitest list`), so
 // it sees exactly the tests Vitest runs, including nested suites, generated titles, and skipped and
-// todo tests, which `vitest list` leaves out. It fails when
+// todo tests, which `vitest list` leaves out. The end-to-end tests (`pnpm e2e`, tests/e2e/*.e2e.ts)
+// are collected through Playwright's own listing (`playwright test --list`). It fails when
 //   - a test carries no ID, skipped and todo tests included,
-//   - a test carries an ID that is not in tests/manifest.json,
-//   - an entry of kind `ci` or `installed` has no test carrying its ID (`manual` entries have none),
-//   - the manifest is malformed or holds an ID twice,
+//   - a test carries an ID that tests/ids.txt does not list,
+//   - tests/ids.txt lists an ID that no test carries, or holds anything but sorted IDs,
 //   - a test file cannot be collected, or a test or suite is marked `.only`, which silently skips
 //     the rest of its file,
 //   - the repository holds a test-like file that Vitest does not collect, such as `*.spec.ts`,
 //     `*.test.js` or a file under `__tests__/`. The only test file names are *.test.ts and
-//     *.test.tsx (vitest.config.ts), so such a file would never run and never be checked.
-// A skipped test still covers its entry, because a platform-specific test is skipped on the other OS.
+//     *.test.tsx (vitest.config.ts), so such a file would never run and never be checked,
+//   - tests/manifest.json, the list tests/ids.txt replaced, is back.
+// A skipped test still carries its ID, because a platform-specific test is skipped on the other OS.
 //
-// The end-to-end tests (`pnpm e2e`, tests/e2e/*.e2e.ts) are Playwright's, not Vitest's: they are
-// collected through Playwright's own listing (`playwright test --list`) and checked the same way.
-//
-// Run directly: node scripts/manifest.ts [root]
+//   pnpm ids [text]    every test as `ID  file:line  title`, or those whose line holds the text
+//   pnpm ids --write   adds the IDs the tests carry and the list lacks, sorted. It never removes
+//                      one: retiring an ID is deleting its line by hand, which the diff shows.
+//                      It writes nothing while a test file fails to load or a line of the list
+//                      is neither an ID nor one of Git's conflict markers.
+//   pnpm ids --check   the check, which pnpm verify runs
+// `--root <dir>` runs one of them on another tree, which the tests use for their fixtures.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createVitest } from "vitest/node";
 import { binPath, repoRoot, runNode } from "./run.ts";
 
-export const KINDS = ["ci", "installed", "manual"] as const;
-export type Kind = (typeof KINDS)[number];
-
-/** The scope profiles. */
-export const PROFILES = [
-  "v1",
-  "v1-cut-1",
-  "v1-cut-2",
-  "v1-cut-3",
-  "v1-cut-4",
-  "v1-cut-5",
-  "v1-cut-6",
-] as const;
-
 const ID_SOURCE = "[A-Z][A-Z0-9]*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+";
 const ID = new RegExp(`^${ID_SOURCE}$`);
 const ID_TAG = new RegExp(`\\[(${ID_SOURCE})\\]`, "g");
-const OWNER = /^M(?:0|[1-9][0-9]?)$/;
 
-export interface ManifestEntry {
-  id: string;
-  title: string;
-  /**
-   * Where the test came from, as free text. Optional and read by nothing: the planning sections it
-   * named are cut down and renamed, so it is not required and not checked beyond being text.
-   */
-  source?: string;
-  /** The milestone that first owns the test, for example "M1". */
-  owner: string;
-  kind: Kind;
-  profiles: string[];
-}
+/** The list of every test ID, relative to the root. */
+export const IDS_FILE = "tests/ids.txt";
+/**
+ * The list tests/ids.txt replaced. A branch made before the change brings it back when it merges
+ * main and keeps its side of the conflict, and nothing else would read it again.
+ */
+const RETIRED_FILE = "tests/manifest.json";
 
 export interface CollectedTest {
   /** Full name, with enclosing suite titles joined by " > ". */
@@ -77,90 +64,99 @@ export function idsInTitle(name: string): string[] {
   return [...name.matchAll(ID_TAG)].map((m) => m[1] ?? "");
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
-
-/** Validates the manifest's shape. Returns the valid entries and one message per problem. */
-export function parseManifest(json: unknown): { entries: ManifestEntry[]; errors: string[] } {
+/** The IDs of tests/ids.txt's text, and one message per line that is not a new ID in order. */
+export function parseIds(text: string): { ids: string[]; errors: string[] } {
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  const ids: string[] = [];
   const errors: string[] = [];
-  const entries: ManifestEntry[] = [];
-  if (!isRecord(json) || json["version"] !== 1 || !Array.isArray(json["entries"])) {
-    return { entries, errors: ['manifest: expected {"version": 1, "entries": [...]}'] };
-  }
   const seen = new Set<string>();
-  for (const [index, raw] of (json["entries"] as unknown[]).entries()) {
-    const at = `manifest entry ${String(index)}`;
-    if (!isRecord(raw)) {
-      errors.push(`${at}: not an object`);
-      continue;
+  for (const [index, line] of lines.entries()) {
+    const at = `${IDS_FILE} line ${String(index + 1)}`;
+    if (!ID.test(line)) {
+      errors.push(`${at}: ${JSON.stringify(line)} is not a test ID`);
+    } else if (seen.has(line)) {
+      errors.push(`${at}: "${line}" is listed twice`);
+    } else {
+      seen.add(line);
+      ids.push(line);
     }
-    const { id, title, source, owner, kind, profiles } = raw;
-    if (typeof id !== "string" || !ID.test(id)) {
-      errors.push(`${at}: invalid ID ${JSON.stringify(id)}`);
-      continue;
-    }
-    const where = `manifest entry "${id}"`;
-    if (seen.has(id)) {
-      errors.push(`${where}: duplicate ID "${id}"`);
-      continue;
-    }
-    seen.add(id);
-    const problems: string[] = [];
-    if (!isText(title)) problems.push("title must be a non-empty string");
-    if (source !== undefined && typeof source !== "string") problems.push("source must be text");
-    if (typeof owner !== "string" || !OWNER.test(owner)) problems.push("owner must be M0 to M99");
-    if (!KINDS.includes(kind as Kind)) problems.push(`kind must be one of ${KINDS.join(", ")}`);
-    if (
-      !Array.isArray(profiles) ||
-      profiles.length === 0 ||
-      !profiles.every((p) => PROFILES.includes(p as (typeof PROFILES)[number]))
-    ) {
-      problems.push(`profiles must be a non-empty list from ${PROFILES.join(", ")}`);
-    }
-    if (problems.length > 0) {
-      errors.push(`${where}: ${problems.join("; ")}`);
-      continue;
-    }
-    entries.push({
-      id,
-      title: title as string,
-      ...(typeof source === "string" ? { source } : {}),
-      owner: owner as string,
-      kind: kind as Kind,
-      profiles: profiles as string[],
-    });
   }
-  return { entries, errors };
+  if (ids.some((id, i) => i > 0 && id < (ids[i - 1] ?? ""))) {
+    errors.push(`${IDS_FILE} is not sorted (pnpm ids --write sorts it)`);
+  }
+  return { ids, errors };
 }
 
-/** One message per test that carries no manifest ID or an ID the manifest does not hold. */
-export function checkIds(entries: readonly ManifestEntry[], tests: readonly CollectedTest[]) {
+/** Reads tests/ids.txt under `root`, and says when the list it replaced is back. */
+export function readIds(root: string = repoRoot): { ids: string[]; errors: string[] } {
+  const path = join(root, IDS_FILE);
+  const read = existsSync(path)
+    ? parseIds(readFileSync(path, "utf8"))
+    : { ids: [], errors: [`${IDS_FILE} is missing (pnpm ids --write makes it)`] };
+  if (existsSync(join(root, RETIRED_FILE))) {
+    read.errors.push(
+      `${RETIRED_FILE} is retired: ${IDS_FILE} lists the IDs. ` +
+        `Remove it (git rm ${RETIRED_FILE}) and run pnpm ids --write.`,
+    );
+  }
+  return read;
+}
+
+/** One message per test that carries no ID or an ID the list does not hold. */
+export function checkIds(listed: ReadonlySet<string>, tests: readonly CollectedTest[]) {
   const errors: string[] = [];
-  const known = new Set(entries.map((e) => e.id));
   for (const t of tests) {
     const where = `${t.file}${t.line === undefined ? "" : `:${String(t.line)}`} "${t.name}"`;
     const ids = idsInTitle(t.name);
-    if (ids.length === 0) errors.push(`${where} carries no manifest ID`);
+    if (ids.length === 0) errors.push(`${where} carries no test ID`);
     for (const id of ids) {
-      if (!known.has(id)) errors.push(`${where} carries unknown manifest ID "${id}"`);
+      if (!listed.has(id)) {
+        errors.push(`${where} carries "${id}", which ${IDS_FILE} does not list (pnpm ids --write)`);
+      }
     }
   }
   return errors;
 }
 
-/** Checks the collected tests against the manifest entries. Returns one message per problem. */
-export function checkManifest(entries: readonly ManifestEntry[], tests: readonly CollectedTest[]) {
-  const errors = checkIds(entries, tests);
-  const covered = new Set(tests.flatMap((t) => idsInTitle(t.name)));
-  for (const e of entries) {
-    if (e.kind !== "manual" && !covered.has(e.id)) errors.push(noTest(e));
-  }
-  return errors;
+const uncarried = (id: string) =>
+  `${IDS_FILE} lists "${id}", which no test carries (delete its line if the ID is retired)`;
+
+/** One message per listed ID that no collected test carries. */
+export function checkListed(listed: readonly string[], tests: readonly CollectedTest[]) {
+  const carried = new Set(tests.flatMap((t) => idsInTitle(t.name)));
+  return listed.filter((id) => !carried.has(id)).map(uncarried);
 }
 
-const noTest = (e: ManifestEntry) =>
-  `manifest entry "${e.id}" (${e.kind}) has no test carrying its ID`;
+/** Git's conflict markers: writing keeps the IDs of both sides and drops only these lines. */
+const CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/;
+
+/**
+ * The text of tests/ids.txt with the carried IDs added: every listed ID kept, each once, sorted.
+ * Any other line refuses, because dropping it could erase the one record of a lost test.
+ */
+export function withCarried(
+  text: string,
+  tests: readonly CollectedTest[],
+): { text: string; added: string[] } | { errors: string[] } {
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  const errors = lines.flatMap((line, index) =>
+    ID.test(line) || CONFLICT_MARKER.test(line)
+      ? []
+      : [
+          `${IDS_FILE} line ${String(index + 1)}: ${JSON.stringify(line)} is not a test ID. ` +
+            "Correct or delete it by hand; nothing was written.",
+        ],
+  );
+  if (errors.length > 0) return { errors };
+  const listed = new Set(lines.filter((line) => ID.test(line)));
+  const added = [...new Set(tests.flatMap((t) => idsInTitle(t.name)))]
+    .filter((id) => !listed.has(id))
+    .sort();
+  const ids = [...new Set([...listed, ...added])].sort();
+  return { text: ids.map((id) => `${id}\n`).join(""), added };
+}
 
 /** A name that marks a file as a test in some runner: *.test.* or *.spec.*, or code in __tests__/. */
 const TEST_LIKE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)__tests__\/.*\.[cm]?[jt]sx?$/;
@@ -388,11 +384,11 @@ export interface Change {
 }
 
 /**
- * The entries whose ID tag the change removed from a line and that no file of the tree still
+ * The listed IDs whose tag the change removed from a line and that no file of the tree still
  * tags. A tag is found in the text, so an ID only ever built as its file runs is not seen here.
  */
-export function orphanedEntries(
-  entries: readonly ManifestEntry[],
+export function orphanedIds(
+  listed: readonly string[],
   change: Change,
   root: string = repoRoot,
 ): string[] {
@@ -411,68 +407,122 @@ export function orphanedEntries(
       .filter((line) => line.startsWith("-") && !line.startsWith("---"))
       .flatMap(idsInTitle),
   );
-  const candidates = entries.filter((e) => e.kind !== "manual" && removed.has(e.id));
+  const candidates = listed.filter((id) => removed.has(id));
   if (candidates.length === 0) return [];
-  const tags = candidates.map((e) => `[${e.id}]`);
   const found = git(
     root,
     ["grep", "-h", "-o", "-I", "-F", "--untracked", "-f", "-"],
-    tags.join("\n"),
+    candidates.map((id) => `[${id}]`).join("\n"),
   );
   const still = new Set(found.split(/\r?\n/));
-  return candidates.filter((e) => !still.has(`[${e.id}]`)).map(noTest);
+  return candidates.filter((id) => !still.has(`[${id}]`)).map(uncarried);
 }
 
 /**
  * The ID check `pnpm check` can make in a few seconds: every test it ran, and every other test
- * whose ID is in its source and every end-to-end test, carries IDs the manifest holds, and every
- * entry whose tag the change removed is still tagged somewhere. A merge can keep a test whose
- * entry the branch took out, in a file the change does not reach.
+ * whose ID is in its source and every end-to-end test, carries listed IDs, and every listed ID
+ * whose tag the change removed is still tagged somewhere. A merge can keep a test whose ID the
+ * branch took out of the list, in a file the change does not reach.
  */
 export async function checkIdsQuickly(
   ran: readonly CollectedTest[],
   change: Change,
   root: string = repoRoot,
 ): Promise<{ errors: string[]; tests: number }> {
-  const manifest = parseManifest(
-    JSON.parse(readFileSync(join(root, "tests", "manifest.json"), "utf8")),
-  );
-  const orphans = orphanedEntries(manifest.entries, change, root);
+  const list = readIds(root);
+  const orphans = orphanedIds(list.ids, change, root);
   const ranFiles = new Set(ran.map((t) => t.file));
   const others = (await taggedTestsInSource(root)).filter((t) => !ranFiles.has(t.file));
   const e2e = collectE2e(root);
   const tests = [...ran, ...others, ...e2e.tests];
   return {
-    errors: [...manifest.errors, ...e2e.errors, ...checkIds(manifest.entries, tests), ...orphans],
+    errors: [...list.errors, ...e2e.errors, ...checkIds(new Set(list.ids), tests), ...orphans],
     tests: tests.length,
   };
 }
 
-/** Reads tests/manifest.json and checks every test and test file against it. */
-export async function verifyManifest(
-  root: string = repoRoot,
-): Promise<{ errors: string[]; tests: number }> {
-  const parsed = parseManifest(
-    JSON.parse(readFileSync(join(root, "tests", "manifest.json"), "utf8")),
-  );
-  const collection = await collectTests(root);
+/** Every test, Vitest's and Playwright's, with the errors of collecting them. */
+async function collectAll(root: string): Promise<Collection> {
+  const vitest = await collectTests(root);
   const e2e = collectE2e(root);
   return {
-    errors: [
-      ...parsed.errors,
-      ...collection.errors,
-      ...e2e.errors,
-      ...checkTestFiles(testLikeFiles(root), collection.files),
-      ...checkManifest(parsed.entries, [...collection.tests, ...e2e.tests]),
-    ],
-    tests: collection.tests.length + e2e.tests.length,
+    tests: [...vitest.tests, ...e2e.tests],
+    files: vitest.files,
+    errors: [...vitest.errors, ...e2e.errors],
   };
 }
 
-if (import.meta.main) {
-  // An optional argument checks another tree, which the regression test uses for its fixture.
-  const { errors, tests } = await verifyManifest(process.argv[2] ?? repoRoot);
-  for (const e of errors) console.error(e);
-  console.log(`manifest: ${String(tests)} tests checked, ${String(errors.length)} problems`);
-  process.exitCode = errors.length > 0 ? 1 : 0;
+/** Checks every test and test file against tests/ids.txt, and the list against the tests. */
+export async function verifyIds(
+  root: string = repoRoot,
+): Promise<{ errors: string[]; tests: number }> {
+  const list = readIds(root);
+  const collection = await collectAll(root);
+  return {
+    errors: [
+      ...list.errors,
+      ...collection.errors,
+      ...checkTestFiles(testLikeFiles(root), collection.files),
+      ...checkIds(new Set(list.ids), collection.tests),
+      ...checkListed(list.ids, collection.tests),
+    ],
+    tests: collection.tests.length,
+  };
 }
+
+/** `pnpm ids`, `pnpm ids <text>`, `pnpm ids --write`, `pnpm ids --check`. Returns the exit code. */
+async function main(argv: readonly string[]): Promise<number> {
+  let root = repoRoot;
+  let mode: "list" | "write" | "check" = "list";
+  let text = "";
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] ?? "";
+    if (arg === "--write") mode = "write";
+    else if (arg === "--check") mode = "check";
+    else if (arg === "--root" && argv[i + 1] !== undefined) root = argv[(i += 1)] ?? root;
+    else if (!arg.startsWith("--") && text === "") text = arg;
+    else {
+      console.error("usage: pnpm ids [text] | --write | --check  [--root <dir>]");
+      return 2;
+    }
+  }
+  if (mode === "check") {
+    const { errors, tests } = await verifyIds(root);
+    for (const e of errors) console.error(e);
+    console.log(`test IDs: ${String(tests)} tests checked, ${String(errors.length)} problems`);
+    return errors.length > 0 ? 1 : 0;
+  }
+  const collection = await collectAll(root);
+  for (const e of collection.errors) console.error(e);
+  if (mode === "write") {
+    // A file that failed to load hides its tests, so the list is left as it is.
+    if (collection.errors.length > 0) {
+      console.error(`${IDS_FILE}: nothing written, because the tests could not all be collected`);
+      return 1;
+    }
+    const path = join(root, IDS_FILE);
+    const before = existsSync(path) ? readFileSync(path, "utf8") : "";
+    const after = withCarried(before, collection.tests);
+    if ("errors" in after) {
+      for (const e of after.errors) console.error(e);
+      return 1;
+    }
+    if (after.text !== before) writeFileSync(path, after.text);
+    for (const id of after.added) console.log(`added ${id}`);
+    console.log(`${IDS_FILE}: ${String(after.added.length)} added, none removed`);
+  } else {
+    const needle = text.toLowerCase();
+    const rows = collection.tests
+      .flatMap((t) =>
+        idsInTitle(t.name).map(
+          (id) => `${id}  ${t.file}${t.line === undefined ? "" : `:${String(t.line)}`}  ${t.name}`,
+        ),
+      )
+      .filter((row) => row.toLowerCase().includes(needle))
+      .sort();
+    for (const row of rows) console.log(row);
+  }
+  return collection.errors.length > 0 ? 1 : 0;
+}
+
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

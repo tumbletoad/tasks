@@ -20,7 +20,7 @@ import { fixtureBytes, fixtureEntry, fixtureFiles } from "./fixtures.ts";
 const WINDOWS = process.platform === "win32";
 const BRIEF = "Fixture brief: call the probe, then reply.\n";
 
-// Made in beforeAll, not at import: collecting this file (the manifest check lists every test)
+// Made in beforeAll, not at import: collecting this file (the test-ID check lists every test)
 // must not leave a folder behind.
 let tempRoot = "";
 beforeAll(() => {

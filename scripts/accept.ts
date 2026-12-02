@@ -1,11 +1,5 @@
-// pnpm accept m<N> [--part <name>] [--profile <p>] [--installed <folder>]: runs
-// the `ci` entries of tests/manifest.json that milestones M1 to M<N> own in the profile, and lists
-// the `manual` ones. A part is the subset one step owns, such as `pnpm accept m1 --part cli`;
-// the parts are listed in PARTS below.
-//
-// Without `--installed` a run takes the `ci` and `installed` entries, from source. With
-// `--installed <root or folder>` it takes the `installed` ones (those that also run
-// against an installed build), against:
+// pnpm accept <part> --installed <root or folder>: runs the tests of one part against an
+// installed build:
 //   - an install root that an install script made (it holds home.marker and current): its
 //     current version folder, and the root itself for the tests of the install as installed,
 //   - a built version folder (`pnpm build` writes one to dist/<platform>/<version>/), or a
@@ -15,25 +9,27 @@
 // (packages/cli/test/cli-harness.ts), so no test changes the install it was given.
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parseManifest, PROFILES, type ManifestEntry } from "./manifest.ts";
-import { binPath, repoRoot, runNode } from "./run.ts";
+import { createVitest } from "vitest/node";
+import { idsInTitle } from "./test-ids.ts";
 
-/** The parts of a milestone's acceptance: the manifest IDs each one runs. */
-export const PARTS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
-  m1: {
-    // The CLI against a real service child in a temporary TTASKS_HOME.
-    cli: ["A2.3.10.cli.accept"],
-    // The check that the bundles behave like the source, with --installed: the CLI's
-    // acceptance, with the folder's integrity and runtime rows and `ttasks mcp` as the build's own
-    // bridge through the launcher, and the space verbs, whose writes, backups and restores run in
-    // the built service's storage, space-admin and maintenance workers.
-    build: ["A2.3.10.cli.accept", "A2.3.10.cli.space"],
-  },
-  m2: {
-    // M1's build part, and the launch shim from the build: `ttasks shim` through the folder's
-    // launcher against the folder's own bundled service.
-    build: ["A2.3.10.cli.accept", "A2.3.10.cli.space", "A4.5.shim.installed"],
-  },
+/**
+ * The parts: the test IDs each one runs. Each test named here must run against the build the
+ * variables below name, or the part runs it from source and passes without testing the build.
+ */
+export const PARTS: Readonly<Record<string, readonly string[]>> = {
+  // The build's own check (build.yml): the CLI's acceptance, with the folder's integrity and
+  // runtime rows and `ttasks mcp` as the build's own bridge through the launcher; the space verbs,
+  // whose writes, backups and restores run in the built service's storage, space-admin and
+  // maintenance workers; and `ttasks shim` through the folder's launcher against its own service.
+  build: ["A2.3.10.cli.accept", "A2.3.10.cli.space", "A4.5.shim.installed"],
+  // After `pnpm smoke`, against the install it made: the CLI, the space verbs, a space an older
+  // version wrote, and the install root as installed.
+  smoke: [
+    "A2.3.10.cli.accept",
+    "A2.3.10.cli.space",
+    "A2.3.10.cli.space.older",
+    "A2.3.12.4.install.installed-root",
+  ],
 };
 
 /** The variable that tells the test harness which built version folder to run. */
@@ -75,118 +71,76 @@ export function versionFolderOf(path: string): string | undefined {
 }
 
 export interface AcceptArgs {
-  readonly milestone: number;
-  readonly part: string | undefined;
-  readonly profile: string;
-  readonly installed: string | undefined;
+  readonly part: string;
+  readonly installed: string;
 }
+
+const USAGE = `usage: pnpm accept <${Object.keys(PARTS).join("|")}> --installed <root or folder>`;
 
 export function parseAcceptArgs(argv: readonly string[]): AcceptArgs | string {
-  const [target, ...rest] = argv;
-  const match = /^m([1-9][0-9]?)$/.exec(target ?? "");
-  if (match === null)
-    return "usage: pnpm accept m<N> [--part <name>] [--profile <p>] [--installed <folder>]";
-  let part: string | undefined;
-  let profile = "v1";
-  let installed: string | undefined;
-  for (let i = 0; i < rest.length; i += 1) {
-    const flag = rest[i];
-    const value = rest[i + 1];
-    if (value === undefined) return `${String(flag)} needs a value`;
-    if (flag === "--part") part = value;
-    else if (flag === "--profile") profile = value;
-    else if (flag === "--installed") installed = value;
-    else return `unknown option ${String(flag)}`;
-    i += 1;
-  }
-  if (!(PROFILES as readonly string[]).includes(profile)) return `unknown profile ${profile}`;
-  const milestone = Number(match[1]);
-  if (part !== undefined && PARTS[`m${String(milestone)}`]?.[part] === undefined) {
-    return `m${String(milestone)} has no part ${part}`;
-  }
-  return { milestone, part, profile, installed };
+  const [part, flag, installed, ...rest] = argv;
+  if (flag !== "--installed" || installed === undefined || rest.length > 0) return USAGE;
+  if (part === undefined || PARTS[part] === undefined) return `no part ${String(part)}. ${USAGE}`;
+  return { part, installed };
 }
 
-/** The entries an acceptance run takes: owned by M1 to M<N>, in the profile, of the part. */
-export function selectEntries(
-  entries: readonly ManifestEntry[],
-  args: AcceptArgs,
-): ManifestEntry[] {
-  const part =
-    args.part === undefined ? undefined : PARTS[`m${String(args.milestone)}`]?.[args.part];
-  return entries.filter((entry) => {
-    const owner = Number(entry.owner.slice(1));
-    return (
-      owner >= 1 &&
-      owner <= args.milestone &&
-      entry.profiles.includes(args.profile) &&
-      (part === undefined || part.includes(entry.id))
-    );
-  });
-}
-
-/**
- * The entries a run executes: `ci` and `installed` from source, only `installed`
- * against an installed build. `manual` ones are listed, never run.
- */
-export function runnable(chosen: readonly ManifestEntry[], args: AcceptArgs): ManifestEntry[] {
-  return chosen.filter((e) =>
-    args.installed === undefined
-      ? e.kind === "ci" || e.kind === "installed"
-      : e.kind === "installed",
-  );
+/** One message per ID of the part that no test of the run carries: the part would pass without it. */
+export function unselected(
+  part: string,
+  ids: readonly string[],
+  testNames: readonly string[],
+): string[] {
+  const carried = new Set(testNames.flatMap(idsInTitle));
+  return ids
+    .filter((id) => !carried.has(id))
+    .map((id) => `${part}: no test of the product project carries "${id}", so nothing runs it`);
 }
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function run(argv: readonly string[]): number {
+async function run(argv: readonly string[]): Promise<number> {
   const args = parseAcceptArgs(argv);
   if (typeof args === "string") {
     console.error(args);
     return 2;
   }
-  if (args.installed !== undefined) {
-    const current = currentFolderOf(args.installed);
-    const folder = current ?? versionFolderOf(args.installed);
-    if (folder === undefined) {
-      console.error(
-        "--installed names no install root (home.marker and current) and no version folder (manifest.json).",
-      );
-      return 2;
-    }
-    if (current !== undefined) {
-      console.log(`against the install at ${resolve(args.installed)}, version folder ${folder}`);
-      process.env[INSTALL_ROOT_VAR] = resolve(args.installed);
-    } else {
-      console.log(`against the built version folder ${folder}`);
-    }
-    process.env[INSTALLED_VAR] = folder;
+  const current = currentFolderOf(args.installed);
+  const folder = current ?? versionFolderOf(args.installed);
+  if (folder === undefined) {
+    console.error(
+      "--installed names no install root (home.marker and current) and no version folder (manifest.json).",
+    );
+    return 2;
   }
-  const { entries, errors } = parseManifest(
-    JSON.parse(readFileSync(join(repoRoot, "tests", "manifest.json"), "utf8")) as unknown,
+  if (current !== undefined) {
+    console.log(`against the install at ${resolve(args.installed)}, version folder ${folder}`);
+    process.env[INSTALL_ROOT_VAR] = resolve(args.installed);
+  } else {
+    console.log(`against the built version folder ${folder}`);
+  }
+  process.env[INSTALLED_VAR] = folder;
+  const ids = PARTS[args.part] ?? [];
+  console.log(`running ${args.part}: ${ids.join(", ")}`);
+  const vitest = await createVitest({
+    watch: false,
+    project: ["product"],
+    testNamePattern: new RegExp(`\\[(${ids.map(escape).join("|")})\\]`),
+  });
+  let result: Awaited<ReturnType<typeof vitest.start>>;
+  try {
+    result = await vitest.start();
+  } finally {
+    await vitest.close();
+  }
+  // Tests the pattern leaves out are still collected, so a part's ID that no test of the run
+  // carries is one the part names in vain.
+  const names = result.testModules.flatMap((m) =>
+    [...m.children.allTests()].map((t) => t.fullName),
   );
-  if (errors.length > 0) {
-    for (const error of errors) console.error(error);
-    return 1;
-  }
-  const chosen = selectEntries(entries, args);
-  const ci = runnable(chosen, args);
-  const manual = chosen.filter((e) => e.kind === "manual");
-  for (const entry of manual) console.log(`manual, open: ${entry.id} ${entry.title}`);
-  if (ci.length === 0) {
-    console.log("no ci entries to run");
-    return 0;
-  }
-  console.log(`running ${String(ci.length)} entries: ${ci.map((e) => e.id).join(", ")}`);
-  const pattern = `\\[(${ci.map((e) => escape(e.id)).join("|")})\\]`;
-  const result = runNode(binPath("vitest", "vitest"), [
-    "run",
-    "--project",
-    "product",
-    "--testNamePattern",
-    pattern,
-  ]);
-  return result.status ?? 1;
+  const missing = unselected(args.part, ids, names);
+  for (const m of missing) console.error(m);
+  const passed = result.unhandledErrors.length === 0 && result.testModules.every((m) => m.ok());
+  return passed && missing.length === 0 ? 0 : 1;
 }
 
-if (import.meta.main) process.exit(run(process.argv.slice(2)));
+if (import.meta.main) process.exit(await run(process.argv.slice(2)));

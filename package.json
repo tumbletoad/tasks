@@ -20,6 +20,7 @@
     "seed": "node scripts/seed.ts",
     "ttasks": "node packages/cli/src/bin.ts",
     "accept": "node scripts/accept.ts",
+    "ids": "node scripts/test-ids.ts",
     "build": "node scripts/build.ts",
     "build:web": "node packages/web/build.ts",
     "desktop": "node apps/desktop/dev.ts",

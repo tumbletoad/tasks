@@ -33,7 +33,7 @@ import {
   type Selection,
 } from "./check-plan.ts";
 import { changedSince } from "./verify-base.ts";
-import { checkIdsQuickly, E2E_CONFIG, type Change, type CollectedTest } from "./manifest.ts";
+import { checkIdsQuickly, E2E_CONFIG, type Change, type CollectedTest } from "./test-ids.ts";
 import { binPath, LINT_NODE_FLAGS, repoRoot, runNodeCaptured, type Captured } from "./run.ts";
 import { CRUISE_ROOTS, generated, runtime, typecheck } from "./steps.ts";
 
@@ -482,7 +482,7 @@ notRun.push(
     : "lint of the files the change did not edit, which may use what it changed",
 );
 notRun.push(
-  "the test manifest's check that every entry the change did not touch has a test, and of IDs " +
+  "the test-ID check that every listed ID the change did not touch has a test, and of IDs " +
     "in titles built as their file runs, in files the check did not run (pnpm verify)",
 );
 if (browserSkipped !== "") notRun.push(`browser tests: ${browserSkipped}`);
