@@ -672,8 +672,22 @@ export function Space(props: {
   };
   const openTask = (task: TaskRow) => {
     Keyboard.dismiss();
+    threadWanted.current = false;
     setStep(undefined);
     setOpen(task);
+  };
+  /**
+   * After Send, the thread's head at the top of what shows, so the note is seen as it lands. The
+   * card lays out again after it (the field empties, the note waits, then lands, a question it
+   * answers goes), and a scroll made before a layout can be cut short by it: each layout while the
+   * wish stands scrolls again. It ends when the person drags, goes into a field of the card, or the
+   * card changes.
+   */
+  const threadWanted = useRef(false);
+  const bringThread = () => {
+    const at = (shownStep === undefined ? threadAt : stepThreadAt).current;
+    const scroll = shownStep === undefined ? cardScroll : stepScroll;
+    if (at !== undefined) scroll.current?.scrollTo({ y: at });
   };
   /**
    * A step opens over the card the sheet opened with, which stays where it was for Back. A step
@@ -681,6 +695,7 @@ export function Space(props: {
    */
   const openStep = (next: TaskRow) => {
     Keyboard.dismiss();
+    threadWanted.current = false;
     setStep(next);
   };
   /**
@@ -716,6 +731,13 @@ export function Space(props: {
         scroll={scroll}
         notice={closed}
         threadAt={thread}
+        onSettled={() => {
+          // Only the card in front: the one under a step lays out unseen.
+          if (threadWanted.current && (shownStep ?? cardShown)?.id === task.id) bringThread();
+        }}
+        onDragged={() => {
+          threadWanted.current = false;
+        }}
         steps={
           <Steps
             task={task}
@@ -739,6 +761,9 @@ export function Space(props: {
               if (stepHold !== undefined) undo(stepHold);
             }}
             onOpen={openStep}
+            onField={() => {
+              threadWanted.current = false;
+            }}
           />
         }
         onClose={close}
@@ -920,10 +945,8 @@ export function Space(props: {
                   refused={view?.refused ?? []}
                   colors={colors}
                   onSent={() => {
-                    // The thread's head at the top of what shows, so the note is seen as it lands.
-                    const at = (shownStep === undefined ? threadAt : stepThreadAt).current;
-                    const scroll = shownStep === undefined ? cardScroll : stepScroll;
-                    if (at !== undefined) scroll.current?.scrollTo({ y: at });
+                    threadWanted.current = true;
+                    bringThread();
                   }}
                 />
               ),
@@ -932,6 +955,7 @@ export function Space(props: {
         footerOptions={{ position: "absolute" }}
         onDidDismiss={() => {
           leaving.current = undefined;
+          threadWanted.current = false;
           setOpen(undefined);
           setStep(undefined);
           setReading(undefined);

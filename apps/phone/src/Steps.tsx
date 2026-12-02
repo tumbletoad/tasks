@@ -40,6 +40,8 @@ export function Steps(props: {
   onCheck: (step: TaskRow) => void;
   onUndo: (step: TaskRow) => void;
   onOpen: (step: TaskRow) => void;
+  /** The person goes into the field for a new subtask. */
+  onField: () => void;
 }) {
   const { task, rows, checked, waiting, landing, refused, session, live, colors } = props;
   const openRows = rows.filter((r) => r.lifecycle === "active" || checked.has(r.id));
@@ -172,6 +174,7 @@ export function Steps(props: {
               if (title.trim() === "") setAdding(false);
             }}
             autoFocus
+            onFocus={props.onField}
             placeholder={WORDS.stepTitle}
             placeholderTextColor={colors.muted}
             accessibilityLabel={WORDS.newStep(task.title)}
