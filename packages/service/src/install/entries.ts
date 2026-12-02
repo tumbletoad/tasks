@@ -12,6 +12,7 @@ import { PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/te
 import { blockedMessage, movedMessage, portUnsaved, unsavedMessage } from "../http/messages.ts";
 import {
   autostartLine,
+  autostartStatus,
   applyPlan,
   NO_UNIT_LINE,
   planInstall,
@@ -20,6 +21,7 @@ import {
   serviceStatus,
   startService,
   stopService,
+  type EntryInfo,
   type Plan,
   type RestartOutcome,
   type ServiceAnswer,
@@ -252,38 +254,68 @@ function runningText(outcome: StartOutcome): string {
 }
 
 /** Where a person finds the entry that starts the service, as a sentence. */
-function entryPlace(ctx: ServiceContext, plan: Plan): string {
+function entryPlace(ctx: ServiceContext, entry: EntryInfo): string {
   switch (ctx.platform) {
     case "win32":
       return "Task Manager lists it in Startup apps";
     case "linux":
-      return `Its systemd user unit is ${plan.entry.name}`;
+      return `Its systemd user unit is ${entry.name}`;
     case "darwin":
-      return `Its launch agent is ${plan.entry.name}`;
+      return `Its launch agent is ${entry.name}`;
   }
 }
 
 /** What install did: when the service starts from now on, that it runs, where its entry is, and the undo. */
 function installedText(
   ctx: ServiceContext,
-  plan: Plan,
-  started: StartOutcome | undefined,
+  entry: EntryInfo,
+  installed: ServiceInstalled,
   style: TerminalStyle,
 ): string {
-  const runs = started !== undefined;
+  const { starts, runs } = installed;
   const head =
-    plan.starts === "turned_off"
+    starts === "turned_off"
       ? style.warn(
           `${PRODUCT_NAME} does not start when you sign in: it is turned off in Startup apps (Task Manager).${runs ? " It runs now." : ""}`,
         )
       : style.done(
-          `${PRODUCT_NAME} starts by itself ${plan.starts === "boot" ? "at boot" : "when you sign in"}${runs ? ", and it runs now" : ""}.`,
+          `${PRODUCT_NAME} starts by itself ${starts === "boot" ? "at boot" : "when you sign in"}${runs ? ", and it runs now" : ""}.`,
         );
   const detail =
-    plan.starts === "turned_off"
+    starts === "turned_off"
       ? "Turn it on there to have it start by itself."
-      : `${entryPlace(ctx, plan)}. To stop it starting by itself: ${style.command(`${CLI_NAME} service uninstall`)}`;
-  return `${head}\n  ${style.dim(detail)}\n${runs ? portText(started.status) : ""}`;
+      : `${entryPlace(ctx, entry)}. To stop it starting by itself: ${style.command(`${CLI_NAME} service uninstall`)}`;
+  return `${head}\n  ${style.dim(detail)}\n${installed.note}`;
+}
+
+/** Install's result: in the install's own message when that asks for it, else printed. */
+function sayInstalled(
+  ctx: ServiceContext,
+  entry: EntryInfo,
+  installed: ServiceInstalled,
+  io: EntryIO,
+): void {
+  if (io.installed !== undefined) io.installed(installed);
+  else io.out(installedText(ctx, entry, installed, io.style ?? PLAIN_STYLE));
+}
+
+/**
+ * When this install's entry is there exactly as install writes it, and the OS starts the service
+ * by it: when it starts, and whether it runs now. Install then has nothing to change.
+ */
+async function settledEntry(
+  ctx: ServiceContext,
+): Promise<{ entry: EntryInfo; installed: ServiceInstalled } | undefined> {
+  const { entry, autostart, starts } = await autostartStatus(ctx);
+  if (entry.state !== "ours" || !entry.current || starts.on !== true) return undefined;
+  return {
+    entry,
+    installed: {
+      starts: autostart.kind === "systemd" && autostart.linger === "yes" ? "boot" : "sign_in",
+      runs: (await ctx.probe()).answers,
+      note: "",
+    },
+  };
 }
 
 /** After a start: the line that the UI's port could not be saved, when it could not. */
@@ -429,6 +461,18 @@ async function changeEntry(
   flags: ServiceFlags,
   io: EntryIO,
 ): Promise<number> {
+  // An agent's shell may not change whether and how the service runs. An entry that is already
+  // this install's and on needs no change, so install says when the service starts, as it would
+  // after installing it: an agent may install an update for its person.
+  if (verb === "install" && ctx.agentShell && flags.dryRun !== true) {
+    const settled = await settledEntry(ctx);
+    if (settled !== undefined) {
+      if (flags.json === true) {
+        io.out(json({ verb, entry: settled.entry, steps: [], notes: [], applied: false }));
+      } else sayInstalled(ctx, settled.entry, settled.installed, io);
+      return 0;
+    }
+  }
   const plan = verb === "install" ? await planInstall(ctx) : await planUninstall(ctx);
   const asked = flags.yes !== true || flags.dryRun === true || plan.steps.length === 0;
   const told = verb === "uninstall" && flags.yes === true && flags.dryRun !== true;
@@ -466,14 +510,16 @@ async function changeEntry(
     return 0;
   }
   if (verb === "install") {
-    const starts = plan.starts ?? "sign_in";
-    if (io.installed !== undefined) {
-      io.installed({
-        starts,
+    sayInstalled(
+      ctx,
+      plan.entry,
+      {
+        starts: plan.starts ?? "sign_in",
         runs: applied.started !== undefined,
         note: applied.started === undefined ? "" : portText(applied.started.status),
-      });
-    } else io.out(installedText(ctx, plan, applied.started, io.style ?? PLAIN_STYLE));
+      },
+      io,
+    );
   } else if (uninstalled !== undefined) uninstalled(true);
   else {
     io.out(

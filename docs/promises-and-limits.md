@@ -645,7 +645,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   why. On Windows it takes back only the Start menu, Path and Settings > Apps entries this install
   added, keeps the Path entry while another program is in that folder, and ends what still runs
   of this TTasks itself (a command in another terminal, an agent app's TTasks tools) once your
-  work is saved, never another program, also not one in the same folder.
+  work is saved, never another program, also not one in the same folder. Uninstall in Settings >
+  Apps runs this same uninstall.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.

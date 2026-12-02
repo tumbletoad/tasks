@@ -19,6 +19,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
+import { serviceEntry } from "@ttasks/service/install";
+import {
+  captureIO,
+  fakeContext,
+  MemoryRegistry,
+  NOT_ELEVATED,
+} from "@ttasks/service/test/install-fakes";
+import { packageIdentity } from "../../service/src/hub/identity.ts";
 import { writeVersionManifest } from "../../service/src/version/folder.ts";
 import { currentFor, writeCurrent, writeInstallRecord } from "../../service/src/version/switch.ts";
 import type { WindowsEntry } from "@ttasks/service/version-uninstall";
@@ -315,6 +323,66 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       expect(asked).toEqual(["Press Enter to close this window. "]);
       expect(ran.stdout).toContain("program is uninstalled.");
       expect(existsSync(join(root, "versions"))).toBe(false);
+    },
+  );
+
+  test.runIf(linux || process.platform === "win32")(
+    "from Settings > Apps it runs inside Windows' Settings package and goes through; inside another app's package the service refuses and the program stays",
+    async () => {
+      const settings = "windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_cw5n1h2txyewy";
+      for (const [pkg, code] of [
+        [settings, 0],
+        ["OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0", 1],
+      ] as const) {
+        const { root, versionFolder } = installHere();
+        // The service step as the real one runs it, against a stand-in registry and service, with
+        // the identity the launcher passes from the package. Its entry was installed at a terminal.
+        const registry = new MemoryRegistry();
+        const before = registry.dump();
+        const terminal = fakeContext({ platform: "win32", dir: join(root, "service"), registry });
+        expect(
+          await serviceEntry("install", { yes: true }, captureIO().io, () => terminal.ctx),
+        ).toBe(0);
+        const fake = fakeContext({
+          platform: "win32",
+          dir: join(root, "service"),
+          registry,
+          identity: { ...NOT_ELEVATED, package: packageIdentity({ TTASKS_PACKAGE: pkg }) },
+        });
+        const s = steps();
+        const ran = await runMain(["uninstall", "--from-settings"], {
+          home: root,
+          tty: true,
+          env: { TTASKS_PACKAGE: pkg },
+          ask: () => Promise.resolve(true),
+          main: {
+            versionFolder,
+            uninstallSteps: {
+              ...s.uninstallSteps,
+              service: async () => {
+                const heard = captureIO();
+                const code = await serviceEntry(
+                  "uninstall",
+                  { yes: true },
+                  heard.io,
+                  () => fake.ctx,
+                );
+                return { code, said: heard.text() + heard.errors(), removed: code === 0 };
+              },
+            },
+          },
+        });
+        expect(ran.code, ran.stderr).toBe(code);
+        if (code === 0) {
+          expect(ran.stdout).toContain("program is uninstalled.");
+          expect(registry.dump()).toEqual(before);
+          expect(existsSync(join(root, "versions"))).toBe(false);
+        } else {
+          expect(ran.stderr).toContain("so the program stays");
+          expect(registry.dump()).not.toEqual(before);
+          expect(existsSync(join(root, "versions"))).toBe(true);
+        }
+      }
     },
   );
 });

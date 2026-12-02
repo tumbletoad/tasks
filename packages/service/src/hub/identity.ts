@@ -4,7 +4,7 @@
 // its writes and so create a second service.
 //
 // - Package identity: ttasks.exe and ttasksw.exe pass GetCurrentPackageFullName to Node as
-//   TTASKS_PACKAGE (A2 3.5 rule 2). Any non-empty value is a package.
+//   TTASKS_PACKAGE (A2 3.5 rule 2). Any non-empty value is a package, but Windows' own Settings app's.
 // - Root: UID or effective UID 0 on Linux and macOS.
 // - Elevated: Windows has no Node API for the token, so the service reads its own token's
 //   mandatory label with System32's whoami.exe, by SID, which no locale changes. High (12288) and
@@ -29,10 +29,24 @@ export interface Identity {
   readonly package: string | null;
 }
 
-/** The package identity the launcher passed, or null. */
+/**
+ * Windows' Settings app: its package's name and the publisher ID of Windows itself. Settings > Apps
+ * runs every classic program's uninstaller inside this package, and it virtualises nothing, so a
+ * process started from there writes where any other does.
+ */
+const SETTINGS = { name: "windows.immersivecontrolpanel", publisher: "cw5n1h2txyewy" } as const;
+
+/** The package identity the launcher passed, or null: none, or Windows' Settings app's. */
 export function packageIdentity(env: Readonly<Record<string, string | undefined>>): string | null {
   const value = env[TTASKS_PACKAGE];
-  return value === undefined || value.trim() === "" ? null : value;
+  if (value === undefined || value.trim() === "") return null;
+  // A full name is <name>_<version>_<architecture>_<resource ID>_<publisher ID>.
+  const parts = value.split("_");
+  const settings =
+    parts.length === 5 &&
+    parts[0]?.toLowerCase() === SETTINGS.name &&
+    parts[4]?.toLowerCase() === SETTINGS.publisher;
+  return settings ? null : value;
 }
 
 /** The mandatory label SIDs of Windows integrity levels (S-1-16-<rid>). */

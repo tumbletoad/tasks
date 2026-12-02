@@ -49,13 +49,27 @@ describe("[A2.3.3.hub.refusals] who the service runs as", () => {
     expect(integrityLevel(row("S-1-16-12288", "Group", "S-1-5-21-1-2-3-1001"))).toBeUndefined();
   });
 
-  test("package identity is the launcher's TTASKS_PACKAGE, any non-empty value", () => {
+  test("package identity is the launcher's TTASKS_PACKAGE, any non-empty value but Windows' Settings app's", () => {
     expect(packageIdentity({})).toBeNull();
     expect(packageIdentity({ TTASKS_PACKAGE: "" })).toBeNull();
     expect(packageIdentity({ TTASKS_PACKAGE: "  " })).toBeNull();
-    expect(packageIdentity({ TTASKS_PACKAGE: "Claude_1.0.0.0_x64__pzs8sxrjxfjjc" })).toBe(
+    for (const app of [
       "Claude_1.0.0.0_x64__pzs8sxrjxfjjc",
-    );
+      // Settings' name under another publisher, or its name and publisher in other places.
+      "windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_8wekyb3d8bbwe",
+      "windows.immersivecontrolpanel.evil_10.0.8.1000_neutral_neutral_cw5n1h2txyewy",
+      "Other_1.0.0.0_x64_windows.immersivecontrolpanel_cw5n1h2txyewy",
+      "windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_cw5n1h2txyewy_x",
+    ]) {
+      expect(packageIdentity({ TTASKS_PACKAGE: app })).toBe(app);
+    }
+    // Settings > Apps runs an uninstaller in its own package, which virtualises nothing.
+    for (const settings of [
+      "windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_cw5n1h2txyewy",
+      "Windows.ImmersiveControlPanel_10.0.9.1000_neutral__cw5n1h2txyewy",
+    ]) {
+      expect(packageIdentity({ TTASKS_PACKAGE: settings })).toBeNull();
+    }
   });
 
   test("the real check runs on this machine and gives an answer", () => {
