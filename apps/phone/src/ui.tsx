@@ -68,11 +68,12 @@ export function Button(props: {
 }) {
   const { label, onPress, colors, primary = false, disabled = false, quiet = false } = props;
   return (
+    // Disabled, it still takes a tap and does nothing: a tap that fell through to a scroll view
+    // would put the keyboard away from the field beside it.
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
       hitSlop={quiet ? 12 : 0}
       style={({ pressed }) => [
         quiet ? styles.quiet : styles.button,

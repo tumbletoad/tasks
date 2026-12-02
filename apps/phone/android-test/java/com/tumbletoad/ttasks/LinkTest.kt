@@ -2,6 +2,10 @@ package com.tumbletoad.ttasks
 
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -308,9 +312,11 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
       ?: failed(device, "no field for a note")
     field.click()
-    field.text = "Fixture answer from the phone"
-    shown(device, "Send").click()
-    shown(device, "Waits for the computer: \u201cFixture answer from the phone\u201d")
+    typeAsKeyboard(device, "Write a note", "Fixture answer from the phone")
+    sendsOnce(device, "Write a note") { shown(device, "Send") }
+    val noteWaits = "Waits for the computer: \u201cFixture answer from the phone\u201d"
+    shown(device, noteWaits)
+    if (device.findObjects(By.text(noteWaits)).size != 1) failed(device, "the note waits more than once")
     picture(device, "note-waits.png")
     // The keyboard up for the next note, as a person taps the field again.
     (device.findObject(By.desc("Write a note")) ?: failed(device, "the field for a note went")).click()
@@ -342,11 +348,8 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
       ?: failed(device, "no field for a note")
     field.click()
-    field.text = note
-    shown(device, "Send").click()
-    holds(device, "Send did not empty the field") {
-      device.findObject(By.desc("Write a note"))?.text != note
-    }
+    typeAsKeyboard(device, "Write a note", note)
+    sendsOnce(device, "Write a note") { shown(device, "Send") }
     // How long the note stood in neither place, beside the field nor in the thread.
     val waits = "Waits for the computer: “$note”"
     val deadline = System.currentTimeMillis() + WAIT_MS
@@ -360,6 +363,7 @@ class LinkTest {
       else gap = maxOf(gap, now - since)
     }
     if (bar(device) == -1) failed(device, "the sheet closed when the note landed")
+    if (device.findObjects(By.text(note)).size != 1) failed(device, "the note is in the thread more than once")
     // In sight, keyboard up: below the sheet's bar and above the field, not under it.
     holds(device, "the landed note is not in sight between the bar and the field") {
       val shownAt = device.findObject(By.text(note))?.visibleBounds
@@ -418,6 +422,7 @@ class LinkTest {
       if (!waiting && shown == 1) break
     }
     seen("a step just added showed twice for about $twice ms, and nowhere for about $nowhere ms")
+    if (device.findObjects(inSteps(By.text(step))).size != 1) failed(device, "the subtask was added twice")
     holds(device, "the keyboard went down when the step was added") { keyboardUp() }
     device.pressBack()
     holds(device, "the first Back did not hide the keyboard") { !keyboardUp() }
@@ -445,7 +450,9 @@ class LinkTest {
     shown(device, "Plan the trip").click()
     expand(device)
     addStep(device, "Fixture step written away")
-    shown(device, "Waits for the computer: \u201cFixture step written away\u201d")
+    val waits = inSteps(By.text("Waits for the computer: \u201cFixture step written away\u201d"))
+    reach(device, waits)
+    if (device.findObjects(waits).size != 1) failed(device, "the subtask waits more than once")
     picture(device, "step-waits.png")
   }
 
@@ -459,12 +466,9 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.desc("New subtask of Plan the trip")), WAIT_MS)
       ?: failed(device, "no field for a step")
     holds(device, "the keyboard did not come up for the step") { keyboardUp() }
-    field.text = title
+    typeAsKeyboard(device, "New subtask of Plan the trip", title)
     // Add, as a person taps it: a hardware Enter makes the field put the keyboard away itself.
-    reach(device, inSteps(By.text("Add"))).click()
-    holds(device, "Add did not add the step") {
-      device.findObject(By.desc("New subtask of Plan the trip"))?.text != title
-    }
+    sendsOnce(device, "New subtask of Plan the trip") { reach(device, inSteps(By.text("Add"))) }
   }
 
   /**
@@ -484,6 +488,66 @@ class LinkTest {
       device.waitForIdle()
     }
     failed(device, "it did not come above the note's field")
+  }
+
+  /**
+   * Taps what `button` finds after words were typed into the field read as `desc`: the field is
+   * empty after, exactly, and a second tap does nothing (the caller counts what was written).
+   */
+  private fun sendsOnce(device: UiDevice, desc: String, button: () -> UiObject2) {
+    button().click()
+    holds(device, "the keyboard went down at the tap") { keyboardUp() }
+    holds(device, "the field kept its words after the tap") { wordsIn(desc) == "" }
+    // A second tap, on a button greyed now, does nothing: no words, and the keyboard stays.
+    button().click()
+    device.waitForIdle()
+    if (wordsIn(desc) != "") failed(device, "the field has words again after a second tap")
+    if (!keyboardUp()) failed(device, "the keyboard went down at a second tap")
+  }
+
+  /**
+   * Types `words` into the field read as `desc`, then lets the keyboard take its last word up as it
+   * does while it suggests: unfinished, through the keyboard's own connection to the field. A cursor
+   * put at the end of a word is what makes it do so.
+   */
+  private fun typeAsKeyboard(device: UiDevice, desc: String, words: String) {
+    val target = device.wait(Until.findObject(By.desc(desc)), WAIT_MS)
+      ?: failed(device, "no field \"$desc\"")
+    target.text = words
+    instrumentation.runOnMainSync {
+      val edit = field(desc)
+      edit.setSelection(edit.length() - 1)
+      edit.setSelection(edit.length())
+    }
+    holds(device, "the keyboard did not take the last word up, unfinished") { composing(desc) }
+  }
+
+  /** Whether the keyboard holds an unfinished word in the field read as `desc`. */
+  private fun composing(desc: String): Boolean {
+    var start = -1
+    instrumentation.runOnMainSync {
+      start = android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field(desc).text)
+    }
+    return start >= 0
+  }
+
+  /** The words in the field read as `desc`, exactly: no hint. */
+  private fun wordsIn(desc: String): String {
+    var words = ""
+    instrumentation.runOnMainSync { words = field(desc).text.toString() }
+    return words
+  }
+
+  /** The field read as `desc` and shown, in any of the app's windows: the sheet is one of its own. */
+  private fun field(desc: String): EditText =
+    WindowInspector.getGlobalWindowViews().asSequence().flatMap { within(it) }
+      .filterIsInstance<EditText>()
+      .firstOrNull { it.contentDescription?.toString() == desc && it.isShown }
+      ?: throw AssertionError("no field \"$desc\"")
+
+  private fun within(view: View): Sequence<View> = sequence {
+    yield(view)
+    if (view is ViewGroup) for (i in 0 until view.childCount) yieldAll(within(view.getChildAt(i)))
   }
 
   /** Whether the keyboard is up, as the input method service says. */
