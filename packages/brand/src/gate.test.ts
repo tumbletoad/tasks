@@ -25,7 +25,12 @@ function extent(d: string) {
     }
     at = points.slice(-2);
   }
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  return {
+    left: Math.min(...xs),
+    right: Math.max(...xs),
+    top: Math.min(...ys),
+    bottom: Math.max(...ys),
+  };
 }
 
 describe("[A7.3.2.brand.sun] the icon's sun and gate keep clear of each other and of the tile's corners", () => {
