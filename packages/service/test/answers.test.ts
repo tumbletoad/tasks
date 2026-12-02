@@ -7,7 +7,13 @@ import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { AppError, findEntry, parseInput, type ErrorBody } from "@ttasks/contracts";
+import {
+  AppError,
+  findEntry,
+  parseInput,
+  TaskUpdateInput,
+  type ErrorBody,
+} from "@ttasks/contracts";
 import { newId, type Id, type Receipt, type WriteRequest, type WriteResult } from "@ttasks/storage";
 import { toolCaller } from "../src/mcp/index.ts";
 import { renderError } from "../src/mcp/render.ts";
@@ -315,7 +321,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     );
     expect(await call("folder.manage", set, USER)).toEqual({
       ...first,
-      owner: { ...(first["owner"] as Json), path: "Kiln renamed" },
+      owner: { ...(first["owner"] as Json), path: "Kiln renamed", name: "Kiln renamed" },
       replayed: true,
     });
   });
@@ -1280,7 +1286,7 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
   });
 });
 
-describe("[A3.answers.unknown-field] a refused field is named, with the field it was likely meant as", () => {
+describe("[A3.answers.unknown-field] a refused field is named, with the field it was likely meant as or the fields there", () => {
   test("a search with query, a draft with titel, a field no tool has, and a key that is no field's name", async () => {
     const search = await tool("search", { query: "fixture" });
     expect(search).toContain("- query: Unknown field; did you mean q?");
@@ -1293,7 +1299,27 @@ describe("[A3.answers.unknown-field] a refused field is named, with the field it
       message: "Unknown field; did you mean title?",
     });
     const far = await refusal("task.search", { zebra: 1 });
-    expect(far.data?.["issues"]).toEqual([{ path: "zebra", message: "Unknown field" }]);
+    const issues = (body: ErrorBody) =>
+      (body.data?.["issues"] as { path: string; message: string }[]).map((i) => [
+        i.path,
+        i.message,
+      ]);
+    expect(issues(far).map(([path]) => path)).toEqual(["zebra"]);
+    // The fields a place takes are named, whatever the order and the words around them.
+    const named = (message: string | undefined) =>
+      new Set((message ?? "").split(/[^a-z_]+/u).filter((word) => word !== ""));
+    expect(named(issues(far)[0]?.[1])).toContain("q");
+    // A name from another tool, with nothing close to it: the fields the draft takes, once.
+    const old = await refusal("task.add", {
+      tasks: [{ title: "Fixture draft", summary: "Fixture words", project: "Home" }],
+      request_id: rid(),
+    });
+    expect(issues(old).map(([path]) => path)).toEqual(["tasks.0.summary", "tasks.0.project"]);
+    for (const field of ["title", "brief", "description", "under"]) {
+      expect(named(issues(old)[0]?.[1])).toContain(field);
+      expect(named(issues(old)[1]?.[1])).not.toContain(field);
+      expect(renderError(old)).toContain(field);
+    }
     // A key that is not shaped as a field's name may be text of a task: it is not repeated.
     const text = await tool("search", { q: "fixture", "Fixture secret plan": 1 });
     expect(text).toContain("- input: Unknown field");
@@ -1436,5 +1462,32 @@ describe("[A3.answers.source-date] a source's date is a date, and the answer sho
     const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
     const text = await tool("get_task", { task: ref, sections: ["sources"] });
     expect(text).toContain("2026-02-27T09:00:00.000Z");
+  });
+});
+
+describe("[A3.answers.delete-base] delete_tasks says when it takes a base, and which", () => {
+  test("its description says to pass base, and a call without one is told which read's as_of to send", async () => {
+    expect(findEntry("task.delete")?.faces.mcp?.description).toContain(
+      "Pass base, except with change.",
+    );
+    const added = await call("task.add", {
+      tasks: [{ title: "Fixture duplicate" }],
+      request_id: rid(),
+    });
+    const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
+    const text = await tool("delete_tasks", { tasks: [ref], request_id: rid() });
+    expect(text).toMatch(
+      /^error conflict: .*Send base: the as_of of the get_task or search that showed the tasks\.$/mu,
+    );
+    expect(text).toContain("- base: ");
+  });
+});
+
+describe("[A3.answers.inbox-flag] update_task's inbox says it flags, and what moves a task to the Inbox", () => {
+  test("the field's description names under space as the move", () => {
+    const inbox = TaskUpdateInput.shape.set.unwrap().shape.inbox.unwrap();
+    // It says where the Inbox is: what an agent sends to move a task there.
+    expect(inbox.description).toContain("under");
+    expect(inbox.description).toContain('"space"');
   });
 });

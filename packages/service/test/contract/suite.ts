@@ -950,7 +950,8 @@ function did(entry: string, answer: Value): Value {
     Array.isArray(list) ? (list as Value[]).map((row) => without(row, ["title"])) : list;
   const named = (holder: unknown) =>
     typeof holder === "object" && holder !== null
-      ? without(holder as Value, ["path", "archived_in"])
+      ? // A project's path and name are as of now.
+        without(holder as Value, ["path", "name", "archived_in"])
       : holder;
   const kept = without(rest, ["projects", "total_projects", "cursor", "prefs"]);
   return {

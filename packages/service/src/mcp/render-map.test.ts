@@ -68,10 +68,10 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
         }),
       ],
     });
-    expect(text).toContain(`Under ${ROOT}: 4 steps (3 open, 1 finished)`);
+    expect(text).toContain(`Under ${ROOT}: 4 subtasks (3 open, 1 finished)`);
     const lines = mapLines(text);
     expect(lines).toEqual([
-      "- M-101 · waiting · due 2026-11-20 (Fri) · waits on the clinic · Step 1 · steps 1 open",
+      "- M-101 · waiting · due 2026-11-20 (Fri) · waits on the clinic · Step 1 · subtasks 1 open",
       "  Ask for the export",
       "  The 11-12 export only.",
       "  Pages: M-180 Time zone rules",
@@ -203,7 +203,7 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
     const rows = [step(1)];
     expect(
       read({ counts: counts(1, 0), tier: "full", rows, hidden: { state: "trash", of: ROOT } }),
-    ).toContain(`Under ${ROOT}: 1 step (1 open, 0 finished) · ${ROOT} is in the Trash`);
+    ).toContain(`Under ${ROOT}: 1 subtask (1 open, 0 finished) · ${ROOT} is in the Trash`);
     expect(
       read({
         counts: { ...counts(1, 0), archived: 2, trash: 1 },
@@ -212,7 +212,7 @@ describe("[S2.tree.map.service] the map of what is under a task, as an agent rea
         hidden: { state: "archived", of: "p_6e0j4n8s2w6a0e4j8n2s6w0b4f" },
       }),
     ).toContain(
-      "1 step (1 open, 0 finished) · 2 projects archived, what is in them not counted · 1 put in the Trash with what was under it · it is under p_6e0j4n8s2w6a0e4j8n2s6w0b4f, which is archived",
+      "1 subtask (1 open, 0 finished) · 2 projects archived, what is in them not counted · 1 put in the Trash with what was under it · it is under p_6e0j4n8s2w6a0e4j8n2s6w0b4f, which is archived",
     );
   });
 });
@@ -274,7 +274,7 @@ describe("[S2.tree.map.service] a step reads the person's notes to agents on the
       ],
     });
     const lines = text.split("\n");
-    const at = lines.indexOf("From the user, for agents, on M-60, which this is a step of:");
+    const at = lines.indexOf("From the user, for agents, on M-60, which this is a subtask of:");
     expect(at).toBeGreaterThan(0);
     expect(lines[at + 1]).toBe("- n1 2026-11-10: Use the oak boards");
     expect(lines[at + 2]).toBe('+2 more: get_task task "M-60" sections ["instructions"]');

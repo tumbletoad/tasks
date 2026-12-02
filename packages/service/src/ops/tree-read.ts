@@ -171,14 +171,17 @@ const TREE: Record<string, Statement> = {
   },
   /**
    * One row per commit that changed the task or a row under it, newest first, from commit `hupto`
-   * down, as a task's history says it: the operations its commits record, the task's fields (its
+   * down, as a task's history says it: the operations its commits record (one of the tree's own
+   * commands, as the page and a subtask's add send them, by its name), the task's fields (its
    * place as `under`), and the entries it added.
    */
   history: {
     sql:
       "SELECT k.seq AS seq, CASE WHEN k.origin = 'import' THEN 'import' " +
       "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
-      "(SELECT group_concat(DISTINCT json_extract(k.ops, '$[' || c.op || '].op')) FROM changes c " +
+      "(SELECT group_concat(DISTINCT coalesce(json_extract(o.value, '$.op'), " +
+      "json_extract(o.value, '$.command'))) FROM changes c " +
+      "JOIN json_each(k.ops) o ON o.key = coalesce(c.op, 0) " +
       `WHERE c.seq = k.seq AND c.node_id = ${MATCH}) AS ops, ` +
       "(SELECT group_concat(CASE c.field WHEN 'place' THEN 'under' ELSE c.field END) " +
       "FROM changes c " +

@@ -11,6 +11,7 @@
 // a missing row is a redacted one, and no `redactions` table is needed to say so; once that table
 // exists, every ID in it has no row either. The caller runs ROWS_BY_IDS_SQL in the page's read
 // transaction, with `$ids` the JSON array of the slice, and decodes the rows here.
+import { PLACE_MAX } from "@ttasks/contracts";
 import type { Row } from "../driver.ts";
 import { StorageError } from "../errors.ts";
 import { inRange } from "../rows.ts";
@@ -22,7 +23,8 @@ export const TASK_NODE = "JOIN main.nodes n ON n.id = t.id AND n.kind = 'task'";
  * Where project `p` (an SQL expression) is, as a caller can send it back: its title and the titles
  * above it, from the top, joined by `/`; its ID where that path would not name it alone (a level's
  * title holds a slash, a sibling has the same title, or one name at the top reads as "space" or as
- * a task's reference). None for a node that is not a project.
+ * a task's reference) or is longer than a place takes. None for a node that is not a project.
+ * tree-groups.ts's `pathOf` keeps the same rule.
  */
 export const UNDER_PATH = (p: string): string =>
   "(WITH RECURSIVE up(id, parent_id, title, d) AS (SELECT id, parent_id, title, 0 FROM " +
@@ -32,6 +34,7 @@ export const UNDER_PATH = (p: string): string =>
   "SELECT 1 FROM main.nodes s WHERE s.parent_id = up.parent_id AND s.kind = 'project' " +
   "AND s.id <> up.id AND s.deleted_at IS NULL AND s.title = up.title)) OR (count(*) = 1 AND " +
   "(lower(max(title)) = 'space' OR max(title) GLOB '[A-Z]*-[1-9]*')) " +
+  `OR sum(length(title)) + count(*) - 1 > ${String(PLACE_MAX)} ` +
   "THEN (SELECT id FROM up WHERE d = 0) ELSE group_concat(title, '/' ORDER BY d DESC) END FROM up)";
 
 /** Where the task `n` is: the reference of the task it is a step of, or its project's path. */

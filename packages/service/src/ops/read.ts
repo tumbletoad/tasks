@@ -46,7 +46,16 @@ import {
 import { sessionRecord } from "@ttasks/launch";
 import { byOf, FIND_TASK } from "./errors.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
-import { AREA_ID, PROJECT_ID, TASK_ROW, TASKS, taskRefOf, UNDER, underOf } from "./tree-task.ts";
+import {
+  AREA_ID,
+  PROJECT_ID,
+  TASK_ROW,
+  TASKS,
+  taskRefOf,
+  UNDER,
+  UNDER_PATH,
+  underOf,
+} from "./tree-task.ts";
 import type { FoldersHere } from "./here.ts";
 
 /** One statement of a read. Only the parameters the statement names are bound. */
@@ -102,6 +111,28 @@ export function spaceFacts(row: unknown): SpaceFacts {
       seq: space.lastSeq,
     }),
   };
+}
+
+const PLACES: Statement = {
+  sql:
+    "SELECT x.value AS id, (SELECT pr.ref FROM main.tasks pr WHERE pr.id = x.value) AS under_ref, " +
+    `${UNDER_PATH("x.value")} AS under_path FROM json_each($ids) x`,
+  mode: "all",
+};
+
+/**
+ * Each node of `ids` as a task's `under` names it when it sits there: a task's reference, a
+ * project's path or its ID where no path names it, else `space`, as a caller sends it back.
+ */
+export async function readPlaces(
+  reader: WorkerConnection,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const [space, rows] = await snapshot(reader, [SPACE, PLACES], { ids: JSON.stringify(ids) });
+  const prefix = spaceFacts(space).refPrefix;
+  return new Map(
+    (rows as Row[]).map((row) => [String(row["id"]), underOf(row, prefix).under ?? "space"]),
+  );
 }
 
 /** The space's name, prefix and current `as_of`. */

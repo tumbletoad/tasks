@@ -388,7 +388,8 @@ Give a project or a task its folder on this machine, or make a project for a fol
 | `owner` | object | yes | Whose folder it is |
 | `owner.kind` | "project" \| "task" | yes | Project or task |
 | `owner.id` | string | yes | Its ID |
-| `owner.path` | string | no | A project's path |
+| `owner.path` | string | no | A project's path, or its ID where none names it |
+| `owner.name` | string | no | A project's name |
 | `owner.ref` | string | no | Task reference |
 | `folder` | string, max 4096 | no | The folder here as stored, the home as ~; absent once cleared |
 | `also` | object[], max 1000 items | no | Other projects with this folder here |
@@ -458,7 +459,7 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | A1 operations | `area.patch`, `area.move`, `area.archive`, `project.create`, `project.patch`, `project.move`, `project.archive`, `area.unarchive`, `project.unarchive`, `project.set`, `project.folder_set`, `project.folder_clear` |
 | Faces | MCP `organize`, CLI `ttasks project`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `conflict`, `forbidden`, `space_unavailable`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 852, reported |
+| Definition, estimated tokens | 857, reported |
 | Result budget, estimated tokens | typical 400, max 1500 |
 
 ### Input
@@ -466,8 +467,8 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `action` | "list" \| "create" \| "rename" \| "move" \| "archive" \| "unarchive" \| "set_folder" \| "clear_folder" | yes | list reads; the others change a project |
-| `path` | string, max 250 | no | A project by path ("Home/Garden") or ID; list: it and all under it |
-| `to` | string, max 250 | no | rename: the new name; move: the project it goes in, by path or ID, or "space" |
+| `path` | string, max 250 | no | A project by path ("Home/Garden", / splits levels) or ID; list: it and all below |
+| `to` | string, max 250 | no | rename: the new name, / allowed; move: the project it goes in, or "space" |
 | `folder` | string, 1 to 4096 | no | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `archived` | boolean | no | list: true includes archived projects |
 | `cursor` | string, max 330 | no | list: the last page's cursor, with the same path and archived |
@@ -483,7 +484,8 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | `as_of` | string | yes | A list's read, or this write's position: your next base. Names may be newer |
 | `projects` | object[] | no | The projects in tree order; absent: not read |
 | `projects[].id` | string | yes | Project ID: name it so when its path is not plain |
-| `projects[].path` | string | yes | Its names from the top, as path takes them |
+| `projects[].path` | string | yes | Its names from the top as path takes them, or its ID where none do |
+| `projects[].name` | string | no | Its name, when path is its ID |
 | `projects[].depth` | integer, 1 to 1000 | yes | 1 at the top, 2 in a project there, and so on |
 | `projects[].active` | integer, 0 to 1000000000 | yes | Active tasks |
 | `projects[].folder` | string | no | Its folder on this machine, the home as ~ |
@@ -495,7 +497,8 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | `result` | "created" \| "exists" \| "renamed" \| "moved" \| "archived" \| "unarchived" \| "folder_set" \| "folder_cleared" \| "no_change" | no | A write: what happened; exists: from an earlier build only |
 | `project` | object | no | A write: the project it changed |
 | `project.id` | string | yes | Its ID |
-| `project.path` | string | no | Its path now; absent when it is gone |
+| `project.path` | string | no | Its path now, or its ID where none names it |
+| `project.name` | string | no | Its name now; absent when it is gone |
 | `project.folder` | string | no | Its folder on this machine, the home as ~ |
 | `project.archived_in` | string | no | The nearest level above it that is archived, by its path: out of sight with it |
 | `also` | object[], max 1000 items | no | Other projects with this folder here |
@@ -2550,7 +2553,7 @@ MCP tool `status`, "Orientation and session status": Call first when a session d
 | `here[].due` | string \| object | no | Due date, or a due time with its zone |
 | `here[].due.at` | string | yes | Due time, in UTC |
 | `here[].due.tz` | string | yes | IANA time zone of the commitment |
-| `here[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `here[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `here[].deleted` | object | no | In the Trash: who moved it there. Tell the user; never add it again |
 | `here[].deleted.at` | string | yes | When |
 | `here[].deleted.by` | string | yes | Who: user, import or the actor's label |
@@ -2578,7 +2581,7 @@ MCP tool `status`, "Orientation and session status": Call first when a session d
 | `sections[].tasks[].due` | string \| object | no | Due date, or a due time with its zone |
 | `sections[].tasks[].due.at` | string | yes | Due time, in UTC |
 | `sections[].tasks[].due.tz` | string | yes | IANA time zone of the commitment |
-| `sections[].tasks[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `sections[].tasks[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `sections[].tasks[].deleted` | object | no | In the Trash: who moved it there. Tell the user; never add it again |
 | `sections[].tasks[].deleted.at` | string | yes | When |
 | `sections[].tasks[].deleted.by` | string | yes | Who: user, import or the actor's label |
@@ -2901,7 +2904,7 @@ MCP tool `add_tasks`, "Add tasks": Work left for later and items from email, cha
 | `tasks[].id` | string | no | Task ID |
 | `tasks[].ref` | string | no | Task reference |
 | `tasks[].title` | string | no | Its title now; absent when it could not be read |
-| `tasks[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `tasks[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `tasks[].folder_of` | string[], max 1000 items | no | The projects that share its folder, when it joined none of them |
 | `tasks[].lifecycle` | "active" \| "completed" \| "archived" | no | Lifecycle |
 | `tasks[].matched_by` | "source_key" | no | How an existing task matched |
@@ -2980,7 +2983,7 @@ Result:
 
 Move tasks to the Trash, or restore them. Nothing is deleted for good.
 
-MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, where the person can restore them. Only for tasks you know are mistakes or duplicates: 'clean up' means organise, not remove. For work that will not be done, use complete_task with dropped. restore: true brings tasks back.
+MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, where the person can restore them, only for tasks you know are mistakes or duplicates: 'clean up' means organise. For work that will not be done, use complete_task with dropped. restore: true brings tasks back. Pass base, except with change.
 
 | Property | Value |
 |---|---|
@@ -2992,7 +2995,7 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | A1 operations | `task.delete`, `task.restore` |
 | Faces | MCP `delete_tasks`, CLI `ttasks delete`, `ttasks restore`, UI |
 | Errors | `invalid_input`, `not_found`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 632, reported |
+| Definition, estimated tokens | 641, reported |
 | Result budget, estimated tokens | typical 40, max 1500 |
 
 ### Input
@@ -3020,14 +3023,14 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | `restored[].lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |
 | `restored[].status` | string | yes | Status key |
 | `restored[].inbox` | boolean | yes | In the Inbox |
-| `restored[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `restored[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `restored[].regrouped` | "above" \| "inbox" | no | Its project was gone: it went to the nearest project above it, or to the Inbox |
 | `restored[].held` | object[], max 50 items | no | Its links that stayed removed |
 | `restored[].held[].source` | string | yes | Source ID |
 | `restored[].held[].by` | string | yes | The task that took its key meanwhile: captures go there |
 | `along` | object | no | What went to the Trash with the tasks, or came back with them |
-| `along.steps` | integer, 0 to 1000000 | yes | Steps below the tasks |
-| `along.pages` | integer, 0 to 1000000 | yes | Pages on the tasks and their steps |
+| `along.steps` | integer, 0 to 1000000 | yes | Subtasks below the tasks |
+| `along.pages` | integer, 0 to 1000000 | yes | Pages on the tasks and their subtasks |
 | `commit` | string | no | The change, which Undo names |
 | `as_of` | string | yes | This write's position: your next base. Names and lists here may be newer |
 | `replayed` | boolean | no | True on a retry: what the write did, with names and lists as of now |
@@ -3171,7 +3174,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].result` | "created" \| "exists" | yes | What happened to the draft |
 | `follow_ups[].ref` | string | no | Task reference |
 | `follow_ups[].title` | string | no | Its title now; absent when it could not be read |
-| `follow_ups[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `follow_ups[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `follow_ups[].folder_of` | string[], max 1000 items | no | The projects that share its folder, when it joined none of them |
 | `follow_ups[].lifecycle` | "active" \| "completed" \| "archived" | no | The matched task's lifecycle |
 | `follow_ups[].ambiguous` | string[] | no | Several active matches: pick one |
@@ -3299,7 +3302,7 @@ Finished tasks, newest first, a page at a time: the page's Completed view.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
-| `rows[].above` | string | no | The task it is a step of |
+| `rows[].above` | string | no | The task it is a subtask of |
 | `rows[].position` | string | yes | Order key among its siblings |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -3477,7 +3480,7 @@ When `view` is `"digest"`:
 | `task.due` | string \| object | no | Due date, or a due time with its zone |
 | `task.due.at` | string | yes | Due time, in UTC |
 | `task.due.tz` | string | yes | IANA time zone of the commitment |
-| `task.under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `task.under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `task.deleted` | object | no | In the Trash: who moved it there. Tell the user; never add it again |
 | `task.deleted.at` | string | yes | When |
 | `task.deleted.by` | string | yes | Who: user, import or the actor's label |
@@ -3586,12 +3589,12 @@ When `view` is `"digest"`:
 | `task.cut.description` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
 | `task.cut.outcome` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
 | `task.version` | integer, 0 to 9007199254740991 | yes | Row version |
-| `step_of` | object[], 1 to 32 items | no | A step: the task it is a step of, then the tasks above that, nearest first |
+| `step_of` | object[], 1 to 32 items | no | A subtask: the task it is a subtask of, then the tasks above that, nearest first |
 | `step_of[].ref` | string | yes | Task reference |
 | `step_of[].title` | string | yes | Title |
 | `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
-| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the step, whose restore it brings back, or apart |
-| `step_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its steps |
+| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the subtask, whose restore it brings back, or apart |
+| `step_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its subtasks |
 | `step_of[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `step_of[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `step_of[].instructions[].by` | string | yes | Who wrote it |
@@ -3603,7 +3606,7 @@ When `view` is `"digest"`:
 | `step_of[].instructions[].edited.by` | string | yes | Who corrected it |
 | `step_of[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
 | `step_of[].instructions_more` | integer, 1 to 1000000 | no | The user's notes to agents on it not here: get_task it for them |
-| `map` | object | no | Its steps, and theirs: what is under the task |
+| `map` | object | no | Its subtasks, and theirs: what is under the task |
 | `map.counts` | object | yes | What is under the root, at every depth |
 | `map.counts.open` | integer, 0 to 9007199254740991 | yes | Open tasks under it |
 | `map.counts.finished` | integer, 0 to 9007199254740991 | yes | Finished tasks under it |
@@ -3763,7 +3766,7 @@ When `view` is `"sections"`:
 | `task.due` | string \| object | no | Due date, or a due time with its zone |
 | `task.due.at` | string | yes | Due time, in UTC |
 | `task.due.tz` | string | yes | IANA time zone of the commitment |
-| `task.under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `task.under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `task.deleted` | object | no | In the Trash: who moved it there. Tell the user; never add it again |
 | `task.deleted.at` | string | yes | When |
 | `task.deleted.by` | string | yes | Who: user, import or the actor's label |
@@ -3856,12 +3859,12 @@ When `view` is `"sections"`:
 | `pages[].by` | string | yes | Who changed it last |
 | `pages[].at` | string | yes | When it was changed last |
 | `pages_more` | integer, 0 to 9007199254740991 | no | Pages on this task not here |
-| `step_of` | object[], 1 to 32 items | no | A step: the task it is a step of, then the tasks above that, nearest first |
+| `step_of` | object[], 1 to 32 items | no | A subtask: the task it is a subtask of, then the tasks above that, nearest first |
 | `step_of[].ref` | string | yes | Task reference |
 | `step_of[].title` | string | yes | Title |
 | `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
-| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the step, whose restore it brings back, or apart |
-| `step_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its steps |
+| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the subtask, whose restore it brings back, or apart |
+| `step_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its subtasks |
 | `step_of[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
 | `step_of[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
 | `step_of[].instructions[].by` | string | yes | Who wrote it |
@@ -4631,7 +4634,7 @@ MCP tool `search`, "Search tasks and learnings": Use to find tasks before you ad
 | `rows[].due` | string \| object | no | Due date, or a due time with its zone |
 | `rows[].due.at` | string | yes | Due time, in UTC |
 | `rows[].due.tz` | string | yes | IANA time zone of the commitment |
-| `rows[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a step of; absent: none |
+| `rows[].under` | string | no | Its project by path ("Home/Garden"), or the task it is a subtask of; else none |
 | `rows[].deleted` | object | no | In the Trash: who moved it there. Tell the user; never add it again |
 | `rows[].deleted.at` | string | yes | When |
 | `rows[].deleted.by` | string | yes | Who: user, import or the actor's label |
@@ -4819,7 +4822,7 @@ What is in the Trash, newest change first, a page at a time.
 | `rows[].owner` | string | no | Owner |
 | `rows[].waiting_on` | string | no | Who or what it waits on |
 | `rows[].parent` | string | yes | The node it sits under: a task, a project or the space |
-| `rows[].above` | string | no | The task it is a step of |
+| `rows[].above` | string | no | The task it is a subtask of |
 | `rows[].position` | string | yes | Order key among its siblings |
 | `rows[].wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
 | `rows[].completed_at` | integer, -8640000000000000 to 8640000000000000 | no | When it was completed |
@@ -4940,7 +4943,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, brief, d
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 1993, reported |
+| Definition, estimated tokens | 2021, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input
@@ -4952,12 +4955,12 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, brief, d
 | `set.title` | string, max 300; agents: string, max 200 | no | Title: read skill writing-tasks first |
 | `set.brief` | string, max 400; agents: string, max 240 | no | One line: the next step |
 | `set.status` | string, max 40 | no | A status of the space |
-| `set.inbox` | boolean | no | In the Inbox |
+| `set.inbox` | boolean | no | Flag for the Inbox, left where it is; under "space" moves it out |
 | `set.priority` | integer, 1 to 4 | no | 1 highest, 4 none |
 | `set.effort` | string, max 20 | no | A size of the space: read skill sizing-effort first |
 | `set.due` | string, max 40 | no | ISO date or phrase: fri, +3d |
 | `set.waiting_on` | string, max 80 | no | Who or what it waits on |
-| `set.under` | string, max 250 | no | Move: project path or ID, "space", or a task to be a step of (alone) |
+| `set.under` | string, max 250 | no | Move: project path or ID, "space", or a task to be a subtask of (alone) |
 | `set.folder` | string, 1 to 4096 | no | "cwd", an absolute folder or one under ~ |
 | `set.focus` | boolean | no | Star it: on Today until cleared. Only when the user asks |
 | `set.reviewed` | string, max 29 | no, user only | Newest agent question the user read, l4 or a run ID: it and earlier are done |

@@ -133,6 +133,7 @@ A2.3.10.cli.accept
 A2.3.10.cli.exit-codes
 A2.3.10.cli.help
 A2.3.10.cli.hints
+A2.3.10.cli.key
 A2.3.10.cli.parse
 A2.3.10.cli.space
 A2.3.10.cli.space-export
@@ -402,9 +403,11 @@ A3.5.search.ranking
 A3.5.search.some-words
 A3.answers.absent
 A3.answers.as-of
+A3.answers.delete-base
 A3.answers.earlier-version
 A3.answers.groups
 A3.answers.history
+A3.answers.inbox-flag
 A3.answers.read-fails
 A3.answers.refusal-again
 A3.answers.replay
@@ -957,9 +960,11 @@ S2.tree.pages
 S2.tree.prefs
 S2.tree.projects
 S2.tree.projects.generated
+S2.tree.projects.sendable
 S2.tree.projects.service
 S2.tree.reads-on.pages
 S2.tree.reads-on.service
+S2.tree.reads.history
 S2.tree.reads.service
 S2.tree.routines
 S2.tree.routines.agent-reads

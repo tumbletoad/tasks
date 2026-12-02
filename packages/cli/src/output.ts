@@ -175,12 +175,18 @@ function newerOf(data: Readonly<Record<string, unknown>> | undefined): string | 
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** A usage error (exit 2): the message names options and verbs, never a value. */
-export function printUsage(io: Io, json: boolean, message: string): number {
+/**
+ * A usage error (exit 2): the message names options and verbs, never a value. `verb`: the
+ * command whose help it points to.
+ */
+export function printUsage(io: Io, json: boolean, message: string, verb?: string): number {
   return printError(io, json, {
     code: "invalid_input",
     message,
-    hint: "Run ttasks help for the commands.",
+    hint:
+      verb === undefined
+        ? "Run ttasks help for the commands."
+        : `Run ttasks help ${verb} for what it takes.`,
   });
 }
 

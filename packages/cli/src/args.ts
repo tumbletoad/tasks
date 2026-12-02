@@ -7,6 +7,12 @@ import spec from "@ttasks/contracts/generated/cli-spec.json" with { type: "json"
 /** A usage error (exit 2). Its message names options and verbs only. */
 export class UsageError extends Error {
   override readonly name = "UsageError";
+  /** The command whose help says what it takes. */
+  readonly verb: string | undefined;
+  constructor(message: string, verb?: string) {
+    super(message);
+    this.verb = verb;
+  }
 }
 
 /**
@@ -47,12 +53,13 @@ const FLAG_GLOBALS = new Set([
  * The usage error for an unknown option: it names the option when it is a plain option word, else
  * nothing of what was typed (argv can hold task text).
  */
-export function unknownOption(command: string, token: string): UsageError {
+export function unknownOption(command: string, token: string, verb?: string): UsageError {
   const name = token.split("=")[0] ?? "";
   return new UsageError(
     /^--?[A-Za-z][A-Za-z0-9-]{0,40}$/.test(name)
       ? `${command} has no option ${name}`
       : `${command} has no such option`,
+    verb,
   );
 }
 
@@ -353,7 +360,7 @@ export async function parseVerb(
       const eq = token.indexOf("=");
       const name = token.startsWith("--") && eq > 0 ? token.slice(0, eq) : token;
       const flag = flags.get(name);
-      if (flag === undefined) throw unknownOption(`ttasks ${verb.verb}`, token);
+      if (flag === undefined) throw unknownOption(`ttasks ${verb.verb}`, token, verb.verb);
       let raw: string | undefined =
         token.startsWith("--") && eq > 0 ? token.slice(eq + 1) : undefined;
       if (raw === undefined) {
@@ -374,12 +381,22 @@ export async function parseVerb(
       continue;
     }
     const eq = token.indexOf("=");
-    const key = eq > 0 ? keys.get(token.slice(0, eq)) : undefined;
+    const name = eq > 0 ? token.slice(0, eq) : "";
+    const key = keys.get(name);
     if (!ended && key !== undefined && verb.keyValue !== undefined) {
       const raw = await text(token.slice(eq + 1), key.type);
       setAt(input, key.field, typed(raw, key.type, key.values, key.key), false);
       any = true;
       continue;
+    }
+    // A key the verb does not take, said as such rather than as one argument too many. Only a
+    // name shaped as one is repeated: the rest of the word may be text of a task.
+    if (!ended && verb.keyValue !== undefined && name !== "") {
+      const said = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/u.test(name) ? `no key ${name}=` : "no such key";
+      throw new UsageError(
+        `ttasks ${verb.verb} has ${said}. It takes ${[...keys.keys()].map((k) => `${k}=`).join(", ")}; other fields go in --input`,
+        verb.verb,
+      );
     }
     tokens.push(token);
   }
@@ -388,7 +405,7 @@ export async function parseVerb(
   // task comes from the binding. A last positional that repeats takes every argument left.
   const specs = verb.positionals;
   if (tokens.length > specs.length && specs[specs.length - 1]?.repeat !== true) {
-    throw new UsageError(`ttasks ${verb.verb} takes no more arguments`);
+    throw new UsageError(`ttasks ${verb.verb} takes no more arguments`, verb.verb);
   }
   let spare = tokens.length - specs.filter((s) => s.required).length;
   for (const spec of specs) {
@@ -404,7 +421,7 @@ export async function parseVerb(
     const token = tokens.shift();
     if (token === undefined) {
       if (spec.required && base === undefined) {
-        throw new UsageError(`ttasks ${verb.verb} needs <${spec.name}>`);
+        throw new UsageError(`ttasks ${verb.verb} needs <${spec.name}>`, verb.verb);
       }
       continue;
     }
@@ -420,7 +437,7 @@ export async function parseVerb(
   if (base === undefined) {
     for (const flag of verb.flags) {
       if (flag.required && valueAt(input, flag.field) === undefined) {
-        throw new UsageError(`ttasks ${verb.verb} needs ${flag.flag}`);
+        throw new UsageError(`ttasks ${verb.verb} needs ${flag.flag}`, verb.verb);
       }
     }
   }

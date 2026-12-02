@@ -227,8 +227,8 @@ Usage: `ttasks project <action> [<path>] [<to>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<action>` | `action` | string | list reads; the others change a project |
-| `<path>` | `path` | string | A project by path ("Home/Garden") or ID; list: it and all under it |
-| `<to>` | `to` | string | rename: the new name; move: the project it goes in, by path or ID, or "space" |
+| `<path>` | `path` | string | A project by path ("Home/Garden", / splits levels) or ID; list: it and all below |
+| `<to>` | `to` | string | rename: the new name, / allowed; move: the project it goes in, or "space" |
 | `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `--archived` | `archived` | boolean | list: true includes archived projects |
 | `--cursor` | `cursor` | string | list: the last page's cursor, with the same path and archived |
@@ -314,12 +314,12 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `title=` | `set.title` | string | Title: read skill writing-tasks first |
 | `brief=` | `set.brief` | string | One line: the next step |
 | `status=` | `set.status` | string | A status of the space |
-| `inbox=` | `set.inbox` | boolean | In the Inbox |
+| `inbox=` | `set.inbox` | boolean | Flag for the Inbox, left where it is; under "space" moves it out |
 | `priority=` | `set.priority` | integer | 1 highest, 4 none |
 | `effort=` | `set.effort` | string | A size of the space: read skill sizing-effort first |
 | `due=` | `set.due` | string | ISO date or phrase: fri, +3d |
 | `waiting_on=` | `set.waiting_on` | string | Who or what it waits on |
-| `under=` | `set.under` | string | Move: project path or ID, "space", or a task to be a step of (alone) |
+| `under=` | `set.under` | string | Move: project path or ID, "space", or a task to be a subtask of (alone) |
 | `folder=` | `set.folder` | string | "cwd", an absolute folder or one under ~ |
 | `focus=` | `set.focus` | boolean | Star it: on Today until cleared. Only when the user asks |
 | `reviewed=` | `set.reviewed` | string | Newest agent question the user read, l4 or a run ID: it and earlier are done |

@@ -597,12 +597,15 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
       GroupListResult.parse(
         await call(named, script, "group.manage", { action: "list", archived: true, ...input }),
       );
-    // A project renamed to a name with a slash is listed with its ID, which names it.
+    // A project renamed to a name with a slash is listed by its ID, which names it, and its name.
     const slashed = (await write({ action: "create", path: "Slashed" })).project?.id ?? "";
     await write({ action: "rename", path: "Slashed", to: "One/Two" });
-    expect((await list()).projects.find((p) => p.id === slashed)?.path).toBe("One/Two");
-    expect(pathsOf(await list({ path: slashed }))).toEqual(["One/Two"]);
-    expect(renderResult("group.manage", await list())).toContain(`One/Two (0, id ${slashed})`);
+    expect((await list()).projects.find((p) => p.id === slashed)).toMatchObject({
+      path: slashed,
+      name: "One/Two",
+    });
+    expect(pathsOf(await list({ path: slashed }))).toEqual([slashed]);
+    expect(renderResult("group.manage", await list())).toContain(`"One/Two" (0, id ${slashed})`);
     // An archived One keeps its name in its level: a rename to it, in any letters, is refused.
     await write({ action: "create", path: "Box/One" });
     await write({ action: "archive", path: "Box/One" });
@@ -625,7 +628,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     // is not found, and the hint says a new project takes a name.
     expect(await write({ action: "create", path: slashed })).toMatchObject({
       result: "no_change",
-      project: { id: slashed, path: "One/Two" },
+      project: { id: slashed, path: slashed },
     });
     const byId = await refusal(
       call(named, script, "group.manage", {

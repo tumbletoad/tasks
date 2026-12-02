@@ -103,6 +103,10 @@ describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and 
       const dropped = await finish({ task: mine, status: "dropped" }, USER);
       expect(dropped).toMatchObject({ result: "completed", lifecycle: "archived", learnings: 0 });
       expect(dropped.wrap_state).toBeUndefined();
+      // Said as the caller sent it, not by the lifecycle it is stored as.
+      expect(renderResult("task.finish", dropped)).toMatch(
+        new RegExp(`^dropped ${mine} · as_of `, "u"),
+      );
     },
     LONG,
   );

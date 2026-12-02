@@ -417,7 +417,7 @@ describe("[A3.cli.service-text] a command prints the text the tools read, its ne
         .split("\n")
         .filter((line) => !said.includes(line))
         .join("\n");
-      expect(inside).toContain("Step of");
+      expect(inside).toContain("Subtask of");
       expect(inside).not.toContain("ttasks ");
       // A search's sources and a long description's rest: their reads stand outside too.
       const found = unmarked(
