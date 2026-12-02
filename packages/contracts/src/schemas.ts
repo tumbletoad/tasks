@@ -160,7 +160,10 @@ export const PastInput = z.string().max(40);
  * Where a task goes: a project by its path of names from the top (`Home/Garden`, any depth) or by
  * its ID, the task it becomes a step of, or the space itself.
  */
-export const UnderInput = safeName(250).describe(
+/** The most characters a place takes: a project's path, or a task's `under`. */
+export const PLACE_MAX = 250;
+
+export const UnderInput = safeName(PLACE_MAX).describe(
   'Project by path ("Home/Garden") or ID, a task to be a subtask of (M-14), or "space"',
 );
 

@@ -8,7 +8,7 @@
 // found, with the paths of close names in `data.suggestions` (stored names never reach a message).
 // Where a call makes a project, the parts after the last one found are new: a new one close to an
 // existing name is taken for a typo, except the last when the call asks for a project by that name.
-import { AppError, GROUP_PAGE } from "@ttasks/contracts";
+import { AppError, GROUP_PAGE, PLACE_MAX } from "@ttasks/contracts";
 import { isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
 import { fold, typoOf } from "./groups.ts";
@@ -52,8 +52,8 @@ const REF_LIKE = /^[A-Z].*-[1-9]/su;
 /**
  * How a call names `project`, by the rule storage's UNDER_PATH gives a task's place: its names
  * from the top joined by `/`, or its ID where that path would not name it alone (a level's name
- * holds a `/`, a sibling has the same name, or the one name at the top reads as `space` or as a
- * task's reference).
+ * holds a `/`, a sibling has the same name, the one name at the top reads as `space` or as a
+ * task's reference, or the path is longer than a place takes).
  */
 export function pathOf(projects: readonly TreeProject[], project: TreeProject): string {
   const levels: TreeProject[] = [];
@@ -72,7 +72,8 @@ export function pathOf(projects: readonly TreeProject[], project: TreeProject): 
   const top =
     levels.length === 1 &&
     (project.title.toLowerCase() === "space" || REF_LIKE.test(project.title));
-  return plain && !top ? levels.map((p) => p.title).join("/") : project.id;
+  const path = levels.map((p) => p.title).join("/");
+  return plain && !top && path.length <= PLACE_MAX ? path : project.id;
 }
 
 /** How to name each of `found` in a next call. */

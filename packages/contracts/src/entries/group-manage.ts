@@ -7,6 +7,7 @@ import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
 import {
   AsOf,
+  PLACE_MAX,
   GroupBase,
   Cwd,
   FolderInput,
@@ -46,10 +47,10 @@ const CURSOR_LENGTH = 330;
 
 export const GroupManageInput = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a project"),
-  path: safeLine(250)
+  path: safeLine(PLACE_MAX)
     .describe('A project by path ("Home/Garden", / splits levels) or ID; list: it and all below')
     .optional(),
-  to: safeLine(250)
+  to: safeLine(PLACE_MAX)
     .describe('rename: the new name, / allowed; move: the project it goes in, or "space"')
     .optional(),
   folder: FolderInput.describe(

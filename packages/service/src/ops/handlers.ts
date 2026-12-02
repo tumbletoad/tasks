@@ -1218,8 +1218,8 @@ async function submit(
 const keyText = (key: unknown): string | undefined => (typeof key === "string" ? key : undefined);
 
 /**
- * A conflict on `under` with its current value as a read gives it and a caller sends it back, in
- * place of the stored placement. The refusal stands as it was when the place cannot be read.
+ * A conflict on `under` with `place` beside its stored value: where it is now, as a read gives it
+ * and a caller sends it back. The refusal stands as it was when the place cannot be read.
  */
 async function readablePlaces(call: Call, failure: AppError): Promise<AppError> {
   const conflicts = failure.data["conflicts"];
@@ -1240,7 +1240,7 @@ async function readablePlaces(call: Call, failure: AppError): Promise<AppError> 
       ...failure.data,
       conflicts: (conflicts as Record<string, unknown>[]).map((c) => {
         const place = places.get(parentOf(c) ?? "");
-        return place === undefined ? c : { ...c, value: place };
+        return place === undefined ? c : { ...c, place };
       }),
     },
   });

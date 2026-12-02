@@ -1,8 +1,9 @@
 // A conflict as a caller reads it on a tree space: the task itself by its fields alone, any other
 // row by the tree's table and that row's ID, and where a task sits as `under`. Fixture text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { ErrorBody } from "@ttasks/contracts";
 import { renderError } from "../src/mcp/render.ts";
-import { treeWorld, type Space, type TreeWorld } from "./tree-world.ts";
+import { treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
 let w: Space;
@@ -87,7 +88,7 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
       base: read,
     });
     expect(moved.code).toBe("conflict");
-    expect(conflictsOf(moved.toBody()).map((c) => [c["field"], c["value"]])).toEqual([
+    expect(conflictsOf(moved.toBody()).map((c) => [c["field"], c["place"]])).toEqual([
       ["under", "Home"],
     ]);
     await w.call("group.manage", { action: "create", path: "Fixture Shelf" });
@@ -105,12 +106,12 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
       base: listed,
     });
     expect(project.code).toBe("conflict");
-    expect(conflictsOf(project.toBody()).map((c) => [c["field"], c["value"]])).toEqual([
+    expect(conflictsOf(project.toBody()).map((c) => [c["field"], c["place"]])).toEqual([
       ["under", "Home"],
     ]);
   });
 
-  test("the current place of a conflict on under reads as get_task's Under: and goes back as under", async () => {
+  test("a conflict on under keeps its stored value, with where it is now beside it, which goes back as under", async () => {
     const added = (await w.call("task.add", {
       tasks: [{ title: "Fixture fix the fence" }, { title: "Fixture buy nails" }],
     })) as { tasks: { ref: string }[] };
@@ -120,16 +121,88 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
     await w.call("task.update", { task, set: { under: parent }, base: read });
     const moved = await w.refused("task.update", { task, set: { under: "Home" }, base: read });
     const [conflict] = conflictsOf(moved.toBody());
-    expect(conflict).toMatchObject({ field: "under", value: parent });
-    expect(renderError(moved.toBody())).toContain(`${String(task)} under = "${String(parent)}"`);
-    // The value sent back as under is taken.
+    // The page reads the stored placement; the place is as get_task's Under: gives it.
+    expect(conflict?.["value"]).toMatchObject({
+      parent_id: expect.stringMatching(/^t_/u) as string,
+    });
+    expect(conflict).toMatchObject({ field: "under", place: parent });
+    expect(printedPlace(moved, String(task))).toBe(parent);
     await w.call("task.update", { task, set: { under: "space" }, base: w.seen() });
     const top = await w.refused("task.update", { task, set: { under: "Home" }, base: read });
-    expect(conflictsOf(top.toBody())[0]).toMatchObject({ field: "under", value: "space" });
-    await w.call("task.update", {
+    const back = printedPlace(top, String(task));
+    expect(back).toBe("space");
+    await w.call("task.update", { task, set: { under: back }, base: w.seen() });
+  });
+
+  test("a place an agent is shown is whole and goes back, or it is the ID: a long path in a conflict and a suggestion", async () => {
+    const name = (n: number) => `Fixture ${"long ".repeat(12)}level ${String(n)}`;
+    const long = [1, 2].map(name).join("/");
+    const idOf = (made: Json) => String((made["project"] as { id: string }).id);
+    const second = idOf(await w.call("group.manage", { action: "create", path: long }));
+    // Four levels whose path is longer than a place takes, each made under the one above by ID.
+    const third = idOf(
+      await w.call("group.manage", { action: "create", path: `${second}/${name(3)}` }),
+    );
+    const fourth = idOf(
+      await w.call("group.manage", { action: "create", path: `${third}/${name(4)}` }),
+    );
+    const longer = fourth;
+    expect(long.length).toBeGreaterThan(120);
+    expect([1, 2, 3, 4].map(name).join("/").length).toBeGreaterThan(250);
+    const added = (await w.call("task.add", { tasks: [{ title: "Fixture carry the plank" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const task = String(added.tasks[0]?.ref);
+    for (const [path, whole] of [
+      [long, true],
+      [longer, false],
+    ] as const) {
+      await w.call("task.get", { task });
+      const read = w.seen();
+      await w.call("task.update", { task, set: { under: path }, base: read });
+      const refused = await w.refused("task.update", { task, set: { under: "Home" }, base: read });
+      const printed = printedPlace(refused, task);
+      if (whole) expect(printed).toBe(path);
+      else expect(printed).toMatch(/^p_/u);
+      // What the agent was shown is taken back as under.
+      await w.call("task.update", { task, set: { under: "space" }, base: w.seen() });
+      await w.call("task.update", { task, set: { under: printed }, base: w.seen() });
+      const got = (await w.call("task.get", { task })) as { task: { under?: string } };
+      expect(got.task.under).toBe(printed);
+      await w.call("task.update", { task, set: { under: "space" }, base: w.seen() });
+    }
+    // organize lists the project as get_task gives its place.
+    const listed = (await w.call("group.manage", { action: "list", path: fourth })) as {
+      projects: { id: string; path: string; name?: string }[];
+    };
+    expect(listed.projects[0]).toMatchObject({ path: fourth, name: name(4) });
+    // Two projects of one name: the suggestions are whole, and each one names its project.
+    await w.call("group.manage", { action: "create", path: `${long}/Fixture twin` });
+    await w.call("group.manage", { action: "create", path: "Home/Fixture twin" });
+    const ambiguous = await w.refused("task.update", {
       task,
-      set: { under: conflictsOf(top.toBody())[0]?.["value"] },
+      set: { under: "Fixture twin" },
       base: w.seen(),
     });
+    expect(ambiguous.code).toBe("ambiguous");
+    const text = renderError(ambiguous.toBody());
+    const shown = text
+      .slice(text.indexOf("Did you mean"))
+      .split("\n")
+      .filter((line) => line.startsWith("- "))
+      .map((line) => line.slice(2));
+    expect(shown).toContain(`${long}/Fixture twin`);
+    for (const suggestion of shown) {
+      await w.call("task.update", { task, set: { under: suggestion }, base: w.seen() });
+    }
   });
 });
+
+/** The place a conflict on `under` of `task` shows in the text an agent reads. */
+function printedPlace(refused: { toBody(): ErrorBody }, task: string): string {
+  const line = renderError(refused.toBody())
+    .split("\n")
+    .find((l) => l.startsWith(`- ${task} under = `));
+  const quoted = /= ("(?:[^"\\]|\\.)*") by /u.exec(line ?? "")?.[1];
+  return quoted === undefined ? "" : (JSON.parse(quoted) as string);
+}

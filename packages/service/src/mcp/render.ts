@@ -8,6 +8,7 @@ import {
   LIBRARY_BUDGET,
   LIMITS,
   REQUEST_CHARS,
+  PLACE_MAX,
   BYTES_PER_TOKEN,
   TRAIL_NOTES,
   findEntry,
@@ -2959,6 +2960,8 @@ interface Conflict {
   readonly task?: unknown;
   readonly field?: unknown;
   readonly value?: unknown;
+  /** Where it is now, as a call sends it back: shown whole in place of the stored value. */
+  readonly place?: unknown;
   readonly version?: unknown;
   readonly by?: unknown;
   readonly at?: unknown;
@@ -3012,7 +3015,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
       units: conflicts
         .slice(0, 5)
         .map((c) => [
-          `- ${where(c)} = ${c.value === undefined ? "(none)" : JSON.stringify(clip(asText(c.value), 60))} by ${asText(c.by)}`,
+          `- ${where(c)} = ${typeof c.place === "string" ? JSON.stringify(c.place) : c.value === undefined ? "(none)" : JSON.stringify(clip(asText(c.value), 60))} by ${asText(c.by)}`,
         ]),
     });
   }
@@ -3031,7 +3034,8 @@ export function renderError(body: ErrorBody, random?: Random): string {
     parts.push({
       data: true,
       title: () => "Did you mean",
-      units: suggestions.slice(0, 5).map((s) => [`- ${clip(s, 120)}`]),
+      // A place whole, as the caller sends it back: none is longer than a place takes.
+      units: suggestions.slice(0, 5).map((s) => [`- ${clip(s, PLACE_MAX)}`]),
     });
   }
   return fit({ parts, more: "Read the task again for the rest." }, ERROR_TOKENS, random);
