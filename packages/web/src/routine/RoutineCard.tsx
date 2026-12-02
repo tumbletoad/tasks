@@ -440,7 +440,8 @@ export function RoutineCard({
         foot={active ? <NoteComposer owner={routine.id} /> : undefined}
       />
       {finishing ? (
-        <ModalOverlay ref={dimMotion}
+        <ModalOverlay
+          ref={dimMotion}
           className={sheet.overlay}
           isOpen
           isDismissable

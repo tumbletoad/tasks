@@ -39,7 +39,8 @@ export function FinishDialog({
   const title = t("finish.title", { ref: task.ref, title: task.title });
   const more = open.length - NAMED;
   return (
-    <ModalOverlay ref={dimMotion}
+    <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable

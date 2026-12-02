@@ -331,7 +331,8 @@ function PairDialog({ space, onClose }: { readonly space: string; readonly onClo
 
   const qr = useMemo(() => (code === undefined ? undefined : qrPath(code.code)), [code]);
   return (
-    <ModalOverlay ref={dimMotion}
+    <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable
@@ -414,7 +415,8 @@ function RemoveDialog({
   const t = useT();
   const name = phone.name === "" ? t("phones.unnamed") : phone.name;
   return (
-    <ModalOverlay ref={dimMotion}
+    <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable

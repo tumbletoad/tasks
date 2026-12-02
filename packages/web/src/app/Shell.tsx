@@ -269,7 +269,8 @@ export function Shell({ space }: { readonly space: string }) {
               {content}
             </main>
           </div>
-          <ModalOverlay ref={dimMotion}
+          <ModalOverlay
+            ref={dimMotion}
             className={styles.overlay}
             isOpen={drawer}
             onOpenChange={setDrawer}

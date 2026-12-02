@@ -106,7 +106,8 @@ export function WindowOverlay({
     };
   }, []);
   return (
-    <ModalOverlay ref={dimMotion}
+    <ModalOverlay
+      ref={dimMotion}
       className={styles.overlay}
       isOpen
       isDismissable

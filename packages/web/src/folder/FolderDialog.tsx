@@ -147,7 +147,8 @@ export function FolderDialog({
   };
 
   return (
-    <ModalOverlay ref={dimMotion}
+    <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable

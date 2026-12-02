@@ -52,7 +52,8 @@ export function Sheet({
   const { singleKeys } = useMachine();
   const actions = actionsIn(SCOPES, singleKeys);
   return (
-    <ModalOverlay ref={dimMotion}
+    <ModalOverlay
+      ref={dimMotion}
       className={styles.overlay}
       isOpen={isOpen}
       onOpenChange={onOpenChange}

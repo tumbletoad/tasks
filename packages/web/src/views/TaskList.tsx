@@ -1166,7 +1166,6 @@ export function TaskList({
   let currentKey = current !== undefined && items.index.has(current) ? current : undefined;
   if (currentKey === undefined) currentKey = items.items.find((i) => i.kind === "row")?.key;
 
-
   const row = (item: RowItem, place: Place) => (
     <Row
       key={item.key}

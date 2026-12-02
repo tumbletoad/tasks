@@ -254,7 +254,8 @@ export function SpaceSwitcher({
           </Dialog>
         </Popover>
       </DialogTrigger>
-      <ModalOverlay ref={dimMotion}
+      <ModalOverlay
+        ref={dimMotion}
         className={sheet.overlay}
         isOpen={adding !== undefined}
         onOpenChange={(open) => {
