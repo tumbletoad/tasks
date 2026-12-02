@@ -86,7 +86,7 @@ jobs:
       # test is skipped; here TTASKS_REQUIRE_THROWAWAY makes it run, so a missing library fails.
       - if: runner.os == 'Linux' && startsWith(matrix.run, 'verify')
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libnss-wrapper
+          bash .github/apt-install.sh libnss-wrapper
           echo "TTASKS_REQUIRE_THROWAWAY=1" >> "$GITHUB_ENV"
 
       # Linux runs verify under umask 002, the default of a desktop with user private groups
