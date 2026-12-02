@@ -146,7 +146,7 @@ describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, org
       const [head, note] = none(parsed);
       expect(head).toBe("0 of 0 · scope active");
       expect(note).toMatch(
-        /^A key:value word in the query is no filter, so it was searched as words\. The filters are status, .* and sort\. A task's steps: get_task of that task\.$/u,
+        /^A key:value word in the query is no filter, so it was searched as words\. The filters are status, .* and sort\. A task's subtasks: get_task of that task\.$/u,
       );
       // The caller's words stay in the data block.
       expect(note).not.toContain(parsed);

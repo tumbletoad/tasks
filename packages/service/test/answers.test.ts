@@ -1299,23 +1299,23 @@ describe("[A3.answers.unknown-field] a refused field is named, with the field it
       message: "Unknown field; did you mean title?",
     });
     const far = await refusal("task.search", { zebra: 1 });
-    expect(far.data?.["issues"]).toEqual([
-      { path: "zebra", message: expect.stringMatching(/^Unknown field\. Fields here: q, /u) },
-    ]);
+    const issues = (body: ErrorBody) =>
+      (body.data?.["issues"] as { path: string; message: string }[]).map((i) => [
+        i.path,
+        i.message,
+      ]);
+    expect(issues(far).map(([path]) => path)).toEqual(["zebra"]);
+    expect(issues(far)[0]?.[1]).toMatch(/^Unknown field\. Fields here: q, /u);
     // A name from another tool, with nothing close to it: the fields the draft takes, once.
     const old = await refusal("task.add", {
       tasks: [{ title: "Fixture draft", summary: "Fixture words", project: "Home" }],
       request_id: rid(),
     });
-    expect(old.data?.["issues"]).toEqual([
-      {
-        path: "tasks.0.summary",
-        message: expect.stringMatching(
-          /^Unknown field\. Fields here: title, brief, under, .*description, /u,
-        ),
-      },
-      { path: "tasks.0.project", message: "Unknown field" },
-    ]);
+    expect(issues(old).map(([path]) => path)).toEqual(["tasks.0.summary", "tasks.0.project"]);
+    expect(issues(old)[0]?.[1]).toMatch(
+      /^Unknown field\. Fields here: title, brief, under, .*description, /u,
+    );
+    expect(issues(old)[1]?.[1]).toBe("Unknown field");
     expect(renderError(old)).toMatch(
       /^- tasks\.0\.summary: Unknown field\. Fields here: title, brief, under, .*description, /mu,
     );

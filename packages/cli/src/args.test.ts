@@ -75,7 +75,7 @@ describe("[A2.3.10.cli.parse] arguments from cli-spec.json", () => {
     for (const key of ["project", "summary", "description"]) {
       const said = await usage(parse("set", ["M-14", `${key}=${SECRET}`]));
       expect(said).toMatch(
-        new RegExp(`^ttasks set has no key ${key}=\. It takes title=, brief=,`, "u"),
+        new RegExp(`^ttasks set has no key ${key}=\\. It takes title=, brief=,`, "u"),
       );
       expect(said).toContain("under=");
       expect(said).not.toContain(SECRET);
