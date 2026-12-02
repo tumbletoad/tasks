@@ -23,6 +23,11 @@ const Count = z.int().min(0).max(1_000_000);
 
 /** The most tasks one request moves: one change, which one Restore takes back. */
 export const DELETE_MAX = 100;
+/**
+ * The tasks one restore by a change brings back, and an answer lists: one write's 400 commands, a
+ * command a task.
+ */
+export const RESTORE_MAX = 400;
 
 export const TaskDeleteInput = z.strictObject({
   tasks: z
@@ -71,18 +76,18 @@ export const TaskDeleteResult = z.strictObject({
   result: z
     .enum(["moved", "restored", "no_change"])
     .describe("moved to the Trash, restored from it, or every task was there already"),
-  moved: z.array(TaskRef).max(DELETE_MAX).describe("The tasks this moved"),
+  moved: z.array(TaskRef).max(RESTORE_MAX).describe("The tasks this moved"),
   already: z
     .array(TaskRef)
-    .max(DELETE_MAX)
+    .max(RESTORE_MAX)
     .describe("Tasks that were where you asked already: in the Trash, or back")
     .optional(),
   later: z
     .array(TaskRef)
-    .max(DELETE_MAX)
+    .max(RESTORE_MAX)
     .describe("Tasks of the change in the Trash from a later change, which restores them")
     .optional(),
-  restored: z.array(RestoredTask).max(DELETE_MAX).describe("Where each is back").optional(),
+  restored: z.array(RestoredTask).max(RESTORE_MAX).describe("Where each is back").optional(),
   along: z
     .strictObject({
       steps: Count.describe("Steps below the tasks"),

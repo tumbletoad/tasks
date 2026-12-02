@@ -46,6 +46,7 @@ import {
   readsOnly,
   receiptResult,
   registry,
+  RESTORE_MAX,
   SEARCH_IDS,
   shapeText,
   shownSchemaFor,
@@ -500,19 +501,17 @@ function toolCommand(op: Operation): TreeCommand {
 }
 
 /**
- * Sends today's operations as the tree's commands that stand for them, and after them `block`, a
- * command of the tree's own (a call's drafts). The operations are held to today's rules first, by
- * the names and indexes they have there. A refusal's task is found from the operations.
+ * Sends today's operations as the tree's commands that stand for them. The operations are held to
+ * today's rules first, by the names and indexes they have there. A refusal's task is found from
+ * the operations.
  */
 function submitOperations(
   call: Call,
   sent: readonly Operation[],
   options: Parameters<typeof submit>[2] = {},
-  block?: TreeCommand,
 ): Promise<WriteResult> {
   const checked = checkedOperations(call, sent);
-  const commands = [...checked.map(toolCommand), ...(block === undefined ? [] : [block])];
-  return submit(call, { commands }, { ...options, operations: checked });
+  return submit(call, { commands: checked.map(toolCommand) }, { ...options, operations: checked });
 }
 
 /**
@@ -5128,12 +5127,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const task = await taskOf(call);
     const reason = input["reason"];
+    // A list of one, so a refusal of its check has its slot and names the caller's field.
+    const reopen = { task, ...(typeof reason === "string" ? { reason } : {}) };
     const result = await submit(
       call,
-      {
-        command: "task.reopen",
-        input: { task, ...(typeof reason === "string" ? { reason } : {}) },
-      },
+      { commands: [{ command: "task.reopen", input: reopen }] },
       { task, pathOf: (_, field) => (field === "task" ? "task" : undefined) },
     );
     return answerOf(call, result);
@@ -5181,6 +5179,16 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           "This change moved nothing to the Trash, so nothing was restored",
           "The Trash shows what is there now, with each change's ID.",
         );
+      }
+      if (found.tasks.length > RESTORE_MAX) {
+        throw new AppError({
+          code: "too_large",
+          message: `This change moved ${String(found.tasks.length)} tasks to the Trash, and a restore brings back at most ${String(RESTORE_MAX)} at once, so nothing was restored.`,
+          hint: "Restore them by their references, up to 100 a call.",
+          data: {
+            issues: [{ path: "change", message: "More tasks than one restore brings back" }],
+          },
+        });
       }
       commands = found.tasks.map((task) => ({ command: "task.restore", input: { task, change } }));
     }

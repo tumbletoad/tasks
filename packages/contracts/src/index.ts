@@ -79,6 +79,7 @@ export { spaceStatus, SpaceStatusInput, SpaceStatusResult } from "./entries/spac
 export { taskAdd, TaskAddInput, TaskAddResult } from "./entries/task-add.ts";
 export {
   DELETE_MAX,
+  RESTORE_MAX,
   RestoredTask,
   taskDelete,
   TaskDeleteInput,

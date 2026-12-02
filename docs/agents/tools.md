@@ -3011,10 +3011,10 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `result` | "moved" \| "restored" \| "no_change" | yes | moved to the Trash, restored from it, or every task was there already |
-| `moved` | string[], max 100 items | yes | The tasks this moved |
-| `already` | string[], max 100 items | no | Tasks that were where you asked already: in the Trash, or back |
-| `later` | string[], max 100 items | no | Tasks of the change in the Trash from a later change, which restores them |
-| `restored` | object[], max 100 items | no | Where each is back |
+| `moved` | string[], max 400 items | yes | The tasks this moved |
+| `already` | string[], max 400 items | no | Tasks that were where you asked already: in the Trash, or back |
+| `later` | string[], max 400 items | no | Tasks of the change in the Trash from a later change, which restores them |
+| `restored` | object[], max 400 items | no | Where each is back |
 | `restored[].id` | string | yes | Task ID |
 | `restored[].ref` | string | yes | Task reference |
 | `restored[].lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |

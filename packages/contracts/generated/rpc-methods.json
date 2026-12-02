@@ -6919,7 +6919,7 @@
               "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "as_of": {
@@ -6939,7 +6939,7 @@
               "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "moved": {
@@ -6949,7 +6949,7 @@
               "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "replayed": {
@@ -7035,7 +7035,7 @@
               ],
               "type": "object"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "result": {

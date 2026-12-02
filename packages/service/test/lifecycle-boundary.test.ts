@@ -68,6 +68,51 @@ describe("[S3.finish.service] a finish and a reopen refused by the caller's own 
     };
     expect(got.task).toMatchObject({ lifecycle: "completed", outcome: "Fixture painted." });
   });
+  test("an empty task reference of a reopen is refused at task", async () => {
+    const refused = await w.refused("task.reopen", {
+      task: "",
+      reason: "Fixture again",
+      base: w.seen(),
+    });
+    expect(pathOf(refused.toBody())).toBe("task");
+  });
+
+  test("a finish whose follow-up is refused writes nothing: the task stays open", async () => {
+    const task = await read("Fixture fill the trough");
+    const refused = await w.refused("task.finish", {
+      task,
+      outcome: "Fixture filled.",
+      follow_ups: [{ title: "Fixture again", status: "fixture-unknown" }],
+      base: w.seen(),
+    });
+    expect(pathOf(refused.toBody())).toBe("follow_ups.0.status");
+    const got = (await w.call("task.get", { task })) as {
+      task: { lifecycle: string; outcome?: string };
+    };
+    expect(got.task.lifecycle).toBe("active");
+    expect(got.task.outcome).toBeUndefined();
+  });
+
+  test("a long outcome a finish stored comes back whole with Redo after Undo", async () => {
+    const task = await read("Fixture write the long report");
+    // 1,500 characters of three bytes each: within the schema's characters, over 4 KiB in bytes.
+    const outcome = "報".repeat(1_500);
+    await w.call("task.finish", { task, outcome, base: w.seen() });
+    /** The task's lifecycle and its outcome as its digest shows them. */
+    const shown = async () => {
+      const got = (await w.call("task.get", { task })) as {
+        task: { lifecycle: string; outcome?: string };
+      };
+      return { lifecycle: got.task.lifecycle, outcome: got.task.outcome };
+    };
+    const finished = await shown();
+    expect(finished.lifecycle).toBe("completed");
+    await w.call("history.undo", {});
+    expect((await shown()).lifecycle).toBe("active");
+    // Redo writes back what the finish stored, as it stored it.
+    await w.call("history.redo", {});
+    expect(await shown()).toEqual(finished);
+  });
 });
 
 describe("[S3.trash.service] a task moved to the Trash and back, refused by the caller's own field names", () => {

@@ -65,7 +65,11 @@ export const WRITE_LIMITS = {
   brief: 400,
   /** UTF-8 bytes. */
   description: 64 * 1024,
-  outcome: 4 * 1024,
+  /**
+   * An outcome, where a finish writes it and where history writes it back: one limit, so a Redo
+   * never refuses what a finish stored. A caller's is the schema's, in characters.
+   */
+  outcome: 64 * 1024,
   /** Characters of a free one-line field A1 does not limit (owner, waiting on), and of a reason. */
   line: 300,
   reason: 1_000,
@@ -81,9 +85,6 @@ export const WRITE_LIMITS = {
   sourceKey: 512,
   /** Characters of a place's relative path (A1 3.15). */
   path: 1_024,
-  /** UTF-8 bytes of a learning, and the live learnings a task holds (A1 3.7, 3.11.2). */
-  learning: 1_024,
-  learnings: 20,
   /** Characters of a slug of an area or a project. */
   slug: 64,
   /** UTF-8 bytes of an area's or a project's brief. */
