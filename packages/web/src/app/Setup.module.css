@@ -482,7 +482,10 @@
   padding: 0;
 }
 
-/* The spaces found on this machine: one row each, its name and, dim, its folder. */
+/*
+ * The spaces found on this machine: one card each, its name and, dim, its folder, with Open in the
+ * page's primary colours, so the person who comes back sees their space as the way on.
+ */
 
 .found {
   display: flex;
@@ -491,10 +494,15 @@
   align-self: stretch;
 }
 
+/* In a form, the field after the list keeps the form's distance from it. */
+.form > .found {
+  margin-block-end: 12px;
+}
+
 .foundList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -502,23 +510,25 @@
 
 .foundItem {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 56px;
+  padding: 10px 12px 10px 16px;
   border: 1px solid var(--k-line-strong);
-  border-radius: 8px;
-  background: transparent;
+  border-radius: 10px;
+  background: var(--k-raised);
   color: var(--k-text);
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--k-quick) var(--k-quick-ease);
+  transition:
+    background-color var(--k-quick) var(--k-quick-ease),
+    border-color var(--k-quick) var(--k-quick-ease);
 }
 
 .foundItem[data-hovered] {
+  border-color: var(--k-accent);
   background: var(--k-hover);
 }
 
@@ -532,14 +542,37 @@
   outline-offset: 2px;
 }
 
+.foundText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .foundName {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .foundFolder {
-  min-width: 0;
   color: var(--k-muted);
   font-family: var(--k-font-mono);
   font-size: 0.75rem;
   overflow-wrap: anywhere;
+}
+
+.foundOpen {
+  flex: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color var(--k-quick) var(--k-quick-ease);
+}
+
+.foundItem[data-hovered] .foundOpen {
+  background: var(--k-accent-strong);
 }

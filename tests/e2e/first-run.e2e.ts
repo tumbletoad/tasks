@@ -76,12 +76,15 @@ async function widths(page: Page, name: string): Promise<void> {
 const spaceOf = (page: Page): string => /\/s\/([^/]+)\//u.exec(page.url())?.[1] ?? "";
 
 const welcome = (page: Page) => page.getByRole("heading", { name: `Welcome to ${PRODUCT_NAME}` });
+/** The welcome's way to a new space: second, in other words, when a space of the person's was found. */
+const begin = (page: Page) =>
+  page.getByRole("button", { name: /^(?:Get started|Make a new space)$/u });
 
 /** The first opening, from its welcome to the space's name. */
 async function firstStart(page: Page, fresh: FreshWorld): Promise<void> {
   await signIn(page, fresh, "/");
   await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
-  await page.getByRole("button", { name: "Get started" }).click();
+  await begin(page).click();
   await expect(nameField(page)).toBeFocused();
 }
 
@@ -153,13 +156,23 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     fresh,
   }) => {
     await signIn(page, fresh, "/");
-    // The welcome takes the focus as it shows, and Enter goes on from there.
+    // The welcome takes the focus as it shows. Mira, made and forgotten before, is found: Enter
+    // makes no new space beside it, and Tab reaches it first, then the way to a new one.
     const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
     await expect(greeted).toBeFocused({ timeout: SLOW_MS });
+    await expect(begin(page)).toHaveText("Make a new space");
+    await page.keyboard.press("Enter");
+    await expect(greeted).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Open Mira" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(begin(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(greeted).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.type("Atlas");
@@ -562,7 +575,7 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await expect(page.getByRole("heading", { name: "Open your space" })).toBeVisible();
         await shoot(page, `start-open-${theme}`, "main");
         await page.getByRole("button", { name: "Back" }).click();
-        await page.getByRole("button", { name: "Get started" }).click();
+        await begin(page).click();
         await nameField(page).fill(space);
         await expect(page.getByText(/-1, .*-2 and on/u)).toBeVisible();
         await shoot(page, `start-${theme}`, "main");

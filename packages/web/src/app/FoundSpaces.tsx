@@ -16,6 +16,8 @@ const styles = classes(css, [
   "foundItem",
   "foundList",
   "foundName",
+  "foundOpen",
+  "foundText",
   "label",
 ]);
 
@@ -38,27 +40,35 @@ export function useFoundSpaces(api: Pick<Api, "foundSpaces">, ask = true): Found
   return found;
 }
 
+/** Whether anything was found to offer. */
+export const anyFound = (found: Found | undefined): boolean =>
+  found !== undefined && found.spaces.length > 0;
+
 export function FoundSpaces({
   api,
   found,
   onMade,
+  busy,
+  onBusy,
   className,
 }: {
   readonly api: Pick<Api, "openSpace">;
   readonly found: Found | undefined;
   readonly onMade: (space: MadeSpace) => void;
+  /** A space of the form is opening: no second press starts another. */
+  readonly busy: boolean;
+  readonly onBusy: (busy: boolean) => void;
   readonly className?: string;
 }) {
   const t = useT();
   const id = useId();
   const failure = useFailure();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   if (found === undefined || found.spaces.length === 0) return null;
 
   const open = (folder: string) => {
     if (busy) return;
-    setBusy(true);
+    onBusy(true);
     setError(undefined);
     api
       .openSpace(folder)
@@ -66,7 +76,7 @@ export function FoundSpaces({
         setError(failure(failed, t("start.openFailed")));
       })
       .finally(() => {
-        setBusy(false);
+        onBusy(false);
       });
   };
 
@@ -91,16 +101,21 @@ export function FoundSpaces({
                 open(space.folder);
               }}
             >
-              <span className={styles.foundName} dir="auto">
-                {space.name}
+              <span className={styles.foundText}>
+                <span className={styles.foundName} dir="auto">
+                  {space.name}
+                </span>
+                <span
+                  id={`${id}-${String(k)}`}
+                  className={styles.foundFolder}
+                  data-machine=""
+                  dir="ltr"
+                >
+                  {space.folder}
+                </span>
               </span>
-              <span
-                id={`${id}-${String(k)}`}
-                className={styles.foundFolder}
-                data-machine=""
-                dir="ltr"
-              >
-                {space.folder}
+              <span className={styles.foundOpen} aria-hidden="true">
+                {t("start.open")}
               </span>
             </Button>
           </li>

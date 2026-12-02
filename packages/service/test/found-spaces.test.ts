@@ -1,7 +1,7 @@
 // The spaces a person has in the folder new spaces go to, as the page finds them: those this
 // machine does not list, by name, and nothing else there. A service runs in this process on a
 // temporary home; fixture data only.
-import { copyFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { post } from "./http-client.ts";
@@ -33,7 +33,7 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
   const found = async () => (await page("/api/v1/space/found", {})).result as Found;
 
   test(
-    "before any space nothing is found; a listed space is not offered, a forgotten one is, a second copy of a listed space, a folder without a space and one whose space.json names none are not, a newer build's goes by its folder's name, an older build's by its own; opening one takes it off",
+    "before any space nothing is found; a listed space is not offered, a forgotten one is, a second copy of a listed space, a folder without a space, one whose space.json names none and one whose space.json is no regular file are not, a newer build's goes by its folder's name, an older build's by its own; opening one takes it off",
     async () => {
       expect(await found()).toEqual({ spaces: [] });
 
@@ -56,6 +56,21 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
       });
       mkdirSync(join(spaces, "atlas-copy"));
       copyFileSync(join(spaces, "atlas", "space.json"), join(spaces, "atlas-copy", "space.json"));
+      mkdirSync(join(spaces, "odd", "space.json"), { recursive: true });
+      // A link to the space.json of a forgotten space outside the folder, where this OS lets a
+      // test make one: not offered as that space.
+      const far = join(w.root, "far");
+      expect(
+        (await page("/api/v1/space/create", { name: "Faraway", folder: far })).error,
+      ).toBeUndefined();
+      await user.call("space/close", { space: far }, CALL);
+      await user.call("space/forget", { space: far }, CALL);
+      mkdirSync(join(spaces, "linked"));
+      try {
+        symlinkSync(join(far, "space.json"), join(spaces, "linked", "space.json"), "file");
+      } catch {
+        // No link without the right to make one (Windows outside developer mode).
+      }
 
       const now = await found();
       expect(now.spaces.map((s) => s.name)).toEqual(["Birch", "later", "Mira"]);

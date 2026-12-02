@@ -4,11 +4,11 @@
 // folder new spaces go to that this machine does not list, offered by name wherever a space is
 // opened. And Settings' readable files: where they are, and their refresh, the same
 // `view/rebuild` as the command line.
-import { readdir } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
-import { defaultRefPrefix, readManifest, type ManifestRead } from "@ttasks/storage";
+import { defaultRefPrefix, MANIFEST_FILE, readManifest, type ManifestRead } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
 import { shownPath } from "./agent-apps.ts";
 import { defaultSpaceFolder, type Layout } from "./paths.ts";
@@ -208,6 +208,10 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
         const folder = p.join(spaces, entry.name);
         if (here.has(keyOf(folder))) continue;
+        // Only a regular file is read: a link could name a space elsewhere, and a pipe would hold
+        // the read.
+        const file = await lstat(p.join(folder, MANIFEST_FILE)).catch(() => undefined);
+        if (file?.isFile() !== true) continue;
         let read: ManifestRead;
         try {
           read = readManifest(folder);

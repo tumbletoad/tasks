@@ -11,7 +11,7 @@ import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
 import { useFailure } from "./failure.ts";
 import { useFocusOnOpen } from "./focus.ts";
-import { FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
+import { anyFound, FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
 import { useMachineApi } from "./session.tsx";
 import css from "./Setup.module.css";
 
@@ -361,10 +361,10 @@ function OpenFolder({
           <p className={styles.lead}>{t("start.openLead")}</p>
         </>
       )}
-      <FoundSpaces api={api} found={found} onMade={onMade} />
+      <FoundSpaces api={api} found={found} onMade={onMade} busy={busy} onBusy={setBusy} />
       <FolderField
         api={api}
-        label={t("start.folder")}
+        label={t(anyFound(found) ? "start.elsewhere" : "start.folder")}
         value={folder}
         onChange={setFolder}
         make={false}

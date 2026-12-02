@@ -15,7 +15,7 @@ import { useClock } from "../row/useClock.ts";
 import { AgentApps } from "./AgentApps.tsx";
 import { classes } from "./css.ts";
 import { useFocusOnOpen } from "./focus.ts";
-import { FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
+import { anyFound, FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
 import { Gate } from "./Gate.tsx";
 import { BackIcon } from "./Icons.tsx";
 import css from "./FirstOpening.module.css";
@@ -41,7 +41,7 @@ const styles = classes(css, [
   "welcome",
   "words",
 ]);
-const buttons = classes(setup, ["error", "primary", "quiet"]);
+const buttons = classes(setup, ["error", "primary", "quiet", "secondary"]);
 
 type Step =
   | { readonly kind: "welcome" }
@@ -79,6 +79,8 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
   const navigate = useNavigate();
   const api = useMachineApi();
   const found = useFoundSpaces(api);
+  /** A found space is opening from the welcome. */
+  const [opening, setOpening] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "welcome" });
   /** The welcome came once: back on it, it arrives as every other step does. */
   const [again, setAgain] = useState(false);
@@ -128,10 +130,13 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
         {step.kind === "welcome" ? (
           <Welcome
             notes={notes}
-            found={
+            found={anyFound(found)}
+            offered={
               <FoundSpaces
                 api={api}
                 found={found}
+                busy={opening}
+                onBusy={setOpening}
                 className={styles.found}
                 onMade={(made) => {
                   go({ kind: "apps", made });
@@ -205,17 +210,22 @@ function Head({ title, lead }: { readonly title: MessageId; readonly lead: Messa
 
 /**
  * The gate, a greeting for the time of day, what TTasks is for, and the way on. It holds the focus
- * itself, so Enter goes on without a ring drawn around the button at first sight.
+ * itself, so Enter goes on without a ring drawn around the button at first sight. When a space of
+ * the person's was found, it is the way on and making a new one comes second: Enter makes none,
+ * and Tab reaches the found space first.
  */
 function Welcome({
   notes,
   found,
+  offered,
   onBegin,
   onOpen,
 }: {
   readonly notes: ReactNode;
-  /** The spaces found on this machine, offered by name. */
-  readonly found: ReactNode;
+  /** Whether a space of the person's was found on this machine. */
+  readonly found: boolean;
+  /** The spaces found, offered by name. */
+  readonly offered: ReactNode;
   readonly onBegin: () => void;
   readonly onOpen: () => void;
 }) {
@@ -231,7 +241,7 @@ function Welcome({
       aria-labelledby={titleId}
       className={styles.welcome}
       onKeyDown={(event) => {
-        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+        if (event.key !== "Enter" || event.target !== event.currentTarget || found) return;
         event.preventDefault();
         onBegin();
       }}
@@ -244,10 +254,10 @@ function Welcome({
         </h1>
         <p className={styles.lead}>{t("start.welcomeLead")}</p>
       </div>
-      {found}
+      {offered}
       <div className={styles.go}>
-        <Button className={buttons.primary} onPress={onBegin}>
-          {t("start.begin")}
+        <Button className={found ? buttons.secondary : buttons.primary} onPress={onBegin}>
+          {t(found ? "start.beginNew" : "start.begin")}
         </Button>
         <Button className={buttons.quiet} onPress={onOpen}>
           {t("start.haveOne")}
