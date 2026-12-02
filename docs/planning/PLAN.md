@@ -157,11 +157,9 @@ from indexes, and a consistent backup while agents write.
 - **What would reopen the choice:** agents doing the same work with clearly fewer tokens or turns
   when they may edit files, or people asking to keep spaces in Git. The cheap answer would then
   be to take an edit of a page's file in as an edit of that page, with the version check.
-- **The write path is rebuilt as named commands.** Today a request is a list of small operations
-  that the writer first works out in memory and then applies. Each tool entry becomes one named
-  command under the same lock, receipts and transaction, where each statement reads what the one
-  before it wrote. Kept: one writer, whole or nothing, receipts by request ID, field versions, and
-  who changed what.
+- **The write path is named commands.** Each tool entry sends named commands under one lock,
+  receipts and one transaction, where each statement reads what the one before it wrote. Kept:
+  one writer, whole or nothing, receipts by request ID, field versions, and who changed what.
 - **Old versions of a text come from the change log.** There is no table for them. If history
   grows large, two remedies stay open: store only the passage an edit changed, or thin old
   versions by age as a stated rule. Neither is built until a measurement asks for it.
