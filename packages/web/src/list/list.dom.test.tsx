@@ -389,7 +389,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
       title?.focus();
     });
     const moved = { ...task(2), parent: "a_2", title: "Task 2, moved", version: 2 };
-    apply(batch([moved], ["grouping", "title"], "agent"));
+    apply(batch([moved], ["under", "title"], "agent"));
     // The same element keeps focus, in its old group, and shows the new data.
     expect(document.activeElement).toBe(title);
     expect(title?.isConnected).toBe(true);

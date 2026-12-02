@@ -92,7 +92,7 @@ describe("[A5.activity.web] the Activity screen's words and lines", () => {
         { op: "task.patch", field: "due", from: null, to: "2026-12-03" },
       ]),
     ).toBe("priority P2 to P1, due 3 Dec");
-    expect(words([{ op: "task.move", field: "grouping", from: "Home", to: "Portal" }])).toBe(
+    expect(words([{ op: "task.move", field: "under", from: "Home", to: "Portal" }])).toBe(
       "moved to Portal",
     );
     expect(words([{ op: "task.patch", field: "brief" }])).toBe("brief changed");

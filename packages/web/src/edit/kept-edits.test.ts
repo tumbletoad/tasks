@@ -188,9 +188,9 @@ describe("[A5.3.11.web.kept-edits] an edit the service did not take survives a r
       {
         task: "tk_8",
         ref: "M-8",
-        field: "grouping",
+        field: "under",
         reason: "failed",
-        source: { kind: "restore", field: "grouping", value: { area_id: "../x" } },
+        source: { kind: "restore", field: "under", value: { parent_id: "../x" } },
       },
       {
         task: "tk_9",

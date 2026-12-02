@@ -248,8 +248,9 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
         ({
           ...c,
           op: c.op ?? 0,
-          entity: c.entity === "nodes" ? "tasks" : (c.entity as FieldConflict["entity"]),
-          field: c.field,
+          entity: c.entity as FieldConflict["entity"],
+          // Where a task or a project sits is `under`, as every tool names it, on every path.
+          field: c.entity === "nodes" && c.field === "place" ? "under" : c.field,
           ...(task === undefined ? {} : { task }),
         }) as FieldConflict,
     ),

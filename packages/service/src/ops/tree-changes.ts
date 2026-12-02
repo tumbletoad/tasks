@@ -39,12 +39,12 @@ export const OF_PROJECT = (top?: boolean): string =>
 export const OF_TEXTS = `(c.entity = 'nodes' AND (${TEXT} OR (nk.kind = 'space' AND c.field = 'brief')))`;
 
 /**
- * A task's or a project's field by the name answers give it: a place is its grouping, an archive
- * its lifecycle.
+ * A task's or a project's field by the name answers give it: a place is where it is `under`, an
+ * archive its lifecycle.
  */
 export const FIELD =
   "CASE WHEN c.entity = 'nodes' AND nk.kind IN ('task', 'project') THEN CASE c.field " +
-  "WHEN 'place' THEN 'grouping' WHEN 'archived' THEN 'lifecycle' ELSE c.field END " +
+  "WHEN 'place' THEN 'under' WHEN 'archived' THEN 'lifecycle' ELSE c.field END " +
   "ELSE c.field END";
 
 /**
@@ -56,9 +56,14 @@ const GROUPING = (p: string) =>
   `'project_id', CASE WHEN g.kind = 'project' THEN x.id END) FROM main.nodes x ` +
   `LEFT JOIN main.nodes g ON g.id = x.parent_id WHERE x.id = ${p} AND x.kind = 'project')`;
 
-/** A place before or after a change as its area and project, neither at the top. */
+/** A step's place: the reference number of the task it is under. */
+const STEP_OF = (p: string) =>
+  `(SELECT json_object('task_ref', t.ref) FROM main.tasks t WHERE t.id = ${p})`;
+
+/** A place before or after a change: its area and project, the task it is a step of, or neither. */
 export const AS_GROUPING = (side: "before" | "after"): string =>
   `coalesce(${GROUPING(`json_extract(c.${side}, '$.parent_id')`)}, ` +
+  `${STEP_OF(`json_extract(c.${side}, '$.parent_id')`)}, ` +
   `json_object('area_id', NULL, 'project_id', NULL))`;
 
 /** A value before or after a change of a task's or a project's node, as answers give it. */

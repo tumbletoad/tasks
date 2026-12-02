@@ -19,7 +19,7 @@ export const TASK_FIELDS = {
   source_at: ["source_at"],
   reviewed_at: ["reviewed_at"],
   due: ["due_date", "due_at", "due_tz"],
-  grouping: ["area_id", "project_id", "position"],
+  under: ["parent_id", "position"],
   lifecycle: ["lifecycle", "completed_at", "completed_by", "archived_reason"],
   wrap: ["wrap_state", "outcome", "wrapped_at", "wrapped_by"],
   deleted: ["deleted_at", "deleted_by"],

@@ -81,7 +81,7 @@ const FIELDS: Readonly<Record<string, Words>> = {
     cleared(act) ? t("activity.effortCleared") : t("activity.effort", { to: text(act.to) }),
   reviewed_at: said("activity.reviewed"),
   body: said("activity.pageText"),
-  grouping: (act, { t }) =>
+  under: (act, { t }) =>
     typeof act.to === "string" ? t("activity.moved", { to: act.to }) : t("activity.ungrouped"),
 };
 

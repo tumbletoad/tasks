@@ -16,7 +16,7 @@ const Seq = z.int().min(0).max(999_999_999_999_999);
 const Instant = z.string().regex(patterns.instant);
 /** At most 400 operations a request, and up to a million in an import's. */
 const OpIndex = z.int().min(0).max(999_999).describe("Index of the operation in the request");
-/** Any A1 ID: a task, note, log entry, source, place, area or project. */
+/** The ID of a row of the tree: a node, a note, a page, a source, a link, a folder and the rest. */
 const RowId = z.string().regex(/^[a-z]{1,2}_[0-9a-hjkmnp-tv-z]{26}$/u);
 /**
  * A preference's key, such as `tasks.statuses`: a preference has no ID, and its key is its
@@ -69,37 +69,25 @@ const ReceiptOpResult = z.strictObject({
 
 const ReceiptConflict = z.strictObject({
   op: OpIndex,
-  // Every table a request can conflict on: storage's ConflictEntity (write/request.ts). An undo
-  // or redo also names a child row that keeps a create from being undone.
+  // Every table of the tree a request can conflict on: storage's ConflictEntity
+  // (write/request.ts). An undo or redo also names a child row that keeps a create from being undone.
   entity: z
     .enum([
+      "nodes",
       "tasks",
-      "task_sources",
-      "places",
       "notes",
-      "log_entries",
-      "sources",
-      "learnings",
-      "attachments",
-      "task_labels",
-      "preferences",
-      "runs",
-      "areas",
-      "projects",
-      "folders",
       "pages",
-      "node_texts",
+      "sources",
+      "links",
+      "folders",
+      "launches",
+      "runs",
+      "preferences",
+      "routines",
+      "occurrences",
     ])
     .describe("Table of the row"),
-  id: z
-    .union([
-      z
-        .string()
-        .max(60)
-        .regex(/^[a-z]{1,2}_[0-9a-hjkmnp-tv-z]{26}(?:\|(?:s|lb)_[0-9a-hjkmnp-tv-z]{26})?$/u),
-      PreferenceKey,
-    ])
-    .describe("The row, task_id|source_id (task_id|label_id) for a link, or a preference's key"),
+  id: z.union([RowId, PreferenceKey]).describe("The row's ID, or a preference's key"),
   task: TaskId.optional(),
   ref: TaskRef.optional(),
   field: z.string().max(40).describe("Logical field"),
