@@ -1,4 +1,4 @@
-// `pnpm accept m1 --part cli`: the CLI as child processes against a real service
+// The CLI as child processes against a real service
 // child in a temporary TTASKS_HOME. Fixture text only. With `--installed` the same tests
 // run against a built version folder through its launchers, and `ttasks mcp` through the launcher
 // must be the build's own bridge.

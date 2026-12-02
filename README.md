@@ -32,7 +32,7 @@ pnpm verify
 
 | Command | Does |
 |---|---|
-| `pnpm verify` | The one check: generated-file freshness, typecheck, lint, dependency rules, the test manifest and the tests |
+| `pnpm verify` | The one check: generated-file freshness, typecheck, lint, dependency rules, the test IDs and the tests |
 | `pnpm e2e` | The browser tests against a real service, in Chromium and Firefox (`--project` picks one). Needs `pnpm exec playwright install chromium firefox` once. Not part of `pnpm verify` |
 | `pnpm gen` | Regenerates `packages/contracts/generated/` and the generated docs |
 | `pnpm ttasks <args>` | Runs the CLI from source. `pnpm ttasks serve` serves the page from `packages/web/dist` once `pnpm build:web` has built it |
@@ -41,7 +41,8 @@ pnpm verify
 | `pnpm build:web` | Builds the browser page into `packages/web/dist` |
 | `pnpm build` | Version folder, archive and `SHA256SUMS` in `dist/` (needs the network). `--sign test` signs with a throwaway key and writes test install scripts |
 | `pnpm smoke --dist <folder> --work <new folder>` | Installs a test-signed build into a separate root through each signature verifier and checks that tampered downloads are refused |
-| `pnpm accept m<N>` | The acceptance tests of milestone N of the earlier plan. `--installed <root>` runs them against an installed build |
+| `pnpm ids [text]` | Every test by its ID, file and title. `--write` adds the IDs the tests carry to `tests/ids.txt` |
+| `pnpm accept <build\|smoke> --installed <root>` | The tests that run against a built version folder or an install root |
 | `pnpm release` | Release key and signing (`keygen`, `sign`), for the holder of the release key. A release itself is made by its version tag: `.github/workflows/release.yml` |
 | `pnpm node-version` | Prints the Node version pnpm runs the project with |
 
