@@ -22,6 +22,7 @@ import {
   type Cursor,
   type Held,
   type NodeRow,
+  type Nodes,
   type PageRow,
   type TaskRow,
 } from "../store/index.ts";
@@ -48,6 +49,7 @@ import {
   type Part,
   type Read,
 } from "./card.ts";
+import { foundAllOf, SEARCH_ALL, type FoundAll } from "./found.ts";
 import {
   answerOf,
   Outbox,
@@ -122,6 +124,15 @@ export interface SpaceSession {
   runs(task: string): Promise<Read<readonly PhoneRun[]>>;
   /** A task's steps, open and finished, as `card` reads it. */
   steps(task: string): Promise<Read<StepsRead>>;
+  /**
+   * The computer's search of the whole space for `q`, one page; none while the link is down or
+   * when no answer came. `held` and `nodes` are what the phone shows, to give its own rows.
+   */
+  searchAll(
+    q: string,
+    held: ReadonlyMap<string, TaskRow>,
+    nodes: Nodes,
+  ): Promise<FoundAll | undefined>;
   /** The person read a refusal. */
   dismiss(request: string): void;
 }
@@ -578,6 +589,11 @@ export function spaceSession(options: SessionOptions): SpaceSession {
           reads.keepRuns(task, value, at);
         },
       ),
+    searchAll: async (q, held, nodes) => {
+      if (link.kind !== "connected") return undefined;
+      const reply = await call(SEARCH_ALL.path, SEARCH_ALL.body(q));
+      return reply?.status === 200 ? foundAllOf(reply.body, held, nodes) : undefined;
+    },
     steps: (task) =>
       read(
         () => ({ path: STEPS_READ.path, body: STEPS_READ.body(task) }),

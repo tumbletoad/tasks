@@ -573,7 +573,8 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
       ?: throw AssertionError("no search field")
     field.text = "parsnips"
-    shown(device, "Nothing found among the open tasks and projects on this phone.")
+    // Found nowhere, on the phone or on the computer.
+    shown(device, "Nothing found.")
     picture(device, "search-none.png")
     field.text = "roses"
     shown(device, "Tasks")
@@ -594,6 +595,47 @@ class LinkTest {
     device.pressBack()
     shown(device, "Focus")
     if (device.hasObject(By.text("roses"))) throw AssertionError("the words outlived Search")
+  }
+
+  /**
+   * What only the computer found stands under the phone's own: a finished task, and an open one by
+   * a word in its description, with where it matched. The finished one opens read-only, done.
+   */
+  @Test
+  fun searchesAll() {
+    val device = launch()
+    shown(device, "Connected")
+    place(device, "Search").click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: failed(device, "no search field")
+    field.text = "lantern"
+    shown(device, "On the computer")
+    shown(device, "Fixture open task with a word inside")
+    device.wait(Until.findObject(By.textContains("brass lantern")), WAIT_MS)
+      ?: failed(device, "no line of where it matched")
+    picture(device, "search-all.png")
+    shown(device, "Fixture lantern finished").click()
+    shown(device, "Close")
+    device.wait(Until.findObject(By.desc("Done: Fixture lantern finished").checked(true)), WAIT_MS)
+      ?: failed(device, "the finished task's card does not show it done")
+    if (device.hasObject(By.desc("Write a note"))) failed(device, "a finished task found on the computer takes a note")
+    device.pressBack()
+    if (!device.wait(Until.gone(By.text("Close")), WAIT_MS)) failed(device, "the card stayed open")
+  }
+
+  /** With the computer away, Search finds what the phone holds and says what waits for the computer. */
+  @Test
+  fun searchesAway() {
+    val device = launch()
+    device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
+      ?: failed(device, "the app did not say the computer is away")
+    place(device, "Search").click()
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS)
+      ?: failed(device, "no search field")
+    field.text = "lantern"
+    shown(device, "Nothing found among the open tasks and projects on this phone.")
+    shown(device, "Finished tasks and words inside tasks are searched when the computer can be reached.")
+    picture(device, "search-away.png")
   }
 
   private fun checkOff(title: String, device: UiDevice = launch()) {

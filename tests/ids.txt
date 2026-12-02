@@ -1032,6 +1032,7 @@ S5.phone.pairing
 S5.phone.run-badge
 S5.phone.run-line
 S5.phone.search
+S5.phone.search-all
 S5.phone.sequences
 S5.phone.step-outbox
 S5.phone.steps-read
