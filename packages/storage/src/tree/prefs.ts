@@ -1,7 +1,7 @@
-// A space's preferences on the tree, by the rules of today's `pref.set` operation: who may
+// A space's preferences on the tree, by the rules of `pref.set`: who may
 // change a key, a status that active tasks hold never dropped, and a change of the effort levels that names where the tasks on a dropped level go
-// (contracts' `checkEffortMoves`, the writer's and a preview's alike). Its input is read by today's
-// check (write/request.ts `prefSet`). A request may ask for a preview: decided whole and rolled
+// (contracts' `checkEffortMoves`, the writer's and a preview's alike). Its input is read by
+// write/request.ts `prefSet`. A request may ask for a preview: decided whole and rolled
 // back, with no receipt (core.ts).
 import {
   checkEffortMoves,
@@ -52,13 +52,13 @@ const SQL = {
 } as const;
 
 const check: Check = (f) => {
-  const set = prefSet(f, f.op ?? 0);
+  const set = prefSet(f);
   f.done();
   return { ...set };
 };
 
 /**
- * Sets one key. As a tool's request, it stands for today's `pref.set`: its slot names the key, and
+ * Sets one key. As a tool's request, it stands for `pref.set`: its slot names the key, and
  * what a change of levels moved.
  */
 const run: Command["run"] = (tx, input) => {
@@ -75,7 +75,7 @@ function set(tx: Tx, input: Record<string, unknown>): Said {
   const spec = preferenceSpec(key);
   if (spec === undefined)
     return problem("VALIDATION_FAILED", "Not a preference of this build", "key");
-  // A reset of a key a space always holds stores its default, as today's writer does.
+  // A reset of a key a space always holds stores its default.
   const value = given === null && spec.stored === true ? spec.default : given;
   const row = tx.get(SQL.row, { key });
   const rule = prefSetRule(

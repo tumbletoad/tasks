@@ -1,4 +1,4 @@
-// New tasks from drafts, as today's `task.create` with its own log and sources made them: a draft
+// New tasks from drafts, each with its own log and sources: a draft
 // that finds a task by its sources' keys takes nothing but what that rule allows, and the groups it
 // would go in are made only for a draft that is added. `createDraft` is one draft of the tree's
 // command for a block of drafts (`tasks.draft`), which reserves every slot from its input before
@@ -140,7 +140,7 @@ function createDraft(
           ? "unchanged"
           : "existing";
     const entry = tx.get(SQL.newestLog, { owner: on, body: log });
-    // The draft's log is its own slot's change, as today's rows say it.
+    // The draft's log is its own slot's change.
     if (entry !== undefined) tx.retag("notes", String(entry["id"]), slots.log);
     logSaid = {
       id: typeof entry?.["id"] === "string" ? entry["id"] : on,

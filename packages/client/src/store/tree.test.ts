@@ -1,5 +1,5 @@
 // The space's tree as the store holds it: a node's place above its tasks, the order of siblings,
-// where work is filed on today's operations, and a node found by the names a read gives.
+// a task's place (its top project and its own), and a node found by the names a read gives.
 import { describe, expect, test } from "vitest";
 import { areaNode, projectNode, TEST_SPACE, treeOf } from "../../test/nodes.ts";
 import { childrenOf, isUnder, nodeAt, nodeFor, placeOf, topLevel, trail } from "./tree.ts";

@@ -47,15 +47,13 @@ import {
 // Limits (A1 3.7)
 
 export const WRITE_LIMITS = {
-  /**
-   * Operations per request: one transaction holds the space's writer, and its receipt keeps a
-   * result per operation. The largest call an entry takes fits: 25 task drafts, each with its log
-   * entry, 10 sources, a folder and a new area and project (375).
-   */
-  ops: 400,
+  /** Commands per request: one transaction holds the space's writer. */
+  commands: 400,
+  /** Lines of warnings a request carries. */
+  warnings: 400,
   /**
    * Bytes of JSON per request: twice the longest line a connection carries (8 MiB), because the
-   * intent and its operations each hold the input's text, so no call a connection carried and its
+   * intent and its commands each hold the input's text, so no call a connection carried and its
    * entry accepted is refused for its size. A run's answer (RUN_RESULT_TEXT_MAX_BYTES), up to six
    * times longer as escaped JSON, fits too.
    */
@@ -704,8 +702,8 @@ export interface OffList {
 /**
  * What the caller asked for, as A3 3.4.1 and A1 3.8 define the intent: the registry entry and its
  * input as the caller sent it, after SafeText and the schema's normalisation, before relative
- * dates, references, dedupe and expansion. The service sends it with the operations it expanded
- * the input into, and the receipt's fingerprint covers it instead of the operations.
+ * dates, references, dedupe and expansion. The service sends it with the commands it built from
+ * the input, and the receipt's fingerprint covers it instead of them.
  */
 export interface Intent {
   entry: string;
@@ -732,14 +730,14 @@ export interface WriteRequest {
    * preview of the request itself, so it can tell nothing the write would not.
    */
   dry_run?: true;
-  /** The caller's intent. Without one, the intent is the operations themselves. */
+  /** The caller's intent. Without one, the intent is the command and its input (receipts.ts). */
   intent?: Intent;
   /**
    * What the caller found before the writer and says with the result, such as a place bound
    * without a remote check (A3 3.4.6). An applied or unchanged result carries them and its
    * receipt stores them, so a replay says what the first answer said (A3 3.4.1); a retry's own
-   * findings never replace them. Not part of the intent's fingerprint. At most 50 lines (one per
-   * operation) of at most 500 characters, without controls; never task text.
+   * findings never replace them. Not part of the intent's fingerprint. At most
+   * `WRITE_LIMITS.warnings` lines of at most 500 characters, without controls; never task text.
    */
   warnings?: string[];
   /**
@@ -1241,7 +1239,7 @@ function normaliseJson(value: unknown): unknown {
  * `pref.set`'s fields (A1 3.16): a key this build declares for the space, and a value of its
  * declared shape, or null to reset it. The problem never quotes the key or the value.
  */
-export function prefSet(f: Fields, i: number): PrefSet {
+export function prefSet(f: Fields): PrefSet {
   const set = prefValue(f);
   if (!f.has("moves")) return set;
   if (set.key !== EFFORT_SCALE) {
@@ -1252,8 +1250,7 @@ export function prefSet(f: Fields, i: number): PrefSet {
     return f.fail("VALIDATION_FAILED", "Expected a list of moves", "moves");
   }
   // What the moves mean against the lists is the writer's to judge, after the base (stageMoves).
-  const moves = raw.map((item: unknown, k): EffortMove => {
-    const m = fields(item, `ops[${String(i)}].moves[${String(k)}]`, i);
+  const moves = f.each("moves", EFFORT_MOVES_MAX).map((m): EffortMove => {
     const move = { from: m.level("from"), to: m.raw("to") === null ? null : m.level("to") };
     m.done();
     return move;
@@ -1484,13 +1481,12 @@ export function checkHistoryEnvelope(f: Fields, envelope: Envelope): void {
 }
 
 /**
- * A request's warnings (WriteRequest.warnings): 1 to 500 characters each, one line, at most one per
- * operation a request may hold (a 25-draft `add_tasks` binds up to 25 places, each may warn).
+ * A request's warnings (WriteRequest.warnings): 1 to 500 characters each, one line.
  */
 function checkWarnings(value: unknown): string[] {
   const ok =
     Array.isArray(value) &&
-    value.length <= WRITE_LIMITS.ops &&
+    value.length <= WRITE_LIMITS.warnings &&
     value.every(
       (line) =>
         typeof line === "string" &&
@@ -1498,8 +1494,7 @@ function checkWarnings(value: unknown): string[] {
         Array.from(line).length <= 500 &&
         !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(line),
     );
-  if (!ok)
-    fail("VALIDATION_FAILED", "Expected at most one warning of one line per operation", "warnings");
+  if (!ok) fail("VALIDATION_FAILED", "Expected at most 400 warnings of one line each", "warnings");
   return [...(value as string[])];
 }
 

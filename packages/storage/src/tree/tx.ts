@@ -36,7 +36,7 @@ const SQL = {
 
 const rowSql = (entity: Entity): string => `SELECT * FROM ${entity} WHERE ${keyOf(entity)} = $id`;
 
-/** Who asks, as today's writer reads a credential. */
+/** Who asks: the request's credential. */
 export type TreeActor = Credential;
 
 /** A tree request as a caller sends it; `checkTreeRequest` (core.ts) checks it. */
@@ -57,20 +57,20 @@ export interface TreeRequest {
   input: Record<string, unknown>;
 }
 
-/** A tree request as `checkTreeRequest` leaves it: today's envelope, the command and its input. */
 /** One of the tree's commands in a request of several (`commands`). */
 export interface Listed {
   readonly command: string;
   readonly input: Record<string, unknown>;
 }
 
+/** A tree request as `checkTreeRequest` leaves it: its envelope, the command and its input. */
 export interface CheckedTreeRequest extends Envelope {
   command: string;
   /** The tool entry the request comes from: its refusals store no receipt. */
   entry?: string;
   /** The caller's intent, whose fingerprint its receipt keeps. */
   intent?: Intent;
-  /** Answered, and kept in its receipt, in today's shape: the service's request. */
+  /** Answered, and kept in its receipt, as a WriteResult: the service's request. */
   plan?: true;
   input: Record<string, unknown>;
   /**
@@ -123,7 +123,7 @@ export interface SpaceState {
   machine: string;
 }
 
-/** What a row of today's result is, for its version. */
+/** What a row of a result is, for its version. */
 export type RowEntity =
   | "task"
   | "note"
@@ -349,7 +349,7 @@ export class Tx {
 
   /**
    * A conflict on `field` whatever the base: a write that is made once found it made otherwise
-   * (today's wrap-up `once`). The request then writes nothing.
+   * (a wrap-up's `once`). The request then writes nothing.
    */
   clash(entity: Entity, id: string, node: string | null, field: string): void {
     const row = this.#touch(entity, id, node);
@@ -393,7 +393,7 @@ export class Tx {
     based: boolean | { readonly version: number } = true,
   ): void {
     const row = this.#touch(entity, id, node);
-    // The base first, as today's writer checks it before it applies anything.
+    // The base first, before anything applies.
     if (typeof based === "object") {
       if (row.start !== undefined && row.start.version !== based.version) {
         for (const field of Object.keys(fields)) this.clash(entity, id, node, field);
@@ -458,7 +458,7 @@ export class Tx {
   }
 
   /**
-   * What the writes from mark `from` to `to` did, as today's writer says it of an operation: made
+   * What the writes from mark `from` to `to` did, as a slot's result says it: made
    * a row, changed a field of one (any write to a row this request made), or nothing.
    */
   did(from: number, to: number): "created" | "updated" | "unchanged" {

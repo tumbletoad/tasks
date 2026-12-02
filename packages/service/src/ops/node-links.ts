@@ -87,7 +87,7 @@ export async function knownTarget(
 }
 
 /**
- * What holds a source (`h`, its parent `a`), by today's kinds, with its title and, for a task, its
+ * What holds a source (`h`, its parent `a`), by its kind, with its title and, for a task, its
  * reference. A routine is a task that comes back: its sources are read as a task's.
  */
 export const SOURCE_HOLDER =

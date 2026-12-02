@@ -86,7 +86,7 @@ export class TreeSpaceWriter {
     return this.#writer.submitCommand(request);
   }
 
-  /** A request's receipt, as today's writer keeps one; undefined when none was decided. */
+  /** A request's receipt; undefined when none was decided. */
   receipt(lookup: ReceiptLookup): Receipt | undefined {
     return this.#conn.transaction("deferred", () => readReceipt(this.#conn, lookup));
   }
@@ -117,7 +117,6 @@ export class TreeSpaceWriter {
     return this.#conn.transaction("deferred", () => this.#conn.prepare(sql).all(params));
   }
 
-  /** What the projector and today's index ask of a space: a tree has its own. */
   /**
    * Makes the search index again where it does not hold together: a backup found it damaged. The
    * tasks are the truth, so nothing else changes.

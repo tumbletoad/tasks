@@ -1,5 +1,5 @@
-// A task finished, wrapped up, reopened, moved to the Trash or brought back, as today's operations
-// do it: each returns what its slot says, which a tool's command says (`TASK_LIFE`).
+// A task finished, wrapped up, reopened, moved to the Trash or brought back, each by a tool's
+// command that says its slot (`TASK_LIFE`).
 import type { Row, SqlValue } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatTaskRef } from "../refs.ts";
@@ -210,7 +210,7 @@ function trashTask(tx: Tx, op: Input, restore: boolean): Said {
   };
 }
 
-/** A tool's command for today's operation `op`: it says its slot, and names the task it is on. */
+/** A tool's command for operation `op`: it says its slot, and names the task it is on. */
 function onTask(
   op: string,
   run: (tx: Tx, input: Input) => Said,
@@ -272,7 +272,7 @@ const checkTask: Check = (f) => {
   });
 };
 
-/** By the names of today's operations, a slot each. */
+/** A tool's commands, each named as the operation it stands for, a slot each. */
 export const TASK_LIFE: Readonly<Record<string, Command>> = {
   "task.complete": onTask("task.complete", (tx, op) => finishTask(tx, op, false), checkFinish),
   "task.archive": onTask("task.archive", (tx, op) => finishTask(tx, op, true), checkFinish),

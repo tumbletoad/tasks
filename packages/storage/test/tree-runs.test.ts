@@ -1,4 +1,4 @@
-// What Open and Run record on the tree writer, by today's rules: a launch and a run of a task, in a
+// What Open and Run record on the tree writer: a launch and a run of a task, in a
 // folder of the request's machine; a second click while a launch still opens gets that launch; a
 // move by an edge of the state machine, one compare-and-set on what the caller saw, evidence that
 // only grows, and a run's result written once, entering a final state. A node's default folder on

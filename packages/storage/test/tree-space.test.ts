@@ -1,6 +1,5 @@
 // A tree space in a folder, opened as every space is: made with its manifest and the tree's step,
-// recognised on open, its writer in the storage worker taking today's requests and keeping today's
-// receipts, and its reader reading what they wrote. What the tree does not take yet is refused.
+// recognised on open, its writer in the storage worker taking requests and keeping their receipts, and its reader reading what they wrote. What the tree does not take yet is refused.
 // Fixture text only.
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
@@ -16,7 +15,7 @@ afterEach(async () => {
 afterAll(temp.cleanup);
 
 describe("[S2.tree.space] a tree space in a folder, served by the storage worker", () => {
-  test("a tree space opens as a space: its writer takes today's requests, its reader reads them", async () => {
+  test("a tree space opens as a space: its writer takes requests, its reader reads them", async () => {
     const created = await createFixtureSpace(temp.make(), "mira");
     const worker = await StorageWorker.start({ driver: "node:sqlite" });
     workers.push(worker);
@@ -46,7 +45,7 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
       request_id: request.request_id,
     });
     expect(receipt?.result).toEqual({ ...result, replayed: true });
-    // Another intent under the same ID is refused, as today's writer refuses it.
+    // Another intent under the same ID is refused.
     const other = { ...request, intent: { entry: "task.add", input: { tasks: [{ title: "x" }] } } };
     expect((await writer.submit(other)).error?.code).toBe("REQUEST_ID_REUSED");
     // A field the tree does not take is refused, never left out without a word.

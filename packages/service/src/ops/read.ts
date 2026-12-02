@@ -1677,7 +1677,7 @@ export async function readLaunchTask(
   };
 }
 
-/** A tree's routine as a launch reads it, by the key's ID or reference: today's names hold none. */
+/** A tree's routine as a launch reads it, by the key's ID or reference. */
 const ROUTINE_LAUNCH = {
   routine:
     "SELECT t.id, t.ref, t.lifecycle, n.title, n.parent_id, p.kind AS above, " +

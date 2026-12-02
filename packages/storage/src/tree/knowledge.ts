@@ -9,8 +9,7 @@
 // that are gone, or stand more than once, write nothing, and the answer says how often they stand
 // with the page's start as it is now. An edit or an append finishes the body as a body sent whole
 // is stored, within the same size. Which input is refused, which write is held to a base and what
-// changes nothing are today's writer's rules, read and decided by the same functions
-// (write/request.ts, write/pages.ts).
+// changes nothing is decided by write/request.ts and write/pages.ts.
 import type { Row } from "../driver.ts";
 import {
   appended,
@@ -255,7 +254,7 @@ const nodeInstruct: Run = (tx, input) => {
   return { node: { id: node["id"] }, changed };
 };
 
-// The checks: today's readers (write/request.ts), with the page and the node named by key.
+// The checks: write/request.ts's readers, with the page and the node named by key.
 
 const keyOf =
   (name: string) =>

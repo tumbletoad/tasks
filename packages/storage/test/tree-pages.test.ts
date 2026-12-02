@@ -1,7 +1,7 @@
 // The tree writer's commands for what is known on a node, in a disposable tree space: notes on any
 // node and on a page, in one thread with log entries and learnings; pages with their versions, an
-// edit of old words to new words, an append and a Restore, stored as today's writer stores text and
-// within one size; a node's brief, description and text for agents. Fixture text only.
+// edit of old words to new words, an append and a Restore, its text stored normalised and within
+// one size; a node's brief, description and text for agents. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";
 import type { TreeResult } from "../src/tree/core.ts";
@@ -179,7 +179,7 @@ describe("[S2.tree.pages] notes, pages and a node's texts on the tree", () => {
     expect(row("nodes", fx.spaceId)["brief"]).toBe("Work and home");
   });
 
-  test("text is stored as today's writer stores it: LF line endings, no controls, NFC", () => {
+  test("text is stored normalised: LF line endings, no controls, NFC", () => {
     const decomposed = "Cafe\u0301 notes\r\nline two\u0007";
     const p = (
       ok(fx.send("page.create", { on: "space", title: "Cafe\u0301", body: decomposed })) as {

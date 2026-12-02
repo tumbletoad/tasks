@@ -56,7 +56,7 @@ describe("[S2.tree.actors] a tree space's machine, agents and default preference
         "SELECT count(*) AS n FROM commits WHERE actor_kind = 'system' AND scope_id = 'defaults'",
       ),
     ).toBe(1);
-    // A reset by the person stores the default itself, as today's writer does: none is left to fill.
+    // A reset by the person stores the default itself: none is left to fill.
     const levels = { key: "tasks.effort_scale" };
     expect(fx.send("pref.set", { ...levels, value: [{ key: "Quick" }] }).status).toBe("applied");
     expect(fx.send("pref.set", { ...levels, value: null }).status).toBe("applied");

@@ -97,6 +97,7 @@ const OPS: Readonly<Record<string, Words>> = {
   "tasks.add": added,
   "routine.done": said("activity.routineDone"),
   "project.create": added,
+  // No write makes an area now, but commits made before carry this label and history keeps them.
   "area.create": added,
   "task.complete": said("activity.completed"),
   "task.wrap_up": said("activity.wrapped"),

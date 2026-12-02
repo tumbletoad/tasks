@@ -9,15 +9,15 @@
 //
 // The fingerprint is SHA-256 over the RFC 8785 form of `{space_id, entry, input, reason}` (A1 3.8):
 // the caller's intent, never its base or request ID. With an intent from the registry it covers
-// the entry and its input as sent; without one, the operations as checked (normalised text), under
-// no entry name, which no registry entry can have. The scope is not part of it: the key holds the
+// the entry and its input as sent; without one, the command and its input as checked (normalised
+// text), under the command's name, or as the command says (`Command.identity`). The scope is not part of it: the key holds the
 // scope, so two scopes never share a receipt.
 //
 // What a receipt stores is the result with one change: a conflict keeps the field, version, author
 // and time of each conflicting field but not its values (the current one, and an undo's value
 // written and value to restore). The current value was a read at the time of the decision, a
 // replay is no fresh read, and so a receipt holds no task text at all. The stored result is bounded
-// by its request: at most one result per operation, and at most one conflict per (row, field) the
+// by its request: at most one result per slot, and at most one conflict per (row, field) the
 // request touches, each a few hundred bytes.
 import { createHash } from "node:crypto";
 import type { Connection, Row } from "../driver.ts";

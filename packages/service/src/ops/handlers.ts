@@ -408,7 +408,7 @@ interface Call {
   readonly sent: string;
 }
 
-/** A command of the tree's own, sent in place of operations for what they have no form of. */
+/** One of the tree's own commands, as a request sends it. */
 interface TreeCommand {
   readonly command: string;
   readonly input: Record<string, unknown>;
@@ -1199,8 +1199,8 @@ async function submit(
       }
     }
     const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
-    // The task a refused operation names, as the request gave it: by an operation, or by a command
-    // on a task, which answers as the operation it stands for.
+    // The task a refusal is of, as the request gave it: the one the entry writes on, else the task
+    // the refused command names.
     const at = result.error?.op;
     const task =
       options.task ?? (at === undefined ? undefined : taskOfCommand(commandAt(sent, at)));
@@ -2615,7 +2615,7 @@ type Handler = (call: Call) => Promise<unknown>;
 
 // ---------------------------------------------------------------------------------------------
 // Routines: one task that comes back on a schedule, on a tree space (ops/routines.ts). Each call
-// sends the tree's own command: today's operations have no form of a routine.
+// sends the tree's own command.
 
 /** The zone a routine made here counts its days in, unless the call names one. */
 const zoneOf = (call: Call): string => (call.host.timeZone ?? localTimeZone)();
@@ -5878,7 +5878,7 @@ async function treeGroupWrite(call: Call, action: string): Promise<unknown> {
 }
 
 /**
- * organize's folder writes on a tree space, by the operations the page's folder dialog sends: a
+ * organize's folder writes on a tree space, as the page's folder dialog asks for them: a
  * project made with its folder here (the missing levels above it too), one that exists given its
  * first folder here, a folder changed with what is inside the old one, and a folder cleared.
  */

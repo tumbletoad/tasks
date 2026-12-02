@@ -58,7 +58,7 @@ const KINDS: KindRows = {
     `(c.entity = 'nodes' AND c.field = 'place' AND (${IS_TASK} OR ${IS_PROJECT})) ` +
     `OR (c.entity = 'nodes' AND c.field = 'slug' AND ${IS_PROJECT} AND ${sameNode("place")})`,
   // An archive pauses the routines in its project, and an unarchive leaves them paused.
-  // A project made for a folder is one step, its folder coming along, as today's is.
+  // A project made for a folder is one step, its folder coming along.
   group:
     `(c.entity = 'nodes' AND ${IS_PROJECT} AND (c.action = 'create' OR c.field = 'archived')) ` +
     "OR (c.entity = 'folders' AND c.action = 'create' AND EXISTS (SELECT 1 FROM changes p " +
@@ -325,7 +325,7 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     }
     // A routine's open time goes back with its entry; its pause and a cancelled run stay.
     if (first.entity === "routines" || first.entity === "runs") continue;
-    // A folder made with its project stays with it, archived or not, as today's does.
+    // A folder made with its project stays with it, archived or not.
     if (first.entity === "folders") continue;
     if (first.entity === "pages") {
       const deleted = of("deleted");
@@ -591,7 +591,7 @@ const FACTS = {
     "AND c.entity = 'tasks' AND c.field = 'lifecycle' GROUP BY t.ref ORDER BY min(c.n)",
 } as const;
 
-/** Most tasks an answer names of a step, as today's answer names them. */
+/** Most tasks an answer names of a step. */
 const NAMED_TASKS = 50;
 
 /**

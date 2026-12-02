@@ -2,7 +2,7 @@
 // known from what each command stands for before anything runs; each slot with what its own writes
 // did, its own conflicts in its own order, and what it says once the whole request ran; one label
 // per slot in the commit's record, a command's input once; and a list of one the same request as
-// that command alone. A scratch command that stands for two of today's operations holds each.
+// that command alone. A scratch command that stands for two operations holds each.
 // Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { newId } from "../src/ids.ts";

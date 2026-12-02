@@ -146,8 +146,8 @@ const sourceAdd: Run = (tx, input) => {
 };
 
 /**
- * A node lets go of a source it holds, or takes it back, against a base or the link's `version`
- * as today's link is; one already so changes nothing. An open task takes a source back only while
+ * A node lets go of a source it holds, or takes it back, against a base or the link's `version`;
+ * one already so changes nothing. An open task takes a source back only while
  * no other open task holds it: a key has one open holder, and captures of it go there.
  */
 const sourceHeld =
@@ -224,7 +224,7 @@ const sourceMove: Run = (tx, input) => {
 };
 
 /**
- * A source removed, or put back, against a base as today's link is (`source.unlink`); one already
+ * A source removed, or put back, against a base, as a link is (`source.unlink`); one already
  * there changes nothing. Removed from `on`, where the person saw it, only while it still lies
  * there, on a project or the space, and no other node holds it, a task by its key or a project by a
  * link: one removal never takes it from somewhere else, nor from a task, which lets go of it
@@ -343,10 +343,10 @@ const linkRemove: Run = (tx, input) => {
   return { link: { id: link["id"] } };
 };
 
-// The checks. A source's own fields are today's writer's (write/request.ts `sourceFields`): its
+// The checks. A source's own fields are read by write/request.ts `sourceFields`: its
 // kind, title, who, reference, address, time and key, the key normalised the same way.
 
-/** A source as today's writer reads one, under `key`. */
+/** A source under `key`. */
 export const checkSource = (f: Fields, key: string): Input => ({ ...sourceFields(f.sub(key)) });
 
 const checkAdd: Check = (f) => {
@@ -403,7 +403,7 @@ interface Linked {
 }
 
 /**
- * A command on a task's source as a tool sends it, standing for today's operation `op`: its slot
+ * A command on a task's source as a tool sends it, standing for operation `op`: its slot
  * names the source, with what the input gives otherwise, and the link's version.
  */
 function onTaskSource(op: string, run: Run): Pick<Command, "run" | "stands" | "task"> {
@@ -433,7 +433,7 @@ function onTaskSource(op: string, run: Run): Pick<Command, "run" | "stands" | "t
 
 export const SOURCES: Readonly<Record<string, Command>> = {
   "source.add": { check: checkAdd, run: sourceAdd },
-  // A tool's request of today's operations on a task's source, a slot each.
+  // A tool's commands on a task's source, a slot each.
   "source.link": { check: checkAdd, ...onTaskSource("source.add", sourceAdd) },
   "source.unlink": { check: checkHeld, ...onTaskSource("source.unlink", sourceHeld(false)) },
   "source.relink": { check: checkHeld, ...onTaskSource("source.relink", sourceHeld(true)) },

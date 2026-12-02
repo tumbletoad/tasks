@@ -1,4 +1,4 @@
-// What Open and Run record on the tree, by today's rules (write/moves.ts, write/request.ts): a
+// What Open and Run record on the tree, by write/moves.ts's and write/request.ts's rules: a
 // launch and a run point at a task, start in the folder they name, and move only by an edge of
 // their state machine, one compare-and-set on what the caller saw, with evidence that only grows.
 // A second click on a task and an instance while a launch of it still opens gets that launch, and a
@@ -123,8 +123,8 @@ function folderOn(tx: Tx, id: unknown, machine: string): string | null {
   return id;
 }
 
-// The operation keeps its input names, so a request sent again across the change of the table
-// still replays: `task` names the node and `task_version` its version.
+// `task` names the node and `task_version` its version: a store's receipt fingerprints these names
+// (`recorded`).
 const launchCreate: Run = (tx, input) => {
   const node = liveNode(tx, input["task"]);
   const machine = machineOf(tx);
@@ -302,7 +302,7 @@ const folderSet: Run = (tx, input) => {
 const folderClear: Run = (tx, input) => {
   const node = findNode(tx, input["node"]);
   if (node === undefined) return problem("NOT_FOUND", "The space has nothing of that name", "node");
-  // A task in the Trash keeps its folder for its restore, as today's writer refuses the clear.
+  // A task in the Trash keeps its folder for its restore: the clear is refused.
   if (node["deleted_at"] !== null) problem("DELETED", "That task is in the Trash", "node");
   const owner = String(node["id"]);
   const held = tx.get(SQL.defaultFolder, { owner, machine: tx.request.actor.machine_id });
@@ -314,8 +314,8 @@ const folderClear: Run = (tx, input) => {
   return { folder: { id } };
 };
 
-// The checks: today's readers for a launch and a run (write/request.ts), with the folder they name
-// read here; the tree names a folder where today's writer names a place.
+// The checks: write/request.ts's readers for a launch and a run, with the folder they name read
+// here.
 
 const folderOf = (f: Fields) =>
   !f.has("folder") || f.raw("folder") === null ? null : f.id("folder", "fo");
@@ -354,10 +354,8 @@ const checkFolderClear: Check = (f) => {
 
 /**
  * A launch's or a run's record as the service's stores write it: one slot, the record it made or
- * moved (a second click's launch still opening, `existing`). A store's request is known by the
- * operation it sent before the tree had its own commands (its fingerprint's `"plan"` and `{ops}`),
- * so one decided then and sent again is the same request; the tree names a folder where that
- * operation named a place.
+ * moved (a second click's launch still opening, `existing`). A store's request carries no intent:
+ * its receipt fingerprints it as a plan of its one operation (`identity`), its folder as `place`.
  */
 const recorded = (
   kind: "launch.create" | "launch.transition" | "run.create" | "run.transition",
@@ -461,7 +459,7 @@ function ownerOf(tx: Tx, node: string): { task?: Id<"t">; ref?: string } {
 /**
  * A node's folder on this machine set, and the folders inside the old one that move along
  * (`carry`, their owners), the rest of each path as it is; the others inside it stay. What moved
- * and what stayed, as today's result of a folder's change says it.
+ * and what stayed, as the result of a folder's change says it.
  */
 export function setFolder(
   tx: Tx,
@@ -517,7 +515,7 @@ export function setFolder(
   };
 }
 
-/** A folder set by a tool, as today's operation: its slot says what moved along and what stayed. */
+/** A folder set by a tool's command: its slot says what moved along and what stayed. */
 function folderSetTool(tx: Tx, input: Input): unknown {
   const owner = ownerId(tx, input["node"]);
   const set = setFolder(

@@ -1,7 +1,7 @@
 // The tree's schema: a space is one tree of nodes (the space, projects, tasks, routines), with what
 // only a task or a routine has in `tasks`, so launches and runs keep a task to point at. Its step
-// is the first and only of this build's chain (migrations/index.ts). The `space` row keeps today's
-// shape, so whatever reads a space's identity, authority and lineage reads a tree space's too.
+// is the first and only of this build's chain (migrations/index.ts). The `space` row keeps the
+// shape every space has, so whatever reads a space's identity, authority and lineage reads a tree space's too.
 import type { Connection } from "../driver.ts";
 import { newId, osRandom, type Id, type RandomSource } from "../ids.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";
@@ -151,7 +151,7 @@ export const TREE_STATEMENTS: readonly string[] = [
   UNIQUE (owner_id, target_id)
 ) STRICT`,
   "CREATE INDEX links_target ON links(target_id)",
-  // The space's preferences, by key, as today's writer keeps them (preferences.ts reads both).
+  // The space's preferences, by key (preferences.ts reads them).
   `CREATE TABLE preferences (
   key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK (json_valid(value)), schema_ver INTEGER NOT NULL,
   policy INTEGER NOT NULL DEFAULT 0 CHECK (policy IN (0,1)),
@@ -168,8 +168,7 @@ export const TREE_STATEMENTS: readonly string[] = [
 ) STRICT`,
   "CREATE UNIQUE INDEX folders_default ON folders(owner_id, machine_id) " +
     "WHERE is_default = 1 AND deleted_at IS NULL",
-  // What Open records: as today's, with the folder it opened in in place of a place. Launches and
-  // runs point at tasks.
+  // What Open records, with the folder it opened in. Launches and runs point at tasks.
   `CREATE TABLE launches (
   id TEXT PRIMARY KEY, reference TEXT NOT NULL CHECK (length(reference) = 6 AND reference GLOB 'L*'),
   task_id TEXT REFERENCES tasks(id), session_id TEXT, instance_id TEXT NOT NULL,

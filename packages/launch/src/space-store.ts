@@ -147,9 +147,8 @@ export interface SpaceReceipt {
 }
 
 /**
- * A write request of one of the tree's launch or run commands (storage: `TreeRequest`). The
- * writer knows it by the operation this store sent before, so a retry of one decided then is the
- * same request.
+ * A write request of one of the tree's launch or run commands (storage: `TreeRequest`). It carries
+ * no intent: the writer fingerprints it by its command (storage: `Command.identity`).
  */
 export interface SpaceWriteRequest {
   space_id: string;
@@ -380,8 +379,7 @@ export class SpaceExecutionStore implements ExecutionStore {
 /** The refusal a rejected request means. The writer's message is a fixed sentence. */
 function refusal(result: SpaceWriteResult): ExecutionRefused {
   const error = result.error ?? { code: "INTERNAL", message: "The writer returned no result" };
-  // The writer names a field of the one operation, with or without its `ops[0].` prefix.
-  const field = error.field?.replace(/^ops\[0\]\./, "");
+  const field = error.field;
   let code: RefusalCode;
   switch (error.code) {
     case "INVALID_TRANSITION":

@@ -137,8 +137,7 @@ const LISTED_RUN = { run: (tx: Tx) => runListed(tx, listOf(tx.request)) };
  */
 function runListed(tx: Tx, list: readonly Listed[]): unknown {
   const slotted = tx.request.stands !== undefined;
-  // Every task the request names is found before anything is written, as a request of today's
-  // operations is staged.
+  // Every task the request names is found before anything is written.
   const tasks = slotted ? preflight(tx, list) : [];
   let said: unknown;
   let first = 0;
@@ -205,7 +204,7 @@ function preflight(tx: Tx, list: readonly Listed[]): (string | undefined)[] {
 }
 
 /**
- * A result as today's writer gives it: one result per slot of a tool's command, or the rows a
+ * A request's result: one result per slot of a tool's command, or the rows a
  * command of the tree's own named; the conflicts on a task named as a task's fields, and the
  * space's authority.
  */
@@ -308,7 +307,7 @@ export interface TreeResult {
   commit?: Id<"op">;
   /** What the command did, as it said: stored with the receipt and returned on a retry. */
   result?: unknown;
-  /** Of one of the tree's own commands, the rows it named, as today's results (namedResults). */
+  /** Of one of the tree's own commands, the rows it named (namedResults). */
   rows?: OpResult[];
   error?: {
     code: string;
@@ -401,7 +400,7 @@ export class TreeWriter {
   /**
    * The actor a connection writes as: the space's person for `human`, or the agent of that label,
    * which joins the space on its first act by a system commit with no change rows (an actor has no
-   * versions). A label is one line of 1 to 100 characters, as today's writer takes it.
+   * versions). A label is one line of 1 to 100 characters.
    */
   actor(kind: "human" | "agent", label: string): Id<"ac"> {
     if (kind === "human") {
@@ -529,7 +528,7 @@ export class TreeWriter {
   }
 
   /**
-   * Decides one request. Its shape is checked first, by the checks today's writer runs
+   * Decides one request. Its shape is checked first, by the envelope's checks
    * (write/request.ts `checkEnvelope`) and the command's own: such a refusal depends on the input
    * alone, so it is decided by nothing and stores nothing, and the same request ID can carry the
    * corrected request.
@@ -560,8 +559,8 @@ export class TreeWriter {
   }
 
   /**
-   * Decides a request of the tree's own commands, answers it and keeps its receipt: in today's
-   * shape, under the fingerprint of the caller's intent when it names one.
+   * Decides a request of the tree's own commands, answers it and keeps its receipt, as a
+   * WriteResult, under the fingerprint of the caller's intent when it names one.
    */
   submitCommand(input: unknown): WriteResult {
     let request: CheckedTreeRequest;
@@ -598,7 +597,7 @@ export class TreeWriter {
   }
 
   /**
-   * A preview in today's shape: each result says the version of the preference it would change,
+   * A preview as a WriteResult: each result says the version of the preference it would change,
    * as it is, before the request ran.
    */
   #previewed(request: CheckedTreeRequest, keys: readonly string[]): WriteResult {
@@ -611,7 +610,7 @@ export class TreeWriter {
   }
 
   /**
-   * The answer of `result` the caller gets: a replay as its receipt kept it, else in today's shape
+   * The answer of `result` the caller gets: a replay as its receipt kept it, else as a WriteResult
    * with the space as it is now. The crash harness's seam reads the same.
    */
   #answer(result: TreeResult): WriteResult {
@@ -619,7 +618,7 @@ export class TreeWriter {
     return written(result, this.#space());
   }
 
-  /** A request whose shape is refused, in today's shape: decided by nothing, stored nowhere. */
+  /** A request whose shape is refused, as a WriteResult: decided by nothing, stored nowhere. */
   #refused(error: unknown): WriteResult {
     if (!(error instanceof RequestProblem)) throw error;
     const space = this.#conn.transaction("deferred", () => this.#space());
@@ -750,7 +749,7 @@ export class TreeWriter {
           code: "REQUEST_ID_REUSED",
           message: "This request ID was used for another change: review it, then use a new ID",
           field: "request_id",
-          // When the first use was decided, so the caller can find it, as today's writer says it.
+          // When the first use was decided, so the caller can find it.
           at: Number(prior["at"]),
         },
       });
@@ -1000,7 +999,7 @@ export class TreeWriter {
       run: actor.run_id ?? null,
       origin: actor.origin,
       request: tx.request.request_id,
-      // A tool's request keeps today's record: each slot by its operation, as a change names it.
+      // A tool's request is recorded by slot: each by its operation, as a change names it.
       kind: plan?.kind ?? (tx.request.stands !== undefined ? "ops" : "command"),
       // An Undo's or a Redo's record is its opposites, each under the name a history says it by.
       ops: JSON.stringify(
@@ -1034,7 +1033,7 @@ function listedRecord(tx: Tx): Record<string, unknown>[] {
 }
 
 /**
- * The checks a tree request meets before any transaction: today's writer's envelope, then the
+ * The checks a tree request meets before any transaction: the envelope's, then the
  * command's own check of its input (commands.ts), text normalised by both. Throws RequestProblem.
  */
 export function checkTreeRequest(value: unknown): CheckedTreeRequest {
@@ -1063,10 +1062,9 @@ export function checkTreeRequest(value: unknown): CheckedTreeRequest {
   if (f.has("entry")) request.entry = f.text("entry", { chars: 64, line: true });
   if (f.has("intent")) request.intent = checkIntent(f.raw("intent"));
   const commands = listOf(request).map((one) => one.command);
-  // A launch or a run is recorded as the operations' path records it: by a person or the system,
-  // with no text beside its own fields.
+  // A launch or a run is recorded by a person or the system, with no text beside its own fields.
   if (commands.some((one) => /^(launch|run)\./u.test(one))) checkExecutionEnvelope(f, request);
-  // A preview decides preferences only, as today.
+  // A preview decides preferences only.
   if (envelope.dry_run === true && !commands.every((one) => one === "pref.set")) {
     f.fail("VALIDATION_FAILED", "A dry run decides preferences only", "dry_run");
   }
@@ -1088,8 +1086,12 @@ function checkListed(f: Fields): Listed[] {
   if (!Array.isArray(raw) || (raw.length === 0 && !f.has("intent"))) {
     return f.fail("VALIDATION_FAILED", "Expected a list of commands", "commands");
   }
-  if (raw.length > WRITE_LIMITS.ops) {
-    f.fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} commands`, "commands");
+  if (raw.length > WRITE_LIMITS.commands) {
+    f.fail(
+      "TOO_LARGE",
+      `A request has at most ${String(WRITE_LIMITS.commands)} commands`,
+      "commands",
+    );
   }
   // Each command's input is checked as of its first slot, which a refusal of it names.
   let slot = 0;

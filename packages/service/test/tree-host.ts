@@ -62,7 +62,7 @@ export interface TreeCommand {
 }
 
 /** A request of several of the tree's commands. */
-export type CommandsRequest = Omit<WriteRequest, "ops"> & {
+export type CommandsRequest = WriteRequest & {
   readonly commands: readonly TreeCommand[];
 };
 
@@ -308,13 +308,13 @@ function draftOf(op: NewTask): Record<string, unknown> {
 }
 
 /**
- * `ops` as the tree's commands the service sends for them: a run of new tasks, with the sources and
- * folders that name them, is one block of drafts; any other operation is its own command.
+ * The fixtures as the tree's commands: a run of new tasks, with the sources that name them, is one
+ * block of drafts; any other fixture is its own command.
  */
 function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
   type Draft = { draft: Record<string, unknown>; sources: unknown[] };
   const commands: TreeCommand[] = [];
-  let block: { drafts: Draft[]; folders: unknown[]; byId: Map<string, Draft> } | undefined;
+  let block: { drafts: Draft[]; byId: Map<string, Draft> } | undefined;
   for (const op of ops) {
     if ("command" in op) {
       block = undefined;
@@ -325,9 +325,9 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
       // A block takes at most 25 drafts, as a call does: a longer run is several blocks.
       if (block !== undefined && block.drafts.length === 25) block = undefined;
       if (block === undefined) {
-        block = { drafts: [], folders: [], byId: new Map() };
-        const { drafts, folders } = block;
-        commands.push({ command: "tasks.draft", input: { groups: [], drafts, folders } });
+        block = { drafts: [], byId: new Map() };
+        const { drafts } = block;
+        commands.push({ command: "tasks.draft", input: { groups: [], drafts, folders: [] } });
       }
       const draft: Draft = { draft: draftOf(op), sources: [] };
       block.drafts.push(draft);
@@ -347,7 +347,7 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
 }
 
 /**
- * `ops` in their order, each from the space as it is then: a run of operations as one request of
+ * `ops` in their order, each from the space as it is then: a run of fixtures as one request of
  * the tree's commands, each entry as its own. The last answer.
  */
 export function submitInOrder(
@@ -374,6 +374,6 @@ export function submitInOrder(
     send([entryCommand(op as EntryOp)]);
   }
   flush();
-  if (last === undefined) throw new Error("No operation to send");
+  if (last === undefined) throw new Error("Nothing to send");
   return last;
 }

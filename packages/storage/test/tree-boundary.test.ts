@@ -1,4 +1,4 @@
-// What today's writer guarantees at the request boundary, held for the tree writer: a write to
+// What the tree writer guarantees at the request boundary: a write to
 // what exists needs a base from this copy of the space and no later than it; the fields one write
 // changes together stay together when one of them conflicts; a removal is based on the task as
 // the person saw it, the tasks below it included; Undo never hides work someone else did since;
@@ -13,7 +13,7 @@ import { openTree, treeHistoryProblems, type TreeFixture } from "./tree-helpers.
 const temp = tempFolders("tree-boundary");
 afterAll(temp.cleanup);
 
-describe("[S2.tree.boundary] the tree writer keeps today's guarantees at the request boundary", () => {
+describe("[S2.tree.boundary] the tree writer's guarantees at the request boundary", () => {
   let fx: TreeFixture;
   beforeEach(async () => {
     fx = openTree(await checkedDriver(), temp.make(), true);
@@ -243,7 +243,7 @@ describe("[S2.tree.boundary] the tree writer keeps today's guarantees at the req
     expect(composed).toMatchObject({ status: "applied", replayed: true });
   });
 
-  test("the envelope today's writer checks: the request ID, the writer's own scope, the size, a key no command knows", () => {
+  test("the envelope the writer checks: the request ID, the writer's own scope, the size, a key no command knows", () => {
     expect(
       fx.send("tasks.add", { tasks: [{ title: "A" }] }, { request_id: "short" }).error?.code,
     ).toBe("REQUEST_ID_INVALID");
