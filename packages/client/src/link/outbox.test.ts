@@ -186,7 +186,7 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
     expect(box.waiting).toEqual([]);
   });
 
-  test("refused, a note keeps its task and its words, and a check-off after it does not wait for it", () => {
+  test("refused, a note keeps its task, its title and its words, and a check-off after it does not wait for it", () => {
     const keep = memory();
     const box = new Outbox(keep, PIN, "sp_1");
     box.keepDraft("t_1", "Both exports match");
@@ -204,6 +204,7 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
         words: "Both exports match",
         why: "Restore it, then send again.",
         task: "t_1",
+        title: TASK.title,
       },
     ]);
   });

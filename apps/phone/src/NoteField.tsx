@@ -1,7 +1,8 @@
 // A note on a task, written at the foot of its sheet. The words are kept from the first key and go
 // out with Send, which moves them into what waits for the computer in one write; until the
-// computer has them they stand above the field. A refusal stands there too, with its reason, and
-// in the space's refusals when the sheet is closed. Send starts no agent, then or later.
+// computer has them they stand above the field, the newest first as in the thread. A refusal stands
+// there too, with its reason, and in the space's refusals when the sheet is closed. Send starts no
+// agent, then or later.
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import type { Entry, Refused, SpaceSession } from "@ttasks/client/link";
@@ -21,29 +22,27 @@ export function NoteField(props: {
   const send = () => {
     if (session.sendNote(task) !== undefined) setText("");
   };
-  const mine = waiting.filter((e) => e.kind === "note" && e.task === task.id);
+  const mine = waiting
+    .filter(isNote)
+    .filter((e) => e.task === task.id)
+    .reverse();
   const turnedDown = refused.filter((r) => r.kind === "note" && r.task === task.id);
   return (
     <View style={[styles.foot, { backgroundColor: colors.raised, borderColor: colors.line }]}>
       {mine.map((e) => (
         <Text key={e.request} style={[shared.small, { color: colors.muted }]} numberOfLines={2}>
-          {WORDS.noteWaits(e.kind === "note" ? e.text : "")}
+          {WORDS.noteWaits(e.text)}
         </Text>
       ))}
       {turnedDown.map((r) => (
-        <View key={r.request} style={styles.refused}>
-          <Text style={[shared.small, styles.grow, { color: colors.text }]}>
-            {WORDS.notSaved(r.words, r.why)}
-          </Text>
-          <Button
-            label={WORDS.dismiss}
-            onPress={() => {
-              session.dismiss(r.request);
-            }}
-            colors={colors}
-            quiet
-          />
-        </View>
+        <Refusal
+          key={r.request}
+          refusal={r}
+          colors={colors}
+          onDismiss={() => {
+            session.dismiss(r.request);
+          }}
+        />
       ))}
       <View style={styles.row}>
         <TextInput
@@ -74,6 +73,29 @@ export function NoteField(props: {
           />
         </View>
       </View>
+    </View>
+  );
+}
+
+type Note = Extract<Entry, { kind: "note" }>;
+const isNote = (entry: Entry): entry is Note => entry.kind === "note";
+
+/** Words the computer refused, with its reason; a note's with the title of the task it was for. */
+export function Refusal(props: { refusal: Refused; colors: Colors; onDismiss: () => void }) {
+  const { refusal, colors, onDismiss } = props;
+  return (
+    <View style={styles.refused}>
+      <View style={styles.grow}>
+        {refusal.title === undefined ? null : (
+          <Text style={[shared.small, { color: colors.muted }]} numberOfLines={1}>
+            {refusal.title}
+          </Text>
+        )}
+        <Text style={[shared.small, { color: colors.text }]}>
+          {WORDS.notSaved(refusal.words, refusal.why)}
+        </Text>
+      </View>
+      <Button label={WORDS.dismiss} onPress={onDismiss} colors={colors} quiet />
     </View>
   );
 }

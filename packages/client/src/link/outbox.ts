@@ -84,6 +84,8 @@ export interface Refused {
   readonly words: string;
   /** A note's task: its words stay with it, whether the task is still there or not. */
   readonly task?: string;
+  /** A note's task's title, as the phone knew it: which task the words were for. */
+  readonly title?: string;
   /** The computer's words, when it gave any. */
   readonly why: string | undefined;
 }
@@ -305,7 +307,7 @@ export class Outbox {
           kind: entry.kind,
           words: wordsOf(entry),
           why: answer.why,
-          ...(entry.kind === "note" ? { task: entry.task } : {}),
+          ...(entry.kind === "note" ? { task: entry.task, title: entry.title } : {}),
         },
       ];
       // A refused check-off left the task open: its Undo has nothing to take back.

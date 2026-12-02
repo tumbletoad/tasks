@@ -1,7 +1,7 @@
 // A task in its sheet, in the order of its window on the page: where it sits, its check and title,
 // a question an agent left, its properties as rows and its Brief (from its live row), its agent's
 // run, its Description, its Knowledge, and its thread of notes and log entries newest first with who
-// wrote each (from the computer, read again when the row moves). A page opens from the Knowledge to
+// wrote each (from the computer, read again when the row moves and when a note sent from it lands). A page opens from the Knowledge to
 // read in the same sheet. Without the computer the sheet shows the phone's last read with its age,
 // or says it has not been loaded. Both drag the sheet by their one scroll view (`scroll`).
 import {
@@ -85,6 +85,8 @@ export function Card(props: {
   session: SpaceSession;
   /** The link is up: a read now can be the computer's. */
   live: boolean;
+  /** This task's notes that wait for the computer, by request: as each lands, the card reads again. */
+  sending: readonly string[];
   onClose: () => void;
   onCheck: (task: TaskRow) => void;
   onPage: (page: PageLink) => void;
@@ -94,7 +96,7 @@ export function Card(props: {
     props;
   const read = useRead<CardDetail>(
     () => session.card(task.id),
-    `${task.id} ${String(task.version)} ${String(task.touched)} ${String(live)}`,
+    `${task.id} ${String(task.version)} ${String(task.touched)} ${String(live)} ${props.sending.join(",")}`,
   );
   // The path ends with the task's own reference, as the window's header does.
   const crumbs = [...trail(nodes, task.parent).map((node) => node.title), task.ref];

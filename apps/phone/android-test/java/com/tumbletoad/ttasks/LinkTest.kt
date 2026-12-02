@@ -304,6 +304,7 @@ class LinkTest {
     device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
       ?: failed(device, "the app did not say the computer is away")
     shown(device, "Answer the agent").click()
+    shown(device, "Fixture: which of the two exports?")
     val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
       ?: failed(device, "no field for a note")
     field.click()
@@ -319,6 +320,51 @@ class LinkTest {
     if (bar(device) == -1) failed(device, "the first Back closed the sheet with the keyboard up")
     device.pressBack()
     holds(device, "the next Back did not close the sheet") { bar(device) == -1 }
+  }
+
+  /**
+   * With the computer there: the note written away is in the thread and the question it answers is
+   * gone from the card. A note sent with the sheet open comes into its thread, and the sheet stays.
+   */
+  @Test
+  fun writesNoteHere() {
+    val device = launch()
+    shown(device, "Connected")
+    shown(device, "Answer the agent").click()
+    expand(device)
+    shown(device, "Fixture answer from the phone")
+    if (!device.wait(Until.gone(By.text("Fixture: which of the two exports?")), WAIT_MS)) {
+      failed(device, "the question the note answers still waits on the card")
+    }
+    val note = "Fixture second note from the phone"
+    val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
+      ?: failed(device, "no field for a note")
+    field.click()
+    field.text = note
+    shown(device, "Send").click()
+    holds(device, "Send did not empty the field") {
+      device.findObject(By.desc("Write a note"))?.text != note
+    }
+    // How long the note stood in neither place, beside the field nor in the thread.
+    val waits = "Waits for the computer: “$note”"
+    val deadline = System.currentTimeMillis() + WAIT_MS
+    var gap = 0L
+    var since = -1L
+    while (device.findObject(By.text(note)) == null) {
+      val now = System.currentTimeMillis()
+      if (now > deadline) failed(device, "the note did not come into the open sheet's thread")
+      if (device.findObject(By.text(waits)) != null) since = -1L
+      else if (since < 0) since = now
+      else gap = maxOf(gap, now - since)
+    }
+    if (bar(device) == -1) failed(device, "the sheet closed when the note landed")
+    picture(device, "note-landed.png")
+    seen("the note stood in neither place for at most $gap ms")
+  }
+
+  /** A line for the harness's log, after the test passes. */
+  private fun seen(line: String) {
+    instrumentation.sendStatus(0, android.os.Bundle().apply { putString("seen", line) })
   }
 
   /** Whether the keyboard is up, as the input method service says. */

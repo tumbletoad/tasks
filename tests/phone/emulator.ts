@@ -97,6 +97,9 @@ async function instrument(method: string): Promise<boolean> {
   );
   const passed = out.includes("OK (1 test)");
   if (!passed) console.log(out);
+  for (const [, line] of out.matchAll(/^INSTRUMENTATION_STATUS: seen=(.*)$/gm)) {
+    console.log(`${method}: ${String(line)}`);
+  }
   return passed;
 }
 
@@ -464,18 +467,30 @@ try {
     await until(async () => (await lifecycle(vet)) === "completed", 120_000),
     "with the service back, the check-off reached it",
   );
-  const answered = async () => {
+  const answered = async (text: string) => {
     const got = (await op("task.get", { task: asked })).result?.["task"] as
       { notes?: { text: string }[] } | undefined;
-    return (got?.notes ?? []).filter((n) => n.text === "Fixture answer from the phone").length;
+    return (got?.notes ?? []).filter((n) => n.text === text).length;
   };
   check(
-    await until(async () => (await answered()) === 1, 120_000),
+    await until(async () => (await answered("Fixture answer from the phone")) === 1, 120_000),
     "and the note reached it, once",
   );
-  const rows = (await op("task.search", { q: '"Answer the agent"' })).result?.["tasks"] as
+  const rows = (await op("task.search", { q: '"Answer the agent"' })).result?.["rows"] as
     { questions?: unknown[] }[] | undefined;
-  check((rows?.[0]?.questions ?? []).length === 0, "and the question it answers no longer waits");
+  check(
+    rows?.length === 1 && (rows[0]?.questions ?? []).length === 0,
+    "and the question it answers no longer waits",
+  );
+  check(
+    await instrument("writesNoteHere"),
+    "on the phone the question is gone from the card, and a note sent with the sheet open comes into its thread",
+  );
+  await pull("note-landed.png", "23-note-landed");
+  check(
+    (await answered("Fixture second note from the phone")) === 1,
+    "and that note is on the task once",
+  );
   check(await shows("Connected"), "and Today is live again");
   check((await found('"Buy milk"')) === 1, "and the capture is still there once");
 
