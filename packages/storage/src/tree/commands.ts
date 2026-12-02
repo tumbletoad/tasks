@@ -504,8 +504,7 @@ const taskMove: Run = (tx, input) => {
 /**
  * A task completed, or archived when `dropped`. A completed one waits for its wrap-up, unless it
  * is `wrapped` at once: a subtask its task's finish took along, whose ending that task's wrap-up
- * covers, so it has no outcome of its own (an earlier ending's stays in its history), or a redo
- * of such a finish.
+ * covers, or a redo of such a finish. Its outcome is left as it is: no words are written over.
  */
 function finishOne(
   tx: Tx,
@@ -528,7 +527,7 @@ function finishOne(
       ? {}
       : {
           wrap: wrapped
-            ? { wrap_state: "wrapped", outcome: null, wrapped_at: at, wrapped_by: tx.author }
+            ? { wrap_state: "wrapped", wrapped_at: at, wrapped_by: tx.author }
             : { wrap_state: "pending" },
         }),
   });
@@ -577,20 +576,15 @@ const taskFinish: Run = (tx, input) => {
     Array.isArray(follow) && follow.length > 0
       ? tx.call("tasks.add", { tasks: follow })
       : undefined;
-  const lifecycle = finishing ? (dropped ? "archived" : "completed") : task["lifecycle"];
-  const wrapState =
-    outcome !== undefined && !dropped
-      ? "wrapped"
-      : finishing && !dropped
-        ? "pending"
-        : (task["wrap_state"] ?? null);
+  // The task as this command left it.
+  const now = tx.get(SQL.task, { id }) as Row;
   return {
     task: {
       id,
       ref: refText(tx, task["ref"]),
       finished: finishing,
-      lifecycle,
-      wrap_state: wrapState,
+      lifecycle: now["lifecycle"],
+      wrap_state: now["wrap_state"] ?? null,
     },
     ...(choice === "all" ? { subtasks: open.length } : {}),
     ...(made === undefined ? {} : { follow_ups: (made as { tasks: unknown[] }).tasks }),

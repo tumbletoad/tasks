@@ -231,7 +231,7 @@ describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapp
     await step();
   });
 
-  test("a subtask's earlier outcome is not its new ending, and its history names the finish of the task it went with", async () => {
+  test("its history names the task whose finish took it along, from that commit, also after a move", async () => {
     const [bench] = (
       (await w.call("task.add", { tasks: [{ title: "Fixture build the bench" }] }, USER)) as {
         tasks: { ref: string }[];
@@ -244,13 +244,6 @@ describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapp
         USER,
       )) as { tasks: { ref: string }[] }
     ).tasks.map((t) => t.ref);
-    // Finished with an outcome, then reopened.
-    await w.call(
-      "task.finish",
-      { task: legs, outcome: "Fixture first legs", library: "nothing reusable", base: w.seen() },
-      AGENT,
-    );
-    await w.call("task.reopen", { task: legs, base: w.seen() }, USER);
     // The task is checked off alone, then finished again with its open subtask.
     await w.call("task.finish", { task: bench, subtasks: "only", base: w.seen() }, USER);
     await w.call(
@@ -264,27 +257,71 @@ describe("[S2.tree.subtasks.wrapped] subtasks finished with their task are wrapp
       },
       AGENT,
     );
-    const read = (await w.call("task.get", { task: legs, sections: ["outcome", "history"] })) as {
-      task: { lifecycle: string };
-      sections: {
-        outcome?: { wrap_state?: string; outcome?: string };
-        history?: { what: string }[];
-      };
-    };
-    expect(read.task.lifecycle).toBe("completed");
-    expect(read.sections.outcome?.wrap_state).toBe("wrapped");
-    expect(read.sections.outcome?.outcome).toBeUndefined();
-    // Read from the commit that did it, not from where the subtask sits now.
-    expect(read.sections.history?.[0]?.what).toContain(`with its task ${String(bench)}`);
+    const history = async () =>
+      (
+        (await w.call("task.get", { task: legs, sections: ["history"] })) as {
+          sections: { history?: { what: string }[] };
+        }
+      ).sections.history?.map((h) => h.what) ?? [];
+    expect((await history())[0]).toContain(`with its task ${String(bench)}`);
+    // Moved elsewhere since, its history still says what happened then.
     await w.call("task.update", { task: legs, set: { under: "space" }, base: w.seen() }, USER);
-    const moved = (await w.call("task.get", { task: legs, sections: ["history"] })) as {
-      sections: { history?: { what: string }[] };
+    expect((await history())[1]).toContain(`with its task ${String(bench)}`);
+    await step();
+  });
+
+  test("finish, Undo, Redo, Undo, Redo: each Undo gives back the state before, each Redo the state after, outcomes untouched", async () => {
+    const add = async (title: string, under?: string) =>
+      (
+        (await w.call(
+          "task.add",
+          { tasks: [{ title, ...(under === undefined ? {} : { under }) }] },
+          USER,
+        )) as { tasks: { ref: string }[] }
+      ).tasks[0]?.ref ?? "";
+    const table = await add("Fixture lay the floor");
+    const earlier = await add("Fixture cut the boards", table);
+    const plain = await add("Fixture glue the boards", table);
+    const below = await add("Fixture clamp the glue", plain);
+    // One subtask was finished with an outcome and reopened: its words stay as they are.
+    await w.call(
+      "task.finish",
+      { task: earlier, outcome: "Fixture first cut", base: w.seen() },
+      USER,
+    );
+    await w.call("task.reopen", { task: earlier, base: w.seen() }, USER);
+    const state = async (task: string) => {
+      const got = (await w.call("task.get", { task, sections: ["outcome"] })) as {
+        task: { lifecycle: string };
+        sections: { outcome?: { wrap_state?: string; outcome?: string } };
+      };
+      return [got.task.lifecycle, got.sections.outcome?.wrap_state, got.sections.outcome?.outcome];
     };
-    expect(
-      moved.sections.history?.some((h) => h.what.includes(`with its task ${String(bench)}`)),
-    ).toBe(true);
-    // The earlier ending's outcome stays in its history.
-    expect(moved.sections.history?.filter((h) => h.what.includes("with its task"))).toHaveLength(1);
+    // The subtasks the finish takes along: one with an earlier outcome, one without, and its own.
+    const all = async () => Promise.all([earlier, plain, below].map(state));
+    const before = await all();
+    expect(before).toEqual([
+      ["active", undefined, "Fixture first cut"],
+      ["active", undefined, undefined],
+      ["active", undefined, undefined],
+    ]);
+    await w.call(
+      "task.finish",
+      { task: table, subtasks: "all", outcome: "Fixture floor laid", base: w.seen() },
+      USER,
+    );
+    const after = [
+      ["completed", "wrapped", "Fixture first cut"],
+      ["completed", "wrapped", undefined],
+      ["completed", "wrapped", undefined],
+    ];
+    expect(await all()).toEqual(after);
+    for (const _ of [1, 2]) {
+      await w.call("history.undo", {});
+      expect(await all()).toEqual(before);
+      await w.call("history.redo", {});
+      expect(await all()).toEqual(after);
+    }
     await step();
   });
 });
