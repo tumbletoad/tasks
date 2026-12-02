@@ -32,19 +32,6 @@ const agent = (base: boolean): OpSpec => ({ class: "agent", scopes: WRITE, base 
 const user = (): OpSpec => ({ class: "user", scopes: WRITE, base: false });
 const r7 = (...scopes: Scope[]): OpSpec => ({ class: "user", scopes, base: false, r7: true });
 
-/** Group operations (`project.*`): create needs no base, the rest do. */
-function group(kind: "area" | "project"): Record<string, OpSpec> {
-  return {
-    [`${kind}.create`]: agent(false),
-    [`${kind}.patch`]: agent(true),
-    [`${kind}.move`]: agent(true),
-    [`${kind}.archive`]: agent(true),
-    [`${kind}.unarchive`]: agent(true),
-    [`${kind}.delete`]: agent(true),
-    [`${kind}.restore`]: agent(true),
-  };
-}
-
 /**
  * Every operation kind, by exact name. A key ending in `.*` is a family that A4 owns: every kind
  * under it has the family's spec. A later step that adds a kind adds it here.
@@ -61,7 +48,6 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "task.delete": agent(true),
   // A base, or the change it restores, whose tombstone the task must still hold.
   "task.restore": agent(false),
-  "task.label": agent(false),
   "note.add": agent(false),
   // The person corrects, retracts and puts back a note, and corrects a log entry: agents never
   // rewrite or take back what someone else wrote.
@@ -74,23 +60,25 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "note.put_back": { class: "user", scopes: WRITE, base: true },
   "log.add": agent(false),
   "log.patch": { class: "user", scopes: WRITE, base: true },
-  "log.delete": agent(true),
   // A link version for a revival.
   "source.add": agent(false),
-  "source.patch": agent(true),
   // A link version or a base.
   "source.unlink": agent(false),
   "source.relink": agent(false),
-  // A base only when the owner already has a place on this machine.
-  "place.set": agent(false),
-  "place.clear": agent(false),
   // A base only when the owner already has a folder on the request's machine.
   "project.folder_set": agent(false),
   "project.folder_clear": agent(false),
   "task.folder_set": agent(false),
   "task.folder_clear": agent(false),
-  ...group("area"),
-  ...group("project"),
+  "area.patch": agent(true),
+  "area.move": agent(true),
+  "area.archive": agent(true),
+  "area.unarchive": agent(true),
+  "project.create": agent(false),
+  "project.patch": agent(true),
+  "project.move": agent(true),
+  "project.archive": agent(true),
+  "project.unarchive": agent(true),
   // Subtasks on a space on the new storage: the tree's own commands.
   "tasks.add": agent(false),
   // A project's name on a space on the new storage.
@@ -126,25 +114,10 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "routine.skip": user(),
   "routine.finish": user(),
   "routine.reopen": user(),
-  "label.patch": agent(true),
-  "label.delete": agent(true),
   // Agents write only keys whose declaration lists them.
   "pref.set": { class: "agent", scopes: ["space:write"], base: true },
-  // No agent tool attaches files.
-  "attachment.add": user(),
-  "proposal.accept": user(),
-  "proposal.reject": user(),
-  "space.patch": user(),
-  "space.hold": user(),
-  "space.release": user(),
   undo: user(),
   redo: user(),
-  revert: user(),
-  revert_session: user(),
-  redact: user(),
-  "session.unbind": user(),
-  "session.rebind": user(),
-  "session.end": user(),
   // R7.
   "launch.*": r7("launch:open", "launch:run"),
   // A4's run record, written only through the execution store, as a launch's is.
