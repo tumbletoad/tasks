@@ -358,7 +358,7 @@ export async function readActivity(
     if (value === undefined) return undefined;
     // A log entry's kind is a word of its own; any other value without a field is a place.
     if (field === undefined && typeof value === "string") return value;
-    if (field === undefined || field === "grouping") return place(value);
+    if (field === undefined || field === "under") return place(value);
     if (FLAGS.has(field)) return value === null ? null : value === 1 || value === true;
     if (field === "due") {
       if (value === null) return null;

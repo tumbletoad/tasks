@@ -180,7 +180,7 @@ const TREE: Record<string, Statement> = {
       "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
       "(SELECT group_concat(DISTINCT json_extract(k.ops, '$[' || c.op || '].op')) FROM changes c " +
       `WHERE c.seq = k.seq AND c.node_id = ${MATCH}) AS ops, ` +
-      "(SELECT group_concat(CASE c.field WHEN 'place' THEN 'grouping' ELSE c.field END) " +
+      "(SELECT group_concat(CASE c.field WHEN 'place' THEN 'under' ELSE c.field END) " +
       "FROM changes c " +
       `WHERE c.seq = k.seq AND c.node_id = ${MATCH} AND c.entity IN ('nodes', 'tasks') ` +
       "AND c.field IS NOT NULL) AS fields, " +

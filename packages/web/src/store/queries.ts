@@ -29,7 +29,7 @@ export interface QueryDef {
   readonly kind: QueryKind;
   /**
    * The task fields a search filters or sorts on (the search's query language), besides its text, by their
-   * logical names (`due`, `grouping`, `priority`), or `area` and `project` for their titles.
+   * logical names (`due`, `under`, `priority`), or `area` and `project` for their titles.
    */
   readonly fields?: readonly string[];
 }

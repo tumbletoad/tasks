@@ -439,7 +439,7 @@ function backIn(task: Restored, title: string, nodes: Nodes): Msg {
  * The fields whose edit is an undoable step: words the person would have to type again, and a
  * place they would not remember.
  */
-const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "grouping"]);
+const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "under"]);
 
 /**
  * Whether an edit of `task` is an undoable step, as the service decides it: words, a move, or the
@@ -464,7 +464,7 @@ const FIELD_WORDS: Readonly<Record<string, Msg["id"]>> = {
   effort: "field.effort",
   due: "field.due",
   waiting_on: "field.waitingOn",
-  grouping: "field.project",
+  under: "field.project",
   focus: "field.focus",
   lifecycle: "field.lifecycle",
   wrap: "field.lifecycle",

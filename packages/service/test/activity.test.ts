@@ -155,7 +155,7 @@ describe("[A5.activity.service] the lines of what agents did", () => {
     expect(JSON.stringify(lines)).not.toContain("Fixture words");
     expect(JSON.stringify(lines)).not.toContain("Fixture person waited on");
     expect(only(lines, moved).targets[0]?.acts).toEqual([
-      { op: "task.move", field: "grouping", from: "Home", to: "Portal" },
+      { op: "task.move", field: "under", from: "Home", to: "Portal" },
     ]);
   });
 

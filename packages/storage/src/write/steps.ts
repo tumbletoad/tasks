@@ -14,7 +14,7 @@ const TASK_OF = "CASE WHEN substr(c.node_id, 1, 2) = 't_' THEN c.node_id END";
 
 /** A task node's field by the name a task's change goes by: its place and its archive. */
 const NODE_FIELD: Readonly<Record<string, string | undefined>> = {
-  grouping: "place",
+  under: "place",
   lifecycle: "archived",
   place: undefined,
   archived: undefined,
@@ -71,8 +71,8 @@ const KINDS: KindRows = {
   finish: `${taskField("c", "lifecycle")} OR (${taskField("c", "wrap")} AND ${sameTask("lifecycle")})`,
   trash:
     `${taskField("c", "deleted")} OR (c.entity = 'pages' AND c.field = 'deleted') ` +
-    `OR ((${taskField("c", "grouping")} OR ${taskField("c", "inbox")} OR ${taskField("c", "removed")} ` +
-    "OR (c.entity = 'links' AND c.field IN ('grouping', 'inbox', 'removed'))) " +
+    `OR ((${taskField("c", "under")} OR ${taskField("c", "inbox")} OR ${taskField("c", "removed")} ` +
+    "OR (c.entity = 'links' AND c.field = 'removed')) " +
     `AND ${sameTask("deleted")})`,
   note: `${note("note")} AND c.field = 'deleted'`,
   words:
@@ -83,7 +83,7 @@ const KINDS: KindRows = {
   inbox: `${taskField("c", "inbox")} OR (${taskField("c", "status")} AND ${sameTask("inbox")})`,
   // A routine's move too, as the writer takes it.
   move:
-    `${taskField("c", "grouping")} OR (c.entity = 'nodes' AND c.field = 'place' ` +
+    `${taskField("c", "under")} OR (c.entity = 'nodes' AND c.field = 'place' ` +
     `AND ${kindOf("c")} = 'routine') OR (${project("c")} AND (c.field = 'place' ` +
     `OR (c.field = 'slug' AND ${PROJECT_MOVED})))`,
   group:

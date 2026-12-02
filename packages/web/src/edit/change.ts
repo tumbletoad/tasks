@@ -3,8 +3,8 @@
 // the star, the title and the facts all take one path (edits.ts).
 //
 // Fields are A1's logical fields as the feed names them (`due` covers the three due columns,
-// `grouping` the area and project, `focus` the star), so a conflict and a remote change name the
-// same field the edit does.
+// `under` where the task sits, `focus` the star), so a conflict and a remote change name the same
+// field the edit does.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { statusWords, type Msg } from "../row/model.ts";
 import { type TaskField, type TaskRow } from "@ttasks/client/store";
@@ -23,7 +23,7 @@ export type Field =
   | "effort"
   | "due"
   | "waiting_on"
-  | "grouping"
+  | "under"
   | "focus";
 
 export interface Change {
@@ -243,7 +243,7 @@ export function groupingChange(
         ? plain(area.title)
         : { id: "fact.areaProject", values: { area: area.title, project: project.title } };
   return {
-    fields: ["grouping"],
+    fields: ["under"],
     set: filedSet(area, project),
     overlay: { set: { parent: project?.id ?? area.id } },
     said: { id: "toast.moved", values: { value: shown } },
@@ -260,7 +260,7 @@ export function groupingChange(
 /** Out of every project, to the top of a tree space: `space` is its node, the task's parent there. */
 export function unfiledChange(space: string): Change {
   return {
-    fields: ["grouping"],
+    fields: ["under"],
     under: "space",
     overlay: { set: { parent: space } },
     said: { id: "toast.moved", values: { value: { id: "place.none" } } },
@@ -308,16 +308,15 @@ export function changeTo(field: string, value: unknown): Change | undefined {
         ? dueChange(date, undefined)
         : undefined;
     }
-    case "grouping": {
-      if (!isRecord(value)) return undefined;
-      const area = value["area_id"];
-      const project = value["project_id"];
-      if (typeof area !== "string") return undefined;
+    case "under": {
+      // The tree's place: the node the task is right under, and its place there.
+      const parent = isRecord(value) ? value["parent_id"] : undefined;
+      if (typeof parent !== "string") return undefined;
       return {
-        fields: ["grouping"],
-        set: { under: typeof project === "string" ? project : area },
-        overlay: { set: { parent: typeof project === "string" ? project : area } },
-        // Compared, never shown: the area's and project's names are not known here.
+        fields: ["under"],
+        set: { under: parent },
+        overlay: { set: { parent } },
+        // Compared, never shown: the project's name is not known here.
         said: none,
         shown: none,
       };

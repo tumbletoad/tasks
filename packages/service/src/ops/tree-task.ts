@@ -10,7 +10,7 @@ const fieldsOf = (map: "fp" | "fv"): string =>
   `json_patch(t.${map}, json_object('title', json_extract(n.${map}, '$.title'), ` +
   `'brief', json_extract(n.${map}, '$.brief'), ` +
   `'description', json_extract(n.${map}, '$.description'), ` +
-  `'grouping', json_extract(n.${map}, '$.place'), ` +
+  `'under', json_extract(n.${map}, '$.place'), ` +
   `'deleted', json_extract(n.${map}, '$.deleted')))`;
 
 /**

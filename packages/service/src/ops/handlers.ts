@@ -4404,13 +4404,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     const space = await readSpace(reader);
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
-    let of: { entity: "pages" | "node_texts"; id: string };
+    let of: { entity: "pages" | "nodes"; id: string };
     if ("page" in target) {
       const { row } = await readPageRow(reader, target.page);
       if (row?.["shown"] !== 1) throw noPage("target");
       of = { entity: "pages", id: String(row["id"]) };
-    } else
-      of = { entity: "node_texts", id: target.node.kind === "space" ? space.id : target.node.id };
+    } else of = { entity: "nodes", id: target.node.kind === "space" ? space.id : target.node.id };
     return readHistory(reader, of, {
       seq: typeof input["seq"] === "number" ? input["seq"] : undefined,
       cursor: typeof input["cursor"] === "string" ? input["cursor"] : undefined,
@@ -6251,8 +6250,8 @@ interface Place {
 /**
  * The keys the `preferences` tool shows (A3 3.4.11), sorted: the registry's space keys whose value
  * is one of the tool's kinds, a word, a whole number, true or false, or a list of keys. An object
- * (`grouping.names`) has no form in the schema grammar's outputs yet, and a machine key lives in
- * machine.toml (A1 3.16).
+ * has no form in the schema grammar's outputs yet, and a machine key lives in machine.toml (A1
+ * 3.16).
  */
 const TOOL_PREFERENCES: readonly PreferenceSpec[] = PREFERENCES.filter(
   (p) =>

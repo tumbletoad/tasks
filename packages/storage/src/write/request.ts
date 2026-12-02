@@ -190,28 +190,22 @@ export interface AsOf {
 }
 
 /**
- * The tables whose existing rows a request can change, and so conflict on: a wrap-up's removal of
- * a learning and a preference's value among them. Undo and redo also name the child rows that
- * block a create's inversion (A1 3.10): notes, log entries, sources, learnings, attachments, label
- * links and runs.
+ * The tree's tables whose existing rows a request can change, and so conflict on. Undo and redo
+ * also name the child rows that block a create's inversion (A1 3.10).
  */
 export type ConflictEntity =
+  | "nodes"
   | "tasks"
-  | "task_sources"
-  | "places"
   | "notes"
-  | "log_entries"
-  | "sources"
-  | "learnings"
-  | "attachments"
-  | "task_labels"
-  | "preferences"
-  | "runs"
-  | "areas"
-  | "projects"
-  | "folders"
   | "pages"
-  | "node_texts";
+  | "sources"
+  | "links"
+  | "folders"
+  | "launches"
+  | "runs"
+  | "preferences"
+  | "routines"
+  | "occurrences";
 
 /**
  * One field that changed after the caller's base, or the link version the caller named (A1 3.5).
@@ -222,7 +216,7 @@ export type ConflictEntity =
  */
 export interface FieldConflict {
   op: number;
-  /** The row: its table and its `changes.entity_id`, `task_id|source_id` for a link. */
+  /** The row: its table and its ID (a preference's key). */
   entity: ConflictEntity;
   id: string;
   /** The task the row is or belongs to, with its reference. A group's place has none. */

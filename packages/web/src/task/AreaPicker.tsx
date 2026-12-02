@@ -150,7 +150,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
   const current = task.parent;
   const take = (key: unknown) => {
     const choice = items.find((c) => c.id === key);
-    const seen = edits.seen(task, ["grouping"]);
+    const seen = edits.seen(task, ["under"]);
     setOpen(false);
     setTyped("");
     if (choice === undefined || choice.id === current) return;

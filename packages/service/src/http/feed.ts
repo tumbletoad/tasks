@@ -230,15 +230,14 @@ const TYPE =
   "WHEN 'runs' THEN 'run' WHEN 'machines' THEN 'machine' WHEN 'preferences' THEN 'preference' " +
   "WHEN 'pages' THEN 'page' ELSE 'other' END END";
 /**
- * The field a change delivers: of a task, its brief as its summary, its description as its
- * context, its place as its grouping and an archive as its lifecycle; of a project, its title,
- * brief, color, state, place and removal only.
+ * The field a change delivers: of a task, its place as `under` and an archive as its lifecycle; of
+ * a project, its title, brief, color, archive, place as `under` and removal only.
  */
 const FIELD =
-  `CASE WHEN ${OF_PROJECT()} THEN CASE c.field WHEN 'archived' THEN 'state' ` +
+  `CASE WHEN ${OF_PROJECT()} THEN CASE c.field WHEN 'archived' THEN 'archived' ` +
   "WHEN 'title' THEN 'title' WHEN 'brief' THEN 'brief' WHEN 'color' THEN 'color' " +
-  "WHEN 'place' THEN 'place' WHEN 'deleted' THEN 'deleted' END " +
-  "WHEN c.entity = 'nodes' AND nk.kind = 'task' THEN CASE c.field WHEN 'place' THEN 'grouping' " +
+  "WHEN 'place' THEN 'under' WHEN 'deleted' THEN 'deleted' END " +
+  "WHEN c.entity = 'nodes' AND nk.kind = 'task' THEN CASE c.field WHEN 'place' THEN 'under' " +
   "WHEN 'archived' THEN 'lifecycle' ELSE c.field END ELSE c.field END";
 /** The changes as the feed names them, of `where`. */
 const named = (where: string) =>
@@ -628,7 +627,7 @@ export async function readBatch(
             ? tasksOf(id)
             : [];
     // A task moved takes its steps along: their rows say where they sit now.
-    if (type === "task" && field === "grouping") owners.push(...(below.get(id) ?? []));
+    if (type === "task" && field === "under") owners.push(...(below.get(id) ?? []));
     for (const owner of owners) {
       if (entities.has(owner)) continue;
       const node = owner.startsWith("node:");
@@ -651,10 +650,7 @@ export async function readBatch(
     }
     // A task, project or area moved to the Trash, back or elsewhere takes its pages with it: their
     // rows say whether they are shown and what they lie under.
-    if (
-      (type === "task" && (field === "deleted" || field === "grouping")) ||
-      (type === "node" && (field === "deleted" || field === "place"))
-    ) {
+    if ((type === "task" || type === "node") && (field === "deleted" || field === "under")) {
       for (const key of pagesOn.get(id) ?? []) {
         if (entities.has(key)) continue;
         entities.set(key, {

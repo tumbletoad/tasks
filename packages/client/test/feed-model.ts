@@ -273,9 +273,9 @@ export class FeedModel {
         const id = task(op.task);
         const area = this.#area(op.area);
         if (id === undefined || area === undefined) return false;
-        // `grouping` is written whole: the parent and the place it keeps.
+        // `under` is written whole: the parent and the place it keeps.
         const position = rows.get(key("task", id))?.fields["position"] ?? "a";
-        set("task", id, { parent: area, position, inbox: false }, ["grouping", "inbox"]);
+        set("task", id, { parent: area, position, inbox: false }, ["under", "inbox"]);
         break;
       }
       case "area": {

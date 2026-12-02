@@ -66,7 +66,7 @@ const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
   ["priority", "fact.priority"],
   ["effort", "fact.effort"],
   ["due", "fact.due"],
-  ["grouping", "fact.project"],
+  ["under", "fact.project"],
 ];
 
 /** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
@@ -656,7 +656,7 @@ export function Facts({
       </Fact>
       <Fact label={t("fact.project")}>
         <AreaPicker task={task} />
-        <Unsaved task={task.id} field="grouping" />
+        <Unsaved task={task.id} field="under" />
       </Fact>
       {foot}
       {place}

@@ -610,14 +610,14 @@ export async function nodePartView(
 /** `page.history`: the versions of a page's body or a node's description, or one version's words. */
 export async function readHistory(
   reader: WorkerConnection,
-  target: { entity: "pages" | "node_texts"; id: string },
+  target: { entity: "pages" | "nodes"; id: string },
   input: { seq?: number | undefined; cursor?: string | undefined; limit: number },
 ): Promise<Record<string, unknown>> {
   const field = target.entity === "pages" ? "body" : "description";
   // A page's first version is its creation; a node's texts are fields of its node, set later.
   const page = target.entity === "pages";
   const params = {
-    entity: page ? "pages" : "nodes",
+    entity: target.entity,
     created: page ? 1 : 0,
     id: target.id,
     field,
