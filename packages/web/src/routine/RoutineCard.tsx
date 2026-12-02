@@ -57,6 +57,7 @@ const WORDS_MAX = 16_000;
 import setupCss from "../app/Setup.module.css";
 import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
+import { dimMotion, surfaceMotion, windowMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "words",
@@ -439,7 +440,7 @@ export function RoutineCard({
         foot={active ? <NoteComposer owner={routine.id} /> : undefined}
       />
       {finishing ? (
-        <ModalOverlay
+        <ModalOverlay ref={dimMotion}
           className={sheet.overlay}
           isOpen
           isDismissable
@@ -447,7 +448,7 @@ export function RoutineCard({
             if (!open) setFinishing(false);
           }}
         >
-          <Modal className={sheet.modal}>
+          <Modal ref={windowMotion} className={sheet.modal}>
             <Dialog
               className={sheet.dialog}
               role="alertdialog"
@@ -518,7 +519,7 @@ function RoutineMenu({
       <Button className={toolClass} data-part="window-menu" aria-label={label}>
         <MoreIcon />
       </Button>
-      <Popover className={card.menu} placement="bottom end" offset={4}>
+      <Popover ref={surfaceMotion} className={card.menu} placement="bottom end" offset={4}>
         <Menu
           aria-label={label}
           onAction={(key) => {

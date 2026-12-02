@@ -23,6 +23,7 @@ import { useMachineApi } from "./session.tsx";
 import css from "./Phones.module.css";
 import settingsCss from "./Settings.module.css";
 import setupCss from "./Setup.module.css";
+import { dimMotion, windowMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "list",
@@ -330,7 +331,7 @@ function PairDialog({ space, onClose }: { readonly space: string; readonly onClo
 
   const qr = useMemo(() => (code === undefined ? undefined : qrPath(code.code)), [code]);
   return (
-    <ModalOverlay
+    <ModalOverlay ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable
@@ -338,7 +339,7 @@ function PairDialog({ space, onClose }: { readonly space: string; readonly onClo
         if (!isOpen) onClose();
       }}
     >
-      <Modal className={sheet.modal}>
+      <Modal ref={windowMotion} className={sheet.modal}>
         <Dialog className={sheet.dialog} aria-label={t("phones.pairTitle")}>
           <Heading slot="title" level={2} className={sheet.title}>
             {t("phones.pairTitle")}
@@ -413,7 +414,7 @@ function RemoveDialog({
   const t = useT();
   const name = phone.name === "" ? t("phones.unnamed") : phone.name;
   return (
-    <ModalOverlay
+    <ModalOverlay ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable
@@ -421,7 +422,7 @@ function RemoveDialog({
         if (!isOpen) onClose(false);
       }}
     >
-      <Modal className={sheet.modal}>
+      <Modal ref={windowMotion} className={sheet.modal}>
         <Dialog
           className={sheet.dialog}
           role="alertdialog"

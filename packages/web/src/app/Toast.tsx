@@ -8,12 +8,13 @@
 //
 // The region is always in the page (a polite live region must exist before what it announces), and
 // the toast's words are formatted here from message IDs: the edits controller holds no text.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
 import type { Msg } from "../row/model.ts";
 import { namesMachine, sayMsg } from "../row/say.ts";
 import type { ToastAction, ToastKind } from "../edit/edits.ts";
+import { arrive, leave } from "../theme/motion.ts";
 import { classes } from "./css.ts";
 import css from "./Toast.module.css";
 
@@ -107,6 +108,16 @@ export function Toast({
       clearTimeout(timer);
     };
   }, [key, lasts, held, onDone]);
+
+  // It arrives when there was none, and leaves from where it stood while the page still shows it.
+  // One that replaces another changes in place.
+  const shown = toast !== undefined;
+  const wasShown = useRef(false);
+  if (wasShown.current && !shown) leave(box.current);
+  wasShown.current = shown;
+  useLayoutEffect(() => {
+    if (shown) arrive(box.current, "toast");
+  }, [shown]);
 
   const returnFocus = useCallback(() => {
     const element = back.current;

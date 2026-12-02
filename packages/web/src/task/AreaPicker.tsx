@@ -25,6 +25,7 @@ import {
   type TreePlace,
 } from "./PlaceList.tsx";
 import { PlacePath, pathText } from "./PlacePath.tsx";
+import { surfaceMotion } from "../theme/motion.ts";
 
 /** The words of the control: a space has projects only. */
 const w = {
@@ -189,7 +190,7 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
           </span>
         ) : null}
       </Button>
-      <Popover className={styles.popover} placement="bottom start">
+      <Popover ref={surfaceMotion} className={styles.popover} placement="bottom start">
         <PlaceList
           label={t(w.label)}
           search={t(w.search)}

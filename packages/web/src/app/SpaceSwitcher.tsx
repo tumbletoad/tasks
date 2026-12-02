@@ -37,6 +37,7 @@ import {
 import css from "./SpaceSwitcher.module.css";
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
+import { dimMotion, surfaceMotion, windowMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "attention",
@@ -150,7 +151,7 @@ export function SpaceSwitcher({
           {attention ? <span className={styles.attention} data-part="backup-attention" /> : null}
           <ChevronIcon />
         </Button>
-        <Popover className={styles.popover} placement="bottom start" offset={4}>
+        <Popover ref={surfaceMotion} className={styles.popover} placement="bottom start" offset={4}>
           <Dialog className={styles.dialog} aria-label={t("space.list")}>
             {({ close }) =>
               list === "failed" ? (
@@ -253,7 +254,7 @@ export function SpaceSwitcher({
           </Dialog>
         </Popover>
       </DialogTrigger>
-      <ModalOverlay
+      <ModalOverlay ref={dimMotion}
         className={sheet.overlay}
         isOpen={adding !== undefined}
         onOpenChange={(open) => {
@@ -261,7 +262,7 @@ export function SpaceSwitcher({
         }}
         isDismissable
       >
-        <Modal className={sheet.modal}>
+        <Modal ref={windowMotion} className={sheet.modal}>
           <Dialog
             className={sheet.dialog}
             aria-label={t(adding === "open" ? "start.openTitle" : "start.title")}

@@ -176,15 +176,3 @@
     display: inline-grid;
   }
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .overlay[data-entering] {
-    animation: fade var(--k-quick) var(--k-quick-ease);
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
