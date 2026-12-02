@@ -82,7 +82,7 @@ describe("[A5.while-away.service.recent] a snapshot holds the tasks agents chang
     submit(fx.codex, [{ kind: "log.add", task: logged, body: "Fixture one" }], now - 3 * DAY);
     submit(fx.claude, [create(finished, "Fixture finished")], now - 2 * DAY);
     submit(fx.codex, [{ kind: "log.add", task: deleted, body: "Fixture two" }], now - 2 * DAY);
-    submit(fx.human, [{ kind: "task.delete", task: deleted }], now - 2 * DAY);
+    submit(fx.human, [{ command: "task.delete", input: { task: deleted } }], now - 2 * DAY);
     submit(fx.claude, [{ command: "task.complete", input: { task: finished } }], now - DAY);
     // The person's later change leaves the agent's in place.
     submit(
@@ -657,7 +657,7 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
     }
     submit(
       fx.human,
-      deleted.map((task): FixtureOp | EntryOp => ({ kind: "task.delete", task })),
+      deleted.map((task): FixtureOp | EntryOp => ({ command: "task.delete", input: { task } })),
       (clock += 60_000),
     );
     const listed = (await readSnapshot(fx.reader, undefined, clock)).agent_changes;

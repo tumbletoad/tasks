@@ -491,22 +491,12 @@ function toolCommand(op: Operation): TreeCommand {
         command: "area.create",
         input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
       };
-    case "task.delete":
-    case "task.restore":
-      return { command: op.kind, input: inputOf(op) };
     default:
       throw new AppError({
         code: "internal",
         message: "The service built an operation it sends no command of the tree's for.",
       });
   }
-}
-
-/** An operation's fields, without its kind. */
-function inputOf(op: Operation): Record<string, unknown> {
-  const input: Record<string, unknown> = { ...op };
-  delete input["kind"];
-  return input;
 }
 
 /**
@@ -5156,9 +5146,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (change === undefined && named.length === 0) {
       throw invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
     }
-    let ops: Operation[];
+    let commands: TreeCommand[];
     if (change === undefined) {
-      ops = named.map((task) => ({ kind: restore ? "task.restore" : "task.delete", task }));
+      commands = named.map((task) => ({
+        command: restore ? "task.restore" : "task.delete",
+        input: { task },
+      }));
     } else {
       // Every task the change moved, whether still there or not: the writer restores those whose
       // tombstone it still holds and names the rest, so the answer says how many were back.
@@ -5177,9 +5170,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           "The Trash shows what is there now, with each change's ID.",
         );
       }
-      ops = found.tasks.map((task) => ({ kind: "task.restore", task, change: change as Id<"op"> }));
+      commands = found.tasks.map((task) => ({ command: "task.restore", input: { task, change } }));
     }
-    return answerOf(call, await submitOperations(call, ops));
+    // A refusal names the task as the caller named it, or the change it named.
+    const given = Array.isArray(input["tasks"]) ? (input["tasks"] as string[]) : [];
+    const pathOf: PathOf = (i) =>
+      change === undefined ? `tasks.${String(given.indexOf(named[i] ?? ""))}` : "change";
+    return answerOf(call, await submit(call, { commands }, { pathOf }));
   },
 
   "task.trash": async (call) => {

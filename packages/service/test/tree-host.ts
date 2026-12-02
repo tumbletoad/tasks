@@ -295,13 +295,6 @@ export function entryCommand(op: EntryOp): TreeCommand {
   }
 }
 
-/** An operation's fields, without its kind. */
-function inputOf(op: Operation): Record<string, unknown> {
-  const input: Record<string, unknown> = { ...op };
-  delete input["kind"];
-  return input;
-}
-
 /** The tree's command for one operation that is not a new task, as the service sends it. */
 function toolCommand(op: Operation | NewSource): TreeCommand {
   const carry = (c: unknown) => (c === undefined ? {} : { carry: c });
@@ -330,9 +323,6 @@ function toolCommand(op: Operation | NewSource): TreeCommand {
       return { command: op.kind, input: { node: op.project, path: op.path, ...carry(op.carry) } };
     case "project.folder_clear":
       return { command: op.kind, input: { node: op.project } };
-    case "task.delete":
-    case "task.restore":
-      return { command: op.kind, input: inputOf(op) };
     default:
       throw new Error(`No tree command for ${String((op as { kind: unknown }).kind)}`);
   }

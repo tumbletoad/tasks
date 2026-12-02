@@ -486,26 +486,6 @@ export interface Base {
 
 export type Due = { date: string } | { at: number; tz: string };
 
-/**
- * `task.delete` (A1 3.11.4): sets the tombstone. Nothing is removed, and `task.restore` undoes it.
- * A deleted task is unchanged.
- */
-export interface TaskDelete {
-  kind: "task.delete";
-  task: string;
-}
-
-/**
- * `task.restore` (A1 3.11.4): clears the tombstone of a deleted task. A live task is unchanged, and
- * so is one with `change` whose tombstone another commit set: restored and moved to the Trash again
- * since, it belongs to that later change. `change` guards by that instead of a base.
- */
-export interface TaskRestore {
-  kind: "task.restore";
-  task: string;
-  change?: Id<"op">;
-}
-
 /** A1 3.4's source kinds, an open set that the writer checks (A1 3.4). */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
 export type SourceKind = (typeof SOURCE_KINDS)[number];
@@ -780,18 +760,10 @@ export interface FolderClear {
   task?: string;
 }
 
-export type Operation =
-  | AreaCreate
-  | ProjectCreate
-  | FolderSet
-  | FolderClear
-  | TaskDelete
-  | TaskRestore;
+export type Operation = AreaCreate | ProjectCreate | FolderSet | FolderClear;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
-  "task.delete",
-  "task.restore",
   "area.create",
   "project.create",
   "project.folder_set",
@@ -1226,16 +1198,6 @@ export function checkOperation(value: unknown, i: number): Operation {
   const kind = f.oneOf("kind", OPERATION_KINDS);
   let op: Operation;
   switch (kind) {
-    case "task.delete": {
-      op = { kind, task: f.reference("task") };
-      break;
-    }
-    case "task.restore": {
-      const restore: TaskRestore = { kind, task: f.reference("task") };
-      if (f.has("change")) restore.change = f.id("change", "op");
-      op = restore;
-      break;
-    }
     case "area.create":
     case "project.create": {
       const values = groupValues(f);

@@ -58,3 +58,32 @@ describe("[S3.finish.service] a finish and a reopen refused by the caller's own 
     expect(got.task).toMatchObject({ lifecycle: "completed", outcome: "Fixture painted." });
   });
 });
+
+describe("[S3.trash.service] a task moved to the Trash and back, refused by the caller's own field names", () => {
+  /** Whether the task is in the Trash now. */
+  const trashed = async (task: string): Promise<boolean> =>
+    ((await w.call("task.get", { task })) as { task: { deleted?: unknown } }).task.deleted !==
+    undefined;
+
+  test("a delete naming a task the space does not have is refused at that task, and moves nothing", async () => {
+    const task = await read("Fixture rake the gravel");
+    const refused = await w.refused("task.delete", { tasks: [task, "M-9999"], base: w.seen() });
+    expect(refused.code).toBe("not_found");
+    expect(pathOf(refused.toBody())).toBe("tasks.1");
+    expect(await trashed(task)).toBe(false);
+  });
+
+  test("tasks moved to the Trash come back by their references, and by the change that moved them", async () => {
+    const one = await read("Fixture fold the chairs");
+    const two = await read("Fixture stack the chairs");
+    await w.call("task.delete", { tasks: [one], base: w.seen() });
+    await w.call("task.delete", { tasks: [one], restore: true, base: w.seen() });
+    expect(await trashed(one)).toBe(false);
+    const moved = (await w.call("task.delete", { tasks: [one, two], base: w.seen() })) as {
+      commit?: string;
+    };
+    expect(await trashed(one)).toBe(true);
+    await w.call("task.delete", { restore: true, change: moved.commit, base: w.seen() });
+    expect([await trashed(one), await trashed(two)]).toEqual([false, false]);
+  });
+});

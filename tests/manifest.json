@@ -2301,6 +2301,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.trash.service",
+      "title": "A task moved to the Trash and back on a tree space: a delete naming a task the space does not have is refused at that task and moves nothing; tasks come back by their references and by the change that moved them",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S3.finish.service",
       "title": "A finish and a reopen refused by the caller's own field names on a tree space: either of a task in the Trash is refused at task with the way to restore it; a finish with an outcome and a follow-up is one write, the task done and wrapped and the follow-up added",
       "owner": "M3",
