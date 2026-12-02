@@ -1,0 +1,97 @@
+// The palette, in one place: Sumi in the dark and Washi in the light, each a colour per token, as
+// `#rrggbb`. The page writes them into its stylesheet after checking them (web's theme/tokens.ts,
+// with the contrast rules), the phone reads the ones it uses, and the gate is drawn in their grounds
+// and text (gate.ts). A colour changed here changes everywhere, and only here.
+
+export const SUMI = {
+  name: "sumi",
+  scheme: "dark",
+  tokens: {
+    bg: "#181715",
+    raised: "#22201c",
+    hover: "#1e1c19",
+    selected: "#1e2a22",
+    sunken: "#131210",
+    line: "#2f2c27",
+    "line-strong": "#3e3a34",
+    control: "#8a8273",
+    text: "#ece6da",
+    "text-2": "#cfc7b8",
+    muted: "#a29a8b",
+    accent: "#8cc7a1",
+    "accent-strong": "#a6d6b6",
+    "accent-ink": "#10201a",
+    "accent-soft": "#1f3529",
+    focus: "#a6d6b6",
+    due: "#e3b659",
+    "due-soft": "#3d3016",
+    late: "#ef8468",
+    "late-soft": "#45231a",
+    waiting: "#8fb1ea",
+    "waiting-soft": "#1f2b42",
+    review: "#c3a4e6",
+    "review-soft": "#302645",
+    running: "#74c9bb",
+    "running-soft": "#1a3532",
+    star: "#e3b659",
+    selection: "#2c4a39",
+    "slot-1": "#c99a84",
+    "slot-2": "#9aabb9",
+    "slot-3": "#c29bb6",
+    "slot-4": "#b3b07c",
+    "slot-5": "#c9b48e",
+    "slot-6": "#aea69a",
+    "slot-7": "#d29aa6",
+    "slot-8": "#98b190",
+  },
+} as const;
+
+export const WASHI = {
+  name: "washi",
+  scheme: "light",
+  tokens: {
+    bg: "#f6f2e8",
+    raised: "#fdfbf5",
+    hover: "#efeadf",
+    selected: "#e2eee5",
+    sunken: "#eee8da",
+    line: "#dfd7c6",
+    "line-strong": "#cec4b0",
+    control: "#7d7466",
+    text: "#1f1d19",
+    "text-2": "#45403a",
+    muted: "#675f53",
+    accent: "#256f58",
+    "accent-strong": "#1d5a47",
+    "accent-ink": "#fdfbf5",
+    "accent-soft": "#d9eee1",
+    focus: "#256f58",
+    due: "#86590a",
+    "due-soft": "#f6e7c2",
+    late: "#b23a25",
+    "late-soft": "#fadfd7",
+    waiting: "#2f5796",
+    "waiting-soft": "#dfe9f8",
+    review: "#6c4a98",
+    "review-soft": "#ece2f7",
+    running: "#17706a",
+    "running-soft": "#d4eeea",
+    star: "#86590a",
+    selection: "#c6e2d1",
+    "slot-1": "#8a5a45",
+    "slot-2": "#4f6272",
+    "slot-3": "#7a4f6e",
+    "slot-4": "#62682e",
+    "slot-5": "#73623f",
+    "slot-6": "#66605a",
+    "slot-7": "#924f5e",
+    "slot-8": "#4b6446",
+  },
+} as const satisfies {
+  readonly name: string;
+  readonly scheme: string;
+  readonly tokens: Readonly<Record<keyof (typeof SUMI)["tokens"], string>>;
+};
+
+/** A theme's colour by token: Washi has exactly Sumi's. */
+export type Tokens = Readonly<Record<keyof (typeof SUMI)["tokens"], string>>;

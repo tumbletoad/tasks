@@ -243,6 +243,15 @@ function drafts(body: Record<string, unknown>): string | undefined {
 
 const WRITE = keep("as_of", "replayed");
 
+/**
+ * A note on a task, and only that: the kind named, since an omitted one is a log entry (progress),
+ * and the task named. A log kind is refused by name; so is every other field, by the input list.
+ */
+function noteOnly(body: Record<string, unknown>): string | undefined {
+  if (body["kind"] !== "note") return "kind";
+  return typeof body["task"] === "string" ? undefined : "task";
+}
+
 export const PHONE_CALLS: Readonly<Record<string, PhoneCall>> = {
   "/api/v1/op/task.get": {
     right: "edit",
@@ -254,6 +263,15 @@ export const PHONE_CALLS: Readonly<Record<string, PhoneCall>> = {
     input: ["tasks", "request_id"],
     check: drafts,
     output: { ...WRITE, tasks: [keep("result", "id", "ref", "title", "under", "lifecycle")] },
+  },
+  // A note the person writes on a task from its sheet. It answers the questions that wait on the
+  // task, as any note of theirs does; never on a routine (service.ts), where that could let a due
+  // run start, so a phone's note never starts an agent's work.
+  "/api/v1/op/entry.add": {
+    right: "edit",
+    input: ["task", "kind", "text", "request_id"],
+    check: noteOnly,
+    output: { ...WRITE, ...keep("result", "entry", "kind") },
   },
   "/api/v1/op/task.finish": {
     right: "edit",

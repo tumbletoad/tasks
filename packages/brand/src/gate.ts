@@ -5,17 +5,18 @@
 // at the gate's middle and y = 0 at the roof's tips. SMALL is the same gate cut heavier, for 32 px
 // and below, where the regular cut's thin parts would blur away. gatePath gives the gate on its own,
 // for any other use of the mark.
+import { SUMI, WASHI } from "./palette.ts";
 
-/** The four colours: the themes' own grounds and text (held equal to them by a test in the page). */
+/** The four colours: the themes' own grounds and text. */
 export const GATE_COLORS = {
   /** Washi's text: the gate on a light ground. */
-  ink: "#1f1d19",
+  ink: WASHI.tokens.text,
   /** Sumi's text: the gate on a dark ground. */
-  paper: "#ece6da",
+  paper: SUMI.tokens.text,
   /** Washi's ground. */
-  washi: "#f6f2e8",
+  washi: WASHI.tokens.bg,
   /** Sumi's ground. */
-  sumi: "#181715",
+  sumi: SUMI.tokens.bg,
 } as const;
 
 export interface GateMeasures {

@@ -1,6 +1,7 @@
 // A page that does not move under the person: an undone check-off comes back where a reload puts
-// it, from its row and from its window; archiving a project keeps its heading where it stood; a new
-// subtask's field is a field, not a dark bar; a project's window says its folder whole. Made-up text.
+// it, from its row and from its window, and above the row the focus moved on to; archiving a
+// project keeps its heading where it stood; a new subtask's field is a field, not a dark bar; a
+// project's window says its folder whole. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { day } from "./days.ts";
 import { test } from "./fixture.ts";
@@ -65,6 +66,39 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await page.reload();
     await showsSpace(page, tree.name);
     await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(before);
+  });
+
+  test("an undone check-off comes back above the row the focus moved on to, not below it", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const tag = test.info().project.name;
+    const due = day(0).iso;
+    await world.op(tree.id, "task.add", {
+      tasks: [
+        { title: `Book the dentist (${tag})`, under: tree.home.id, due, priority: 1 },
+        { title: `Return the library books (${tag})`, under: tree.home.id, due, priority: 3 },
+      ],
+    });
+    await signIn(page, world, `/s/${tree.id}/today`);
+    await showsSpace(page, tree.name);
+    const row = (title: string) =>
+      page.locator("main li[data-task]").filter({ hasText: `${title} (${tag})` });
+    const dentist = row("Book the dentist");
+    await expect(dentist).toBeVisible({ timeout: SLOW_MS });
+    const before = await order(page);
+
+    // Checked off by keyboard; once it has left, the focus on a row below it, and Ctrl+Z there.
+    await dentist.getByRole("checkbox").focus();
+    await page.keyboard.press("Space");
+    await page.locator("main").focus();
+    await expect(dentist).toHaveCount(0, { timeout: SLOW_MS });
+    const next = row("Return the library books").locator('[data-part="title"]');
+    await next.focus();
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(before);
+    await expect(next).toBeFocused();
   });
 
   test("Archive keeps the project's heading where it stood: the way back stands where its actions were", async ({
