@@ -26,9 +26,6 @@ export interface Written {
 const hidden = (result: FolderResult | GroupResult): boolean =>
   !("owner" in result) && result.project?.archived_in !== undefined;
 
-/** A project's name, from its path: the last of its names. */
-const nameOf = (path: string | undefined): string | undefined => path?.split("/").at(-1);
-
 /** At most this many folders that moved along or stayed are named in a toast. */
 const NAMED = 3;
 
@@ -109,7 +106,7 @@ export function folderWrites(
         ...(result.owner.kind !== "project"
           ? {}
           : {
-              project: { id: result.owner.id, name: nameOf(result.owner.path) ?? "" },
+              project: { id: result.owner.id, name: result.owner.name ?? "" },
             }),
       }));
   return {
@@ -137,7 +134,7 @@ export function folderWrites(
               ? {
                   id: "toast.projectAdded",
                   values: {
-                    name: nameOf(result.project?.path) ?? name,
+                    name: result.project?.name ?? name,
                     also: "none",
                   },
                 }
@@ -150,7 +147,7 @@ export function folderWrites(
             ? {}
             : {
                 // An answer that could not read the name back names none: the one asked for.
-                project: { id: result.project.id, name: nameOf(result.project.path) ?? name },
+                project: { id: result.project.id, name: result.project.name ?? name },
               }),
         }));
     },

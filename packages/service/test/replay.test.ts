@@ -435,11 +435,13 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         "renamed",
         "no_change",
       ]);
+      // Where two in a level have one name, only the ID names one of them.
+      const kitchen = (said(got[1])["project"] as { id: string }).id;
       expect(got.slice(4, 8).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
-        "Home/Bath",
+        kitchen,
         "Home/bath",
         "Home/Attic",
-        "Home/Attic",
+        kitchen,
       ]);
     },
     LONG,
@@ -1007,7 +1009,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
           await write("task.add", { tasks: [{ title: "Find the form", under: ref }] });
           await write("task.add", { tasks: [{ title: "Sign it", under: ref }] });
           const read = await agent.call("task.get", { task: ref });
-          expect(read).toMatch(/Under M-\d+: 2 steps \(2 open, 0 finished\)/u);
+          expect(read).toMatch(/Under M-\d+: 2 subtasks \(2 open, 0 finished\)/u);
           expect(read).toMatch(/- M-\d+ · open · Find the form/u);
           expect(read).toMatch(/- M-\d+ · open · Sign it/u);
           const finish = { task: ref, outcome: "Filed", library: "nothing reusable" };

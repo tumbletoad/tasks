@@ -578,7 +578,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Move tasks to the Trash, where the person can restore them. Only for tasks you know are mistakes or duplicates: 'clean up' means organise, not remove. For work that will not be done, use complete_task with dropped. restore: true brings tasks back.",
+          "description": "Move tasks to the Trash, where the person can restore them, only for tasks you know are mistakes or duplicates: 'clean up' means organise. For work that will not be done, use complete_task with dropped. restore: true brings tasks back. Pass base, except with change.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -775,7 +775,7 @@
                 "type": "string"
               },
               "path": {
-                "description": "A project by path (\"Home/Garden\") or ID; list: it and all under it",
+                "description": "A project by path (\"Home/Garden\", / splits levels) or ID; list: it and all below",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -786,7 +786,7 @@
                 "type": "string"
               },
               "to": {
-                "description": "rename: the new name; move: the project it goes in, by path or ID, or \"space\"",
+                "description": "rename: the new name, / allowed; move: the project it goes in, or \"space\"",
                 "maxLength": 250,
                 "type": "string"
               }
@@ -1203,7 +1203,7 @@
                     "type": "string"
                   },
                   "inbox": {
-                    "description": "In the Inbox",
+                    "description": "Flag for the Inbox, left where it is; under \"space\" moves it out",
                     "type": "boolean"
                   },
                   "priority": {
@@ -1223,7 +1223,7 @@
                     "type": "string"
                   },
                   "under": {
-                    "description": "Move: project path or ID, \"space\", or a task to be a step of (alone)",
+                    "description": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
                     "maxLength": 250,
                     "type": "string"
                   },
@@ -1940,7 +1940,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Move tasks to the Trash, where the person can restore them. Only for tasks you know are mistakes or duplicates: 'clean up' means organise, not remove. For work that will not be done, use complete_task with dropped. restore: true brings tasks back.",
+          "description": "Move tasks to the Trash, where the person can restore them, only for tasks you know are mistakes or duplicates: 'clean up' means organise. For work that will not be done, use complete_task with dropped. restore: true brings tasks back. Pass base, except with change.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -2137,7 +2137,7 @@
                 "type": "string"
               },
               "path": {
-                "description": "A project by path (\"Home/Garden\") or ID; list: it and all under it",
+                "description": "A project by path (\"Home/Garden\", / splits levels) or ID; list: it and all below",
                 "maxLength": 250,
                 "type": "string"
               },
@@ -2148,7 +2148,7 @@
                 "type": "string"
               },
               "to": {
-                "description": "rename: the new name; move: the project it goes in, by path or ID, or \"space\"",
+                "description": "rename: the new name, / allowed; move: the project it goes in, or \"space\"",
                 "maxLength": 250,
                 "type": "string"
               }
@@ -2565,7 +2565,7 @@
                     "type": "string"
                   },
                   "inbox": {
-                    "description": "In the Inbox",
+                    "description": "Flag for the Inbox, left where it is; under \"space\" moves it out",
                     "type": "boolean"
                   },
                   "priority": {
@@ -2585,7 +2585,7 @@
                     "type": "string"
                   },
                   "under": {
-                    "description": "Move: project path or ID, \"space\", or a task to be a step of (alone)",
+                    "description": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
                     "maxLength": 250,
                     "type": "string"
                   },

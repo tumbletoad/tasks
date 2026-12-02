@@ -54,8 +54,8 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       { ref: refs["plates"], title: "Cut the plates", pages: 1 },
     ]);
     const text = renderResult("task.get", digest);
-    expect(text).toContain(`Step of ${refs["margin"] ?? ""} Inspect the margin`);
-    expect(text).toContain(`a step of ${refs["plates"] ?? ""} Cut the plates · 1 page`);
+    expect(text).toContain(`Subtask of ${refs["margin"] ?? ""} Inspect the margin`);
+    expect(text).toContain(`a subtask of ${refs["plates"] ?? ""} Cut the plates · 1 page`);
     expect(text).toContain(`get_task task "${refs["plates"] ?? ""}"`);
 
     const sections = await w.call(
@@ -65,7 +65,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     );
     expect(TaskGetResult.parse(sections)).toMatchObject({ step_of: parsed.step_of });
     expect(renderResult("task.get", sections)).toContain(
-      `Step of ${refs["margin"] ?? ""} Inspect the margin`,
+      `Subtask of ${refs["margin"] ?? ""} Inspect the margin`,
     );
 
     // A task in a project is no step: its read names none.
@@ -241,5 +241,25 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       expect.objectContaining({ ref, on: "Wipe the rollers" }),
     ]);
     expect(await w.problems()).toEqual([]);
+  });
+});
+
+describe("[S2.tree.reads.history] a task's history names what made it, whatever command did", () => {
+  test("a subtask's creation and a task's, each by the operation or command that made it", async () => {
+    const got = TaskGetResult.parse(
+      await w.call("task.get", { task: refs["margin"], sections: ["history"] }, AGENT),
+    );
+    const made = got.view === "sections" ? got.sections.history : undefined;
+    expect(made?.map((row) => row.what)).toEqual(["tasks.add"]);
+    const added = (await w.call(
+      "task.add",
+      { tasks: [{ title: "Fixture ink the edge", under: refs["edge"] }] },
+      AGENT,
+    )) as { tasks: { ref: string }[] };
+    const text = renderResult(
+      "task.get",
+      await w.call("task.get", { task: added.tasks[0]?.ref, sections: ["history"] }, AGENT),
+    );
+    expect(text).toMatch(/^- #\d+ \S+ tasks\.add$/mu);
   });
 });

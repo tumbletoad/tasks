@@ -160,14 +160,17 @@ export const PastInput = z.string().max(40);
  * Where a task goes: a project by its path of names from the top (`Home/Garden`, any depth) or by
  * its ID, the task it becomes a step of, or the space itself.
  */
-export const UnderInput = safeName(250).describe(
-  'Project by path ("Home/Garden") or ID, a task to be a step of (M-14), or "space"',
+/** The most characters a place takes: a project's path, or a task's `under`. */
+export const PLACE_MAX = 250;
+
+export const UnderInput = safeName(PLACE_MAX).describe(
+  'Project by path ("Home/Garden") or ID, a task to be a subtask of (M-14), or "space"',
 );
 
 /** Where a task is: its project's path of names from the top, or the task it is a step of. */
 export const UnderOutput = z
   .string()
-  .describe('Its project by path ("Home/Garden"), or the task it is a step of; absent: none');
+  .describe('Its project by path ("Home/Garden"), or the task it is a subtask of; else none');
 
 /** One task to create. */
 export const TaskDraft = z.strictObject({
@@ -462,7 +465,7 @@ export const CompactTaskRow = z.strictObject({
   owner: z.string().describe("Owner").optional(),
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   parent: z.string().describe("The node it sits under: a task, a project or the space"),
-  above: TaskId.describe("The task it is a step of").optional(),
+  above: TaskId.describe("The task it is a subtask of").optional(),
   position: z.string().describe("Order key among its siblings"),
   wrap_state: WrapState.optional(),
   completed_at: Millis.describe("When it was completed").optional(),

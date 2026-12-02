@@ -11,6 +11,7 @@ import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
 import {
   WriteAsOf,
+  PLACE_MAX,
   Base,
   idPattern,
   AlsoProjects,
@@ -28,11 +29,11 @@ export const FolderManageInput = z.strictObject({
   action: z
     .enum(FOLDER_ACTIONS)
     .describe("add_project makes a project for a folder; set and clear a project's or a task's"),
-  project: safeLine(250)
+  project: safeLine(PLACE_MAX)
     .describe("set, clear: a project by path or ID; add_project: its name, else the folder's")
     .optional(),
   task: TaskRefInput.describe("set, clear: the task, such as M-14").optional(),
-  under: safeLine(250)
+  under: safeLine(PLACE_MAX)
     .describe("add_project: the project it goes in, by path or ID; absent: at the top")
     .optional(),
   folder: z
@@ -54,7 +55,8 @@ export const FolderManageResult = z.strictObject({
     .strictObject({
       kind: z.enum(["project", "task"]).describe("Project or task"),
       id: z.string().regex(idPattern("[pt]")).describe("Its ID"),
-      path: z.string().describe("A project's path").optional(),
+      path: z.string().describe("A project's path, or its ID where none names it").optional(),
+      name: z.string().describe("A project's name").optional(),
       ref: TaskRef.optional(),
     })
     .describe("Whose folder it is"),

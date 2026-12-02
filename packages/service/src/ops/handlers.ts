@@ -185,6 +185,7 @@ import {
   readFoldersHere,
   readHereTasks,
   readMove,
+  readPlaces,
   readRemoval,
   readReceipt,
   readScriptChange,
@@ -254,6 +255,7 @@ import {
 } from "./tree-read.ts";
 import {
   lookupProject,
+  pathOf as projectPath,
   projectToCreate,
   treeGroupList,
   type TreeGroups,
@@ -1198,7 +1200,10 @@ async function submit(
         hints = { ...hints, VALIDATION_FAILED: allowedHint(keyed, keys[keyed]) };
       }
     }
-    const failure = resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf);
+    const failure = await readablePlaces(
+      call,
+      resultFailure(result, hints, options.wrapUp, faceOf(call), own, options.pathOf),
+    );
     // The task a refusal is of, as the request gave it: the one the entry writes on, else the task
     // the refused command names.
     const at = result.error?.op;
@@ -1211,6 +1216,35 @@ async function submit(
 }
 
 const keyText = (key: unknown): string | undefined => (typeof key === "string" ? key : undefined);
+
+/**
+ * A conflict on `under` with `place` beside its stored value: where it is now, as a read gives it
+ * and a caller sends it back. The refusal stands as it was when the place cannot be read.
+ */
+async function readablePlaces(call: Call, failure: AppError): Promise<AppError> {
+  const conflicts = failure.data["conflicts"];
+  if (!Array.isArray(conflicts)) return failure;
+  const parentOf = (c: Record<string, unknown>): string | undefined => {
+    const value = c["value"];
+    return c["field"] === "under" && isRecord(value) && typeof value["parent_id"] === "string"
+      ? value["parent_id"]
+      : undefined;
+  };
+  const ids = (conflicts as Record<string, unknown>[]).flatMap((c) => parentOf(c) ?? []);
+  if (ids.length === 0) return failure;
+  const places = await readPlaces(readerOf(call.space), ids).catch(() => undefined);
+  if (places === undefined) return failure;
+  return new AppError({
+    ...failure.toBody(),
+    data: {
+      ...failure.data,
+      conflicts: (conflicts as Record<string, unknown>[]).map((c) => {
+        const place = places.get(parentOf(c) ?? "");
+        return place === undefined ? c : { ...c, place };
+      }),
+    },
+  });
+}
 
 /**
  * A write refused because its task is in the Trash, or a restore because an earlier version undid
@@ -3558,15 +3592,19 @@ function nameNow(read: GroupRead | undefined, id: string): { name?: string } {
   return name === undefined ? {} : { name };
 }
 
-/** A project's path now, from one read of the groups: its title and the titles above it. */
-function pathNow(read: GroupRead | undefined, id: string): { path?: string } {
+/** A project's path now, as a call names it, and its name, from one read of the groups. */
+function pathNow(read: GroupRead | undefined, id: string): { path?: string; name?: string } {
   if (read === undefined) return {};
-  const byId = new Map([...read.projects, ...read.areas].map((p) => [String(p["id"]), p]));
-  const names: string[] = [];
-  for (let row = byId.get(id); row !== undefined; row = byId.get(String(row["area_id"]))) {
-    names.unshift(String(row["title"]));
-  }
-  return names.length === 0 ? {} : { path: names.join("/") };
+  const tree = [...read.areas, ...read.projects].map((row): TreeProject => ({
+    id: String(row["id"]),
+    parent: typeof row["area_id"] === "string" ? row["area_id"] : "",
+    slug: String(row["slug"]),
+    title: String(row["title"]),
+    position: String(row["position"]),
+    archived: row["lifecycle"] !== "active",
+  }));
+  const project = tree.find((p) => p.id === id);
+  return project === undefined ? {} : { path: projectPath(tree, project), name: project.title };
 }
 
 /**
@@ -5113,7 +5151,18 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const given = Array.isArray(input["tasks"]) ? (input["tasks"] as string[]) : [];
     const pathOf: PathOf = (i) =>
       change === undefined ? `tasks.${String(given.indexOf(named[i] ?? ""))}` : "change";
-    return answerOf(call, await submit(call, { commands }, { pathOf }));
+    // A command line reads its base itself: a tool is told which read's as_of to send.
+    const face = faceOf(call);
+    const hints =
+      face === "mcp"
+        ? {
+            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "task.search", ""))} that showed the tasks.`,
+          }
+        : undefined;
+    return answerOf(
+      call,
+      await submit(call, { commands }, { pathOf, ...(hints === undefined ? {} : { hints }) }),
+    );
   },
 
   "task.trash": async (call) => {
@@ -6057,11 +6106,15 @@ async function treeGroupAnswer(
 ): Promise<Record<string, unknown>> {
   const read = await now(view, (reader) => treeGroupsHere(view, reader));
   const byId = new Map(read?.projects.map((p) => [p.id, p]));
-  const names: string[] = [];
-  let archivedIn: number | undefined;
-  for (let p = byId.get(said.id); p !== undefined; p = byId.get(p.parent)) {
-    names.unshift(p.title);
-    if (p.id !== said.id && p.archived && archivedIn === undefined) archivedIn = names.length;
+  const projects = read?.projects ?? [];
+  const self = byId.get(said.id);
+  const path = self === undefined ? undefined : projectPath(projects, self);
+  let archivedIn: string | undefined;
+  for (let p = byId.get(self?.parent ?? ""); p !== undefined; p = byId.get(p.parent)) {
+    if (p.archived) {
+      archivedIn = projectPath(projects, p);
+      break;
+    }
   }
   // A folder write says the folder it set or found, as it was decided; another write, the folder now.
   const recorded = (stored?.answer?.["group"] as { folder?: string } | undefined)?.folder;
@@ -6083,11 +6136,10 @@ async function treeGroupAnswer(
     result: said.result,
     project: {
       id: said.id,
-      ...(names.length === 0 ? {} : { path: names.join("/") }),
+      ...(path === undefined ? {} : { path }),
+      ...(self === undefined ? {} : { name: self.title }),
       ...(folder === undefined ? {} : { folder }),
-      ...(archivedIn === undefined
-        ? {}
-        : { archived_in: names.slice(0, names.length - archivedIn + 1).join("/") }),
+      ...(archivedIn === undefined ? {} : { archived_in: archivedIn }),
     },
     ...(also.length === 0 ? {} : { also }),
     ...(stored === undefined ? {} : movedOf(stored, titles)),

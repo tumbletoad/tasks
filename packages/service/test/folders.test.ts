@@ -649,7 +649,7 @@ describe("[A1.3.15.folders.request-path] folders through the request path of a r
     const retry = FolderManageResult.parse(await call(user, "folder.manage", input));
     expect(retry).toEqual({
       ...first,
-      owner: { ...first.owner, path: "Client work/Renamed" },
+      owner: { ...first.owner, path: "Client work/Renamed", name: "Renamed" },
       replayed: true,
     });
   });

@@ -98,7 +98,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     const moved = await w.call("task.delete", { tasks: [refs["plates"]], base: w.seen() }, USER);
     expect(moved).toMatchObject({ result: "moved", along: { steps: 1, pages: 1 } });
     expect(renderResult("task.delete", moved)).toMatch(
-      new RegExp(`^moved to the Trash ${refs["plates"] ?? ""} with 1 step and 1 page · `, "u"),
+      new RegExp(`^moved to the Trash ${refs["plates"] ?? ""} with 1 subtask and 1 page · `, "u"),
     );
 
     // The task's read and its step's: each prints the one call that brings them back.
@@ -124,7 +124,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
     );
     expect(restored).toMatchObject({ result: "restored", along: { steps: 1, pages: 1 } });
     expect(renderResult("task.delete", restored)).toMatch(
-      /^restored \S+ with 1 step and 1 page · /u,
+      /^restored \S+ with 1 subtask and 1 page · /u,
     );
 
     // A restore by its change names every task it brings back, so it counts no step again.

@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { findEntry } from "@ttasks/contracts";
+import { renderResult } from "../src/mcp/render.ts";
 import type { Caller } from "../src/ops/index.ts";
 import { AGENT, treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
@@ -41,6 +42,7 @@ interface Row {
   id: string;
   depth: number;
   path: string;
+  name?: string;
   active: number;
   archived?: true;
   archived_in?: string;
@@ -57,7 +59,7 @@ const organize = async (action: string, input: Json = {}, who?: Caller) => {
   if (action !== "list") expect(await w.problems()).toEqual([]);
   return answer as Json & {
     projects: Row[];
-    project?: { id: string; path?: string; folder?: string };
+    project?: { id: string; path?: string; name?: string; folder?: string };
   };
 };
 const paths = (answer: { projects: Row[] }) => answer.projects.map((p) => p.path);
@@ -468,7 +470,10 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       { tasks: [{ title: "Twice", under: "Garden", project: "Beds" }] },
       AGENT,
     );
-    expect(twice.data["issues"]).toEqual([{ path: "tasks.0.project", message: "Unknown field" }]);
+    const [issue, ...more] = twice.data["issues"] as { path: string; message: string }[];
+    expect(more).toEqual([]);
+    expect(issue?.path).toBe("tasks.0.project");
+    expect(issue?.message).toMatch(/^Unknown field\. Fields here: title, .*under/u);
   });
 
   test("what a draft names wins over where its folder lies: the top, another project, and a follow-up", async () => {
@@ -530,6 +535,36 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
     // By its path too, quoted, as the project's screen links to it.
     const path = (await organize("list", { path: kitchen })).projects[0]?.path ?? "";
     expect(await found(`project:"${path}" is:completed`)).toEqual(["Fit the drawer"]);
+    expect(await w.problems()).toEqual([]);
+  });
+});
+
+describe("[S2.tree.projects.sendable] a place is given as a call can send it back, wherever it is printed", () => {
+  test("a project whose name holds a / is listed by its ID and name, and that ID files a task there", async () => {
+    const made = await organize("create", { path: "Shed/Repairs in" });
+    const repairs = idOf(made);
+    const renamed = await organize("rename", { path: repairs, to: "In/out repairs" });
+    expect(renamed.project).toMatchObject({ id: repairs, path: repairs, name: "In/out repairs" });
+    // One name at the top that reads as a task's reference is named by its ID too, and by its name.
+    const phase = await organize("create", { path: "Phase-2" });
+    expect(phase.project).toMatchObject({ path: idOf(phase), name: "Phase-2" });
+    await organize("create", { path: `${repairs}/Hinges` });
+    const listed = await organize("list", { path: "Shed" });
+    const [shed, slashed, below] = listed.projects;
+    expect(shed).toMatchObject({ path: "Shed" });
+    expect(shed).not.toHaveProperty("name");
+    expect(slashed).toMatchObject({ id: repairs, path: repairs, name: "In/out repairs" });
+    // A level above that holds a / makes no path of anything under it.
+    expect(below).toMatchObject({ path: below?.id, name: "Hinges" });
+    expect(renderResult("group.manage", listed)).toContain(`"In/out repairs" (0, id ${repairs})`);
+    // Each path the list gives is taken back as under, and get_task gives the same.
+    const added = (await w.call("task.add", {
+      tasks: listed.projects.map((p) => ({ title: `Fixture in ${p.id}`, under: p.path })),
+    })) as { tasks: { ref: string }[] };
+    for (const [k, task] of added.tasks.entries()) {
+      const got = (await w.call("task.get", { task: task.ref })) as { task: { under?: string } };
+      expect(got.task.under).toBe(listed.projects[k]?.path);
+    }
     expect(await w.problems()).toEqual([]);
   });
 });

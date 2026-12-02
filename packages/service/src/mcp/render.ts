@@ -8,6 +8,7 @@ import {
   LIBRARY_BUDGET,
   LIMITS,
   REQUEST_CHARS,
+  PLACE_MAX,
   BYTES_PER_TOKEN,
   TRAIL_NOTES,
   findEntry,
@@ -453,9 +454,12 @@ function headerLine(
   stepOf?: StepOf,
 ): string {
   const trash = trashLine(task, asOf, stepOf, calls);
+  // A task in the Trash is not open: the header says where it is instead.
+  const trashed = task.deleted !== undefined;
   return `${trash === undefined ? "" : `${trash}\n`}${join(
     task.ref,
-    task.lifecycle,
+    !(trashed && task.lifecycle === "active") && task.lifecycle,
+    trashed && "in the Trash",
     wrapWords(task.wrap_state),
     `P${String(task.priority)}`,
     task.due !== undefined && `due ${dueText(task.due) ?? ""}`,
@@ -900,7 +904,7 @@ function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
       data: true,
       fixed: true,
       units: above.map((task, k) => [
-        `${k === 0 ? "Step of" : "  which is a step of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)}`,
+        `${k === 0 ? "Subtask of" : "  which is a subtask of"} ${task.ref} ${clip(task.title, SEARCH_CUTS.title)} · ${pages(task.pages)}`,
       ]),
     },
     fixed(
@@ -919,7 +923,7 @@ function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
     const more = task.instructions_more ?? 0;
     if (mine.length === 0 && more === 0) return [];
     return [
-      `${FROM_THE_USER}, on ${task.ref}, which this is a step of:`,
+      `${FROM_THE_USER}, on ${task.ref}, which this is a subtask of:`,
       ...mine.flatMap((note) => entryLines(`- ${note.ref} ${day(note.at)}: `, note.text)),
       ...(more === 0 ? [] : [`+${String(more)} more: ${calls.task(task.ref, ["instructions"])}`]),
     ];
@@ -973,7 +977,7 @@ function mapHead(row: MapRow): string {
   const under =
     row.under === undefined
       ? undefined
-      : `${row.kind === "project" ? "tasks" : "steps"} ${[
+      : `${row.kind === "project" ? "tasks" : "subtasks"} ${[
           row.under.open > 0 || row.under.finished === 0 ? `${String(row.under.open)} open` : "",
           row.under.finished > 0 ? `${String(row.under.finished)} finished` : "",
         ]
@@ -1085,7 +1089,7 @@ const many = (n: number, one: string, more: string): string =>
  * What is under a root, counted: tasks (or steps), projects, routines, and what was archived or
  * put in the Trash, each once, with nothing under it counted.
  */
-function countsLine(c: TreeMap["counts"], word: "steps" | "tasks"): string {
+function countsLine(c: TreeMap["counts"], word: "subtasks" | "tasks"): string {
   return join(
     `${many(c.open + c.finished, word.slice(0, -1), word)} (${String(c.open)} open, ${String(c.finished)} finished)`,
     c.projects > 0 && many(c.projects, "project", "projects"),
@@ -1166,7 +1170,7 @@ function mapRendered(
   root: string,
   asOf: string,
   calls: Calls,
-  word: "steps" | "tasks",
+  word: "subtasks" | "tasks",
   bytes = MAP_BYTES,
 ): { parts: Part[]; bytes: number } {
   const rows = map.rows;
@@ -1749,7 +1753,7 @@ function searchRendered(
       ...(total === 0 && holdsNoFilter(result.parsed)
         ? [
             fixed(
-              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's steps: ${act(surface, `${getTask} of that task.`, ["show", "<task>"])}`,
+              `A key:value word in the query is no filter, so it was searched as words. ${FILTERS_ARE} A task's subtasks: ${act(surface, `${getTask} of that task.`, ["show", "<task>"])}`,
             ),
           ]
         : []),
@@ -1943,7 +1947,7 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
   // A folder is shortened, so the line of any project fits a page and none is left out of the text.
   // A project by its path, which is what a call names it by.
   const project = (p: NonNullable<Groups["projects"]>[number]) =>
-    `${p.path}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
+    `${p.name === undefined ? p.path : JSON.stringify(p.name)}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
   const { counts: insideCounts, lines: insideLines } = insideOf(result);
   const projects = result.projects ?? [];
   const count = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
@@ -2532,10 +2536,10 @@ function nodeSized(result: NodeView, calls: Calls): Rendered & { extra: number }
 const counted = (n: number, word: string): string | false =>
   n > 0 && `${String(n)} ${word}${n === 1 ? "" : "s"}`;
 
-/** What went to the Trash with the tasks, or came back with them: ` with 1 step and 2 pages`. */
+/** What went to the Trash with the tasks, or came back with them: ` with 1 subtask and 2 pages`. */
 function alongText(along: OutputOf<"task.delete">["along"]): string {
   if (along === undefined) return "";
-  const said = [counted(along.steps, "step"), counted(along.pages, "page")].filter(
+  const said = [counted(along.steps, "subtask"), counted(along.pages, "page")].filter(
     (part): part is string => part !== false,
   );
   return said.length === 0 ? "" : ` with ${said.join(" and ")}`;
@@ -2676,7 +2680,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   "tree.list": (result: OutputOf<"tree.list">, { surface }) => {
     const calls = callsOf(surface);
     const { root } = result;
-    const word = root.kind === "task" || root.kind === "routine" ? "steps" : "tasks";
+    const word = root.kind === "task" || root.kind === "routine" ? "subtasks" : "tasks";
     const rendered: Rendered = {
       parts: [
         fixed(
@@ -2731,7 +2735,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
       const map =
         result.map === undefined
           ? undefined
-          : mapRendered(result.map, result.task.ref, result.as_of, calls, "steps");
+          : mapRendered(result.map, result.task.ref, result.as_of, calls, "subtasks");
       // The notes on the tasks a step is a step of have room of their own too: a step reads its own
       // texts as it did before a note stood on its task.
       const inherited = stepInstructions(result.step_of, calls);
@@ -2786,11 +2790,12 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     more: "",
   }),
   "task.finish": (result: OutputOf<"task.finish">, { getTask, surface }) => {
+    // A task dropped is said as the caller sent it: its stored lifecycle is archived.
+    const done = (lifecycle: string) => (lifecycle === "archived" ? "dropped" : lifecycle);
     const head =
       result.result === "completed"
         ? join(
-            `completed ${result.task}${inSpace(surface)}`,
-            result.lifecycle !== "completed" && result.lifecycle,
+            `${done(result.lifecycle)} ${result.task}${inSpace(surface)}`,
             wrapWords(result.wrap_state),
             // Lessons now come only from a session that began before the library.
             result.learnings > 0 &&
@@ -2800,7 +2805,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
               `library: ${typeof result.library === "string" ? result.library : result.library.join(", ")}`,
           )
         : result.result === "no_change"
-          ? `no change ${result.task} (already ${result.lifecycle})`
+          ? `no change ${result.task} (already ${done(result.lifecycle)})`
           : result.result === "review"
             ? `review ${result.task} · waiting for the user's check-off`
             : join(
@@ -2955,6 +2960,8 @@ interface Conflict {
   readonly task?: unknown;
   readonly field?: unknown;
   readonly value?: unknown;
+  /** Where it is now, as a call sends it back: shown whole in place of the stored value. */
+  readonly place?: unknown;
   readonly version?: unknown;
   readonly by?: unknown;
   readonly at?: unknown;
@@ -3008,7 +3015,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
       units: conflicts
         .slice(0, 5)
         .map((c) => [
-          `- ${where(c)} = ${c.value === undefined ? "(none)" : JSON.stringify(clip(asText(c.value), 60))} by ${asText(c.by)}`,
+          `- ${where(c)} = ${typeof c.place === "string" ? JSON.stringify(c.place) : c.value === undefined ? "(none)" : JSON.stringify(clip(asText(c.value), 60))} by ${asText(c.by)}`,
         ]),
     });
   }
@@ -3027,7 +3034,8 @@ export function renderError(body: ErrorBody, random?: Random): string {
     parts.push({
       data: true,
       title: () => "Did you mean",
-      units: suggestions.slice(0, 5).map((s) => [`- ${clip(s, 120)}`]),
+      // A place whole, as the caller sends it back: none is longer than a place takes.
+      units: suggestions.slice(0, 5).map((s) => [`- ${clip(s, PLACE_MAX)}`]),
     });
   }
   return fit({ parts, more: "Read the task again for the rest." }, ERROR_TOKENS, random);

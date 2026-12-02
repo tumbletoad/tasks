@@ -332,12 +332,12 @@ const StepOf = z
       pages: z.int().min(0).max(1_000_000).describe("Pages on it: get_task it to read them"),
       trash: z
         .enum(["together", "apart"])
-        .describe("In the Trash: with the step, whose restore it brings back, or apart")
+        .describe("In the Trash: with the subtask, whose restore it brings back, or apart")
         .optional(),
       instructions: z
         .array(NodeNote)
         .max(INSTRUCTIONS_SHOWN)
-        .describe("The user's notes to agents on it, newest first: they hold for its steps")
+        .describe("The user's notes to agents on it, newest first: they hold for its subtasks")
         .optional(),
       instructions_more: z
         .int()
@@ -349,7 +349,7 @@ const StepOf = z
   )
   .min(1)
   .max(TRAIL_LEVELS)
-  .describe("A step: the task it is a step of, then the tasks above that, nearest first")
+  .describe("A subtask: the task it is a subtask of, then the tasks above that, nearest first")
   .optional();
 
 const NamedNotes = z
@@ -366,7 +366,7 @@ export const TaskGetResult = z.union([
     request: Request,
     task: TaskDetail.describe("The task"),
     step_of: StepOf,
-    map: TreeMap.describe("Its steps, and theirs: what is under the task").optional(),
+    map: TreeMap.describe("Its subtasks, and theirs: what is under the task").optional(),
     trail: z
       .array(TrailLevel)
       .max(TRAIL_LEVELS)

@@ -7,6 +7,7 @@ import { defineEntry } from "../define.ts";
 import { safeLine } from "../safe-text.ts";
 import {
   AsOf,
+  PLACE_MAX,
   GroupBase,
   Cwd,
   FolderInput,
@@ -46,11 +47,11 @@ const CURSOR_LENGTH = 330;
 
 export const GroupManageInput = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a project"),
-  path: safeLine(250)
-    .describe('A project by path ("Home/Garden") or ID; list: it and all under it')
+  path: safeLine(PLACE_MAX)
+    .describe('A project by path ("Home/Garden", / splits levels) or ID; list: it and all below')
     .optional(),
-  to: safeLine(250)
-    .describe('rename: the new name; move: the project it goes in, by path or ID, or "space"')
+  to: safeLine(PLACE_MAX)
+    .describe('rename: the new name, / allowed; move: the project it goes in, or "space"')
     .optional(),
   folder: FolderInput.describe(
     'create, set_folder: the project\'s folder here, "cwd" or an absolute path',
@@ -77,7 +78,8 @@ const ProjectRow = z.strictObject({
     .string()
     .regex(idPattern("p"))
     .describe("Project ID: name it so when its path is not plain"),
-  path: z.string().describe("Its names from the top, as path takes them"),
+  path: z.string().describe("Its names from the top as path takes them, or its ID where none do"),
+  name: z.string().describe("Its name, when path is its ID").optional(),
   depth: z.int().min(1).max(1000).describe("1 at the top, 2 in a project there, and so on"),
   active: Count.describe("Active tasks"),
   folder: Folder.optional(),
@@ -127,7 +129,8 @@ export const GroupManageResult = z.strictObject({
   project: z
     .strictObject({
       id: z.string().regex(idPattern("p")).describe("Its ID"),
-      path: z.string().describe("Its path now; absent when it is gone").optional(),
+      path: z.string().describe("Its path now, or its ID where none names it").optional(),
+      name: z.string().describe("Its name now; absent when it is gone").optional(),
       folder: Folder.optional(),
       archived_in: z
         .string()
