@@ -68,8 +68,10 @@ const SQL = {
     "WHERE p.id = $id AND p.kind = 'project' AND g.kind = 'project'",
   child:
     "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND (slug = $slug OR lower(title) = $title)",
+  /** Another project in `$parent` of the name `$title`, both sides folded by SQLite alike. */
   titled:
-    "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
+    "SELECT archived_at FROM nodes WHERE parent_id = $parent AND kind = 'project' " +
+    "AND id <> $id AND lower(title) = lower($title)",
   lastPosition: "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind",
   positionHeld:
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = $kind AND position = $position",
@@ -499,7 +501,19 @@ const taskMove: Run = (tx, input) => {
   return { task: { id, ref: refText(tx, task["ref"]) }, moved };
 };
 
-function finishOne(tx: Tx, id: string, dropped: boolean, at: number, reason: string | null) {
+/**
+ * A task completed, or archived when `dropped`. A completed one waits for its wrap-up, unless it
+ * is `wrapped` at once: a subtask its task's finish took along, whose ending that task's wrap-up
+ * covers, or a redo of such a finish. Its outcome is left as it is: no words are written over.
+ */
+function finishOne(
+  tx: Tx,
+  id: string,
+  dropped: boolean,
+  at: number,
+  reason: string | null,
+  wrapped = false,
+) {
   tx.set("tasks", id, id, {
     lifecycle: dropped
       ? { lifecycle: "archived", completed_at: null, completed_by: null, archived_reason: reason }
@@ -509,7 +523,13 @@ function finishOne(tx: Tx, id: string, dropped: boolean, at: number, reason: str
           completed_by: tx.request.actor.principal_id,
           archived_reason: null,
         },
-    ...(dropped ? {} : { wrap: { wrap_state: "pending" } }),
+    ...(dropped
+      ? {}
+      : {
+          wrap: wrapped
+            ? { wrap_state: "wrapped", wrapped_at: at, wrapped_by: tx.author }
+            : { wrap_state: "pending" },
+        }),
   });
 }
 
@@ -531,9 +551,11 @@ const taskFinish: Run = (tx, input) => {
   }
   // A task finished already, by the person first or by a resend, is left as it is.
   const finishing = task["lifecycle"] === "active";
-  if (finishing) finishOne(tx, id, dropped, at, reason);
+  if (finishing) finishOne(tx, id, dropped, at, reason, input["wrapped"] === true);
   // "All" finishes every open task below, whether or not the task itself was still open.
-  if (choice === "all") for (const t of open) finishOne(tx, String(t["id"]), dropped, at, null);
+  if (choice === "all") {
+    for (const t of open) finishOne(tx, String(t["id"]), dropped, at, null, true);
+  }
   if (outcome !== undefined) {
     const wrapped = task["wrap_state"] === "wrapped" && !finishing;
     if (wrapped && task["outcome"] !== outcome) {
@@ -554,20 +576,15 @@ const taskFinish: Run = (tx, input) => {
     Array.isArray(follow) && follow.length > 0
       ? tx.call("tasks.add", { tasks: follow })
       : undefined;
-  const lifecycle = finishing ? (dropped ? "archived" : "completed") : task["lifecycle"];
-  const wrapState =
-    outcome !== undefined && !dropped
-      ? "wrapped"
-      : finishing && !dropped
-        ? "pending"
-        : (task["wrap_state"] ?? null);
+  // The task as this command left it.
+  const now = tx.get(SQL.task, { id }) as Row;
   return {
     task: {
       id,
       ref: refText(tx, task["ref"]),
       finished: finishing,
-      lifecycle,
-      wrap_state: wrapState,
+      lifecycle: now["lifecycle"],
+      wrap_state: now["wrap_state"] ?? null,
     },
     ...(choice === "all" ? { subtasks: open.length } : {}),
     ...(made === undefined ? {} : { follow_ups: (made as { tasks: unknown[] }).tasks }),
@@ -918,13 +935,34 @@ function projectOf(tx: Tx, key: unknown): Row {
   return project;
 }
 
+/**
+ * Refuses `title` in `parent` when another project there has it, A to Z in any case (a path names
+ * a project so), and says when that one is archived: the page shows it only under Archived.
+ */
+function nameFree(
+  tx: Tx,
+  parent: string,
+  title: string,
+  id: string,
+  ...refusal: ["VALIDATION_FAILED" | "INVALID_TRANSITION", string]
+): void {
+  const taken = tx.get(SQL.titled, { parent, title, id });
+  if (taken === undefined) return;
+  const archived = taken["archived_at"] !== null ? ": it is archived" : "";
+  problem(refusal[0], `A project there has this name already${archived}`, refusal[1]);
+}
+
+/** A project renamed, to a name no other project beside it has; its own in other letters too. */
 const projectSet: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
   const id = String(project["id"]);
   tx.named.push({ entity: "node", id });
   const title = str(input, "title") ?? "";
   const renamed = project["title"] !== title;
-  if (renamed) tx.set("nodes", id, id, { title });
+  if (renamed) {
+    nameFree(tx, String(project["parent_id"]), title, id, "VALIDATION_FAILED", "title");
+    tx.set("nodes", id, id, { title });
+  }
   return { project: { id }, renamed };
 };
 
@@ -946,9 +984,7 @@ const projectMove: Run = (tx, input) => {
   }
   if (project["parent_id"] === to) return { project: { id }, moved: false };
   const title = String(project["title"]);
-  if (tx.get(SQL.titled, { parent: to, title: title.toLowerCase() }) !== undefined) {
-    problem("INVALID_TRANSITION", "A project there has this name already", "under");
-  }
+  nameFree(tx, to, title, id, "INVALID_TRANSITION", "under");
   const taken = (slug: string) => tx.get(SQL.slugTaken, { parent: to, slug }) !== undefined;
   const slug = taken(String(project["slug"])) ? freeSlug(title, "project", taken) : undefined;
   tx.set("nodes", id, id, {
@@ -1108,6 +1144,8 @@ const checkFinish: Check = (f) => {
     outcome: (k) => f.text(k, { bytes: WRITE_LIMITS.outcome }),
     at: (k) => f.instant(k),
     subtasks: (k) => f.oneOf(k, ["only", "all"]),
+    // A redo of a finish whose wrap-up was done without an outcome: done so again.
+    wrapped: (k) => f.boolean(k),
     follow_ups: (k) => drafts(f, k),
   });
   return out;

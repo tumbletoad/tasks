@@ -497,7 +497,7 @@
             "type": "string"
           },
           "subtasks": {
-            "description": "A task with open subtasks: finish it alone, or its open subtasks too",
+            "description": "Open subtasks: only leaves them open; all finishes them, wrapped up with it",
             "enum": [
               "only",
               "all"

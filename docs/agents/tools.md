@@ -3119,7 +3119,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2259, reported |
+| Definition, estimated tokens | 2263, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -3154,7 +3154,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].description` | string, max 65536; agents: string, max 8000 | no | Markdown |
 | `follow_ups[].log` | string, max 16384; agents: string, max 2000 | no | Log entry; also added to a matched task that lacks it |
 | `follow_ups[].on_existing` | "return" \| "add_sources" \| "create_new" | no | When a source key matches; default return |
-| `subtasks` | "only" \| "all" | no | A task with open subtasks: finish it alone, or its open subtasks too |
+| `subtasks` | "only" \| "all" | no | Open subtasks: only leaves them open; all finishes them, wrapped up with it |
 | `finished` | string, max 40 | no | When it was done, only for work done before it was recorded: ISO date or instant |
 | `base` | string, max 40 | yes | as_of: the get_task that showed the field, the add that made it, your set of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |

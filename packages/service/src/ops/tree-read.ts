@@ -190,7 +190,14 @@ const TREE: Record<string, Statement> = {
       "(SELECT group_concat(CASE e.kind WHEN 'note' THEN 'n' ELSE 'l' END || e.ordinal, ',') " +
       "FROM changes c JOIN notes e ON e.id = c.entity_id WHERE c.seq = k.seq " +
       `AND c.node_id = ${MATCH} AND c.action = 'create' AND c.entity = 'notes' ` +
-      "AND e.kind <> 'learning') AS entries " +
+      "AND e.kind <> 'learning') AS entries, " +
+      // The task the operation that finished or reopened it was about, as its commit records
+      // it, when that is another task: it changed with that one.
+      "(SELECT (SELECT ref_prefix FROM space) || '-' || t.ref FROM (SELECT " +
+      "json_extract(k.ops, '$[' || coalesce(c.op, 0) || '].input.task') AS x FROM changes c " +
+      `WHERE c.seq = k.seq AND c.node_id = ${MATCH} AND c.field = 'lifecycle') o JOIN tasks t ` +
+      "ON t.id = o.x OR t.ref = CAST(substr(o.x, instr(o.x, '-') + 1) AS INTEGER) " +
+      `WHERE t.id <> ${MATCH} LIMIT 1) AS with_task ` +
       "FROM commits k JOIN actors x ON x.id = k.author_id WHERE k.seq IN " +
       `(SELECT DISTINCT seq FROM changes WHERE node_id = ${MATCH} ` +
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",

@@ -409,7 +409,7 @@ describe("[S2.replay.projects] a project an Undo took back", () => {
 
 describe("[S2.replay.projects] a rename to a name taken", () => {
   test(
-    "a rename to another project's name in its level, in other letters, and of an archived one is made; to its own name it changes nothing",
+    "a rename to another project's name in its level, in any letters and archived or not, is refused; in another level, or its own name in other letters, it is made",
     async () => {
       const rename = (path: string, to: string): Step =>
         organize({ action: "rename", path, to }, { base: true, user: true });
@@ -423,25 +423,41 @@ describe("[S2.replay.projects] a rename to a name taken", () => {
         organize({ action: "archive", path: "Home/Attic" }, { base: true, user: true }),
         rename("Home/Kitchen", "Attic"),
         rename("Home/Bath", "Bath"),
+        rename("Home/Bath", "BATH"),
+        rename("Garden/Bath", "Kitchen"),
+        // The same spelling outside A to Z is the same name too.
+        organize({ action: "create", path: "École" }, { user: true }),
+        organize({ action: "create", path: "Atelier" }, { user: true }),
+        rename("Atelier", "École"),
       ]);
-      expect(got.map((a) => said(a)["result"])).toEqual([
+      expect(got.map((a) => (a.status === "error" ? a.code : said(a)["result"]))).toEqual([
         "created",
         "created",
         "created",
         "created",
-        "renamed",
-        "renamed",
+        "invalid_input",
+        "invalid_input",
         "archived",
-        "renamed",
+        "invalid_input",
         "no_change",
+        "renamed",
+        "renamed",
+        "created",
+        "created",
+        "invalid_input",
       ]);
-      // Where two in a level have one name, only the ID names one of them.
-      const kitchen = (said(got[1])["project"] as { id: string }).id;
-      expect(got.slice(4, 8).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
-        kitchen,
-        "Home/bath",
-        "Home/Attic",
-        kitchen,
+      // The refusal says why, at the field that named the new name, and that one only the
+      // Archived list shows is archived.
+      expect(said(got[4])).toMatchObject({
+        message: "A project there has this name already",
+        data: { issues: [{ path: "to", message: "A project there has this name already" }] },
+      });
+      expect(said(got[7])).toMatchObject({
+        message: "A project there has this name already: it is archived",
+      });
+      expect(got.slice(9, 11).map((a) => (said(a)["project"] as { path: string }).path)).toEqual([
+        "Home/BATH",
+        "Garden/Kitchen",
       ]);
     },
     LONG,
