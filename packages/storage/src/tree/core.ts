@@ -248,7 +248,7 @@ function written(result: TreeResult, space: SpaceState): WriteResult {
         ({
           ...c,
           op: c.op ?? 0,
-          entity: c.entity === "nodes" ? "tasks" : (c.entity as FieldConflict["entity"]),
+          entity: c.entity as FieldConflict["entity"],
           field: c.field,
           ...(task === undefined ? {} : { task }),
         }) as FieldConflict,

@@ -2287,6 +2287,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.conflict.rows",
+      "title": "A conflict as a caller reads it on a tree space: the task's own fields name no table, a move after the read is a conflict on under, and the space's description is a row of nodes by the space's ID",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S3.update.service",
       "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; a description past its size, appended or replaced, is refused at description.text; a status or an effort the space does not know is refused at its field in set with the values the space knows; a source's key that is no key is refused at that source; a task in the Trash or finished is refused at task with the way to restore or reopen it",
       "owner": "M3",
