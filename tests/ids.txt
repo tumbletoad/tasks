@@ -849,7 +849,6 @@ A7.3.12.request.e2e.thread
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
-A7.3.2.brand.gate-colors
 A7.3.2.brand.names
 A7.3.2.brand.old-names
 A7.3.2.brand.wordmark
@@ -995,6 +994,7 @@ S5.link.capture-once
 S5.link.cert
 S5.link.fields
 S5.link.knowledge
+S5.link.note
 S5.link.page-rows
 S5.link.pairing
 S5.link.pin
@@ -1012,7 +1012,6 @@ S5.link.version
 S5.phone.agents
 S5.phone.capture
 S5.phone.card
-S5.phone.colors
 S5.phone.draft
 S5.phone.due-when
 S5.phone.icon
