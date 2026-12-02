@@ -7,6 +7,17 @@
   min-height: 100vh;
 }
 
+/* The last step of the first opening: the list arrives as the steps before it did. */
+.frame[data-welcomed] {
+  animation: arrive var(--k-calm) var(--k-calm-ease) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
 .sidebar {
   position: sticky;
   top: 0;
@@ -168,7 +179,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .overlay[data-entering] {
-    animation: fade var(--k-fast) var(--k-ease);
+    animation: fade var(--k-quick) var(--k-quick-ease);
   }
 }
 

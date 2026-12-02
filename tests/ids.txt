@@ -825,6 +825,8 @@ A7.3.12.m5-11.keymap
 A7.3.12.m5-11.machine-page
 A7.3.12.m5-11.machine-settings
 A7.3.12.m5-11.tips
+A7.3.12.m5-12.e2e.first-keyboard
+A7.3.12.m5-12.e2e.first-open
 A7.3.12.m5-12.e2e.first-start
 A7.3.12.m5-12.e2e.screens
 A7.3.12.m5-12.e2e.settings
@@ -839,6 +841,7 @@ A7.3.12.m5-12.page-gate
 A7.3.12.m5-12.page-ready
 A7.3.12.m5-12.page-status
 A7.3.12.m5-12.web-apps
+A7.3.12.m5-12.web-apps-one
 A7.3.12.m5-14.e2e.open-refused
 A7.3.12.m5-14.e2e.project-folder
 A7.3.12.m5-14.e2e.task-folder

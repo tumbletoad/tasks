@@ -305,9 +305,11 @@ const command = (words: readonly string[], pattern: string): string =>
  */
 function existsAnswer(error: AppError, folder: string): AppError {
   if (error.data["cause"] !== "SPACE_EXISTS" || !holdsSpace(folder)) return error;
+  const body = error.toBody();
   return new AppError({
-    ...error.toBody(),
+    ...body,
     message: "A space is already in that folder.",
+    data: { ...body.data, holds_space: true },
     hint: `Open it with: ${command(["space", "open", folder], "space open <folder>")}`,
   });
 }

@@ -3,6 +3,9 @@
 // back newer keeps the person's choices that can still be made.
 import { describe, expect, test } from "vitest";
 import {
+  appOn,
+  appTurnable,
+  chooseApp,
   appliedOf,
   carryChoices,
   choose,
@@ -273,5 +276,30 @@ describe("[A7.3.12.m5-12.web-apps] The agent apps' switches in the page", () => 
     expect(applied.applied && applied.outcomes[0]?.files).toEqual([
       { file: "~/.claude/.claude.json", why: "invalid_file" },
     ]);
+  });
+});
+
+describe("[A7.3.12.m5-12.web-apps-one] The first opening's one switch per app", () => {
+  test("one switch turns an app's switches over together, and on proposes only what the first start would", () => {
+    const [claude, codex, desktop] = VIEW.rows;
+    if (claude === undefined || codex === undefined || desktop === undefined)
+      throw new Error("rows");
+    const first = initialChoices(VIEW, true);
+    expect(appOn(first, claude)).toBe(true);
+    const off = chooseApp(VIEW, first, claude, false);
+    expect(appOn(off, claude)).toBe(false);
+    expect(pendingOf(VIEW, off)).toEqual([]);
+    expect(chooseApp(VIEW, off, claude, true)).toEqual(first);
+    // Codex: Open cannot be turned over here, so off takes only the tools away.
+    const codexOff = chooseApp(VIEW, new Map(), codex, false);
+    expect(pendingOf(VIEW, codexOff).map((p) => [p.row.key, p.part, p.on])).toEqual([
+      ["codex", "tools", false],
+    ]);
+    // Codex's Open cannot change here, so the one switch shows only the tools: off once they go.
+    expect(appOn(codexOff, codex)).toBe(false);
+    expect(appOn(chooseApp(VIEW, codexOff, codex, true), codex)).toBe(true);
+    // Claude Desktop needs a step of its own first: its one switch cannot be turned over.
+    expect(appTurnable(desktop)).toBe(false);
+    expect(chooseApp(VIEW, new Map(), desktop, true)).toEqual(new Map());
   });
 });
