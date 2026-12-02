@@ -1062,10 +1062,11 @@ const BARN = { action: "create", path: "Barn" };
 /** A project at the top made, then sent again after its Undo. */
 const SILO = { action: "create", path: "Silo" };
 
-/** Names far enough apart that none reads as a typo of another. */
-const WIDE = ["Attic", "Barrow", "Cellar", "Dock", "Eaves", "Forge", "Garret", "Hall", "Inlet"]
-  .concat(["Jetty", "Kiln", "Loft", "Mill", "Nook", "Oast", "Porch", "Quay", "Ranch", "Stable"])
-  .concat(["Tower", "Undercroft", "Vault", "Wharf", "Pantry", "Larder"]);
+/** 25 names at least three edits apart: none reads as a typo of another. */
+const WIDE = ["Attic", "Basement", "Cellar", "Driveway", "Entrance", "Fireplace", "Greenhouse"]
+  .concat(["Hallway", "Island", "Junkroom", "Kitchen", "Laundry", "Mudroom", "Nursery", "Office"])
+  .concat(["Pantry", "Quarters", "Rooftop", "Studio", "Terrace", "Utility", "Veranda", "Workshop"])
+  .concat(["Boathouse", "Courtyard"]);
 
 /**
  * The largest call there is: 25 drafts with a log and ten sources each, each in a new project of
@@ -2421,7 +2422,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       user: true,
     },
     // The largest call there is makes every draft and every project.
-    { op: "task.add", input: { tasks: wideDrafts() }, user: true },
+    { op: "task.add", input: { tasks: wideDrafts() }, user: true, created: 25 },
     {
       op: "task.add",
       input: {

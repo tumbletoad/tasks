@@ -6,9 +6,10 @@
 import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatEntryRef } from "../refs.ts";
-import { RequestProblem, type TaskLifecycle } from "../write/request.ts";
+import { Fields, RequestProblem, type TaskLifecycle } from "../write/request.ts";
 import { FOLDER_PATH_MAX } from "../write/folders.ts";
 import {
+  draftFields,
   keysOf,
   matchOf,
   read,
@@ -320,14 +321,41 @@ function sayAt(tx: Tx, at: number, said: Said): void {
 }
 
 /**
+ * One draft of a block, held to the one reader of a draft (`tasks.add`'s) at its create's slot, so
+ * a refusal names the draft's own field, and its sources' keys are normalised before the block
+ * decides anything by them.
+ */
+function checkedDraft(d: Fields, slot: number): Draft {
+  required(d, "draft");
+  const parts = read(d, {
+    draft: (x) => {
+      d.sub(x);
+      return d.raw(x);
+    },
+    log: (x) => d.raw(x),
+    sources: (x) => d.raw(x),
+  });
+  const whole: Input = {
+    ...(parts["draft"] as Input),
+    ...(parts["log"] === undefined ? {} : { log: parts["log"] }),
+    ...(parts["sources"] === undefined ? {} : { sources: parts["sources"] }),
+  };
+  const { log, sources, ...draft } = draftFields(new Fields(whole, "", slot));
+  return {
+    draft,
+    ...(typeof log === "string" ? { log } : {}),
+    sources: Array.isArray(sources) ? (sources as Input[]) : [],
+  };
+}
+
+/**
  * A block's parts: its new projects, 1 to 25 drafts, and the folders of those that keep one. Each
- * draft's own fields, its log and its sources are held to `tasks.add`'s check as it runs.
+ * draft is checked at its own slot, which follows the new projects' and the drafts' before it.
  */
 const checkBlock: Check = (f) => {
   required(f, "drafts");
-  return read(f, {
-    groups: (k) =>
-      f.each(k, 25).map((g) => {
+  const groups = f.has("groups")
+    ? f.each("groups", 25).map((g) => {
         required(g, "id");
         required(g, "title");
         return read(g, {
@@ -335,32 +363,28 @@ const checkBlock: Check = (f) => {
           title: (x) => g.text(x, TITLE),
           under: (x) => g.name(x),
         });
-      }),
-    drafts: (k) => {
-      const list = f.each(k, 25);
-      if (list.length === 0) f.fail("VALIDATION_FAILED", "Expected 1 to 25 drafts", k);
-      return list.map((d) => {
-        required(d, "draft");
-        return read(d, {
-          draft: (x) => {
-            d.sub(x);
-            return d.raw(x);
-          },
-          log: (x) => d.raw(x),
-          sources: (x) => d.raw(x),
-        });
-      });
-    },
-    folders: (k) =>
-      f.each(k, 25).map((o) => {
+      })
+    : [];
+  const list = f.each("drafts", 25);
+  if (list.length === 0) f.fail("VALIDATION_FAILED", "Expected 1 to 25 drafts", "drafts");
+  let slot = (f.op ?? 0) + groups.length;
+  const drafts = list.map((d) => {
+    const one = checkedDraft(d, slot);
+    slot += 1 + (one.log === undefined ? 0 : 1) + one.sources.length;
+    return one;
+  });
+  const folders = f.has("folders")
+    ? f.each("folders", 25).map((o) => {
         required(o, "task");
         required(o, "path");
         return read(o, {
           task: (x) => o.name(x),
           path: (x) => o.folder(x, FOLDER_PATH_MAX),
         });
-      }),
-  });
+      })
+    : [];
+  f.done();
+  return { groups, drafts, folders };
 };
 
 export const DRAFTS: Readonly<Record<string, Command>> = {

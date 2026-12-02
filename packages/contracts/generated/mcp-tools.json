@@ -243,7 +243,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
+                  "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -429,7 +429,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
+                  "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                   "maxLength": 250,
                   "type": "string"
                 },

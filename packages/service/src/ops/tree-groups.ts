@@ -238,7 +238,10 @@ export function projectToCreate(
       if (close.length > 0) throw closeName(field, close, face);
       if (after.length > 0) {
         const issue = `No project "${missing}" here: only the last level of a path is made`;
-        throw notFound(field, [], face, issue);
+        throw new AppError({
+          ...notFound(field, [], face, issue).toBody(),
+          hint: "Make the level above first: name it in an earlier draft of this call, or create it with organize.",
+        });
       }
       return { under: found?.id ?? space, above: [], title: missing };
     }

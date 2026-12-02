@@ -8,14 +8,14 @@
       "tokens": 818
     },
     {
-      "bytes": 3419,
+      "bytes": 3413,
       "name": "add_tasks",
-      "tokens": 1710
+      "tokens": 1707
     },
     {
-      "bytes": 4524,
+      "bytes": 4518,
       "name": "complete_task",
-      "tokens": 2262
+      "tokens": 2259
     },
     {
       "bytes": 1263,
@@ -74,8 +74,8 @@
     }
   ],
   "total": {
-    "bytes": 26702,
-    "tokens": 13355,
+    "bytes": 26690,
+    "tokens": 13349,
     "tools": 14
   }
 }

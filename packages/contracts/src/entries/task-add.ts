@@ -1,6 +1,6 @@
 // task.add: create 1 to 25 tasks in one transaction, upserting by source key. Its MCP
-// tool is add_tasks. Areas and projects match by name or slug, ignoring case, and an agent's task
-// without either goes to the Inbox.
+// tool is add_tasks. Projects match by path, name or ID, ignoring case, and an agent's task
+// without one goes to the Inbox.
 import { z } from "zod";
 import { defineEntry, under } from "../define.ts";
 import {
@@ -78,7 +78,7 @@ export const taskAdd = defineEntry({
   scope: "space:write",
   remote: "write",
   audience: "caller",
-  // A new area or project name creates it, in the same commit as the drafts that name it.
+  // A path's new last level is made in the same commit as the drafts that name it.
   ops: [
     "task.create",
     "log.add",

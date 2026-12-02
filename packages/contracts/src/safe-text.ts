@@ -43,6 +43,9 @@ export const normaliseText = normaliser((text: string): string =>
  */
 export const normaliseLine = normaliser((text: string): string => joinLines(normaliseText(text)));
 
+/** A name a caller types or pastes, such as a path or a reference: one line, without spaces around it. */
+export const normaliseName = normaliser((text: string): string => normaliseLine(text).trim());
+
 const isGap = (char: string): boolean => char === " " || char === "\t" || char === "\n";
 
 /**
@@ -90,4 +93,9 @@ export function safeText(max: number) {
 /** One line of at most `max` characters, normalised with SafeText and `normaliseLine`. */
 export function safeLine(max: number) {
   return z.string().max(max).transform(normaliseLine);
+}
+
+/** A name of at most `max` characters: one line, trimmed (`normaliseName`). */
+export function safeName(max: number) {
+  return z.string().max(max).transform(normaliseName);
 }

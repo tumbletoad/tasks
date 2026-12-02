@@ -129,4 +129,46 @@ describe("[S3.add.service] new tasks and the projects their paths make", () => {
     });
     expect(issue(status.toBody()).path).toBe("follow_ups.0.status");
   });
+
+  test("a re-import with a key in another case finds its task and makes no project; two are ambiguous either way", async () => {
+    const ticket = (key: string) => ({ key, kind: "ticket", title: "Fixture ticket" });
+    const first = (await w.call("task.add", {
+      tasks: [{ title: "Fixture fix the latch", sources: [ticket("jira:42")] }],
+    })) as { tasks: { ref: string }[] };
+    const before = await paths();
+    const again = (await w.call("task.add", {
+      tasks: [
+        { title: "Fixture fix the latch", under: "Fixture Latches", sources: [ticket("JIRA:42")] },
+      ],
+    })) as { tasks: { result: string; ref?: string }[] };
+    expect(again.tasks[0]).toMatchObject({ result: "exists", ref: first.tasks[0]?.ref });
+    expect(await paths()).toEqual(before);
+    await w.call("task.add", {
+      tasks: [
+        { title: "Fixture seven", sources: [ticket("jira:7")] },
+        { title: "Fixture eight", sources: [ticket("jira:8")] },
+      ],
+    });
+    const ambiguous = async (keys: readonly string[]) =>
+      (
+        (await w.call("task.add", {
+          tasks: [{ title: "Fixture seven and eight", sources: keys.map(ticket) }],
+        })) as { tasks: { ambiguous?: string[] }[] }
+      ).tasks[0]?.ambiguous?.length;
+    expect(await ambiguous(["JIRA:7", "JIRA:8"])).toBe(2);
+    expect(await ambiguous(["jira:7", "jira:8"])).toBe(2);
+  });
+
+  test("a pasted under with spaces around a task's reference is a step of that task", async () => {
+    const added = (await w.call("task.add", { tasks: [{ title: "Fixture build the shed" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const ref = added.tasks[0]?.ref ?? "";
+    const before = await paths();
+    const step = (await w.call("task.add", {
+      tasks: [{ title: "Fixture pour the base", under: ` ${ref} ` }],
+    })) as { tasks: { under?: string }[] };
+    expect(step.tasks[0]?.under).toBe(ref);
+    expect(await paths()).toEqual(before);
+  });
 });

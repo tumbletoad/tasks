@@ -130,7 +130,7 @@
         {
           "field": "tasks[].under",
           "flag": "--under",
-          "help": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
+          "help": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
           "repeat": false,
           "required": false,
           "type": "string"

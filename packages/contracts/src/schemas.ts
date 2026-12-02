@@ -11,7 +11,7 @@ import { USER_LIMITS } from "./limits.ts";
 import { under, type Pairs } from "./define.ts";
 import { EFFORT_KEY_MAX } from "./preferences.ts";
 import { ENDED_RUN_STATES, ROW_RUN_STATES } from "./runs.ts";
-import { safeLine, safeText } from "./safe-text.ts";
+import { safeLine, safeName, safeText } from "./safe-text.ts";
 
 export { USER_LIMITS };
 
@@ -160,7 +160,7 @@ export const PastInput = z.string().max(40);
  * Where a task goes: a project by its path of names from the top (`Home/Garden`, any depth) or by
  * its ID, the task it becomes a step of, or the space itself.
  */
-export const UnderInput = safeLine(250).describe(
+export const UnderInput = safeName(250).describe(
   'Project by path ("Home/Garden") or ID, a task to be a step of (M-14), or "space"',
 );
 
@@ -174,7 +174,7 @@ export const TaskDraft = z.strictObject({
   title: TitleInput.describe("Title"),
   brief: BriefInput.describe("One line: the next step").optional(),
   under: UnderInput.describe(
-    'Project path ("Home/Garden") or ID, made if missing; a task (M-14); "space"',
+    'Path ("Home/Garden"), ID or task (M-14); only its last level may be new',
   ).optional(),
   status: safeLine(40).describe("A status of the space; default open").optional(),
   inbox: z.boolean().describe("Put it in the Inbox for the user").optional(),
