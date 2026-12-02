@@ -30,8 +30,6 @@ import { Session } from "../context.ts";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
-import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from "../theme/preference.ts";
-import type { ThemeName } from "../theme/tokens.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
@@ -40,6 +38,7 @@ import { SectionIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
 import { Turns } from "./turns.ts";
 import { Phones } from "./Phones.tsx";
+import { failure, ThemeCards } from "./ThemeCards.tsx";
 import { Updates } from "./Updates.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
@@ -73,23 +72,8 @@ const styles = classes(css, [
   "where",
 ]);
 
-const LABELS: Readonly<Record<ThemeChoice, readonly [MessageId, MessageId]>> = {
-  sumi: ["settings.sumi", "settings.sumiNote"],
-  washi: ["settings.washi", "settings.washiNote"],
-  system: ["settings.system", "settings.systemNote"],
-};
-
 /** An adapter's word as the catalogue's select takes it. */
 const word = (app: string) => app.replaceAll("-", "_");
-
-/**
- * Why a setting was not saved: machine.toml changed meanwhile, a terminal went away or the network
- * failed, and trying again helps; any other refusal is machine.toml's, and trying again does not.
- */
-const failure = (error: unknown): MessageId =>
-  error instanceof Refused && error.code !== "conflict" && error.code !== "not_found"
-    ? "settings.fileProblem"
-    : "settings.failed";
 
 const NAMES: Readonly<Record<Section, MessageId>> = {
   appearance: "settings.appearance",
@@ -290,62 +274,10 @@ function ReadableFiles({ space }: { readonly space: string }) {
 
 function Appearance() {
   const t = useT();
-  const say = useToast();
-  const machine = useMachine();
   return (
     <section className={styles.section}>
-      <RadioGroup
-        className={styles.group}
-        value={machine.theme}
-        onChange={(value) => {
-          if (isThemeChoice(value)) {
-            machine.setTheme(value).catch((error: unknown) => {
-              say(t(failure(error)));
-            });
-          }
-        }}
-      >
-        <Label className={styles.label}>{t("settings.theme")}</Label>
-        <div className={styles.themes}>
-          {THEME_CHOICES.map((choice) => {
-            const [name, note] = LABELS[choice];
-            return (
-              <RadioField key={choice} value={choice}>
-                <RadioButton className={styles.card}>
-                  <span className={styles.sample} aria-hidden="true">
-                    <Screen theme={choice === "sumi" ? "sumi" : "washi"} />
-                    {choice === "system" ? <Screen theme="sumi" half /> : null}
-                  </span>
-                  <span className={styles.name}>{t(name)}</span>
-                  <span className={styles.note}>{t(note)}</span>
-                </RadioButton>
-              </RadioField>
-            );
-          })}
-        </div>
-      </RadioGroup>
+      <ThemeCards label={{ shown: t("settings.theme") }} />
     </section>
-  );
-}
-
-/**
- * The page drawn small in one theme's own tokens: the side menu with the current view, two lines
- * of text and a button. System's card lays Sumi's half over Washi's.
- */
-function Screen({ theme, half = false }: { readonly theme: ThemeName; readonly half?: boolean }) {
-  return (
-    <span className={styles.screen} data-theme-sample={theme} data-half={half || undefined}>
-      <span className={styles.menu}>
-        <span />
-        <span />
-        <span />
-      </span>
-      <span className={styles.page}>
-        <span />
-        <span />
-        <span className={styles.press} />
-      </span>
-    </span>
   );
 }
 

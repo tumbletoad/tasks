@@ -79,6 +79,20 @@ function shownIn(error: unknown, home: string | undefined, platform: NodeJS.Plat
   });
 }
 
+/**
+ * A new space's folder that holds a space already: the page offers to open it where the person
+ * is, so the answer names the folder as they read it instead of the command that opens it.
+ */
+function inPlace(error: unknown, folder: string): unknown {
+  if (!(error instanceof AppError) || error.data["holds_space"] !== true) return error;
+  const body = error.toBody();
+  return new AppError({
+    code: body.code,
+    message: body.message,
+    data: { ...body.data, folder },
+  });
+}
+
 export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly propose: Verb;
   readonly create: Verb;
@@ -136,11 +150,19 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         throw invalid("ref_prefix", "Expected 1 to 6 capital letters");
       }
       const path = folderOf(params, "folder") ?? defaultSpaceFolder(host.layout, name);
-      const result = await verb("space/create")(
-        { name, path, ...(prefix === undefined || prefix === "" ? {} : { ref_prefix: prefix }) },
-        cls,
-      );
-      return described(result, host.copyOf);
+      try {
+        const result = await verb("space/create")(
+          { name, path, ...(prefix === undefined || prefix === "" ? {} : { ref_prefix: prefix }) },
+          cls,
+        );
+        return described(result, host.copyOf);
+      } catch (error) {
+        throw shownIn(
+          inPlace(error, shownPath(platform, host.userHome, path)),
+          host.userHome,
+          platform,
+        );
+      }
     },
     files: (params) => {
       const space = spaceOf(params);

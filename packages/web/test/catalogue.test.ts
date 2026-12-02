@@ -142,6 +142,7 @@ const SAMPLE = {
   minutes: 5,
   app: "claude",
   state: "working",
+  turn: "on",
   side: "older",
   percent: 40,
   started: "yes",

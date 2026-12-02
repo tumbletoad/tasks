@@ -1,8 +1,9 @@
-// The first start in the page, in Chromium and Firefox, against the real service process of a fresh
-// install (first-run.ts): no space yet, a Claude Code and a Codex home whose commands are fakes.
-// From the sign-in to a space with its agent apps without a terminal, Skip, a second visit in
-// Settings, a home that changed between the view and the click, removing again, and the space
-// switcher's New space and Open folder. The tests run in order on one worker's install.
+// The first opening in the page, in Chromium and Firefox, against the real service process of a
+// fresh install (first-run.ts): no space yet, a Claude Code and a Codex home whose commands are
+// fakes. From the sign-in through the welcome to a space with its agent apps without a terminal,
+// by keyboard alone, opening a space folder the person has, Skip, a second visit in Settings, a
+// home that changed between the view and the click, removing again, and the space switcher's New
+// space and Open folder. The tests run in order on one worker's install.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
@@ -40,18 +41,20 @@ const test = base.extend<object, { fresh: FreshWorld }>({
 test.describe.configure({ mode: "serial" });
 
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Name" });
-const appsHeading = (page: Page) => page.getByRole("heading", { name: "Agent apps" });
-/** What the agent apps' section says of its last Apply: its own status line, never another's. */
-/** The agent apps: at the first start a section with its heading, in Settings the window's. */
+/** The agent apps' heading: the first opening's step, or Settings' section. */
+const appsHeading = (page: Page) =>
+  page.getByRole("heading", { name: /^(?:Agent apps|Hand tasks to your agents)$/u });
+/** The agent apps: the first opening's section, or Settings' window. */
 const apps = (page: Page) =>
-  page
-    .locator('[data-part="settings-apps"]')
-    .or(page.locator('section:not([role="dialog"])', { has: appsHeading(page) }));
+  page.locator('[data-part="settings-apps"]').or(page.locator("section[data-first]"));
 const appsStatus = (page: Page) => apps(page).getByRole("status");
 const toggle = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
 const changes = (page: Page) => page.locator('[data-part="changes"]');
 const openIn = (app: string) => `Open tasks in ${app}`;
 const toolsFor = (app: string) => `Give ${app} the ${PRODUCT_NAME} tools`;
+/** The first opening's agent apps, opened to each app's two switches and what is written. */
+const everyChoice = (page: Page) =>
+  page.getByRole("button", { name: "See each choice and exactly what is written" }).click();
 
 /** Turns a switch over the way a person does: a press on its label. */
 async function flip(page: Page, name: string, on: boolean): Promise<void> {
@@ -72,12 +75,29 @@ async function widths(page: Page, name: string): Promise<void> {
 /** The space a tab shows, from its route. */
 const spaceOf = (page: Page): string => /\/s\/([^/]+)\//u.exec(page.url())?.[1] ?? "";
 
+const welcome = (page: Page) => page.getByRole("heading", { name: `Welcome to ${PRODUCT_NAME}` });
+
+/** The first opening, from its welcome to the space's name. */
 async function firstStart(page: Page, fresh: FreshWorld): Promise<void> {
   await signIn(page, fresh, "/");
-  await expect(page.getByRole("heading", { name: "Make a space" })).toBeVisible({
-    timeout: SLOW_MS,
-  });
+  await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+  await page.getByRole("button", { name: "Get started" }).click();
+  await expect(nameField(page)).toBeFocused();
 }
+
+/** The look, the first opening's last step, left as it is: on to the list. */
+async function toList(page: Page): Promise<void> {
+  await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to your list" }).click();
+}
+
+/** The page's animations that take any time at all, running or already done. */
+const moving = (page: Page): Promise<number> =>
+  page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 0)
+        .length,
+  );
 
 test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and nothing else is changed", () => {
   test("a name and one button make the space, and Skip goes to it with every agent app as it was", async ({
@@ -93,8 +113,17 @@ test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and
       await expect(page.getByText(/M-1, M-2 and on/u)).toBeVisible();
       await page.getByRole("button", { name: "Make the space" }).click();
       await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
-      // The usual choice is made: every switch that can be on is on, but the folder found by its
+      // The usual choice is made: every app that can be on is on, but the folder found by its
       // name alone is listed and left off. Beside it, the usual Codex home is named by its account.
+      await expect(toggle(page, "Claude Code")).toBeChecked();
+      await expect(toggle(page, "Codex · default")).toBeChecked();
+      await expect(toggle(page, "Codex · backup")).not.toBeChecked();
+      await expect(page.locator('[data-state="by_name"]')).toContainText(
+        "Found by its folder's name alone",
+      );
+      await widths(page, "first-start-by-name");
+      // The same choice, switch by switch.
+      await everyChoice(page);
       for (const app of ["Claude Code", "Codex · default"]) {
         await expect(toggle(page, openIn(app))).toBeChecked();
         await expect(toggle(page, toolsFor(app))).toBeChecked();
@@ -104,8 +133,8 @@ test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and
       await expect(page.locator('[data-part="by-name"]')).toContainText(
         "Found by its folder's name alone",
       );
-      await widths(page, "first-start-by-name");
       await page.getByRole("button", { name: "Skip for now" }).click();
+      await toList(page);
     } finally {
       backup();
     }
@@ -114,6 +143,80 @@ test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and
     expect(fresh.codexConfig()).not.toContain("tasks");
     expect(fresh.machineToml()).not.toContain("[[instance]]");
     expect(await violations(page)).toEqual([]);
+    await fresh.forgetSpaces();
+  });
+});
+
+test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard alone: the welcome, the name, the apps, the look and the first task", () => {
+  test("Enter goes on, Escape goes back, and the list waits in New task for the first task", async ({
+    page,
+    fresh,
+  }) => {
+    await signIn(page, fresh, "/");
+    // The welcome takes the focus as it shows, and Enter goes on from there.
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
+    await expect(greeted).toBeFocused({ timeout: SLOW_MS });
+    await page.keyboard.press("Enter");
+    await expect(nameField(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(greeted).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(nameField(page)).toBeFocused();
+    await page.keyboard.type("Atlas");
+    await page.keyboard.press("Enter");
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    // The way on has the focus; the person passes it by and skips.
+    await expect(page.getByRole("button", { name: "Turn on and continue" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Skip for now" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await showsSpace(page, "Atlas");
+    const field = page.getByRole("textbox", { name: "New task" });
+    await expect(field).toBeFocused();
+    await page.keyboard.type("Draft the spring newsletter");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.locator("li[data-task]", { hasText: "Draft the spring newsletter" }),
+    ).toBeVisible();
+    expect(fresh.claudeEntry()).toBeUndefined();
+    await fresh.forgetSpaces();
+  });
+});
+
+test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space the person has: from the welcome, or where its name leads", () => {
+  test("a name whose folder holds a space offers to open it, and the welcome's second choice opens a space folder", async ({
+    page,
+    fresh,
+  }) => {
+    await firstStart(page, fresh);
+    await nameField(page).fill("Atlas");
+    await page.getByRole("button", { name: "Make the space" }).click();
+    await expect(page.getByRole("alert")).toContainText("~");
+    // Another prefix is another choice: the refusal of the last one goes with its way out.
+    await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
+    await page.getByRole("textbox", { name: "Prefix" }).fill("AT");
+    await expect(page.getByRole("button", { name: "Open that space" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Make the space" }).click();
+    await page.getByRole("button", { name: "Open that space" }).click();
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await toList(page);
+    await showsSpace(page, "Atlas");
+    await fresh.forgetSpaces();
+
+    await signIn(page, fresh, "/");
+    await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "I already have a space" }).click();
+    const folder = page.getByRole("combobox", { name: "Folder" });
+    await expect(folder).toBeFocused();
+    await folder.fill(join(fresh.spaces, "atlas"));
+    await page.keyboard.press("Enter");
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await toList(page);
+    await showsSpace(page, "Atlas");
     await fresh.forgetSpaces();
   });
 });
@@ -131,19 +234,31 @@ test.describe("[A7.3.12.m5-12.e2e.first-start] The first start: a space, two app
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     const list = page.locator("ul").filter({ has: page.locator("[data-app]") });
     await expect(list.locator("[data-app]")).toHaveCount(2);
+    // An app not signed in yet is an ordinary state, with how to sign in one press away.
+    const codex = page.locator('[data-app="codex"]');
+    await expect(codex.locator('[data-state="no_login"]')).toBeVisible();
+    await codex.getByRole("button", { name: "How to sign in" }).click();
+    await expect(codex.locator("code")).toContainText("login");
 
+    await everyChoice(page);
     await flip(page, openIn("Codex"), false);
     await expect(changes(page).locator("li")).toHaveCount(3);
     await expect(changes(page)).toContainText("Open offers Claude Code");
     await expect(changes(page)).toContainText(`Codex gets the ${PRODUCT_NAME} tools`);
     await expect(changes(page)).not.toContainText("Open offers Codex");
-    await page.getByRole("button", { name: "Show exactly what is written" }).click();
     const detail = changes(page).locator("pre");
     await expect(detail).toContainText("[[instance]]");
     await expect(detail).toContainText("mcpServers.ttasks.command");
     await expect(detail).not.toContainText("mcp add");
 
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.getByRole("button", { name: "Turn on and continue" }).click();
+    // Back from the look shows what is in effect: Codex's Open, left off, is not proposed again.
+    await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeFocused();
+    await expect(changes(page)).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await toList(page);
     await showsSpace(page, "Studio");
     const space = spaceOf(page);
     expect(fresh.claudeEntry()).toMatchObject({
@@ -394,12 +509,14 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space and O
   });
 });
 
-test.describe("[A7.3.12.m5-12.e2e.screens] The first start and the agent apps in both themes, wide and narrow", () => {
-  test("the space form, the agent apps and Settings' agent apps in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll", async ({
+test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps in both themes, wide and narrow, still with reduced motion", () => {
+  test("every step of the first opening, Settings' agent apps and New space in Sumi and Washi at 1,440 and 390 px, axe clean, no sideways scroll, nothing moving with reduced motion", async ({
     browser,
     fresh,
   }) => {
     const shoot = async (page: Page, name: string, where: string): Promise<void> => {
+      // Reduced motion: each step shows whole the moment it is there.
+      expect(await moving(page), `moving on ${name}`).toBe(0);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await sideScroll(page), `sideways scroll at ${String(width)} px`).toBe(0);
@@ -419,22 +536,29 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first start and the agent apps in
       });
       try {
         const page = await context.newPage();
-        await firstStart(page, fresh);
+        await signIn(page, fresh, "/");
+        await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+        await shoot(page, `start-welcome-${theme}`, "main");
+        await page.getByRole("button", { name: "I already have a space" }).click();
+        await expect(page.getByRole("heading", { name: "Open your space" })).toBeVisible();
+        await shoot(page, `start-open-${theme}`, "main");
+        await page.getByRole("button", { name: "Back" }).click();
+        await page.getByRole("button", { name: "Get started" }).click();
         await nameField(page).fill(space);
         await expect(page.getByText(/-1, .*-2 and on/u)).toBeVisible();
         await shoot(page, `start-${theme}`, "main");
         await page.getByRole("button", { name: "Choose another prefix or folder" }).click();
         await shoot(page, `start-more-${theme}`, "main");
-        await page.getByRole("button", { name: "Open a space folder instead" }).click();
-        await shoot(page, `start-open-${theme}`, "main");
-        await page.getByRole("button", { name: "Make a new space instead" }).click();
-        await nameField(page).fill(space);
         await page.getByRole("button", { name: "Make the space" }).click();
         await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
         // The details name the fake agents' own paths in this run's scratch folder: not shot.
         await shoot(page, `start-apps-${theme}`, "main");
         await page.getByRole("button", { name: "Skip for now" }).click();
+        await expect(page.getByRole("heading", { name: "Choose a look" })).toBeVisible();
+        await shoot(page, `start-look-${theme}`, "main");
+        await toList(page);
         await showsSpace(page, space);
+        expect(await moving(page), "moving on the list").toBe(0);
         await page.goto(`${fresh.origin}/s/${spaceOf(page)}/settings/apps`);
         await expect(appsHeading(page)).toBeVisible();
         await flip(page, toolsFor("Codex"), true);
@@ -467,10 +591,11 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await page.getByRole("button", { name: "Make the space" }).click();
       await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
       const claude = page.locator('[data-app="claude-code"]');
+      await everyChoice(page);
       const innerLine = claude.locator('[data-part="file"]', { hasText: inside });
       await expect(innerLine).toContainText(`${PRODUCT_NAME} cannot read it`);
       await widths(page, "two-files-first-start");
-      await page.getByRole("button", { name: "Apply" }).click();
+      await page.getByRole("button", { name: "Turn on and continue" }).click();
       // Set up where it can be; the page stays until the person has read the file left out.
       const left = page.locator('[data-part="left-out"]');
       await expect(left).toContainText(inside);
@@ -482,6 +607,7 @@ test.describe("[A7.3.12.m5-12.e2e.two-files] Claude Code's two settings files: o
       await widths(page, "two-files-left-out");
       expect(await violations(page)).toEqual([]);
       await page.getByRole("button", { name: "Continue" }).click();
+      await toList(page);
       await showsSpace(page, "Kiln");
 
       // Mended by the person: the tools are on, and the entry is offered there beside the switch.

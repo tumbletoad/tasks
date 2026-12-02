@@ -1,16 +1,22 @@
 // This machine's agent apps: what was found, and per app and home two switches, "Open tasks in
 // this app" and "Give this app the TTasks tools". What turning them over changes is listed in plain
-// words, with exactly what is written one click away, and nothing changes before Apply. The first
-// start shows it with the usual choice made (every switch that can be on is on) and a way to skip;
-// Settings shows it as it stands, for a person who skipped or installs an app later.
-import { useCallback, useEffect, useId, useState } from "react";
+// words, with exactly what is written one click away, and nothing changes before Apply. Settings
+// shows it as it stands, for a person who skipped or installs an app later.
+//
+// The first opening shows the usual choice made (every switch that can be on is on) as one row per
+// app: its name, how it stands in plain words, and one switch for both. The two switches, the home,
+// and exactly what is written are one quiet disclosure away.
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Heading, SwitchButton, SwitchField } from "react-aria-components";
 import { Refused, SignedOut } from "../api.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import {
+  appOn,
   applyApps,
+  appTurnable,
   carryChoices,
   choose,
+  chooseApp,
   chooseMore,
   chooseOff,
   initialChoices,
@@ -38,19 +44,25 @@ const styles = classes(css, [
   "actions",
   "app",
   "apps",
+  "brief",
   "changes",
   "detail",
   "error",
   "head",
   "home",
+  "how",
   "lead",
+  "line",
   "list",
   "name",
   "note",
+  "one",
   "primary",
+  "promise",
   "quiet",
   "ready",
   "secondary",
+  "state",
   "title",
   "why",
 ]);
@@ -104,6 +116,7 @@ type Said =
 export function AgentApps({
   space,
   firstStart = false,
+  propose = firstStart,
   onDone,
   onOpenChanged,
   headingLevel = 2,
@@ -113,6 +126,8 @@ export function AgentApps({
   readonly space: string;
   /** The first start: the usual choice made, Skip, and `onDone` once it is applied or skipped. */
   readonly firstStart?: boolean;
+  /** Every switch that can be on is proposed on: the first start's first visit. */
+  readonly propose?: boolean;
   readonly onDone?: () => void;
   /** What Open offers changed: the tab takes a fresh snapshot for its tiles. */
   readonly onOpenChanged?: () => void;
@@ -129,6 +144,15 @@ export function AgentApps({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | undefined>(undefined);
   const [details, setDetails] = useState(false);
+  /** Each app's two switches, its home and its state in full: the first opening keeps them folded. */
+  const [full, setFull] = useState(!firstStart);
+  const fullId = useId();
+  /** At the first start Enter applies, or goes on: the apps are read, and the button has the focus. */
+  const primary = useRef<HTMLButtonElement>(null);
+  const loaded = view !== undefined && view !== "failed";
+  useEffect(() => {
+    if (firstStart && loaded) primary.current?.focus({ preventScroll: true });
+  }, [firstStart, loaded]);
 
   const signedOut = useCallback(
     (error: unknown): boolean => {
@@ -145,7 +169,7 @@ export function AgentApps({
       (found) => {
         if (!current) return;
         setView(found);
-        setChoices(initialChoices(found, firstStart));
+        setChoices(initialChoices(found, propose));
       },
       (error: unknown) => {
         if (current && !signedOut(error)) setView("failed");
@@ -154,7 +178,7 @@ export function AgentApps({
     return () => {
       current = false;
     };
-  }, [api, space, firstStart, signedOut]);
+  }, [api, space, propose, signedOut]);
 
   const heading = titled ? (
     <Heading level={headingLevel} className={styles.title}>
@@ -163,7 +187,7 @@ export function AgentApps({
   ) : null;
   if (view === undefined) {
     return (
-      <section className={styles.apps} aria-busy="true">
+      <section className={styles.apps} data-first={firstStart || undefined} aria-busy="true">
         {heading}
         <p className={styles.lead}>{t("apps.looking")}</p>
       </section>
@@ -171,7 +195,7 @@ export function AgentApps({
   }
   if (view === "failed") {
     return (
-      <section className={styles.apps}>
+      <section className={styles.apps} data-first={firstStart || undefined}>
         {heading}
         <p className={styles.error}>{t("apps.failed")}</p>
         {firstStart ? <FirstStartEnd t={t} onDone={onDone} /> : null}
@@ -282,18 +306,36 @@ export function AgentApps({
   };
 
   return (
-    <section className={styles.apps} aria-busy={busy}>
+    <section className={styles.apps} data-first={firstStart || undefined} aria-busy={busy}>
       {heading}
-      <p className={styles.lead}>{t(firstStart ? "apps.leadFirst" : "apps.lead")}</p>
+      {firstStart ? null : <p className={styles.lead}>{t("apps.lead")}</p>}
       {view.record === undefined ? null : (
         <p className={styles.note} data-part="record">
           {t("apps.recordUnreadable", { file: view.record })}
         </p>
       )}
       {view.rows.length === 0 ? (
-        <p className={styles.note}>{t("apps.none")}</p>
+        <p className={firstStart ? styles.promise : styles.note}>
+          {t(firstStart ? "apps.noneFirst" : "apps.none")}
+        </p>
+      ) : !full ? (
+        <ul className={styles.brief} id={fullId}>
+          {view.rows.map((row) => (
+            <OneSwitch
+              key={row.key}
+              t={t}
+              row={row}
+              on={appOn(choices, row)}
+              busy={busy}
+              onChange={(on) => {
+                setSaid(undefined);
+                setChoices((before) => chooseApp(view, before, row, on));
+              }}
+            />
+          ))}
+        </ul>
       ) : (
-        <ul className={styles.list}>
+        <ul className={styles.list} id={fullId}>
           {view.rows.map((row) => (
             <li key={row.key} className={styles.app} data-app={row.app}>
               <div className={styles.head}>
@@ -347,7 +389,22 @@ export function AgentApps({
           ))}
         </ul>
       )}
-      {pending.length === 0 ? null : (
+      {firstStart && view.rows.length > 0 ? (
+        <div className={styles.promise}>
+          {pending.length === 0 ? null : <p>{t("apps.promiseFirst", { turn: turnOf(pending) })}</p>}
+          <Button
+            className={styles.quiet}
+            aria-expanded={full}
+            aria-controls={fullId}
+            onPress={() => {
+              setFull((open) => !open);
+            }}
+          >
+            {t(full ? "apps.fewer" : "apps.every")}
+          </Button>
+        </div>
+      ) : null}
+      {pending.length === 0 || !full ? null : (
         <div className={styles.changes} data-part="changes">
           <Heading level={headingLevel + 1}>{t("apps.changes")}</Heading>
           <ul>
@@ -355,19 +412,22 @@ export function AgentApps({
               <li key={switchKey(p.row.key, p.part)}>{changeText(t, p)}</li>
             ))}
           </ul>
-          <div>
-            <Button
-              className={styles.quiet}
-              aria-expanded={details}
-              aria-controls={detailId}
-              onPress={() => {
-                setDetails((open) => !open);
-              }}
-            >
-              {t(details ? "apps.hideDetails" : "apps.showDetails")}
-            </Button>
-          </div>
-          {details ? (
+          {/* The first opening's disclosure was opened to see exactly this. */}
+          {firstStart ? null : (
+            <div>
+              <Button
+                className={styles.quiet}
+                aria-expanded={details}
+                aria-controls={detailId}
+                onPress={() => {
+                  setDetails((open) => !open);
+                }}
+              >
+                {t(details ? "apps.hideDetails" : "apps.showDetails")}
+              </Button>
+            </div>
+          )}
+          {details || firstStart ? (
             <pre id={detailId} className={styles.detail} dir="ltr">
               {pending.map((p) => [`# ${p.found.file}`, ...p.detail, ""].join("\n")).join("\n")}
             </pre>
@@ -377,16 +437,20 @@ export function AgentApps({
       {said === undefined ? null : <SaidLine t={t} said={said} />}
       <div className={styles.actions}>
         {pending.length > 0 ? (
-          <Button className={styles.primary} isDisabled={busy} onPress={apply}>
-            {t(busy ? "apps.applying" : "apps.apply")}
+          <Button ref={primary} className={styles.primary} isDisabled={busy} onPress={apply}>
+            {busy
+              ? t("apps.applying")
+              : firstStart
+                ? t("apps.goOn", { turn: turnOf(pending) })
+                : t("apps.apply")}
           </Button>
         ) : firstStart ? (
-          <Button className={styles.primary} onPress={() => onDone?.()}>
+          <Button ref={primary} className={styles.primary} onPress={() => onDone?.()}>
             {t("apps.continue")}
           </Button>
         ) : null}
         {firstStart && pending.length > 0 ? (
-          <Button className={styles.secondary} isDisabled={busy} onPress={() => onDone?.()}>
+          <Button className={styles.quiet} isDisabled={busy} onPress={() => onDone?.()}>
             {t("apps.skip")}
           </Button>
         ) : null}
@@ -427,6 +491,91 @@ function ReadyLine({ t, ready }: { readonly t: Translate; readonly ready: Ready 
         </>
       ) : null}
     </p>
+  );
+}
+
+/** Whether the pending choices only turn things on, as the first opening's usually do. */
+const turnOf = (pending: readonly Pending[]): "on" | "other" =>
+  pending.every((p) => p.on) ? "on" : "other";
+
+/** How an app stands, in a word or two for the first opening's row. */
+function stateOf(row: AppRow, on: boolean): string {
+  if (!appTurnable(row)) return on ? "on" : "why";
+  if (row.byName) return "by_name";
+  const state = row.ready?.state ?? "found";
+  return state === "login_found" ? "ready" : state;
+}
+
+/**
+ * The first opening's row for an app: its name, how it stands, and one switch for both of its
+ * switches. Not signed in is an ordinary first-day state: how to sign in is one quiet press away.
+ */
+function OneSwitch({
+  t,
+  row,
+  on,
+  busy,
+  onChange,
+}: {
+  readonly t: Translate;
+  readonly row: AppRow;
+  readonly on: boolean;
+  readonly busy: boolean;
+  readonly onChange: (on: boolean) => void;
+}) {
+  const stateId = useId();
+  const howId = useId();
+  const [how, setHow] = useState(false);
+  const ready = row.ready;
+  return (
+    <li className={styles.one} data-app={row.app}>
+      <SwitchField
+        className={styles.line}
+        isSelected={on}
+        isDisabled={busy || !appTurnable(row)}
+        onChange={onChange}
+        aria-describedby={stateId}
+      >
+        <SwitchButton className={switches.switch}>
+          <span className={styles.name} dir="auto">
+            {row.label}
+          </span>
+          <span className={switches.track} aria-hidden="true">
+            <span className={switches.thumb} />
+          </span>
+        </SwitchButton>
+      </SwitchField>
+      <p id={stateId} className={styles.state} data-state={stateOf(row, on)}>
+        {t("apps.state", { state: stateOf(row, on) })}
+        {ready?.state === "no_login" ? (
+          <Button
+            className={styles.quiet}
+            aria-expanded={how}
+            aria-controls={howId}
+            onPress={() => {
+              setHow((open) => !open);
+            }}
+          >
+            {t("apps.howSignIn")}
+          </Button>
+        ) : null}
+      </p>
+      {ready?.state === "no_login" && how ? (
+        <div id={howId} className={styles.how}>
+          {ready.login === undefined ? (
+            <p>{t("apps.loginOwn")}</p>
+          ) : (
+            <>
+              <p>{t("apps.signInLater")}</p>
+              <code dir="ltr" {...(/[\\/]/u.test(ready.login) ? { "data-machine": "" } : {})}>
+                {ready.login}
+              </code>
+            </>
+          )}
+          <p>{t("apps.signedInLater", { label: row.label })}</p>
+        </div>
+      ) : null}
+    </li>
   );
 }
 
