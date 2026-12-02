@@ -15,7 +15,6 @@ import {
   type Operation,
   type ReceiptLookup,
   type TaskCreate,
-  type TaskMove,
   type SpaceWriterHandle,
   type WorkerConnection,
   type WriteRequest,
@@ -23,7 +22,6 @@ import {
 } from "@ttasks/storage";
 import { checkedDriver } from "@ttasks/testkit";
 import { FIXTURE_MACHINE } from "../../storage/test/fixture-requests.ts";
-import { TEXTS } from "../src/ops/handlers.ts";
 import type { OpsHost, ServedSpace } from "../src/ops/index.ts";
 import { readerOf } from "./harness.ts";
 
@@ -31,13 +29,13 @@ import { readerOf } from "./harness.ts";
 export const TREE_MACHINE = FIXTURE_MACHINE;
 
 /**
- * An operation a read's fixture writes in today's notation, as far as the tree's commands carry
- * it: a new task or a move names no sibling (`after`, `before`), which a filing does not take.
+ * What a read's fixture writes: one of the tree's own commands, or an operation in today's
+ * notation, as far as the tree's commands carry it: a new task names no sibling (`after`,
+ * `before`), which a filing does not take.
  */
-export type FixtureOp =
-  | Exclude<Operation, TaskCreate | TaskMove>
-  | Omit<TaskCreate, "after" | "before">
-  | Omit<TaskMove, "after" | "before">;
+export type FixtureOp = TreeCommand | NotationOp;
+
+type NotationOp = Exclude<Operation, TaskCreate> | Omit<TaskCreate, "after" | "before">;
 
 /** One of the tree's own commands, as a request sends it. */
 export interface TreeCommand {
@@ -279,14 +277,14 @@ export function entryCommand(op: EntryOp): TreeCommand {
 }
 
 /** An operation's fields, without its kind. */
-function inputOf(op: FixtureOp): Record<string, unknown> {
+function inputOf(op: NotationOp): Record<string, unknown> {
   const input: Record<string, unknown> = { ...op };
   delete input["kind"];
   return input;
 }
 
 /** The tree's command for one operation that is not a new task, as the service sends it. */
-function toolCommand(op: FixtureOp): TreeCommand {
+function toolCommand(op: NotationOp): TreeCommand {
   const version = (v: number | undefined) => (v === undefined ? {} : { version: v });
   const carry = (c: unknown) => (c === undefined ? {} : { carry: c });
   switch (op.kind) {
@@ -304,31 +302,9 @@ function toolCommand(op: FixtureOp): TreeCommand {
         command: "area.create",
         input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
       };
-    case "task.patch": {
-      const set: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(op.set ?? {})) set[key] = value;
-      // A text cleared is empty; another field, none.
-      for (const key of op.unset ?? []) set[key] = TEXTS.has(key) ? "" : null;
-      return { command: "task.patch", input: { task: op.task, set } };
-    }
-    case "task.context_append":
-      return { command: "task.context_append", input: { task: op.task, text: op.text } };
-    case "task.move": {
-      const under = op.project ?? op.area;
-      return {
-        command: "task.file",
-        input: { task: op.task, ...(typeof under === "string" ? { under } : {}) },
-      };
-    }
     case "source.add":
       return {
         command: "source.link",
-        input: { on: op.task, source: op.source, ...version(op.link_version) },
-      };
-    case "source.unlink":
-    case "source.relink":
-      return {
-        command: op.kind,
         input: { on: op.task, source: op.source, ...version(op.link_version) },
       };
     case "task.folder_set":
@@ -377,6 +353,11 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
   const commands: TreeCommand[] = [];
   let block: { drafts: Draft[]; folders: unknown[]; byId: Map<string, Draft> } | undefined;
   for (const op of ops) {
+    if ("command" in op) {
+      block = undefined;
+      commands.push(op);
+      continue;
+    }
     if (op.kind === "task.create") {
       if (block === undefined) {
         block = { drafts: [], folders: [], byId: new Map() };
@@ -424,7 +405,7 @@ export function submitInOrder(
     run = [];
   };
   for (const op of ops) {
-    if (!ENTRY_KINDS.has(op.kind)) {
+    if ("command" in op || !ENTRY_KINDS.has(op.kind)) {
       run.push(op as FixtureOp);
       continue;
     }

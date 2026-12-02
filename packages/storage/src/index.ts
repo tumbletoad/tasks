@@ -264,12 +264,7 @@ export { readBundle, type ReadBundle, type ReadBundleOptions } from "./bundle/re
 export { findSecret, SECRET_KINDS, type SecretKind } from "./secrets.ts";
 export type { Claim } from "./restore/claim.ts";
 export type { OpenedSpaceInfo } from "./worker/protocol.ts";
-export {
-  PATCHABLE_FIELDS,
-  TASK_FIELDS,
-  type PatchableField,
-  type TaskField,
-} from "./write/fields.ts";
+export { TASK_FIELDS, type TaskField } from "./write/fields.ts";
 export { FIRST_POSITION, isPosition, positionBetween } from "./write/positions.ts";
 // The slug a new area or project gets, for a caller that names groups it stages.
 export { freeSlug } from "./write/slugs.ts";
@@ -342,11 +337,8 @@ export {
   type SourceFields,
   type SourceKind,
   type TaskComplete,
-  type TaskContextAppend,
   type TaskCreate,
   type TaskLifecycle,
-  type TaskMove,
-  type TaskPatch,
   type TaskReopen,
   type TaskValues,
   type InsideFolder,
