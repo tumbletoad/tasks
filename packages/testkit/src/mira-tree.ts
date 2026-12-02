@@ -165,8 +165,8 @@ export async function seedMira(
 
     // Two projects at the top, and three projects in them.
     const areas = [
-      { id: id("a"), title: "Lumen" },
-      { id: id("a"), title: "Home" },
+      { id: id("p"), title: "Lumen" },
+      { id: id("p"), title: "Home" },
     ];
     const projects = [
       { id: id("p"), area: 0, title: "Lumen portal" },
@@ -175,7 +175,7 @@ export async function seedMira(
     ];
     send(human, {
       commands: [
-        ...areas.map((a) => ({ command: "area.create", input: { id: a.id, title: a.title } })),
+        ...areas.map((a) => ({ command: "project.make", input: { id: a.id, title: a.title } })),
         ...projects.map((p) => ({
           command: "project.make",
           input: { id: p.id, title: p.title, under: areas[p.area]?.id },

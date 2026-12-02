@@ -185,34 +185,4 @@ describe("[S2.tree.commands] a request of several of the tree's commands", () =>
     expect(fx.asOf()).toBe(seq);
     expect(sent(true)).toMatchObject({ status: first.status, replayed: true });
   });
-
-  test("an area made by the key its caller gave it is found by that key later in the request, and its slot names it so", () => {
-    const area = newId("a");
-    const project = newId("p");
-    const done = send([
-      { command: "area.create", input: { id: area, title: "Yard" } },
-      { command: "project.make", input: { id: project, title: "Shed", under: area } },
-    ]);
-    expect(done.status).toBe("applied");
-    expect(done.results.map((r) => [r.i, r.id, r.status])).toEqual([
-      [0, area, "created"],
-      [1, project, "created"],
-    ]);
-    const node = fx.conn
-      .prepare(
-        "SELECT p.id, p.kind, p.title, a.title AS area FROM nodes p JOIN nodes a ON a.id = p.parent_id WHERE p.id = $id",
-      )
-      .get({ id: project });
-    expect(node).toMatchObject({ kind: "project", title: "Shed", area: "Yard" });
-    // The area's node has an ID of the tree's own; the caller's key names nothing stored.
-    expect(
-      fx.conn.prepare("SELECT id FROM nodes WHERE id = $id").get({ id: area }),
-    ).toBeUndefined();
-    const labels = JSON.parse(
-      String(
-        fx.conn.prepare("SELECT ops FROM commits WHERE seq = $seq").get({ seq: done.seq })?.["ops"],
-      ),
-    ) as { op?: string }[];
-    expect(labels.map((r) => r.op)).toEqual(["area.create", "project.create"]);
-  });
 });

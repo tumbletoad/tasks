@@ -8,7 +8,7 @@ import { formatEntryRef, formatTaskRef, parseTaskRef } from "../refs.ts";
 import { isPosition, positionBetween } from "../write/positions.ts";
 import { freeSlug } from "../write/slugs.ts";
 import { listPreference, type ScaleKey } from "../preferences.ts";
-import { isId, type Id } from "../ids.ts";
+import type { Id } from "../ids.ts";
 import { Dedupe, type DedupeReads, type Match } from "../write/dedupe.ts";
 import { alreadyThere } from "../write/pages.ts";
 import {
@@ -138,8 +138,6 @@ export function findNode(tx: Tx, key: unknown): Row | undefined {
     return typeof id === "string" ? tx.get(SQL.node, { id }) : undefined;
   }
   if (key === "space") return tx.get(SQL.node, { id: tx.space.spaceId });
-  const made = tx.areas.get(key);
-  if (made !== undefined) return tx.get(SQL.node, { id: made });
   const byId = tx.get(SQL.node, { id: key });
   if (byId !== undefined) return byId;
   // A project path: each part is a project's slug or title, ignoring case and the spaces around
@@ -1320,31 +1318,6 @@ const create: Run = (tx, input) => {
   return said;
 };
 
-const checkAreaCreate: Check = (f) => {
-  required(f, "title");
-  return read(f, {
-    id: (k) => {
-      const id = f.raw(k);
-      return isId(id, "a") ? id : f.fail("VALIDATION_FAILED", "Expected an area's ID", k);
-    },
-    title: (k) => f.text(k, TITLE),
-  });
-};
-
-/**
- * An area made by a tool, at the top, under the key its caller gave it (`a_`): its slot names it
- * by that key, and a later command of the request finds it by that key too. Its node has an ID of
- * the tree's own.
- */
-const areaCreate: Run = (tx, input) => {
-  const id = tx.newId("p");
-  const said = projectCreate(tx, { id, title: input["title"] });
-  const key = typeof input["id"] === "string" ? input["id"] : id;
-  tx.areas.set(key, id);
-  tx.say({ id: key, row: { entity: "node", id } });
-  return said;
-};
-
 export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "tasks.add": { check: checkTasksAdd, run: tasksAdd },
   "task.move": { check: checkMove, run: move },
@@ -1386,5 +1359,4 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   },
   "task.file": { check: checkFile, run: move, stands: () => ["task.move"], task: onTheTask },
   "project.make": { check: checkProjectCreate, run: create, stands: () => ["project.create"] },
-  "area.create": { check: checkAreaCreate, run: areaCreate, stands: () => ["area.create"] },
 };

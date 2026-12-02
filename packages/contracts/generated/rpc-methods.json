@@ -638,7 +638,6 @@
       "kind": "write",
       "name": "folder.manage",
       "ops": [
-        "area.create",
         "project.create",
         "project.folder_set",
         "project.folder_clear",
@@ -942,7 +941,6 @@
       "kind": "write",
       "name": "group.manage",
       "ops": [
-        "area.create",
         "area.patch",
         "area.move",
         "area.archive",
@@ -6661,7 +6659,6 @@
         "log.add",
         "source.add",
         "task.folder_set",
-        "area.create",
         "project.create",
         "routine.set",
         "tasks.add"
@@ -7326,7 +7323,6 @@
         "log.add",
         "source.add",
         "task.folder_set",
-        "area.create",
         "project.create",
         "routine.done"
       ],

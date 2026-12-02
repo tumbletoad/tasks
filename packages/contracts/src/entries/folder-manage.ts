@@ -78,7 +78,6 @@ export const folderManage = defineEntry({
   remote: "never",
   audience: "none",
   ops: [
-    "area.create",
     "project.create",
     "project.folder_set",
     "project.folder_clear",

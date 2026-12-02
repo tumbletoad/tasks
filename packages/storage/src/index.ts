@@ -285,7 +285,6 @@ export {
 } from "./write/folders.ts";
 export { PAGE_SHOWN } from "./write/pages.ts";
 export {
-  checkOperations,
   RequestProblem,
   formatAsOf,
   incarnationTag,
@@ -302,11 +301,6 @@ export {
   byFolder,
   insideKept,
   type ActorKind,
-  type AreaCreate,
-  type FolderClear,
-  type FolderSet,
-  type GroupValues,
-  type ProjectCreate,
   type AsOf,
   type Base,
   type ConflictEntity,
@@ -319,9 +313,7 @@ export {
   type LaunchEvidence,
   type LaunchState,
   type LaunchTransition,
-  type Operation,
   type PageOwner,
-  type OperationKind,
   type OpResult,
   type Origin,
   type PrefSet,
