@@ -54,8 +54,8 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       { ref: refs["plates"], title: "Cut the plates", pages: 1 },
     ]);
     const text = renderResult("task.get", digest);
-    expect(text).toContain(`Step of ${refs["margin"] ?? ""} Inspect the margin`);
-    expect(text).toContain(`a step of ${refs["plates"] ?? ""} Cut the plates · 1 page`);
+    expect(text).toContain(`Subtask of ${refs["margin"] ?? ""} Inspect the margin`);
+    expect(text).toContain(`a subtask of ${refs["plates"] ?? ""} Cut the plates · 1 page`);
     expect(text).toContain(`get_task task "${refs["plates"] ?? ""}"`);
 
     const sections = await w.call(
@@ -65,7 +65,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     );
     expect(TaskGetResult.parse(sections)).toMatchObject({ step_of: parsed.step_of });
     expect(renderResult("task.get", sections)).toContain(
-      `Step of ${refs["margin"] ?? ""} Inspect the margin`,
+      `Subtask of ${refs["margin"] ?? ""} Inspect the margin`,
     );
 
     // A task in a project is no step: its read names none.

@@ -90,8 +90,8 @@ export const TaskDeleteResult = z.strictObject({
   restored: z.array(RestoredTask).max(RESTORE_MAX).describe("Where each is back").optional(),
   along: z
     .strictObject({
-      steps: Count.describe("Steps below the tasks"),
-      pages: Count.describe("Pages on the tasks and their steps"),
+      steps: Count.describe("Subtasks below the tasks"),
+      pages: Count.describe("Pages on the tasks and their subtasks"),
     })
     .describe("What went to the Trash with the tasks, or came back with them")
     .optional(),

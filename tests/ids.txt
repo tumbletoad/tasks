@@ -407,6 +407,7 @@ A3.answers.delete-base
 A3.answers.earlier-version
 A3.answers.groups
 A3.answers.history
+A3.answers.inbox-flag
 A3.answers.read-fails
 A3.answers.refusal-again
 A3.answers.replay

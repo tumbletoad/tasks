@@ -7,7 +7,13 @@ import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { AppError, findEntry, parseInput, type ErrorBody } from "@ttasks/contracts";
+import {
+  AppError,
+  findEntry,
+  parseInput,
+  TaskUpdateInput,
+  type ErrorBody,
+} from "@ttasks/contracts";
 import { newId, type Id, type Receipt, type WriteRequest, type WriteResult } from "@ttasks/storage";
 import { toolCaller } from "../src/mcp/index.ts";
 import { renderError } from "../src/mcp/render.ts";
@@ -1473,5 +1479,12 @@ describe("[A3.answers.delete-base] delete_tasks says when it takes a base, and w
       /^error conflict: .*Send base: the as_of of the get_task or search that showed the tasks\.$/mu,
     );
     expect(text).toContain("- base: ");
+  });
+});
+
+describe("[A3.answers.inbox-flag] update_task's inbox says it flags, and what moves a task to the Inbox", () => {
+  test("the field's description names under space as the move", () => {
+    const inbox = TaskUpdateInput.shape.set.unwrap().shape.inbox.unwrap();
+    expect(inbox.description).toMatch(/left where it is; under "space" moves it/u);
   });
 });

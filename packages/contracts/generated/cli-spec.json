@@ -1317,7 +1317,7 @@
           },
           {
             "field": "set.inbox",
-            "help": "In the Inbox",
+            "help": "Flag for the Inbox, left where it is; under \"space\" moves it out",
             "key": "inbox",
             "type": "boolean"
           },
@@ -1347,7 +1347,7 @@
           },
           {
             "field": "set.under",
-            "help": "Move: project path or ID, \"space\", or a task to be a step of (alone)",
+            "help": "Move: project path or ID, \"space\", or a task to be a subtask of (alone)",
             "key": "under",
             "type": "string"
           },

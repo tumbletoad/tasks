@@ -47,7 +47,10 @@ export const TaskUpdateInput = z.strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
       brief: BriefInput.describe("One line: the next step").optional(),
       status: safeLine(40).describe("A status of the space").optional(),
-      inbox: z.boolean().describe("In the Inbox").optional(),
+      inbox: z
+        .boolean()
+        .describe('Flag for the Inbox, left where it is; under "space" moves it out')
+        .optional(),
       priority: Priority.describe("1 highest, 4 none").optional(),
       effort: safeLine(EFFORT_KEY_MAX)
         .describe("A size of the space: read skill sizing-effort first")
@@ -55,7 +58,7 @@ export const TaskUpdateInput = z.strictObject({
       due: safeLine(40).describe("ISO date or phrase: fri, +3d").optional(),
       waiting_on: safeLine(USER_LIMITS.waitingOn).describe("Who or what it waits on").optional(),
       under: UnderInput.describe(
-        'Move: project path or ID, "space", or a task to be a step of (alone)',
+        'Move: project path or ID, "space", or a task to be a subtask of (alone)',
       ).optional(),
       folder: FolderInput.describe('"cwd", an absolute folder or one under ~').optional(),
       focus: z
