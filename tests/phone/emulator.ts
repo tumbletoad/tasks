@@ -484,7 +484,7 @@ try {
   );
   check(
     await instrument("writesNoteHere"),
-    "on the phone the question is gone from the card, and a note sent with the sheet open comes into its thread",
+    "on the phone the question is gone from the card, and a note sent with the sheet open comes into its thread, in sight above the field",
   );
   await pull("note-landed.png", "23-note-landed");
   await restart();
