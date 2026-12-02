@@ -34,10 +34,11 @@ const daily: UninstallFacts = {
 };
 
 const clean: UninstallDone = {
-  agents: { changed: false, lines: [] },
+  agents: { removed: [], kept: [], failed: [] },
   service: true,
-  windowsEntries: { startMenu: true, path: false, apps: true, kept: [] },
+  windowsEntries: { startMenu: true, path: false, apps: true, kept: [], failed: [] },
   ended: [],
+  running: [],
   removed: daily.removals.map((r) => r.path),
   kept: [],
   failed: [],
@@ -71,8 +72,19 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
         {
           ...clean,
           agents: {
-            changed: true,
-            lines: ["Codex · C:\\Users\\p\\.codex (instance default)", "  removed"],
+            removed: [
+              { app: "Claude Code", home: "C:\\Users\\p\\.claude", instance: "default" },
+              { app: "Claude Code", home: "C:\\Users\\p\\.claude-work", instance: "work" },
+              { app: "Codex", home: "C:\\Users\\p\\.codex" },
+            ],
+            kept: [
+              {
+                what: "its instruction block",
+                file: "C:\\Users\\p\\.codex\\AGENTS.md",
+                why: "you changed it",
+              },
+            ],
+            failed: [],
           },
           ended: ["ttasks.exe (process 4242, started by pwsh.exe)"],
         },
@@ -85,33 +97,63 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
       `             the ttasks command, in ${bin}`,
       "             its service, its Start menu entry and its entry in Settings > Apps",
       "             its entries in your agent apps",
-      "               Codex · C:\\Users\\p\\.codex (instance default)",
-      "                 removed",
+      "               Claude Code (instance default), in C:\\Users\\p\\.claude",
+      "               Claude Code (instance work), in C:\\Users\\p\\.claude-work",
+      "               Codex, in C:\\Users\\p\\.codex",
       "  Ended      ttasks.exe (process 4242, started by pwsh.exe)",
       `  Kept       your data, in ${daily.data}`,
       `             the backups of your spaces, in ${daily.backups}`,
+      "             its instruction block, in C:\\Users\\p\\.codex\\AGENTS.md: you changed it",
       "  Reinstall  install TTasks again, and your spaces are there as you left them",
     ]);
   });
 
-  test("what could not go is left for the person, named, and the data still stands", () => {
+  test("what could not go is left for the person, named in words, and only what went is called removed", () => {
     const said = uninstalledMessage(
       daily,
       {
         ...clean,
-        removed: [`${bin}\\ttasks.exe`, `${bin}\\ttasksw.exe`, `${root}\\current`],
-        failed: [`${root}\\versions\\1.2.0 (EBUSY)`],
-        kept: [root],
+        removed: [
+          `${bin}\\ttasks.exe`,
+          `${bin}\\ttasksw.exe`,
+          `${root}\\current`,
+          `${root}\\versions\\1.1.0`,
+        ],
+        failed: [
+          { path: `${root}\\versions\\1.2.0`, code: "EBUSY" },
+          { path: `${bin}\\ttasksw.exe`, code: "EPERM" },
+        ],
+        windowsEntries: { ...clean.windowsEntries, apps: false, failed: ["windows:apps"] },
       },
       PLAIN_STYLE,
     );
-    expect(lines(said)[0]).toBe(
+    expect(lines(said)).toEqual([
       "TTasks's program is not fully uninstalled: remove what is left by hand.",
+      `  Removed    version 1.1.0, in ${root}`,
+      `             the ttasks command, in ${bin}`,
+      "             its service and its Start menu entry",
+      `  Left       ${root}\\versions\\1.2.0: in use by a running program`,
+      `             ${bin}\\ttasksw.exe: no permission`,
+      "             its entry in Settings > Apps: it could not be taken back",
+      `  Kept       your data, in ${daily.data}`,
+      `             the backups of your spaces, in ${daily.backups}`,
+    ]);
+    expect(said).not.toMatch(/EBUSY|EPERM/);
+  });
+
+  test("what was not seen gone is not called ended; what still runs is left, and goes once it ends", () => {
+    const said = lines(
+      uninstalledMessage(
+        daily,
+        { ...clean, running: ["ttasks.exe (process 70, started by pwsh.exe)"] },
+        PLAIN_STYLE,
+      ),
     );
-    expect(said).toContain(`  Left       ${root}\\versions\\1.2.0 (EBUSY)\n`);
-    expect(said).toContain(`  Kept       your data, in ${daily.data}\n`);
-    expect(said).toContain(`${root}, which holds files the install did not place`);
-    expect(said).not.toMatch(/Reinstall/);
+    expect(said[0]).toBe("TTasks's program is uninstalled.");
+    expect(said).toContain(
+      "  Left       ttasks.exe (process 70, started by pwsh.exe): its files go once it ends",
+    );
+    expect(said.join("\n")).not.toMatch(/Ended/);
   });
 
   test("Linux: its entry in your apps, no Windows entries", () => {

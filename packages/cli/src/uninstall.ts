@@ -2,8 +2,8 @@
 // the person's. A person at a terminal runs it; it names what it removes, ends and keeps, asks once
 // (unless --yes), then, in this order:
 //   1. takes back the agent apps' TTasks entries and instruction blocks, as `ttasks setup agents
-//      --remove` does: with the service running, started for it when it was not, so their access
-//      is turned off first. When that fails, nothing else is changed;
+//      --remove` does: their access first, through the service when it runs. One the person
+//      changed stays, and is named. When one cannot be taken back, nothing else is changed;
 //   2. closes the window (`ttasks-app --ttasks-quit`, handed to an open one);
 //   3. uninstalls the service, as `ttasks service uninstall --yes` does, and stops it the orderly
 //      way, also one started by hand: it no longer starts when the person signs in;
@@ -24,14 +24,17 @@ import { join } from "node:path";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { terminalStyle } from "@ttasks/brand/terminal";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
+import { appLabel, type AgentApp } from "@ttasks/service/setup";
 import type { WindowsEntry } from "@ttasks/service/version-uninstall";
 import type { Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
 import { personAtTerminal, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
+import type { HomesRemoved } from "./setup-agents.ts";
 import {
   uninstalledMessage,
   uninstallPlanMessage,
+  type AgentsTaken,
   type UninstallFacts,
 } from "./uninstall-message.ts";
 
@@ -53,19 +56,76 @@ export interface StepSaid {
 
 export interface UninstallSteps {
   /** The agent apps' entries and instruction blocks taken back, as `setup agents --remove`. */
-  readonly agents: () => Promise<StepSaid>;
+  readonly agents: () => Promise<AgentsTaken>;
   /** The window closed, when one is open. */
   readonly closeWindow: () => Promise<void>;
   /** The service uninstalled and stopped; whether there was an entry to take back. */
   readonly service: () => Promise<StepSaid & { readonly removed: boolean }>;
   /** Windows, for the plan: what runs from the program that the uninstall ends without asking. */
   readonly elsewhere: () => Promise<string[]>;
-  /** Windows: what still runs of the program ended, named; the IDs of those that run on. */
-  readonly end: () => Promise<{ ended: string[]; left: number[] }>;
+  /** Windows: what still runs of the program ended, named; those that run on, by ID and named. */
+  readonly end: () => Promise<{ ended: string[]; left: number[]; running: string[] }>;
   /** Windows: the Start menu, PATH and Apps entries this install added, taken back. */
   readonly windowsEntries: (
     created: ReadonlySet<string>,
-  ) => Promise<{ removed: WindowsEntry[]; kept: string[] }>;
+  ) => Promise<{ removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] }>;
+}
+
+/** Why an entry or a block stays, in a few words. */
+function keptWhy(reason: string | undefined, kept?: string): string {
+  if (kept === "edited" || reason === "edited") return "you changed it";
+  if (kept === "unrecorded" || reason === "foreign_entry" || reason === "foreign") {
+    return "setup did not write it";
+  }
+  if (reason === "record_unreadable") return "setup's record of it cannot be read";
+  return "setup could not change it safely";
+}
+
+/** Why an entry or a block could not be taken back, in a few words. */
+function failedWhy(reason: string | undefined): string {
+  if (reason === "revoke_failed") return "the service did not confirm that its access is off";
+  if (reason === "changed_meanwhile") return "the file changed while it was read";
+  if (reason === "state_unwritable") return "setup could not write its own record of it";
+  return "the file could not be written";
+}
+
+/**
+ * The take-back as the uninstall says it: each home that lost an entry or a block, what stays with
+ * why, and what could not be taken back. The instance is named only where one app has two homes.
+ */
+export function agentsTaken(done: HomesRemoved): AgentsTaken {
+  const homes = new Map<string, { app: AgentApp; home: string; instance: string }>();
+  const went = (home: { app: AgentApp; home: string; instance: string }) =>
+    homes.set(`${home.app}|${home.home}`, home);
+  for (const o of done.outcomes) if (o.result === "removed") went(o.home);
+  for (const b of done.blocks) if (b.result === "removed") went(b.view.home);
+  const all = [...homes.values()];
+  const removed = all.map((h) => ({
+    app: appLabel(h.app),
+    home: h.home,
+    ...(all.filter((o) => o.app === h.app).length > 1 ? { instance: h.instance } : {}),
+  }));
+  const kept = [
+    ...done.outcomes
+      .filter((o) => o.result === "left")
+      .map((o) => ({
+        what: `its entry in ${appLabel(o.home.app)}`,
+        file: o.home.file,
+        why: keptWhy(o.reason, o.kept),
+      })),
+    ...done.blocks
+      .filter((b) => b.result === "left")
+      .map((b) => ({ what: "its instruction block", file: b.view.file, why: keptWhy(b.reason) })),
+  ];
+  const failed = [
+    ...done.outcomes
+      .filter((o) => o.result === "failed")
+      .map((o) => `its entry in ${appLabel(o.home.app)}, ${o.home.file}: ${failedWhy(o.reason)}`),
+    ...done.blocks
+      .filter((b) => b.result === "failed")
+      .map((b) => `its instruction block in ${b.view.file}: ${failedWhy(b.reason)}`),
+  ];
+  return { removed, kept, failed };
 }
 
 /** Asks the open window to quit through the app's single-instance hand-over, and waits for it. */
@@ -92,27 +152,15 @@ function closeWindow(versionFolder: string | undefined, io: Io): Promise<void> {
   });
 }
 
-/** An Io whose output is kept for the uninstall's own message. */
-function heard(io: Io): { io: Io; said: () => string } {
-  let said = "";
-  const keep = (text: string) => {
-    said += text;
-  };
-  return { io: { ...io, stdout: keep, stderr: keep }, said: () => said };
-}
-
 function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): UninstallSteps {
   return {
     agents: async () => {
-      // Their access is turned off through the service, so it runs for this; the uninstall goes
-      // on when it cannot start, and the remove names the rows that stay.
-      const install = await import("@ttasks/service/install");
-      await install.startService(install.defaultServiceContext({ env: io.env })).catch(() => {});
-      const quiet = heard(io);
-      const code = await (
-        await import("./setup-agents.ts")
-      ).agentsCommand(quiet.io, globals, ["--remove", "--parts", "mcp,block"], options);
-      return { code, said: quiet.said() };
+      const done = await (await import("./setup-agents.ts")).takeBackAll(io, globals, options);
+      if ("error" in done) {
+        const hint = done.error.hint === undefined ? "" : ` ${done.error.hint}`;
+        return { removed: [], kept: [], failed: [`${done.error.message}${hint}`] };
+      }
+      return agentsTaken(done);
     },
     closeWindow: () => closeWindow(options.versionFolder, io),
     service: async () => {
@@ -166,10 +214,12 @@ export async function uninstallCommand(
   if (args.some((a) => a !== "--yes" && a !== "-y" && a !== FROM_SETTINGS)) {
     return printUsage(io, globals.json, UNINSTALL_USAGE);
   }
-  const code = await uninstall(io, globals, args, options);
-  // From Settings the console is the uninstall's own, and closes when it ends.
-  if (args.includes(FROM_SETTINGS)) await io.ask?.("Press Enter to close this window. ");
-  return code;
+  try {
+    return await uninstall(io, globals, args, options);
+  } finally {
+    // From Settings the console is the uninstall's own, and closes when it ends.
+    if (args.includes(FROM_SETTINGS)) await io.ask?.("Press Enter to close this window. ");
+  }
 }
 
 /** A step that failed: what it said, then why the uninstall stopped there. */
@@ -241,11 +291,15 @@ async function uninstall(
   // A blank line after the answer; with no question, the plan's own ends it.
   if (!yes) io.stdout("\n");
   const agents = await steps.agents();
-  if (agents.code !== 0) {
+  if (agents.failed.length > 0) {
+    const changed =
+      agents.removed.length === 0
+        ? "nothing was changed"
+        : "only the others went; the program, its service and its files stay";
     return stopped(
       io,
-      agents.said,
-      `the agent apps' entries could not all be taken back, so nothing else was changed. Fix what it names, then run ${CLI_NAME} uninstall again.`,
+      agents.failed.join("\n"),
+      `not every agent app's entry could be taken back, so ${changed}. Fix what is named above, then run ${CLI_NAME} uninstall again.`,
     );
   }
   await steps.closeWindow();
@@ -258,13 +312,25 @@ async function uninstall(
     );
   }
   let holding: string | undefined;
-  let ended: { ended: string[]; left: number[] } = { ended: [], left: [] };
-  let entries: { removed: WindowsEntry[]; kept: string[] } = { removed: [], kept: [] };
+  let ended: { ended: string[]; left: number[]; running: string[] } = {
+    ended: [],
+    left: [],
+    running: [],
+  };
+  let entries: { removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] } = {
+    removed: [],
+    kept: [],
+    failed: [],
+  };
   if (windows) {
     // The window and the service were asked to end first. A file a process still holds is moved
     // aside, and goes once it ended.
     ended = await steps.end();
-    entries = await steps.windowsEntries(plan.created);
+    try {
+      entries = await steps.windowsEntries(plan.created);
+    } catch {
+      entries = { removed: [], kept: [], failed: windowsAdded(plan.windowsEntries) };
+    }
     // In the state folder, which stays: on the same drive as the program, so a file in use can
     // be moved there.
     holding = join(
@@ -278,26 +344,21 @@ async function uninstall(
   if (holding !== undefined && done.aside.length > 0) {
     files.removeWhenEnded(holding, [process.pid, process.ppid, ...ended.left]);
   }
-  const lines = agents.said
-    .split("\n")
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim() !== "");
   io.stdout(
     uninstalledMessage(
       facts,
       {
-        agents: {
-          changed: !lines.includes("Nothing to do."),
-          lines: lines.filter((line) => line !== "Nothing to do."),
-        },
+        agents,
         service: service.removed,
         windowsEntries: {
           startMenu: entries.removed.includes("windows:start-menu"),
           path: entries.removed.includes("windows:path"),
           apps: entries.removed.includes("windows:apps"),
           kept: entries.kept,
+          failed: entries.failed,
         },
         ended: ended.ended,
+        running: ended.running,
         removed: done.removed,
         kept: done.kept,
         failed: done.failed,
@@ -305,5 +366,14 @@ async function uninstall(
       style,
     ),
   );
-  return done.failed.length === 0 ? 0 : 1;
+  return done.failed.length === 0 && entries.failed.length === 0 ? 0 : 1;
+}
+
+/** The Windows entries the install record says this install added. */
+function windowsAdded(added: UninstallFacts["windowsEntries"]): WindowsEntry[] {
+  return [
+    ...(added.startMenu ? (["windows:start-menu"] as const) : []),
+    ...(added.path ? (["windows:path"] as const) : []),
+    ...(added.apps ? (["windows:apps"] as const) : []),
+  ];
 }

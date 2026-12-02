@@ -285,6 +285,7 @@ A2.3.9.cli.open-start
 A2.3.9.cli.open-window
 A2.cli.uninstall
 A2.cli.uninstall.message
+A2.cli.uninstall.no-service
 A2.desktop.scale
 A2.desktop.window-rules
 A2.desktop.windows-exe

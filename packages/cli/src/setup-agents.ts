@@ -41,7 +41,7 @@
 import { statSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import { CLI_NAME, MCP_SERVER_KEY, PRODUCT_NAME } from "@ttasks/brand";
-import { AppError } from "@ttasks/contracts";
+import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { detect, nodeDetectHost, shellLine, type Env } from "@ttasks/launch";
 import { loadMachineConfig } from "@ttasks/service/config";
 import { homeFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
@@ -81,6 +81,7 @@ import {
   removeFiles,
   renews,
   setupRecords,
+  revokeWithoutService,
   rowAccess,
   runCommand,
   samePath,
@@ -637,51 +638,9 @@ export async function agentsCommand(
         return report(io, globals, "apply", outcomes, notes, blocks);
       }
       case "remove": {
-        const access = rowAccess(rowCall(call));
-        const { outcomes, notes, blocks } = await withSetupLock(input.stateDir, async () => {
-          const done: Outcome[] = [];
-          const live = mcp ? await withRows(input, call) : input;
-          const surveyed = await survey(live);
-          const said: string[] = [];
-          if (mcp) {
-            // Each selected home by its own records: one with something of setup's, an entry of
-            // its name, or a live row. Its access first, then each of its files; a file whose
-            // record cannot be read is left as it is. Reverse order: the latest first.
-            const rowed = (v: HomeView) =>
-              (live.rows ?? []).some(
-                (r) => r.app === v.home.app && samePath(input.platform, r.home, v.home.home),
-              );
-            const homes = homeGroups(input.platform, surveyed.filter(selected), (v) => v.home)
-              .filter((views) =>
-                views.some((v) => v.record !== undefined || v.entry !== undefined || rowed(v)),
-              )
-              .sort((a, b) => latest(b).localeCompare(latest(a)));
-            for (const views of homes) done.push(...(await removeFiles(input, views, access)));
-            // Under the same lock: an apply that runs right after must not lose its row to this.
-            said.push(...(await revokeLeftRows(input, selected, call)));
-            // A selected home with a file whose record cannot be read is never passed over in silence.
-            if (surveyed.some((v) => selected(v) && v.refusal === "record_unreadable")) {
-              said.push(...setupRecords(input.stateDir).unreadable.map(recordUnreadableText));
-            }
-          }
-          if (!block) {
-            // The blocks are a part of their own: a remove of the entries says they stay.
-            const kept = readBlockRecords(input.stateDir).some((r) =>
-              selected({ home: { app: r.app, instance: r.instance, home: r.home, hosts: [] } }),
-            );
-            if (kept) said.push(BLOCKS_STAY);
-            return { outcomes: done, notes: said, blocks: [] };
-          }
-          const found = await surveyBlocks(
-            input,
-            surveyed.map((v) => v.home),
-          );
-          const chosen = found.filter(
-            (v) => selected(v) && (v.record !== undefined || v.state === "foreign"),
-          );
-          return { outcomes: done, notes: said, blocks: chosen.map((v) => removeBlock(input, v)) };
-        });
-        return report(io, globals, "remove", outcomes, notes, blocks);
+        const done = await removeHomes(input, selected, { mcp, block }, call, false);
+        const notes = [...(done.rowsStay ? [ROWS_STAY] : []), ...done.notes];
+        return report(io, globals, "remove", done.outcomes, notes, done.blocks);
       }
       default: {
         const never: never = mode;
@@ -691,6 +650,105 @@ export async function agentsCommand(
   } catch (error) {
     if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
     return printError(io, globals.json, bodyOf(asAppError(setupError(error))));
+  } finally {
+    session?.close();
+  }
+}
+
+/** What a remove did: each file's outcome, each block's, what it says besides, and the rows kept. */
+export interface HomesRemoved {
+  readonly outcomes: readonly Outcome[];
+  readonly blocks: readonly BlockOutcome[];
+  readonly notes: readonly string[];
+  /** No service answered, so the homes' grant rows stay. */
+  readonly rowsStay: boolean;
+}
+
+const ROWS_STAY = `${PRODUCT_NAME}'s service is not running, so the homes' grant rows stay. Run ${CLI_NAME} setup agents --remove again once it runs.`;
+
+/**
+ * Takes back the selected homes' entries and blocks under the setup lock. `withoutService`: when no
+ * service answers, an entry goes without its row's revoke; the row stays, and grants nothing while
+ * no service runs.
+ */
+async function removeHomes(
+  input: SetupInput,
+  selected: Selected,
+  parts: { readonly mcp: boolean; readonly block: boolean },
+  call: Call,
+  withoutService: boolean,
+): Promise<HomesRemoved> {
+  const rows = rowAccess(rowCall(call));
+  const access = withoutService ? revokeWithoutService(rows) : rows;
+  return withSetupLock(input.stateDir, async () => {
+    const done: Outcome[] = [];
+    const live = parts.mcp ? await withRows(input, call) : input;
+    const surveyed = await survey(live);
+    const notes: string[] = [];
+    let rowsStay = false;
+    if (parts.mcp) {
+      // Each selected home by its own records: one with something of setup's, an entry of
+      // its name, or a live row. Its access first, then each of its files; a file whose
+      // record cannot be read is left as it is. Reverse order: the latest first.
+      const rowed = (v: HomeView) =>
+        (live.rows ?? []).some(
+          (r) => r.app === v.home.app && samePath(input.platform, r.home, v.home.home),
+        );
+      const homes = homeGroups(input.platform, surveyed.filter(selected), (v) => v.home)
+        .filter((views) =>
+          views.some((v) => v.record !== undefined || v.entry !== undefined || rowed(v)),
+        )
+        .sort((a, b) => latest(b).localeCompare(latest(a)));
+      for (const views of homes) done.push(...(await removeFiles(input, views, access)));
+      // Under the same lock: an apply that runs right after must not lose its row to this.
+      rowsStay = !(await revokeLeftRows(input, selected, call));
+      // A selected home with a file whose record cannot be read is never passed over in silence.
+      if (surveyed.some((v) => selected(v) && v.refusal === "record_unreadable")) {
+        notes.push(...setupRecords(input.stateDir).unreadable.map(recordUnreadableText));
+      }
+    }
+    if (!parts.block) {
+      // The blocks are a part of their own: a remove of the entries says they stay.
+      const kept = readBlockRecords(input.stateDir).some((r) =>
+        selected({ home: { app: r.app, instance: r.instance, home: r.home, hosts: [] } }),
+      );
+      if (kept) notes.push(BLOCKS_STAY);
+      return { outcomes: done, notes, blocks: [], rowsStay };
+    }
+    const found = await surveyBlocks(
+      input,
+      surveyed.map((v) => v.home),
+    );
+    const chosen = found.filter(
+      (v) => selected(v) && (v.record !== undefined || v.state === "foreign"),
+    );
+    return { outcomes: done, notes, blocks: chosen.map((v) => removeBlock(input, v)), rowsStay };
+  });
+}
+
+/**
+ * `ttasks uninstall`'s step: every home's entry and block taken back, as `setup agents --remove
+ * --parts mcp,block` does, also while the service does not run. The outcomes, or the error body
+ * that stopped it before any home was changed.
+ */
+export async function takeBackAll(
+  io: Io,
+  globals: Globals,
+  options: ConnectOptions & { readonly agents?: AgentsSetupOptions },
+): Promise<HomesRemoved | { readonly error: ErrorBody }> {
+  let session: Session | undefined;
+  const call: Call = async (method, params) => {
+    session ??= await connectService(io, options);
+    return (await session.call(method, params, { timeoutMs: globals.timeoutS * 1000 })) as Record<
+      string,
+      unknown
+    >;
+  };
+  try {
+    const { input } = await setupInputOf(io, options);
+    return await removeHomes(input, () => true, { mcp: true, block: true }, call, true);
+  } catch (error) {
+    return { error: bodyOf(asAppError(setupError(error))) };
   } finally {
     session?.close();
   }
@@ -808,21 +866,15 @@ const applies = (input: SetupInput, items: readonly PlanItem[]): boolean =>
 
 /**
  * After a remove: revokes the agent-home rows of the selected homes that no longer have an entry of
- * setup's, also rows a remove without the service left behind. Without the service the rows stay,
- * and the person is told.
+ * setup's, also rows a remove without the service left behind. False when no service answered, so
+ * the rows stay.
  */
-async function revokeLeftRows(
-  input: SetupInput,
-  selected: Selected,
-  call: Call,
-): Promise<string[]> {
+async function revokeLeftRows(input: SetupInput, selected: Selected, call: Call): Promise<boolean> {
   let rows: { grant: string; app: string; home: string; instance: string; hosts?: string[] }[];
   try {
     rows = ((await call("setup/homes", {}))["homes"] ?? []) as typeof rows;
   } catch {
-    return [
-      `${PRODUCT_NAME}'s service is not running, so the homes' grant rows stay. Run ${CLI_NAME} setup agents --remove again once it runs.`,
-    ];
+    return false;
   }
   const views = await survey(input);
   const stale = rows.filter((row) => {
@@ -852,7 +904,7 @@ async function revokeLeftRows(
     return pick && !recorded;
   });
   if (stale.length > 0) await call("setup/home_revoke", { grants: stale.map((r) => r.grant) });
-  return [];
+  return true;
 }
 
 async function status(

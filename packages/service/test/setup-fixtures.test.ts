@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { envVar, MCP_SERVER_KEY } from "@ttasks/brand";
+import { AppError } from "@ttasks/contracts";
 import { detect, nodeDetectHost } from "@ttasks/launch";
 import { parseToml } from "../src/config/toml.ts";
 import { withAppLock } from "../src/setup/app-lock.ts";
@@ -34,6 +35,7 @@ import {
   planToken,
   removeFiles,
   removeHome,
+  revokeWithoutService,
   setupDir,
   settleHomes,
   survey,
@@ -2603,6 +2605,35 @@ describe("[A3.3.13.setup.access-rule] A record write that fails is the same even
       ]);
       expect(await turnOff(w)).toMatchObject([{ result: "removed" }]);
       expect(readRecords(w.input.stateDir)).toEqual([]);
+    },
+    SLOW,
+  );
+});
+
+describe("[A2.cli.uninstall.no-service] The uninstall takes an entry out also while no service runs; a service that refuses still stops it", () => {
+  test(
+    "with no service to answer, the entry goes and its row stays; a refusal leaves the entry",
+    async () => {
+      const w = await world();
+      const { plain } = twoFiles(w);
+      seed(plain, "{}\n");
+      await turnOn(w);
+      const answering = (error: AppError): Access => ({
+        grant: (home, space) => w.rows.grant(home, space),
+        revoke: () => Promise.reject(error),
+        read: (home) => w.rows.read(home),
+      });
+      const refused = answering(new AppError({ code: "forbidden", message: "Refused." }));
+      expect(await turnOff(w, revokeWithoutService(refused))).toMatchObject([
+        { result: "failed", reason: "revoke_failed" },
+      ]);
+      expect(entryIn(CLAUDE, plain)).toBeDefined();
+      const gone = answering(
+        new AppError({ code: "service_unavailable", message: "Not running." }),
+      );
+      expect(await turnOff(w, revokeWithoutService(gone))).toMatchObject([{ result: "removed" }]);
+      expect(entryIn(CLAUDE, plain)).toBeUndefined();
+      expect(w.rows.live).toHaveLength(1);
     },
     SLOW,
   );

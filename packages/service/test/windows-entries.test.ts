@@ -4,7 +4,7 @@
 // uninstall takes back only what the install record says this install added.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { runProcess } from "../src/install/process.ts";
 import { regText } from "../src/install/registry.ts";
@@ -156,6 +156,7 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     expect(removed).toEqual({
       removed: [WINDOWS_CREATED.startMenu, WINDOWS_CREATED.path, WINDOWS_CREATED.apps],
       kept: [],
+      failed: [],
     });
     expect(existsSync(shortcutPath(s.options.places))).toBe(false);
     expect(pathOf(s.registry, environmentKey)).toEqual({
@@ -181,6 +182,7 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     expect(await removeWindowsEntries({ ...other.options, created: ALL_ADDED })).toEqual({
       removed: [],
       kept: [],
+      failed: [],
     });
     expect(other.registry.has(other.options.places.appsKey)).toBe(true);
   });
@@ -226,10 +228,26 @@ describe("[A2.install.windows-entries] the per-user Windows install's Start menu
     const { environmentKey, appsKey } = s.options.places;
     await placeWindowsEntries(s.options);
     const done = await removeWindowsEntries({ ...s.options, created: new Set([".", "bin"]) });
-    expect(done).toEqual({ removed: [], kept: [] });
+    expect(done).toEqual({ removed: [], kept: [], failed: [] });
     expect(existsSync(shortcutPath(s.options.places))).toBe(true);
     expect(pathOf(s.registry, environmentKey)?.text).toBe(bin);
     expect(s.registry.has(appsKey)).toBe(true);
+  });
+
+  test("an entry that cannot be taken back is named, and the others still go", async () => {
+    const s = setUp();
+    const { environmentKey, appsKey } = s.options.places;
+    await placeWindowsEntries(s.options);
+    s.registry.beforeWrite = (key) => {
+      if (key === environmentKey) throw new Error("reg.exe failed");
+    };
+    const done = await removeWindowsEntries({ ...s.options, created: ALL_ADDED });
+    expect(done).toEqual({
+      removed: [WINDOWS_CREATED.startMenu, WINDOWS_CREATED.apps],
+      kept: [],
+      failed: [WINDOWS_CREATED.path],
+    });
+    expect(s.registry.has(appsKey)).toBe(false);
   });
 
   test("a reinstall that fails at its first write leaves the working install's entries as they were", async () => {
@@ -303,16 +321,19 @@ describe("[A2.install.uninstall-ends] what the Windows uninstall ends of the pro
     { pid: 50, ppid: 3, path: `${bin}\\ttasks.exe` },
     { pid: 51, ppid: 50, path: node },
     // Another program in the shared command folder, one named like TTasks, a folder that starts
-    // with the root's name, a TTasks launcher of another install, one Windows gives no path for.
+    // with the root's name, a TTasks launcher of another install, one Windows gives no path for,
+    // and programs of the person's below a root that is also their data home.
     { pid: 60, ppid: 2, path: `${bin}\\other-tool.exe` },
     { pid: 61, ppid: 2, path: `${bin}\\ttasks-helper.exe` },
     { pid: 62, ppid: 2, path: `${root}-old\\node.exe` },
     { pid: 63, ppid: 2, path: String.raw`C:\tools\bin\ttasks.exe` },
     { pid: 64, ppid: 2, path: "" },
+    { pid: 65, ppid: 2, path: `${root}\\spaces\\tools\\build.exe` },
+    { pid: 66, ppid: 2, path: `${root}\\versions-old\\node.exe` },
   ];
-  const lookAlikes = [1, 2, 3, 60, 61, 62, 63, 64];
+  const lookAlikes = [1, 2, 3, 60, 61, 62, 63, 64, 65, 66];
 
-  test("only the program's own processes are ever ended: below its root or its two launchers by exact path, never by name, never the uninstall or what it runs under", () => {
+  test("only the program's own processes are ever ended: in its version folders or its two launchers by exact path, never by name, never the uninstall or what it runs under", () => {
     const ids = (self: number[]) =>
       programProcesses(desktop, root, bin, self)
         .map((p) => p.pid)
@@ -400,11 +421,5 @@ describe("[A2.install.uninstall-ends] what the Windows uninstall ends of the pro
     const me = all.find((p) => p.pid === process.pid);
     expect(me?.ppid).toBe(process.ppid);
     expect(me?.path.toLowerCase()).toBe(process.execPath.toLowerCase());
-    // Found below a root, and spared as the uninstall itself.
-    const folder = dirname(process.execPath);
-    const there = (self: number[]) =>
-      programProcesses(all, folder, bin, self).some((p) => p.pid === process.pid);
-    expect(there([])).toBe(true);
-    expect(there([process.pid])).toBe(false);
   });
 });

@@ -208,10 +208,17 @@ function removeOrSetAside(path: string, holding: string | undefined, aside: stri
   aside.push(path);
 }
 
+/** A removal that failed: its path, and the code the OS gave. */
+export interface Failed {
+  readonly path: string;
+  readonly code: string | undefined;
+}
+
 /**
  * Removes what the plan names, in its order, then install.json when nothing failed. Returns what
  * went, the folders that stay because they hold something the install did not place, each path
- * that could not go, with why, and the files in use that went to `holding` (Windows).
+ * that could not go, and the files in use that went to `holding` (Windows). A folder that holds
+ * only what could not go is neither: that is named once, as failed.
  */
 export function applyUninstall(
   plan: UninstallPlan,
@@ -219,19 +226,22 @@ export function applyUninstall(
 ): {
   removed: string[];
   kept: string[];
-  failed: string[];
+  failed: Failed[];
   aside: string[];
 } {
   const removed: string[] = [];
   const kept: string[] = [];
-  const failed: string[] = [];
+  const failed: Failed[] = [];
   const aside: string[] = [];
+  const stays = new Set<string>();
   const remove = (removal: Removal) => {
     try {
       if (removal.kind === "empty-folder") {
         if (!existsSync(removal.path)) return;
-        if (readdirSync(removal.path).length > 0) {
-          kept.push(removal.path);
+        const names = readdirSync(removal.path);
+        if (names.length > 0) {
+          if (names.every((name) => stays.has(join(removal.path, name)))) stays.add(removal.path);
+          else kept.push(removal.path);
           return;
         }
         rmdirSync(removal.path);
@@ -245,7 +255,8 @@ export function applyUninstall(
       }
       removed.push(removal.path);
     } catch (error) {
-      failed.push(`${removal.path} (${(error as NodeJS.ErrnoException).code ?? "an error"})`);
+      failed.push({ path: removal.path, code: (error as NodeJS.ErrnoException).code });
+      stays.add(removal.path);
     }
   };
   for (const removal of plan.removals) remove(removal);
@@ -257,7 +268,7 @@ export function applyUninstall(
 export async function removeOwnWindowsEntries(
   layout: Layout,
   created: ReadonlySet<string>,
-): Promise<{ removed: WindowsEntry[]; kept: string[] }> {
+): Promise<{ removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] }> {
   const folder = system32();
   if (folder === undefined) throw new InstallError("Windows' System32 folder was not found.", 1);
   return removeWindowsEntries({
@@ -296,10 +307,11 @@ const PROCESSES: ProcessTable = {
 };
 
 /**
- * The program's processes, the only ones an uninstall ends: an executable below this install's
- * root, or exactly one of its two stable launchers in its command folder `bin`. Never a process
- * by its name, so another program in the shared command folder is never one; and never the
- * uninstall itself or a process it runs under, whose end would cut it short.
+ * The program's processes, the only ones an uninstall ends: an executable in one of this install's
+ * version folders, or exactly one of its two stable launchers in its command folder `bin`. Not
+ * anything else below the root, which a separate install shares with its data. Never a process by
+ * its name, so another program in the shared command folder is never one; and never the uninstall
+ * itself or a process it runs under, whose end would cut it short.
  */
 export function programProcesses(
   all: readonly Running[],
@@ -310,7 +322,7 @@ export function programProcesses(
   const launchers = [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`].map((exe) =>
     win32.join(bin, exe).toLowerCase(),
   );
-  const below = `${win32.normalize(root).replace(/\\+$/, "")}\\`.toLowerCase();
+  const below = `${win32.join(root, "versions")}\\`.toLowerCase();
   const byPid = new Map(all.map((p) => [p.pid, p]));
   const spared = new Set<number>();
   for (const start of self) {
@@ -377,35 +389,50 @@ function named(found: readonly Running[], all: readonly Running[]): string[] {
 /**
  * Windows, once the window was asked to close and the service stopped: ends what still runs of
  * the program. What nobody asked to end goes at once, also one started meanwhile; the window and
- * the supervisor get `waitMs` to end on their own first. Returns what it ended, named, and the IDs
- * that still run then: their files are moved aside, and go once they ended.
+ * the supervisor get `waitMs` to end on their own first. Returns what it ended, named: only what a
+ * list read after its end no longer shows. And what still runs then, by ID and named: their files
+ * are moved aside, and go once they ended.
  */
 export async function endRunning(
   layout: Layout,
   waitMs = 30_000,
   table: ProcessTable = PROCESSES,
-): Promise<{ ended: string[]; left: number[] }> {
+): Promise<{ ended: string[]; left: number[]; running: string[] }> {
   const bin = commandFolder(layout.root);
   const asked = Date.now() + waitMs;
   const last = asked + 5_000;
-  const ended = new Map<number, Running>();
+  const killed = new Map<number, Running>();
   const seen = new Map<number, Running>();
+  // The program's processes in the last list that could be read: an unread list proves nothing.
+  let left: Running[] | undefined;
+  let unread = 0;
   for (;;) {
-    let left: Running[];
+    let listed: Running[] | undefined;
     try {
-      const listed = await table.list();
+      listed = await table.list();
+      unread = 0;
+    } catch {
+      unread += 1;
+    }
+    if (listed !== undefined) {
       for (const p of listed) seen.set(p.pid, p);
       left = programProcesses(listed, layout.root, bin, table.self);
-    } catch {
-      left = [];
     }
-    if (left.length === 0 || Date.now() >= last) {
-      const gone = [...ended.values()].filter((p) => !left.some((l) => l.pid === p.pid));
-      return { ended: named(gone, [...seen.values()]), left: left.map((p) => p.pid) };
+    if (left?.length === 0 || unread >= 3 || Date.now() >= last) {
+      const still = left ?? [];
+      const gone = [...killed.values()].filter((p) => !still.some((l) => l.pid === p.pid));
+      const all = [...seen.values()];
+      return {
+        ended: named(gone, all),
+        left: still.map((p) => p.pid),
+        running: named(still, all),
+      };
     }
-    for (const p of Date.now() >= asked ? left : notAsked(left, bin)) {
-      table.kill(p.pid);
-      ended.set(p.pid, p);
+    if (listed !== undefined && left !== undefined) {
+      for (const p of Date.now() >= asked ? left : notAsked(left, bin)) {
+        table.kill(p.pid);
+        killed.set(p.pid, p);
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

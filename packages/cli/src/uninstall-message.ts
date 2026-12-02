@@ -22,27 +22,56 @@ export interface UninstallFacts {
   readonly backups: string;
 }
 
+/** The agent apps' step: the homes it took an entry or a block from, what stays, what failed. */
+export interface AgentsTaken {
+  /** Each home once, by its app's name; its instance only where one app has two homes. */
+  readonly removed: readonly {
+    readonly app: string;
+    readonly home: string;
+    readonly instance?: string;
+  }[];
+  /** What the person changed, or setup did not write: it stays, with why in a few words. */
+  readonly kept: readonly { readonly what: string; readonly file: string; readonly why: string }[];
+  /** What could not be taken back, each in one line: the uninstall stops there. */
+  readonly failed: readonly string[];
+}
+
 /** What the uninstall did, step by step. */
 export interface UninstallDone {
-  /** The agent apps' step changed something; what it said about it, line by line. */
-  readonly agents: { readonly changed: boolean; readonly lines: readonly string[] };
+  readonly agents: AgentsTaken;
   /** The service's entry was taken back. */
   readonly service: boolean;
-  /** Windows: the account entries that went, and those that stay, with why. */
+  /** Windows: the account entries that went, those that stay with why, and those that failed. */
   readonly windowsEntries: {
     readonly startMenu: boolean;
     readonly path: boolean;
     readonly apps: boolean;
     readonly kept: readonly string[];
+    readonly failed: readonly string[];
   };
-  /** Windows: what still ran of the program and was ended. */
+  /** Windows: what still ran of the program and was seen gone after its end. */
   readonly ended: readonly string[];
+  /** Windows: what still runs of the program: its files go once it ends. */
+  readonly running: readonly string[];
   readonly removed: readonly string[];
   /** Folders that stay because they hold files the install did not place. */
   readonly kept: readonly string[];
-  /** What could not be removed, with why: it is left for the person. */
-  readonly failed: readonly string[];
+  /** What could not be removed, and the code the OS gave: it is left for the person. */
+  readonly failed: readonly { readonly path: string; readonly code: string | undefined }[];
 }
+
+/** Why a path could not be removed, in words. */
+function failedWhy(code: string | undefined): string {
+  if (code === "EBUSY") return "in use by a running program";
+  if (code === "EPERM" || code === "EACCES") return "no permission";
+  return "it could not be removed";
+}
+
+const WINDOWS_ENTRY: Readonly<Record<string, string>> = {
+  "windows:start-menu": "its Start menu entry",
+  "windows:path": "the entry it added to your Path",
+  "windows:apps": "its entry in Settings > Apps",
+};
 
 /** "a", "a and b", "a, b and c". */
 const listed = (items: readonly string[]): string =>
@@ -59,19 +88,33 @@ function rows(style: TerminalStyle, list: readonly [string, readonly string[]][]
     );
 }
 
-/** The program and its command, as the paths among `paths` show them. */
+/**
+ * The program and its command, as the paths among `paths` show them. `partly`: something of the
+ * program stays, so only the versions that went are named, not the program.
+ */
 function programLines(
   facts: UninstallFacts,
   paths: readonly string[],
   versions: readonly string[],
   style: TerminalStyle,
+  partly = false,
 ): string[] {
-  const { dirname } = facts.platform === "win32" ? win32 : posix;
+  const { basename, dirname } = facts.platform === "win32" ? win32 : posix;
   const command = paths.some((path) => dirname(path) === facts.bin);
   const program = paths.some((path) => path.startsWith(facts.root));
   const which = versions.length === 0 ? "" : ` (${listed(versions)})`;
+  const went = facts.removals
+    .filter((r) => r.kind === "version" && paths.includes(r.path))
+    .map((r) => basename(r.path));
+  const what = !partly
+    ? [`the program${which}, in ${style.dim(facts.root)}`]
+    : went.length === 0
+      ? []
+      : [
+          `${went.length === 1 ? "version" : "versions"} ${listed(went)}, in ${style.dim(facts.root)}`,
+        ];
   return [
-    ...(program ? [`the program${which}, in ${style.dim(facts.root)}`] : []),
+    ...(program ? what : []),
     ...(command ? [`the ${style.command(CLI_NAME)} command, in ${style.dim(facts.bin)}`] : []),
   ];
 }
@@ -135,18 +178,30 @@ export function uninstalledMessage(
     ...entryWords(done.removed.includes(facts.desktopEntry ?? "\0"), done.windowsEntries),
     ...(done.windowsEntries.path ? ["the entry it added to your Path"] : []),
   ];
+  const partly = done.failed.some((f) => f.path.startsWith(facts.root));
   const removed = [
-    ...programLines(facts, done.removed, [], style),
+    ...programLines(facts, done.removed, [], style, partly),
     ...(entries.length === 0 ? [] : [listed(entries)]),
-    ...(done.agents.changed ? ["its entries in your agent apps"] : []),
-    ...done.agents.lines.map((line) => `  ${style.dim(line)}`),
+    ...(done.agents.removed.length === 0 ? [] : ["its entries in your agent apps"]),
+    ...done.agents.removed.map(
+      (h) =>
+        `  ${h.app}${h.instance === undefined ? "" : ` (instance ${h.instance})`}, in ${style.dim(h.home)}`,
+    ),
   ];
   const kept = [
     ...keptLines(facts, style),
     ...done.kept.map((path) => `${style.dim(path)}, which holds files the install did not place`),
     ...done.windowsEntries.kept,
+    ...done.agents.kept.map((k) => `${k.what}, in ${style.dim(k.file)}: ${k.why}`),
   ];
-  const whole = done.failed.length === 0;
+  const left = [
+    ...done.failed.map((f) => `${style.warn(f.path)}: ${failedWhy(f.code)}`),
+    ...done.windowsEntries.failed.map(
+      (entry) => `${style.warn(WINDOWS_ENTRY[entry] ?? entry)}: it could not be taken back`,
+    ),
+    ...done.running.map((name) => `${style.warn(name)}: its files go once it ends`),
+  ];
+  const whole = done.failed.length === 0 && done.windowsEntries.failed.length === 0;
   const result = whole
     ? `${style.done(`${PRODUCT_NAME}'s program is uninstalled`)}.`
     : `${style.warn(`${PRODUCT_NAME}'s program is not fully uninstalled`)}: remove what is left by hand.`;
@@ -156,7 +211,7 @@ export function uninstalledMessage(
     ...rows(style, [
       ["Removed", removed],
       ["Ended", done.ended],
-      ["Left", done.failed.map((path) => style.warn(path))],
+      ["Left", left],
       ["Kept", kept],
       [
         "Reinstall",

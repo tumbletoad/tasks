@@ -296,41 +296,51 @@ const OWN_IN_BIN = new RegExp(`^${PRODUCT_ID}w?\\.exe(?:\\.old-\\d+)?$`, "i");
  */
 export async function removeWindowsEntries(
   o: Omit<WindowsEntryOptions, "writeShortcut"> & { readonly created: ReadonlySet<string> },
-): Promise<{ removed: WindowsEntry[]; kept: string[] }> {
+): Promise<{ removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] }> {
   const removed: WindowsEntry[] = [];
   const kept: string[] = [];
-  const shortcut = shortcutPath(o.places);
-  if (o.created.has(WINDOWS_CREATED.startMenu) && existsSync(shortcut)) {
+  const failed: WindowsEntry[] = [];
+  // Each entry on its own: one that cannot be taken back leaves the others to go.
+  const each = async (entry: WindowsEntry, take: () => Promise<boolean>) => {
+    if (!o.created.has(entry)) return;
+    try {
+      if (await take()) removed.push(entry);
+    } catch {
+      failed.push(entry);
+    }
+  };
+  await each(WINDOWS_CREATED.startMenu, () => {
+    const shortcut = shortcutPath(o.places);
+    if (!existsSync(shortcut)) return Promise.resolve(false);
     rmSync(shortcut, { force: true });
-    removed.push(WINDOWS_CREATED.startMenu);
-  }
-  if (o.created.has(WINDOWS_CREATED.path)) {
+    return Promise.resolve(true);
+  });
+  await each(WINDOWS_CREATED.path, async () => {
     const path = await readPath(o);
     const next = withoutPathEntry(path?.text, o.bin, o.env);
+    if (path === undefined || next === undefined) return false;
     const others = existsSync(o.bin) ? readdirSync(o.bin).filter((n) => !OWN_IN_BIN.test(n)) : [];
-    if (path !== undefined && next !== undefined && others.length > 0) {
+    if (others.length > 0) {
       kept.push(
         `the PATH entry ${o.bin}: other programs are in that folder (${others.join(", ")})`,
       );
-    } else if (path !== undefined && next !== undefined) {
-      if (next === "") await o.registry.remove(o.places.environmentKey, "Path");
-      else await o.registry.setValue(o.places.environmentKey, "Path", path.type, next);
-      await announceEnvironment(o.run);
-      removed.push(WINDOWS_CREATED.path);
+      return false;
     }
-  }
-  const apps = await o.registry.values(o.places.appsKey);
-  if (
-    o.created.has(WINDOWS_CREATED.apps) &&
-    apps?.get("uninstallstring")?.data === uninstallCommand(o.bin)
-  ) {
+    if (next === "") await o.registry.remove(o.places.environmentKey, "Path");
+    else await o.registry.setValue(o.places.environmentKey, "Path", path.type, next);
+    await announceEnvironment(o.run);
+    return true;
+  });
+  await each(WINDOWS_CREATED.apps, async () => {
+    const apps = await o.registry.values(o.places.appsKey);
+    if (apps?.get("uninstallstring")?.data !== uninstallCommand(o.bin)) return false;
     for (const [name] of appsValues(o)) {
       if (apps.has(name.toLowerCase())) await o.registry.remove(o.places.appsKey, name);
     }
     await o.registry.removeEmptyKey(o.places.appsKey);
-    removed.push(WINDOWS_CREATED.apps);
-  }
-  return { removed, kept };
+    return true;
+  });
+  return { removed, kept, failed };
 }
 
 /**

@@ -50,3 +50,21 @@ export function rowAccess(call: RowCall): Access {
     },
   };
 }
+
+/**
+ * The uninstall's access: a revoke with no service to answer counts as done, so the entry still
+ * goes. Its row stays, and gives nothing while no service runs; the next setup keeps or renews it.
+ * A service that answers and refuses still stops the home.
+ */
+export function revokeWithoutService(access: Access): Access {
+  return {
+    ...access,
+    async revoke(home) {
+      try {
+        await access.revoke(home);
+      } catch (error) {
+        if (!(error instanceof AppError && error.code === "service_unavailable")) throw error;
+      }
+    },
+  };
+}

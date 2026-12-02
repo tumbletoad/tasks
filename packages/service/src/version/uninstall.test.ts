@@ -255,7 +255,7 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
   });
 
   test.runIf(!windows && process.getuid?.() !== 0)(
-    "a removal that fails leaves install.json, so a second run finds what is left",
+    "a removal that fails leaves install.json, so a second run finds what is left, and its folders are not called the person's",
     () => {
       const layout = dailyLayout();
       installed(layout);
@@ -263,8 +263,11 @@ describe("[A2.install.daily-uninstall] the daily install's command and its unins
       chmodSync(versions, 0o500);
       try {
         const done = applyUninstall(planUninstall(layout, platform));
-        expect(done.failed.join("\n")).toContain(join(versions, VERSION));
+        expect(done.failed).toEqual([{ path: join(versions, VERSION), code: "EACCES" }]);
         expect(existsSync(join(layout.state, "install.json"))).toBe(true);
+        // versions/ and the root hold only what could not go: that is said once, as failed.
+        expect(done.kept).not.toContain(versions);
+        expect(done.kept).not.toContain(layout.root);
       } finally {
         chmodSync(versions, 0o700);
       }
