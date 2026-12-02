@@ -48,8 +48,8 @@ describe("[A2.3.3.5.service-install.commands] ttasks service through the CLI", (
         expect(io.err).toContain("Run ttasks service --help");
         expect(io.err).not.toMatch(/secret-value/);
       }
-      // An agent's shell may not install, uninstall, stop or restart: refused before anything is
-      // read.
+      // An agent's shell may not install, uninstall, stop or restart: refused before anything
+      // changes. Install has no entry here to find already right.
       const agent = { TTASKS_HOME: home, CODEX_THREAD_ID: "t1" };
       // A preview of a verb that has none is a usage error, before the agent's-shell check: it
       // never reaches the service.
