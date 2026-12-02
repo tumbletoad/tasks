@@ -298,22 +298,16 @@ export function moveWith(root: Element | null, change: () => void): void {
   if (before !== undefined) shift(root, before, () => false);
 }
 
-/** The check circle takes its check: the fill and the mark grow into place. */
+/**
+ * The check circle takes its check: the mark comes in. By its opacity alone: a scale makes
+ * Chromium lift the rows below into a layer of their own, which it paints again from nothing, and
+ * over a long list they show blank for a few frames.
+ */
 export function answer(box: Element | null | undefined): void {
   if (!(box instanceof HTMLElement)) return;
   const time = timing("quick");
   if (time === undefined) return;
-  box.animate([{ scale: "0.8" }, { scale: "1" }], { ...time, pseudoElement: "::before" });
-  box.animate(
-    [
-      { opacity: 0, scale: "0.6" },
-      { opacity: 1, scale: "1" },
-    ],
-    {
-      ...time,
-      pseudoElement: "::after",
-    },
-  );
+  box.animate([{ opacity: 0 }, { opacity: 1 }], { ...time, pseudoElement: "::after" });
 }
 
 let expected = 0;
