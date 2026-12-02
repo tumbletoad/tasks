@@ -1,9 +1,9 @@
 // history.undo: undo the user's newest step in the space. The user's only:
 // one undo stack per human, shared by every tab and the user's CLI. A step is what Undo
 // is for: a check-off or a reopen, the Trash and out of it, a removed note, words, out of the
-// Inbox, a first filing, questions set aside, a new area or project, an unarchive. A change since to
-// what it wrote, or another actor's work on what it would take out of sight, keeps the step as it
-// is: `kept`, and the next undo reaches the step before it.
+// Inbox, a task's or a project's move, questions set aside, a new area or project, an unarchive.
+// A change since to what it wrote, or another actor's work on what it would take out of sight,
+// keeps the step as it is: `kept`, and the next undo reaches the step before it.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { WriteAsOf, idPattern, patterns, Replayed, RequestId, TaskRef } from "../schemas.ts";

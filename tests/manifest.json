@@ -2518,6 +2518,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.undo.move.e2e",
+      "title": "In the page against the real service, a task filed from one project into another comes back between its siblings by the toast's Undo, and a project moved into another comes back to its place among its siblings by Ctrl+Z, and Redo moves it again",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.calm.page.e2e",
       "title": "In the page against the real service, an undone check-off from its row and from its window comes back where a reload puts it; Archive keeps a project's heading where it stood, the way back where its actions were; a new subtask's field is not drawn in the control colour; a project's window says its folder line whole; a routine made in the page's own form and due today offers Skip in its window",
       "owner": "M5",

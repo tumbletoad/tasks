@@ -116,7 +116,6 @@ function tab(outcome: () => Promise<unknown>) {
     failed: () => false,
     onChanges: (listener) => store.onChanges(listener),
     rowOf: () => TASK,
-    space: () => SPACE.id,
     instances: () => [],
     newRequest: () => "rq-1",
     keeper: unsavedKeeper(SPACE.id),

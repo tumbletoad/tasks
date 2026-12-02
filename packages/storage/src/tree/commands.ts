@@ -5,7 +5,7 @@
 // caller with the space.
 import type { Row, SqlValue } from "../driver.ts";
 import { formatEntryRef, formatTaskRef, parseTaskRef } from "../refs.ts";
-import { positionBetween } from "../write/positions.ts";
+import { isPosition, positionBetween } from "../write/positions.ts";
 import { freeSlug } from "../write/slugs.ts";
 import { listPreference, type ScaleKey } from "../preferences.ts";
 import { isId, type Id } from "../ids.ts";
@@ -72,6 +72,11 @@ const SQL = {
   titled:
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
   lastPosition: "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind",
+  positionHeld:
+    "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = $kind AND position = $position",
+  positionBefore:
+    "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind " +
+    "AND position < $position",
   slugTaken: "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug",
   slugHeld:
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug AND id <> $id",
@@ -196,6 +201,18 @@ export const endOf = (tx: Tx, parent: string, kind: string): string => {
   const last = tx.get(SQL.lastPosition, { parent, kind })?.["p"];
   return positionBetween(typeof last === "string" ? last : undefined, undefined);
 };
+
+/**
+ * Where a move puts a child of `kind` under `parent`: at the end, or at `position`, the place it
+ * had there. A child that took that place since keeps it, and the moved one goes just before it.
+ */
+function placeOf(tx: Tx, parent: string, kind: string, position: string | undefined): string {
+  if (position === undefined) return endOf(tx, parent, kind);
+  const at = { parent, kind, position };
+  if (tx.get(SQL.positionHeld, at) === undefined) return position;
+  const before = tx.get(SQL.positionBefore, at)?.["p"];
+  return positionBetween(typeof before === "string" ? before : undefined, position);
+}
 
 export const refText = (tx: Tx, ref: unknown): string =>
   formatTaskRef(tx.space.refPrefix, Number(ref));
@@ -481,7 +498,8 @@ const taskMove: Run = (tx, input) => {
     problem("INVALID_TRANSITION", "A task cannot go under itself or its subtasks", "under");
   }
   const moved = task["parent_id"] !== to;
-  if (moved) tx.set("nodes", id, id, { place: { parent_id: to, position: endOf(tx, to, kind) } });
+  const position = placeOf(tx, to, kind, str(input, "position"));
+  if (moved) tx.set("nodes", id, id, { place: { parent_id: to, position } });
   return { task: { id, ref: refText(tx, task["ref"]) }, moved };
 };
 
@@ -915,8 +933,9 @@ const projectSet: Run = (tx, input) => {
 };
 
 /**
- * A project moves with everything under it, to the end of the space's or another project's. Only
- * a project of the same name there refuses it; a slug taken there becomes a free one.
+ * A project moves with everything under it, to the end of the space's or another project's, or to
+ * the `position` it had there. Only a project of the same name there refuses it; a slug taken there
+ * becomes a free one.
  */
 const projectMove: Run = (tx, input) => {
   const project = projectOf(tx, input["project"]);
@@ -937,7 +956,7 @@ const projectMove: Run = (tx, input) => {
   const taken = (slug: string) => tx.get(SQL.slugTaken, { parent: to, slug }) !== undefined;
   const slug = taken(String(project["slug"])) ? freeSlug(title, "project", taken) : undefined;
   tx.set("nodes", id, id, {
-    place: { parent_id: to, position: endOf(tx, to, "project") },
+    place: { parent_id: to, position: placeOf(tx, to, "project", str(input, "position")) },
     ...(slug === undefined ? {} : { slug }),
   });
   return { project: { id }, moved: true };
@@ -1068,12 +1087,20 @@ const checkUpdate: Check = (f) => {
   return { task, set };
 };
 
+/** Where among its new siblings a move puts it: its own place again, for an Undo. */
+const position = (f: Fields) => (k: string) => {
+  const value = f.raw(k);
+  return isPosition(value) ? value : f.fail("VALIDATION_FAILED", "Expected a position", k);
+};
+
+const checkFile: Check = (f) => {
+  required(f, "task");
+  return read(f, { task: (k) => f.name(k), under: (k) => f.name(k) });
+};
+
 const checkMove: Check = (f) => {
   required(f, "task");
-  return read(f, {
-    task: (k) => f.name(k),
-    under: (k) => f.name(k),
-  });
+  return read(f, { task: (k) => f.name(k), under: (k) => f.name(k), position: position(f) });
 };
 
 const checkFinish: Check = (f) => {
@@ -1156,7 +1183,11 @@ const checkProjectSet: Check = (f) => {
 
 const checkProjectMove: Check = (f) => {
   required(f, "project");
-  return read(f, { project: (k) => f.name(k), under: (k) => f.name(k) });
+  return read(f, {
+    project: (k) => f.name(k),
+    under: (k) => f.name(k),
+    position: position(f),
+  });
 };
 
 const checkNothing: Check = (f) => read(f, {});
@@ -1352,7 +1383,7 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
     stands: () => ["task.context_append"],
     task: onTheTask,
   },
-  "task.file": { check: checkMove, run: move, stands: () => ["task.move"], task: onTheTask },
+  "task.file": { check: checkFile, run: move, stands: () => ["task.move"], task: onTheTask },
   "project.make": { check: checkProjectCreate, run: create, stands: () => ["project.create"] },
   "area.create": { check: checkAreaCreate, run: areaCreate, stands: () => ["area.create"] },
 };

@@ -68,7 +68,6 @@ describe("[A5.3.11.web.edit-queue] the page's own leaving ends a wait behind ano
       failed: () => false,
       onChanges: (listener) => store.onChanges(listener),
       rowOf: () => TASK,
-      space: () => SPACE.id,
       instances: () => [],
       newRequest: () => `rq-${String((requests += 1))}`,
     });

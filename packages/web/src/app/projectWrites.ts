@@ -1,15 +1,17 @@
 // A tree project's name and place, changed from its screen through organize, in turn with the
 // page's other edits and from the base the screen read: a change made elsewhere since is a
-// conflict, never overwritten. Neither is a step Undo takes: renaming or moving again puts it back.
+// conflict, never overwritten. A move is a step Undo takes back, as the service counts it; a rename
+// is put back by renaming again.
 import { useContext, useMemo } from "react";
 import { Session } from "../context.ts";
 import { useEdits } from "../edit/useEdits.ts";
+import type { Msg } from "../row/model.ts";
 
 export interface ProjectWrites {
   readonly rename: (project: string, name: string, base: string | undefined) => Promise<unknown>;
-  /** Into the project `under`, or to the top; `where` names that place in the toast. */
+  /** A project into the project `under`, or to the top; `where` names that place in the toast. */
   readonly move: (
-    project: string,
+    project: { readonly id: string; readonly title: string },
     under: string | undefined,
     where: string,
     base: string | undefined,
@@ -27,6 +29,7 @@ export function useProjectWrites(): ProjectWrites {
         readonly values: Record<string, string>;
       },
       base: string | undefined,
+      undone?: Msg,
     ) =>
       edits.write(
         (request, sent) =>
@@ -37,7 +40,7 @@ export function useProjectWrites(): ProjectWrites {
             ...(sent === undefined ? {} : { base: sent }),
           }),
         (result) => (result.result === "no_change" ? undefined : done),
-        { base },
+        { base, ...(undone === undefined ? {} : { undo: true, undone }) },
       );
     return {
       rename: (project, name, base) =>
@@ -49,9 +52,10 @@ export function useProjectWrites(): ProjectWrites {
       move: (project, under, where, base) =>
         manage(
           // The tree's word for its top.
-          { action: "move", path: project, to: under ?? "space" },
-          { id: "toast.moved", values: { value: where } },
+          { action: "move", path: project.id, to: under ?? "space" },
+          { id: "toast.moved", values: { value: where, thing: project.title } },
           base,
+          { id: "toast.undone", values: { thing: project.title } },
         ),
     };
   }, [api, edits]);
