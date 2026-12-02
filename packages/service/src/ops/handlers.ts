@@ -60,9 +60,7 @@ import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import {
   byFolder,
-  checkOperations,
   commandStands,
-  RequestProblem,
   folderKey,
   formatEntryRef,
   formatTaskRef,
@@ -77,7 +75,6 @@ import {
   type InsideFolder,
   type Id,
   type EffortMove,
-  type Operation,
   type OpResult,
   type PageOwner,
   type SourceFields,
@@ -449,61 +446,6 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
 
 /** A task's texts: cleared, they are empty, where another field is none. */
 export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
-
-/**
- * One of today's operations, as the tree's own command that stands for it: a slot
- * each, answered as the operation is.
- */
-function toolCommand(op: Operation): TreeCommand {
-  switch (op.kind) {
-    default:
-      throw new AppError({
-        code: "internal",
-        message: "The service built an operation it sends no command of the tree's for.",
-      });
-  }
-}
-
-/**
- * Sends today's operations as the tree's commands that stand for them. The operations are held to
- * today's rules first, by the names and indexes they have there. A refusal's task is found from
- * the operations.
- */
-function submitOperations(
-  call: Call,
-  sent: readonly Operation[],
-  options: Parameters<typeof submit>[2] = {},
-): Promise<WriteResult> {
-  const checked = checkedOperations(call, sent);
-  return submit(call, { commands: checked.map(toolCommand) }, { ...options, operations: checked });
-}
-
-/**
- * A request's operations held to today's rules, as the writer held a request of them: how many,
- * each by its own rules at its index, and a draft that may match by source key. A refusal is in
- * its words and names its field (`ops`, `ops[i]...`); the checked operations, normalised as the
- * writer took them, go on.
- */
-function checkedOperations(call: Call, sent: readonly Operation[]): Operation[] {
-  try {
-    return checkOperations(sent);
-  } catch (error) {
-    if (!(error instanceof RequestProblem)) throw error;
-    const { code, message, field } = error.problem;
-    const refused: WriteResult = {
-      status: "rejected",
-      as_of: "",
-      epoch: 0,
-      incarnation: "" as Id<"ai">,
-      seq: 0,
-      results: [],
-      conflicts: [],
-      warnings: [],
-      error: { code, message, ...(field === undefined ? {} : { field }) },
-    };
-    throw resultFailure(refused, {}, undefined, faceOf(call));
-  }
-}
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
 function taskOfCommand(sent: TreeCommand | undefined): string | undefined {
@@ -1167,8 +1109,6 @@ async function submit(
     readonly inserted?: { readonly at: number; readonly count: number };
     /** The input path of the caller's own operation `i`, with the field a refusal names. */
     readonly pathOf?: PathOf;
-    /** Today's operations the tree's commands stand for, by slot: whose task a refusal is of. */
-    readonly operations?: readonly Operation[];
     /** The task every command of the request writes on, as the caller named it. */
     readonly task?: string;
   } = {},
@@ -1263,23 +1203,11 @@ async function submit(
     // on a task, which answers as the operation it stands for.
     const at = result.error?.op;
     const task =
-      options.task ??
-      (options.operations !== undefined
-        ? refusedTask(options.operations, result)
-        : at === undefined
-          ? undefined
-          : taskOfCommand(commandAt(sent, at)));
+      options.task ?? (at === undefined ? undefined : taskOfCommand(commandAt(sent, at)));
     throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
   return result;
-}
-
-/** The task a refused operation names, as the request gave it (a reference or an ID). */
-function refusedTask(ops: readonly Operation[], result: WriteResult): string | undefined {
-  const at = result.error?.op;
-  const op = at === undefined ? undefined : ops[at];
-  return keyText(op !== undefined && "task" in op ? op.task : undefined);
 }
 
 const keyText = (key: unknown): string | undefined => (typeof key === "string" ? key : undefined);

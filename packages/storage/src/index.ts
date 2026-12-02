@@ -285,7 +285,6 @@ export {
 } from "./write/folders.ts";
 export { PAGE_SHOWN } from "./write/pages.ts";
 export {
-  checkOperations,
   RequestProblem,
   formatAsOf,
   incarnationTag,
@@ -314,9 +313,7 @@ export {
   type LaunchEvidence,
   type LaunchState,
   type LaunchTransition,
-  type Operation,
   type PageOwner,
-  type OperationKind,
   type OpResult,
   type Origin,
   type PrefSet,

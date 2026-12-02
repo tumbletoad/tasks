@@ -1032,16 +1032,6 @@ export class Fields {
     return value;
   }
 
-  /** An area or project: an ID or a slug, or null for none. */
-  group(key: string): string | null {
-    const value = this.raw(key);
-    if (value === null) return null;
-    if (typeof value !== "string" || value === "" || value.length > 120) {
-      return this.fail("VALIDATION_FAILED", "Expected an ID, a slug or null", key);
-    }
-    return value;
-  }
-
   boolean(key: string): boolean {
     const value = this.raw(key);
     if (typeof value !== "boolean")
@@ -1123,16 +1113,6 @@ const fields = (value: unknown, path: string, op?: number): Fields => new Fields
 const BRIEF = { chars: WRITE_LIMITS.brief, line: true, empty: true } as const;
 /** A page's body, a description, a text for agents: Markdown, which may be empty. */
 const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
-
-export function checkOperation(value: unknown, i: number): Operation {
-  const f = fields(value, `ops[${String(i)}]`, i);
-  const kind = f.oneOf("kind", OPERATION_KINDS);
-  let op: Operation;
-  switch (kind) {
-  }
-  f.done();
-  return op;
-}
 
 /**
  * A run's evidence (A4 3.16): A4's keys only, each with a value of its kind, refused under the
@@ -1501,17 +1481,6 @@ export function checkHistoryEnvelope(f: Fields, envelope: Envelope): void {
   if (envelope.active !== undefined) {
     f.fail("VALIDATION_FAILED", "An undo or redo takes no active", "active");
   }
-}
-
-/**
- * A request's operations: at most `WRITE_LIMITS.ops` of them, each by its own rules, and a draft
- * that may match a task by source key named only where a match can take it.
- */
-export function checkOperations(list: readonly unknown[]): Operation[] {
-  if (list.length > WRITE_LIMITS.ops) {
-    fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} operations`, "ops");
-  }
-  return list.map((op, i) => checkOperation(op, i));
 }
 
 /**

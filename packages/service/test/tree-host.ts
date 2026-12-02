@@ -12,7 +12,6 @@ import {
   type Connection,
   type Credential,
   type Id,
-  type Operation,
   type ReceiptLookup,
   type SpaceWriterHandle,
   type WorkerConnection,
@@ -28,10 +27,10 @@ import { readerOf } from "./harness.ts";
 export const TREE_MACHINE = FIXTURE_MACHINE;
 
 /**
- * What a read's fixture writes: one of the tree's own commands, a new task and the sources linked
- * to it, or an operation in today's notation, as far as the tree's commands carry it.
+ * What a read's fixture writes: one of the tree's own commands, or a new task and the sources
+ * linked to it, which go in one block of drafts.
  */
-export type FixtureOp = TreeCommand | NewTask | NewSource | Operation;
+export type FixtureOp = TreeCommand | NewTask | NewSource;
 
 /** A new task as a fixture writes it: its fields in the tree's names, `under` its project. */
 export interface NewTask {
@@ -295,15 +294,11 @@ export function entryCommand(op: EntryOp): TreeCommand {
   }
 }
 
-/** The tree's command for one operation that is not a new task, as the service sends it. */
-function toolCommand(op: Operation | NewSource): TreeCommand {
-  switch (op.kind) {
-    case "source.add":
-      return { command: "source.link", input: { on: op.task, source: op.source } };
-    default:
-      throw new Error(`No tree command for ${String((op as { kind: unknown }).kind)}`);
-  }
-}
+/** A source linked to a task outside a block of drafts, as the tree's command. */
+const linked = (op: NewSource): TreeCommand => ({
+  command: "source.link",
+  input: { on: op.task, source: op.source },
+});
 
 /** A new task as a draft of the tree's `tasks.draft`. */
 function draftOf(op: NewTask): Record<string, unknown> {
@@ -339,13 +334,14 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
       if (op.id !== undefined) block.byId.set(op.id, draft);
       continue;
     }
-    const named = "task" in op ? block?.byId.get(op.task) : undefined;
-    if (op.kind === "source.add" && named !== undefined) {
+    // A source of a draft of this block goes in with it; another is linked on its own.
+    const named = block?.byId.get(op.task);
+    if (named !== undefined) {
       named.sources.push(op.source);
       continue;
     }
     block = undefined;
-    commands.push(toolCommand(op));
+    commands.push(linked(op));
   }
   return commands;
 }
