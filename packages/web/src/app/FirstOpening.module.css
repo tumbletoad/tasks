@@ -43,6 +43,7 @@
   animation-delay: calc(var(--k-calm-long) * 0.35);
 }
 
+.step[data-step="welcome"]:not([data-again]) .found,
 .step[data-step="welcome"]:not([data-again]) .go {
   animation: arrive var(--k-calm) var(--k-calm-ease) both;
   animation-delay: calc(var(--k-calm-long) * 0.6);
@@ -151,6 +152,11 @@
   align-items: center;
   gap: 12px;
   width: min(100%, 280px);
+}
+
+.found {
+  width: min(100%, 360px);
+  align-self: center;
 }
 
 .go > * {

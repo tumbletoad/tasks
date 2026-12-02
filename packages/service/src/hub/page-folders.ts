@@ -2,6 +2,8 @@
 // a new folder, and where a project's folders are. Only the person reaches these: the page's
 // sign-in, or a person at a terminal. An agent's tools and a script get no way to list a person's
 // disk through TTasks. The paths travel in request bodies only, never in a URL or a log line.
+import { join } from "node:path";
+import { SPACES_FOLDER } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import type { ConnectionClass } from "../local/index.ts";
 import { isUserClass } from "../ops/caller.ts";
@@ -19,7 +21,7 @@ import {
 import { readProjectFolderAll, readProjectFolders } from "../ops/read.ts";
 
 export interface PageFoldersHost {
-  readonly ops: Pick<OpsHost, "machine" | "spaces" | "platform" | "home">;
+  readonly ops: Pick<OpsHost, "machine" | "spaces" | "platform" | "home" | "dataFolder">;
   /** The disk as the chooser reads it. Default: this machine's. */
   readonly fs?: ListFs;
   /** How long one look may take. */
@@ -102,11 +104,15 @@ export function pageFolderVerbs(host: PageFoldersHost): {
     list: async (params, cls, space) => {
       personOnly(cls);
       const text = pathOf(params, "path", false);
+      const data = host.ops.dataFolder;
       return listFolders(text, {
         home: homeOf(),
         platform,
         fs,
         projects: await projectsOf(space),
+        ...(params["spaces"] === true && data !== undefined
+          ? { spaces: join(data, SPACES_FOLDER) }
+          : {}),
         ...(host.ms === undefined ? {} : { ms: host.ms }),
       });
     },

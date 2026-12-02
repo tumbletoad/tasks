@@ -1,15 +1,18 @@
 // New space and Open folder: one name and one button make a space, its prefix and folder proposed
 // from the name and shown, and changed only behind a small "Choose another prefix or folder". Open
-// folder takes a folder that holds a space already. The space switcher shows the form with its
-// heading and a way to the other one; the first opening gives it its own heading and Back.
+// folder offers the spaces found in the folder new spaces go to, and takes a folder that holds a
+// space already. The space switcher shows the form with its heading and a way to the other one; the
+// first opening gives it its own heading and Back.
 import { useEffect, useId, useState, type SyntheticEvent } from "react";
 import { Button, Heading } from "react-aria-components";
-import { Refused, SignedOut, type MadeSpace } from "../api.ts";
+import { Refused, type FoundSpaces as Found, type MadeSpace } from "../api.ts";
 import { FolderField } from "../folder/FolderField.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
+import { useFailure } from "./failure.ts";
 import { useFocusOnOpen } from "./focus.ts";
-import { useAuth, useMachineApi } from "./session.tsx";
+import { FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
+import { useMachineApi } from "./session.tsx";
 import css from "./Setup.module.css";
 
 const styles = classes(css, [
@@ -44,16 +47,22 @@ export function SpaceForm({
   mode,
   onMade,
   dialog,
+  found,
 }: {
   readonly mode: SpaceFormMode;
   readonly onMade: (space: MadeSpace) => void;
   /** Absent: the first opening, which heads the form itself. */
   readonly dialog?: InDialog;
+  /**
+   * The spaces found, when the form's place asked for them: null until they come. Absent, Open
+   * folder asks itself.
+   */
+  readonly found?: Found | null;
 }) {
   return mode === "new" ? (
     <NewSpace onMade={onMade} dialog={dialog} />
   ) : (
-    <OpenFolder onMade={onMade} dialog={dialog} />
+    <OpenFolder onMade={onMade} dialog={dialog} found={found} />
   );
 }
 
@@ -105,19 +114,6 @@ function Field({
 function spaceThere(refused: Refused): string | undefined {
   const folder = refused.data["folder"];
   return refused.data["holds_space"] === true && typeof folder === "string" ? folder : undefined;
-}
-
-/** What the service said when it refused, with its next step, or the page's own words. */
-function useFailure(): (error: unknown, fallback: string) => string | undefined {
-  const auth = useAuth();
-  return (error, fallback) => {
-    if (error instanceof SignedOut) {
-      auth.signedOut();
-      return undefined;
-    }
-    if (!(error instanceof Refused) || error.said === undefined) return fallback;
-    return error.hint === undefined ? error.said : `${error.said} ${error.hint}`;
-  };
 }
 
 function NewSpace({
@@ -320,13 +316,17 @@ function NewSpace({
 function OpenFolder({
   onMade,
   dialog,
+  found: given,
 }: {
   readonly onMade: (space: MadeSpace) => void;
   readonly dialog: InDialog | undefined;
+  readonly found: Found | null | undefined;
 }) {
   const t = useT();
   const api = useMachineApi();
   const failure = useFailure();
+  const own = useFoundSpaces(api, given === undefined);
+  const found = given === undefined ? own : (given ?? undefined);
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -361,6 +361,7 @@ function OpenFolder({
           <p className={styles.lead}>{t("start.openLead")}</p>
         </>
       )}
+      <FoundSpaces api={api} found={found} onMade={onMade} />
       <FolderField
         api={api}
         label={t("start.folder")}
@@ -369,6 +370,7 @@ function OpenFolder({
         make={false}
         autoFocus
         placeholder={t("start.folderPlaceholder")}
+        spaces
       />
       {error === undefined ? null : (
         <p className={styles.error} role="alert" data-machine="">

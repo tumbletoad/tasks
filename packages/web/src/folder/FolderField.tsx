@@ -53,6 +53,7 @@ export function FolderField({
   autoFocus = false,
   placeholder,
   describedBy,
+  spaces = false,
 }: {
   readonly api: Pick<Api, "folders" | "makeFolder">;
   readonly label: string;
@@ -64,6 +65,8 @@ export function FolderField({
   readonly autoFocus?: boolean;
   readonly placeholder?: string;
   readonly describedBy?: string;
+  /** Offer the folder new spaces go to as a place to begin. */
+  readonly spaces?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -88,7 +91,7 @@ export function FolderField({
     const newest = reads.current.begin("list");
     const timer = setTimeout(
       () => {
-        api.folders(value).then(
+        api.folders(value, spaces).then(
           (found) => {
             if (!newest()) return;
             setListing(found);
@@ -112,7 +115,7 @@ export function FolderField({
     return () => {
       clearTimeout(timer);
     };
-  }, [api, value]);
+  }, [api, value, spaces]);
 
   const choices = choicesOf(listing, make);
   const choose = (choice: Choice) => {
@@ -273,6 +276,9 @@ export function FolderField({
               </span>
               {choice.link === undefined ? null : (
                 <span className={styles.mark}>{t("folder.link")}</span>
+              )}
+              {choice.spaces === undefined ? null : (
+                <span className={styles.mark}>{t("folder.spaces")}</span>
               )}
               {choice.project === undefined ? null : (
                 <span className={styles.mark} dir="auto">

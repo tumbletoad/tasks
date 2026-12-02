@@ -118,6 +118,11 @@ export interface ListFacts {
   readonly platform: NodeJS.Platform;
   readonly fs: ListFs;
   readonly projects?: readonly KnownProject[];
+  /**
+   * The folder new spaces go to, offered as a place when it is there: it sits in the home's hidden
+   * data folder, which the home's listing leaves out.
+   */
+  readonly spaces?: string;
   readonly ms?: number;
   readonly scanMax?: number;
   readonly showMax?: number;
@@ -145,8 +150,15 @@ export type Listing =
   | {
       readonly kind: "start";
       readonly sep: string;
-      /** Where to begin: the home, and the folders that hold this space's project folders here. */
-      readonly places: readonly { readonly folder: string; readonly project?: string }[];
+      /**
+       * Where to begin: the home, the folder spaces go to when it was asked for, and the folders
+       * that hold this space's project folders here.
+       */
+      readonly places: readonly {
+        readonly folder: string;
+        readonly project?: string;
+        readonly spaces?: true;
+      }[];
       /** The drives found (Windows) or the root. */
       readonly roots: readonly string[];
     }
@@ -222,14 +234,24 @@ export async function startOf(facts: ListFacts): Promise<Listing> {
   const { platform } = facts;
   const sep = sepOf(platform);
   const os = osOf(platform);
-  const places: { folder: string; project?: string }[] = [{ folder: "~" }];
+  const places: { folder: string; project?: string; spaces?: true }[] = [{ folder: "~" }];
   const seen = new Set([folderKey("~", os)]);
+  const glance = facts.ms ?? GLANCE_MS;
+  if (facts.spaces !== undefined) {
+    const form = storedForm(facts.spaces, facts.home, platform);
+    const spaces = facts.spaces;
+    const here = await bounded(() => facts.fs.isFolder(spaces).catch(() => false), glance);
+    if (typeof form !== "string" && here === true) {
+      seen.add(folderKey(form.stored, os));
+      places.push({ folder: form.stored, spaces: true });
+    }
+  }
   for (const project of facts.projects ?? []) {
     const cut = project.stored.lastIndexOf(sep);
     if (cut <= 0) continue;
     const parent = project.stored.slice(0, cut);
     const key = folderKey(parent, os);
-    if (seen.has(key) || places.length > 5) continue;
+    if (seen.has(key) || places.length > (facts.spaces === undefined ? 5 : 6)) continue;
     seen.add(key);
     places.push({ folder: parent, project: project.name });
   }
@@ -241,10 +263,7 @@ export async function startOf(facts: ListFacts): Promise<Listing> {
     const found = await Promise.all(
       letters.map(async (letter) => {
         const root = `${letter}:\\`;
-        const here = await bounded(
-          () => facts.fs.isFolder(root).catch(() => false),
-          facts.ms ?? GLANCE_MS,
-        );
+        const here = await bounded(() => facts.fs.isFolder(root).catch(() => false), glance);
         return here === true ? root : undefined;
       }),
     );

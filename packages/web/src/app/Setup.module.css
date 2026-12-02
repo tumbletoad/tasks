@@ -481,3 +481,65 @@
   min-height: 24px;
   padding: 0;
 }
+
+/* The spaces found on this machine: one row each, its name and, dim, its folder. */
+
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+}
+
+.foundList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foundItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--k-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--k-quick) var(--k-quick-ease);
+}
+
+.foundItem[data-hovered] {
+  background: var(--k-hover);
+}
+
+.foundItem[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.foundItem[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+.foundName {
+  font-weight: 600;
+}
+
+.foundFolder {
+  min-width: 0;
+  color: var(--k-muted);
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}

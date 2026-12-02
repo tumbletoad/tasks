@@ -3,21 +3,26 @@ import { describe, expect, test } from "vitest";
 import { choicesOf, chosenFolder } from "./chooser.ts";
 
 describe("[A7.3.12.m5-14.web-chooser] the folder chooser's choices and the folder its text names", () => {
-  test("begins at the home, the folders that hold the projects, and the roots", () => {
+  test("begins at the home, the folder spaces go to, the folders that hold the projects, and the roots", () => {
     const choices = choicesOf(
       {
         kind: "start",
         sep: "\\",
-        places: [{ folder: "~" }, { folder: "~\\code", project: "Portal" }],
+        places: [
+          { folder: "~" },
+          { folder: "~\\.ttasks\\spaces", spaces: true },
+          { folder: "~\\code", project: "Portal" },
+        ],
         roots: ["C:\\", "D:\\"],
       },
       true,
     );
-    expect(choices.map((c) => [c.kind, c.value])).toEqual([
-      ["home", "~\\"],
-      ["place", "~\\code\\"],
-      ["root", "C:\\"],
-      ["root", "D:\\"],
+    expect(choices.map((c) => [c.kind, c.value, c.spaces])).toEqual([
+      ["home", "~\\", undefined],
+      ["place", "~\\.ttasks\\spaces\\", true],
+      ["place", "~\\code\\", undefined],
+      ["root", "C:\\", undefined],
+      ["root", "D:\\", undefined],
     ]);
   });
 

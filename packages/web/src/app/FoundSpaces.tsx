@@ -1,0 +1,116 @@
+// The spaces in the folder new spaces go to that this machine does not list: a person who had
+// TTasks before, or forgot a space, finds theirs by name where a space is opened, and one press
+// opens it the way Open folder does. They are offered, never opened by themselves.
+import { useEffect, useId, useState } from "react";
+import { Button } from "react-aria-components";
+import type { Api, FoundSpaces as Found, MadeSpace } from "../api.ts";
+import { useT } from "../i18n/intl.tsx";
+import { classes } from "./css.ts";
+import { useFailure } from "./failure.ts";
+import css from "./Setup.module.css";
+
+const styles = classes(css, [
+  "error",
+  "found",
+  "foundFolder",
+  "foundItem",
+  "foundList",
+  "foundName",
+  "label",
+]);
+
+/** What was found, once asked: nothing until the answer comes, and nothing when it fails. */
+export function useFoundSpaces(api: Pick<Api, "foundSpaces">, ask = true): Found | undefined {
+  const [found, setFound] = useState<Found | undefined>();
+  useEffect(() => {
+    if (!ask) return;
+    let current = true;
+    api.foundSpaces().then(
+      (answer) => {
+        if (current) setFound(answer);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, ask]);
+  return found;
+}
+
+export function FoundSpaces({
+  api,
+  found,
+  onMade,
+  className,
+}: {
+  readonly api: Pick<Api, "openSpace">;
+  readonly found: Found | undefined;
+  readonly onMade: (space: MadeSpace) => void;
+  readonly className?: string;
+}) {
+  const t = useT();
+  const id = useId();
+  const failure = useFailure();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  if (found === undefined || found.spaces.length === 0) return null;
+
+  const open = (folder: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    api
+      .openSpace(folder)
+      .then(onMade, (failed: unknown) => {
+        setError(failure(failed, t("start.openFailed")));
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+
+  return (
+    <div
+      className={[styles.found, className].filter(Boolean).join(" ")}
+      data-part="found-spaces"
+      aria-busy={busy}
+    >
+      <p id={`${id}-label`} className={styles.label}>
+        {t("start.found")}
+      </p>
+      <ul className={styles.foundList} aria-labelledby={`${id}-label`}>
+        {found.spaces.map((space, k) => (
+          <li key={space.folder}>
+            <Button
+              className={styles.foundItem}
+              aria-label={t("start.openFound", { name: space.name })}
+              aria-describedby={`${id}-${String(k)}`}
+              isDisabled={busy}
+              onPress={() => {
+                open(space.folder);
+              }}
+            >
+              <span className={styles.foundName} dir="auto">
+                {space.name}
+              </span>
+              <span
+                id={`${id}-${String(k)}`}
+                className={styles.foundFolder}
+                data-machine=""
+                dir="ltr"
+              >
+                {space.folder}
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {error === undefined ? null : (
+        <p className={styles.error} role="alert" data-machine="">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

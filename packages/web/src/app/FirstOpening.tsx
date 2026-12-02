@@ -3,7 +3,8 @@
 // field ready, where the first task shows as soon as it is written. One step at a time, in the middle of the window, each arriving with the same calm
 // movement. The movement never holds a key back: a step takes the focus as it starts to show.
 // Enter goes on, Escape goes back where there is a way back. The space switcher's New space uses
-// the same form without any of this.
+// the same form without any of this. The spaces found in the folder new spaces go to are offered
+// on the welcome and in Open your space, by name.
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "react-aria-components";
@@ -14,16 +15,19 @@ import { useClock } from "../row/useClock.ts";
 import { AgentApps } from "./AgentApps.tsx";
 import { classes } from "./css.ts";
 import { useFocusOnOpen } from "./focus.ts";
+import { FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
 import { Gate } from "./Gate.tsx";
 import { BackIcon } from "./Icons.tsx";
 import css from "./FirstOpening.module.css";
 import { openedFor } from "./opened.ts";
+import { useMachineApi } from "./session.tsx";
 import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
 import { ThemeCards } from "./ThemeCards.tsx";
 
 const styles = classes(css, [
   "back",
+  "found",
   "go",
   "greeting",
   "head",
@@ -73,6 +77,8 @@ function partOfDay(clock: Clock): "morning" | "afternoon" | "evening" {
 export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
   const t = useT();
   const navigate = useNavigate();
+  const api = useMachineApi();
+  const found = useFoundSpaces(api);
   const [step, setStep] = useState<Step>({ kind: "welcome" });
   /** The welcome came once: back on it, it arrives as every other step does. */
   const [again, setAgain] = useState(false);
@@ -122,6 +128,16 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
         {step.kind === "welcome" ? (
           <Welcome
             notes={notes}
+            found={
+              <FoundSpaces
+                api={api}
+                found={found}
+                className={styles.found}
+                onMade={(made) => {
+                  go({ kind: "apps", made });
+                }}
+              />
+            }
             onBegin={() => {
               go({ kind: "name" });
             }}
@@ -137,6 +153,7 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
             />
             <SpaceForm
               mode={step.kind === "name" ? "new" : "open"}
+              found={found ?? null}
               onMade={(made) => {
                 go({ kind: "apps", made });
               }}
@@ -192,10 +209,13 @@ function Head({ title, lead }: { readonly title: MessageId; readonly lead: Messa
  */
 function Welcome({
   notes,
+  found,
   onBegin,
   onOpen,
 }: {
   readonly notes: ReactNode;
+  /** The spaces found on this machine, offered by name. */
+  readonly found: ReactNode;
   readonly onBegin: () => void;
   readonly onOpen: () => void;
 }) {
@@ -224,6 +244,7 @@ function Welcome({
         </h1>
         <p className={styles.lead}>{t("start.welcomeLead")}</p>
       </div>
+      {found}
       <div className={styles.go}>
         <Button className={buttons.primary} onPress={onBegin}>
           {t("start.begin")}

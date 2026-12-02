@@ -1,11 +1,14 @@
 // New space and Open folder in the page: the same `space/create` and `space/open` as the command
 // line, with the folder as the person reads it (the home as `~`) and the name's own proposal for
-// the reference prefix and the folder, so one field and one button make a space. And Settings'
-// readable files: where they are, and their refresh, the same `view/rebuild` as the command line.
+// the reference prefix and the folder, so one field and one button make a space. The spaces in the
+// folder new spaces go to that this machine does not list, offered by name wherever a space is
+// opened. And Settings' readable files: where they are, and their refresh, the same
+// `view/rebuild` as the command line.
+import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
-import { defaultRefPrefix } from "@ttasks/storage";
+import { defaultRefPrefix, readManifest, type ManifestRead } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
 import { shownPath } from "./agent-apps.ts";
 import { defaultSpaceFolder, type Layout } from "./paths.ts";
@@ -21,6 +24,9 @@ export interface PageSpacesHost {
 }
 
 type Verb = (params: JsonObject, cls: ConnectionClass) => Promise<unknown>;
+
+/** At most this many folders in the spaces folder are looked at. */
+const FOUND_MAX = 100;
 
 const invalid = (path: string, message: string): AppError =>
   new AppError({
@@ -97,6 +103,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly propose: Verb;
   readonly create: Verb;
   readonly open: Verb;
+  readonly found: Verb;
   readonly files: Verb;
   readonly refresh: Verb;
 } {
@@ -180,6 +187,52 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       });
     },
     refresh: (params, cls) => verb("view/rebuild")({ space: spaceOf(params) }, cls),
+    found: async () => {
+      const spaces = host.layout.spaces;
+      let entries;
+      try {
+        entries = await readdir(spaces, { withFileTypes: true });
+      } catch {
+        return { spaces: [] };
+      }
+      // A forgotten space is not on the list, so it is offered again, never opened by itself.
+      const listed = host.spaces.manager.list().filter((view) => view.forgotten !== true);
+      const keyOf = (folder: string) => {
+        const resolved = p.resolve(folder);
+        return platform === "win32" || platform === "darwin" ? resolved.toLowerCase() : resolved;
+      };
+      const here = new Set(listed.map((view) => keyOf(host.spaces.manager.folderOf(view.entry))));
+      const ids = new Set<string | undefined>(listed.flatMap((view) => [view.id, view.registered]));
+      const found: { name: string; folder: string }[] = [];
+      for (const entry of entries.slice(0, FOUND_MAX)) {
+        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+        const folder = p.join(spaces, entry.name);
+        if (here.has(keyOf(folder))) continue;
+        let read: ManifestRead;
+        try {
+          read = readManifest(folder);
+        } catch {
+          continue;
+        }
+        // Only a folder whose space.json names its space is offered: one that names none does not
+        // open as a space.
+        if (read.state === "missing") continue;
+        if (read.state === "present") {
+          const id = read.safety.space_id;
+          // Another copy of a space this machine lists is a space the person has here already.
+          if (id === undefined || ids.has(id)) continue;
+        }
+        // A description that needs a rebuild, or a newer build's space, goes by its folder's name.
+        const name = read.state === "present" ? (read.manifest?.name ?? entry.name) : entry.name;
+        found.push({ name, folder: shownPath(platform, host.userHome, folder) });
+      }
+      found.sort(
+        (a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) ||
+          a.folder.localeCompare(b.folder),
+      );
+      return { spaces: found };
+    },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");
       if (path === undefined) throw invalid("folder", "Expected a folder");

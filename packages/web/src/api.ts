@@ -198,6 +198,17 @@ function madeSpace(value: unknown): MadeSpace {
   };
 }
 
+/** A space folder this machine does not list, in the folder new spaces go to. */
+export interface FoundSpace {
+  readonly name: string;
+  /** As the person reads it: the home as `~`. */
+  readonly folder: string;
+}
+
+export interface FoundSpaces {
+  readonly spaces: readonly FoundSpace[];
+}
+
 /** A project a listed folder belongs to. */
 export interface FolderProject {
   readonly id: string;
@@ -220,7 +231,12 @@ export type FolderListing =
   | {
       readonly kind: "start";
       readonly sep: string;
-      readonly places: readonly { readonly folder: string; readonly project?: string }[];
+      readonly places: readonly {
+        readonly folder: string;
+        readonly project?: string;
+        /** The folder new spaces go to. */
+        readonly spaces?: true;
+      }[];
       readonly roots: readonly string[];
     }
   | {
@@ -471,6 +487,18 @@ export class Api {
     return madeSpace(await this.#result("/api/v1/space/open", { folder }));
   }
 
+  /** The spaces in the folder new spaces go to that this machine does not list. */
+  async foundSpaces(): Promise<FoundSpaces> {
+    const reply = await this.#result<{ spaces?: unknown }>("/api/v1/space/found", {});
+    const spaces = Array.isArray(reply.spaces) ? (reply.spaces as unknown[]) : [];
+    return {
+      spaces: spaces.flatMap((value) => {
+        const { name, folder } = (value ?? {}) as Record<string, unknown>;
+        return typeof name === "string" && typeof folder === "string" ? [{ name, folder }] : [];
+      }),
+    };
+  }
+
   /** The space's readable files; null when the space keeps none on this machine. */
   async viewFiles(space: string): Promise<ViewFiles | null> {
     const reply = await this.#result<{
@@ -520,9 +548,12 @@ export class Api {
     return this.#result(`/api/v1/machine/${action}`, input);
   }
 
-  /** The folder chooser: the folders in the folder `path` names, or where to begin. */
-  async folders(path: string): Promise<FolderListing> {
-    return this.#result("/api/v1/machine/folders", { path });
+  /**
+   * The folder chooser: the folders in the folder `path` names, or where to begin, with the folder
+   * new spaces go to when `spaces`.
+   */
+  async folders(path: string, spaces = false): Promise<FolderListing> {
+    return this.#result("/api/v1/machine/folders", { path, ...(spaces ? { spaces } : {}) });
   }
 
   /** The folder chooser's new folder, in a folder that exists. */
