@@ -736,6 +736,7 @@ A5.source.detach
 A5.text.add.e2e
 A5.text.add.web.card
 A5.text.escape.e2e
+A5.text.focus.e2e
 A5.top.e2e.paste
 A5.top.web.paste
 A5.trash.e2e
