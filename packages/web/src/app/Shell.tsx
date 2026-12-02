@@ -115,6 +115,18 @@ export function Shell({ space }: { readonly space: string }) {
       }),
     [edits],
   );
+  // The window's keys or Ctrl and the wheel changed the scale: its percent, briefly. A toast with
+  // an action (an Undo) keeps its place: the window shows the new scale anyway.
+  useEffect(
+    () =>
+      desktop?.scale.onChange((scale) => {
+        plain.current -= 1;
+        const key = plain.current;
+        const text = t("scale.now", { scale });
+        setToast((shown) => (shown?.action === undefined ? { key, kind: "info", text } : shown));
+      }),
+    [t],
+  );
   const done = useCallback((key: number) => {
     setToast((shown) => (shown?.key === key ? undefined : shown));
   }, []);

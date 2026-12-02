@@ -15,7 +15,8 @@
 //      of the person's class.
 //   2. The window, driven by Playwright: it signs in by itself (the page reaches the space's route,
 //      which it does only after the service accepted its token), keeps no token in localStorage,
-//      stays on the service's origin when the page navigates away, and opens no popup.
+//      makes everything larger on Ctrl + and puts it back on Ctrl 0, stays on the service's origin
+//      when the page navigates away, and opens no popup.
 //   3. `ttasks open` with the sandbox allowed: the window shows; a second `ttasks open` is handed to
 //      it.
 //   4. With kernel.apparmor_restrict_unprivileged_userns=1 (stock Ubuntu 24.04): `ttasks open`
@@ -105,6 +106,56 @@ function shown(url: string): string {
 
 /** Where the window's pictures go: the job uploads the folder as an artifact. */
 const PICTURES = join(process.env["RUNNER_TEMP"] ?? home, "window-pictures");
+
+/**
+ * Ctrl + makes everything larger and Ctrl 0 puts it back. The keys go through the window's own
+ * input, as a person's do: Playwright's reach the page past the window's handler.
+ */
+async function scaleKeys(page: WindowPage, electron: ElectronApplication): Promise<void> {
+  type Main = {
+    BrowserWindow: {
+      getAllWindows(): { webContents: { sendInputEvent(event: object): void } }[];
+    };
+  };
+  type Shown = { devicePixelRatio: number };
+  const press = (keyCode: string) =>
+    electron.evaluate((main, code) => {
+      (main as unknown as Main).BrowserWindow.getAllWindows()[0]?.webContents.sendInputEvent({
+        type: "keyDown",
+        keyCode: code,
+        modifiers: ["control"],
+      });
+    }, keyCode);
+  const ratio = () => page.evaluate(() => (globalThis as unknown as Shown).devicePixelRatio);
+  /** Whether the page comes to show everything larger than `from`, or at `from` again. */
+  const comes = (larger: boolean, from: number) =>
+    page
+      .waitForFunction(
+        ([was, grow]) => {
+          const now = (globalThis as unknown as Shown).devicePixelRatio;
+          return grow ? now > was : now === was;
+        },
+        [from, larger] as const,
+        { timeout: 10_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+  const before = await ratio();
+  await press("=");
+  check(
+    "Ctrl + in the window makes everything larger",
+    await comes(true, before),
+    `${String(before)} to ${String(await ratio())}`,
+  );
+  await press("0");
+  check(
+    "Ctrl 0 puts it back",
+    await comes(false, before),
+    `${String(before)} to ${String(await ratio())}`,
+  );
+}
 
 /**
  * The window on the space's Today, in Sumi and then Washi, as the window shows its page. It moves
@@ -294,6 +345,7 @@ try {
     const origin = new URL(page.url()).origin;
     const keys = await page.evaluate(() => Object.keys(localStorage));
     check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
+    if (landed) await scaleKeys(page, electron);
     // The page's own globals, typed for this Node file.
     type Page = { open(url: string): unknown; location: { href: string } };
     const popup = await page.evaluate(

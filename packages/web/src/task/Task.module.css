@@ -920,8 +920,9 @@ a + .muted,
   color: var(--k-muted);
 }
 
-/* Narrow, Run and Copy are their icons, so Open keeps the name of its agent. */
-@media (max-width: 599px) {
+/* Narrow, Run and Copy are their icons, so Open keeps the name of its agent. The width is the
+   foot's: beside the properties a wide window's foot is narrow too. */
+@container (max-width: 549px) {
   .strip {
     gap: 4px;
   }

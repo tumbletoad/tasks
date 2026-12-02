@@ -139,6 +139,11 @@
   content: "›";
 }
 
+/* Where the window is now, at the path's end. */
+.path > [aria-current="page"] {
+  color: var(--k-text);
+}
+
 .path a,
 .path button {
   padding: 0;
@@ -161,6 +166,11 @@
   display: flex;
   flex: none;
   gap: 2px;
+}
+
+/* The page's own actions: on a phone, the list of parts has none. */
+.menu {
+  display: contents;
 }
 
 .tool {
@@ -273,8 +283,10 @@
   border-inline-start: 1px solid var(--k-line);
 }
 
+/* A container: what stands in the foot fits its own width, which the window's columns set. */
 .foot {
   grid-area: foot;
+  container-type: inline-size;
   padding: 12px 24px 14px 56px;
   border-top: 1px solid var(--k-line);
 }
@@ -384,8 +396,14 @@
     display: none;
   }
 
+  /* The list of a window's parts names only the window: the part after it is not shown. */
+  .frame:has(> .nav[data-listing]) .path > [data-sep],
+  .frame:has(> .nav[data-listing]) .path > [data-sep] ~ * {
+    display: none;
+  }
+
   .frame:has(> .nav:not([data-listing])) .nav,
-  .frame:has(> .nav[data-listing]) :is(.title, .main, .foot, .back) {
+  .frame:has(> .nav[data-listing]) :is(.title, .main, .foot, .back, .menu) {
     display: none;
   }
 

@@ -13,6 +13,7 @@ import {
   signInArgs,
   targetOf,
 } from "../src/rules.ts";
+import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "../src/scale.ts";
 
 const SPACE = "sp_0123456789abcdefghjkmnpqrs";
 const CODE = "A".repeat(42) + "_";
@@ -131,5 +132,53 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
     ]) {
       expect(shortcutOf([shortcutArg(bad)]), JSON.stringify(bad)).toBeUndefined();
     }
+  });
+});
+
+describe("[A2.desktop.scale] the window's scale: the keys step it, and it is there after a restart", () => {
+  const key = (k: string, mods: { control?: boolean; meta?: boolean; alt?: boolean } = {}) => ({
+    type: "keyDown",
+    key: k,
+    control: mods.control ?? false,
+    meta: mods.meta ?? false,
+    alt: mods.alt ?? false,
+  });
+
+  test("Ctrl + and Ctrl - step through the sizes and stop at the ends; Ctrl 0 is 100 %", () => {
+    let scale = 1;
+    const press = (k: string) => {
+      const step = scaleKeyOf(key(k, { control: true }), false);
+      if (step !== undefined) scale = stepScale(scale, step);
+    };
+    press("=");
+    expect(scale).toBe(1.1);
+    press("+");
+    expect(scale).toBe(1.25);
+    for (let i = 0; i < 10; i += 1) press("+");
+    expect(scale).toBe(Math.max(...SCALES));
+    press("0");
+    expect(scale).toBe(1);
+    for (let i = 0; i < 10; i += 1) press("-");
+    expect(scale).toBe(Math.min(...SCALES));
+    expect(SCALES).toContain(1);
+  });
+
+  test("only Ctrl, or Cmd on a Mac, makes a scale key; AltGr typing a character does not", () => {
+    expect(scaleKeyOf(key("+"), false)).toBeUndefined();
+    expect(scaleKeyOf(key("+", { meta: true }), false)).toBeUndefined();
+    expect(scaleKeyOf(key("+", { meta: true }), true)).toBe("in");
+    expect(scaleKeyOf(key("+", { control: true }), true)).toBeUndefined();
+    expect(scaleKeyOf(key("+", { control: true, alt: true }), false)).toBeUndefined();
+    expect(scaleKeyOf(key("k", { control: true }), false)).toBeUndefined();
+    expect(scaleKeyOf({ ...key("-", { control: true }), type: "keyUp" }, false)).toBeUndefined();
+  });
+
+  test("the kept scale comes back; one this build does not offer is its nearest size", () => {
+    for (const scale of SCALES) expect(readScale(scaleText(scale))).toBe(scale);
+    expect(readScale(scaleText(1.3))).toBe(1.25);
+    expect(readScale(scaleText(4))).toBe(Math.max(...SCALES));
+    expect(readScale("{}")).toBe(1);
+    expect(readScale("not json")).toBe(1);
+    expect(readScale('{"scale":"2"}')).toBe(1);
   });
 });

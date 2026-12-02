@@ -1,15 +1,17 @@
 // Settings: how TTasks behaves for the person on this machine, in a window over the view, its
-// sections listed on the left and one shown at a time. Every control changes something at once and
-// can go back to its default; the list says once that all of it is kept for this machine, the same
-// in every space and browser here. Only what works is here. The agent apps are the one exception:
-// switches that change other apps' settings wait for Apply. Each section says where what it holds
-// lives: this machine's file, or the space. Updates says which version runs, whether a newer one
-// is out, and updates to it, or plainly that this copy does not update itself.
+// sections listed on the left under a search for any setting, and one shown at a time, its path in
+// the header. Every control changes something at once; a page whose settings differ from how they
+// came offers Restore defaults in the header, with Undo after it. Only what works is here. The
+// agent apps are the one exception: switches that change other apps' settings wait for Apply. Each
+// section says where what it holds lives: this machine's file, this window, or the space. Updates
+// says which version runs, whether a newer one is out, and updates to it, or plainly that this copy
+// does not update itself.
 import { useParams } from "@tanstack/react-router";
 import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type KeyboardEvent,
@@ -27,46 +29,55 @@ import {
 } from "react-aria-components";
 import { Refused, type TerminalView, type ViewFiles } from "../api.ts";
 import { Session } from "../context.ts";
-import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
+import { useT, type Translate } from "../i18n/intl.tsx";
 import { useSheet } from "../keys/Sheet.tsx";
+import { actionOf } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
+import { DEFAULT_THEME } from "../theme/preference.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
 import { useToast } from "./frame.ts";
-import { SectionIcon } from "./Icons.tsx";
+import { RestoreIcon, SectionIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
 import { Turns } from "./turns.ts";
 import { Phones } from "./Phones.tsx";
+import { RestoreContext, useRestore, type Restore } from "./restore.ts";
+import { useScale } from "./scale.ts";
+import { SettingsFind } from "./SettingsFind.tsx";
 import { failure, ThemeCards } from "./ThemeCards.tsx";
 import { Updates } from "./Updates.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
-import { SECTIONS, SettingsLink, useSettings, type Section } from "./settings-address.tsx";
+import {
+  SECTION_NAMES,
+  SECTIONS,
+  SettingsLink,
+  useSettings,
+  type Section,
+} from "./settings-address.tsx";
+import type { Findable } from "./settings-find.ts";
 
 const styles = classes(css, [
   "button",
-  "card",
   "description",
   "dot",
+  "flush",
   "folder",
   "group",
   "label",
-  "menu",
   "name",
-  "note",
   "option",
   "options",
-  "page",
-  "press",
-  "sample",
-  "screen",
+  "restore",
   "section",
   "sections",
+  "setting",
   "settings",
   "status",
+  "step",
+  "steps",
   "switch",
-  "themes",
   "thumb",
   "track",
   "where",
@@ -74,17 +85,6 @@ const styles = classes(css, [
 
 /** An adapter's word as the catalogue's select takes it. */
 const word = (app: string) => app.replaceAll("-", "_");
-
-const NAMES: Readonly<Record<Section, MessageId>> = {
-  appearance: "settings.appearance",
-  keyboard: "settings.keyboard",
-  apps: "apps.title",
-  terminal: "settings.terminal",
-  updates: "updates.title",
-  phones: "phones.title",
-  levels: "levels.heading",
-  files: "files.heading",
-};
 
 const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
   appearance: () => <Appearance />,
@@ -100,31 +100,165 @@ const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
 /** The sections kept in this machine's file alone; the others say whose they are themselves. */
 const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal", "updates"]);
 
+/** The heading of the window `inside` is in: where focus rests when nothing else should hold it. */
+const headingOf = (inside: Element | null): HTMLElement | null | undefined =>
+  inside?.closest("[data-window]")?.querySelector<HTMLElement>('[data-part="window-heading"]');
+
 /** Settings over the view, at `section`; none shows the first, and on a phone the list. */
 export function SettingsWindow({ section }: { readonly section: Section | "" }) {
   const t = useT();
+  const say = useToast();
   const settings = useSettings();
+  const { singleKeys } = useMachine();
   const shown = section === "" ? SECTIONS[0] : section;
+  const page = t(SECTION_NAMES[shown]);
+  const [restore, setRestore] = useState<Restore | undefined>(undefined);
+  const offer = useCallback((next: Restore | undefined) => {
+    setRestore(() => next);
+  }, []);
+  const [restoring, setRestoring] = useState(false);
+  /** A setting a search led to; a new object for each choice, so the same one is found again. */
+  const [found, setFound] = useState<{ readonly item: Findable } | undefined>(undefined);
+  const field = useRef<HTMLInputElement>(null);
+  const main = useRef<HTMLDivElement>(null);
+
+  // `/` and Ctrl K search Settings while it is open, not the view behind it.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || actionOf(event, "page", singleKeys) !== "search") return;
+      const input = field.current;
+      // On a phone a page hides the list and its search.
+      if (input === null || input.offsetParent === null) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [singleKeys]);
+
+  // A found setting: in view, its control focused, and marked until the next key or press. Its page
+  // may still be on its way, or reading what it shows.
+  useEffect(() => {
+    const root = main.current;
+    if (found === undefined || root === null) return;
+    const setting = found.item.setting;
+    if (setting === undefined) {
+      headingOf(root)?.focus();
+      return;
+    }
+    let marked: HTMLElement | undefined;
+    const unmark = () => {
+      marked?.removeAttribute("data-found");
+      window.removeEventListener("keydown", unmark, true);
+      window.removeEventListener("pointerdown", unmark, true);
+    };
+    const look = (): boolean => {
+      const target = root.querySelector<HTMLElement>(`[data-setting="${setting}"]`);
+      if (target === null) return false;
+      target.scrollIntoView({ block: "nearest" });
+      // Its control, or a setting without one (an explanation) itself.
+      const control =
+        target.querySelector<HTMLElement>("input:checked") ??
+        target.querySelector<HTMLElement>("input, button, a[href]") ??
+        target;
+      control.focus({ preventScroll: true });
+      target.setAttribute("data-found", "");
+      marked = target;
+      window.addEventListener("keydown", unmark, true);
+      window.addEventListener("pointerdown", unmark, true);
+      return true;
+    };
+    const observer = new MutationObserver(() => {
+      if (look()) observer.disconnect();
+    });
+    if (!look()) observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      unmark();
+    };
+  }, [found]);
+
+  const choose = (item: Findable) => {
+    if (item.section !== section) settings.open(item.section);
+    setFound({ item });
+  };
+
+  const restoreNow = () => {
+    if (restore === undefined) return;
+    setRestoring(true);
+    restore()
+      .then(
+        (undo) => {
+          // The button goes with what it restored: focus stays in the window.
+          headingOf(main.current)?.focus();
+          say(
+            t("settings.restored", { page }),
+            {
+              label: { id: "toast.undo" },
+              run: () => {
+                undo().catch((error: unknown) => {
+                  say(t(failure(error)));
+                });
+              },
+            },
+            { plain: true },
+          );
+        },
+        (error: unknown) => {
+          say(t(failure(error)));
+        },
+      )
+      .finally(() => {
+        setRestoring(false);
+      });
+  };
+
   return (
     <WindowOverlay label={t("nav.settings")} onClose={settings.close}>
       <WindowFrame
-        path={<span>{t("nav.settings")}</span>}
+        path={
+          <>
+            <span>{t("nav.settings")}</span>
+            <span data-sep="" aria-hidden="true" />
+            <span aria-current="page">{page}</span>
+          </>
+        }
         back={{
           label: t("nav.settings"),
           go: () => {
             settings.open("");
           },
         }}
+        menu={
+          restore === undefined ? null : (
+            <Button
+              className={styles.restore}
+              data-part="restore-defaults"
+              isPending={restoring}
+              onPress={restoreNow}
+            >
+              <RestoreIcon />
+              <span>{t("settings.restore")}</span>
+            </Button>
+          )
+        }
         onClose={settings.close}
-        heading={t(NAMES[shown])}
+        heading={page}
         title={null}
         id={shown}
-        nav={<Sections shown={shown} />}
+        nav={
+          <SettingsFind field={field} onChoose={choose}>
+            <Sections shown={shown} />
+          </SettingsFind>
+        }
         listing={section === ""}
         main={
-          <div className={styles.settings} data-part={`settings-${shown}`}>
+          <div ref={main} className={styles.settings} data-part={`settings-${shown}`}>
             {MACHINE.has(shown) ? <p className={styles.where}>{t("settings.where")}</p> : null}
-            {VIEWS[shown]()}
+            <RestoreContext.Provider value={offer}>{VIEWS[shown]()}</RestoreContext.Provider>
           </div>
         }
       />
@@ -167,7 +301,7 @@ function Sections({ shown }: { readonly shown: Section }) {
               data-section={section}
             >
               <SectionIcon section={section} />
-              <span>{t(NAMES[section])}</span>
+              <span>{t(SECTION_NAMES[section])}</span>
             </SettingsLink>
           </li>
         ))}
@@ -274,10 +408,91 @@ function ReadableFiles({ space }: { readonly space: string }) {
 
 function Appearance() {
   const t = useT();
+  const machine = useMachine();
+  const scale = useScale();
+  useRestore(
+    machine.theme !== DEFAULT_THEME || (scale !== undefined && scale.value !== 1),
+    async () => {
+      // Only what differs is restored, and Undo returns only that. The theme's write to the
+      // service can fail, so it goes first: a refusal leaves the scale as it was.
+      const theme = machine.theme;
+      const before = scale?.value ?? 1;
+      if (theme !== DEFAULT_THEME) await machine.setTheme(DEFAULT_THEME);
+      if (before !== 1) scale?.set(1);
+      return async () => {
+        if (theme !== DEFAULT_THEME) await machine.setTheme(theme);
+        if (before !== 1) scale?.set(before);
+      };
+    },
+  );
   return (
     <section className={styles.section}>
-      <ThemeCards label={{ shown: t("settings.theme") }} />
+      <div className={styles.setting} data-setting="theme">
+        <ThemeCards label={{ shown: t("settings.theme") }} />
+      </div>
+      <Scale />
     </section>
+  );
+}
+
+/**
+ * The window's scale: one of its steps, as the keys set it too. In a browser the browser's own
+ * zoom is the scale, and the page says so instead.
+ */
+function Scale() {
+  const t = useT();
+  const label = useKeyLabel();
+  const scale = useScale();
+  const note = useId();
+  const keys = {
+    larger: label({ key: "+", mod: true }),
+    smaller: label({ key: "-", mod: true }),
+    reset: label({ key: "0", mod: true }),
+  };
+  if (scale === undefined) {
+    return (
+      <div
+        className={styles.setting}
+        data-setting="scale"
+        role="group"
+        aria-labelledby={`${note}-label`}
+        tabIndex={-1}
+      >
+        <span id={`${note}-label`} className={styles.label}>
+          {t("settings.scale")}
+        </span>
+        <p className={`${styles.description} ${styles.flush}`}>
+          {t("settings.scaleBrowser", keys)}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.setting} data-setting="scale">
+      <RadioGroup
+        className={styles.group}
+        orientation="horizontal"
+        aria-describedby={note}
+        value={String(scale.value)}
+        onChange={(value) => {
+          scale.set(Number(value));
+        }}
+      >
+        <Label className={styles.label}>{t("settings.scale")}</Label>
+        <div className={styles.steps}>
+          {scale.steps.map((step) => (
+            <RadioField key={step} value={String(step)}>
+              <RadioButton className={styles.step}>
+                {t("settings.scaleValue", { scale: step })}
+              </RadioButton>
+            </RadioField>
+          ))}
+        </div>
+      </RadioGroup>
+      <p id={note} className={`${styles.description} ${styles.flush}`}>
+        {t("settings.scaleNote", keys)}
+      </p>
+    </div>
   );
 }
 
@@ -287,30 +502,40 @@ function Keyboard() {
   const machine = useMachine();
   const sheet = useSheet();
   const label = useKeyLabel();
+  useRestore(!machine.singleKeys, async () => {
+    await machine.setSingleKeys(true);
+    return async () => {
+      await machine.setSingleKeys(false);
+    };
+  });
   return (
     <section className={styles.section}>
-      <SwitchField
-        isSelected={machine.singleKeys}
-        aria-describedby="settings-single-keys"
-        onChange={(on) => {
-          machine.setSingleKeys(on).catch((error: unknown) => {
-            say(t(failure(error)));
-          });
-        }}
-      >
-        <SwitchButton className={styles.switch}>
-          <span className={styles.track} aria-hidden="true">
-            <span className={styles.thumb} />
-          </span>
-          <span className={styles.name}>{t("settings.singleKeys")}</span>
-        </SwitchButton>
-      </SwitchField>
-      <p id="settings-single-keys" className={styles.description}>
-        {t("settings.singleKeysNote", { search: label({ key: "k", mod: true }) })}
-      </p>
-      <Button className={styles.button} onPress={sheet.open}>
-        {t("settings.showKeys")}
-      </Button>
+      <div className={styles.setting} data-setting="single-keys">
+        <SwitchField
+          isSelected={machine.singleKeys}
+          aria-describedby="settings-single-keys"
+          onChange={(on) => {
+            machine.setSingleKeys(on).catch((error: unknown) => {
+              say(t(failure(error)));
+            });
+          }}
+        >
+          <SwitchButton className={styles.switch}>
+            <span className={styles.track} aria-hidden="true">
+              <span className={styles.thumb} />
+            </span>
+            <span className={styles.name}>{t("settings.singleKeys")}</span>
+          </SwitchButton>
+        </SwitchField>
+        <p id="settings-single-keys" className={styles.description}>
+          {t("settings.singleKeysNote", { search: label({ key: "k", mod: true }) })}
+        </p>
+      </div>
+      <div className={styles.setting} data-setting="keys">
+        <Button className={styles.button} onPress={sheet.open}>
+          {t("settings.showKeys")}
+        </Button>
+      </div>
     </section>
   );
 }
@@ -357,6 +582,36 @@ function Terminal() {
     };
   }, [read]);
 
+  /** Sends a choice; resolves once the service kept it, and rejects with why it did not. */
+  const send = (app: string): Promise<void> => {
+    if (api === undefined) return Promise.reject(new Error("No sign-in"));
+    setChoosing(app);
+    chosen.current += 1;
+    const turn = turns.take(() => api.terminal(app));
+    return turn.answer
+      .then(
+        (next) => {
+          if (next === undefined) return;
+          chosen.current += 1;
+          setView(next);
+        },
+        (error: unknown) => {
+          // The terminals found may have changed since the page read them.
+          read();
+          throw error;
+        },
+      )
+      .finally(() => {
+        if (turn.newest()) setChoosing(undefined);
+      });
+  };
+  const now = choosing ?? view?.chosen;
+  useRestore(now !== undefined && now !== "auto", async () => {
+    const before = now ?? "auto";
+    await send("auto");
+    return () => send(before);
+  });
+
   if (view === undefined || view === null || api === undefined) return null;
   const options = ["auto", ...view.installed];
   // A terminal machine.toml names that is not found here stays visible, chosen.
@@ -364,28 +619,13 @@ function Terminal() {
   return (
     <section className={styles.section}>
       <RadioGroup
-        className={styles.group}
+        className={`${styles.group} ${styles.setting}`}
+        data-setting="terminal"
         value={choosing ?? view.chosen}
         onChange={(app) => {
-          setChoosing(app);
-          chosen.current += 1;
-          const turn = turns.take(() => api.terminal(app));
-          turn.answer
-            .then(
-              (next) => {
-                if (next === undefined) return;
-                chosen.current += 1;
-                setView(next);
-              },
-              (error: unknown) => {
-                say(t(failure(error)));
-                // The terminals found may have changed since the page read them.
-                read();
-              },
-            )
-            .finally(() => {
-              if (turn.newest()) setChoosing(undefined);
-            });
+          send(app).catch((error: unknown) => {
+            say(t(failure(error)));
+          });
         }}
       >
         <Label className={styles.label}>{t("settings.open")}</Label>

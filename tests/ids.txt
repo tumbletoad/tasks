@@ -283,6 +283,7 @@ A2.3.9.cli.open
 A2.3.9.cli.open-start
 A2.3.9.cli.open-window
 A2.cli.uninstall
+A2.desktop.scale
 A2.desktop.window-rules
 A2.desktop.windows-exe
 A2.files.rename-when-free
@@ -857,6 +858,10 @@ A7.3.12.new-task.e2e.screens
 A7.3.12.project-window.e2e
 A7.3.12.request.e2e.screens
 A7.3.12.request.e2e.thread
+A7.3.12.settings.e2e.find
+A7.3.12.settings.e2e.restore
+A7.3.12.settings.e2e.scale
+A7.3.12.settings.find
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check

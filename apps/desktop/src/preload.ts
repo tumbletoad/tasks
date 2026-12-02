@@ -1,8 +1,9 @@
-// What the page may ask of the window, and nothing more: `signIn()` and `onOpen(route)`. The main
-// process decides whether a sign-in is allowed and loads it itself; a route arrives as a string,
-// without Electron's event.
-import { contextBridge, ipcRenderer } from "electron";
-import { OPEN, SIGN_IN } from "./channels.ts";
+// What the page may ask of the window, and nothing more: `signIn()`, `onOpen(route)` and the scale.
+// The main process decides whether a sign-in is allowed and loads it itself, and takes only a scale
+// of its own list; what reaches the page is a string or a number, without Electron's event.
+import { contextBridge, ipcRenderer, webFrame } from "electron";
+import { OPEN, SCALE, SCALED, SIGN_IN } from "./channels.ts";
+import { nearestScale, SCALES } from "./scale.ts";
 
 contextBridge.exposeInMainWorld("ttasksDesktop", {
   signIn: () => {
@@ -12,5 +13,21 @@ contextBridge.exposeInMainWorld("ttasksDesktop", {
     ipcRenderer.on(OPEN, (_event, route: unknown) => {
       if (typeof route === "string") listener(route);
     });
+  },
+  scale: {
+    steps: SCALES,
+    now: () => nearestScale(webFrame.getZoomFactor()),
+    set: (scale: number) => {
+      ipcRenderer.send(SCALE, scale);
+    },
+    onChange: (listener: (scale: number) => void) => {
+      const heard = (_event: unknown, scale: unknown) => {
+        if (typeof scale === "number") listener(scale);
+      };
+      ipcRenderer.on(SCALED, heard);
+      return () => {
+        ipcRenderer.removeListener(SCALED, heard);
+      };
+    },
   },
 });
