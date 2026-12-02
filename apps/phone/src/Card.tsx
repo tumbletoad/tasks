@@ -325,7 +325,8 @@ export function Section(props: {
     <View
       style={styles.section}
       {...(props.onLayout === undefined ? {} : { onLayout: props.onLayout })}
-      {...(props.testID === undefined ? {} : { testID: props.testID })}
+      // Named, it stays a view of its own: the renderer folds away a view that only lays out.
+      {...(props.testID === undefined ? {} : { testID: props.testID, collapsable: false })}
     >
       <Text style={[styles.label, { color: props.colors.muted }]}>{props.label}</Text>
       {props.children}
