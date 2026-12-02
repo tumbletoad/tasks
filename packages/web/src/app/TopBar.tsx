@@ -272,6 +272,12 @@ export function TopBar({
   const mounted = useRef(false);
   const windows = useNewTaskWindow();
   const adding = useRouterState({ select: (s) => windowShown(s.location) === "new" });
+  const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
+
+  // The first opening ends here: the first task is typed next, so the field waits with the focus.
+  useEffect(() => {
+    if (welcomed && live) field.current?.focus();
+  }, [welcomed, live]);
 
   useEffect(() => {
     mounted.current = true;

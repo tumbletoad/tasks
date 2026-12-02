@@ -70,22 +70,16 @@ describe("[A4.3.2.readiness] what an instance's app reports: its program, its ve
     expect((await ready(claude({ CLAUDE_CONFIG_DIR: work })))?.state).toBe("login_found");
   });
 
-  test("the default home's login line unsets an override the terminal has, for its one command", async () => {
+  test("the default home's login line is the vendor's own command", async () => {
     const codex: Checked = { ...claude(), target: "codex-cli", exec: "codex" };
-    const found = await ready(codex);
-    expect(found).toEqual({
+    expect(await ready(codex)).toEqual({
       state: "no_login",
       version: "0.167.2",
-      login: oneCall(platform, ["codex", "login"], "CODEX_HOME", null),
+      login: "codex login",
     });
-    expect(found?.state === "no_login" ? found.login : "").toBe(
-      windows
-        ? "& { $was = $env:CODEX_HOME; $env:CODEX_HOME = $null; try { codex login } finally { $env:CODEX_HOME = $was } }"
-        : "env -u CODEX_HOME codex login",
-    );
   });
 
-  test("a line sets or unsets the home for one command only, quotes a path with spaces, and is none when a path cannot be quoted", () => {
+  test("a line sets the home for one command only, quotes a path with spaces, and is none when a path cannot be quoted", () => {
     const spaced = windows ? "C:\\Users\\a b\\.claude-work" : "/home/a b/.claude-work";
     expect(oneCall(platform, ["claude", "auth", "login"], "CLAUDE_CONFIG_DIR", spaced)).toBe(
       windows
@@ -112,7 +106,7 @@ describe("[A4.3.2.readiness] what an instance's app reports: its program, its ve
     expect(odd).toEqual({
       state: "unknown",
       version: "2.1.332",
-      status: oneCall(platform, ["claude", "auth", "status"], "CLAUDE_CONFIG_DIR", null),
+      status: "claude auth status",
     });
     const hung = await instanceReadiness(claude(), {
       platform,

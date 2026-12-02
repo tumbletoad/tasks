@@ -402,7 +402,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   a sign-in file or what the command prints. It only informs: Open and a background run start the
   app either way. Not protected: "a login was found" does not mean it works (a placeholder key
   counts), and "no confirmed login" does not mean it fails (a key in the environment or a gateway
-  works without one).
+  works without one). The line to sign in to an app's default home is the app's own command, so
+  a terminal that sets the home variable itself signs in to that home.
 - Open puts the brief in the agent's prompt box and waits for you to send it, so you can switch
   the model or add a word first: Claude Code, T3 Code, Claude Desktop and the Codex app. Codex has
   no way to wait, so Open sends the brief there as its first turn. So does a Claude Code older than

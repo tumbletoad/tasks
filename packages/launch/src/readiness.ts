@@ -19,9 +19,10 @@ import { MAX_LINE_BYTES, quotedWord, shellLine } from "./shell-line.ts";
 import { agentEnvironment, type BaseKind } from "./shim/environment.ts";
 
 /**
- * What a person reads of an instance. `login` and `status` are lines to paste, each changing the
- * home for that one command only; undefined when no line can be quoted safely, or (`status`) the
- * version has no status command or cannot be read.
+ * What a person reads of an instance. `login` and `status` are lines to paste: the vendor's own
+ * command for the app's default home, and for a home of its own one that sets the home for that one
+ * command only; undefined when no line can be quoted safely, or (`status`) the version has no
+ * status command or cannot be read.
  */
 export type Readiness =
   | { readonly state: "not_installed"; readonly install: string }
@@ -109,39 +110,34 @@ export async function instanceReadiness(
   const words = bare && binary !== undefined ? [binary] : argv;
   const variable = def.detect.homes?.env;
   const value = variable === undefined ? undefined : envValue(setup.env, variable, platform);
+  // The default home reads as the vendor's own command. A terminal whose own home variable points
+  // elsewhere then signs in there: a rare corner, not worth a longer line for everyone.
   const line = (args: readonly string[]): string | undefined =>
-    variable === undefined
+    variable === undefined || value === undefined
       ? shellLine(platform, [...words, ...args])
-      : oneCall(platform, [...words, ...args], variable, value ?? null);
+      : oneCall(platform, [...words, ...args], variable, value);
   if (code === 0) return { state: "login_found", version };
   if (code === 1) return { state: "no_login", version, login: line(signIn.login) };
   return { state: "unknown", version, status: line(signIn.status) };
 }
 
 /**
- * A line that runs `argv` with the home variable `name` set to `value`, or unset (null), for that
- * one command: the terminal's own setting is left as it was. Undefined when it cannot be quoted.
+ * A line that runs `argv` with the home variable `name` set to `value` for that one command: the
+ * terminal's own setting is left as it was. Undefined when it cannot be quoted.
  */
 export function oneCall(
   platform: NodeJS.Platform,
   argv: readonly string[],
   name: string,
-  value: string | null,
+  value: string,
 ): string | undefined {
   const command = shellLine(platform, argv);
-  if (command === undefined) return undefined;
-  let line: string;
-  if (platform === "win32") {
-    const quoted = value === null ? "$null" : quotedWord(platform, value);
-    if (quoted === undefined) return undefined;
-    line = `& { $was = $env:${name}; $env:${name} = ${quoted}; try { ${command} } finally { $env:${name} = $was } }`;
-  } else if (value === null) {
-    line = `env -u ${name} ${command}`;
-  } else {
-    const quoted = quotedWord(platform, value);
-    if (quoted === undefined) return undefined;
-    line = `${name}=${quoted} ${command}`;
-  }
+  const quoted = quotedWord(platform, value);
+  if (command === undefined || quoted === undefined) return undefined;
+  const line =
+    platform === "win32"
+      ? `& { $was = $env:${name}; $env:${name} = ${quoted}; try { ${command} } finally { $env:${name} = $was } }`
+      : `${name}=${quoted} ${command}`;
   return Buffer.byteLength(line, "utf8") <= MAX_LINE_BYTES ? line : undefined;
 }
 

@@ -443,7 +443,7 @@
   border-block-end: 1.5px solid currentColor;
   border-inline-end: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform var(--k-fast) var(--k-ease);
+  transition: transform var(--k-quick) var(--k-quick-ease);
 }
 
 .fold[aria-expanded="true"]::before {

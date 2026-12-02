@@ -1,0 +1,181 @@
+/*
+ * The first opening: one step at a time in the middle of the window, in the calm tempo. The step
+ * shows at once and only its look moves, so no key waits for the movement.
+ */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 40px var(--k-gutter);
+}
+
+/* `margin: auto` centres the step, and lets a step taller than the window start at its top. */
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: min(100%, 420px);
+  margin: auto;
+  animation: arrive var(--k-calm) var(--k-calm-ease) both;
+}
+
+.step[data-step="look"] {
+  width: min(100%, 520px);
+}
+
+.step[data-step="apps"] {
+  width: min(100%, 560px);
+}
+
+/* The welcome arrives in its own parts: the mark, then the words, then the way on. */
+.step[data-step="welcome"]:not([data-again]) {
+  animation: none;
+}
+
+.step[data-step="welcome"]:not([data-again]) .mark {
+  animation: settle var(--k-calm-long) var(--k-calm-ease) both;
+}
+
+.step[data-step="welcome"]:not([data-again]) .words {
+  animation: arrive var(--k-calm) var(--k-calm-ease) both;
+  animation-delay: calc(var(--k-calm-long) * 0.35);
+}
+
+.step[data-step="welcome"]:not([data-again]) .go {
+  animation: arrive var(--k-calm) var(--k-calm-ease) both;
+  animation-delay: calc(var(--k-calm-long) * 0.6);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin-block-end: -8px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--k-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: color var(--k-quick) var(--k-quick-ease);
+}
+
+.back[data-hovered] {
+  color: var(--k-text);
+}
+
+.back[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+.head,
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  color: var(--k-text);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 0;
+  color: var(--k-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  text-wrap: pretty;
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+/* The welcome holds the focus for Enter; it is not a control, so it draws no ring. */
+.welcome:focus {
+  outline: none;
+}
+
+.mark {
+  display: block;
+  width: 72px;
+  height: auto;
+  color: var(--k-text);
+}
+
+.greeting {
+  margin: 0 0 4px;
+  color: var(--k-muted);
+  font-size: 0.9375rem;
+}
+
+.welcome .title {
+  font-size: 1.875rem;
+  line-height: 2.375rem;
+}
+
+.go {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 280px);
+}
+
+.go > * {
+  align-self: stretch;
+}
+
+.go > :last-child:not(:first-child) {
+  align-self: center;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.notes > * {
+  margin: 0;
+}
+
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}

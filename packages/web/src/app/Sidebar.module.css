@@ -42,8 +42,8 @@
   color: var(--k-text-2);
   text-decoration: none;
   transition:
-    background-color var(--k-fast) var(--k-ease),
-    color var(--k-fast) var(--k-ease);
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
 .item svg {
@@ -146,7 +146,7 @@
   min-height: 32px;
   padding-inline-start: 5px;
   border-radius: 8px;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .area .item {
@@ -194,7 +194,7 @@ button.fold:hover {
   width: 14px;
   height: 14px;
   stroke-width: 2.2;
-  transition: transform var(--k-fast) var(--k-ease);
+  transition: transform var(--k-quick) var(--k-quick-ease);
 }
 
 [data-folded="true"] > .area > .fold svg {
@@ -261,7 +261,7 @@ button.item {
   width: 16px;
   height: 16px;
   stroke-width: 2;
-  transition: transform var(--k-fast) var(--k-ease);
+  transition: transform var(--k-quick) var(--k-quick-ease);
 }
 
 .shelf[data-folded="true"] > .item svg {
@@ -327,8 +327,8 @@ button.item {
   border-radius: 8px;
   color: var(--k-muted);
   transition:
-    background-color var(--k-fast) var(--k-ease),
-    color var(--k-fast) var(--k-ease);
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
 .gear:hover,

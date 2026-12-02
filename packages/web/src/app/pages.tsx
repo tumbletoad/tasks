@@ -6,7 +6,7 @@
 // A view shows a task in a window over its list, named in the URL (`?task=<ref>`,
 // window/history.ts). A task link (`/s/:space/task/:id`) resolves to its host view (host.ts) and
 // lands there with the task's window open over it. A project's screen is ProjectScreen.tsx.
-import { Navigate } from "@tanstack/react-router";
+import { Navigate, useRouterState } from "@tanstack/react-router";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -49,6 +49,7 @@ export function ViewPage({
 }) {
   const t = useT();
   useTitle(t(VIEW_LABEL[view]));
+  const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
   const onExpand = useTaskWindow();
   const filter = useMemo(() => viewFilter(view), [view]);
   if (view === "today") {
@@ -70,7 +71,7 @@ export function ViewPage({
       grouping={list.grouping}
       group={list.group}
       filter={filter}
-      empty={t(list.empty)}
+      empty={t(welcomed && view === "inbox" ? "view.empty.first" : list.empty)}
       expand={task}
       onExpand={onExpand}
     />

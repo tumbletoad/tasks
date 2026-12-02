@@ -933,10 +933,7 @@ describe("[A7.3.12.m5-12.page-ready] Each Claude Code and Codex row says whether
       expect(row(view, "codex").ready).toEqual({
         state: "no_login",
         version: "0.167.2",
-        login:
-          process.platform === "win32"
-            ? "& { $was = $env:CODEX_HOME; $env:CODEX_HOME = $null; try { codex login } finally { $env:CODEX_HOME = $was } }"
-            : "env -u CODEX_HOME codex login",
+        login: "codex login",
       });
     },
     SLOW,
