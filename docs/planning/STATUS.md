@@ -122,7 +122,7 @@ search (row 4.3); it does not hold the trail.
 | 8.5 | A routine's and a project's window in the same frame | done: a routine's window (#469), one decider for which window an address shows (#473), a project's small window from where it is named (#476), a new project's window (#479); a new routine keeps its form on the Routines page |
 | 8.6 | Colour that has a job: one palette for Sumi and Washi, one hue per meaning | done (#465, #467, #471, #478, #483): the theme follows the machine by default; priority is the check circle's colour; one filled button per screen |
 | 8.7 | The first opening is a welcome: the space's name, the agent apps, the look, then the Inbox | done (#543); the phone's first opening is not built |
-| 8.8 | Motion in two tempos: calm in the first opening, quick in daily use | doing: the two tempos' values and the first opening's motion (#543); the daily movements (a row checked off, added or moved, a window, a menu, the toast) come next |
+| 8.8 | Motion in two tempos: calm in the first opening, quick in daily use | done (#543, #549): the two tempos' values and the first opening's motion; in daily use a row that is checked off, added or moved, a window, a menu and the toast each move once and quickly, and only the person's own change moves rows |
 | 9.1 | An agent reads what is under a task and goes deeper with `list_tree`; a step gets the notes of the tasks above it | done (#441) |
 | 9.2 | Open and Copy on a project and on the space | done (#444) |
 | 9.3 | Runs on a project and on the space, with their outcome, questions and Continue | done (#462, #477): a project's and the space's question stands under Needs you on Today (#472) |
