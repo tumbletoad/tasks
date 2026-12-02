@@ -62,7 +62,7 @@ export function affects(def: QueryDef, change: Change): boolean {
       // A project, renamed, moved, trashed or brought back: a filter that names one by name may
       // now match other tasks.
       if (change.type === "node") {
-        return fields.includes("project") && touches(change, ["title", "place", "deleted"]);
+        return fields.includes("project") && touches(change, ["title", "under", "deleted"]);
       }
       if (change.type !== "task") return false;
       return change.created || touches(change, [...SEARCH_FIELDS, ...fields]);

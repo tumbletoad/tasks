@@ -1,5 +1,5 @@
 // A request's conflicts as its receipt keeps them, for good, and as a person reads them: each by
-// the tree's table and its row's ID, a node's place as `under`, a page's with no task; a task's
+// the tree's table and its row's ID, a page's with no task; a task's
 // fields in the order of its row, or of the update that met them.
 import { TASK_FIELDS } from "../write/fields.ts";
 import type { TreeConflict, Tx } from "./tx.ts";
@@ -60,6 +60,4 @@ export function slotConflicts(
 function named(c: TreeConflict, i: number): void {
   c.op = i;
   if (c.entity === "pages") delete c.task;
-  // Where a task or a project sits is `under`, as every tool names it.
-  if (c.entity === "nodes" && c.field === "place") c.field = "under";
 }

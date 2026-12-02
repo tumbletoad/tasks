@@ -159,6 +159,17 @@ describe("[A5.activity.service] the lines of what agents did", () => {
     ]);
   });
 
+  test("a task made a step of another in its project reads as moved under that task", async () => {
+    const parent = await create(codex, "Fixture parent task", { under: "Home" });
+    const step = await create(codex, "Fixture step task", { under: "Home" });
+    const moved = await update(codex, step, { set: { under: parent } });
+    const ref = String(((await read("task.get", { task: parent }))["task"] as Json)["ref"]);
+    const { lines } = await activity();
+    expect(only(lines, moved).targets[0]?.acts).toEqual([
+      { op: "task.move", field: "under", from: "Home", to: ref },
+    ]);
+  });
+
   test("the Inbox flag reads as a flag, both ways", async () => {
     const task = await create(codex, "Fixture inbox task", { inbox: false });
     const into = await update(codex, task, { set: { inbox: true } });

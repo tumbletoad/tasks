@@ -70,4 +70,38 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
       field: "description",
     });
   });
+
+  test("a move sent alone, of a task or of a project, after another move is a conflict on under", async () => {
+    const added = (await w.call("task.add", { tasks: [{ title: "Fixture oil the hinge" }] })) as {
+      tasks: { ref: string }[];
+    };
+    const task = added.tasks[0]?.ref ?? "";
+    await w.call("task.get", { task });
+    const read = w.seen();
+    await w.call("task.update", { task, set: { under: "Home" }, base: read });
+    // As the page sends a move: the move alone.
+    const moved = await w.refused("task.update", {
+      task,
+      set: { under: "Home/Garden" },
+      base: read,
+    });
+    expect(moved.code).toBe("conflict");
+    expect(conflictsOf(moved.toBody()).map((c) => c["field"])).toEqual(["under"]);
+    await w.call("group.manage", { action: "create", path: "Fixture Shelf" });
+    const listed = w.seen();
+    await w.call("group.manage", {
+      action: "move",
+      path: "Fixture Shelf",
+      to: "Home",
+      base: listed,
+    });
+    const project = await w.refused("group.manage", {
+      action: "move",
+      path: "Home/Fixture Shelf",
+      to: "Home/Garden",
+      base: listed,
+    });
+    expect(project.code).toBe("conflict");
+    expect(conflictsOf(project.toBody()).map((c) => c["field"])).toEqual(["under"]);
+  });
 });

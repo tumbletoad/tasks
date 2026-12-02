@@ -187,7 +187,7 @@ describe("[A5.3.15.web.store.queries] query-level invalidation", () => {
     });
   });
 
-  test("a search filtered by a project is changed when a project is renamed; another search is not", async () => {
+  test("a search filtered by a project is changed when a project is renamed or moved; another search is not", async () => {
     const renamed: Change = {
       type: "node",
       id: "p_indigo",
@@ -202,10 +202,16 @@ describe("[A5.3.15.web.store.queries] query-level invalidation", () => {
     expect(affects(byProject, renamed)).toBe(true);
     expect(affects({ kind: "search", fields: searchFields("fence p<=2") }, renamed)).toBe(false);
     expect(affects(byProject, { ...renamed, changed: ["color"] })).toBe(false);
+    // A subproject moved out of the project, or another moved in, as the feed names it.
+    expect(affects(byProject, { ...renamed, changed: ["under"] })).toBe(true);
     const filtered = new PagedQuery(byProject, () => Promise.resolve({ rows: [] as Row[] }));
     await filtered.refresh();
     filtered.apply({ changes: [renamed], reset: false });
     expect(filtered.getState().changed).toBe(true);
+    const open = new PagedQuery(byProject, () => Promise.resolve({ rows: [] as Row[] }));
+    await open.refresh();
+    open.apply({ changes: [{ ...renamed, changed: ["under"] }], reset: false });
+    expect(open.getState().changed).toBe(true);
   });
 
   test("changes name the service's logical fields, and a cleared field clears all its columns", async () => {

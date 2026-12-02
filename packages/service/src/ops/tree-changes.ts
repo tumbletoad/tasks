@@ -56,9 +56,14 @@ const GROUPING = (p: string) =>
   `'project_id', CASE WHEN g.kind = 'project' THEN x.id END) FROM main.nodes x ` +
   `LEFT JOIN main.nodes g ON g.id = x.parent_id WHERE x.id = ${p} AND x.kind = 'project')`;
 
-/** A place before or after a change as its area and project, neither at the top. */
+/** A step's place: the reference number of the task it is under. */
+const STEP_OF = (p: string) =>
+  `(SELECT json_object('task_ref', t.ref) FROM main.tasks t WHERE t.id = ${p})`;
+
+/** A place before or after a change: its area and project, the task it is a step of, or neither. */
 export const AS_GROUPING = (side: "before" | "after"): string =>
   `coalesce(${GROUPING(`json_extract(c.${side}, '$.parent_id')`)}, ` +
+  `${STEP_OF(`json_extract(c.${side}, '$.parent_id')`)}, ` +
   `json_object('area_id', NULL, 'project_id', NULL))`;
 
 /** A value before or after a change of a task's or a project's node, as answers give it. */
