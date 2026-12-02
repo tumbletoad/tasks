@@ -34,7 +34,13 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, relative, sep } from "node:path";
 import { PRODUCT_ID } from "@ttasks/brand";
-import { atomicWrite, createFile, makeDir, removeStaleTemps } from "../hub/files.ts";
+import {
+  atomicWrite,
+  createFile,
+  makeDir,
+  removeStaleTemps,
+  renameWhenFree,
+} from "../hub/files.ts";
 import { canonicalStatePath, HOME_MARKER, installId } from "../hub/paths.ts";
 import { commandFolder, isVersionName, MANIFEST_FILE, sha256File } from "./folder.ts";
 import type { LauncherChange } from "./journal.ts";
@@ -230,13 +236,14 @@ export function asideName(path: string): string {
 /**
  * Removes a launcher that was put in place. One that already runs (a client started it from bin)
  * cannot be deleted on Windows, but it can be renamed: it goes aside as `.old-<n>`, which the
- * clean-up removes later (cleanLaunchers).
+ * clean-up removes later (cleanLaunchers). In the moment a program starts, Windows refuses even
+ * that rename, so it is tried again then.
  */
 export function removePlaced(path: string): void {
   try {
     rmSync(path, { force: true });
   } catch {
-    renameSync(path, asideName(path));
+    renameWhenFree(path, asideName(path));
   }
 }
 
@@ -421,7 +428,7 @@ export function placeLauncher(
       placedHere(error);
     } catch (failed) {
       // The old one goes back to its name, so a failure here leaves the path as it was.
-      if (!exists(path)) renameSync(aside, path);
+      if (!exists(path)) renameWhenFree(aside, path);
       throw failed;
     }
   }
@@ -511,7 +518,7 @@ export function placeStable(
         what: rel,
         run: () => {
           if (exists(step.path)) removePlaced(step.path);
-          renameSync(aside, step.path);
+          renameWhenFree(aside, step.path);
         },
       });
     } else if (!appeared) {
