@@ -1457,3 +1457,21 @@ describe("[A3.answers.source-date] a source's date is a date, and the answer sho
     expect(text).toContain("2026-02-27T09:00:00.000Z");
   });
 });
+
+describe("[A3.answers.delete-base] delete_tasks says when it takes a base, and which", () => {
+  test("its description says to pass base, and a call without one is told which read's as_of to send", async () => {
+    expect(findEntry("task.delete")?.faces.mcp?.description).toContain(
+      "Pass base, except with change.",
+    );
+    const added = await call("task.add", {
+      tasks: [{ title: "Fixture duplicate" }],
+      request_id: rid(),
+    });
+    const ref = (added["tasks"] as { ref: string }[])[0]?.ref ?? "";
+    const text = await tool("delete_tasks", { tasks: [ref], request_id: rid() });
+    expect(text).toMatch(
+      /^error conflict: .*Send base: the as_of of the get_task or search that showed the tasks\.$/mu,
+    );
+    expect(text).toContain("- base: ");
+  });
+});

@@ -18,9 +18,9 @@
       "tokens": 2259
     },
     {
-      "bytes": 1263,
+      "bytes": 1282,
       "name": "delete_tasks",
-      "tokens": 632
+      "tokens": 641
     },
     {
       "bytes": 1353,
@@ -74,8 +74,8 @@
     }
   ],
   "total": {
-    "bytes": 26704,
-    "tokens": 13356,
+    "bytes": 26723,
+    "tokens": 13365,
     "tools": 14
   }
 }

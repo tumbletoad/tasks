@@ -2981,7 +2981,7 @@ Result:
 
 Move tasks to the Trash, or restore them. Nothing is deleted for good.
 
-MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, where the person can restore them. Only for tasks you know are mistakes or duplicates: 'clean up' means organise, not remove. For work that will not be done, use complete_task with dropped. restore: true brings tasks back.
+MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, where the person can restore them, only for tasks you know are mistakes or duplicates: 'clean up' means organise. For work that will not be done, use complete_task with dropped. restore: true brings tasks back. Pass base, except with change.
 
 | Property | Value |
 |---|---|
@@ -2993,7 +2993,7 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | A1 operations | `task.delete`, `task.restore` |
 | Faces | MCP `delete_tasks`, CLI `ttasks delete`, `ttasks restore`, UI |
 | Errors | `invalid_input`, `not_found`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 632, reported |
+| Definition, estimated tokens | 641, reported |
 | Result budget, estimated tokens | typical 40, max 1500 |
 
 ### Input

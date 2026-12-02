@@ -403,6 +403,7 @@ A3.5.search.ranking
 A3.5.search.some-words
 A3.answers.absent
 A3.answers.as-of
+A3.answers.delete-base
 A3.answers.earlier-version
 A3.answers.groups
 A3.answers.history

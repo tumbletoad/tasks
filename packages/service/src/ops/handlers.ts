@@ -5141,7 +5141,18 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const given = Array.isArray(input["tasks"]) ? (input["tasks"] as string[]) : [];
     const pathOf: PathOf = (i) =>
       change === undefined ? `tasks.${String(given.indexOf(named[i] ?? ""))}` : "change";
-    return answerOf(call, await submit(call, { commands }, { pathOf }));
+    // A command line reads its base itself: a tool is told which read's as_of to send.
+    const face = faceOf(call);
+    const hints =
+      face === "mcp"
+        ? {
+            BASE_REQUIRED: `Send base: the as_of of the ${String(way(face, "task.get", ""))} or ${String(way(face, "task.search", ""))} that showed the tasks.`,
+          }
+        : undefined;
+    return answerOf(
+      call,
+      await submit(call, { commands }, { pathOf, ...(hints === undefined ? {} : { hints }) }),
+    );
   },
 
   "task.trash": async (call) => {
