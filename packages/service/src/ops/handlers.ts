@@ -46,6 +46,7 @@ import {
   readsOnly,
   receiptResult,
   registry,
+  RESTORE_MAX,
   SEARCH_IDS,
   shapeText,
   shownSchemaFor,
@@ -491,13 +492,6 @@ function toolCommand(op: Operation): TreeCommand {
         command: "area.create",
         input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
       };
-    case "task.complete":
-    case "task.archive":
-    case "task.wrap_up":
-    case "task.delete":
-    case "task.restore":
-    case "task.reopen":
-      return { command: op.kind, input: inputOf(op) };
     default:
       throw new AppError({
         code: "internal",
@@ -506,27 +500,18 @@ function toolCommand(op: Operation): TreeCommand {
   }
 }
 
-/** An operation's fields, without its kind. */
-function inputOf(op: Operation): Record<string, unknown> {
-  const input: Record<string, unknown> = { ...op };
-  delete input["kind"];
-  return input;
-}
-
 /**
- * Sends today's operations as the tree's commands that stand for them, and after them `block`, a
- * command of the tree's own (a call's drafts). The operations are held to today's rules first, by
- * the names and indexes they have there. A refusal's task is found from the operations.
+ * Sends today's operations as the tree's commands that stand for them. The operations are held to
+ * today's rules first, by the names and indexes they have there. A refusal's task is found from
+ * the operations.
  */
 function submitOperations(
   call: Call,
   sent: readonly Operation[],
   options: Parameters<typeof submit>[2] = {},
-  block?: TreeCommand,
 ): Promise<WriteResult> {
   const checked = checkedOperations(call, sent);
-  const commands = [...checked.map(toolCommand), ...(block === undefined ? [] : [block])];
-  return submit(call, { commands }, { ...options, operations: checked });
+  return submit(call, { commands: checked.map(toolCommand) }, { ...options, operations: checked });
 }
 
 /**
@@ -2616,6 +2601,13 @@ function draftsSent(
     },
   };
 }
+
+/** A finish's own fields by the caller's names. */
+const FINISH_FIELDS: Readonly<Record<string, string | undefined>> = {
+  task: "task",
+  outcome: "outcome",
+  at: "finished",
+};
 
 /** Status values that mean a finished task: complete_task's, never update_task's (A3 3.4.6). */
 const FINISHED: ReadonlySet<string> = new Set(["done", "completed", "dropped"]);
@@ -5093,32 +5085,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const finishedAt = pastAt(call, input["finished"], "finished");
     // A3 3.4.8, decided by the writer on the task as it finds it: an active task is completed
     // (done) or archived (dropped), one the user finished first is left as it is (`if_active`),
-    // and the outcome and learnings are its wrap-up, `once`: a task wrapped already is no change
-    // with the same outcome and a conflict otherwise. The operations follow from the input alone,
-    // so a replay's stored result lines up with them whatever the task's state is now.
+    // and the outcome is its wrap-up, `once`: a task wrapped already is no change with the same
+    // outcome and a conflict otherwise. The commands follow from the input alone, so a replay's
+    // stored result lines up with them whatever the task's state is now.
     const subtasks = input["subtasks"] as "only" | "all" | undefined;
     const below = subtasks === undefined ? {} : { subtasks };
-    const ops: Operation[] = [
+    const commands: TreeCommand[] = [
       dropped
-        ? { kind: "task.archive", task, if_active: true, ...below }
+        ? { command: "task.archive", input: { task, if_active: true, ...below } }
         : {
-            kind: "task.complete",
-            task,
-            if_active: true,
-            ...(finishedAt === undefined ? {} : { at: finishedAt }),
-            ...below,
+            command: "task.complete",
+            input: {
+              task,
+              if_active: true,
+              ...(finishedAt === undefined ? {} : { at: finishedAt }),
+              ...below,
+            },
           },
     ];
-    if (outcome !== undefined || learnings.length > 0) {
-      ops.push({
-        kind: "task.wrap_up",
-        task,
-        ...(outcome === undefined ? {} : { outcome }),
-        ...(learnings.length === 0 ? {} : { learnings: { add: learnings } }),
-        once: true,
-      });
+    if (outcome !== undefined) {
+      commands.push({ command: "task.wrap_up", input: { task, outcome, once: true } });
     }
-    const own = ops.length;
+    const own = commands.length;
     const at = (k: number): string => `follow_ups.${String(k)}`;
     const named = await resolvedDrafts(call, drafts(input["follow_ups"]), at);
     const folders = await draftFolders(call, named.list, at);
@@ -5127,22 +5115,29 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // projects' slots come first in the block, and the results are read without them.
     const block =
       follow.length === 0 ? undefined : draftsSent(call, named, folders, follow, at, own);
-    const submitted = await submitOperations(
+    const submitted = await submit(
       call,
-      ops,
+      { commands: [...commands, ...(block === undefined ? [] : [block.command])] },
       {
         ...(own > 1 ? { wrapUp: 1 } : {}),
         inserted: { at: own, count: named.groups.length },
+        task,
         warnings: [...folders.warnings, ...unnamed],
         answer: {
           made: named.made,
-          paths: [...ops.map(() => ""), ...(block?.paths ?? [])],
+          paths: [...commands.map(() => ""), ...(block?.paths ?? [])],
           shared: folders.shared,
           ...(library === undefined ? {} : { library }),
         },
-        ...(block === undefined ? {} : { pathOf: block.pathOf }),
+        // The task's own refusals by the caller's names (`at` is when it was `finished`); a
+        // follow-up's, of its draft.
+        pathOf: (i, field) =>
+          i >= own
+            ? block?.pathOf(i, field)
+            : field !== undefined && Object.hasOwn(FINISH_FIELDS, field)
+              ? FINISH_FIELDS[field]
+              : undefined,
       },
-      block?.command,
     );
     await markersAfter(call, block?.marks ?? [], ownResults(submitted));
     return answerOf(call, submitted);
@@ -5158,9 +5153,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const task = await taskOf(call);
     const reason = input["reason"];
-    const result = await submitOperations(call, [
-      { kind: "task.reopen", task, ...(typeof reason === "string" ? { reason } : {}) },
-    ]);
+    // A list of one, so a refusal of its check has its slot and names the caller's field.
+    const reopen = { task, ...(typeof reason === "string" ? { reason } : {}) };
+    const result = await submit(
+      call,
+      { commands: [{ command: "task.reopen", input: reopen }] },
+      { task, pathOf: (_, field) => (field === "task" ? "task" : undefined) },
+    );
     return answerOf(call, result);
   },
 
@@ -5183,9 +5182,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (change === undefined && named.length === 0) {
       throw invalid("tasks", "Name the tasks", restore ? "Pass tasks, or change." : "Pass tasks.");
     }
-    let ops: Operation[];
+    let commands: TreeCommand[];
     if (change === undefined) {
-      ops = named.map((task) => ({ kind: restore ? "task.restore" : "task.delete", task }));
+      commands = named.map((task) => ({
+        command: restore ? "task.restore" : "task.delete",
+        input: { task },
+      }));
     } else {
       // Every task the change moved, whether still there or not: the writer restores those whose
       // tombstone it still holds and names the rest, so the answer says how many were back.
@@ -5204,9 +5206,23 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           "The Trash shows what is there now, with each change's ID.",
         );
       }
-      ops = found.tasks.map((task) => ({ kind: "task.restore", task, change: change as Id<"op"> }));
+      if (found.tasks.length > RESTORE_MAX) {
+        throw new AppError({
+          code: "too_large",
+          message: `This change moved ${String(found.tasks.length)} tasks to the Trash, and a restore brings back at most ${String(RESTORE_MAX)} at once, so nothing was restored.`,
+          hint: "Restore them by their references, up to 100 a call.",
+          data: {
+            issues: [{ path: "change", message: "More tasks than one restore brings back" }],
+          },
+        });
+      }
+      commands = found.tasks.map((task) => ({ command: "task.restore", input: { task, change } }));
     }
-    return answerOf(call, await submitOperations(call, ops));
+    // A refusal names the task as the caller named it, or the change it named.
+    const given = Array.isArray(input["tasks"]) ? (input["tasks"] as string[]) : [];
+    const pathOf: PathOf = (i) =>
+      change === undefined ? `tasks.${String(given.indexOf(named[i] ?? ""))}` : "change";
+    return answerOf(call, await submit(call, { commands }, { pathOf }));
   },
 
   "task.trash": async (call) => {

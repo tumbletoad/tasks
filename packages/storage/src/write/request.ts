@@ -65,7 +65,11 @@ export const WRITE_LIMITS = {
   brief: 400,
   /** UTF-8 bytes. */
   description: 64 * 1024,
-  outcome: 4 * 1024,
+  /**
+   * An outcome, where a finish writes it and where history writes it back: one limit, so a Redo
+   * never refuses what a finish stored. A caller's is the schema's, in characters.
+   */
+  outcome: 64 * 1024,
   /** Characters of a free one-line field A1 does not limit (owner, waiting on), and of a reason. */
   line: 300,
   reason: 1_000,
@@ -81,9 +85,6 @@ export const WRITE_LIMITS = {
   sourceKey: 512,
   /** Characters of a place's relative path (A1 3.15). */
   path: 1_024,
-  /** UTF-8 bytes of a learning, and the live learnings a task holds (A1 3.7, 3.11.2). */
-  learning: 1_024,
-  learnings: 20,
   /** Characters of a slug of an area or a project. */
   slug: 64,
   /** UTF-8 bytes of an area's or a project's brief. */
@@ -480,82 +481,6 @@ export interface Base {
 
 export type Due = { date: string } | { at: number; tz: string };
 
-export interface TaskComplete {
-  kind: "task.complete";
-  task: string;
-  outcome?: string;
-  /**
-   * A task that is completed or archived already is left as it is (`unchanged`), instead of
-   * INVALID_TRANSITION: complete_task's way to finish a task whatever the user did first (A3 3.4.8).
-   */
-  if_active?: boolean;
-  /** `completed_at` of work done before it was recorded here. Absent: the commit's instant. */
-  at?: number;
-  /** A task on the tree with open subtasks: finish it alone, or with all of them. */
-  subtasks?: "only" | "all";
-}
-
-export interface TaskReopen {
-  kind: "task.reopen";
-  task: string;
-  reason?: string;
-}
-
-/** `task.archive` (A1 3.11.3): active → archived, for work that will not be done. */
-export interface TaskArchive {
-  kind: "task.archive";
-  task: string;
-  reason?: string;
-  /** As for `task.complete`: a finished task is left as it is. */
-  if_active?: boolean;
-  /** As for `task.complete`: alone, or with all its open subtasks. */
-  subtasks?: "only" | "all";
-}
-
-/**
- * `task.wrap_up` (A1 3.11.2): additive. It writes the outcome, adds and removes learning rows and
- * marks a completed or archived task wrapped; with `clear_planning` it also clears `focus_on` and
- * `planned_for`. It never changes context, notes, log entries, sources or places.
- */
-export interface TaskWrapUp {
-  kind: "task.wrap_up";
-  task: string;
-  outcome?: string;
-  learnings?: {
-    /** Texts of new learnings. One the task holds already is left as it is. */
-    add?: string[];
-    /** IDs of the task's learnings to remove: each is tombstoned, its text stays in history. */
-    remove?: Id<"lr">[];
-  };
-  clear_planning?: boolean;
-  /**
-   * complete_task's rule (A3 3.4.8): a task the request finds wrapped already is left as it is
-   * when this operation would change nothing, and is a conflict on its `wrap` field otherwise,
-   * whatever the base. Without it a later wrap-up rewrites the outcome, with a base.
-   */
-  once?: boolean;
-}
-
-/**
- * `task.delete` (A1 3.11.4): sets the tombstone. Nothing is removed, and `task.restore` undoes it.
- * A deleted task is unchanged.
- */
-export interface TaskDelete {
-  kind: "task.delete";
-  task: string;
-}
-
-/**
- * `task.restore` (A1 3.11.4): clears the tombstone of a deleted task. A live task is unchanged, and
- * so is one with `change` whose tombstone another commit set: restored and moved to the Trash again
- * since, it belongs to that later change. `change` guards by that instead of a base.
- */
-export interface TaskRestore {
-  kind: "task.restore";
-  task: string;
-  change?: Id<"op">;
-}
-
 /** A1 3.4's source kinds, an open set that the writer checks (A1 3.4). */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
 export type SourceKind = (typeof SOURCE_KINDS)[number];
@@ -830,26 +755,10 @@ export interface FolderClear {
   task?: string;
 }
 
-export type Operation =
-  | AreaCreate
-  | ProjectCreate
-  | FolderSet
-  | FolderClear
-  | TaskComplete
-  | TaskReopen
-  | TaskArchive
-  | TaskWrapUp
-  | TaskDelete
-  | TaskRestore;
+export type Operation = AreaCreate | ProjectCreate | FolderSet | FolderClear;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
-  "task.complete",
-  "task.reopen",
-  "task.archive",
-  "task.wrap_up",
-  "task.delete",
-  "task.restore",
   "area.create",
   "project.create",
   "project.folder_set",
@@ -1284,52 +1193,6 @@ export function checkOperation(value: unknown, i: number): Operation {
   const kind = f.oneOf("kind", OPERATION_KINDS);
   let op: Operation;
   switch (kind) {
-    case "task.complete": {
-      const complete: TaskComplete = { kind, task: f.reference("task") };
-      const outcome = f.optText("outcome", { bytes: WRITE_LIMITS.outcome });
-      if (outcome !== undefined) complete.outcome = outcome;
-      if (f.has("if_active")) complete.if_active = f.boolean("if_active");
-      if (f.has("at")) complete.at = f.instant("at");
-      if (f.has("subtasks")) complete.subtasks = f.oneOf("subtasks", ["only", "all"]);
-      op = complete;
-      break;
-    }
-    case "task.archive": {
-      const archive: TaskArchive = { kind, task: f.reference("task") };
-      const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
-      if (reason !== undefined) archive.reason = reason;
-      if (f.has("if_active")) archive.if_active = f.boolean("if_active");
-      if (f.has("subtasks")) archive.subtasks = f.oneOf("subtasks", ["only", "all"]);
-      op = archive;
-      break;
-    }
-    case "task.wrap_up": {
-      const wrap: TaskWrapUp = { kind, task: f.reference("task") };
-      const outcome = f.optText("outcome", { bytes: WRITE_LIMITS.outcome });
-      if (outcome !== undefined) wrap.outcome = outcome;
-      if (f.has("learnings")) wrap.learnings = learningChanges(f.raw("learnings"), i);
-      if (f.has("clear_planning")) wrap.clear_planning = f.boolean("clear_planning");
-      if (f.has("once")) wrap.once = f.boolean("once");
-      op = wrap;
-      break;
-    }
-    case "task.delete": {
-      op = { kind, task: f.reference("task") };
-      break;
-    }
-    case "task.restore": {
-      const restore: TaskRestore = { kind, task: f.reference("task") };
-      if (f.has("change")) restore.change = f.id("change", "op");
-      op = restore;
-      break;
-    }
-    case "task.reopen": {
-      const reopen: TaskReopen = { kind, task: f.reference("task") };
-      const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
-      if (reason !== undefined) reopen.reason = reason;
-      op = reopen;
-      break;
-    }
     case "area.create":
     case "project.create": {
       const values = groupValues(f);
@@ -1637,48 +1500,6 @@ function launchEvidence(f: Fields, key: string): LaunchEvidence {
     evidence[name] = item as string | number | boolean;
   }
   return evidence;
-}
-
-/**
- * A wrap-up's learnings (A1 3.11.2): texts to add, each at most 1 KiB, and IDs of learnings to
- * remove, at most a task's 20 of each. A problem names the list, never a text.
- */
-function learningChanges(value: unknown, i: number): NonNullable<TaskWrapUp["learnings"]> {
-  const path = `ops[${String(i)}].learnings`;
-  const f = fields(value, path, i);
-  const list = (key: string): unknown[] | undefined => {
-    if (!f.has(key)) return undefined;
-    const items = f.raw(key);
-    if (!Array.isArray(items) || items.length > WRITE_LIMITS.learnings) {
-      return f.fail("VALIDATION_FAILED", "Expected a list of at most 20", key);
-    }
-    return items as unknown[];
-  };
-  const changes: NonNullable<TaskWrapUp["learnings"]> = {};
-  const add = list("add");
-  if (add !== undefined) {
-    changes.add = add.map((item) => {
-      if (typeof item !== "string") return f.fail("VALIDATION_FAILED", "Expected text", "add");
-      const text = normaliseStored(item);
-      if (text.trim() === "") f.fail("VALIDATION_FAILED", "Expected text that is not empty", "add");
-      if (utf8Bytes(text) > WRITE_LIMITS.learning) {
-        f.fail("TOO_LARGE", "A learning is larger than 1 KiB", "add");
-      }
-      return text;
-    });
-  }
-  const remove = list("remove");
-  if (remove !== undefined) {
-    if (!remove.every((id) => isId(id, "lr"))) {
-      f.fail("VALIDATION_FAILED", "Expected learning IDs", "remove");
-    }
-    if (new Set(remove).size !== remove.length) {
-      f.fail("VALIDATION_FAILED", "A learning is listed twice", "remove");
-    }
-    changes.remove = remove as Id<"lr">[];
-  }
-  f.done();
-  return changes;
 }
 
 /** A source's fields (A1 3.4, 3.6, 3.7). */

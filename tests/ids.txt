@@ -990,6 +990,8 @@ S3.files.pass
 S3.files.refresh
 S3.files.service
 S3.files.settings
+S3.finish.service
+S3.trash.service
 S3.tree.drafts-checked
 S3.update.service
 S5.link.answers
