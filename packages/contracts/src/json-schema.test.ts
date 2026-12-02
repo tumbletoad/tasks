@@ -1,12 +1,10 @@
-// Every generated JSON Schema is valid draft 2020-12, and the RPC methods carry their entries'
-// metadata.
+// Every generated JSON Schema is valid draft 2020-12, and every entry carries known metadata.
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
-import { ACTOR_KINDS_BY_CLASS, SCOPES, REMOTE_CLASSES, type AnyEntry } from "./define.ts";
+import { SCOPES, REMOTE_CLASSES, type AnyEntry } from "./define.ts";
 import { entryAdd } from "./entries/entry-add.ts";
 import { taskGet, TaskGetResult, TaskSections } from "./entries/task-get.ts";
 import { taskUpdate } from "./entries/task-update.ts";
-import { rpcMethods } from "./gen/artefacts.ts";
 import {
   agentInputJsonSchema,
   inputJsonSchema,
@@ -149,16 +147,13 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
     expect(taskGet.output.safeParse({ ...output, task: withoutDue }).success).toBe(true);
   });
 
-  test("every RPC method carries its actor kinds, scope, remote class and audience filter", () => {
-    const { methods } = rpcMethods(registry);
-    expect(methods.map((m) => m.name)).toEqual(registry.map((e) => e.name));
-    for (const m of methods) {
-      expect(m.actorKinds).toEqual(ACTOR_KINDS_BY_CLASS[m.actors]);
-      expect(SCOPES).toContain(m.scope);
-      expect(REMOTE_CLASSES).toContain(m.remote);
-      expect(["caller", "none"]).toContain(m.audience);
+  test("every entry carries a known scope, remote class and audience filter", () => {
+    for (const entry of registry as readonly AnyEntry[]) {
+      expect(SCOPES).toContain(entry.scope);
+      expect(REMOTE_CLASSES).toContain(entry.remote);
+      expect(["caller", "none"]).toContain(entry.audience);
       // R7: nothing an agent can call executes on a machine.
-      expect(m.remote).not.toBe("execute");
+      expect(entry.remote).not.toBe("execute");
     }
   });
 });

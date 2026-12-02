@@ -9,16 +9,10 @@ import {
   keyValueFields,
   type FieldInfo,
 } from "../cli.ts";
-import { ACTOR_KINDS_BY_CLASS, cliFaces, type AnyEntry, type CliFace } from "../define.ts";
+import { cliFaces, type AnyEntry, type CliFace } from "../define.ts";
 import { ERROR_CODES, EXIT_CODES, VERSION_REASONS } from "../errors.ts";
 import { routePath } from "../http.ts";
-import {
-  JSON_SCHEMA_DIALECT,
-  inputJsonSchema,
-  mcpTool,
-  outputJsonSchema,
-  type McpTool,
-} from "../json-schema.ts";
+import { mcpTool, type McpTool } from "../json-schema.ts";
 import { isOffered, laterFields } from "../later.ts";
 import { definitionReport } from "./report.ts";
 import { stableJson } from "./stable-json.ts";
@@ -38,7 +32,6 @@ export function renderArtefacts(entries: readonly AnyEntry[]): Map<string, strin
     ["http-routes.ts", httpRoutesTs(sorted)],
     ["mcp-definitions.json", stableJson(definitionReport(served))],
     ["mcp-tools.json", tools],
-    ["rpc-methods.json", stableJson(rpcMethods(sorted))],
   ]);
 }
 
@@ -49,28 +42,6 @@ export function mcpTools(entries: readonly AnyEntry[]): { tools: McpTool[] } {
     .filter((t): t is McpTool => t !== undefined)
     .sort(byName);
   return { tools };
-}
-
-/** `rpc-methods.json`: every entry with its metadata and JSON Schemas, for A2's op/call and op/list. */
-export function rpcMethods(entries: readonly AnyEntry[]) {
-  return {
-    version: 1,
-    dialect: JSON_SCHEMA_DIALECT,
-    methods: entries.map((e) => ({
-      name: e.name,
-      summary: e.summary,
-      kind: e.kind,
-      actors: e.actors,
-      actorKinds: ACTOR_KINDS_BY_CLASS[e.actors],
-      scope: e.scope,
-      remote: e.remote,
-      audience: e.audience,
-      ops: e.ops,
-      errors: e.errors,
-      input: inputJsonSchema(e),
-      output: outputJsonSchema(e),
-    })),
-  };
 }
 
 function flagSpec(info: FieldInfo, face: CliFace) {

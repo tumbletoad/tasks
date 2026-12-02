@@ -20,7 +20,8 @@
     "./newer-work": "./src/newer-work.ts",
     "./generated/client.ts": "./generated/client.ts",
     "./generated/http-routes.ts": "./generated/http-routes.ts",
-    "./generated/*.json": "./generated/*.json"
+    "./generated/cli-spec.json": "./generated/cli-spec.json",
+    "./generated/mcp-tools.json": "./generated/mcp-tools.json"
   },
   "dependencies": {
     "zod": "4.6.7"

@@ -29,7 +29,6 @@ export {
   resultTokens,
   ALWAYS_LOAD_META,
   BYTES_PER_TOKEN,
-  JSON_SCHEMA_DIALECT,
   type JsonSchema,
   type McpAnnotations,
   type McpTool,
