@@ -321,7 +321,7 @@ describe("[A3.answers.replay-meanwhile] a retry repeats what the write did, and 
     );
     expect(await call("folder.manage", set, USER)).toEqual({
       ...first,
-      owner: { ...(first["owner"] as Json), path: "Kiln renamed" },
+      owner: { ...(first["owner"] as Json), path: "Kiln renamed", name: "Kiln renamed" },
       replayed: true,
     });
   });
