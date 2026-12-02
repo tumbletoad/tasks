@@ -278,8 +278,10 @@
   border-inline-start: 1px solid var(--k-line);
 }
 
+/* A container: what stands in the foot fits its own width, which the window's columns set. */
 .foot {
   grid-area: foot;
+  container-type: inline-size;
   padding: 12px 24px 14px 56px;
   border-top: 1px solid var(--k-line);
 }
