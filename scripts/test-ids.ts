@@ -31,6 +31,8 @@
 //   pnpm ids [text]    every test as `ID  file:line  title`, or those whose line holds the text
 //   pnpm ids --write   adds the IDs the tests carry and the list lacks, sorted. It never removes
 //                      one: retiring an ID is deleting its line by hand, which the diff shows.
+//                      It writes nothing while a test file fails to load or a line of the list
+//                      is neither an ID nor one of Git's conflict markers.
 //   pnpm ids --check   the check, which pnpm verify runs
 // `--root <dir>` runs one of them on another tree, which the tests use for their fixtures.
 import { spawnSync } from "node:child_process";
@@ -126,13 +128,34 @@ export function checkListed(listed: readonly string[], tests: readonly Collected
   return listed.filter((id) => !carried.has(id)).map(uncarried);
 }
 
-/** The text of tests/ids.txt: the listed IDs and the carried ones, each once, sorted. */
-export function withCarried(listed: readonly string[], tests: readonly CollectedTest[]): string {
-  const ids = new Set([...listed, ...tests.flatMap((t) => idsInTitle(t.name))]);
-  return [...ids]
-    .sort()
-    .map((id) => `${id}\n`)
-    .join("");
+/** Git's conflict markers: writing keeps the IDs of both sides and drops only these lines. */
+const CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/;
+
+/**
+ * The text of tests/ids.txt with the carried IDs added: every listed ID kept, each once, sorted.
+ * Any other line refuses, because dropping it could erase the one record of a lost test.
+ */
+export function withCarried(
+  text: string,
+  tests: readonly CollectedTest[],
+): { text: string; added: string[] } | { errors: string[] } {
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  const errors = lines.flatMap((line, index) =>
+    ID.test(line) || CONFLICT_MARKER.test(line)
+      ? []
+      : [
+          `${IDS_FILE} line ${String(index + 1)}: ${JSON.stringify(line)} is not a test ID. ` +
+            "Correct or delete it by hand; nothing was written.",
+        ],
+  );
+  if (errors.length > 0) return { errors };
+  const listed = new Set(lines.filter((line) => ID.test(line)));
+  const added = [...new Set(tests.flatMap((t) => idsInTitle(t.name)))]
+    .filter((id) => !listed.has(id))
+    .sort();
+  const ids = [...new Set([...listed, ...added])].sort();
+  return { text: ids.map((id) => `${id}\n`).join(""), added };
 }
 
 /** A name that marks a file as a test in some runner: *.test.* or *.spec.*, or code in __tests__/. */
@@ -472,15 +495,21 @@ async function main(argv: readonly string[]): Promise<number> {
   const collection = await collectAll(root);
   for (const e of collection.errors) console.error(e);
   if (mode === "write") {
+    // A file that failed to load hides its tests, so the list is left as it is.
+    if (collection.errors.length > 0) {
+      console.error(`${IDS_FILE}: nothing written, because the tests could not all be collected`);
+      return 1;
+    }
     const path = join(root, IDS_FILE);
     const before = existsSync(path) ? readFileSync(path, "utf8") : "";
-    const listed = parseIds(before).ids;
-    const after = withCarried(listed, collection.tests);
-    if (after !== before) writeFileSync(path, after);
-    const kept = new Set(listed);
-    const added = parseIds(after).ids.filter((id) => !kept.has(id));
-    for (const id of added) console.log(`added ${id}`);
-    console.log(`${IDS_FILE}: ${String(added.length)} added, none removed`);
+    const after = withCarried(before, collection.tests);
+    if ("errors" in after) {
+      for (const e of after.errors) console.error(e);
+      return 1;
+    }
+    if (after.text !== before) writeFileSync(path, after.text);
+    for (const id of after.added) console.log(`added ${id}`);
+    console.log(`${IDS_FILE}: ${String(after.added.length)} added, none removed`);
   } else {
     const needle = text.toLowerCase();
     const rows = collection.tests

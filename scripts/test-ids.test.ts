@@ -144,8 +144,24 @@ describe("[A7.3.18.6.manifest-check] the test-ID check", () => {
       { name: "[A7.c] one > [A7.a] two", file: "a.test.ts" },
       { name: "[A7.c] three", file: "b.test.ts" },
     ];
-    expect(withCarried(["A7.b", "A7.retired"], tests)).toBe("A7.a\nA7.b\nA7.c\nA7.retired\n");
-    expect(withCarried([], [])).toBe("");
+    expect(withCarried("A7.retired\nA7.b\nA7.b\n", tests)).toEqual({
+      text: "A7.a\nA7.b\nA7.c\nA7.retired\n",
+      added: ["A7.a", "A7.c"],
+    });
+    expect(withCarried("", [])).toEqual({ text: "", added: [] });
+  });
+
+  test("writing refuses a line that is not an ID, and never drops one", () => {
+    // An ID with a trailing space whose test is gone: dropping the line would erase the one
+    // record of the lost test, and the next check would pass.
+    const tests = [{ name: "[A7.one] x", file: "a.test.ts" }];
+    expect(withCarried("A7.gone \nA7.one\n\nlower.case\n", tests)).toEqual({
+      errors: [
+        'tests/ids.txt line 1: "A7.gone " is not a test ID. Correct or delete it by hand; nothing was written.',
+        'tests/ids.txt line 3: "" is not a test ID. Correct or delete it by hand; nothing was written.',
+        'tests/ids.txt line 4: "lower.case" is not a test ID. Correct or delete it by hand; nothing was written.',
+      ],
+    });
   });
 
   test("renders any error without throwing", () => {
@@ -337,7 +353,7 @@ describe("[A7.3.18.6.manifest-check] the test-ID check", () => {
     }
   }, 120_000);
 
-  test("pnpm ids --write adds what the tests carry and removes nothing; pnpm ids lists every test", async () => {
+  test("pnpm ids --write adds what the tests carry, removes nothing and refuses rather than guess; pnpm ids lists every test", async () => {
     const root = await writeTree({
       "vitest.config.mjs": config(),
       // Both sides of a merge conflict, which writing turns into one sorted list.
@@ -369,6 +385,23 @@ describe("[A7.3.18.6.manifest-check] the test-ID check", () => {
         "A7.b  a/b.test.ts:1  [A7.b] [A7.theirs] two",
         "A7.theirs  a/b.test.ts:1  [A7.b] [A7.theirs] two",
       ]);
+
+      // A line that is not an ID: the list stays as it is.
+      const kept = "A7.a\nA7.b\nA7.gone \nA7.theirs\n";
+      await writeFile(join(root, "tests", "ids.txt"), kept);
+      const refused = ids(root, "--write");
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain('tests/ids.txt line 3: "A7.gone " is not a test ID.');
+      expect(await readFile(join(root, "tests", "ids.txt"), "utf8")).toBe(kept);
+
+      // A test file that fails to load hides its tests: nothing is added from the others either.
+      const before = "A7.b\nA7.theirs\n";
+      await writeFile(join(root, "tests", "ids.txt"), before);
+      await writeFile(join(root, "a", "broken.test.ts"), 'throw new Error("fixture broken");\n');
+      const broken = ids(root, "--write");
+      expect(broken.status).toBe(1);
+      expect(broken.stderr).toContain("nothing written");
+      expect(await readFile(join(root, "tests", "ids.txt"), "utf8")).toBe(before);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -9,7 +9,8 @@
 // (packages/cli/test/cli-harness.ts), so no test changes the install it was given.
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { binPath, runNode } from "./run.ts";
+import { createVitest } from "vitest/node";
+import { idsInTitle } from "./test-ids.ts";
 
 /**
  * The parts: the test IDs each one runs. Each test named here must run against the build the
@@ -83,9 +84,21 @@ export function parseAcceptArgs(argv: readonly string[]): AcceptArgs | string {
   return { part, installed };
 }
 
+/** One message per ID of the part that no test of the run carries: the part would pass without it. */
+export function unselected(
+  part: string,
+  ids: readonly string[],
+  testNames: readonly string[],
+): string[] {
+  const carried = new Set(testNames.flatMap(idsInTitle));
+  return ids
+    .filter((id) => !carried.has(id))
+    .map((id) => `${part}: no test of the product project carries "${id}", so nothing runs it`);
+}
+
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function run(argv: readonly string[]): number {
+async function run(argv: readonly string[]): Promise<number> {
   const args = parseAcceptArgs(argv);
   if (typeof args === "string") {
     console.error(args);
@@ -108,14 +121,26 @@ function run(argv: readonly string[]): number {
   process.env[INSTALLED_VAR] = folder;
   const ids = PARTS[args.part] ?? [];
   console.log(`running ${args.part}: ${ids.join(", ")}`);
-  const result = runNode(binPath("vitest", "vitest"), [
-    "run",
-    "--project",
-    "product",
-    "--testNamePattern",
-    `\\[(${ids.map(escape).join("|")})\\]`,
-  ]);
-  return result.status ?? 1;
+  const vitest = await createVitest({
+    watch: false,
+    project: ["product"],
+    testNamePattern: new RegExp(`\\[(${ids.map(escape).join("|")})\\]`),
+  });
+  let result: Awaited<ReturnType<typeof vitest.start>>;
+  try {
+    result = await vitest.start();
+  } finally {
+    await vitest.close();
+  }
+  // Tests the pattern leaves out are still collected, so a part's ID that no test of the run
+  // carries is one the part names in vain.
+  const names = result.testModules.flatMap((m) =>
+    [...m.children.allTests()].map((t) => t.fullName),
+  );
+  const missing = unselected(args.part, ids, names);
+  for (const m of missing) console.error(m);
+  const passed = result.unhandledErrors.length === 0 && result.testModules.every((m) => m.ok());
+  return passed && missing.length === 0 ? 0 : 1;
 }
 
-if (import.meta.main) process.exit(run(process.argv.slice(2)));
+if (import.meta.main) process.exit(await run(process.argv.slice(2)));

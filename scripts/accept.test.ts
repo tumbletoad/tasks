@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { currentFolderOf, parseAcceptArgs, PARTS, versionFolderOf } from "./accept.ts";
+import { currentFolderOf, parseAcceptArgs, PARTS, unselected, versionFolderOf } from "./accept.ts";
 import { repoRoot } from "./run.ts";
 import { IDS_FILE, parseIds } from "./test-ids.ts";
 
@@ -30,6 +30,16 @@ describe("[A7.3.18.6.accept.parts] pnpm accept <part> --installed <folder>", () 
       expect(ids.length, part).toBeGreaterThan(0);
       for (const id of ids) expect(listed.has(id), `${part}: ${id}`).toBe(true);
     }
+  });
+
+  test("a run fails for an ID of its part that no test of the run carries", () => {
+    // An ID carried only by a Playwright test is listed, but the run's Vitest project has no test
+    // for it: the part would pass without running anything for it.
+    const ran = ["[A7.a] suite > case", "[A7.other] not selected"];
+    expect(unselected("build", ["A7.a"], ran)).toEqual([]);
+    expect(unselected("build", ["A7.a", "A7.browser-only"], ran)).toEqual([
+      'build: no test of the product project carries "A7.browser-only", so nothing runs it',
+    ]);
   });
 
   test("--installed names a version folder, or the one version folder inside a folder", () => {

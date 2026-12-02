@@ -143,8 +143,6 @@ They need a person at a Windows 11 and an Ubuntu 24.04 computer, and they hold b
 - `ttasks setup agents`, `--apply` and `--remove` in real agent homes: each app's own `mcp add`
   writes the entry as asked, `codex mcp remove` drops the patched keys, and Codex loads
   `startup_timeout_sec` and `env_vars`.
-- The installed-build migration drill (`pnpm accept m3 --part migration --installed <folder>`) on
-  Windows 11. CI runs it on Ubuntu 24.04.
 - Open that joins a running session, and Open again after a session ended, with a real terminal
   and a real agent app.
 - Settings > Agent apps against real agent homes.
