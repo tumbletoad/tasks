@@ -1,7 +1,6 @@
 // The app's few building blocks: its colours, light and dark, and its buttons. The colours are the
 // palette the page and the mark share (Sumi in the dark, Washi in the light), so one hue means the
 // same thing everywhere.
-import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { SUMI, WASHI, type Tokens } from "@ttasks/brand/palette";
 
@@ -154,23 +153,3 @@ const styles = StyleSheet.create({
   check: { width: 48, minHeight: 48, alignItems: "center", paddingTop: 13 },
   box: { width: 22, height: 22, borderRadius: 11 },
 });
-
-/**
- * A text field made anew after each send. Android's field drops an empty value set while the
- * keyboard still holds an unfinished word, and keeps the words; a fresh field starts empty. What the
- * old field reports after, a late change or its blur, is not the new one's.
- */
-export function useFreshField() {
-  const latest = useRef(0);
-  const [key, setKey] = useState(0);
-  return {
-    /** The field's React key: a new one is a new native field. */
-    key,
-    renew: () => {
-      latest.current += 1;
-      setKey(latest.current);
-    },
-    /** Whether the field made as `made` is still the one shown. */
-    current: (made: number) => made === latest.current,
-  };
-}

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import type { Entry, Refused, SpaceSession } from "@ttasks/client/link";
 import type { TaskRow } from "@ttasks/client/store";
-import { Button, shared, useFreshField, type Colors } from "./ui.tsx";
+import { Button, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 export function NoteField(props: {
@@ -21,12 +21,9 @@ export function NoteField(props: {
 }) {
   const { task, session, waiting, refused, colors, onSent } = props;
   const [text, setText] = useState(() => session.draft("note", task.id));
-  const field = useFreshField();
-  const made = field.key;
   const send = () => {
     if (session.send("note", task) === undefined) return;
     setText("");
-    field.renew();
     onSent();
   };
   const mine = waiting
@@ -53,9 +50,6 @@ export function NoteField(props: {
       ))}
       <View style={styles.row}>
         <TextInput
-          key={made}
-          // After a send the new field takes the keyboard, so the next note is typed at once.
-          autoFocus={made > 0}
           style={[
             shared.input,
             styles.grow,
@@ -63,7 +57,6 @@ export function NoteField(props: {
           ]}
           value={text}
           onChangeText={(next) => {
-            if (!field.current(made)) return;
             setText(next);
             session.keepDraft("note", task.id, next);
           }}

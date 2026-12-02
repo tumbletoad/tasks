@@ -178,14 +178,18 @@ try {
     ((await op("task.get", { task: ref })).result?.["task"] as { lifecycle?: string } | undefined)
       ?.lifecycle;
   const found = async (words: string) => (await op("task.search", { q: words })).result?.["total"];
-  /** A picture the app's own test took, for the pull request. */
+  /** A picture the app's own test took, for the pull request; one it did not get to is skipped. */
   const pull = async (from: string, name: string) => {
     if (shots === undefined) return;
-    await adb(
-      "pull",
-      `/sdcard/Android/data/${ANDROID_APP_ID}/files/${from}`,
-      join(shots, `${name}.png`),
-    );
+    try {
+      await adb(
+        "pull",
+        `/sdcard/Android/data/${ANDROID_APP_ID}/files/${from}`,
+        join(shots, `${name}.png`),
+      );
+    } catch {
+      console.log(`no picture ${from}: its test did not get there`);
+    }
   };
   const phones = async () =>
     (await machine("phones", {}))["phones"] as {
