@@ -1,7 +1,6 @@
 // What a tree space does not take, refused by name before anything is written: a field or a form
 // of a tool that has no place on a tree.
 import { AppError, type AnyEntry } from "@ttasks/contracts";
-import type { Operation } from "@ttasks/storage";
 import { parseQuery, termsOf } from "../search/query.ts";
 import { invalid } from "./errors.ts";
 
@@ -42,16 +41,4 @@ export function checkInput(entry: AnyEntry, input: Record<string, unknown>): voi
   }
   const gap = entry.name === "task.search" ? searchGap(input) : undefined;
   if (gap !== undefined) throw notOnTreeYet(`${entry.name} with ${gap}`);
-}
-
-/**
- * Refuses what of a call's operations the tree does not take: a task's priority cleared, which
- * the tree keeps as a level, none being 4.
- */
-export function checkPlan(entry: AnyEntry, ops: readonly Operation[]): void {
-  for (const op of ops) {
-    if (op.kind === "task.patch" && op.unset?.includes("priority") === true) {
-      throw notOnTreeYet(`${entry.name} with priority`);
-    }
-  }
 }

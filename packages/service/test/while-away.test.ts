@@ -12,7 +12,13 @@ import { opCall, type OpsHost } from "../src/ops/index.ts";
 import { readReplied } from "../src/ops/read.ts";
 import { runBrief, WORK_ON_IT } from "../src/runs/agent.ts";
 import { tempRoot } from "./harness.ts";
-import { submitInOrder, treeFixture, type EntryOp, type TreeFixture } from "./tree-host.ts";
+import {
+  submitInOrder,
+  treeFixture,
+  type EntryOp,
+  type FixtureOp,
+  type TreeFixture,
+} from "./tree-host.ts";
 
 let temp: { root: string; cleanup: () => void };
 let fx: TreeFixture;
@@ -40,7 +46,7 @@ const call = (op: string, input: Record<string, unknown>) =>
   opCall(host(), PERSON, { op, input }) as Promise<Record<string, unknown>>;
 
 /** `ops` as `actor` at `at`. */
-function submit(actor: Credential, ops: readonly (Operation | EntryOp)[], at: number): void {
+function submit(actor: Credential, ops: readonly (FixtureOp | EntryOp)[], at: number): void {
   clock = at;
   const result = submitInOrder(fx, actor, ops);
   if (result.status !== "applied") throw new Error(JSON.stringify(result.error));
@@ -79,8 +85,12 @@ describe("[A5.while-away.service.recent] a snapshot holds the tasks agents chang
     submit(fx.human, [{ kind: "task.delete", task: deleted }], now - 2 * DAY);
     submit(fx.claude, [{ kind: "task.complete", task: finished }], now - DAY);
     // The person's later change leaves the agent's in place.
-    submit(fx.human, [{ kind: "task.patch", task: logged, set: { priority: 1 } }], now - DAY);
-    submit(fx.human, [{ kind: "task.patch", task: mine, set: { priority: 2 } }], now);
+    submit(
+      fx.human,
+      [{ command: "task.patch", input: { task: logged, set: { priority: 1 } } }],
+      now - DAY,
+    );
+    submit(fx.human, [{ command: "task.patch", input: { task: mine, set: { priority: 2 } } }], now);
 
     const snapshot = await readSnapshot(fx.reader, undefined, now);
     expect(snapshot.agent_changes.map(({ task, actor, at }) => ({ task, actor, at }))).toEqual([
@@ -666,7 +676,11 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
       clock,
     );
     for (let k = 0; k < 25_000; k += 1) {
-      submit(fx.human, [{ kind: "task.patch", task: busy, set: { priority: (k % 4) + 1 } }], clock);
+      submit(
+        fx.human,
+        [{ command: "task.patch", input: { task: busy, set: { priority: (k % 4) + 1 } } }],
+        clock,
+      );
     }
     const listed = (await readSnapshot(fx.reader, undefined, asked + 6 * DAY)).agent_changes;
     expect(listed.find((c) => c.task === task)).toMatchObject({ at: asked });

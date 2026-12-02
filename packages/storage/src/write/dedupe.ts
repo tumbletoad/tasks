@@ -37,17 +37,15 @@ import { misuse } from "../errors.ts";
 import type { Id } from "../ids.ts";
 import { readSpacePreference } from "../preferences.ts";
 import { inRange, invalidValue, RowReader } from "../rows.ts";
-import type { Operation, TaskLifecycle } from "./request.ts";
+import type { TaskLifecycle } from "./request.ts";
 
 const DAY_MS = 86_400_000;
 
 /**
- * What dedupe reads of a space: the live source of a key, a source's key, the tasks that hold each
- * of some sources, a task as dedupe compares it, and the keys a task has (tree/commands.ts).
+ * What dedupe reads of a space: the live source of a key, the tasks that hold each of some sources, a task as dedupe compares it, and the keys a task has (tree/commands.ts).
  */
 export interface DedupeReads {
   readonly sourceByKey: string;
-  readonly keyOf: string;
   readonly holders: string;
   readonly task: string;
   readonly keysOf: string;
@@ -156,13 +154,8 @@ export class Dedupe {
   readonly #sql: DedupeReads;
   /** The request's instant: a task finished in the request finished then. */
   readonly #at: number;
-  /**
-   * Every key the request's `source.add` operations name, and those of the links it changes or
-   * the tasks it restores.
-   */
+  /** The keys of the live links of the tasks the request restores. */
   readonly #keys: ReadonlySet<string>;
-  /** The keys of the `source.add` operations that name each task reference, in request order. */
-  readonly #named = new Map<string, string[]>();
   /** The start-state holders of each key, read on the first match. */
   #start: Map<string, Id<"t">[]> | undefined;
   #windowMs: number | undefined;
@@ -176,39 +169,11 @@ export class Dedupe {
   #drafts = 0;
 
   /** `restored`: the keys of the live links of the tasks the request restores. */
-  constructor(
-    conn: Connection,
-    ops: readonly Operation[],
-    at: number,
-    restored: Iterable<string> = [],
-    sql: DedupeReads,
-  ) {
+  constructor(conn: Connection, at: number, restored: Iterable<string> = [], sql: DedupeReads) {
     this.#conn = conn;
     this.#sql = sql;
     this.#at = at;
-    const keys = new Set<string>(restored);
-    for (const op of ops) {
-      if (op.kind === "source.unlink" || op.kind === "source.relink") {
-        const row = conn.prepare(sql.keyOf).get({ id: op.source });
-        const key = row === undefined ? null : new RowReader("sources", row).optText("source_key");
-        if (key !== null) keys.add(key);
-        continue;
-      }
-      if (op.kind !== "source.add" || op.source.key === undefined) continue;
-      keys.add(op.source.key);
-      const named = this.#named.get(op.task) ?? [];
-      if (!named.includes(op.source.key)) named.push(op.source.key);
-      this.#named.set(op.task, named);
-    }
-    this.#keys = keys;
-  }
-
-  /**
-   * A draft's keys: those of the request's `source.add` operations that name its ID. One that
-   * stands before the draft's create cannot resolve the ID, which refuses the request first.
-   */
-  keysOf(id: Id<"t">): readonly string[] {
-    return this.#named.get(id) ?? [];
+    this.#keys = new Set<string>(restored);
   }
 
   /** A draft the request creates: active, ranked after every existing task, holding its keys. */

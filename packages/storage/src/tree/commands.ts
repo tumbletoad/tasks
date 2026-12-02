@@ -280,7 +280,6 @@ function known(tx: Tx, list: ScaleKey, value: unknown, field: string): string {
  */
 const DEDUPE: DedupeReads = {
   sourceByKey: "SELECT id FROM sources WHERE source_key = $key AND deleted_at IS NULL",
-  keyOf: "SELECT source_key FROM sources WHERE id = $id AND deleted_at IS NULL",
   holders:
     "SELECT l.target_id AS source_id, l.owner_id AS task_id FROM links l " +
     "JOIN tasks t ON t.id = l.owner_id WHERE l.removed_at IS NULL AND l.origin = 1 " +
@@ -313,7 +312,7 @@ export function matchOf(
   onExisting: unknown,
 ): { match?: Match; held: ReadonlyMap<string, Id<"t">> } {
   if (keys.length === 0) return { held: new Map() };
-  const dedupe = new Dedupe(tx.conn, [], tx.at, keys, DEDUPE);
+  const dedupe = new Dedupe(tx.conn, tx.at, keys, DEDUPE);
   for (const id of tx.done) dedupe.wrapped(id as Id<"t">);
   if (onExisting === "create_new") return { held: dedupe.held(keys) };
   const found = dedupe.decide(keys, onExisting === "add_sources");

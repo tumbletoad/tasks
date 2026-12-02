@@ -23,7 +23,6 @@ import { isId, isNodeId, type Id } from "../ids.ts";
 import { inRange, RANGES } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 import { canonicalJson, isJsonData } from "./canonical.ts";
-import { PATCHABLE_FIELDS, type PatchableField } from "./fields.ts";
 import { isFolderForm } from "./folders.ts";
 import {
   RUN_APP_TOOLS,
@@ -546,31 +545,6 @@ export interface TaskCreate extends TaskValues, Placement {
   created_at?: number;
 }
 
-export interface TaskPatch {
-  kind: "task.patch";
-  /** A task ID, a reference such as `M-14`, or a legacy alias. */
-  task: string;
-  set?: TaskValues;
-  unset?: PatchableField[];
-}
-
-/**
- * `task.context_append` (A1 3.6): an atomic append inside the writer. The new context is the
- * current one, a blank line and the text (the text alone when the context is empty), at most
- * A1's 64 KiB in all. A base-free insert (A1 3.5): it needs no base and two appends both land,
- * but it writes the `context` field, so a stale replace conflicts with it.
- */
-export interface TaskContextAppend {
-  kind: "task.context_append";
-  task: string;
-  text: string;
-}
-
-export interface TaskMove extends Placement {
-  kind: "task.move";
-  task: string;
-}
-
 export interface TaskComplete {
   kind: "task.complete";
   task: string;
@@ -709,31 +683,6 @@ export interface SourceAdd {
   /** Default `origin`. */
   role?: LinkRole;
   /** The link's version, for a revival (A1 3.5). */
-  link_version?: number;
-}
-
-/**
- * `source.unlink`: removes one task's link to a source. The source and every other task's link to
- * it stay, and its key no longer finds this task. A removed link is unchanged. Needs the link's
- * version or a base.
- */
-export interface SourceUnlink {
-  kind: "source.unlink";
-  task: string;
-  source: Id<"s">;
-  link_version?: number;
-}
-
-/**
- * `source.relink`: brings back a link that `source.unlink` removed, as the same pair with its role,
- * position and version. While another active task holds the source's key it is a conflict on that
- * task's link: captures of the item go there. A live link is unchanged. Needs the link's version
- * or a base.
- */
-export interface SourceRelink {
-  kind: "source.relink";
-  task: string;
-  source: Id<"s">;
   link_version?: number;
 }
 
@@ -994,9 +943,6 @@ export type Operation =
   | FolderSet
   | FolderClear
   | TaskCreate
-  | TaskPatch
-  | TaskContextAppend
-  | TaskMove
   | TaskComplete
   | TaskReopen
   | TaskArchive
@@ -1004,16 +950,11 @@ export type Operation =
   | TaskDelete
   | TaskRestore
   | LogAdd
-  | SourceAdd
-  | SourceUnlink
-  | SourceRelink;
+  | SourceAdd;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
   "task.create",
-  "task.patch",
-  "task.context_append",
-  "task.move",
   "task.complete",
   "task.reopen",
   "task.archive",
@@ -1022,8 +963,6 @@ const OPERATION_KINDS = [
   "task.restore",
   "log.add",
   "source.add",
-  "source.unlink",
-  "source.relink",
   "area.create",
   "project.create",
   "project.folder_set",
@@ -1517,56 +1456,6 @@ export function checkOperation(value: unknown, i: number): Operation {
       op = create;
       break;
     }
-    case "task.patch": {
-      const patch: TaskPatch = { kind, task: f.reference("task") };
-      if (f.has("set")) {
-        const set = fields(f.raw("set"), `ops[${String(i)}].set`, i);
-        patch.set = taskValues(set);
-        set.done();
-      }
-      if (f.has("unset")) {
-        const unset = f.raw("unset");
-        if (!Array.isArray(unset) || unset.length > PATCHABLE_FIELDS.length) {
-          f.fail("VALIDATION_FAILED", "Expected a list of fields", "unset");
-        }
-        const list = unset as unknown[];
-        for (const field of list) {
-          if (!PATCHABLE_FIELDS.includes(field as PatchableField) || field === "title") {
-            f.fail("VALIDATION_FAILED", "Not a field that can be cleared", "unset");
-          }
-        }
-        if (new Set(list).size !== list.length) {
-          f.fail("VALIDATION_FAILED", "A field is listed twice", "unset");
-        }
-        patch.unset = list as PatchableField[];
-      }
-      const set = Object.keys(patch.set ?? {});
-      if (set.length === 0 && (patch.unset ?? []).length === 0) {
-        f.fail("VALIDATION_FAILED", "A patch sets or clears at least one field", "set");
-      }
-      if (set.some((field) => patch.unset?.includes(field as PatchableField) === true)) {
-        f.fail("VALIDATION_FAILED", "A field is both set and cleared", "unset");
-      }
-      op = patch;
-      break;
-    }
-    case "task.context_append": {
-      // The total is checked against A1's 64 KiB in the writer, on the context as it is then.
-      op = {
-        kind,
-        task: f.reference("task"),
-        text: f.text("text", { bytes: WRITE_LIMITS.description }),
-      };
-      break;
-    }
-    case "task.move": {
-      const move: TaskMove = { kind, task: f.reference("task"), ...placement(f) };
-      if (Object.keys(move).length === 2) {
-        f.fail("VALIDATION_FAILED", "A move names a group or a sibling", "project");
-      }
-      op = move;
-      break;
-    }
     case "task.complete": {
       const complete: TaskComplete = { kind, task: f.reference("task") };
       const outcome = f.optText("outcome", { bytes: WRITE_LIMITS.outcome });
@@ -1633,17 +1522,6 @@ export function checkOperation(value: unknown, i: number): Operation {
       if (f.has("role")) add.role = f.oneOf("role", LINK_ROLES);
       if (f.has("link_version")) add.link_version = f.int("link_version", 0, RANGES.seq.max);
       op = add;
-      break;
-    }
-    case "source.unlink":
-    case "source.relink": {
-      const link: SourceUnlink | SourceRelink = {
-        kind,
-        task: f.reference("task"),
-        source: f.id("source", "s"),
-      };
-      if (f.has("link_version")) link.link_version = f.int("link_version", 0, RANGES.seq.max);
-      op = link;
       break;
     }
     case "area.create":
@@ -2173,7 +2051,6 @@ export function checkOperations(list: readonly unknown[]): Operation[] {
  */
 const MATCHABLE_DRAFT_OPS: ReadonlySet<Operation["kind"]> = new Set([
   "log.add",
-  "task.context_append",
   "source.add",
   "task.folder_set",
 ]);
@@ -2211,7 +2088,7 @@ function checkMatchableDrafts(ops: readonly Operation[]): void {
     if (named !== undefined && matchable.has(named) && !MATCHABLE_DRAFT_OPS.has(op.kind)) {
       fail("VALIDATION_FAILED", message, `${at}.task`, i);
     }
-    if (op.kind === "task.create" || op.kind === "task.move") {
+    if (op.kind === "task.create") {
       for (const side of ["after", "before"] as const) {
         const sibling = op[side];
         if (sibling !== undefined && matchable.has(sibling)) {

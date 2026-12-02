@@ -27,26 +27,6 @@ export const TASK_FIELDS = {
 
 export type TaskField = keyof typeof TASK_FIELDS;
 
-/** The fields `task.patch` sets and unsets. Lifecycle, wrap and grouping are not patchable. */
-export const PATCHABLE_FIELDS = [
-  "title",
-  "brief",
-  "description",
-  "status",
-  "inbox",
-  "priority",
-  "effort",
-  "planned_for",
-  "focus",
-  "owner",
-  "waiting_on",
-  "source_at",
-  "reviewed_at",
-  "due",
-] as const satisfies readonly TaskField[];
-
-export type PatchableField = (typeof PATCHABLE_FIELDS)[number];
-
 /**
  * The tables whose rows hold an `ext` map: each key of it is one logical field `ext.<key>` (A1
  * 3.4), whose versions sit in `fv` and `fp` like any field's. Only the prototype import wrote one,

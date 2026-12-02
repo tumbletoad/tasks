@@ -1105,12 +1105,16 @@ function checkListed(f: Fields): Listed[] {
   });
 }
 
-/** A refusal as a result carries it: the code, a fixed message, and the field. */
+/**
+ * A refusal as a result carries it: the code, a fixed message, the field, and the slot of the
+ * command it refused, so the caller's entry names the field it sent.
+ */
 function problemOf(problem: WriteProblem): NonNullable<TreeResult["error"]> {
   return {
     code: problem.code,
     message: problem.message,
     ...(problem.field === undefined ? {} : { field: problem.field }),
+    ...(problem.op === undefined ? {} : { op: problem.op }),
   };
 }
 
