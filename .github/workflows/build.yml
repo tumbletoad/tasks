@@ -6,7 +6,7 @@ name: build
 # inside the version folder through its own launcher (with the candidate's checks of M1.14), and a
 # second build compared byte for byte. On Linux, M1.10's acceptance, the space
 # verbs and M2.08's launch shim then run against the built folder through its launcher (pnpm accept
-# m2 --part build --installed). Windows runners are elevated, and the service refuses to run
+# build --installed). Windows runners are elevated, and the service refuses to run
 # elevated (A2 3.3.1), so the service-backed acceptance runs on a real Windows machine instead; macOS is build
 # only (A7 3.8).
 #
@@ -83,7 +83,7 @@ jobs:
 
       - name: The CLI's acceptance, the space verbs and the launch shim against the built version folder
         if: matrix.accept
-        run: pnpm accept m2 --part build --installed dist/${{ matrix.platform }}
+        run: pnpm accept build --installed dist/${{ matrix.platform }}
 
       # The Linux build installed as a person installs it, under a virtual display: the one line's
       # bootstrap makes the runner account's daily install (command, launcher entry, login service)
@@ -194,4 +194,4 @@ jobs:
 
       - name: The installed acceptance against that install
         if: matrix.accept
-        run: pnpm accept m1 --installed "$HOME/ttasks-smoke/home"
+        run: pnpm accept smoke --installed "$HOME/ttasks-smoke/home"

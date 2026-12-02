@@ -22,7 +22,7 @@ import {
 /**
  * The test's own folder for git's files: made before the first test and removed by its full name
  * after the last, also when a test failed or timed out. Nothing is made at module level: verify's
- * manifest step loads every test file through Vitest's collection, which runs a file's top level
+ * test-ID step loads every test file through Vitest's collection, which runs a file's top level
  * but none of its hooks, so a folder made there was left behind on every verify.
  */
 let base = "";
