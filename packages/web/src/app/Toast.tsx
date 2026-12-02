@@ -8,7 +8,7 @@
 //
 // The region is always in the page (a polite live region must exist before what it announces), and
 // the toast's words are formatted here from message IDs: the edits controller holds no text.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
 import type { Msg } from "../row/model.ts";
@@ -94,6 +94,32 @@ export function Toast({
         ? named
         : sayMsg(t, named);
 
+  // The tip says the toast's words whole, so only once they are cut: a sentence past its three lines,
+  // or a name past its one. Words that fit are said once.
+  const words = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const element = words.current;
+    if (element === null) {
+      setCut(false);
+      return;
+    }
+    const measure = () => {
+      setCut(
+        [...element.children].some(
+          (part) =>
+            part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1,
+        ),
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [text, thing]);
+
   // The toast's own timer: restarted for each toast, paused while held.
   const lasts =
     toast === undefined || toast.stays === true ? undefined : lastsFor(toast.kind, text);
@@ -149,8 +175,9 @@ export function Toast({
       {toast === undefined ? null : (
         <>
           <span
+            ref={words}
             className={styles.words}
-            data-tip={thing === undefined ? text : `${text}: ${thing}`}
+            data-tip={cut ? (thing === undefined ? text : `${text}: ${thing}`) : undefined}
             data-machine={
               typeof toast.text !== "string" && namesMachine(toast.text) ? "" : undefined
             }
