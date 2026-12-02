@@ -1,4 +1,4 @@
-// A space's preferences on the tree writer, by today's writer's rules: who may change a key; a
+// A space's preferences on the tree writer: who may change a key; a
 // status active tasks hold never dropped; a change of
 // the effort levels that moves the tasks on a dropped level; a preview decided whole and rolled
 // back, with no receipt; and the tasks' statuses, sizes and the capture window read from the space's
@@ -102,7 +102,7 @@ describe("[S2.tree.prefs] a space's preferences on the tree", () => {
   test("several settings in one request: one commit, a slot each with what it did, a refusal and a conflict of the slot that met it, a preview kept nowhere", () => {
     const DEDUPE = "tasks.dedupe_window_days";
     const STATUSES = "tasks.statuses";
-    // As a tool sends them: one setting per key, answered as today's operations, slot by slot.
+    // As a tool sends them: one setting per key, a slot each.
     const send = (
       sets: [string, unknown][],
       more: { base?: string; dry_run?: true } = {},

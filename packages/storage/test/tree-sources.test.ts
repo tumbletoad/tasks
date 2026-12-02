@@ -2,8 +2,7 @@
 // takes the space's next reference; one live source holds a key, so the same key added elsewhere is
 // linked there; a capture finds the task that holds its source, wherever that source has moved and
 // also after the window for finished tasks, by any of its keys; a task lets go of a source and
-// takes it back; links come and go; a source's fields and key are read as today's writer reads
-// them. Fixture text only.
+// takes it back; links come and go; a source's fields and key are read normalised. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { TreeResult } from "../src/tree/core.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
@@ -166,7 +165,7 @@ describe("[S2.tree.sources] sources, links and the capture by source on the tree
     expect(count("SELECT count(*) AS n FROM sources")).toBe(1);
   });
 
-  test("a source key is read as today's writer reads it: trimmed, its namespace lower-cased", () => {
+  test("a source key is read trimmed, its namespace lower-cased", () => {
     const source = { kind: "ticket", title: "LUM-212", key: "  JIRA:LUM-212 " };
     ok(fx.send("tasks.add", { tasks: [{ title: "Fix the export", sources: [source] }] }));
     expect(fx.conn.prepare("SELECT source_key FROM sources").get()?.["source_key"]).toBe(

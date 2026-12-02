@@ -1,8 +1,7 @@
 // The tree's named commands. Each reads what it needs and writes through its Tx, statement by
 // statement, so every statement sees the ones before it; nothing is predicted in memory. A command
 // returns what it did, which the receipt stores. Its input is checked first, by the command's check
-// below and before any transaction, as today's writer checks a request: storage never trusts a
-// caller with the space.
+// below and before any transaction: storage never trusts a caller with the space.
 import type { Row, SqlValue } from "../driver.ts";
 import { formatEntryRef, formatTaskRef, parseTaskRef } from "../refs.ts";
 import { isPosition, positionBetween } from "../write/positions.ts";
@@ -223,8 +222,7 @@ export function parentFor(tx: Tx, under: unknown, field: string): Row {
     return problem("NOT_FOUND", "Nothing of that name to put it under", field);
   if (found["kind"] === "routine") problem("VALIDATION_FAILED", "A routine holds no tasks", field);
   if (found["deleted_at"] !== null) problem("DELETED", "That task is in the Trash", field);
-  // As today's: a task can still be filed into an archived project; nothing of the person's is
-  // refused.
+  // A task can still be filed into an archived project: nothing of the person's is refused.
   return found;
 }
 
@@ -299,7 +297,7 @@ export const otherHolders = (tx: Tx, target: string, owner: string): Row[] =>
 const ON_EXISTING = ["return", "add_sources", "create_new"] as const;
 
 /**
- * What a draft's keys find, by today's rules (write/dedupe.ts) on the tree as the request has
+ * What a draft's keys find, by write/dedupe.ts's rules on the tree as the request has
  * left it: the task it is, and the keys an open task holds that a new task takes only as a plain
  * reference. A task this request finished or wrapped up is no match, also when that changed
  * nothing: the request says it is done, and a draft after it is new work.
@@ -323,8 +321,8 @@ export const keysOf = (sources: readonly { readonly key?: unknown }[]): string[]
 ];
 
 /**
- * The project a task shows as today's project: its parent, when that is a project inside another
- * one. A task directly under a top-level project shows that project as its area alone.
+ * The project a task's result names: its parent, when that is a project inside another one. A
+ * task directly under a top-level project names that project as its area alone.
  */
 function projectTitle(tx: Tx, parent: string): { project?: string } {
   const row = tx.get(SQL.projectIn, { id: parent });
@@ -341,8 +339,8 @@ const tasksAdd: Run = (tx, input) => {
       // Each draft is decided as the ones before it left the space: two drafts of one key are
       // one task.
       const { match, held } = matchOf(tx, keysOf(sources), draft["on_existing"]);
-      // A draft's status and size are the space's, also when it finds its task, as today's writer
-      // stages every draft before it matches one.
+      // A draft's status and size are the space's, also when it finds its task: every draft is
+      // checked before it matches one.
       const status = known(tx, "tasks.statuses", draft["status"] ?? "open", at("status"));
       const effort =
         draft["effort"] === undefined
@@ -450,7 +448,7 @@ const taskUpdate: Run = (tx, input) => {
   if (set["brief"] !== undefined) node["brief"] = str(set, "brief") ?? "";
   if (set["description"] !== undefined) node["description"] = str(set, "description") ?? "";
   const fields: Record<string, SqlValue> = {};
-  // As today's writer: a stale save is a conflict first, whatever the space's list holds now.
+  // A stale save is a conflict first, whatever the space's list holds now.
   const listed = (list: ScaleKey, field: "status" | "effort") =>
     tx.held("tasks", id, id, [field])
       ? (set[field] as SqlValue)
@@ -1001,8 +999,7 @@ const projectArchived =
   };
 
 // ---------------------------------------------------------------------------------------------
-// The checks: each reads a command's input through the one `Fields` today's writer reads with
-// (write/request.ts), so text is normalised the same way, limits are the same, and a key the
+// The checks: each reads a command's input through the one `Fields` (write/request.ts), so text is normalised the same way, limits are the same, and a key the
 // command does not know is refused without its text.
 
 /** A node's key: an ID, a task's reference, `space`, or a project's path. */
@@ -1224,7 +1221,7 @@ function madeNow(tx: Tx, id: unknown): boolean {
   return above?.["kind"] === "project" && above["created_seq"] === tx.seq;
 }
 
-/** An update of a task's fields, which a tool sends as today's `task.patch`. */
+/** An update of a task's fields, which stands for `task.patch` when a tool sends it. */
 const update: Run = (tx, input) => {
   const said = taskUpdate(tx, input) as { task: { id: string; ref: string }; fields: string[] };
   if (tx.tool) {
@@ -1234,7 +1231,7 @@ const update: Run = (tx, input) => {
   return said;
 };
 
-/** Where a task is by today's names: its area and project, the tree's two levels above it. */
+/** Where a task is as its result names it: its area and project, the tree's two levels above it. */
 function groupsOf(tx: Tx, id: string): { area: string | null; project: string | null } {
   const at = tx.get(SQL.groups, { id });
   if (at?.["kind"] !== "project") return { area: null, project: null };
@@ -1244,7 +1241,7 @@ function groupsOf(tx: Tx, id: string): { area: string | null; project: string | 
 }
 
 /**
- * A task moved by a tool, as today's `task.move`: held to the base whether or not it moves, its
+ * A task moved by a tool's `task.move`: held to the base whether or not it moves, its
  * slot naming the area and project it changed.
  */
 const move: Run = (tx, input) => {
@@ -1300,7 +1297,7 @@ const checkAppend: Check = (f) => {
 };
 
 /**
- * An update as a tool sends today's patch: with the order its fields were given in, set ones
+ * An update as a tool sends it: with the order its fields were given in, set ones
  * first and cleared ones after, which is the order its conflicts are named in.
  */
 const checkPatch: Check = (f) => {
@@ -1342,7 +1339,7 @@ export const TASK_COMMANDS: Readonly<Record<string, Command>> = {
   "project.archive": { check: checkProject, run: projectArchived(true) },
   "project.unarchive": { check: checkProject, run: projectArchived(false) },
   "projects.refresh_names": { check: checkNothing, run: projectsRefreshNames },
-  // A tool's request of today's operations on a task, a slot each (`Command.stands`).
+  // A tool's commands on a task, a slot each (`Command.stands`).
   "task.patch": {
     check: checkPatch,
     run: update,

@@ -1,6 +1,6 @@
 // The rounds of the tree writer's crash runs. A real child process (tree-child.ts) writes to a
-// disposable tree space, by the tree's own commands and by today's operations as the service
-// sends them, and is killed for real: before a COMMIT, after one, or by a timer. The round after
+// disposable tree space, by the tree's own commands, alone and listed as the service sends them,
+// and is killed for real: before a COMMIT, after one, or by a timer. The round after
 // a kill begins with the request the kill left unanswered, sent again with its request ID, as a
 // client whose reply was lost does. After every round the space must hold every result the child
 // saw, no decision a kill took before its COMMIT, each request applied at most once, and every
@@ -91,7 +91,7 @@ const requestId = (n: number, k: number) => `round-${String(n)}-request-${String
 /**
  * The requests of round `n`. By the tree's own commands: adds, a finish with follow-ups, edits on
  * fresh and stale bases, an Undo, a page with an edit of its words, a note on the page, a capture
- * and a launch. By today's operations, each request one commit of several: a capture by two keys
+ * and a launch. By lists of a tool's commands, each request one commit of several: a capture by two keys
  * with its log, a second capture that finds the task and gives it one more source, a setting, a
  * finish with its wrap-up and a follow-up of the same ticket, the Trash and a restore, a launch.
  */
@@ -290,7 +290,7 @@ function requests(n: number): TreePlanned[] {
       request_id: id(18),
       agent: false,
       base: "none",
-      // As the launch store sends it: the tree's command, known as the operation it sent before.
+      // As the launch store sends it: the tree's command, with no intent.
       send: {
         store: true,
         command: "launch.create",

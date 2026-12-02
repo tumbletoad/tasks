@@ -681,7 +681,6 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
   });
 });
 
-/** The requests the spaces' writers receive through the request path, recorded as sent. */
 /**
  * The operations a request's commands stand for, each command's own name when it stands for none.
  */

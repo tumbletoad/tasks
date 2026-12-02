@@ -1,6 +1,6 @@
 // The crash test of the tree writer in pnpm verify: a few rounds of tree-rounds.ts whose kills
 // are fixed, before a COMMIT, after one and by a timer, in one of the tree's own commands and
-// inside a request of several of today's operations. `pnpm crash --tree` runs the long form.
+// inside a request of several commands. `pnpm crash --tree` runs the long form.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";

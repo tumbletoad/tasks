@@ -1,6 +1,6 @@
-// A task of a tree space as today's reads take it (read.ts `TaskRead`), so `task.get`'s digest is
-// built by the same functions on both backends. The tree's columns are named as today's: a node's
-// brief is the summary, its description the context. A task under a top-level project is in that
+// A task of a tree space as `task.get` reads it (read.ts `TaskRead`), its digest built by read.ts's
+// functions. The tree's columns are named as the digest names them: a node's brief is the summary,
+// its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, UNDER, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
@@ -62,8 +62,8 @@ const NOTE_COLUMNS =
 const LOG_KINDS = "e.kind NOT IN ('note', 'learning')";
 
 /**
- * Where captures of a source's item go when this link does not decide it, as today's read says it
- * (read.ts CAPTURES_TO): every open task that holds the key's source, by reference.
+ * Where captures of a source's item go when this link does not decide it, as read.ts CAPTURES_TO
+ * says it: every open task that holds the key's source, by reference.
  */
 const CAPTURES_TO =
   "CASE WHEN l.removed_at IS NOT NULL OR s.source_key IS NULL THEN (SELECT json_group_array(r) " +
@@ -143,7 +143,7 @@ const TREE: Record<string, Statement> = {
     sql: `SELECT e.body, e.deleted_at FROM notes e WHERE e.owner_id = ${MATCH} AND e.kind = 'learning' ORDER BY e.ordinal`,
     mode: "all",
   },
-  /** The sources its live links point at, in the links' order, as today's live links. */
+  /** The sources its live links point at, in the links' order. */
   sources: {
     sql:
       `SELECT ${SOURCE_COLUMNS} FROM links l JOIN sources s ON s.id = l.target_id ` +
@@ -171,8 +171,8 @@ const TREE: Record<string, Statement> = {
   },
   /**
    * One row per commit that changed the task or a row under it, newest first, from commit `hupto`
-   * down, as today's history says it: the operations by today's kinds, the task's fields by
-   * today's names, and the entries it added.
+   * down, as a task's history says it: the operations its commits record, the task's fields (its
+   * place as `under`), and the entries it added.
    */
   history: {
     sql:
@@ -222,8 +222,7 @@ const TREE: Record<string, Statement> = {
 };
 
 /**
- * One task of a tree space and what hangs from it in one snapshot, as `readTask` reads one of
- * today's. A reference with another space's prefix is `not_found`, and so is a task in the Trash
+ * One task of a tree space and what hangs from it in one snapshot. A reference with another space's prefix is `not_found`, and so is a task in the Trash
  * unless `trash` asks for one.
  */
 export async function readTreeTask(

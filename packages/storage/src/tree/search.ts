@@ -1,6 +1,5 @@
 // The tree's search index: a document for every live task and project, note, page and page comment,
-// kept current inside the commit that changes them, with what today's documents hold
-// (search/documents.ts). Each document belongs to the node that holds it, so a search can keep to
+// kept current inside the commit that changes them, with what search/documents.ts puts in each. Each document belongs to the node that holds it, so a search can keep to
 // what lies under one node; the task facts a search filters on are read from that node.
 //
 //   task      title | brief, description, outcome | sources' words, the parent's title, reference
@@ -37,7 +36,7 @@ const SQL = {
   lastSeq: "SELECT last_seq FROM space WHERE one = 1",
   node: "SELECT n.*, t.ref, t.outcome FROM nodes n LEFT JOIN tasks t ON t.id = n.id WHERE n.id = $id",
   live: "SELECT id FROM nodes WHERE deleted_at IS NULL ORDER BY id",
-  /** A node's sources: those its live links point at, the ones on it too, as today's links. */
+  /** A node's sources: those its live links point at, the ones on it too. */
   sources:
     "SELECT s.title, s.who, s.outside_ref, s.source_key, s.url FROM links l " +
     "JOIN sources s ON s.id = l.target_id WHERE l.owner_id = $id AND l.removed_at IS NULL " +
@@ -127,7 +126,7 @@ function nodeDocuments(conn: Connection, prefix: string, id: string): TreeDocume
             url: s["url"],
           }),
         ),
-        // What it sits in, as today's holds its area's and its project's names.
+        // What it sits in: its area's and its project's names.
         ...conn
           .prepare(SQL.titlesAbove)
           .all({ id })

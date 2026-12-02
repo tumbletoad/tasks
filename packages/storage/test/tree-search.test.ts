@@ -46,7 +46,7 @@ describe("[S2.tree.search] the tree's search index, kept in each commit, and a s
       }
     ).page;
     ok(fx.send("note.add", { on: page.ref, body: "Ask about the scheduler's queue" }));
-    // A note and a page show the title of what they are on, as today's documents do.
+    // A note and a page show the title of what they are on.
     expect(found("export", other)).toEqual([licence]);
     expect(found("export", lumen)).toHaveLength(3);
     expect(found("midnight", lumen)).toHaveLength(1);

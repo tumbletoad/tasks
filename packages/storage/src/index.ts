@@ -376,7 +376,7 @@ export {
 } from "./write/receipts.ts";
 export { provenBackup } from "./backup/barrier.ts";
 export { rehearseMigration, type RehearsalOutcome } from "./migrate/rehearse.ts";
-// The tree: only test and trial spaces are trees until the switch (piece v).
+// The tree's writer, and what it answers.
 export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
 export { commandStands, type TreeResult } from "./tree/core.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";

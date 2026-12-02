@@ -14,7 +14,7 @@ import { Moved, OffList } from "./prefs-manage.ts";
 
 const Seq = z.int().min(0).max(999_999_999_999_999);
 const Instant = z.string().regex(patterns.instant);
-/** At most 400 operations a request, and up to a million in an import's. */
+/** A slot of a request: an import's request holds up to a million. */
 const OpIndex = z.int().min(0).max(999_999).describe("Index of the operation in the request");
 /** The ID of a row of the tree: a node, a note, a page, a source, a link, a folder and the rest. */
 const RowId = z.string().regex(/^[a-z]{1,2}_[0-9a-hjkmnp-tv-z]{26}$/u);

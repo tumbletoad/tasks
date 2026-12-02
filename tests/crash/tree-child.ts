@@ -1,6 +1,6 @@
 // The child process of the tree writer's crash rounds (tree-rounds.ts): it opens the tree space its
 // plan names, sends the plan's requests one by one through an in-thread TreeWriter, each as one of
-// the tree's own commands or as today's operations (the service's requests until the switch), and
+// the tree's own commands or as a list of a tool's commands, as the service sends a request, and
 // reports each result reduced to statuses, sequence numbers and IDs. At the armed write point it
 // reports the request it is deciding and waits to be killed. No message carries task text.
 import "../../packages/bridge/src/safe-exit.ts";
