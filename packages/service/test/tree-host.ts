@@ -330,14 +330,9 @@ function toolCommand(op: Operation | NewSource): TreeCommand {
       return { command: op.kind, input: { node: op.project, path: op.path, ...carry(op.carry) } };
     case "project.folder_clear":
       return { command: op.kind, input: { node: op.project } };
-    case "task.complete":
-    case "task.archive":
-    case "task.wrap_up":
     case "task.delete":
     case "task.restore":
       return { command: op.kind, input: inputOf(op) };
-    case "task.reopen":
-      return { command: "task.reopen", input: inputOf(op) };
     default:
       throw new Error(`No tree command for ${String((op as { kind: unknown }).kind)}`);
   }

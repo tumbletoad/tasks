@@ -2301,6 +2301,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.finish.service",
+      "title": "A finish and a reopen refused by the caller's own field names on a tree space: either of a task in the Trash is refused at task with the way to restore it; a finish with an outcome and a follow-up is one write, the task done and wrapped and the follow-up added",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S3.update.service",
       "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; a description past its size, appended or replaced, is refused at description.text; a status or an effort the space does not know is refused at its field in set with the values the space knows; a source's key that is no key is refused at that source; a task in the Trash or finished is refused at task with the way to restore or reopen it",
       "owner": "M3",

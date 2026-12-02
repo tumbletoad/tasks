@@ -491,12 +491,8 @@ function toolCommand(op: Operation): TreeCommand {
         command: "area.create",
         input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
       };
-    case "task.complete":
-    case "task.archive":
-    case "task.wrap_up":
     case "task.delete":
     case "task.restore":
-    case "task.reopen":
       return { command: op.kind, input: inputOf(op) };
     default:
       throw new AppError({
@@ -5067,32 +5063,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const finishedAt = pastAt(call, input["finished"], "finished");
     // A3 3.4.8, decided by the writer on the task as it finds it: an active task is completed
     // (done) or archived (dropped), one the user finished first is left as it is (`if_active`),
-    // and the outcome and learnings are its wrap-up, `once`: a task wrapped already is no change
-    // with the same outcome and a conflict otherwise. The operations follow from the input alone,
-    // so a replay's stored result lines up with them whatever the task's state is now.
+    // and the outcome is its wrap-up, `once`: a task wrapped already is no change with the same
+    // outcome and a conflict otherwise. The commands follow from the input alone, so a replay's
+    // stored result lines up with them whatever the task's state is now.
     const subtasks = input["subtasks"] as "only" | "all" | undefined;
     const below = subtasks === undefined ? {} : { subtasks };
-    const ops: Operation[] = [
+    const commands: TreeCommand[] = [
       dropped
-        ? { kind: "task.archive", task, if_active: true, ...below }
+        ? { command: "task.archive", input: { task, if_active: true, ...below } }
         : {
-            kind: "task.complete",
-            task,
-            if_active: true,
-            ...(finishedAt === undefined ? {} : { at: finishedAt }),
-            ...below,
+            command: "task.complete",
+            input: {
+              task,
+              if_active: true,
+              ...(finishedAt === undefined ? {} : { at: finishedAt }),
+              ...below,
+            },
           },
     ];
-    if (outcome !== undefined || learnings.length > 0) {
-      ops.push({
-        kind: "task.wrap_up",
-        task,
-        ...(outcome === undefined ? {} : { outcome }),
-        ...(learnings.length === 0 ? {} : { learnings: { add: learnings } }),
-        once: true,
-      });
+    if (outcome !== undefined) {
+      commands.push({ command: "task.wrap_up", input: { task, outcome, once: true } });
     }
-    const own = ops.length;
+    const own = commands.length;
     const at = (k: number): string => `follow_ups.${String(k)}`;
     const named = await resolvedDrafts(call, drafts(input["follow_ups"]), at);
     const folders = await draftFolders(call, named.list, at);
@@ -5101,22 +5093,24 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // projects' slots come first in the block, and the results are read without them.
     const block =
       follow.length === 0 ? undefined : draftsSent(call, named, folders, follow, at, own);
-    const submitted = await submitOperations(
+    const submitted = await submit(
       call,
-      ops,
+      { commands: [...commands, ...(block === undefined ? [] : [block.command])] },
       {
         ...(own > 1 ? { wrapUp: 1 } : {}),
         inserted: { at: own, count: named.groups.length },
+        task,
         warnings: [...folders.warnings, ...unnamed],
         answer: {
           made: named.made,
-          paths: [...ops.map(() => ""), ...(block?.paths ?? [])],
+          paths: [...commands.map(() => ""), ...(block?.paths ?? [])],
           shared: folders.shared,
           ...(library === undefined ? {} : { library }),
         },
-        ...(block === undefined ? {} : { pathOf: block.pathOf }),
+        // The task's own refusals are of the task; a follow-up's, of its draft.
+        pathOf: (i, field) =>
+          i < own ? (field === "task" ? "task" : undefined) : block?.pathOf(i, field),
       },
-      block?.command,
     );
     await markersAfter(call, block?.marks ?? [], ownResults(submitted));
     return answerOf(call, submitted);
@@ -5132,9 +5126,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const task = await taskOf(call);
     const reason = input["reason"];
-    const result = await submitOperations(call, [
-      { kind: "task.reopen", task, ...(typeof reason === "string" ? { reason } : {}) },
-    ]);
+    const result = await submit(
+      call,
+      {
+        command: "task.reopen",
+        input: { task, ...(typeof reason === "string" ? { reason } : {}) },
+      },
+      { task, pathOf: (_, field) => (field === "task" ? "task" : undefined) },
+    );
     return answerOf(call, result);
   },
 
