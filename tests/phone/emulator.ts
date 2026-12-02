@@ -83,7 +83,16 @@ function check(holds: boolean, what: string): void {
   if (!holds) throw new Error(what);
 }
 
-/** Runs one method of the installed app's LinkTest. */
+/** Instrumented tests that failed: the run goes on to the next one, and fails at its end. */
+const missed: string[] = [];
+
+/** A check of the phone's own test: a failure is printed with its screen, and the run goes on. */
+function checkPhone(holds: boolean, what: string): void {
+  console.log(`${holds ? "ok  " : "FAIL"} ${what}`);
+  if (!holds) missed.push(what);
+}
+
+/** Runs one method of the installed app's LinkTest; failed, it prints the screen it left. */
 async function instrument(method: string): Promise<boolean> {
   const out = await adb(
     "shell",
@@ -96,7 +105,20 @@ async function instrument(method: string): Promise<boolean> {
     RUNNER,
   );
   const passed = out.includes("OK (1 test)");
-  if (!passed) console.log(out);
+  if (!passed) {
+    console.log(out);
+    const kept = `/sdcard/Android/data/${ANDROID_APP_ID}/files/`;
+    try {
+      const views = await adb("shell", "cat", `${kept}failed.xml`);
+      const words = [...views.matchAll(/ text="([^"]+)"/gu)].map((m) => m[1]);
+      console.log(`${method}: the screen showed: ${JSON.stringify(words)}`);
+      if (shots !== undefined) {
+        await adb("pull", `${kept}failed.png`, join(shots, `failed-${method}.png`));
+      }
+    } catch {
+      // It failed before it looked at the screen.
+    }
+  }
   for (const [, line] of out.matchAll(/^seen: (.*)$/gm)) {
     console.log(`${method}: ${String(line)}`);
   }
@@ -203,12 +225,12 @@ try {
   await adb("push", file, PAIRING_FILE);
 
   reset();
-  check(await instrument("wrongPin"), "a wrong pin fails the handshake on the pin");
+  checkPhone(await instrument("wrongPin"), "a wrong pin fails the handshake on the pin");
   check(seen.connections > 0, `the phone reached the listener (${String(seen.connections)} TCP)`);
   check(seen.upgrades === 0, `and made no upgrade (${String(seen.upgrades)})`);
 
   reset();
-  check(
+  checkPhone(
     await instrument("pairsThroughTheScreen"),
     "Scan the code, the code pasted into its field, Pair, the phone named, Pair: the screen says Connected",
   );
@@ -240,7 +262,7 @@ try {
     `back in front, it opened the link again (${String(seen.upgrades)} upgrade)`,
   );
   check(await shows("Mira", "Connected"), "and the screen shows Connected");
-  check(
+  checkPhone(
     await instrument("scannerReads"),
     "the scanner, from Browse, reads what it is handed and what is typed alike, and says a text is no pairing code",
   );
@@ -249,7 +271,7 @@ try {
   const water = await added("Water the plants");
   check(await shows("Focus", "Water the plants"), "a task the computer adds shows on Today");
   await shot("4-today");
-  check(await instrument("checksOff"), "its box checks it off, with Undo for a moment");
+  checkPhone(await instrument("checksOff"), "its box checks it off, with Undo for a moment");
   await pull("checked.png", "5-checked");
   // In front again, so anything the end of the test cut off is sent.
   await restart();
@@ -266,8 +288,8 @@ try {
   check(captured, "and the screen says where it went: Added to Inbox");
   await pull("capture.png", "6-capture");
   // The end of an instrumented test ends the app's process, as Android ends it in the background.
-  check(await instrument("typesDraft"), "words typed into the capture and not sent");
-  check(
+  checkPhone(await instrument("typesDraft"), "words typed into the capture and not sent");
+  checkPhone(
     await instrument("findsDraft"),
     "are in the field when the app starts again, and Add sends them",
   );
@@ -325,14 +347,14 @@ try {
   );
   await pull("card.png", "7-card");
   await restart();
-  check(
+  checkPhone(
     await instrument("cardSheet"),
     "the card is a sheet at two thirds over the list: a drag up fills the screen, a drag down brings it back and another closes it, and a tap above it or Back closes it",
   );
   await pull("sheet.png", "17-sheet");
   await pull("sheet-full.png", "18-sheet-full");
   await restart();
-  check(
+  checkPhone(
     await instrument("pageInSheet"),
     "a page opened from the card in its sheet: Back returns to the card where it was, and a drag down and a tap above close the sheet",
   );
@@ -371,7 +393,10 @@ try {
     "a task an agent changed shows under Changes",
   );
   await shot("10-changes");
-  check(await instrument("opensChange"), "its card opens from Changes, with what the agent wrote");
+  checkPhone(
+    await instrument("opensChange"),
+    "its card opens from Changes, with what the agent wrote",
+  );
   await pull("change-card.png", "11-change-card");
   await restart();
 
@@ -393,20 +418,20 @@ try {
     const made = await op(name, body);
     if (made.result === undefined) throw new Error(`${name} answered ${String(made.status)}`);
   }
-  check(
+  checkPhone(
     await instrument("browses"),
     "the Inbox lists the capture, Browse the views and projects, a project its tasks, and Back goes up to Today",
   );
   await pull("inbox.png", "12-inbox");
   await pull("browse.png", "13-browse");
   await pull("project.png", "14-project");
-  check(
+  checkPhone(
     await instrument("newTaskSheet"),
     "the plus opens the new task's sheet; a date, a priority and a project become chips and the task's place; Back closes it",
   );
   await pull("new-task.png", "20-new-task");
   await pull("new-task-chips.png", "21-new-task-chips");
-  check(
+  checkPhone(
     await instrument("searches"),
     "Search says what it searches and finds a task and a project as words are typed; Back closes the keyboard and keeps the results, a result opens the card, and Back returns to the results, then to Today",
   );
@@ -436,7 +461,7 @@ try {
     return (got?.subtasks ?? []).filter((s) => s.title === title);
   };
   check(await shows("Plan the trip"), "a task with steps shows");
-  check(
+  checkPhone(
     await instrument("stepsInSheet"),
     "its sheet shows its steps, the finished one quiet; a step checked off and one added there; a step opens in the same sheet, and Back returns to its task",
   );
@@ -478,7 +503,7 @@ try {
   }
   check(await shows("Answer the agent"), "a task an agent asked on shows");
   await world.stop();
-  check(
+  checkPhone(
     await instrument("checksOffAway"),
     "with the service stopped, the check-off waits, and the screen says so",
   );
@@ -488,13 +513,13 @@ try {
     "started again without the service, it still waits",
   );
   await shot("8-away");
-  check(
+  checkPhone(
     await instrument("writesNoteAway"),
     "with the service stopped, a note on a task waits beside its field; the first Back hides the keyboard, the next closes the sheet",
   );
   await pull("note-waits.png", "22-note-waits");
   await restart();
-  check(
+  checkPhone(
     await instrument("addsStepAway"),
     "with the service stopped, a step added to a task waits in its Steps",
   );
@@ -529,7 +554,7 @@ try {
     rows?.length === 1 && (rows[0]?.questions ?? []).length === 0,
     "and the question it answers no longer waits",
   );
-  check(
+  checkPhone(
     await instrument("writesNoteHere"),
     "on the phone the question is gone from the card, and a note sent with the sheet open comes into its thread, in sight above the field",
   );
@@ -558,6 +583,7 @@ try {
   );
   check(seen.connections === 0, `and opens no connection (${String(seen.connections)} TCP)`);
   await shot("1-not-paired");
+  if (missed.length > 0) throw new Error(`the phone's own tests failed: ${missed.join("; ")}`);
 } catch (error) {
   failed = true;
   console.error(error instanceof Error ? error.message : error);

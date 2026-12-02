@@ -5,7 +5,6 @@ import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -313,7 +312,7 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
       ?: failed(device, "no field for a note")
     field.click()
-    typeAsKeyboard("Write a note", "Fixture answer from the phone")
+    typeAsKeyboard(device, "Write a note", "Fixture answer from the phone")
     sendsOnce(device, "Write a note") { shown(device, "Send") }
     val noteWaits = "Waits for the computer: \u201cFixture answer from the phone\u201d"
     shown(device, noteWaits)
@@ -349,7 +348,7 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
       ?: failed(device, "no field for a note")
     field.click()
-    typeAsKeyboard("Write a note", note)
+    typeAsKeyboard(device, "Write a note", note)
     sendsOnce(device, "Write a note") { shown(device, "Send") }
     // How long the note stood in neither place, beside the field nor in the thread.
     val waits = "Waits for the computer: “$note”"
@@ -467,7 +466,7 @@ class LinkTest {
     val field = device.wait(Until.findObject(By.desc("New subtask of Plan the trip")), WAIT_MS)
       ?: failed(device, "no field for a step")
     holds(device, "the keyboard did not come up for the step") { keyboardUp() }
-    typeAsKeyboard("New subtask of Plan the trip", title)
+    typeAsKeyboard(device, "New subtask of Plan the trip", title)
     // Add, as a person taps it: a hardware Enter makes the field put the keyboard away itself.
     sendsOnce(device, "New subtask of Plan the trip") { reach(device, inSteps(By.text("Add"))) }
   }
@@ -504,17 +503,29 @@ class LinkTest {
   }
 
   /**
-   * Types `words` into the field read as `desc` as a keyboard does: through the field's input
-   * connection, its last word still unfinished, as a keyboard holds it while it suggests.
+   * Types `words` into the field read as `desc`, then lets the keyboard take its last word up as it
+   * does while it suggests: unfinished, through the keyboard's own connection to the field. A cursor
+   * put at the end of a word is what makes it do so.
    */
-  private fun typeAsKeyboard(desc: String, words: String) {
-    val last = words.substringAfterLast(' ')
+  private fun typeAsKeyboard(device: UiDevice, desc: String, words: String) {
+    val target = device.wait(Until.findObject(By.desc(desc)), WAIT_MS)
+      ?: failed(device, "no field \"$desc\"")
+    target.text = words
     instrumentation.runOnMainSync {
-      val connection = field(desc).onCreateInputConnection(EditorInfo())
-        ?: throw AssertionError("the field \"$desc\" takes no typing")
-      connection.commitText(words.dropLast(last.length), 1)
-      connection.setComposingText(last, 1)
+      val edit = field(desc)
+      edit.setSelection(edit.length() - 1)
+      edit.setSelection(edit.length())
     }
+    holds(device, "the keyboard did not take the last word up, unfinished") { composing(desc) }
+  }
+
+  /** Whether the keyboard holds an unfinished word in the field read as `desc`. */
+  private fun composing(desc: String): Boolean {
+    var start = -1
+    instrumentation.runOnMainSync {
+      start = android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field(desc).text)
+    }
+    return start >= 0
   }
 
   /** The words in the field read as `desc`, exactly: no hint. */
