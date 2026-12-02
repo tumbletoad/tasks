@@ -392,9 +392,12 @@ function signFolder(
     writeFileSync(join(dist, name), installers[kind]);
     return name;
   });
-  // The one line's bootstrap: it takes the Linux installer only with exactly this text.
-  writeFileSync(join(dist, bootstrapName(build)), renderBootstrap(version, installers.sh, build));
-  written.push(bootstrapName(build));
+  // The one line's bootstraps: each takes its installer only with exactly this text.
+  for (const kind of INSTALLER_KINDS) {
+    const name = bootstrapName(build, kind);
+    writeFileSync(join(dist, name), renderBootstrap(version, installers[kind], build, kind));
+    written.push(name);
+  }
   if (options.kind === "rehearsal") {
     writeFileSync(join(dist, TEST_KEY_FILE), `${signed.publicKey} ${TEST_KEY_COMMENT}\n`);
   }
@@ -484,12 +487,12 @@ export function rehearsalSign(
 export function rehearsalFiles(version: string): string[] {
   const released = new Set([
     ...INSTALLER_KINDS.map((kind) => installerName(kind, version, "release")),
-    bootstrapName("release"),
+    ...INSTALLER_KINDS.map((kind) => bootstrapName("release", kind)),
   ]);
   return [
     ...releaseAssets(version).filter((name) => !released.has(name)),
     ...INSTALLER_KINDS.map((kind) => installerName(kind, version, "test")),
-    bootstrapName("test"),
+    ...INSTALLER_KINDS.map((kind) => bootstrapName("test", kind)),
     TEST_KEY_FILE,
   ].sort();
 }

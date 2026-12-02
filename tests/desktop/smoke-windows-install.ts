@@ -1,8 +1,10 @@
 // `pnpm windows-install-smoke <dist>`: the per-user Windows install of a test-signed build, a
 // rehearsal's or a release's signed files on a GitHub Windows runner (a throwaway machine, so its
 // own profile, Start menu and registry are used), read back, and taken away again:
-//   1. The folder's own install-<v>[-test].ps1 -Source <dist> with neither -Root nor TTASKS_HOME:
-//      the daily install.
+//   1. The daily install, with neither -Root nor TTASKS_HOME. A build's or a rehearsal's folder
+//      holds the test bootstrap: then the line a person pastes, `irm <address> | iex`, in the stock
+//      Windows PowerShell, against the folder served over HTTP here. A release's own bootstrap names
+//      only GitHub, so for a release's folder its installer runs with -Source, the second way.
 //   2. Read back: the program and the command, the Start menu shortcut's target, arguments, icon
 //      and AppUserModelID (Shell.Application, as Explorer reads it), the one PATH entry and the
 //      Settings > Apps entry from the registry. The installed window says ready and takes a second
@@ -16,7 +18,7 @@
 //      version folder with a file saved in it, that file and all.
 // The runner's account is elevated, so the service refuses to run: nothing here starts it, and
 // sign-in is not part of this.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -25,6 +27,7 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import type { Io } from "../../packages/cli/src/io.ts";
 import { startWindow } from "../../packages/cli/src/window.ts";
@@ -61,6 +64,18 @@ function powershell(script: string, env: Record<string, string> = {}): string {
   return `${ran.stdout}${ran.stderr}`.trim();
 }
 
+/** Ends every process running from the install's root or its command folder, by its path. */
+function endProgram(): void {
+  for (const pid of powershell(
+    "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath.StartsWith($env:TTASKS_ROOT + [char]92, [StringComparison]::OrdinalIgnoreCase) -or $_.ExecutablePath.StartsWith($env:TTASKS_BIN + [char]92, [StringComparison]::OrdinalIgnoreCase)) } | ForEach-Object { $_.ProcessId }",
+    { TTASKS_ROOT: layout.root, TTASKS_BIN: bin },
+  )
+    .split(/\r?\n/)
+    .filter((line) => /^\d+$/.test(line))) {
+    spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { stdio: "ignore" });
+  }
+}
+
 const env: Record<string, string> = {};
 for (const [name, value] of Object.entries(process.env)) {
   if (value !== undefined && name !== "TTASKS_HOME") env[name] = value;
@@ -68,20 +83,74 @@ for (const [name, value] of Object.entries(process.env)) {
 const layout = resolveLayout(hostFacts(env, "win32"));
 const bin = join(layout.bin);
 // A build's or a rehearsal's test installer, or a release's own.
-const installer = readdirSync(dist).find((name) => /^install-.*\.ps1$/.test(name));
+const installer = readdirSync(dist).find((name) => /^install-.+\.ps1$/.test(name));
 if (installer === undefined) throw new Error(`no installer in ${dist}`);
+const testLine = existsSync(join(dist, "install-test.ps1"));
+
+/** The folder's files over HTTP, any address ending in a file's name. */
+async function serveFolder(): Promise<{ origin: string; close: () => void }> {
+  const server = createServer((req, res) => {
+    const name = (req.url ?? "").split("/").pop() ?? "";
+    if (!/^[0-9A-Za-z.+-]+$/.test(name) || !existsSync(join(dist, name))) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.end(readFileSync(join(dist, name)));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  return {
+    origin: `http://127.0.0.1:${String(port)}`,
+    close: () => server.close(),
+  };
+}
+
+/** Runs `args` without blocking this process, which may be serving the release. */
+function run(file: string, args: readonly string[], extra: Record<string, string> = {}) {
+  return new Promise<{ status: number | null; said: string }>((done) => {
+    const child = spawn(file, args, { env: { ...env, ...extra }, windowsHide: true });
+    let said = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      said += chunk;
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      said += chunk;
+    });
+    child.once("close", (status) => {
+      done({ status, said });
+    });
+  });
+}
 
 // 1. The daily install.
-const installed = spawnSync(
-  "powershell.exe",
-  ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, installer), "-Source", dist],
-  { encoding: "utf8", env },
-);
-check(
-  "the installer makes this account's daily install",
-  installed.status === 0,
-  `${installed.stdout}\n${installed.stderr}`,
-);
+if (testLine) {
+  const served = await serveFolder();
+  try {
+    const pasted = await run(
+      "powershell.exe",
+      ["-NoProfile", "-Command", `irm ${served.origin}/install-test.ps1 | iex`],
+      { TTASKS_TEST_RELEASE: served.origin },
+    );
+    check("the pasted line makes this account's daily install", pasted.status === 0, pasted.said);
+  } finally {
+    served.close();
+  }
+} else {
+  const installed = await run("powershell.exe", [
+    "-NoProfile",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-File",
+    join(dist, installer),
+    "-Source",
+    dist,
+  ]);
+  check("the installer makes this account's daily install", installed.status === 0, installed.said);
+}
+// What the line opened at its end goes, so the checks below start the window themselves.
+endProgram();
 
 // 2. Read back.
 check("the program is in .local\\share\\ttasks", existsSync(join(layout.root, "current")));
@@ -181,14 +250,7 @@ check("a second start is handed to it", handed.kind === "handed", JSON.stringify
 
 // What that started ends before the uninstall, as `ttasks service uninstall` and the window's
 // quit end them for a person.
-for (const pid of powershell(
-  "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath.StartsWith($env:TTASKS_ROOT + [char]92, [StringComparison]::OrdinalIgnoreCase) -or $_.ExecutablePath.StartsWith($env:TTASKS_BIN + [char]92, [StringComparison]::OrdinalIgnoreCase)) } | ForEach-Object { $_.ProcessId }",
-  { TTASKS_ROOT: layout.root, TTASKS_BIN: bin },
-)
-  .split(/\r?\n/)
-  .filter((line) => /^\d+$/.test(line))) {
-  spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { stdio: "ignore" });
-}
+endProgram();
 
 // 4. What is not the install's.
 mkdirSync(join(layout.spaces, "mine"), { recursive: true });

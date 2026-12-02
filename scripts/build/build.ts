@@ -246,8 +246,9 @@ export function installScripts(dist: string): string[] {
   return readdirSync(dist).filter(
     (name) =>
       /^install-[0-9A-Za-z.+-]+\.(?:sh|ps1)$/.test(name) ||
-      name === bootstrapName("release") ||
-      name === bootstrapName("test"),
+      INSTALLER_KINDS.some(
+        (kind) => name === bootstrapName("release", kind) || name === bootstrapName("test", kind),
+      ),
   );
 }
 
@@ -349,12 +350,10 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
       const text = renderTestInstaller(kind, identity.version, signed.publicKey);
       writeFileSync(join(dist, name), text);
       log(`test install script: ${join(dist, name)}`);
-      if (kind === "sh") {
-        // The one line's bootstrap, pinned to this installer.
-        const bootstrap = bootstrapName("test");
-        writeFileSync(join(dist, bootstrap), renderBootstrap(identity.version, text, "test"));
-        log(`test bootstrap: ${join(dist, bootstrap)}`);
-      }
+      // The one line's bootstrap, pinned to this installer.
+      const bootstrap = bootstrapName("test", kind);
+      writeFileSync(join(dist, bootstrap), renderBootstrap(identity.version, text, "test", kind));
+      log(`test bootstrap: ${join(dist, bootstrap)}`);
     }
   }
 

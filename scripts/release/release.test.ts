@@ -293,7 +293,12 @@ describe("[A2.3.12.8.build.release-script] the release script signs SHA256SUMS w
     // The pinned key, with the next key of a rotation beside it.
     const rotating = folderOf("pinning-rotation", "0.1.0", ["linux-x64"], [pinned, other]);
     const signed = await sign({ dist: rotating, pinned: [pinned, other] });
-    expect(signed.installers).toEqual(["install-0.1.0.sh", "install-0.1.0.ps1", "install.sh"]);
+    expect(signed.installers).toEqual([
+      "install-0.1.0.sh",
+      "install-0.1.0.ps1",
+      "install.sh",
+      "install.ps1",
+    ]);
     const sh = readFileSync(join(rotating, "install-0.1.0.sh"), "utf8");
     const ps1 = readFileSync(join(rotating, "install-0.1.0.ps1"), "utf8");
     expect(sh).toContain(`RELEASE_KEYS='${pinned}\n${other}'`);
@@ -400,7 +405,12 @@ describe("[A2.3.12.8.build.release-ci-sign] the release workflow signs with the 
     const folder = folderOf("ci", "0.2.0", ["linux-x64", "win-x64"]);
     const signed = ciSign(folder);
     expect(signed.publicKey).toBe(pinned);
-    expect(signed.installers).toEqual(["install-0.2.0.sh", "install-0.2.0.ps1", "install.sh"]);
+    expect(signed.installers).toEqual([
+      "install-0.2.0.sh",
+      "install-0.2.0.ps1",
+      "install.sh",
+      "install.ps1",
+    ]);
     expect(existsSync(join(folder, TEST_KEY_FILE))).toBe(false);
     const sums = readFileSync(join(folder, "SHA256SUMS"));
     expect(
@@ -639,6 +649,7 @@ describe("[A2.3.12.8.build.release-rehearsal] a rehearsal signs what a release w
       "install-0.1.0-rehearsal.4.1-test.sh",
       "install-0.1.0-rehearsal.4.1-test.ps1",
       "install-test.sh",
+      "install-test.ps1",
     ]);
     expect(readFileSync(join(folder, TEST_KEY_FILE), "utf8")).toContain(signed.publicKey);
     expect(readFileSync(join(folder, signed.installers[0] ?? ""), "utf8")).toContain(
@@ -1287,6 +1298,7 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
       "SHA256SUMS.sshsig",
       "install-0.2.0.ps1",
       "install-0.2.0.sh",
+      "install.ps1",
       "install.sh",
       "ttasks-0.2.0-linux-arm64.tar.gz",
       "ttasks-0.2.0-linux-x64.tar.gz",
