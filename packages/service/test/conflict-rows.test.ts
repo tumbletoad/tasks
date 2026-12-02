@@ -137,7 +137,7 @@ describe("[S3.conflict.rows] a conflict names the tree's table and the row's ID,
   test("a place an agent is shown is whole and goes back, or it is the ID: a long path in a conflict and a suggestion", async () => {
     const name = (n: number) => `Fixture ${"long ".repeat(12)}level ${String(n)}`;
     const long = [1, 2].map(name).join("/");
-    const idOf = (made: Json) => String((made["project"] as { id: string }).id);
+    const idOf = (made: Json) => (made["project"] as { id: string }).id;
     const second = idOf(await w.call("group.manage", { action: "create", path: long }));
     // Four levels whose path is longer than a place takes, each made under the one above by ID.
     const third = idOf(
