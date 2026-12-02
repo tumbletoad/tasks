@@ -298,7 +298,8 @@ the behaviour it describes, and keep each one to a sentence or two.
   chats of one app cannot act on each other's task.
 - An agent works in one space from the moment it connects: its task's, or the one its connection
   named or the default space then. Switching space in the page or changing the default does not
-  move it.
+  move it. A `ttasks` command in an agent's shell that is no task's names its space, or works in
+  the one space the service serves; it never takes the default.
 - An agent that reaches TTasks through its registered connection reaches only the spaces you
   granted it.
 - A change by an agent or a script is never recorded as yours.
