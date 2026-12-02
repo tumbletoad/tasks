@@ -1370,7 +1370,9 @@ async function submit(
         : (i: number): number | undefined =>
             i < inserted.at ? i : i < inserted.at + inserted.count ? undefined : i - inserted.count;
     const field = result.error?.field;
-    const keyed = field === "status" || field === "effort" ? field : undefined;
+    // The tree names a task's field as the command has it: `status`, or `set.status`.
+    const named = field?.replace(/^set\./u, "");
+    const keyed = named === "status" || named === "effort" ? named : undefined;
     let hints = options.hints;
     if (result.error?.code === "VALIDATION_FAILED" && keyed !== undefined) {
       const keys = await readTaskKeys(readerOf(call.space)).catch(() => undefined);
@@ -4867,6 +4869,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           const name = field?.replace(/^set\./u, "");
           if (name === undefined || !/^[a-z_]+$/u.test(name)) return undefined;
           if (emptied.includes(name)) return "clear";
+          if (name === "description") return "description.text";
           return `set.${name === "reviewed_at" ? "reviewed" : name}`;
         },
       });
@@ -5010,9 +5013,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             fields: [...new Set(fields)],
             paths: parts.map((part) => part.path),
           },
+          // A refusal of the task itself (in the Trash, finished, no such task) names it, whichever
+          // command met it; the tree names it as each command does.
           pathOf: (i, field) => {
             const part = parts[i];
-            return part === undefined ? undefined : (part.at?.(field) ?? part.path);
+            if (part === undefined) return undefined;
+            if (field === "task" || field === "on" || field === "node") return "task";
+            return part.at?.(field) ?? part.path;
           },
         },
       );

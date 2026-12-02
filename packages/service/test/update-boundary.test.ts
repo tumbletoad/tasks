@@ -1,8 +1,8 @@
 // An update as the caller sends it, refused by the caller's own field names: a field set and
 // cleared in one call is refused at `clear`, an append past the description's size at
 // `description.text`, a value the space does not know at its field in `set`, a source's key at
-// that source; a cleared priority is none; a source added to a task in the Trash says so. Fixture
-// text only.
+// that source, the task itself (in the Trash, finished) at `task` with the way on; a cleared
+// priority is none. Fixture text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { treeWorld, type Space, type TreeWorld } from "./tree-world.ts";
 
@@ -82,7 +82,7 @@ describe("[S3.update.service] an update refused by the caller's own field names"
     expect(pathOf(refused.toBody())).toBe("description.text");
   });
 
-  test("a value the space does not know is refused at its field in set", async () => {
+  test("a value the space does not know is refused at its field in set, with the values it knows", async () => {
     const task = await read("Fixture sort the jars");
     for (const [set, path] of [
       [{ status: "fixture-unknown" }, "set.status"],
@@ -90,6 +90,10 @@ describe("[S3.update.service] an update refused by the caller's own field names"
     ] as const) {
       const refused = await w.refused("task.update", { task, set, base: w.seen() });
       expect(pathOf(refused.toBody()), path).toBe(path);
+      // The values the space knows, so the caller can pick one.
+      expect(refused.toBody().hint, path).toMatch(
+        /^Use one of the space's (?:statuses|efforts): /u,
+      );
     }
   });
 
@@ -107,7 +111,7 @@ describe("[S3.update.service] an update refused by the caller's own field names"
     expect(pathOf(refused.toBody())).toBe("add_sources.1.key");
   });
 
-  test("a source added to a task in the Trash is refused as in the Trash", async () => {
+  test("a source added to a task in the Trash is refused at task, with the way to restore it", async () => {
     const task = await read("Fixture burn the leaves");
     await w.call("task.delete", { tasks: [task], base: w.seen() });
     const refused = await w.refused("task.update", {
@@ -115,5 +119,30 @@ describe("[S3.update.service] an update refused by the caller's own field names"
       add_sources: [{ key: "fixture:leaves-1", kind: "ticket", title: "Fixture ticket" }],
     });
     expect(refused.toBody().data).toMatchObject({ reason: "in_trash", task });
+    expect(pathOf(refused.toBody())).toBe("task");
+    expect(refused.toBody().hint).toMatch(/^Restore it first/u);
+  });
+
+  test("an append to a finished task is refused at task, with the way to reopen it", async () => {
+    const task = await read("Fixture rake the yard");
+    await w.call("task.finish", { task, outcome: "Fixture raked.", base: w.seen() });
+    const refused = await w.refused("task.update", {
+      task,
+      description: { mode: "append", text: "Fixture one more pass." },
+    });
+    expect(refused.code).toBe("wrong_tool");
+    expect(pathOf(refused.toBody())).toBe("task");
+    expect(refused.toBody().hint).toMatch(/^Reopen it first/u);
+  });
+
+  test("a replaced description past its size is refused at description.text", async () => {
+    // 22,000 characters of three bytes each: within the schema's characters, past 64 KiB.
+    const task = await read("Fixture copy the long notes");
+    const refused = await w.refused("task.update", {
+      task,
+      description: { mode: "replace", text: "€".repeat(22_000) },
+      base: w.seen(),
+    });
+    expect(pathOf(refused.toBody())).toBe("description.text");
   });
 });
