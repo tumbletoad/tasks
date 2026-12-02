@@ -227,7 +227,7 @@ describe("[A3.3.7.binding.ticket] a launched agent's bridge is its session by th
         expect(
           (await sh.refusal("entry.add", { kind: "note", text: "x", request_id: rid() })).code,
         ).toBe(
-          "invalid_input", // no space named: an agent's shell that is no session names its space
+          "unbound", // in the one space served, an agent's shell that is no session names its task
         );
         await sh.close();
       }

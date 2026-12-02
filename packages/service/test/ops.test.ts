@@ -250,10 +250,9 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     );
     expect(forAgents).toMatchObject({ code: "forbidden", data: { rule: "user_only" } });
 
-    // An agent's CLI gets no default space (A2 3.10.5).
+    // An agent's CLI gets no default space (A2 3.10.5), but the one space served.
     const agent = await session("cli-agent", { CODEX_THREAD_ID: "fixture" });
-    const noSpace = errorOf(await call(agent, "space.status", {}).catch((e: unknown) => e));
-    expect(noSpace.code).toBe("invalid_input");
+    SpaceStatusResult.parse(await call(agent, "space.status", {}));
     const viaEnv = await session("cli-agent", { CODEX_THREAD_ID: "fixture", TTASKS_SPACE: "Mira" });
     SpaceStatusResult.parse(await call(viaEnv, "space.status", {}));
     const notServed = errorOf(
