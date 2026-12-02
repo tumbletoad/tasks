@@ -213,6 +213,12 @@ button.fold:hover {
 }
 
 /* The projects under a project, a step in: three levels are laid out, a deeper one steps in less. */
+/* A branch that opens unfolds from its parent line (motion.ts). */
+.children,
+.shelf > .list {
+  transform-origin: top;
+}
+
 .children {
   display: flex;
   flex-direction: column;

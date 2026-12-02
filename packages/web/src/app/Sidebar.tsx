@@ -46,6 +46,7 @@ import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { useFolds } from "./folds.ts";
 import { classes } from "./css.ts";
+import { arrive, moveWith } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "area",
@@ -142,6 +143,16 @@ function ProjectLink({
   );
 }
 
+/**
+ * A fold button's branch opens or closes: the lines below make room or close the gap, and what
+ * opens unfolds into the room.
+ */
+function toggleIn(button: HTMLElement, toggle: () => void): void {
+  const branch = button.closest("li") ?? button.parentElement;
+  moveWith(button.closest("[data-tree]"), toggle);
+  arrive(branch?.querySelector(":scope > ul"), "row");
+}
+
 /** What every line of the tree reads. */
 interface TreeProps {
   readonly space: string;
@@ -184,7 +195,10 @@ function Branch({
   return (
     <li data-node={node.id} data-depth={level} data-folded={isFolded || undefined}>
       {/* A line of its own takes its project's colour: on its fold button, or its dot. */}
-      <div className={level === 1 ? `${styles.area} slot-${String(entry.slot)}` : styles.area}>
+      <div
+        className={level === 1 ? `${styles.area} slot-${String(entry.slot)}` : styles.area}
+        data-key={node.id}
+      >
         {children.length > 0 ? (
           <button
             type="button"
@@ -194,8 +208,10 @@ function Branch({
             aria-controls={isFolded ? undefined : list}
             aria-label={t(isFolded ? "nav.unfold" : "nav.fold", { area: name })}
             data-tip={t(isFolded ? "nav.unfold" : "nav.fold", { area: name })}
-            onClick={() => {
-              tree.onToggle(node.id);
+            onClick={(event) => {
+              toggleIn(event.currentTarget, () => {
+                tree.onToggle(node.id);
+              });
             }}
           >
             <ChevronIcon />
@@ -249,7 +265,10 @@ function Shelf({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         data-within={(!open && within) || undefined}
-        onClick={onToggle}
+        data-key="archived"
+        onClick={(event) => {
+          toggleIn(event.currentTarget, onToggle);
+        }}
       >
         <ChevronIcon />
         <span className={styles.label}>{t("nav.archived")}</span>
@@ -322,7 +341,7 @@ export function Sidebar({
   return (
     <div className={styles.sidebar}>
       <SpaceSwitcher space={space} name={state.space?.name} />
-      <div className={styles.scroll}>
+      <div className={styles.scroll} data-tree="">
         <ul className={styles.list}>
           {[...entries].map(([view, { count, empty }]) => {
             const label = t(VIEW_LABEL[view]);
