@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
+  AppError,
   EntryAddResult,
   findEntry,
   opSpec,
@@ -18,7 +19,12 @@ import {
   TaskUpdateResult,
   type AnyEntry,
 } from "@ttasks/contracts";
-import { commandStands, type SpaceWriterHandle, type WriteRequest } from "@ttasks/storage";
+import {
+  commandStands,
+  type SpaceWriterHandle,
+  type WorkerConnection,
+  type WriteRequest,
+} from "@ttasks/storage";
 import { RpcError, type RpcSession } from "@ttasks/bridge/protocol";
 import { startService, type RunningService } from "../src/hub/service.ts";
 import type { ConnectionClass } from "../src/local/index.ts";
@@ -846,5 +852,203 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
       expect(gate(cls)).toMatchObject({ code: "forbidden", data: { rule: "user_only" } });
     }
     for (const cls of ["cli-interactive", "ui"] as const) expect(gate(cls)).toBe("passed");
+  });
+});
+
+/**
+ * A host whose space can hold its next read, and which says when a request's receipt was read, how
+ * many reads came after the held one, and the entries the writer was sent, in order.
+ */
+function orderHost() {
+  const sent: string[] = [];
+  let holding: { readonly reached: () => void; readonly released: Promise<void> } | undefined;
+  let after = 0;
+  const receipts = new Map<string, () => void>();
+  const readerOf = (reader: WorkerConnection): WorkerConnection =>
+    new Proxy(reader, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (typeof value !== "function") return value;
+        const method = (value as (...args: unknown[]) => unknown).bind(target);
+        if (key !== "get" && key !== "all") return method;
+        return async (...args: unknown[]) => {
+          const held = holding;
+          if (held !== undefined) {
+            holding = undefined;
+            held.reached();
+            await held.released;
+          } else after += 1;
+          return method(...args);
+        };
+      },
+    });
+  const writerOf = (writer: SpaceWriterHandle): SpaceWriterHandle =>
+    new Proxy(writer, {
+      get(target, key) {
+        if (key === "submit") {
+          return (request: WriteRequest) => {
+            sent.push(request.intent?.entry ?? "");
+            return target.submit(request);
+          };
+        }
+        if (key === "receipt") {
+          return async (asked: { scope_id: string; request_id: string }) => {
+            const found = await target.receipt(asked);
+            receipts.get(asked.request_id)?.();
+            return found;
+          };
+        }
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === "function"
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value;
+      },
+    });
+  const host: OpsHost = {
+    machine: service.ops.machine,
+    ...(service.ops.home === undefined ? {} : { home: service.ops.home }),
+    ...(service.ops.dataFolder === undefined ? {} : { dataFolder: service.ops.dataFolder }),
+    spaces: () =>
+      service.ops.spaces().map((s) => ({
+        ...s,
+        ...(s.writer === undefined ? {} : { writer: writerOf(s.writer) }),
+        ...(s.reader === undefined ? {} : { reader: readerOf(s.reader) }),
+      })),
+  };
+  return {
+    host,
+    sent,
+    /** Holds the next read: resolves once it is reached, with the release. */
+    holdNext: (): Promise<() => void> => {
+      let release!: () => void;
+      const released = new Promise<void>((done) => (release = done));
+      return new Promise((reached) => {
+        after = 0;
+        holding = {
+          reached: () => {
+            reached(release);
+          },
+          released,
+        };
+      });
+    },
+    /** Resolves once the receipt of `request` was read: the call is past its receipt. */
+    receiptRead: (request: string): Promise<void> =>
+      new Promise((done) => receipts.set(request, done)),
+    readsAfterHold: () => after,
+  };
+}
+
+/** Every task of the queue's microtasks has run: one turn of the event loop. */
+const turnOfTheLoop = () => new Promise<void>((done) => setImmediate(done));
+
+describe("[A1.writes.order] a space's writes are committed in the order they arrived", () => {
+  test("a move whose reads are slow, and a check-off that arrives after it: the writer gets the move first, so Undo takes back the check-off", async () => {
+    const order = orderHost();
+    const op = (entry: string, input: Record<string, unknown>) =>
+      opCall(
+        order.host,
+        { class: "cli-interactive", env: {} },
+        { op: entry, input, space: "Mira" },
+      );
+    const made = (await op("group.manage", {
+      action: "create",
+      path: "Fixture order yard",
+      request_id: rid(),
+    })) as { project: { id: string } };
+    const added = TaskAddResult.parse(
+      await op("task.add", {
+        tasks: [{ title: "Fixture moved first" }, { title: "Fixture checked off second" }],
+        request_id: rid(),
+      }),
+    );
+    const [moved, checked] = added.tasks.map((t) => t.ref);
+    order.sent.length = 0;
+
+    // The move arrives first and its first read is held.
+    const held = order.holdNext();
+    const move = op("task.update", {
+      task: moved,
+      set: { under: made.project.id },
+      base: added.as_of,
+      request_id: rid(),
+    });
+    const release = await held;
+    // The check-off arrives after it. Once past its receipt, it either reads at once (it took no
+    // turn) or waits for the move's.
+    const finishId = rid();
+    const past = order.receiptRead(finishId);
+    const finish = op("task.finish", { task: checked, base: added.as_of, request_id: finishId });
+    await past;
+    await turnOfTheLoop();
+    if (order.readsAfterHold() > 0) await finish.catch(() => undefined);
+    release();
+    await Promise.all([move, finish]);
+    expect(order.sent).toEqual(["task.update", "task.finish"]);
+  });
+  test("a write made through the request path inside another write's turn is refused at once, and the other write is saved", async () => {
+    const caller = { class: "cli-interactive", env: {} } as const;
+    let inner: unknown;
+    const host: OpsHost = {
+      ...service.ops,
+      spaces: () =>
+        service.ops.spaces().map((s) => {
+          const writer = s.writer;
+          if (writer === undefined) return s;
+          return {
+            ...s,
+            writer: new Proxy(writer, {
+              get(target, key) {
+                if (key === "submit") {
+                  return async (request: WriteRequest) => {
+                    if (inner === undefined && request.intent?.entry === "task.add") {
+                      inner = await opCall(host, caller, {
+                        op: "task.add",
+                        input: { tasks: [{ title: "Fixture inner" }], request_id: rid() },
+                        space: "Mira",
+                      }).catch((error: unknown) => error);
+                    }
+                    return target.submit(request);
+                  };
+                }
+                const value: unknown = Reflect.get(target, key, target);
+                return typeof value === "function"
+                  ? (value as (...args: unknown[]) => unknown).bind(target)
+                  : value;
+              },
+            }),
+          };
+        }),
+    };
+    const outer = TaskAddResult.parse(
+      await opCall(host, caller, {
+        op: "task.add",
+        input: { tasks: [{ title: "Fixture outer" }], request_id: rid() },
+        space: "Mira",
+      }),
+    );
+    expect(outer.tasks).toHaveLength(1);
+    expect(inner).toBeInstanceOf(AppError);
+    expect((inner as AppError).message).toMatch(/inside another write's turn/u);
+  });
+
+  test("a write whose handler throws gives up its turn: the write that arrived behind it goes through", async () => {
+    const op = (entry: string, input: Record<string, unknown>) =>
+      opCall(
+        service.ops,
+        { class: "cli-interactive", env: {} },
+        { op: entry, input, space: "Mira" },
+      );
+    const refused = op("task.update", {
+      task: "M-99999",
+      set: { brief: "Fixture" },
+      request_id: rid(),
+    }).catch((error: unknown) => error);
+    const after = op("task.add", {
+      tasks: [{ title: "Fixture after a refusal" }],
+      request_id: rid(),
+    });
+    expect(await refused).toBeInstanceOf(AppError);
+    expect(TaskAddResult.parse(await after).tasks).toHaveLength(1);
   });
 });

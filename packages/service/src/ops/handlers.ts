@@ -94,6 +94,7 @@ import {
   type Caller,
   type Principal,
 } from "./caller.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
 import {
@@ -677,12 +678,16 @@ async function decideCall(
   if (handler === undefined) throw opUnknown();
   let result: unknown;
   try {
-    // A call that binds a folder or may create a group by name decides on what it read of the
-    // space: such calls go one at a time per space, from that read to the writer's answer, so two
-    // never both create one name or bind one folder by two spellings.
-    result = await (decidesOnNames(entry.name, call.input)
-      ? oneAtATime(space.id, () => handler(call))
-      : handler(call));
+    // A write takes the space's turn as it arrives, and its handler reads in that turn: the writer
+    // commits a space's writes in the order they came, which is the order Undo takes them back in,
+    // and two never both create one name or bind one folder by two spellings. An operation that
+    // waits on another program or makes its own writes through this path takes no turn, a launch
+    // (R7): its writes take theirs.
+    const turned =
+      entry.kind === "write" &&
+      !readsOnly(entry, call.input) &&
+      !entry.ops.some((op) => opSpec(op)?.r7 === true);
+    result = await (turned ? oneAtATime(space.id, () => handler(call)) : handler(call));
   } catch (error) {
     const own = committed.get(call);
     const stored = own ?? (error instanceof AppError ? await acceptedReceipt(call) : undefined);
@@ -5515,7 +5520,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     if (action !== "clear" && folder === undefined) {
       throw invalid("folder", `Required to ${action === "set" ? "set" : "add"} a folder`);
     }
-    // One at a time with the space's other binds (decidesOnNames).
     return folderWrite(call, action, folder);
   },
 
@@ -5547,12 +5551,30 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 // ---------------------------------------------------------------------------------------------
 // folder.manage: a project's or a task's folder on this machine (folders.ts)
 
-/** The calls in flight that decide on what they read, by space: each waits for the one before. */
+/** The writes in flight, by space: each waits for the one that arrived before it. */
 const turns = new Map<string, Promise<unknown>>();
 
+/** The turn the running code is in, while it lasts: a write of its space made in it is refused. */
+const inTurn = new AsyncLocalStorage<{ readonly space: string; ended: boolean }>();
+
+/**
+ * Runs `work` in the space's next turn. Every await in it is the database's or bounded (the folder
+ * looks of folders.ts and marker.ts), so a turn always ends; a write made inside it through this
+ * path would wait for the turn it is in, and is refused at once instead.
+ */
 async function oneAtATime<T>(space: string, work: () => Promise<T>): Promise<T> {
+  const outer = inTurn.getStore();
+  if (outer !== undefined && outer.space === space && !outer.ended) {
+    throw new AppError({
+      code: "internal",
+      message:
+        "A write of this space was made inside another write's turn: it would wait for itself.",
+    });
+  }
+  const turn = { space, ended: false };
+  const run = () => inTurn.run(turn, work);
   const before = turns.get(space) ?? Promise.resolve();
-  const mine = before.then(work, work);
+  const mine = before.then(run, run);
   const settled = mine.then(
     () => undefined,
     () => undefined,
@@ -5561,34 +5583,8 @@ async function oneAtATime<T>(space: string, work: () => Promise<T>): Promise<T> 
   try {
     return await mine;
   } finally {
+    turn.ended = true;
     if (turns.get(space) === settled) turns.delete(space);
-  }
-}
-
-/**
- * Whether a call binds a folder or names a project it may create: folder.manage, organize's
- * create, move and set_folder, and a task tool whose drafts name a project.
- */
-function decidesOnNames(entry: string, input: Record<string, unknown>): boolean {
-  const named = (list: unknown): boolean =>
-    Array.isArray(list) && list.some((d) => isRecord(d) && namesProject(d["under"]));
-  switch (entry) {
-    case "folder.manage":
-      return true;
-    case "group.manage":
-      return (
-        input["action"] === "create" ||
-        input["action"] === "move" ||
-        input["action"] === "set_folder"
-      );
-    case "task.add":
-      return named(input["tasks"]);
-    case "task.update":
-      return named([input["set"]]);
-    case "task.finish":
-      return named(input["follow_ups"]);
-    default:
-      return false;
   }
 }
 
