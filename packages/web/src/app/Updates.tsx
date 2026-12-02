@@ -6,6 +6,7 @@
 import { Button, SwitchButton, SwitchField } from "react-aria-components";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { useMachine } from "./machine.ts";
+import { useRestore } from "./restore.ts";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
 import { offered, updating, useUpdates, type UpdatesState, type UpdateView } from "./updates.ts";
@@ -15,6 +16,7 @@ const styles = classes(css, [
   "description",
   "name",
   "section",
+  "setting",
   "status",
   "switch",
   "thumb",
@@ -62,6 +64,10 @@ export function Updates() {
   const t = useT();
   const updates = useUpdates(useMachine().api, { inSight: true });
   const view = updates.view;
+  useRestore(view?.eligible === true && !view.check && !updates.replaced, async () => {
+    await updates.setCheck(true);
+    return () => updates.setCheck(false);
+  });
   if (updates.replaced) {
     return (
       <section className={styles.section} data-part="updates">
@@ -135,21 +141,26 @@ export function Updates() {
       >
         {t("updates.checkNow")}
       </Button>
-      <SwitchField
-        isSelected={view.check}
-        aria-describedby="settings-updates-check"
-        onChange={updates.setCheck}
-      >
-        <SwitchButton className={styles.switch}>
-          <span className={styles.track} aria-hidden="true">
-            <span className={styles.thumb} />
-          </span>
-          <span className={styles.name}>{t("updates.check")}</span>
-        </SwitchButton>
-      </SwitchField>
-      <p id="settings-updates-check" className={styles.description}>
-        {t("updates.checkNote")}
-      </p>
+      <div className={styles.setting} data-setting="updates-check">
+        <SwitchField
+          isSelected={view.check}
+          aria-describedby="settings-updates-check"
+          onChange={(on) => {
+            // A refusal shows in the page's status line.
+            updates.setCheck(on).catch(() => undefined);
+          }}
+        >
+          <SwitchButton className={styles.switch}>
+            <span className={styles.track} aria-hidden="true">
+              <span className={styles.thumb} />
+            </span>
+            <span className={styles.name}>{t("updates.check")}</span>
+          </SwitchButton>
+        </SwitchField>
+        <p id="settings-updates-check" className={styles.description}>
+          {t("updates.checkNote")}
+        </p>
+      </div>
     </section>
   );
 }

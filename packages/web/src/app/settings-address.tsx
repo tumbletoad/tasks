@@ -6,6 +6,7 @@
 // of a task's window or the new task's, and Back brings that one back, its draft kept as it was.
 import { useRouterState } from "@tanstack/react-router";
 import { useMemo, type AnchorHTMLAttributes, type MouseEvent } from "react";
+import type { MessageId } from "../i18n/intl.tsx";
 import { useAddressWindow, withWindow } from "../window/address.ts";
 
 /** In the order a person looks for them: this machine's, the agents', then the space's. */
@@ -21,6 +22,18 @@ export const SECTIONS = [
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];
+
+/** Each section's name, in the list, the path and its heading. */
+export const SECTION_NAMES: Readonly<Record<Section, MessageId>> = {
+  appearance: "settings.appearance",
+  keyboard: "settings.keyboard",
+  apps: "apps.title",
+  terminal: "settings.terminal",
+  updates: "updates.title",
+  phones: "phones.title",
+  levels: "levels.heading",
+  files: "files.heading",
+};
 
 /** What the address asks for: a section, `""` for Settings without one, or nothing. */
 export function settingsOf(search: Record<string, unknown>): Section | "" | undefined {
