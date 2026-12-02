@@ -1,6 +1,6 @@
 // A project's folder that does not answer, in a call that binds it: the look is bounded, so the
-// call is refused once a drive would have woken and the space's other calls that decide on names
-// go on. A folder that is only slow is bound, and a list does not call a folder missing because its
+// call is refused once a drive would have woken, and the space's writes that arrived behind it go
+// on, in the order they came. A folder that is only slow is bound, and a list does not call a folder missing because its
 // look is late. A real service in this process, real sessions, fixture text only; the folder that
 // does not answer is a stand-in for node:fs/promises that waits at one folder's stat until the test
 // lets it go, and says when that late look has come back. The looks' clock is the test's, moved
@@ -109,7 +109,7 @@ afterAll(async () => {
 });
 
 describe("[A1.3.15.folders.request-path] a project's folder that does not answer", () => {
-  test("is refused once a drive would have woken, holds up only the space's naming calls until then, and its late answer writes nothing", async () => {
+  test("is refused once a drive would have woken, holds up the space's writes until then, which then go through in the order they came, and its late answer writes nothing", async () => {
     const first = await classSession(home, service.endpoint.path, "cli-script");
     const second = await classSession(home, service.endpoint.path, "cli-script");
     sessions.push(first, second);
@@ -134,12 +134,13 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
           (error: unknown) => error,
         );
       await entered;
-      // A call that decides nothing by name answers while the folder still does not answer.
+      // A read answers while the folder still does not answer.
       const read = GroupListResult.parse(
         await second.call("op/call", { op: "group.manage", input: { action: "list" } }),
       );
       expect(read.action).toBe("list");
-      // One that decides on names takes its turn after the bind: once the look is given up.
+      // Every write takes its turn after the bind, once the look is given up: one that names a
+      // project, and a capture that names none.
       const other = second.call(
         "op/call",
         {
@@ -148,16 +149,33 @@ describe("[A1.3.15.folders.request-path] a project's folder that does not answer
         },
         { timeoutMs: 60_000 },
       );
-      // A read sent after it on the same connection answers, so the create has arrived: it waits.
+      const capture = second.call(
+        "op/call",
+        {
+          op: "task.add",
+          input: {
+            tasks: [{ title: "Fixture errand" }],
+            request_id: "fixture-folder-late-0000005",
+          },
+        },
+        { timeoutMs: 60_000 },
+      );
+      // A read sent after them on the same connection answers, so both have arrived: they wait.
       await second.call("op/call", { op: "group.manage", input: { action: "list" } });
       expect(await settled(other)).toBe(false);
+      expect(await settled(capture)).toBe(false);
       // A drive that wakes answers well within LOOK_MS; this one has not.
       await advance(LOOK_MS);
       expect(errorOf(await stuck)).toMatchObject({
         code: "invalid_input",
         data: { reason: "not_answering" },
       });
-      expect(GroupListResult.parse(await other).action).toBe("create");
+      const made = GroupListResult.parse(await other);
+      expect(made.action).toBe("create");
+      const added = (await capture) as { as_of: string };
+      // Committed in the order they came: the capture's position is after the create's.
+      const position = (asOf: string) => Number(asOf.split(".")[1]);
+      expect(position(added.as_of)).toBeGreaterThan(position(made.as_of));
     } finally {
       release();
     }
