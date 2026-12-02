@@ -197,10 +197,14 @@ export const dimMotion = (element: HTMLElement | null): (() => void) | undefined
 /** Where each item of a list stands on screen, by its key. */
 export type Places = ReadonlyMap<string, number>;
 
-/** The items of a list or a tree (`[data-key]` under `root`) as they stand now. */
+/**
+ * The items of a list or a tree (`[data-key]` under `root`) where they are seen now. A list not
+ * in the page (an empty one shows its line instead) has none: what comes into it arrives.
+ */
 export function places(root: Element | null): Places | undefined {
-  if (root === null || timing("move") === undefined) return undefined;
+  if (timing("move") === undefined) return undefined;
   const found = new Map<string, number>();
+  if (root === null) return found;
   for (const element of root.querySelectorAll<HTMLElement>("[data-key]")) {
     const key = element.dataset["key"];
     if (key !== undefined) found.set(key, element.getBoundingClientRect().top);
@@ -210,6 +214,12 @@ export function places(root: Element | null): Places | undefined {
 
 /** The shift each item is still playing, so a new one takes over from where it is. */
 const shifts = new WeakMap<Element, Animation>();
+
+/** Where an item stands on screen once the shift it may still be playing has ended. */
+export function restingTop(element: HTMLElement): number {
+  const top = element.getBoundingClientRect().top;
+  return shifts.has(element) ? top - translateY(element) : top;
+}
 
 /** Whether a point of the page, from `top` down `height`, is on screen. */
 const seen = (top: number, height: number) => top + height > 0 && top < window.innerHeight;
@@ -247,10 +257,7 @@ export function shift(
     const key = element.dataset["key"];
     if (key === undefined) continue;
     const rect = element.getBoundingClientRect();
-    // Where it stands, without the shift it may still be playing.
-    const playing = shifts.get(element);
-    const offset = playing === undefined ? 0 : translateY(element);
-    const top = rect.top - offset;
+    const top = restingTop(element);
     const was = before.get(key);
     if (was === undefined) {
       if (brought(key) && seen(top, rect.height)) arrivals.push(element);

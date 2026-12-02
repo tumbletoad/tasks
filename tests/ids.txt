@@ -696,7 +696,9 @@ A5.archived.service.feed
 A5.archived.service.where
 A5.archived.web.groups
 A5.capture.suggest.enter.e2e
+A5.e2e.motion.anchor
 A5.e2e.motion.during
+A5.e2e.motion.empty
 A5.e2e.motion.reduced
 A5.e2e.motion.window
 A5.entry.correct.e2e

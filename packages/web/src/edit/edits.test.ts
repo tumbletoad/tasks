@@ -1303,6 +1303,8 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     expect(shown?.action).toBeUndefined();
     await flush();
     expect(w.calls.length).toBe(sent);
+    // No change of it will come: others' changes stop moving the list at once.
+    expect(w.moving).toBe(0);
   });
 
   test("a redone check-off's box undoes the redo's commit, never the person's newest change elsewhere", async () => {

@@ -1394,7 +1394,10 @@ export class Edits {
         );
         made(call);
         if (asked.request !== undefined) this.#decidedKept(request, call);
-        return await call.answer;
+        const result = await call.answer;
+        // Kept by newer work: no change of it will come through the feed.
+        if (result.result === "kept") this.#landed(request);
+        return result;
       } catch (error) {
         made(undefined);
         this.#landed(request);

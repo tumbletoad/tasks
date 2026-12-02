@@ -2,7 +2,7 @@
 // thing on its way out is gone for the keyboard, the pointer and a screen reader, and with reduced
 // motion every change shows at once. The tests stretch the tempo to a minute through the CSSOM, so
 // each acts in the middle of a motion whatever the machine's speed. Made-up text only.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { showsSpace, signIn, taskWindow } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
@@ -14,6 +14,28 @@ async function add(world: World, titles: readonly string[]): Promise<string[]> {
     tasks: titles.map((title) => ({ title, under: "home" })),
   })) as { tasks: { ref: string }[] };
   return added.tasks.map((task) => task.ref);
+}
+
+/** A project of its own with these tasks, in this order: its address and the tasks' refs. */
+async function project(
+  world: World,
+  name: string,
+  titles: readonly string[],
+): Promise<{ address: string; refs: string[] }> {
+  await world.op(world.mira.id, "group.manage", { action: "create", path: name });
+  const refs: string[] = [];
+  for (let at = 0; at < titles.length; at += 20) {
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: titles.slice(at, at + 20).map((title) => ({ title, under: name })),
+    })) as { tasks: { ref: string }[] };
+    refs.push(...added.tasks.map((task) => task.ref));
+  }
+  const { projects } = (await world.op(world.mira.id, "group.manage", { action: "list" })) as {
+    projects: { id: string; path: string }[];
+  };
+  const id = projects.find((p) => p.path === name)?.id;
+  if (id === undefined) throw new Error(`no project ${name}`);
+  return { address: `/s/${world.mira.id}/project/${id}`, refs };
 }
 
 /** The Home project's list, from the side menu. */
@@ -54,6 +76,17 @@ const moving = (page: Page): Promise<number> =>
         .filter((a) => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation)).length,
   );
 
+/** Where a row stands once the move it may be playing has ended, and where the page is scrolled. */
+const placeOf = (row: Locator): Promise<{ top: number; scrollY: number }> =>
+  row.evaluate((element) => {
+    const y = Number.parseFloat(getComputedStyle(element).translate.split(" ")[1] ?? "0");
+    const top = element.getBoundingClientRect().top - (Number.isFinite(y) ? y : 0);
+    return { top: Math.round(top), scrollY: Math.round(window.scrollY) };
+  });
+
+const playing = (row: Locator): Promise<boolean> =>
+  row.evaluate((element) => element.getAnimations().some((a) => a.playState === "running"));
+
 const lifecycleOf = async (world: World, ref: string): Promise<string> =>
   ((await world.op(world.mira.id, "task.get", { task: ref })) as { task: { lifecycle: string } })
     .task.lifecycle;
@@ -64,12 +97,14 @@ test.describe("[A5.e2e.motion.during] What a person does while a row moves takes
     world,
   }) => {
     const tag = test.info().project.name;
-    const [first, second] = await add(world, [
+    const [first, second, third] = await add(world, [
       `Sweep the steps (${tag})`,
       `Wind the hall clock (${tag})`,
       `Fold the deck chairs (${tag})`,
     ]);
-    if (first === undefined || second === undefined) throw new Error("the tasks were not added");
+    if (first === undefined || second === undefined || third === undefined) {
+      throw new Error("the tasks were not added");
+    }
     await home(page, world);
     await expect(rowOf(page, second)).toBeVisible({ timeout: SLOW_MS });
     await slow(page);
@@ -96,6 +131,93 @@ test.describe("[A5.e2e.motion.during] What a person does while a row moves takes
     await expect(rowOf(page, second)).toHaveCount(0);
     await expect.poll(() => lifecycleOf(world, first)).toBe("completed");
     await expect.poll(() => lifecycleOf(world, second)).toBe("completed");
+
+    // Once the motion ends nothing of the departures is left, and the focus is on the row after.
+    await endMotion(page);
+    await expect(picture).toHaveCount(0);
+    await expect(rowOf(page, third).locator('[data-part="title"]')).toBeFocused();
+  });
+});
+
+test.describe("[A5.e2e.motion.anchor] On a long list, an update that lands while rows move leaves the page where it was", () => {
+  test("a focused row still moving into its place keeps that place when another change lands, and the page does not scroll", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const { address } = await project(
+      world,
+      `Barn ${tag}`,
+      Array.from({ length: 240 }, (_, i) => `Fixture task ${String(i)} (${tag})`),
+    );
+    await signIn(page, world, address);
+    await expect(page.locator("[data-list]")).toHaveAttribute("data-virtual", "true", {
+      timeout: SLOW_MS,
+    });
+    // Down the list, where the page can scroll either way.
+    await page.evaluate(() => {
+      window.scrollTo(0, 2000);
+    });
+    const onScreen = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("main li[data-task]")]
+          .filter((row) => {
+            const top = row.getBoundingClientRect().top;
+            return top > 200 && top < window.innerHeight - 200;
+          })
+          .map((row) => row.dataset["task"] ?? ""),
+      );
+    // The list draws the rows where the page now is.
+    await expect.poll(async () => (await onScreen()).length).toBeGreaterThan(1);
+    const [above, done] = await onScreen();
+    if (above === undefined || done === undefined) throw new Error("no rows on screen");
+    await slow(page);
+
+    // The first change: a check-off. The page keeps the row below in place, so the rows above
+    // move down into the gap.
+    await rowOf(page, done).locator('[data-part="check"]').click();
+    await expect(rowOf(page, done)).toHaveCount(0);
+    const moving = rowOf(page, above);
+    expect(await playing(moving)).toBe(true);
+    await moving.locator('[data-part="title"]').focus();
+    const before = await placeOf(moving);
+
+    // The second, while that row still moves: a rename from another device.
+    const renamed = `Fixture task renamed (${tag})`;
+    const { as_of: base } = (await world.op(world.mira.id, "task.get", { task: above })) as {
+      as_of: string;
+    };
+    await world.op(world.mira.id, "task.update", { task: above, set: { title: renamed }, base });
+    await expect(moving.locator('[data-part="title"]')).toContainText(renamed);
+    expect(await placeOf(moving)).toEqual(before);
+    await expect(moving.locator('[data-part="title"]')).toBeFocused();
+  });
+});
+
+test.describe("[A5.e2e.motion.empty] A row that comes back into an empty list arrives", () => {
+  test("a project's only task, checked off and undone, moves back into its place", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const {
+      address,
+      refs: [ref],
+    } = await project(world, `Shed ${tag}`, [`Sweep the shed (${tag})`]);
+    if (ref === undefined) throw new Error("the task was not added");
+    await signIn(page, world, address);
+    await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
+    await slow(page);
+
+    await rowOf(page, ref).locator('[data-part="check"]').click();
+    await expect(rowOf(page, ref)).toHaveCount(0);
+    await endMotion(page);
+    await expect(page.locator("[data-picture]")).toHaveCount(0);
+
+    await page.keyboard.press("Control+z");
+    await expect(rowOf(page, ref)).toBeVisible();
+    expect(await playing(rowOf(page, ref))).toBe(true);
+    await expect.poll(() => lifecycleOf(world, ref)).toBe("active");
   });
 });
 
