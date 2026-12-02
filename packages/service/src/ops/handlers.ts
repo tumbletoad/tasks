@@ -3591,15 +3591,10 @@ function nameNow(read: GroupRead | undefined, id: string): { name?: string } {
   return name === undefined ? {} : { name };
 }
 
-/** A project's path now, from one read of the groups: its title and the titles above it. */
+/** A project's path now, as a call names it, from one read of the groups. */
 function pathNow(read: GroupRead | undefined, id: string): { path?: string } {
-  if (read === undefined) return {};
-  const byId = new Map([...read.projects, ...read.areas].map((p) => [String(p["id"]), p]));
-  const names: string[] = [];
-  for (let row = byId.get(id); row !== undefined; row = byId.get(String(row["area_id"]))) {
-    names.unshift(String(row["title"]));
-  }
-  return names.length === 0 ? {} : { path: names.join("/") };
+  const row = [...(read?.projects ?? []), ...(read?.areas ?? [])].find((p) => p["id"] === id);
+  return typeof row?.["path"] === "string" ? { path: row["path"] } : {};
 }
 
 /**
@@ -6090,11 +6085,13 @@ async function treeGroupAnswer(
 ): Promise<Record<string, unknown>> {
   const read = await now(view, (reader) => treeGroupsHere(view, reader));
   const byId = new Map(read?.projects.map((p) => [p.id, p]));
-  const names: string[] = [];
-  let archivedIn: number | undefined;
-  for (let p = byId.get(said.id); p !== undefined; p = byId.get(p.parent)) {
-    names.unshift(p.title);
-    if (p.id !== said.id && p.archived && archivedIn === undefined) archivedIn = names.length;
+  const path = byId.get(said.id)?.path;
+  let archivedIn: string | undefined;
+  for (let p = byId.get(byId.get(said.id)?.parent ?? ""); p !== undefined; p = byId.get(p.parent)) {
+    if (p.archived) {
+      archivedIn = p.path;
+      break;
+    }
   }
   // A folder write says the folder it set or found, as it was decided; another write, the folder now.
   const recorded = (stored?.answer?.["group"] as { folder?: string } | undefined)?.folder;
@@ -6116,11 +6113,9 @@ async function treeGroupAnswer(
     result: said.result,
     project: {
       id: said.id,
-      ...(names.length === 0 ? {} : { path: names.join("/") }),
+      ...(path === undefined ? {} : { path }),
       ...(folder === undefined ? {} : { folder }),
-      ...(archivedIn === undefined
-        ? {}
-        : { archived_in: names.slice(0, names.length - archivedIn + 1).join("/") }),
+      ...(archivedIn === undefined ? {} : { archived_in: archivedIn }),
     },
     ...(also.length === 0 ? {} : { also }),
     ...(stored === undefined ? {} : movedOf(stored, titles)),

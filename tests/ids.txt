@@ -957,6 +957,7 @@ S2.tree.pages
 S2.tree.prefs
 S2.tree.projects
 S2.tree.projects.generated
+S2.tree.projects.sendable
 S2.tree.projects.service
 S2.tree.reads-on.pages
 S2.tree.reads-on.service

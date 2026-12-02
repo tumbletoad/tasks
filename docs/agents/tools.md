@@ -458,7 +458,7 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | A1 operations | `area.patch`, `area.move`, `area.archive`, `project.create`, `project.patch`, `project.move`, `project.archive`, `area.unarchive`, `project.unarchive`, `project.set`, `project.folder_set`, `project.folder_clear` |
 | Faces | MCP `organize`, CLI `ttasks project`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `conflict`, `forbidden`, `space_unavailable`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 852, reported |
+| Definition, estimated tokens | 857, reported |
 | Result budget, estimated tokens | typical 400, max 1500 |
 
 ### Input
@@ -466,8 +466,8 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `action` | "list" \| "create" \| "rename" \| "move" \| "archive" \| "unarchive" \| "set_folder" \| "clear_folder" | yes | list reads; the others change a project |
-| `path` | string, max 250 | no | A project by path ("Home/Garden") or ID; list: it and all under it |
-| `to` | string, max 250 | no | rename: the new name; move: the project it goes in, by path or ID, or "space" |
+| `path` | string, max 250 | no | A project by path ("Home/Garden", / splits levels) or ID; list: it and all below |
+| `to` | string, max 250 | no | rename: the new name, / allowed; move: the project it goes in, or "space" |
 | `folder` | string, 1 to 4096 | no | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `archived` | boolean | no | list: true includes archived projects |
 | `cursor` | string, max 330 | no | list: the last page's cursor, with the same path and archived |
@@ -483,7 +483,8 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | `as_of` | string | yes | A list's read, or this write's position: your next base. Names may be newer |
 | `projects` | object[] | no | The projects in tree order; absent: not read |
 | `projects[].id` | string | yes | Project ID: name it so when its path is not plain |
-| `projects[].path` | string | yes | Its names from the top, as path takes them |
+| `projects[].path` | string | yes | Its names from the top as path takes them, or its ID where none do |
+| `projects[].name` | string | no | Its name, when path is its ID |
 | `projects[].depth` | integer, 1 to 1000 | yes | 1 at the top, 2 in a project there, and so on |
 | `projects[].active` | integer, 0 to 1000000000 | yes | Active tasks |
 | `projects[].folder` | string | no | Its folder on this machine, the home as ~ |

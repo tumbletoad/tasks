@@ -1018,14 +1018,14 @@
         },
         {
           "field": "path",
-          "help": "A project by path (\"Home/Garden\") or ID; list: it and all under it",
+          "help": "A project by path (\"Home/Garden\", / splits levels) or ID; list: it and all below",
           "name": "path",
           "required": false,
           "type": "string"
         },
         {
           "field": "to",
-          "help": "rename: the new name; move: the project it goes in, by path or ID, or \"space\"",
+          "help": "rename: the new name, / allowed; move: the project it goes in, or \"space\"",
           "name": "to",
           "required": false,
           "type": "string"

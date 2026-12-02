@@ -1943,7 +1943,7 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
   // A folder is shortened, so the line of any project fits a page and none is left out of the text.
   // A project by its path, which is what a call names it by.
   const project = (p: NonNullable<Groups["projects"]>[number]) =>
-    `${p.path}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
+    `${p.name === undefined ? p.path : JSON.stringify(p.name)}${p.repo === undefined ? "" : ` [${p.repo}]`} (${String(p.active)}${facts(p)}${p.folder === undefined ? "" : `, ${clip(p.folder, LIST_FOLDER)}`})`;
   const { counts: insideCounts, lines: insideLines } = insideOf(result);
   const projects = result.projects ?? [];
   const count = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;

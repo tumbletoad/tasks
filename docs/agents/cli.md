@@ -227,8 +227,8 @@ Usage: `ttasks project <action> [<path>] [<to>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<action>` | `action` | string | list reads; the others change a project |
-| `<path>` | `path` | string | A project by path ("Home/Garden") or ID; list: it and all under it |
-| `<to>` | `to` | string | rename: the new name; move: the project it goes in, by path or ID, or "space" |
+| `<path>` | `path` | string | A project by path ("Home/Garden", / splits levels) or ID; list: it and all below |
+| `<to>` | `to` | string | rename: the new name, / allowed; move: the project it goes in, or "space" |
 | `--folder` | `folder` | string | create, set_folder: the project's folder here, "cwd" or an absolute path |
 | `--archived` | `archived` | boolean | list: true includes archived projects |
 | `--cursor` | `cursor` | string | list: the last page's cursor, with the same path and archived |

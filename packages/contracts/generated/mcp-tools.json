@@ -724,7 +724,7 @@
             "type": "string"
           },
           "path": {
-            "description": "A project by path (\"Home/Garden\") or ID; list: it and all under it",
+            "description": "A project by path (\"Home/Garden\", / splits levels) or ID; list: it and all below",
             "maxLength": 250,
             "type": "string"
           },
@@ -735,7 +735,7 @@
             "type": "string"
           },
           "to": {
-            "description": "rename: the new name; move: the project it goes in, by path or ID, or \"space\"",
+            "description": "rename: the new name, / allowed; move: the project it goes in, or \"space\"",
             "maxLength": 250,
             "type": "string"
           }
