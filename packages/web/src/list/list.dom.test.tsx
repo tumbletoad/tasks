@@ -436,6 +436,33 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     ]);
   });
 
+  test("a row that comes back above a focused row, as an undone check-off does, takes its place there; the focused row keeps its focus", () => {
+    const tasks = [task(1), task(2), task(3)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot([tasks[1] ?? task(2), tasks[2] ?? task(3)]));
+    const title = titleOf(tasks[1]?.id ?? "");
+    act(() => {
+      title?.focus();
+    });
+    apply(batch([{ ...task(1), version: 2 }], ["lifecycle"]));
+    expect(rowsInDom().map((r) => r.dataset["key"])).toEqual(tasks.map((t) => t.id));
+    expect(rowsInDom().map((r) => r.getAttribute("aria-posinset"))).toEqual(["1", "2", "3"]);
+    expect(document.activeElement).toBe(title);
+  });
+
+  test("a row that leaves from above a focused row leaves the focused row where it stands among the rest", () => {
+    const tasks = [task(1), task(2), task(3)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot(tasks));
+    const title = titleOf(tasks[1]?.id ?? "");
+    act(() => {
+      title?.focus();
+    });
+    apply(batch([{ ...task(1), status: "waiting", version: 2 }], ["status"], "agent"));
+    expect(rowsInDom().map((r) => r.dataset["key"])).toEqual([tasks[1]?.id, tasks[2]?.id]);
+    expect(document.activeElement).toBe(title);
+  });
+
   test("the last row of a view stays while it holds focus; the empty line follows when focus leaves", () => {
     const tasks = [task(1)];
     mount(
