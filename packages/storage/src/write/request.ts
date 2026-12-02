@@ -1068,7 +1068,7 @@ export class Fields {
         key,
       );
     }
-    return value as string;
+    return value;
   }
 
   optText(key: string, limits: Parameters<Fields["text"]>[1]): string | undefined {
