@@ -1062,20 +1062,22 @@ const BARN = { action: "create", path: "Barn" };
 /** A project at the top made, then sent again after its Undo. */
 const SILO = { action: "create", path: "Silo" };
 
+/** 25 names at least three edits apart: none reads as a typo of another. */
+const WIDE = ["Attic", "Basement", "Cellar", "Driveway", "Entrance", "Fireplace", "Greenhouse"]
+  .concat(["Hallway", "Island", "Junkroom", "Kitchen", "Laundry", "Mudroom", "Nursery", "Office"])
+  .concat(["Pantry", "Quarters", "Rooftop", "Studio", "Terrace", "Utility", "Veranda", "Workshop"])
+  .concat(["Boathouse", "Courtyard"]);
+
 /**
- * 25 drafts with a log and ten sources each, 300 operations, the first under `levels` new projects
- * one in the other: one more operation for each.
+ * The largest call there is: 25 drafts with a log and ten sources each, each in a new project of
+ * its own, 325 slots.
  */
-const wideDrafts = (levels: number) =>
+const wideDrafts = () =>
   Array.from({ length: 25 }, (_, d) => ({
     title: `Crate ${String(d)}`,
     log: "Counted",
     sources: Array.from({ length: 10 }, (_, k) => ticket(`wide-${String(d)}-${String(k)}`)),
-    ...(d === 0
-      ? {
-          under: Array<string>(levels).fill("L").join("/"),
-        }
-      : {}),
+    under: `Wide ${WIDE[d] ?? String(d)}`,
   }));
 
 /**
@@ -1085,6 +1087,7 @@ const wideDrafts = (levels: number) =>
  */
 const NAMED: Readonly<Record<string, readonly Step[]>> = {
   "holder-notes": [
+    { op: "group.manage", input: { action: "create", path: "Home/Papers" } },
     {
       op: "task.add",
       input: { tasks: [{ title: "Sort the mail", under: "Home/Papers" }] },
@@ -1117,6 +1120,10 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     { op: "task.get", input: { task: "{t0}", sections: ["notes", "log", "history"] } },
   ],
   "compound-drafts": [
+    // The level above a new project is there first: an add makes only the last level.
+    { op: "group.manage", input: { action: "create", path: "Garden" }, user: true },
+    { op: "group.manage", input: { action: "create", path: "Yard" }, user: true },
+    { op: "group.manage", input: { action: "create", path: "Barn" }, user: true },
     {
       op: "task.add",
       input: {
@@ -1293,6 +1300,7 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
   // words twice or not at all; a page on a task in the Trash; the texts of the space, a top project and a
   // project; and a page's and a text's change from a read before another one.
   pages: [
+    { op: "group.manage", input: { action: "create", path: "Home/Papers" }, user: true },
     {
       op: "task.add",
       input: { tasks: [{ title: "Renew the passport", under: "Home/Papers" }] },
@@ -1635,6 +1643,8 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
   // from a stale read, a conflict; an append refused for its size; sources detached from a
   // finished task and put back.
   "task-update": [
+    // The level above a new project is there first: an add makes only the last level.
+    { op: "group.manage", input: { action: "create", path: "Farm" }, user: true },
     {
       op: "task.add",
       input: { tasks: [{ title: "Paint the shed", brief: "Buy paint", effort: "M" }] },
@@ -2222,6 +2232,9 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
   // sources left out or added; a bad size on the second draft; missing groups two drafts share,
   // made once; a folder each; a finish whose two follow-ups are in new groups.
   "task-add": [
+    // The level above a new project is there first: an add makes only the last level.
+    { op: "group.manage", input: { action: "create", path: "Farm" }, user: true },
+    { op: "group.manage", input: { action: "create", path: "Yard" }, user: true },
     {
       op: "task.add",
       input: { tasks: [{ title: "Fix the gate", sources: [ticket("gate-1")], log: "Reported" }] },
@@ -2408,9 +2421,8 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
       },
       user: true,
     },
-    // A request of 401 operations is refused and writes nothing; one of 400 makes every draft.
-    { op: "task.add", input: { tasks: wideDrafts(101) }, user: true },
-    { op: "task.add", input: { tasks: wideDrafts(100) }, user: true },
+    // The largest call there is makes every draft and every project.
+    { op: "task.add", input: { tasks: wideDrafts() }, user: true, created: 25 },
     {
       op: "task.add",
       input: {
@@ -2503,6 +2515,9 @@ const NAMED: Readonly<Record<string, readonly Step[]>> = {
     },
     { op: "history.undo", input: {}, user: true },
     { op: "history.redo", input: {}, user: true },
+    // The level above a new project is there first, by the script, so the person's Undo below
+    // still has nothing of theirs: an add makes only the last level.
+    { op: "group.manage", input: { action: "create", path: "Farm" } },
     {
       op: "task.add",
       input: { tasks: [{ title: "Paint the barn", under: "Farm/Barn" }] },

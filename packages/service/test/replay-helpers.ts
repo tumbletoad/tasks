@@ -125,6 +125,8 @@ export interface Step {
   reads?: { readonly task: string; readonly title: string };
   /** The first task the call's answer names has this title. */
   names?: string;
+  /** The call's answer lists this many tasks, each one created. */
+  created?: number;
 }
 
 export interface Session {
@@ -637,6 +639,13 @@ export async function play(
       if (step.names !== undefined) {
         const named = (answer.said as { tasks?: { title?: unknown }[] }).tasks?.[0]?.title;
         expect(named, `${at}, the task it names`).toBe(step.names);
+      }
+      if (step.created !== undefined) {
+        const tasks = (answer.said as { tasks?: { result?: unknown }[] } | undefined)?.tasks ?? [];
+        expect(
+          tasks.map((t) => t.result),
+          `${at}, the tasks it made`,
+        ).toEqual(Array<string>(step.created).fill("created"));
       }
       const said = (answer.said ?? {}) as Record<string, unknown>;
       const result = answer.status === "ok" ? said["result"] : undefined;

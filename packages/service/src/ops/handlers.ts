@@ -83,7 +83,6 @@ import {
   type Receipt,
   type Row,
   type SpaceWriterHandle,
-  type TaskCreate,
   type WorkerConnection,
   type WriteRequest,
   type WriteResult,
@@ -455,7 +454,6 @@ export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
  * each, answered as the operation is.
  */
 function toolCommand(op: Operation): TreeCommand {
-  const version = (v: number | undefined) => (v === undefined ? {} : { version: v });
   switch (op.kind) {
     case "project.create":
       return {
@@ -465,11 +463,6 @@ function toolCommand(op: Operation): TreeCommand {
           title: op.title,
           ...(typeof op.area === "string" ? { under: op.area } : {}),
         },
-      };
-    case "source.add":
-      return {
-        command: "source.link",
-        input: { on: op.task, source: op.source, ...version(op.link_version) },
       };
     case "task.folder_set":
       return {
@@ -521,83 +514,19 @@ function inputOf(op: Operation): Record<string, unknown> {
 }
 
 /**
- * Sends today's operations as the tree's commands that stand for them. The request's shape is
- * held to today's rules first, by the names and indexes it has there: what the tree does not take
- * yet, then the operations' own rules. A refusal's task is found from the operations.
+ * Sends today's operations as the tree's commands that stand for them, and after them `block`, a
+ * command of the tree's own (a call's drafts). The operations are held to today's rules first, by
+ * the names and indexes they have there. A refusal's task is found from the operations.
  */
 function submitOperations(
   call: Call,
   sent: readonly Operation[],
   options: Parameters<typeof submit>[2] = {},
+  block?: TreeCommand,
 ): Promise<WriteResult> {
   const checked = checkedOperations(call, sent);
-  return submit(call, { commands: commandsFor(checked) }, { ...options, operations: checked });
-}
-
-/**
- * The tree's commands for a request's operations: each its own, but a block of drafts (their new
- * groups, each draft's create, log and sources, then their folders), which is one command whose
- * slots are the block's operations in their order.
- */
-function commandsFor(ops: readonly Operation[]): TreeCommand[] {
-  const at = ops.findIndex((op) => op.kind === "task.create");
-  if (at < 0) return ops.map(toolCommand);
-  const first = ops.findIndex((op) => op.kind === "project.create" || op.kind === "task.create");
-  return [...ops.slice(0, first).map(toolCommand), draftBlock(ops.slice(first))];
-}
-
-/** A block of drafts as the tree's `tasks.draft`, in the tree's names. */
-function draftBlock(ops: readonly Operation[]): TreeCommand {
-  const groups: Record<string, unknown>[] = [];
-  const drafts: { draft: Record<string, unknown>; log?: string; sources: unknown[] }[] = [];
-  const folders: Record<string, unknown>[] = [];
-  for (const op of ops) {
-    const current = drafts[drafts.length - 1];
-    switch (op.kind) {
-      case "project.create":
-        groups.push({
-          id: op.id,
-          title: op.title,
-          ...(typeof op.area === "string" ? { under: op.area } : {}),
-        });
-        break;
-      case "task.create": {
-        const draft: Record<string, unknown> = { title: op.title };
-        if (op.id !== undefined) draft["id"] = op.id;
-        const under = op.project ?? op.area;
-        if (typeof under === "string") draft["under"] = under;
-        for (const [key, value] of Object.entries(op)) {
-          if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key)) {
-            continue;
-          }
-          draft[key] = value;
-        }
-        if (op.dedupe === "new") draft["on_existing"] = "create_new";
-        else if (op.link_sources === true) draft["on_existing"] = "add_sources";
-        drafts.push({ draft, sources: [] });
-        break;
-      }
-      case "log.add":
-        if (current !== undefined) current.log = op.body;
-        break;
-      case "source.add":
-        current?.sources.push(op.source);
-        break;
-      case "task.folder_set":
-        folders.push({
-          task: op.task,
-          path: op.path,
-          ...(op.carry === undefined ? {} : { carry: op.carry }),
-        });
-        break;
-      default:
-        throw new AppError({
-          code: "internal",
-          message: "The service built an operation a block of drafts does not send.",
-        });
-    }
-  }
-  return { command: "tasks.draft", input: { groups, drafts, folders } };
+  const commands = [...checked.map(toolCommand), ...(block === undefined ? [] : [block])];
+  return submit(call, { commands }, { ...options, operations: checked });
 }
 
 /**
@@ -1478,43 +1407,6 @@ function allowedHint(field: "status" | "effort", keys: readonly string[]): strin
     : `Use one of the space's efforts: ${keys.join(", ")}. Put another estimate in the description.`;
 }
 
-/** The writer's name of a draft's field where the caller's input names it otherwise. */
-const DRAFT_INPUT: Readonly<Record<string, string>> = { dedupe: "on_existing" };
-
-/**
- * Where each operation of drafts came from in the input (`at(k)` for draft `k`), so a refusal
- * names the draft and its field: the draft's own field for its task.create, its log, a source by
- * `sources`, its folder.
- */
-function draftPathOf(
-  ops: readonly Operation[],
-  ids: readonly string[],
-  at: (k: number) => string,
-  sources: ReadonlyMap<number, string>,
-): PathOf {
-  return (i, field) => {
-    const source = sources.get(i);
-    if (source !== undefined) return source;
-    const op = ops[i];
-    if (op === undefined) return undefined;
-    const task = op.kind === "task.create" ? op.id : "task" in op ? op.task : undefined;
-    const k = typeof task === "string" ? ids.indexOf(task) : -1;
-    if (k < 0) return undefined;
-    switch (op.kind) {
-      case "task.create":
-        return field !== undefined && /^[a-z_]+$/u.test(field)
-          ? `${at(k)}.${DRAFT_INPUT[field] ?? field}`
-          : at(k);
-      case "log.add":
-        return `${at(k)}.log`;
-      case "task.folder_set":
-        return `${at(k)}.folder`;
-      default:
-        return at(k);
-    }
-  };
-}
-
 /** Names as a sentence lists them: "M-20", "M-20 and M-21", "M-20, M-21 and M-22". */
 const listed = (refs: readonly string[]): string =>
   refs.length < 2 ? refs.join("") : `${refs.slice(0, -1).join(", ")} and ${refs.at(-1) ?? ""}`;
@@ -2318,38 +2210,37 @@ async function bindRead(call: Call, kind: "project" | "task", id: string): Promi
   }
 }
 
-/** The drafts with the projects their folders file them in, and their folders' operations. */
+/** The drafts with the projects their folders file them in, and their folders. */
 interface DraftFolders {
   readonly list: Record<string, unknown>[];
-  /** `task.folder_set` for each draft that keeps a folder of its own: after every other operation. */
-  readonly ops: Operation[];
+  /** The folder of each draft `k` that keeps one of its own: set after every draft. */
+  readonly folders: { readonly k: number; readonly path: string }[];
   readonly warnings: string[];
   /** By draft index: the projects that share the folder of a draft that joined none of them. */
   readonly shared: Record<string, string[]>;
 }
 
 /**
- * The folders of new tasks. A draft that names no area, no project and nothing it is under goes to
+ * The folders of new tasks. A draft that names nothing it is under goes to
  * the project whose folder holds its folder most closely (`deepestProject`), and keeps a folder of
  * its own only when it is not that project's folder itself. A draft that names where it goes is
  * filed there, and keeps its folder. When several live projects have the folder, the task goes to
  * the project of the session's task if it is one of them, else to none, and `shared` keeps them,
  * so the answer names them as data. Archived projects count only when no live one has it: the
- * task is in no project, and the result says so. `ids` are the drafts' task IDs.
+ * task is in no project, and the result says so.
  */
 async function draftFolders(
   call: Call,
   list: readonly Record<string, unknown>[],
-  ids: readonly string[],
   path: (k: number) => string,
 ): Promise<DraftFolders> {
-  const none = (): DraftFolders => ({ list: [...list], ops: [], warnings: [], shared: {} });
+  const none = (): DraftFolders => ({ list: [...list], folders: [], warnings: [], shared: {} });
   if (!list.some((draft) => typeof draft["folder"] === "string")) {
     return none();
   }
   const facts = bindFacts(call);
   const out = [...list];
-  const ops: Operation[] = [];
+  const folders: { k: number; path: string }[] = [];
   const warnings: string[] = [];
   const shared: Record<string, string[]> = {};
   let projects: readonly ProjectFolderRow[] | undefined;
@@ -2362,7 +2253,7 @@ async function draftFolders(
     const at = `${path(k)}.folder`;
     const folder = await taskFolder(call, value, at, facts);
     let own = true;
-    const placed = ["area", "project", "under"].some((key) => draft[key] !== undefined);
+    const placed = draft["under"] !== undefined;
     if (!placed) {
       try {
         projects ??= await readProjectFolders(readerOf(call.space), call.host.machine.id);
@@ -2393,13 +2284,13 @@ async function draftFolders(
         );
       }
       if (chosen !== undefined && found !== undefined) {
-        out[k] = { ...draft, project: chosen.project };
+        out[k] = { ...draft, under: chosen.project };
         own = !found.exact;
       }
     }
-    if (own) ops.push({ kind: "task.folder_set", task: ids[k] ?? "", path: folder.stored });
+    if (own) folders.push({ k, path: folder.stored });
   }
-  return { list: out, ops, warnings, shared };
+  return { list: out, folders, warnings, shared };
 }
 
 /**
@@ -2439,34 +2330,37 @@ function draftOutcome(
  */
 function toInbox(draft: Record<string, unknown>, agent: boolean): boolean {
   if (typeof draft["inbox"] === "boolean") return draft["inbox"];
-  return agent && draft["area"] === undefined && draft["project"] === undefined;
+  return agent && draft["under"] === undefined;
 }
 
-/** A draft's group and Inbox flag, as the writer will place its task (A1 3.6). */
+/** A draft's project and Inbox flag, as the writer will place its task (A1 3.6). */
 function destinationOf(draft: Record<string, unknown>, agent: boolean): Destination {
-  const project = typeof draft["project"] === "string" ? draft["project"] : null;
   return {
-    project,
-    // A task in a project is in that project's area, which the duplicate check needs not know.
-    area: project === null && typeof draft["area"] === "string" ? draft["area"] : null,
+    project: typeof draft["under"] === "string" ? draft["under"] : null,
     inbox: toInbox(draft, agent),
   };
 }
 
-/** The drafts with their groups resolved, and the groups their new names create. */
+/** A project a call's drafts make: its ID, its title, and the project it is in (none: the top). */
+interface NewProject {
+  readonly id: string;
+  readonly title: string;
+  readonly under?: string;
+}
+
+/** The drafts with their projects resolved, and the projects their new names make. */
 interface ResolvedDrafts {
   readonly list: Record<string, unknown>[];
-  /** `area.create` and `project.create` for each new name, once per name, in first-named order. */
-  readonly groups: Operation[];
-  /** Each group's kind and the input path of the name that made it, in the order of `groups`. */
+  /** The project each new name makes, once per name, in first-named order. */
+  readonly groups: NewProject[];
+  /** The input path of the name that made each of `groups`. */
   readonly made: Made[];
   /** On a tree: its projects with those the names make, where the drafts' places are found. */
   readonly projects?: readonly TreeProject[];
 }
 
-/** A group a call's name makes: its kind, and the input path of that name. */
+/** A project a call's name makes: the input path of that name. */
 interface Made {
-  readonly kind: "area" | "project";
   readonly at: string;
 }
 
@@ -2493,9 +2387,10 @@ async function resolvedDrafts(
 
 /**
  * A draft's `under` found as organize finds a path or an ID (tree-groups.ts): the draft goes in
- * that project, at any depth. The names after the last project found are new projects, one in the
- * other, each made once however many drafts name it, with the slug the writer gives it; a new one
- * close to an existing name is a typo. A made level is told as the field that named it.
+ * that project, at any depth, resolved to its ID. A missing last level is a new project, made once
+ * however many drafts name it, with the slug the writer gives it, and a later draft of the call
+ * finds it; a new one close to an existing name is a typo. A made level is told as the field that
+ * named it.
  */
 async function treeDrafts(
   call: Call,
@@ -2506,39 +2401,23 @@ async function treeDrafts(
   const space = read.space.id;
   // The projects an earlier draft makes join the tree, so a later one finds them.
   const projects = [...read.projects];
-  const groups: Operation[] = [];
+  const groups: NewProject[] = [];
   const made: Made[] = [];
   const resolved = list.map((draft, k) => {
-    const { under, ...rest } = draft;
+    const { under } = draft;
     if (!namesProject(under)) return draft;
     const at = `${path(k)}.under`;
     const to = projectToCreate(projects, space, under, faceOf(call), { field: at, create: false });
-    // A project at the top is an area, as a read of it says.
-    const placed = (id: string, parent: string) => ({
-      ...rest,
-      [parent === space ? "area" : "project"]: id,
-    });
-    if ("exists" in to) return placed(to.exists.id, to.exists.parent);
-    const names = [...to.above, to.title];
-    let parent = to.under;
-    let above = parent;
-    for (const title of names) {
-      const id = newId("p");
-      const slug = freeSlug(title, "project", (taken) =>
-        projects.some((p) => p.parent === parent && p.slug === taken),
-      );
-      groups.push({
-        kind: "project.create",
-        id,
-        title,
-        ...(parent === space ? {} : { area: parent }),
-      });
-      made.push({ kind: "project", at });
-      projects.push({ id, parent, slug, title, position: "", archived: false });
-      above = parent;
-      parent = id;
-    }
-    return placed(parent, above);
+    if ("exists" in to) return { ...draft, under: to.exists.id };
+    const parent = to.under;
+    const id = newId("p");
+    const slug = freeSlug(to.title, "project", (taken) =>
+      projects.some((p) => p.parent === parent && p.slug === taken),
+    );
+    groups.push({ id, title: to.title, ...(parent === space ? {} : { under: parent }) });
+    made.push({ at });
+    projects.push({ id, parent, slug, title: to.title, position: "", archived: false });
+    return { ...draft, under: id };
   });
   return { list: resolved, groups, made, projects };
 }
@@ -2617,52 +2496,98 @@ async function duplicateWarnings(
 }
 
 /**
- * A task draft (A3 3.4.5) as A1 operations: task.create, then its log entry and sources. Its place
- * is bound by `placeSets`, after every draft. `start` is the index its first operation gets in the
- * request; each source.add's index is recorded in `sourcePaths` with the source's input path, for
- * `source_differs`. A draft with a keyed source upserts by it (A1 3.6): `on_existing` says what a
- * match takes, and the writer's rebinding rules apply it. An agent's draft without a group goes to
- * the Inbox (`toInbox`).
+ * A task draft (A3 3.4.5) as the tree's block takes it: its fields in the tree's names, its log
+ * entry and its sources. A draft with a keyed source upserts by it (A1 3.6): `on_existing` says what
+ * a match takes. An agent's draft without a project goes to the Inbox (`toInbox`).
  */
-function draftOps(
+function draftOf(
   call: Call,
   draft: Record<string, unknown>,
-  id: Id<"t">,
+  id: string,
   path: string,
-  start: number,
-  sourcePaths: Map<number, string>,
   agent: boolean,
-): Operation[] {
+): { draft: Record<string, unknown>; log?: string; sources: SourceFields[] } {
   const { today } = call;
-  const create: TaskCreate = { kind: "task.create", id, title: String(draft["title"]) };
+  const out: Record<string, unknown> = { id, title: String(draft["title"]) };
   const created = pastAt(call, draft["created"], `${path}.created`);
-  if (created !== undefined) create.created_at = created;
-  if (toInbox(draft, agent)) create.inbox = true;
-  // `return`, the default, is A1's: an active match takes the draft's log entry, nothing else.
-  if (draft["on_existing"] === "add_sources") create.link_sources = true;
-  if (draft["on_existing"] === "create_new") create.dedupe = "new";
-  for (const key of ["brief", "status", "effort", "waiting_on", "description"] as const) {
-    if (typeof draft[key] === "string") create[key] = draft[key];
+  if (created !== undefined) out["created_at"] = created;
+  const inbox = toInbox(draft, agent);
+  if (inbox || draft["inbox"] === false) out["inbox"] = inbox;
+  // `return`, the default: an active match takes the draft's log entry, nothing else.
+  const existing = draft["on_existing"];
+  if (existing === "add_sources" || existing === "create_new") out["on_existing"] = existing;
+  for (const key of ["brief", "status", "effort", "waiting_on", "description", "under"] as const) {
+    if (typeof draft[key] === "string") out[key] = draft[key];
   }
-  if (draft["inbox"] === false) create.inbox = false;
-  if (typeof draft["priority"] === "number") create.priority = draft["priority"];
+  if (typeof draft["priority"] === "number") out["priority"] = draft["priority"];
   // A star is for today, as task.update's.
-  if (draft["focus"] === true) create.focus = today;
-  if (typeof draft["area"] === "string") create.area = draft["area"];
-  if (typeof draft["project"] === "string") create.project = draft["project"];
+  if (draft["focus"] === true) out["focus"] = today;
   const date = due(draft["due"], today, `${path}.due`);
-  if (date !== undefined) create.due = date;
-  const ops: Operation[] = [create];
-  if (typeof draft["log"] === "string") ops.push({ kind: "log.add", task: id, body: draft["log"] });
+  if (date !== undefined) out["due"] = date;
   const sources = Array.isArray(draft["sources"])
     ? (draft["sources"] as Record<string, unknown>[])
     : [];
-  sources.forEach((source, k) => {
-    const at = `${path}.sources.${String(k)}`;
-    sourcePaths.set(start + ops.length, at);
-    ops.push({ kind: "source.add", task: id, source: sourceFields(source, at) });
+  return {
+    draft: out,
+    ...(typeof draft["log"] === "string" ? { log: draft["log"] } : {}),
+    sources: sources.map((source, k) => sourceFields(source, `${path}.sources.${String(k)}`)),
+  };
+}
+
+/** A call's drafts as the tree's `tasks.draft`, with what the call's answer and refusals read. */
+interface DraftsSent {
+  readonly command: TreeCommand;
+  /** The input path of each of the call's own slots from `first` on: the new projects' are not. */
+  readonly paths: string[];
+  readonly marks: FolderMark[];
+  /** The input path of a refused field, by the call's own slot. */
+  readonly pathOf: PathOf;
+}
+
+/**
+ * The tree's block of a call's drafts: the projects their names make, each draft with its log and
+ * sources, then the folders of those that keep one, each part a slot in that order. `first` is the
+ * call's own slot of the first draft: the slots of its operations come before it.
+ */
+function draftsSent(
+  call: Call,
+  named: ResolvedDrafts,
+  folders: DraftFolders,
+  list: readonly Record<string, unknown>[],
+  at: (k: number) => string,
+  first: number,
+): DraftsSent {
+  const agent = call.principal.actorKind !== "human";
+  const ids = list.map(() => newId("t"));
+  const paths: string[] = [];
+  const drafts = list.map((draft, k) => {
+    const one = draftOf(call, draft, ids[k] ?? "", at(k), agent);
+    paths.push(at(k));
+    if (one.log !== undefined) paths.push(`${at(k)}.log`);
+    one.sources.forEach((_, j) => paths.push(`${at(k)}.sources.${String(j)}`));
+    return one;
   });
-  return ops;
+  const marks: FolderMark[] = [];
+  const set = folders.folders.map(({ k, path }) => {
+    const task = ids[k] ?? "";
+    marks.push({ at: first + paths.length, kind: "task", owner: task, path });
+    paths.push(`${at(k)}.folder`);
+    return { task, path };
+  });
+  return {
+    command: { command: "tasks.draft", input: { groups: named.groups, drafts, folders: set } },
+    paths,
+    marks,
+    // A draft's create is refused for any of its fields, its log and its sources included.
+    pathOf: (i, field) => {
+      const path = paths[i - first];
+      if (path === undefined) return undefined;
+      const whole = !/\.(?:log|folder|sources\.[0-9]+)$/u.test(path);
+      return whole && field !== undefined && /^[a-z_]+(?:\.[0-9]+(?:\.[a-z_]+)?)?$/u.test(field)
+        ? `${path}.${field}`
+        : path;
+    },
+  };
 }
 
 /** Status values that mean a finished task: complete_task's, never update_task's (A3 3.4.6). */
@@ -2706,7 +2631,11 @@ const underTask = (draft: Record<string, unknown>): boolean => {
 
 /** A draft under "space" goes at the top: filed in no project. */
 const atTop = (list: readonly Record<string, unknown>[]): Record<string, unknown>[] =>
-  list.map((draft) => Object.fromEntries(Object.entries(draft).filter(([key]) => key !== "under")));
+  list.map((draft) =>
+    draft["under"] === undefined || namesProject(draft["under"])
+      ? draft
+      : Object.fromEntries(Object.entries(draft).filter(([key]) => key !== "under")),
+  );
 
 /**
  * On a tree, a warning for each draft filed in an archived project or below one, by its ID: the
@@ -2719,7 +2648,7 @@ async function archivedWarnings(
   path: (k: number) => string,
   projects?: readonly TreeProject[],
 ): Promise<string[]> {
-  const places = list.map((draft) => draft["project"] ?? draft["area"]);
+  const places = list.map((draft) => draft["under"]);
   if (!places.some((place) => typeof place === "string")) return [];
   const tree = projects ?? (await treeProjectsOf(call)).projects;
   const byId = new Map(tree.map((p) => [p.id, p]));
@@ -4096,10 +4025,6 @@ const ANSWERS: Readonly<Record<string, Answer>> = {
   "routine.manage": routineAnswer,
 };
 
-/** Each operation's input path, for the request's record: where a draft's answer finds it. */
-const pathsOf = (ops: readonly Operation[], pathOf: PathOf): string[] =>
-  ops.map((_, i) => pathOf(i, undefined) ?? "");
-
 /**
  * A write's answer: the entry's own (ANSWERS), from what the write stored, for its first answer,
  * a retry, or a call that failed after its commit.
@@ -4768,28 +4693,21 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const agent = call.principal.actorKind !== "human";
     const at = (k: number): string => `tasks.${String(k)}`;
     const named = await resolvedDrafts(call, drafts(input["tasks"]), at);
-    const ids = named.list.map(() => newId("t"));
-    const folders = await draftFolders(call, named.list, ids, at);
+    const folders = await draftFolders(call, named.list, at);
     const list = atTop(folders.list);
-    const ops: Operation[] = [];
-    const sourcePaths = new Map<number, string>();
-    list.forEach((draft, k) => {
-      ops.push(...draftOps(call, draft, ids[k] as Id<"t">, at(k), ops.length, sourcePaths, agent));
-    });
+    const sent = draftsSent(call, named, folders, list, at, 0);
     const duplicates = await duplicateWarnings(call, list, agent);
     const archived = await archivedWarnings(call, list, at, named.projects);
-    ops.push(...folders.ops);
     // The folders' and the possible duplicates' warnings go with the request: the writer keeps
-    // them with the result. New groups first, so the drafts can name them; the drafts' results
-    // are read without them.
-    const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    const submitted = await submitOperations(call, [...named.groups, ...ops], {
+    // them with the result. The new projects' slots come first, so the drafts can name them; the
+    // drafts' results are read without them.
+    const submitted = await submit(call, sent.command, {
       warnings: [...archived, ...duplicates, ...folders.warnings],
-      answer: { made: named.made, paths: pathsOf(ops, pathOf), shared: folders.shared },
+      answer: { made: named.made, paths: sent.paths, shared: folders.shared },
       inserted: { at: 0, count: named.groups.length },
-      pathOf,
+      pathOf: sent.pathOf,
     });
-    await markersAfter(call, marksOf(ops), ownResults(submitted));
+    await markersAfter(call, sent.marks, ownResults(submitted));
     return answerOf(call, submitted);
   },
 
@@ -5177,33 +5095,30 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const own = ops.length;
     const at = (k: number): string => `follow_ups.${String(k)}`;
     const named = await resolvedDrafts(call, drafts(input["follow_ups"]), at);
-    const ids = named.list.map(() => newId("t"));
-    const folders = await draftFolders(call, named.list, ids, at);
-    const agent = call.principal.actorKind !== "human";
-    const sourcePaths = new Map<number, string>();
+    const folders = await draftFolders(call, named.list, at);
     const follow = atTop(folders.list);
-    follow.forEach((draft, k) => {
-      ops.push(...draftOps(call, draft, ids[k] as Id<"t">, at(k), ops.length, sourcePaths, agent));
-    });
-    ops.push(...folders.ops);
-    // New groups after the task's own operations, so its wrap-up keeps its index, and before the
-    // follow-ups that name them; the results are read without them.
-    const groups = named.groups;
-    const sent = [...ops.slice(0, own), ...groups, ...ops.slice(own)];
-    const pathOf = draftPathOf(ops, ids, at, sourcePaths);
-    const submitted = await submitOperations(call, sent, {
-      ...(own > 1 ? { wrapUp: 1 } : {}),
-      inserted: { at: own, count: groups.length },
-      warnings: [...folders.warnings, ...unnamed],
-      answer: {
-        made: named.made,
-        paths: pathsOf(ops, pathOf),
-        shared: folders.shared,
-        ...(library === undefined ? {} : { library }),
+    // The follow-ups after the task's own operations, so its wrap-up keeps its index; their new
+    // projects' slots come first in the block, and the results are read without them.
+    const block =
+      follow.length === 0 ? undefined : draftsSent(call, named, folders, follow, at, own);
+    const submitted = await submitOperations(
+      call,
+      ops,
+      {
+        ...(own > 1 ? { wrapUp: 1 } : {}),
+        inserted: { at: own, count: named.groups.length },
+        warnings: [...folders.warnings, ...unnamed],
+        answer: {
+          made: named.made,
+          paths: [...ops.map(() => ""), ...(block?.paths ?? [])],
+          shared: folders.shared,
+          ...(library === undefined ? {} : { library }),
+        },
+        ...(block === undefined ? {} : { pathOf: block.pathOf }),
       },
-      pathOf,
-    });
-    await markersAfter(call, marksOf(ops), ownResults(submitted));
+      block?.command,
+    );
+    await markersAfter(call, block?.marks ?? [], ownResults(submitted));
     return answerOf(call, submitted);
   },
 
@@ -6891,15 +6806,6 @@ function hereHint(
     return `${String(exact.length)} tasks match this folder. Ask the user which one, then pass its task on the calls that act on it.`;
   }
   return undefined;
-}
-
-/** The space's name and prefix, for a person's output. */
-export async function spaceNameOf(
-  space: ServedSpace,
-): Promise<{ name: string; refPrefix: string } | undefined> {
-  if (space.reader === undefined) return undefined;
-  const facts = await readSpace(space.reader);
-  return { name: facts.name, refPrefix: facts.refPrefix };
 }
 
 /**

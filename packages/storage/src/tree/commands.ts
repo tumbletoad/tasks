@@ -1029,7 +1029,8 @@ export const required = (f: Fields, key: string): void => {
   if (!f.has(key)) f.fail("VALIDATION_FAILED", "This field is needed", key);
 };
 
-function draft(f: Fields): Input {
+/** A task draft as `tasks.add` takes it, its log and sources too: the one reader of a draft. */
+export function draftFields(f: Fields): Input {
   required(f, "title");
   return read(f, {
     id: (k) => f.id(k, "t"),
@@ -1057,7 +1058,7 @@ function drafts(f: Fields, key: string): Input[] {
   if (!Array.isArray(list) || list.length === 0 || list.length > 25) {
     return f.fail("VALIDATION_FAILED", "Expected 1 to 25 tasks", key);
   }
-  return list.map((value: unknown, i) => draft(new Fields(value, `${key}.${String(i)}`)));
+  return list.map((value: unknown, i) => draftFields(new Fields(value, `${key}.${String(i)}`)));
 }
 
 const checkTasksAdd: Check = (f) => {

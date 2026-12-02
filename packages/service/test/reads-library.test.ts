@@ -40,12 +40,12 @@ describe("[S2.replay.reads-library] pages and sources at every level, as the lib
       const named = new Normaliser({ root: w.root }, ["at", "deleted_at"]);
       const added = await call("task.add", {
         tasks: [
-          { title: "Fixture tiles", under: "Fixhouse/Fixattic" },
           { title: "Fixture lamp", under: "Fixhouse" },
+          { title: "Fixture tiles", under: "Fixhouse/Fixattic" },
         ],
         request_id: rid(),
       });
-      const [tiles, lamp] = (added["tasks"] as Json[]).map((t) => String(t["ref"]));
+      const [lamp, tiles] = (added["tasks"] as Json[]).map((t) => String(t["ref"]));
       if (tiles === undefined || lamp === undefined) throw new Error("no tasks");
 
       const pages: string[] = [];

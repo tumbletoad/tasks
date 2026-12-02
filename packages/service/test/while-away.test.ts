@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
-import { newId, type Credential, type Id, type Operation } from "@ttasks/storage";
+import { newId, type Credential, type Id } from "@ttasks/storage";
 import { readBatch, readSnapshot } from "../src/http/feed.ts";
 import type { Caller } from "../src/ops/caller.ts";
 import { opCall, type OpsHost } from "../src/ops/index.ts";
@@ -61,11 +61,11 @@ describe("[A5.while-away.service.recent] a snapshot holds the tasks agents chang
       newId("t"),
       newId("t"),
     ];
-    const create = (id: Id<"t">, title: string): Operation => ({
+    const create = (id: Id<"t">, title: string): FixtureOp | EntryOp => ({
       kind: "task.create",
       id,
       title,
-      area: fx.areas.home,
+      under: fx.areas.home,
     });
     submit(
       fx.human,
@@ -112,7 +112,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     const next = () => (clock += 60_000);
     submit(
       fx.human,
-      [{ kind: "task.create", id: task, title: "Fixture asks", area: fx.areas.home }],
+      [{ kind: "task.create", id: task, title: "Fixture asks", under: fx.areas.home }],
       next(),
     );
     const row = async () =>
@@ -291,7 +291,7 @@ describe("[A5.while-away.service.question] the questions agents asked wait on th
     const long = `${"x".repeat(298)}\u{1F600}\u{1F600} and more`;
     submit(
       fx.codex,
-      Array.from({ length: 12 }, (_, k): Operation => ({
+      Array.from({ length: 12 }, (_, k): FixtureOp | EntryOp => ({
         kind: "log.add",
         task,
         body: k === 11 ? long : `Fixture ${String(k)}?`,
@@ -370,7 +370,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
     const id = newId("t");
     submit(
       fx.human,
-      [{ kind: "task.create", id, title: "Fixture runs", area: fx.areas.home }],
+      [{ kind: "task.create", id, title: "Fixture runs", under: fx.areas.home }],
       (clock += 60_000),
     );
     return {
@@ -575,11 +575,11 @@ describe("[A5.while-away.service.reads] a waiting question breaks no read of tas
     const [active, done, dropped] = [newId("t"), newId("t"), newId("t")];
     submit(
       fx.human,
-      [active, done, dropped].map((id): Operation => ({
+      [active, done, dropped].map((id): FixtureOp | EntryOp => ({
         kind: "task.create",
         id,
         title: "Fixture reads",
-        area: fx.areas.home,
+        under: fx.areas.home,
       })),
       next(),
     );
@@ -636,24 +636,28 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
     const [kept, deleted] = [make(100), make(100)];
     submit(
       fx.human,
-      [...kept, ...deleted].map((id): Operation => ({
+      [...kept, ...deleted].map((id): FixtureOp | EntryOp => ({
         kind: "task.create",
         id,
         title: "Fixture many",
-        area: fx.areas.home,
+        under: fx.areas.home,
       })),
       at,
     );
     for (const list of [kept, deleted]) {
       submit(
         fx.codex,
-        list.map((task): Operation => ({ kind: "log.add", task, body: "Fixture touched" })),
+        list.map((task): FixtureOp | EntryOp => ({
+          kind: "log.add",
+          task,
+          body: "Fixture touched",
+        })),
         (clock += 60_000),
       );
     }
     submit(
       fx.human,
-      deleted.map((task): Operation => ({ kind: "task.delete", task })),
+      deleted.map((task): FixtureOp | EntryOp => ({ kind: "task.delete", task })),
       (clock += 60_000),
     );
     const listed = (await readSnapshot(fx.reader, undefined, clock)).agent_changes;
@@ -664,7 +668,7 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
     const task = newId("t");
     submit(
       fx.human,
-      [{ kind: "task.create", id: task, title: "Fixture behind", area: fx.areas.home }],
+      [{ kind: "task.create", id: task, title: "Fixture behind", under: fx.areas.home }],
       (clock += DAY),
     );
     submit(fx.codex, [{ kind: "log.add", task, body: "Fixture early" }], (clock += 60_000));
@@ -672,7 +676,7 @@ describe("[A5.while-away.service.recent-limits] the recent read is what happened
     const busy = newId("t");
     submit(
       fx.human,
-      [{ kind: "task.create", id: busy, title: "Fixture busy", area: fx.areas.home }],
+      [{ kind: "task.create", id: busy, title: "Fixture busy", under: fx.areas.home }],
       clock,
     );
     for (let k = 0; k < 25_000; k += 1) {

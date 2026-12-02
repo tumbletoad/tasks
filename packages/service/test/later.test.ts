@@ -302,29 +302,26 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
   });
 
   test("add_tasks says in one line which paths made new projects, and nothing for a path it found", async () => {
+    // An add makes a path's last level: a new branch goes top down, one level a draft.
     const made = await call("task.add", {
-      tasks: [{ title: "Fixture filed task", under: "Fixture Harbor/Fixture Quay" }],
+      tasks: [
+        { title: "Fixture harbor task", under: "Fixture Harbor" },
+        { title: "Fixture filed task", under: "Fixture Harbor/Fixture Quay" },
+      ],
       request_id: rid(),
     });
     expect(made["warnings"]).toEqual([
-      "Made 2 new projects for names that matched none: tasks.0.under.",
+      "Made 2 new projects for names that matched none: tasks.0.under, tasks.1.under.",
     ]);
     const many = await call("task.add", {
-      tasks: [
-        ["Lantern", "Marble"],
-        ["Pebble", "Nimbus"],
-        ["Falcon", "Oxbow"],
-        ["Juniper", "Pylon"],
-        ["Cobalt", "Quartz"],
-        ["Dahlia", "Russet"],
-      ].map(([top, inner]) => ({
-        title: `Fixture in ${String(top)}`,
-        under: `${String(top)}/${String(inner)}`,
+      tasks: ["Lantern", "Pebble", "Falcon", "Juniper", "Cobalt", "Dahlia"].map((top) => ({
+        title: `Fixture in ${top}`,
+        under: top,
       })),
       request_id: rid(),
     });
     expect(many["warnings"]).toEqual([
-      "Made 12 new projects for names that matched none: tasks.0.under, tasks.1.under, tasks.2.under, tasks.3.under, tasks.4.under and 1 more.",
+      "Made 6 new projects for names that matched none: tasks.0.under, tasks.1.under, tasks.2.under, tasks.3.under, tasks.4.under and 1 more.",
     ]);
     const found = await call("task.add", {
       tasks: [{ title: "Fixture second task", under: "fixture harbor/Fixture Quay" }],

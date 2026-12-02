@@ -1242,7 +1242,7 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
   test("a refused batch sent again is refused at the same draft, and applies once the space takes it", async () => {
     const input = {
       tasks: [
-        { title: "Makes a group", under: "Refused area/Refused project" },
+        { title: "Makes a group", under: "Refused area" },
         { title: "Sized wrongly", effort: "Enormous" },
         { title: "Fine as it is" },
         { title: "Fine as well" },
@@ -1313,7 +1313,7 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
       tasks: [
         {
           title: "Keyed work again",
-          under: "Unused area/Unused project",
+          under: "Unused project",
           sources: [ticket("fixture:groups-1")],
         },
       ],
@@ -1321,12 +1321,11 @@ describe("[A3.answers.groups] an import makes groups only for the drafts it adds
     });
     expect((again["tasks"] as Json[])[0]).toMatchObject({ result: "exists" });
     expect(again["warnings"]).toEqual([]);
-    const names = await groupPaths();
-    expect(names).not.toContain("Unused area");
-    expect(names).not.toContain("Unused project");
+    expect(await groupPaths()).not.toContain("Unused project");
   });
 
   test("a group named by a matched draft and an added one is made once, for the added one", async () => {
+    await call("group.manage", { action: "create", path: "Shared area", request_id: rid() });
     await call("task.add", {
       tasks: [{ title: "Keyed elsewhere", sources: [ticket("fixture:groups-2")] }],
       request_id: rid(),
