@@ -227,6 +227,10 @@ that. A person who wants no server to read their work stays local.
 - **Windows over the view.** A task, a new task, a routine, a project and Settings each open in a
   window over the view a person is in, all in one frame, each with an address. Nothing expands
   in the list, so the page under a window stays where it was.
+- **The first opening is a welcome.** A new space starts with its name, the agent apps and the
+  look, one calm step at a time, and ends in the Inbox.
+- **Motion in two tempos.** Calm in the first opening, where taking time is the welcome. Quick in
+  daily use, where a movement acknowledges a change and never holds back the next key.
 - **The sidebar becomes the tree.** The fixed views stay on top. Below them the projects, nested
   and foldable, each with its open count.
 - **A project screen**, and the same screen for the space: breadcrumbs, the brief, the derived

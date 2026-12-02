@@ -105,7 +105,7 @@ search (row 4.3); it does not hold the trail.
 | Row | Work | State |
 |---|---|---|
 | 7.1 | The install on Linux: one line from the release page, a launcher entry with its icon, the login service, `ttasks uninstall` | done (#442): the download itself is shown by the owner's first release tag |
-| 7.2 | The install and uninstall on Windows, for the person's own account | done (#452, #457): a Start menu entry, the Path and an entry under Settings > Apps; the uninstall removes only what the install placed; one pasted line in PowerShell installs it, trusted as the Linux line is (#513). Not tried on a real desktop; the program has no code signing certificate |
+| 7.2 | The install and uninstall on Windows, for the person's own account | done (#452, #457): a Start menu entry, the Path and an entry under Settings > Apps; the uninstall removes only what the install placed; one pasted line in PowerShell installs it, trusted as the Linux line is (#513); the install says in one calm message what it did and what to do next (#540), and a first install ends with TTasks open in its window, on Windows as on Linux (#546). Not tried on a real desktop; the program has no code signing certificate |
 | 7.3 | The install on macOS | todo: waits for a Mac to try it on |
 | 7.4 | TTasks's own window, a client of the service, opened by `ttasks open` | done on Linux (#440) and in the Windows build (#452); macOS with 7.3 |
 | 7.5 | The release run proves the one-line install on the files it publishes, from one list in the product of what a release holds | done (#448) |
@@ -113,14 +113,16 @@ search (row 4.3); it does not hold the trail.
 | 7.7 | `ttasks update` installs the newest stable release, and `--check` says whether one is out | done (#451) |
 | 7.8 | The update from inside the app: the service looks for a release, the person presses Update, Settings holds the one switch | done (#455, #466): nothing of it shows before the owner's first release |
 | 7.9 | The release rehearsed before the first tag: the release's exact files, both installs, and the update between two real test builds | done (#474): the owner's steps before a first tag are a ruleset for version tags, the release environment and the pinned key |
-| 7.10 | TTasks's icon and name: the owner's gate of two T's, drawn from one place | done: the gate is the icon of the window, the launchers, the page's tab and the phone, following the system's light or dark where a platform chooses (#499); the name is the gate followed by "asks", at the README's head (#502) |
+| 7.10 | TTasks's icon and name: the owner's gate of two T's, drawn from one place | done: the gate is the icon of the window, the launchers, the page's tab and the phone, following the system's light or dark where a platform chooses (#499); the name is the gate followed by "asks", at the README's head (#502); the launcher icon is a paper tile with the gate in ink and a seal-red sun setting between its poles, and small sizes and the gate inside the app carry no sun (#541) |
 | 7.11 | The first page of `ttasks.app` | done (#505): static files in `site/`, published nowhere yet; hosting it is the owner's step |
 | 8.1 | A task opens in one window over its view | done (#445, #454) |
 | 8.2 | A new task is written in its own window, with its draft kept | done (#453) |
 | 8.3 | Settings and New project stay in sight at the foot of the side menu | done (#456) |
-| 8.4 | Settings as a window, with its sections in a column | done (#458) |
+| 8.4 | Settings as a window, with its sections in a column | done (#458): a search finds a setting, the top bar shows the path, a page's defaults are restored with Undo, and the whole interface scales in the app's window (#544) |
 | 8.5 | A routine's and a project's window in the same frame | done: a routine's window (#469), one decider for which window an address shows (#473), a project's small window from where it is named (#476), a new project's window (#479); a new routine keeps its form on the Routines page |
 | 8.6 | Colour that has a job: one palette for Sumi and Washi, one hue per meaning | done (#465, #467, #471, #478, #483): the theme follows the machine by default; priority is the check circle's colour; one filled button per screen |
+| 8.7 | The first opening is a welcome: the space's name, the agent apps, the look, then the Inbox | done (#543); the phone's first opening is not built |
+| 8.8 | Motion in two tempos: calm in the first opening, quick in daily use | doing: the two tempos' values and the first opening's motion (#543); the daily movements (a row checked off, added or moved, a window, a menu, the toast) come next |
 | 9.1 | An agent reads what is under a task and goes deeper with `list_tree`; a step gets the notes of the tasks above it | done (#441) |
 | 9.2 | Open and Copy on a project and on the space | done (#444) |
 | 9.3 | Runs on a project and on the space, with their outcome, questions and Continue | done (#462, #477): a project's and the space's question stands under Needs you on Today (#472) |
