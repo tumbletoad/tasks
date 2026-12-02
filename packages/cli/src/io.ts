@@ -1,6 +1,8 @@
 // What the CLI touches of its process, as one value: the real process in bin.ts, a recording in
 // tests. Output for people goes to stdout, diagnostics to stderr.
+import { homedir } from "node:os";
 import { isAgentMarker } from "@ttasks/bridge/protocol";
+import { AppError } from "@ttasks/contracts";
 
 /** Whether this command runs in an agent's shell: an agent marker in the environment. */
 export const agentShell = (io: Pick<Io, "env">): boolean =>
@@ -14,10 +16,25 @@ export function personAtTerminal(io: Pick<Io, "env" | "tty">): boolean {
   return !agentShell(io) && (io.tty.stdin || io.tty.stdout || io.tty.stderr);
 }
 
+/** The folder the command runs in, for a command that needs it: one sentence when it is gone. */
+export function currentFolder(io: Pick<Io, "cwd">): string {
+  if (io.cwd !== undefined) return io.cwd;
+  throw new AppError({
+    code: "not_found",
+    message: "The folder you are in no longer exists.",
+    hint: "Go to another folder and run the command again.",
+    data: { reason: "cwd_gone" },
+  });
+}
+
+/** Where a helper program runs: the current folder, or the home folder once that is gone. */
+export const helperFolder = (io: Pick<Io, "cwd">): string => io.cwd ?? homedir();
+
 export interface Io {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
-  readonly cwd: string;
+  /** The folder the command runs in; undefined once it was removed. */
+  readonly cwd: string | undefined;
   readonly platform: NodeJS.Platform;
   /**
    * Which standard streams are terminals. The service decides the connection's class from it: a

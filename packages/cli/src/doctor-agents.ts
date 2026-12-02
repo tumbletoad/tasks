@@ -83,7 +83,7 @@ import {
 } from "@ttasks/service/setup";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import { readinessText } from "./readiness.ts";
-import type { Io } from "./io.ts";
+import { helperFolder, type Io } from "./io.ts";
 import { setupInputOf, type AgentsSetupOptions } from "./setup-agents.ts";
 
 export interface AgentDoctorOptions extends ConnectOptions {
@@ -943,7 +943,7 @@ async function desktopStarted(io: Io): Promise<number | "not_running" | undefine
     [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
     {
       env: io.env,
-      cwd: io.cwd,
+      cwd: helperFolder(io),
       deadlineMs: 15_000,
       maxChars: 1024 * 1024,
     },
@@ -1077,7 +1077,7 @@ async function bridgeCheck(
     detail: `${name(view)}: the entry's command ${why}. Run: ${CLI_NAME} doctor again once the service runs; if it stays, run ${CLI_NAME} setup agents --remove, then ${CLI_NAME} setup agents`,
   });
   const legacy = async (): Promise<Check | number> => {
-    const bridge = probe(argv, io.env, io.cwd, probeMs);
+    const bridge = probe(argv, io.env, helperFolder(io), probeMs);
     // An answer missing because the deadline ended the probe is a probe out of time.
     const fail = (why: string) => failed(bridge.timedOut() ? "did not answer in time" : why);
     try {
@@ -1113,7 +1113,7 @@ async function bridgeCheck(
     }
   };
   const modern = async (): Promise<boolean> => {
-    const bridge = probe(argv, io.env, io.cwd, probeMs);
+    const bridge = probe(argv, io.env, helperFolder(io), probeMs);
     try {
       const discovered = await bridge.request("server/discover", MODERN_META);
       return isMessage(discovered?.["result"]);
