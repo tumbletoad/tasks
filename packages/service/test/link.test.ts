@@ -11,6 +11,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { SPACE_HEADER } from "../src/http/app.ts";
 import { PHONE_CALLS, phoneError } from "../src/link/allowed.ts";
 import { opCall } from "../src/ops/index.ts";
+import { readRoutine } from "../src/ops/routines.ts";
+import { treeQuestionWaits } from "@ttasks/storage";
 import { LINK_PATH, LINK_PROTOCOL } from "@ttasks/contracts/link";
 import { PAIRING_MS } from "../src/link/service.ts";
 import { post } from "./http-client.ts";
@@ -517,19 +519,22 @@ describe("[S5.link.routines] a phone does not run, check off, change or write a 
       expect(late.status).toBe(403);
       expect(ruleOf(late.body)?.rule).toBe("phone_routine");
       const reader = p.world.service.ops.spaces().find((s) => s.id === pairing.space.id)?.reader;
-      const notes = await reader?.get(
-        "SELECT count(*) AS n FROM main.notes n JOIN main.actors a ON a.id = n.author_id " +
-          "WHERE n.owner_id = $id AND a.kind = 'human'",
+      if (reader === undefined) throw new Error("the space has no reader");
+      // By the storage's own rule, as the routine's line says it: a question waits for the person.
+      const asks = await reader.get(
+        `SELECT CASE WHEN ${treeQuestionWaits("main.")} THEN 1 ELSE 0 END AS asks ` +
+          "FROM main.tasks t JOIN nodes n ON n.id = t.id WHERE t.id = $id",
         { id: later?.id ?? "" },
       );
-      expect(notes?.["n"]).toBe(0);
+      expect(asks?.["asks"]).toBe(1);
+      expect((await readRoutine(reader, laterRef))?.row["id"]).toBe(later?.id);
     },
   );
 });
 
 describe("[S5.link.note] a paired phone writes a note on a task, and nothing else of the log", () => {
   test(
-    "a note with its kind named is the person's, once per request; an omitted or a log kind and every other field are refused by name; the answer shows only what a write shows",
+    "a note with its kind named is the person's, once per request, and answers the question that waits; an omitted or a log kind and every other field are refused by name; the answer shows only what a write shows; a task in the Trash says to restore it",
     SLOW,
     async () => {
       const p = await page("link-note");
@@ -538,7 +543,41 @@ describe("[S5.link.note] a paired phone writes a note on a task, and nothing els
         tasks: [{ title: "Fixture task to note on" }],
         request_id: "fixture-request-note-01",
       });
-      const task = (added.body["result"] as { tasks: { ref: string }[] }).tasks[0]?.ref ?? "";
+      const made = (added.body["result"] as { tasks: { ref: string; id: string }[] }).tasks[0];
+      const task = made?.ref ?? "";
+      const id = made?.id ?? "";
+      // An agent asks on it; the phone's feed shows the question waiting for the person.
+      await opCall(
+        p.world.service.ops,
+        {
+          class: "ui",
+          env: {},
+          principal: {
+            audience: "agent",
+            actorKind: "agent",
+            label: `agent:${INSTANCE}:${SESSION}`,
+            scope: `session:${SESSION}`,
+            origin: "mcp",
+          },
+        },
+        {
+          op: "entry.add",
+          space: "Mira",
+          input: {
+            task,
+            kind: "question",
+            text: "Fixture question?",
+            request_id: "fixture-request-note-q1",
+          },
+        },
+      );
+      const waiting = async () => {
+        link.send({ type: "subscribe" });
+        const snapshot = await link.next((m) => m["type"] === "snapshot");
+        const row = (snapshot["tasks"] as Record<string, unknown>[]).find((t) => t["id"] === id);
+        return ((row?.["questions"] as unknown[] | undefined) ?? []).length;
+      };
+      expect(await waiting()).toBe(1);
       const note = {
         task,
         kind: "note",
@@ -557,8 +596,13 @@ describe("[S5.link.note] a paired phone writes a note on a task, and nothing els
       expect((again.body["result"] as Record<string, unknown>)["replayed"]).toBe(true);
       const read = await link.call("/api/v1/op/task.get", { task });
       const notes =
-        (read.body["result"] as { task: { notes?: { text: string }[] } }).task.notes ?? [];
-      expect(notes.filter((n) => n.text === "Fixture note from the phone")).toHaveLength(1);
+        (read.body["result"] as { task: { notes?: { text: string; author: string }[] } }).task
+          .notes ?? [];
+      const mine = notes.filter((n) => n.text === "Fixture note from the phone");
+      expect(mine).toHaveLength(1);
+      // It is the person's, and it answers the agent's question.
+      expect(mine[0]?.author).toBe("user");
+      expect(await waiting()).toBe(0);
 
       const field = async (body: Record<string, unknown>) => {
         const refused = await link.call("/api/v1/op/entry.add", {
@@ -578,6 +622,29 @@ describe("[S5.link.note] a paired phone writes a note on a task, and nothing els
       expect(await field({ kind: "note", links: [] })).toBe("links");
       expect(await field({ kind: "note", for_agents: true })).toBe("for_agents");
       expect(await field({ kind: "note", at: "2026-01-01" })).toBe("at");
+
+      // A task in the Trash: the next step, and nothing of the computer.
+      const before = (await link.call("/api/v1/op/task.get", { task })).body["result"] as {
+        as_of: string;
+      };
+      const user = await p.world.user();
+      await user.call("op/call", {
+        op: "task.delete",
+        input: { tasks: [task], base: before.as_of, request_id: "fixture-request-note-trash" },
+      });
+      const trashed = await link.call("/api/v1/op/entry.add", {
+        task,
+        kind: "note",
+        text: "Fixture note on a task in the Trash",
+        request_id: "fixture-request-note-t1",
+      });
+      expect(trashed.status).toBe(404);
+      expect(trashed.body["error"]).toEqual({
+        code: "not_found",
+        message:
+          "The task is in the Trash on the computer. Restore it there, then send the note again.",
+        data: { rule: "phone_trash" },
+      });
     },
   );
 });

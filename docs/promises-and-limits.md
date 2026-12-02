@@ -598,6 +598,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   writes nothing on a routine, and nothing else of a task's log.
 - A phone never starts or stops an agent unless you switched Run on for it and that was saved,
   and nothing it asks is kept to run later. A note from a phone starts no agent, then or later.
+  Its limit: when this computer saved a note but the phone lost the answer, and you turned that
+  task into a routine before the phone came back, the phone's retry is refused although the note
+  is there (the phone keeps its words); and a task turned into a routine in the very instant
+  between the link's check and the write can still take the note.
 - Remove ends the phone's access at once and closes its connection. When that could not be saved,
   Settings says so and offers Remove again. A removed phone is told so when it next reaches this
   computer while it listens for a phone, and then forgets the pairing. A phone that only lost its

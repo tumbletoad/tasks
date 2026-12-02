@@ -152,6 +152,10 @@ const shortText = (v: unknown, max: number): string | undefined =>
 
 const forbidden = (message: string, rule: string) => phoneRefusal("forbidden", message, { rule });
 
+/** A note refused because its task is in the Trash: what the person does next. */
+const IN_TRASH =
+  "The task is in the Trash on the computer. Restore it there, then send the note again.";
+
 /** The calls that act on the task or run they name. */
 const ACTS_ON: ReadonlySet<string> = new Set([
   "/api/v1/op/entry.add",
@@ -804,23 +808,35 @@ export class LinkService {
     else if (path === "/api/v1/launch/stop")
       result = { run: await launches.stop(space, body, copy) };
     else {
-      result = await opCall(
-        this.#options.ops,
-        {
-          class: "ui",
-          env: {},
-          grant: grantId,
-          ...(copy === undefined ? {} : { copy }),
-          principal: {
-            audience: "user",
-            actorKind: "human",
-            label: "user",
-            scope: `device:${pin}`,
-            origin: "ui",
+      try {
+        result = await opCall(
+          this.#options.ops,
+          {
+            class: "ui",
+            env: {},
+            grant: grantId,
+            ...(copy === undefined ? {} : { copy }),
+            principal: {
+              audience: "user",
+              actorKind: "human",
+              label: "user",
+              scope: `device:${pin}`,
+              origin: "ui",
+            },
           },
-        },
-        { op: path.slice("/api/v1/op/".length), input: body, space },
-      );
+          { op: path.slice("/api/v1/op/".length), input: body, space },
+        );
+      } catch (error) {
+        // A note on a task in the Trash: the next step, in words of the link's own.
+        if (
+          path === "/api/v1/op/entry.add" &&
+          error instanceof AppError &&
+          error.data["reason"] === "in_trash"
+        ) {
+          throw phoneRefusal(error.code, IN_TRASH, { rule: "phone_trash" });
+        }
+        throw error;
+      }
     }
     return project(result, allowed.output, this.#authors(space));
   }
