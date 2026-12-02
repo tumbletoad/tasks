@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./icons": "./src/icons.ts",
     "./gate": "./src/gate.ts",
-    "./palette": "./src/palette.ts"
+    "./palette": "./src/palette.ts",
+    "./terminal": "./src/terminal.ts"
   },
   "devDependencies": {
     "vitest": "5.1.0"

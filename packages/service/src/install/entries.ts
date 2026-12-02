@@ -8,6 +8,7 @@
 // ask (no terminal, or `--json`) and has neither flag changes nothing and exits 2.
 import { createInterface } from "node:readline/promises";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { PLAIN_STYLE, terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { blockedMessage, movedMessage, portUnsaved, unsavedMessage } from "../http/messages.ts";
 import {
   autostartLine,
@@ -94,12 +95,26 @@ export interface EntryIO {
   readonly err: (text: string) => void;
   /** Asks a yes-or-no question. Undefined when no one can answer (no terminal). */
   readonly ask: ((question: string) => Promise<boolean>) | undefined;
+  /** How the result looks on stdout. Plain by default. */
+  readonly style?: TerminalStyle;
+  /** Install's result for a caller that says it in its own message: then nothing goes to out. */
+  readonly installed?: (result: ServiceInstalled) => void;
+}
+
+/** What `install --yes` did. */
+export interface ServiceInstalled {
+  readonly starts: NonNullable<Plan["starts"]>;
+  /** The service runs now. */
+  readonly runs: boolean;
+  /** That the UI's port could not be saved, when it could not; else empty. */
+  readonly note: string;
 }
 
 /** The process's own streams, and a question on the terminal when stdin and stdout are one. */
 export function processIO(): EntryIO {
   const interactive = isTty(process.stdin) && isTty(process.stdout);
   return {
+    style: terminalStyle(isTty(process.stdout), process.env),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
     ask: interactive
@@ -231,26 +246,39 @@ function runningText(outcome: StartOutcome): string {
   return `${head}: ${s.state}, PID ${String(s.pid)}, version ${s.version} (${s.build}), started by ${s.manager}.\n${portText(s)}`;
 }
 
-/** Where a person finds the entry that starts the service. */
+/** Where a person finds the entry that starts the service, as a sentence. */
 function entryPlace(ctx: ServiceContext, plan: Plan): string {
   switch (ctx.platform) {
     case "win32":
       return "Task Manager lists it in Startup apps";
     case "linux":
-      return `its systemd user unit ${plan.entry.name}`;
+      return `Its systemd user unit is ${plan.entry.name}`;
     case "darwin":
-      return `its launch agent ${plan.entry.name}`;
+      return `Its launch agent is ${plan.entry.name}`;
   }
 }
 
-/** What install did: when the service starts from now on, that it runs, and the undo. */
-function installedText(ctx: ServiceContext, plan: Plan, started: StartOutcome | undefined): string {
+/** What install did: when the service starts from now on, that it runs, where its entry is, and the undo. */
+function installedText(
+  ctx: ServiceContext,
+  plan: Plan,
+  started: StartOutcome | undefined,
+  style: TerminalStyle,
+): string {
   const runs = started !== undefined;
   const head =
     plan.starts === "turned_off"
-      ? `${PRODUCT_NAME} is set to start when you sign in, but it is turned off in Startup apps (Task Manager): turn it on there if you want it.${runs ? " It runs now." : ""}`
-      : `${PRODUCT_NAME} starts by itself ${plan.starts === "boot" ? "at boot" : "when you sign in"} (${entryPlace(ctx, plan)})${runs ? ", and it runs now" : ""}.`;
-  return `${head}\nTo stop it starting by itself: ${CLI_NAME} service uninstall\n${runs ? portText(started.status) : ""}`;
+      ? style.warn(
+          `${PRODUCT_NAME} does not start when you sign in: it is turned off in Startup apps (Task Manager).${runs ? " It runs now." : ""}`,
+        )
+      : style.done(
+          `${PRODUCT_NAME} starts by itself ${plan.starts === "boot" ? "at boot" : "when you sign in"}${runs ? ", and it runs now" : ""}.`,
+        );
+  const detail =
+    plan.starts === "turned_off"
+      ? "Turn it on there to have it start by itself."
+      : `${entryPlace(ctx, plan)}. To stop it starting by itself: ${style.command(`${CLI_NAME} service uninstall`)}`;
+  return `${head}\n  ${style.dim(detail)}\n${runs ? portText(started.status) : ""}`;
 }
 
 /** After a start: the line that the UI's port could not be saved, when it could not. */
@@ -429,8 +457,16 @@ async function changeEntry(
     );
     return 0;
   }
-  if (verb === "install") io.out(installedText(ctx, plan, applied.started));
-  else {
+  if (verb === "install") {
+    const starts = plan.starts ?? "sign_in";
+    if (io.installed !== undefined) {
+      io.installed({
+        starts,
+        runs: applied.started !== undefined,
+        note: applied.started === undefined ? "" : portText(applied.started.status),
+      });
+    } else io.out(installedText(ctx, plan, applied.started, io.style ?? PLAIN_STYLE));
+  } else {
     io.out(
       applied.stopped !== undefined && applied.stopped.outcome === "stopped"
         ? `${PRODUCT_NAME}'s service has stopped, and it no longer starts by itself.\n`

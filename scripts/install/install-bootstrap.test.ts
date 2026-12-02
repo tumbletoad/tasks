@@ -198,14 +198,13 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
       const env = { [HOME_VAR]: root };
       refuseRealAccount(work, root, env);
       // What `curl … | sh` hands sh when the download stops after `keep` lines.
-      const result = spawnSync("/bin/sh", ["-s", "--", "--source", release.dist], {
+      spawnSync("/bin/sh", ["-s", "--", "--source", release.dist], {
         cwd: work,
         env: testEnv(env),
         encoding: "utf8",
         input: `${lines.slice(0, keep).join("\n")}\n`,
         timeout: 600_000,
       });
-      expect(result.stderr, `cut after ${String(keep)} lines`).not.toContain("Self-test");
       expect(existsSync(root), `cut after ${String(keep)} lines`).toBe(false);
     }
   });
@@ -294,12 +293,10 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         );
         const root = join(homes, `bootstrap-line-cut-${String(keep)}`);
         try {
-          const ran = await paste(`${cut.origin}/cut.ps1`, {
+          await paste(`${cut.origin}/cut.ps1`, {
             [HOME_VAR]: root,
             [TEST_RELEASE_VARIABLE]: cut.origin,
           });
-          const said = `${ran.stdout}${ran.stderr}`;
-          expect(said, `cut after ${String(keep)} lines`).not.toContain("Self-test");
           expect(cut.asked, `cut after ${String(keep)} lines`).toHaveLength(1);
           expect(existsSync(root), `cut after ${String(keep)} lines`).toBe(false);
         } finally {

@@ -144,7 +144,7 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
       const failed = install({ root }, bad);
       expect(failed.status, output(failed)).not.toBe(0);
       expect(failed.stdout).toMatch(/^fail {2}runtime: /m);
-      expect(failed.stderr).toMatch(/failed its self-test, so current was not changed/);
+      expect(failed.stderr).toMatch(/failed its self-test, so nothing changed/);
       // current and install.json are as they were, and the installed command still runs. The
       // failed version's verified folder stays, not current: in an existing install an update may
       // use it meanwhile, so the script never removes it. The new version's own

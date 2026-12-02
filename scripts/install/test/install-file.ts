@@ -66,8 +66,8 @@ export const pasted = (path: string): string =>
 /** A good install: current, the stable command, home.marker, install.json, no leftovers. */
 export function expectInstalled(root: string, ran: Ran, version = release.version): void {
   expect(ran.status, output(ran)).toBe(0);
-  expect(ran.stdout).toContain(`Installed ${PRODUCT_NAME} ${version}`);
-  expect(ran.stdout).toContain("self-test passed");
+  expect(ran.stdout).toContain(`${PRODUCT_NAME} ${version} is installed in `);
+  expect(ran.stdout).toContain("every file and a self-test");
   const current = join(root, "current");
   if (windows) expect(readFileSync(current, "utf8")).toBe(version);
   else expect(linkTarget(current)).toBe(`versions/${version}`);

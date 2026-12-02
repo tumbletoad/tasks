@@ -10,6 +10,7 @@ export {
   serviceEntry,
   statusText,
   type EntryIO,
+  type ServiceInstalled,
   type ServiceFlags,
   type ServiceVerb,
 } from "./entries.ts";

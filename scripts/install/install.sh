@@ -99,7 +99,7 @@ cleanup() {
     [ -z "$work" ] || rm -rf -- "$work"
     [ -z "$staging" ] || rm -rf -- "$staging"
     if current_is_new; then
-      printf '%s install: current names %s now, so it stays installed.\n' "$PRODUCT" "$VERSION" >&2
+      say 33 "current names $VERSION now, so it stays installed."
     fi
   elif [ -n "$root_new" ]; then
     rm -rf -- "$root_new"
@@ -123,8 +123,18 @@ cleanup() {
 trap 'cleanup' EXIT
 trap 'cleanup; exit 130' INT TERM HUP
 
+# say <colour> <words>: one line of the install on stderr, "<product> install:" in its colour (31
+# red for a failure, 33 yellow for a warning) when stderr is a terminal that shows colour.
+say() {
+  if [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; then
+    printf '\033[%sm%s install:\033[39m %s\n' "$1" "$PRODUCT" "$2" >&2
+  else
+    printf '%s install: %s\n' "$PRODUCT" "$2" >&2
+  fi
+}
+
 fail() {
-  printf '%s install: %s\n' "$PRODUCT" "$1" >&2
+  say 31 "$1"
   cleanup
   exit 1
 }
@@ -141,7 +151,7 @@ need() {
 }
 
 if [ "$BUILD_KIND" = test ]; then
-  printf '%s install: this installer was made by a test and trusts a throwaway key. Never use it for a real install.\n' "$PRODUCT" >&2
+  say 33 'this installer was made by a test and trusts a throwaway key. Never use it for a real install.'
 fi
 
 # ---- Arguments ---------------------------------------------------------------------------------

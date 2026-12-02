@@ -20,7 +20,9 @@
 // It loads the service's install code, and with it storage, only for this command.
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
 import { shellLine } from "@ttasks/launch";
+import type { ServiceInstalled } from "@ttasks/service/install";
 import { hostFacts, type Layout } from "@ttasks/service/paths";
 import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
@@ -93,16 +95,22 @@ export async function installCommand(
     ...(await candidateRows(io, versionFolder, true, state)),
   ];
   const failed = checks.some((check) => check.status === "fail");
+  const style = terminalStyle(io.tty.stdout, io.env);
   if (failed && !globals.json) {
     io.stdout(`Self-test of ${PRODUCT_NAME} ${target.version} (${target.manifest.build}):\n`);
     for (const check of checks) {
-      io.stdout(`${check.status.padEnd(4)}  ${check.id}: ${check.detail}\n`);
+      const status = check.status.padEnd(4);
+      io.stdout(
+        `${check.status === "fail" ? style.fail(status) : status}  ${check.id}: ${check.detail}\n`,
+      );
     }
   }
   if (failed) {
     if (!stateExisted) removeIfMade(target.layout);
     if (globals.json) io.stdout(`${JSON.stringify({ ok: false, checks })}\n`);
-    io.stderr("The new version failed its self-test, so current was not changed.\n");
+    io.stderr(
+      `${terminalStyle(io.tty.stderr, io.env).fail(`${CLI_NAME} install:`)} the new version failed its self-test, so nothing changed: what you had stays as it was.\n`,
+    );
     return 1;
   }
 
@@ -149,44 +157,27 @@ export async function installCommand(
   // The daily install is the person's own: its service starts when they sign in. A separate install
   // (a test install, a second one beside it) only offers it.
   const daily = target.layout.home === undefined;
-  // A new account's shell puts ~/.local/bin on the PATH at the next sign-in, once the folder exists.
-  const onPath = (io.env["PATH"] ?? "")
-    .split(io.platform === "win32" ? ";" : ":")
-    .includes(target.layout.bin);
-  const command = daily ? CLI_NAME : finished.command;
   io.stdout(
-    `Installed ${PRODUCT_NAME} ${finished.version} (${finished.build}) in ${finished.root}. Every file was checked, and its self-test passed.\n`,
-  );
-  if (daily && service !== undefined) {
-    const code = await service.install();
-    if (code !== 0) {
-      io.stdout(
-        `The service was not installed, so it does not start by itself yet. Once the cause is fixed: ${command} service install\n`,
-      );
-    }
-  }
-  // The daily install's launcher entry is in the Start menu or the app grid, when the build has a
-  // window.
-  const entry =
-    daily && windowApp(versionFolder, io) !== undefined
-      ? io.platform === "win32"
-        ? "from the Start menu, or "
-        : "from your apps, or "
-      : "";
-  io.stdout(
-    [
-      ...(daily ? [] : [`To have its service start by itself: ${command} service install`]),
-      `Open it ${entry}with: ${command} open`,
-      ...(daily && !onPath
-        ? [
-            io.platform === "win32"
-              ? `The command ${CLI_NAME} works in a new terminal window. In this one: ${finished.command}`
-              : `The command ${CLI_NAME} works after your next sign-in on most systems. Until then: ${finished.command}`,
-          ]
-        : []),
-      `Your data is in ${target.layout.data}, backups of your spaces in ${target.layout.backups}. To remove ${PRODUCT_NAME}: ${command} uninstall. It keeps both.`,
-      "",
-    ].join("\n"),
+    installedMessage(
+      {
+        platform: io.platform,
+        version: finished.version,
+        build: finished.build,
+        root: finished.root,
+        command: finished.command,
+        data: target.layout.data,
+        backups: target.layout.backups,
+        daily,
+        // A new account's shell puts ~/.local/bin on the PATH at the next sign-in, once the folder
+        // exists.
+        onPath: (io.env["PATH"] ?? "")
+          .split(io.platform === "win32" ? ";" : ":")
+          .includes(target.layout.bin),
+        window: windowApp(versionFolder, io) !== undefined,
+        service: daily && service !== undefined ? await service.install() : undefined,
+      },
+      style,
+    ),
   );
   if (pending && service !== undefined) {
     await offerRestart(
@@ -197,6 +188,71 @@ export async function installCommand(
     );
   }
   return 0;
+}
+
+/** What the end of an install knows, for its message. */
+export interface InstalledFacts {
+  readonly platform: NodeJS.Platform;
+  readonly version: string;
+  readonly build: string;
+  readonly root: string;
+  /** The stable command, by its full path. */
+  readonly command: string;
+  readonly data: string;
+  readonly backups: string;
+  /** The person's own install; else a separate one, which only offers the service. */
+  readonly daily: boolean;
+  /** The command's folder is on this shell's PATH already. */
+  readonly onPath: boolean;
+  /** The build has a window: the daily install has its entry in the Start menu or the app grid. */
+  readonly window: boolean;
+  /** The service install's result; undefined when it did not run. */
+  readonly service: ServiceSetUp | undefined;
+}
+
+/**
+ * The end of an install: the result first, then one aligned row each for how to open it, when it
+ * starts, the command, the data and the removal, then what was checked.
+ */
+export function installedMessage(facts: InstalledFacts, style: TerminalStyle): string {
+  const command = facts.daily ? CLI_NAME : facts.command;
+  const typed = (words: string) => style.command(`${command} ${words}`);
+  const entry =
+    facts.daily && facts.window
+      ? facts.platform === "win32"
+        ? "from the Start menu, or: "
+        : "from your apps, or: "
+      : "";
+  const rows: [string, string[]][] = [
+    ["Open it", [`${entry}${typed("open")}`]],
+    ...(facts.service === undefined && facts.daily
+      ? []
+      : [["Starts", startsText(facts.service, typed, style)] as [string, string[]]]),
+    [
+      "Command",
+      facts.daily && !facts.onPath
+        ? [
+            facts.platform === "win32"
+              ? `${style.command(CLI_NAME)}, in a new terminal window. In this one: ${style.dim(facts.command)}`
+              : `${style.command(CLI_NAME)}, after your next sign-in on most systems. Until then: ${style.dim(facts.command)}`,
+          ]
+        : [style.command(command)],
+    ],
+    ["Data", [`${style.dim(facts.data)}, and backups in ${style.dim(facts.backups)}`]],
+    ["Remove", [`${typed("uninstall")}, which keeps your data and backups`]],
+  ];
+  return [
+    "",
+    `${style.done(`${PRODUCT_NAME} ${facts.version} is installed`)} ${style.dim(`in ${facts.root}`)}.`,
+    "",
+    ...rows.flatMap(([label, lines]) =>
+      lines.map((line, n) => `  ${n === 0 ? style.dim(label.padEnd(9)) : " ".repeat(9)}  ${line}`),
+    ),
+    "",
+    `  ${style.dim(`Checked: the release's signature, every file and a self-test. Build ${facts.build}.`)}`,
+    "",
+    "",
+  ].join("\n");
 }
 
 /** This install's service as the end of an install sees it (the service install's context). */
@@ -210,8 +266,46 @@ export interface InstalledService {
   readonly agentShell: boolean;
   /** `ttasks service restart`, printing what it prints; its exit code. */
   readonly restart: () => Promise<number>;
-  /** `ttasks service install --yes`, printing what it did; its exit code. */
-  readonly install: () => Promise<number>;
+  /** `ttasks service install --yes`: what it did, or its exit code and what it said when it failed. */
+  readonly install: () => Promise<ServiceSetUp>;
+}
+
+export type ServiceSetUp =
+  | { readonly ok: true; readonly installed: ServiceInstalled }
+  | { readonly ok: false; readonly said: string };
+
+/** The Starts row: when the service starts from now on, or why it does not. */
+function startsText(
+  set: ServiceSetUp | undefined,
+  typed: (words: string) => string,
+  style: TerminalStyle,
+): string[] {
+  if (set === undefined) return [`not by itself. To have it start: ${typed("service install")}`];
+  if (!set.ok) {
+    return [
+      style.warn("not by itself yet: setting that up failed."),
+      ...set.said
+        .trimEnd()
+        .split("\n")
+        .filter((line) => line.trim() !== "")
+        .map((line) => style.dim(line)),
+      `Once that is fixed: ${typed("service install")}`,
+    ];
+  }
+  const { starts, runs, note } = set.installed;
+  const now = runs ? ", and it runs now" : "";
+  const lines =
+    starts === "turned_off"
+      ? [
+          style.warn(
+            `not by itself: it is turned off in Startup apps (Task Manager)${runs ? ". It runs now" : ""}.`,
+          ),
+          style.dim("Turn it on there to have it start by itself."),
+        ]
+      : [
+          `${starts === "boot" ? "at boot" : "when you sign in"}${now}. To turn that off: ${typed("service uninstall")}`,
+        ];
+  return note === "" ? lines : [...lines, style.warn(note.trimEnd())];
 }
 
 async function installedService(io: Io): Promise<InstalledService | undefined> {
@@ -222,15 +316,6 @@ async function installedService(io: Io): Promise<InstalledService | undefined> {
   } catch {
     return undefined;
   }
-  const entryIo = {
-    out: (text: string) => {
-      io.stdout(text);
-    },
-    err: (text: string) => {
-      io.stderr(text);
-    },
-    ask: undefined,
-  };
   return {
     agentShell: ctx.agentShell,
     running: async () => {
@@ -240,8 +325,44 @@ async function installedService(io: Io): Promise<InstalledService | undefined> {
         ? null
         : undefined;
     },
-    restart: () => install.serviceEntry("restart", {}, entryIo, () => ctx),
-    install: () => install.serviceEntry("install", { yes: true }, entryIo, () => ctx),
+    restart: () =>
+      install.serviceEntry(
+        "restart",
+        {},
+        {
+          out: (text) => {
+            io.stdout(text);
+          },
+          err: (text) => {
+            io.stderr(text);
+          },
+          ask: undefined,
+        },
+        () => ctx,
+      ),
+    install: async () => {
+      // Said in the install's own message: what it did, or what went wrong.
+      let installed: ServiceInstalled | undefined;
+      let said = "";
+      const code = await install.serviceEntry(
+        "install",
+        { yes: true },
+        {
+          out: (text) => {
+            said += text;
+          },
+          err: (text) => {
+            said += text;
+          },
+          ask: undefined,
+          installed: (result) => {
+            installed = result;
+          },
+        },
+        () => ctx,
+      );
+      return code === 0 && installed !== undefined ? { ok: true, installed } : { ok: false, said };
+    },
   };
 }
 
