@@ -399,6 +399,7 @@ export function Space(props: {
   /** The card's and the page's scroll views: the sheet drags by the one in front. */
   const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const threadAt = useRef<number | undefined>(undefined);
   // The sheet stays mounted and rises when a card or a page opens. What it shows stays until it has
   // gone (`onDidDismiss`), so nothing empties while it slides down. A drag, a tap above it and Back
   // close it from the sheet's side; everything else closes it through `close`.
@@ -725,6 +726,12 @@ export function Space(props: {
                   waiting={view?.waiting ?? []}
                   refused={view?.refused ?? []}
                   colors={colors}
+                  onSent={() => {
+                    // The thread's head at the top of what shows, so the note is seen as it lands.
+                    if (threadAt.current !== undefined) {
+                      cardScroll.current?.scrollTo({ y: threadAt.current });
+                    }
+                  }}
                 />
               ),
             }
@@ -760,6 +767,7 @@ export function Space(props: {
                     .filter((e) => e.kind === "note" && e.task === cardShown.id)
                     .map((e) => e.request)}
                   scroll={cardScroll}
+                  threadAt={threadAt}
                   onClose={close}
                   onCheck={(task) => {
                     check(task);
