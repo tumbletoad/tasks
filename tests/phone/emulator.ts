@@ -460,7 +460,7 @@ try {
     ],
     request_id: `fixture-${String(Date.now())}-lantern-inside`,
   });
-  check(
+  checkPhone(
     await instrument("searchesAll"),
     "Search shows what only the computer found under the phone's own, with where it matched; a finished one opens read-only, done",
   );
@@ -552,7 +552,7 @@ try {
     "with the service stopped, a step added to a task waits in its Steps",
   );
   await pull("step-waits.png", "25-step-waits");
-  check(
+  checkPhone(
     await instrument("searchesAway"),
     "with the service stopped, Search finds what the phone holds and says what waits for the computer",
   );
