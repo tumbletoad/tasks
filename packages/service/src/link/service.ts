@@ -152,9 +152,13 @@ const shortText = (v: unknown, max: number): string | undefined =>
 
 const forbidden = (message: string, rule: string) => phoneRefusal("forbidden", message, { rule });
 
-/** A note refused because its task is in the Trash: what the person does next. */
-const IN_TRASH =
-  "The task is in the Trash on the computer. Restore it there, then send the note again.";
+/** A note or a step refused because its task is in the Trash: what the person does next. */
+const IN_TRASH: Readonly<Record<string, string>> = {
+  "/api/v1/op/entry.add":
+    "The task is in the Trash on the computer. Restore it there, then send the note again.",
+  "/api/v1/op/task.add":
+    "The task is in the Trash on the computer. Restore it there, then add the step again.",
+};
 
 /** The calls that act on the task or run they name. */
 const ACTS_ON: ReadonlySet<string> = new Set([
@@ -827,13 +831,14 @@ export class LinkService {
           { op: path.slice("/api/v1/op/".length), input: body, space },
         );
       } catch (error) {
-        // A note on a task in the Trash: the next step, in words of the link's own.
+        // A note on a task in the Trash, or a step under one: the next step, in the link's words.
+        const next = IN_TRASH[path];
         if (
-          path === "/api/v1/op/entry.add" &&
+          next !== undefined &&
           error instanceof AppError &&
           error.data["reason"] === "in_trash"
         ) {
-          throw phoneRefusal(error.code, IN_TRASH, { rule: "phone_trash" });
+          throw phoneRefusal(error.code, next, { rule: "phone_trash" });
         }
         throw error;
       }

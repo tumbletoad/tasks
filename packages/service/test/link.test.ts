@@ -712,6 +712,79 @@ describe("[S5.link.fields] a phone's calls send and show only a task's own field
   );
 });
 
+describe("[S5.link.steps] a phone reads a task's steps: the open ones in its feed, the finished in the task's read", () => {
+  test(
+    "a step added from the phone names its task in the feed; the task's read lists its steps with their state",
+    SLOW,
+    async () => {
+      const p = await page("link-steps");
+      const { link } = await paired(p);
+      const added = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture task with steps" }],
+        request_id: "fixture-request-steps-01",
+      });
+      const task = (added.body["result"] as { tasks: { ref: string; id: string }[] }).tasks[0];
+      const steps = await link.call("/api/v1/op/task.add", {
+        tasks: [
+          { title: "Fixture first step", under: task?.ref },
+          { title: "Fixture second step", under: task?.ref },
+        ],
+        request_id: "fixture-request-steps-02",
+      });
+      expect(steps.status).toBe(200);
+      const [first] = (steps.body["result"] as { tasks: { ref: string }[] }).tasks;
+      const base = (await link.call("/api/v1/op/task.get", { task: first?.ref })).body[
+        "result"
+      ] as {
+        as_of: string;
+      };
+      const finished = await link.call("/api/v1/op/task.finish", {
+        task: first?.ref,
+        base: base.as_of,
+        request_id: "fixture-request-steps-03",
+      });
+      expect(finished.status).toBe(200);
+
+      link.send({ type: "subscribe" });
+      const snapshot = await link.next((m) => m["type"] === "snapshot");
+      const rows = snapshot["tasks"] as Record<string, unknown>[];
+      const second = rows.find((t) => t["title"] === "Fixture second step");
+      expect(second?.["above"]).toBe(task?.id);
+
+      const read = await link.call("/api/v1/op/task.get", { task: task?.ref });
+      const got = (read.body["result"] as { task: { subtasks?: Record<string, unknown>[] } }).task;
+      expect(got.subtasks?.map((s) => [s["title"], s["lifecycle"]])).toEqual([
+        ["Fixture second step", "active"],
+        ["Fixture first step", "completed"],
+      ]);
+      for (const step of got.subtasks ?? []) {
+        expect(Object.keys(step).sort()).toEqual(["lifecycle", "ref", "title"]);
+      }
+
+      // A step under a task in the Trash: the next step, and nothing of the computer.
+      const before = (await link.call("/api/v1/op/task.get", { task: task?.ref })).body[
+        "result"
+      ] as { as_of: string };
+      const user = await p.world.user();
+      await user.call("op/call", {
+        op: "task.delete",
+        input: { tasks: [task?.ref], base: before.as_of, request_id: "fixture-request-steps-04" },
+      });
+      const trashed = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture step under the Trash", under: task?.ref }],
+        request_id: "fixture-request-steps-05",
+      });
+      expect(trashed.status).toBe(404);
+      expect(trashed.body["error"]).toEqual({
+        code: "not_found",
+        message:
+          "The task is in the Trash on the computer. Restore it there, then add the step again.",
+        data: { rule: "phone_trash" },
+      });
+    },
+  );
+});
+
 describe("[S5.link.snapshot] a phone's feed carries the space's data and nothing of the computer", () => {
   test("no folder, restore record, agent apps, places or last-used agents", SLOW, async () => {
     const p = await page("link-snapshot");

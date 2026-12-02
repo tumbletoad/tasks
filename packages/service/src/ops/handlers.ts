@@ -1227,7 +1227,9 @@ async function inTrash(
   const problem = result.error;
   if (task === undefined) return undefined;
   const undone = problem?.code === "NOT_FOUND" && problem.reason === "creation_undone";
-  if (!undone && (problem?.code !== "DELETED" || problem.field !== "task")) return undefined;
+  // The task named, or the task a new step was to go under (`tasks.N.under`).
+  const named = problem?.field === "task" || /^tasks\.\d+\.under$/u.test(problem?.field ?? "");
+  if (!undone && (problem?.code !== "DELETED" || !named)) return undefined;
   const found = await readRemoval(readerOf(call.space), task).catch(() => undefined);
   if (found === undefined) return undefined;
   const { ref, removal } = found;
@@ -2782,7 +2784,13 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
     };
   });
   const sent = { command: "tasks.add", input: { tasks: made } };
-  const result = await submit(call, sent, { answer: { subtasks: made.map((d) => d.id) } });
+  // Steps of one task: a refusal because that task is in the Trash says so.
+  const above = new Set(made.map((d) => d.under));
+  const [one] = above;
+  const result = await submit(call, sent, {
+    answer: { subtasks: made.map((d) => d.id) },
+    ...(above.size === 1 && typeof one === "string" ? { task: one } : {}),
+  });
   return answerOf(call, result);
 }
 
