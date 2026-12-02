@@ -77,13 +77,6 @@ export const OutcomeIcon = () => (
   </Icon>
 );
 
-/** Collapse the expanded task: chevrons. */
-export const ChevronUpIcon = () => (
-  <Icon>
-    <path d="m6.5 14.5 5.5-5.5 5.5 5.5" />
-  </Icon>
-);
-
 /** Run: an agent works on the task in the background. A play shape, open, never filled. */
 export const RunIcon = () => (
   <Icon>

@@ -174,15 +174,18 @@ describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and 
       );
     const before = groups();
     const request = rid();
+    // A path's last level is made: a new branch goes top down, an earlier draft's level first.
     const drafts = [
+      { title: "Plan the garden", under: "Gardening" },
       { title: "Plant the beds", under: "Gardening/Spring beds" },
       { title: "Order seeds", under: "gardening/spring beds" },
       { title: "Fix the gate", under: "Gate" },
     ];
     const added = await add(organized, script, drafts, request);
-    expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created"]);
+    expect(added.tasks.map((t) => t.result)).toEqual(["created", "created", "created", "created"]);
     const rows = await Promise.all(added.tasks.map((t) => rowOf(organized, t.ref ?? "")));
     expect(rows.map((r) => r.under)).toEqual([
+      "Gardening",
       "Gardening/Spring beds",
       "Gardening/Spring beds",
       // A project named alone is made at the top.
@@ -190,7 +193,7 @@ describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and 
     ]);
     // A task in a project is no Inbox task.
     expect(rows.every((r) => !r.inbox)).toBe(true);
-    // Three new projects: the two levels of one path, and one at the top.
+    // Three new projects: the two levels of one branch, and one at the top.
     expect(groups()).toBe(before + 3);
     // The projects and the tasks are one commit.
     const commit = organized.conn
@@ -200,6 +203,7 @@ describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and 
       "project.create",
       "project.create",
       "project.create",
+      "task.create",
       "task.create",
       "task.create",
       "task.create",
@@ -225,11 +229,13 @@ describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and 
       refusal(call(drafted, script, "task.add", { tasks, request_id: rid() }));
     expect(
       await refused([
+        { title: "Clients", under: "Clients" },
         { title: "One", under: "Clients/Website" },
+        { title: "Family", under: "Family" },
         { title: "Two", under: "Family/Website" },
         { title: "Three", under: "Website" },
       ]),
-    ).toMatchObject({ code: "ambiguous", data: { issues: [{ path: "tasks.2.under" }] } });
+    ).toMatchObject({ code: "ambiguous", data: { issues: [{ path: "tasks.4.under" }] } });
     expect(
       await refused([
         { title: "One", under: "Errands" },
@@ -241,21 +247,27 @@ describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and 
     });
     expect(
       await refused([
+        { title: "Zero", under: "Garden" },
         { title: "One", under: "Garden/Raised beds" },
         { title: "Two", under: "Garden/Raised bdes" },
       ]),
     ).toMatchObject({
       code: "invalid_input",
-      data: { issues: [{ path: "tasks.1.under" }], suggestions: ["Garden/Raised beds"] },
+      data: { issues: [{ path: "tasks.2.under" }], suggestions: ["Garden/Raised beds"] },
     });
     expect(drafted.base()).toBe(before);
     // Named once more, by its path or its name alone, the new project is the one the call makes.
     const added = await add(drafted, script, [
+      { title: "Zero", under: "Garden" },
       { title: "One", under: "Garden/Raised beds" },
       { title: "Two", under: "raised beds" },
     ]);
     const rows = await Promise.all(added.tasks.map((t) => rowOf(drafted, t.ref ?? "")));
-    expect(rows.map((r) => r.under)).toEqual(["Garden/Raised beds", "Garden/Raised beds"]);
+    expect(rows.map((r) => r.under)).toEqual([
+      "Garden",
+      "Garden/Raised beds",
+      "Garden/Raised beds",
+    ]);
     // A project's name is its parent's own: with Lumen/Portal there, Home/Portal is a second Portal.
     const node = (id: string) =>
       drafted.conn.prepare("SELECT parent_id, title FROM nodes WHERE id = $id").get({ id });

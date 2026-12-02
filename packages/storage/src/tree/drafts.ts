@@ -6,14 +6,17 @@
 import type { Row } from "../driver.ts";
 import type { Id } from "../ids.ts";
 import { formatEntryRef } from "../refs.ts";
-import type { TaskLifecycle } from "../write/request.ts";
+import { Fields, RequestProblem, type TaskLifecycle } from "../write/request.ts";
+import { FOLDER_PATH_MAX } from "../write/folders.ts";
 import {
+  draftFields,
   keysOf,
   matchOf,
   read,
   refText,
   required,
   taskByKey,
+  TITLE,
   type Check,
   type Input,
 } from "./commands.ts";
@@ -97,7 +100,17 @@ function createDraft(
       ],
     }) as { tasks: Row[] };
   } catch (error) {
-    // A refusal is the draft's own: its create's slot, whatever slot the block began in.
+    // A refusal is the draft's own: its create's slot, whatever slot the block began in, and its
+    // field without the list it came in, whether its check or its run refused it.
+    if (error instanceof RequestProblem) {
+      const { problem } = error;
+      const field =
+        problem.field?.startsWith("tasks.0.") === true ? problem.field.slice(8) : problem.field;
+      throw new RequestProblem(
+        { ...problem, ...(field === undefined ? {} : { field }), op: problem.op ?? slots.create },
+        error.conflicts,
+      );
+    }
     if (error instanceof TreeProblem) error.op ??= slots.create;
     if (error instanceof TreeProblem && error.field?.startsWith("tasks.0.") === true) {
       const moved = new TreeProblem(
@@ -274,8 +287,7 @@ const draftBlock: Command["run"] = (tx, input) => {
       // A draft that matched leaves the found task's folder as it is.
       tx.say({ ...named(tx, task), task: id as Id<"t">, status: "existing" });
     } else {
-      const carry = Array.isArray(f["carry"]) ? (f["carry"] as string[]) : [];
-      const { id: folder, inside } = setFolder(tx, id, String(f["path"]), carry);
+      const { id: folder, inside } = setFolder(tx, id, String(f["path"]), []);
       tx.say({
         id: folder,
         task: id as Id<"t">,
@@ -308,13 +320,71 @@ function sayAt(tx: Tx, at: number, said: Said): void {
   tx.op = now;
 }
 
+/**
+ * One draft of a block, held to the one reader of a draft (`tasks.add`'s) at its create's slot, so
+ * a refusal names the draft's own field, and its sources' keys are normalised before the block
+ * decides anything by them.
+ */
+function checkedDraft(d: Fields, slot: number): Draft {
+  required(d, "draft");
+  const parts = read(d, {
+    draft: (x) => {
+      d.sub(x);
+      return d.raw(x);
+    },
+    log: (x) => d.raw(x),
+    sources: (x) => d.raw(x),
+  });
+  const whole: Input = {
+    ...(parts["draft"] as Input),
+    ...(parts["log"] === undefined ? {} : { log: parts["log"] }),
+    ...(parts["sources"] === undefined ? {} : { sources: parts["sources"] }),
+  };
+  const { log, sources, ...draft } = draftFields(new Fields(whole, "", slot));
+  return {
+    draft,
+    ...(typeof log === "string" ? { log } : {}),
+    sources: Array.isArray(sources) ? (sources as Input[]) : [],
+  };
+}
+
+/**
+ * A block's parts: its new projects, 1 to 25 drafts, and the folders of those that keep one. Each
+ * draft is checked at its own slot, which follows the new projects' and the drafts' before it.
+ */
 const checkBlock: Check = (f) => {
   required(f, "drafts");
-  return read(f, {
-    groups: (k) => f.raw(k),
-    drafts: (k) => f.raw(k),
-    folders: (k) => f.raw(k),
+  const groups = f.has("groups")
+    ? f.each("groups", 25).map((g) => {
+        required(g, "id");
+        required(g, "title");
+        return read(g, {
+          id: (x) => g.id(x, "p"),
+          title: (x) => g.text(x, TITLE),
+          under: (x) => g.name(x),
+        });
+      })
+    : [];
+  const list = f.each("drafts", 25);
+  if (list.length === 0) f.fail("VALIDATION_FAILED", "Expected 1 to 25 drafts", "drafts");
+  let slot = (f.op ?? 0) + groups.length;
+  const drafts = list.map((d) => {
+    const one = checkedDraft(d, slot);
+    slot += 1 + (one.log === undefined ? 0 : 1) + one.sources.length;
+    return one;
   });
+  const folders = f.has("folders")
+    ? f.each("folders", 25).map((o) => {
+        required(o, "task");
+        required(o, "path");
+        return read(o, {
+          task: (x) => o.name(x),
+          path: (x) => o.folder(x, FOLDER_PATH_MAX),
+        });
+      })
+    : [];
+  f.done();
+  return { groups, drafts, folders };
 };
 
 export const DRAFTS: Readonly<Record<string, Command>> = {

@@ -14,7 +14,6 @@ import {
   type Id,
   type Operation,
   type ReceiptLookup,
-  type TaskCreate,
   type SpaceWriterHandle,
   type WorkerConnection,
   type WriteRequest,
@@ -29,13 +28,33 @@ import { readerOf } from "./harness.ts";
 export const TREE_MACHINE = FIXTURE_MACHINE;
 
 /**
- * What a read's fixture writes: one of the tree's own commands, or an operation in today's
- * notation, as far as the tree's commands carry it: a new task names no sibling (`after`,
- * `before`), which a filing does not take.
+ * What a read's fixture writes: one of the tree's own commands, a new task and the sources linked
+ * to it, or an operation in today's notation, as far as the tree's commands carry it.
  */
-export type FixtureOp = TreeCommand | NotationOp;
+export type FixtureOp = TreeCommand | NewTask | NewSource | Operation;
 
-type NotationOp = Exclude<Operation, TaskCreate> | Omit<TaskCreate, "after" | "before">;
+/** A new task as a fixture writes it: its fields in the tree's names, `under` its project. */
+export interface NewTask {
+  readonly kind: "task.create";
+  readonly title: string;
+  readonly id?: string;
+  readonly under?: string;
+  readonly brief?: string;
+  readonly description?: string;
+  readonly status?: string;
+  readonly priority?: number;
+  readonly effort?: string;
+  readonly due?: { readonly date: string } | { readonly at: number; readonly tz: string };
+  readonly focus?: string;
+  readonly inbox?: boolean;
+}
+
+/** A source a fixture links to a task, or to a new task of the same request. */
+export interface NewSource {
+  readonly kind: "source.add";
+  readonly task: string;
+  readonly source: Record<string, unknown>;
+}
 
 /** One of the tree's own commands, as a request sends it. */
 export interface TreeCommand {
@@ -277,15 +296,14 @@ export function entryCommand(op: EntryOp): TreeCommand {
 }
 
 /** An operation's fields, without its kind. */
-function inputOf(op: NotationOp): Record<string, unknown> {
+function inputOf(op: Operation): Record<string, unknown> {
   const input: Record<string, unknown> = { ...op };
   delete input["kind"];
   return input;
 }
 
 /** The tree's command for one operation that is not a new task, as the service sends it. */
-function toolCommand(op: NotationOp): TreeCommand {
-  const version = (v: number | undefined) => (v === undefined ? {} : { version: v });
+function toolCommand(op: Operation | NewSource): TreeCommand {
   const carry = (c: unknown) => (c === undefined ? {} : { carry: c });
   switch (op.kind) {
     case "project.create":
@@ -303,10 +321,7 @@ function toolCommand(op: NotationOp): TreeCommand {
         input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
       };
     case "source.add":
-      return {
-        command: "source.link",
-        input: { on: op.task, source: op.source, ...version(op.link_version) },
-      };
+      return { command: "source.link", input: { on: op.task, source: op.source } };
     case "task.folder_set":
       return { command: op.kind, input: { node: op.task, path: op.path, ...carry(op.carry) } };
     case "task.folder_clear":
@@ -324,23 +339,14 @@ function toolCommand(op: NotationOp): TreeCommand {
     case "task.reopen":
       return { command: "task.reopen", input: inputOf(op) };
     default:
-      throw new Error(`No tree command for ${op.kind}`);
+      throw new Error(`No tree command for ${String((op as { kind: unknown }).kind)}`);
   }
 }
 
-/** A new task as a draft of the tree's `tasks.draft`, in the tree's names. */
-function draftOf(op: Extract<FixtureOp, { kind: "task.create" }>): Record<string, unknown> {
-  const draft: Record<string, unknown> = { title: op.title };
-  if (op.id !== undefined) draft["id"] = op.id;
-  const under = op.project ?? op.area;
-  if (typeof under === "string") draft["under"] = under;
-  for (const [key, value] of Object.entries(op)) {
-    if (["kind", "id", "title", "dedupe", "link_sources", "area", "project"].includes(key))
-      continue;
-    draft[key] = value;
-  }
-  if (op.dedupe === "new") draft["on_existing"] = "create_new";
-  else if (op.link_sources === true) draft["on_existing"] = "add_sources";
+/** A new task as a draft of the tree's `tasks.draft`. */
+function draftOf(op: NewTask): Record<string, unknown> {
+  const draft: Record<string, unknown> = { ...op };
+  delete draft["kind"];
   return draft;
 }
 
@@ -359,6 +365,8 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
       continue;
     }
     if (op.kind === "task.create") {
+      // A block takes at most 25 drafts, as a call does: a longer run is several blocks.
+      if (block !== undefined && block.drafts.length === 25) block = undefined;
       if (block === undefined) {
         block = { drafts: [], folders: [], byId: new Map() };
         const { drafts, folders } = block;
@@ -375,8 +383,7 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
       continue;
     }
     if (op.kind === "task.folder_set" && named !== undefined) {
-      const { task, path, carry } = op;
-      block?.folders.push({ task, path, ...(carry === undefined ? {} : { carry }) });
+      block?.folders.push({ task: op.task, path: op.path });
       continue;
     }
     block = undefined;

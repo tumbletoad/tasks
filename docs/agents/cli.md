@@ -49,7 +49,7 @@ Usage: `ttasks add <title> [flags]`
 | `<title>` | `tasks[].title` | string | Title |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 | `--brief` | `tasks[].brief` | string | One line: the next step |
-| `--under` | `tasks[].under` | string | Project path ("Home/Garden") or ID, made if missing; a task (M-14); "space" |
+| `--under` | `tasks[].under` | string | Path ("Home/Garden"), ID or task (M-14); only its last level may be new |
 | `--status` | `tasks[].status` | string | A status of the space; default open |
 | `--inbox` | `tasks[].inbox` | boolean | Put it in the Inbox for the user |
 | `-p`, `--priority` | `tasks[].priority` | integer | 1 highest, 4 none: read skill setting-priority first |

@@ -2287,6 +2287,20 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.tree.drafts-checked",
+      "title": "A block's drafts are held to the draft's own reader before anything is decided: a source's key in another case finds the task its key names and the draft's new project stays unmade; a log or sources of the wrong type is refused at the draft's slot, never dropped",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "S3.add.service",
+      "title": "New tasks and the projects their paths make on a tree space: a draft makes at most the last level of its under, below levels that exist or that an earlier draft of the same call made; a missing level higher up, a typo or not, is refused at that draft's under with the nearest paths and nothing is made; a nested project's name finds it; a draft's refused field and a bad source key are named at that draft; a finish's follow-up likewise; a re-import with a key in another case finds its task and makes no project, two keys of two tasks are ambiguous in either case; a pasted under with spaces around a task's reference is a step of it",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S3.update.service",
       "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; a description past its size, appended or replaced, is refused at description.text; a status or an effort the space does not know is refused at its field in set with the values the space knows; a source's key that is no key is refused at that source; a task in the Trash or finished is refused at task with the way to restore or reopen it",
       "owner": "M3",

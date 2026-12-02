@@ -18,21 +18,16 @@ describe("[A3.3.4.add.names] names, typos and similar titles", () => {
     const siblings = ["M-2", "M-3", "M-4", "M-5"].map((ref) => ({
       ref,
       title: "Fix the export",
-      destination: { project: "p_1", area: null, inbox: false },
+      destination: { project: "p_1", inbox: false },
     }));
     expect(
-      duplicateWarning("tasks.1", "Fix the export", { project: "p_1", area: null, inbox: false }, [
+      duplicateWarning("tasks.1", "Fix the export", { project: "p_1", inbox: false }, [
         ...siblings,
-        { ...siblings[0], ref: "M-9", destination: { project: "p_2", area: null, inbox: false } },
+        { ...siblings[0], ref: "M-9", destination: { project: "p_2", inbox: false } },
       ] as never),
     ).toBe("tasks.1: possible duplicate of M-2, M-3, M-4 and 1 more (same project, similar title)");
     expect(
-      duplicateWarning(
-        "tasks.0",
-        "Fix the export",
-        { project: null, area: null, inbox: true },
-        siblings,
-      ),
+      duplicateWarning("tasks.0", "Fix the export", { project: null, inbox: true }, siblings),
     ).toBeUndefined();
   });
 });

@@ -4058,6 +4058,7 @@
               "url": {
                 "description": "Link",
                 "maxLength": 2048,
+                "pattern": "^\\P{Cc}*$",
                 "type": "string"
               },
               "who": {
@@ -6603,6 +6604,7 @@
                       "url": {
                         "description": "Link",
                         "maxLength": 2048,
+                        "pattern": "^\\P{Cc}*$",
                         "type": "string"
                       },
                       "who": {
@@ -6631,7 +6633,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
+                  "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -7194,6 +7196,7 @@
                       "url": {
                         "description": "Link",
                         "maxLength": 2048,
+                        "pattern": "^\\P{Cc}*$",
                         "type": "string"
                       },
                       "who": {
@@ -7222,7 +7225,7 @@
                   "type": "string"
                 },
                 "under": {
-                  "description": "Project path (\"Home/Garden\") or ID, made if missing; a task (M-14); \"space\"",
+                  "description": "Path (\"Home/Garden\"), ID or task (M-14); only its last level may be new",
                   "maxLength": 250,
                   "type": "string"
                 },
@@ -15129,6 +15132,7 @@
                 "url": {
                   "description": "Link",
                   "maxLength": 2048,
+                  "pattern": "^\\P{Cc}*$",
                   "type": "string"
                 },
                 "who": {
