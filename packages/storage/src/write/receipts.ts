@@ -10,8 +10,8 @@
 // The fingerprint is SHA-256 over the RFC 8785 form of `{space_id, entry, input, reason}` (A1 3.8):
 // the caller's intent, never its base or request ID. With an intent from the registry it covers
 // the entry and its input as sent; without one, the command and its input as checked (normalised
-// text), under the command's name, or as the command says (`Command.identity`). The scope is not part of it: the key holds the
-// scope, so two scopes never share a receipt.
+// text), under the command's name. The scope is not part of it: the key holds the scope, so two
+// scopes never share a receipt.
 //
 // What a receipt stores is the result with one change: a conflict keeps the field, version, author
 // and time of each conflicting field but not its values (the current one, and an undo's value

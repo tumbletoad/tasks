@@ -577,17 +577,11 @@ export class TreeWriter {
     // An Undo or a Redo is decided so too: its refusal keeps no receipt, and is of its one slot.
     const history = request.command === "undo" || request.command === "redo";
     const entry = tool || history ? request.intent?.entry : undefined;
-    // A store's request carries no intent: its command says what it is known by.
-    const identity =
-      tool && request.intent === undefined
-        ? COMMANDS[request.command]?.identity?.(request.input)
-        : undefined;
     const decided: CheckedTreeRequest = {
       ...request,
       plan: true,
       ...(tool ? { stands } : {}),
       ...(entry === undefined ? {} : { entry }),
-      ...(identity === undefined ? {} : { identity }),
     };
     if (request.dry_run === true) return this.#previewed(decided, prefKeys(request));
     const result = this.#submitted(decided, (said) => {
@@ -736,8 +730,8 @@ export class TreeWriter {
     // The caller's intent, when it names one: the same request whichever path decided it.
     const fingerprint = intentFingerprint({
       space_id: request.space_id,
-      entry: request.identity?.entry ?? request.intent?.entry ?? request.entry ?? request.command,
-      input: request.identity?.input ?? request.intent?.input ?? request.input,
+      entry: request.intent?.entry ?? request.entry ?? request.command,
+      input: request.intent?.input ?? request.input,
       reason: request.reason ?? null,
     });
     const prior = this.#conn.prepare(SQL.receipt).get(lookup);

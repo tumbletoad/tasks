@@ -5,7 +5,8 @@
 // again under its own request ID, as a client whose reply was lost sends it, the launch store's
 // through the store; one of those again with other input. Every answer, then what a reader sees and
 // the feed's batch, is held to the transcript the repository keeps: what this build answered when
-// it was recorded. Fixture text only.
+// it was recorded. The launch store's requests are refused again as reused request IDs: that build
+// fingerprinted them otherwise, and a new click works. Fixture text only.
 import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

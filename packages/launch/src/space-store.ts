@@ -148,7 +148,7 @@ export interface SpaceReceipt {
 
 /**
  * A write request of one of the tree's launch or run commands (storage: `TreeRequest`). It carries
- * no intent: the writer fingerprints it by its command (storage: `Command.identity`).
+ * no intent: the writer fingerprints it by its command and input.
  */
 export interface SpaceWriteRequest {
   space_id: string;
