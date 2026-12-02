@@ -261,7 +261,7 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
           restore === undefined ? null : (
             <Button
               className={styles.restore}
-              data-part="settings-restore"
+              data-part="restore-defaults"
               isPending={restoring}
               onPress={restoreNow}
             >

@@ -107,7 +107,7 @@ export function SettingsFind({
           aria-activedescendant={shown && at !== undefined ? optionId(at) : undefined}
           autoComplete="off"
           spellCheck={false}
-          data-part="settings-find"
+          data-part="find-setting"
           onChange={(event) => {
             type(event.target.value);
           }}
