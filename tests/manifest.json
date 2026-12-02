@@ -2288,7 +2288,7 @@
     },
     {
       "id": "S3.update.service",
-      "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; an append past the description's size is refused at description.text; a status or an effort the space does not know is refused at its field in set",
+      "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; an append past the description's size is refused at description.text; a status or an effort the space does not know is refused at its field in set; a source's key that is no key is refused at that source; a source added to a task in the Trash is refused as in the Trash",
       "owner": "M3",
       "kind": "ci",
       "profiles": ["v1"]

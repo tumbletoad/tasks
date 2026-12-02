@@ -1291,6 +1291,8 @@ async function submit(
     readonly pathOf?: PathOf;
     /** Today's operations the tree's commands stand for, by slot: whose task a refusal is of. */
     readonly operations?: readonly Operation[];
+    /** The task every command of the request writes on, as the caller named it. */
+    readonly task?: string;
   } = {},
 ): Promise<WriteResult> {
   const writer = writerOf(call.space);
@@ -1381,11 +1383,12 @@ async function submit(
     // on a task, which answers as the operation it stands for.
     const at = result.error?.op;
     const task =
-      options.operations !== undefined
+      options.task ??
+      (options.operations !== undefined
         ? refusedTask(options.operations, result)
         : at === undefined
           ? undefined
-          : taskOfCommand(commandAt(sent, at));
+          : taskOfCommand(commandAt(sent, at)));
     throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
@@ -4903,6 +4906,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           input: { on: task, source: sourceFields(source, path) },
         },
         path,
+        at: (field) => (field?.startsWith("source.") === true ? `${path}.${field.slice(7)}` : path),
       });
     });
     const detach = strings(input["remove_sources"]);
@@ -4999,6 +5003,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         { commands: parts.map((part) => part.command) },
         {
           active: !anyLifecycle,
+          task,
           ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
           answer: {
             ...stayedOf(move),
