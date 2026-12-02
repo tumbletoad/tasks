@@ -19,6 +19,7 @@ import {
   type FakeContext,
 } from "../../test/install-fakes.ts";
 import { blockedMessage, movedMessage } from "../http/messages.ts";
+import { packageIdentity } from "../hub/identity.ts";
 import { autostartAnswer } from "./commands.ts";
 import { probeService, readServiceRecord } from "./context.ts";
 import { parseServiceArgs, serviceEntry } from "./entries.ts";
@@ -185,6 +186,27 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
       }
     }
     expect(registry.writes).toEqual([]);
+  });
+
+  test("Settings > Apps runs the uninstall inside Windows' Settings package, which is no package identity: it goes through", async () => {
+    const settings = fakeContext({
+      platform: "win32",
+      dir: join(dir, "settings"),
+      registry,
+      identity: {
+        ...NOT_ELEVATED,
+        package: packageIdentity({
+          TTASKS_PACKAGE: "windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_cw5n1h2txyewy",
+        }),
+      },
+    });
+    const before = registry.dump();
+    expect(await run("install", { yes: true }, captureIO(), settings)).toBe(0);
+    expect(registry.dump()).not.toEqual(before);
+    const removed = captureIO(true);
+    expect(await run("uninstall", { yes: true }, removed, settings)).toBe(0);
+    expect(removed.text()).toContain("it no longer starts by itself");
+    expect(registry.dump()).toEqual(before);
   });
 
   test("a value of something else at the install's name is never changed: install and uninstall exit 4", async () => {
@@ -870,6 +892,27 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     expect(await run("stop", {}, captureIO(), agent)).toBe(5);
     expect(agent.service.running).toBe(true);
     expect(await run("status", { json: true }, captureIO(), agent)).toBe(0);
+  });
+
+  test("from an agent's shell, install of an entry that is already this install's and on changes nothing and says when the service starts", async () => {
+    expect(await run("install", { yes: true }, captureIO())).toBe(0);
+    const agent = fakeContext({ platform: "win32", dir, registry, agentShell: true });
+    agent.service.start("ttasksw");
+    const before = registry.dump();
+    const out = captureIO(true);
+    expect(await run("install", { yes: true }, out, agent)).toBe(0);
+    expect(out.text()).toContain("TTasks starts by itself when you sign in, and it runs now.");
+    expect(out.errors()).toBe("");
+    const json = captureIO(true);
+    expect(await run("install", { yes: true, json: true }, json, agent)).toBe(0);
+    expect(JSON.parse(json.text())).toMatchObject({ verb: "install", steps: [], applied: false });
+    expect(registry.dump()).toEqual(before);
+    expect(agent.tools.calls).toEqual([]);
+    // Without the entry there is something to change, which is the person's: refused.
+    expect(await run("uninstall", { yes: true }, captureIO())).toBe(0);
+    const refused = captureIO(true);
+    expect(await run("install", { yes: true }, refused, agent)).toBe(5);
+    expect(refused.errors()).toContain("is not run from an agent's shell");
   });
 
   test("start succeeds only with a ready service: one starting is waited for, one stopping is let end first", async () => {
