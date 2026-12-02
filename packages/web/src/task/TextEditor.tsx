@@ -48,6 +48,12 @@ const line = classes(unsaved, ["line", "why", "act", "value"]);
 export const LOG_MAX = 16_384;
 
 /**
+ * How many boxes have opened on this page. A box that closes gives the focus back to its pen a frame
+ * later, once the pen is drawn again: only if no box opened meanwhile, which has the keys.
+ */
+const boxes = { opened: 0 };
+
+/**
  * The pen that opens a text for the person to correct: always in sight, named for what it edits.
  * With `why`, it opens nothing and its tip says why. `opens` is the field's own hold on it, which a
  * box closed by a key gives the focus back to.
@@ -299,8 +305,9 @@ export function TextEditor({
     const inBox = box.current?.contains(document.activeElement) ?? false;
     onDone(saved);
     if (!inBox || opener === undefined) return;
+    const before = boxes.opened;
     requestAnimationFrame(() => {
-      opener.current?.focus({ preventScroll: true });
+      if (boxes.opened === before) opener.current?.focus({ preventScroll: true });
     });
   };
   /** A save on its way: the box takes no other. */
@@ -316,6 +323,7 @@ export function TextEditor({
   };
   useLayoutEffect(fit);
   useEffect(() => {
+    boxes.opened += 1;
     const area = field.current;
     area?.focus({ preventScroll: true });
     area?.setSelectionRange(area.value.length, area.value.length);
