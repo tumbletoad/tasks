@@ -32,6 +32,14 @@ import { currentFor, writeCurrent, writeInstallRecord } from "../../service/src/
 import type { WindowsEntry } from "@ttasks/service/version-uninstall";
 import { runMain } from "./cli-harness.ts";
 
+const ANSI = new RegExp(String.raw`\u001b\[[0-9;]*m`, "g");
+
+/** `ttasks <argv>` at a terminal, read for its words: how they look is uninstall-message.test.ts. */
+async function run(...args: Parameters<typeof runMain>) {
+  const ran = await runMain(...args);
+  return { ...ran, stdout: ran.stdout.replace(ANSI, ""), stderr: ran.stderr.replace(ANSI, "") };
+}
+
 /** A path as it stands in a regular expression. */
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -131,7 +139,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = separateInstall();
       const s = steps();
-      const ran = await runMain(["uninstall"], {
+      const ran = await run(["uninstall"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
@@ -142,8 +150,6 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       expect(ran.stdout).toContain(`the ttasks command, in ${join(root, "bin")}`);
       expect(ran.stdout).toMatch(new RegExp(`Keeps +your data, in ${escaped(root)}\\n`));
       expect(ran.stdout).toContain("Nothing was changed.");
-      // Not a terminal that shows colour here: the words alone.
-      expect(ran.stdout).not.toContain("\u001b[");
       expect(s.calls).toEqual([]);
       expect(existsSync(join(root, "versions", "1.0.0"))).toBe(true);
     },
@@ -154,7 +160,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = separateInstall();
       const s = steps();
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
@@ -186,7 +192,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = separateInstall();
       const s = steps({ code: 1, said: "Codex · a home\n  failed: its file could not be read\n" });
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
@@ -198,7 +204,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
         "  failed: its file could not be read\nttasks uninstall: the agent apps' entries could not all be taken back, so nothing else was changed.",
       );
       expect(existsSync(join(root, "versions", "1.0.0"))).toBe(true);
-      const script = await runMain(["uninstall", "--yes"], {
+      const script = await run(["uninstall", "--yes"], {
         home: root,
         main: { versionFolder, uninstallSteps: steps().uninstallSteps },
       });
@@ -213,7 +219,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       const { root, versionFolder } = separateInstall();
       chmodSync(join(root, "versions"), 0o500);
       try {
-        const ran = await runMain(["uninstall", "--yes"], {
+        const ran = await run(["uninstall", "--yes"], {
           home: root,
           tty: true,
           main: { versionFolder, uninstallSteps: steps().uninstallSteps },
@@ -241,7 +247,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
       const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ttasks-uninstall-cli-")));
       work.push(root);
       const s = steps();
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder: join(root, "versions", "1.0.0"), uninstallSteps: s.uninstallSteps },
@@ -258,7 +264,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = windowsInstall();
       const s = steps(undefined, ["ttasks.exe (process 4242, started by pwsh.exe)"]);
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: s.uninstallSteps },
@@ -289,7 +295,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = installHere();
       writeFileSync(join(versionFolder, "bin", "my-notes.txt"), "mine");
-      const ran = await runMain(["uninstall", "--yes"], {
+      const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
         main: { versionFolder, uninstallSteps: steps().uninstallSteps },
@@ -310,7 +316,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     async () => {
       const { root, versionFolder } = installHere();
       const asked: string[] = [];
-      const ran = await runMain(["uninstall", "--from-settings"], {
+      const ran = await run(["uninstall", "--from-settings"], {
         home: root,
         tty: true,
         ask: (question) => {
@@ -350,7 +356,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
           identity: { ...NOT_ELEVATED, package: packageIdentity({ TTASKS_PACKAGE: pkg }) },
         });
         const s = steps();
-        const ran = await runMain(["uninstall", "--from-settings"], {
+        const ran = await run(["uninstall", "--from-settings"], {
           home: root,
           tty: true,
           env: { TTASKS_PACKAGE: pkg },
