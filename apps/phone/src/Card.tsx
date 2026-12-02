@@ -158,14 +158,14 @@ export function Card(props: {
   }, [going]);
 
   return (
-    // Named for the tests, and kept a view of its own for it: the list under the sheet shows the
-    // same titles.
-    <View style={shared.fill} testID="card" collapsable={false}>
+    <View style={shared.fill}>
       <View style={[styles.bar, { borderColor: colors.line }]}>
         <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>
       <ScrollView
         ref={props.scroll}
+        // Named for the tests: the list under the sheet shows the same titles.
+        testID="card"
         contentContainerStyle={styles.body}
         // A tap on a button in the card, such as a subtask's Add, does not put the keyboard away.
         keyboardShouldPersistTaps="handled"

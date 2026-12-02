@@ -411,7 +411,19 @@ export function Space(props: {
       next.delete(hold.task.id);
       return next;
     });
+    setUndone((now) => new Map(now).set(hold.task.id, hold.task));
   };
+  /**
+   * Tasks whose check-off was taken back here, as they were: a check-off the computer had already
+   * taken leaves the task out of the feed until the reopening lands, and its card stays meanwhile.
+   */
+  const [undone, setUndone] = useState<ReadonlyMap<string, TaskRow>>(new Map());
+  useEffect(() => {
+    setUndone((now) => {
+      const still = [...now].filter(([id]) => view?.tasks.has(id) !== true);
+      return still.length === now.size ? now : new Map(still);
+    });
+  }, [view]);
 
   /** What the typed words say, read again as they change: the sheet shows it before Add. */
   const capture = useMemo(
@@ -455,9 +467,14 @@ export function Space(props: {
 
   const live = view?.link.kind === "connected";
   const openHeld = open === undefined ? undefined : held.get(open.id);
-  const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
+  const shownCard =
+    open === undefined
+      ? undefined
+      : (view?.tasks.get(open.id) ?? openHeld?.task ?? undone.get(open.id));
   const shownStep =
-    step === undefined ? undefined : (view?.tasks.get(step.id) ?? held.get(step.id)?.task);
+    step === undefined
+      ? undefined
+      : (view?.tasks.get(step.id) ?? held.get(step.id)?.task ?? undone.get(step.id));
   const sheet = useRef<TrueSheet>(null);
   /** The card's and the page's scroll views: the sheet drags by the one in front. */
   const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -918,6 +935,7 @@ export function Space(props: {
           setOpen(undefined);
           setStep(undefined);
           setReading(undefined);
+          setUndone(new Map());
         }}
       >
         {session.current === undefined ? null : (
