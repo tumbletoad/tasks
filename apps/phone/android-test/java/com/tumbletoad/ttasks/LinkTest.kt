@@ -373,7 +373,8 @@ class LinkTest {
   /**
    * A task's steps in its sheet: the open ones with their check, the finished one quiet. One is
    * checked off there with Undo for a moment, one is added there and comes back from the computer,
-   * and a step's title opens it in the same sheet.
+   * and a step's title opens it in the same sheet: Back returns to its task, the next closes the
+   * sheet.
    */
   @Test
   fun stepsInSheet() {
@@ -399,6 +400,11 @@ class LinkTest {
       failed(device, "a step's title did not open it")
     }
     if (bar(device) == -1) failed(device, "the sheet closed when a step opened")
+    device.pressBack()
+    shown(device, "Renew the passport")
+    if (bar(device) == -1) failed(device, "Back from a step closed the sheet")
+    device.pressBack()
+    holds(device, "the next Back did not close the sheet") { bar(device) == -1 }
   }
 
   /** With the computer away, a step added to a task waits in its Steps until the computer has it. */

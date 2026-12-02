@@ -438,7 +438,7 @@ try {
   check(await shows("Plan the trip"), "a task with steps shows");
   check(
     await instrument("stepsInSheet"),
-    "its sheet shows its steps, the finished one quiet; a step checked off and one added there, and a step opens in the same sheet",
+    "its sheet shows its steps, the finished one quiet; a step checked off and one added there; a step opens in the same sheet, and Back returns to its task",
   );
   await pull("steps.png", "24-steps");
   await restart();
