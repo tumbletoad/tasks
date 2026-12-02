@@ -145,9 +145,20 @@ function closest(key: string, fields: readonly string[]): string | undefined {
   return near[0];
 }
 
+/** At most this many of the fields a place takes, named beside an unknown one. */
+const FIELDS_NAMED = 20;
+
+/** The fields a place takes, as an unknown field's issue names them. */
+function fieldsHere(fields: readonly string[]): string {
+  const all = [...new Set(fields)];
+  const more = all.length - FIELDS_NAMED;
+  return `Fields here: ${all.slice(0, FIELDS_NAMED).join(", ")}${more > 0 ? `, and ${String(more)} more` : ""}`;
+}
+
 /**
  * One issue for each unknown key, at the key's own path with the field it was likely meant as,
- * when the key is shaped as a field's name; any other key is not repeated, as a value is not.
+ * when the key is shaped as a field's name; any other key is not repeated, as a value is not. The
+ * first key with no field close to it names the fields the place takes.
  */
 function unknownFields(
   keys: readonly string[],
@@ -157,12 +168,18 @@ function unknownFields(
   const fields = schema === undefined ? [] : fieldsAt(schema, path);
   const at = path.map(String);
   const named = keys.filter((k) => FIELD_NAME.test(k));
+  const lost = named.find((key) => closest(key, fields) === undefined);
   return [
     ...named.map((key) => {
       const meant = closest(key, fields);
       return {
         path: [...at, key].join("."),
-        message: meant === undefined ? "Unknown field" : `Unknown field; did you mean ${meant}?`,
+        message:
+          meant !== undefined
+            ? `Unknown field; did you mean ${meant}?`
+            : key === lost && fields.length > 0
+              ? `Unknown field. ${fieldsHere(fields)}`
+              : "Unknown field",
       };
     }),
     ...(named.length < keys.length ? [{ path: at.join("."), message: "Unknown field" }] : []),

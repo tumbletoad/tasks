@@ -1280,7 +1280,7 @@ describe("[A3.answers.refusal-again] a refused request wrote nothing, and is dec
   });
 });
 
-describe("[A3.answers.unknown-field] a refused field is named, with the field it was likely meant as", () => {
+describe("[A3.answers.unknown-field] a refused field is named, with the field it was likely meant as or the fields there", () => {
   test("a search with query, a draft with titel, a field no tool has, and a key that is no field's name", async () => {
     const search = await tool("search", { query: "fixture" });
     expect(search).toContain("- query: Unknown field; did you mean q?");
@@ -1293,7 +1293,26 @@ describe("[A3.answers.unknown-field] a refused field is named, with the field it
       message: "Unknown field; did you mean title?",
     });
     const far = await refusal("task.search", { zebra: 1 });
-    expect(far.data?.["issues"]).toEqual([{ path: "zebra", message: "Unknown field" }]);
+    expect(far.data?.["issues"]).toEqual([
+      { path: "zebra", message: expect.stringMatching(/^Unknown field\. Fields here: q, /u) },
+    ]);
+    // A name from another tool, with nothing close to it: the fields the draft takes, once.
+    const old = await refusal("task.add", {
+      tasks: [{ title: "Fixture draft", summary: "Fixture words", project: "Home" }],
+      request_id: rid(),
+    });
+    expect(old.data?.["issues"]).toEqual([
+      {
+        path: "tasks.0.summary",
+        message: expect.stringMatching(
+          /^Unknown field\. Fields here: title, brief, under, .*description, /u,
+        ),
+      },
+      { path: "tasks.0.project", message: "Unknown field" },
+    ]);
+    expect(renderError(old)).toMatch(
+      /^- tasks\.0\.summary: Unknown field\. Fields here: title, brief, under, .*description, /mu,
+    );
     // A key that is not shaped as a field's name may be text of a task: it is not repeated.
     const text = await tool("search", { q: "fixture", "Fixture secret plan": 1 });
     expect(text).toContain("- input: Unknown field");

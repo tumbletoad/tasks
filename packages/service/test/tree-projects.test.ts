@@ -470,7 +470,12 @@ describe("[S2.tree.projects.service] projects at any depth through organize on a
       { tasks: [{ title: "Twice", under: "Garden", project: "Beds" }] },
       AGENT,
     );
-    expect(twice.data["issues"]).toEqual([{ path: "tasks.0.project", message: "Unknown field" }]);
+    expect(twice.data["issues"]).toEqual([
+      {
+        path: "tasks.0.project",
+        message: expect.stringMatching(/^Unknown field\. Fields here: title, .*under/u),
+      },
+    ]);
   });
 
   test("what a draft names wins over where its folder lies: the top, another project, and a follow-up", async () => {
