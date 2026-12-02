@@ -102,6 +102,7 @@ A1.5.writer.cross-process
 A1.5.writer.file-names
 A1.5.writer.named-space
 A1.5.writer.worker
+A1.writes.order
 A2.3.1.default-space
 A2.3.1.hub.failed-migration
 A2.3.1.hub.migration-timeout
