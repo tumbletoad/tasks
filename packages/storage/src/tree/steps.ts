@@ -419,8 +419,8 @@ function stateOf(c: Stored, json: string | undefined): string | undefined {
     case "wrap":
       return fieldJson([value["wrap_state"] ?? null, value["outcome"] ?? null]);
     case "place":
-      // Where it stands: under which parent, and where among its children.
-      return fieldJson([value["parent_id"] ?? null, value["position"] ?? null]);
+      // Its parent: a person's own Undo may have put it at another place among the same children.
+      return fieldJson(value["parent_id"] ?? null);
     case "body":
       // A note's words, not when they were edited; a page's body is its words alone.
       return c.entity === "notes" ? fieldJson(value["body"] ?? null) : json;

@@ -169,21 +169,58 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(children(home, "project")).toEqual([garden, shed]);
   });
 
-  test("an agent's move away and back to another place among the same siblings keeps the step and says whose", () => {
-    const home = project("Home");
-    const garden = project("Garden");
-    const work = project("Work");
-    const [moved = ""] = tasksIn(home, "Oil the hinge");
-    byAgent("tasks.add", { tasks: [{ title: "Rake the leaves", under: garden }] });
+  test("a chain of a task's moves walks back and forth when its place in the middle was taken since", () => {
+    const [home, garden, work] = [project("Home"), project("Garden"), project("Work")];
+    const [first = "", moved = "", last = ""] = tasksIn(
+      home,
+      "Fix the gate",
+      "Oil the hinge",
+      "Paint the shed",
+    );
     send(["task.move", { task: moved, under: garden }]);
-    byAgent("tasks.add", { tasks: [{ title: "Sweep the path", under: garden }] });
+    send(["task.move", { task: moved, under: work }]);
+    const added = byAgent("tasks.add", { tasks: [{ title: "Rake the leaves", under: garden }] });
+    const [raked = ""] = (added.result as { tasks: { id: string }[] }).tasks.map((t) => t.id);
+    applied(undo());
+    expect(children(garden, "task")).toEqual([moved, raked]);
+    applied(undo());
+    expect(children(home, "task")).toEqual([first, moved, last]);
+    applied(redo());
+    expect(children(garden, "task")).toEqual([moved, raked]);
+    applied(redo());
+    expect(children(work, "task")).toEqual([moved]);
+    expect(children(garden, "task")).toEqual([raked]);
+  });
+
+  test("a chain of a project's moves walks back and forth when its place in the middle was taken since", () => {
+    const [moved, home, work] = [project("Garden"), project("Home"), project("Work")];
+    send(["project.move", { project: moved, under: home }]);
+    send(["project.move", { project: moved, under: work }]);
+    const shed = (
+      byAgent("project.create", { title: "Shed", under: home }).result as {
+        project: { id: string };
+      }
+    ).project.id;
+    applied(undo());
+    expect(children(home, "project")).toEqual([moved, shed]);
+    applied(undo());
+    expect(children(space(), "project")).toEqual([moved, home, work]);
+    applied(redo());
+    applied(redo());
+    expect(children(work, "project")).toEqual([moved]);
+    expect(children(home, "project")).toEqual([shed]);
+  });
+
+  test("an agent's move of the moved task to another parent since keeps the step and says whose", () => {
+    const [home, garden, work] = [project("Home"), project("Garden"), project("Work")];
+    const [moved = ""] = tasksIn(home, "Oil the hinge");
+    send(["task.move", { task: moved, under: garden }]);
     byAgent("task.move", { task: moved, under: work });
-    byAgent("task.move", { task: moved, under: garden });
     const kept = undo();
     expect(kept.status).toBe("unchanged");
     const named = (kept.result as { kept: { work: { by: { label: string } }[] } }).kept.work;
     expect(named.map((w) => w.by.label)).toEqual(["agent:codex"]);
-    expect(children(garden, "task").at(-1)).toBe(moved);
+    expect(children(work, "task")).toEqual([moved]);
   });
 
   test("the reader that names the next step for the command line names the writer's, after a routine's, a task's and a project's move", () => {

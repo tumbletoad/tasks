@@ -750,7 +750,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   be listed twice or not at all. Every project that stayed put is listed once.
 - Undo of a move puts a task or a project back at its place among its siblings. One that took that
   place since keeps it, and the moved one goes just before it. A project that took a new folder
-  name where it moved, because its own was taken there, keeps that name when it goes back.
+  name where it moved, because its own was taken there, keeps that name when it goes back. If an
+  agent moved it within the same parent since, your Undo of your own move still goes ahead, and
+  the agent's place for it there is not kept.
 - Undoing a reopen finishes the task again as yours; its wrap-up dates from its finish when it has
   outcome words, else from the Undo, as a dropped task's drop does.
 - One copy of a space at a time holds for one TTasks service. Two services with homes of their own
