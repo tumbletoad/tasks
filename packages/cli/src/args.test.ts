@@ -71,6 +71,21 @@ describe("[A2.3.10.cli.parse] arguments from cli-spec.json", () => {
     });
   });
 
+  test("[A2.3.10.cli.key] a key= the verb does not take is named, with the keys it takes", async () => {
+    for (const key of ["project", "summary", "description"]) {
+      const said = await usage(parse("set", ["M-14", `${key}=${SECRET}`]));
+      expect(said).toMatch(
+        new RegExp(`^ttasks set has no key ${key}=\. It takes title=, brief=,`, "u"),
+      );
+      expect(said).toContain("under=");
+      expect(said).not.toContain(SECRET);
+    }
+    // A text that only looks like a key, after --, is an argument.
+    expect(await usage(parse("set", ["M-14", "--", "project=Home"]))).toBe(
+      "ttasks set takes no more arguments",
+    );
+  });
+
   test("two positionals, a fixed value and a text read from stdin", async () => {
     expect((await parse("log", ["M-14", "-", "--kind", "evidence"], "From stdin\n")).input).toEqual(
       {

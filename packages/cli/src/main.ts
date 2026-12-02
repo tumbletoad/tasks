@@ -197,7 +197,9 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
       }
     }
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) {
+      return printUsage(io, globals.json, error.message, error.verb);
+    }
     // A failure the command did not turn into a body: its own body, else internal.
     return printError(io, globals.json, bodyOf(asAppError(error)));
   }

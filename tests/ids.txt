@@ -133,6 +133,7 @@ A2.3.10.cli.accept
 A2.3.10.cli.exit-codes
 A2.3.10.cli.help
 A2.3.10.cli.hints
+A2.3.10.cli.key
 A2.3.10.cli.parse
 A2.3.10.cli.space
 A2.3.10.cli.space-export

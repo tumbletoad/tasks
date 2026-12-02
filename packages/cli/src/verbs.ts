@@ -247,7 +247,7 @@ export async function runVerb(
         : () => io.readStdin();
     input = (await parseVerb(verb, args, stdin, base)).input;
   } catch (error) {
-    if (error instanceof UsageError) return printUsage(io, globals.json, error.message);
+    if (error instanceof UsageError) return printUsage(io, globals.json, error.message, error.verb);
     throw error;
   }
   // A mixed verb's read action (`ttasks project list`) is a read: no request ID, no base.
