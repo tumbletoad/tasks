@@ -304,7 +304,7 @@ class LinkTest {
     device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
       ?: failed(device, "the app did not say the computer is away")
     shown(device, "Answer the agent").click()
-    shown(device, "Fixture: which of the two exports?")
+    shown(device, ASKS)
     val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
       ?: failed(device, "no field for a note")
     field.click()
@@ -333,7 +333,8 @@ class LinkTest {
     shown(device, "Answer the agent").click()
     expand(device)
     shown(device, "Fixture answer from the phone")
-    if (!device.wait(Until.gone(By.text("Fixture: which of the two exports?")), WAIT_MS)) {
+    // Answered, the question leaves the top of the card; its words stay in the thread as the agent's.
+    if (!device.wait(Until.gone(By.text(ASKS)), WAIT_MS)) {
       failed(device, "the question the note answers still waits on the card")
     }
     val note = "Fixture second note from the phone"
@@ -558,5 +559,8 @@ class LinkTest {
   companion object {
     const val PAIRING_FILE = "/data/local/tmp/ttasks-pairing.txt"
     const val WAIT_MS = 60_000L
+
+    /** The head of a question that waits for the person, at the top of its card. */
+    const val ASKS = "Question from An agent"
   }
 }
