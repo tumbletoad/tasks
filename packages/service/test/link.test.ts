@@ -793,7 +793,7 @@ describe("[S5.link.steps] a phone reads a task's steps: the open ones in its fee
       expect(trashed.body["error"]).toEqual({
         code: "not_found",
         message:
-          "The task is in the Trash on the computer. Restore it there, then add the step again.",
+          "The task is in the Trash on the computer. Restore it there, then add the subtask again.",
         data: { rule: "phone_trash" },
       });
     },

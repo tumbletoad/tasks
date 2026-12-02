@@ -166,7 +166,7 @@ export function Steps(props: {
           autoFocus
           placeholder={WORDS.stepTitle}
           placeholderTextColor={colors.muted}
-          accessibilityLabel={WORDS.stepTitle}
+          accessibilityLabel={WORDS.newStep(task.title)}
         />
       ) : (
         <View style={styles.add}>

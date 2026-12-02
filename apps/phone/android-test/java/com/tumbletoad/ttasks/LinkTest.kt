@@ -390,7 +390,7 @@ class LinkTest {
     shown(device, "Connected")
     shown(device, "Plan the trip").click()
     expand(device)
-    shown(device, "Steps")
+    shown(device, "Subtasks")
     device.wait(Until.findObject(inSteps(By.text("Book the train"))), WAIT_MS)
       ?: failed(device, "an open step is not in the Steps")
     shown(device, "Renew the passport")
@@ -453,16 +453,16 @@ class LinkTest {
   private fun inSteps(selector: androidx.test.uiautomator.BySelector) =
     selector.hasAncestor(By.res("steps"))
 
-  /** "+ Step", the step's title, Enter: the field empties for the next. */
+  /** "+ Subtask", its title, Enter: the field empties for the next. */
   private fun addStep(device: UiDevice, title: String) {
-    shown(device, "+ Step").click()
-    val field = device.wait(Until.findObject(By.desc("A step")), WAIT_MS)
+    shown(device, "+ Subtask").click()
+    val field = device.wait(Until.findObject(By.desc("New subtask of Plan the trip")), WAIT_MS)
       ?: failed(device, "no field for a step")
     holds(device, "the keyboard did not come up for the step") { keyboardUp() }
     field.text = title
     device.pressEnter()
     holds(device, "Enter did not add the step") {
-      device.findObject(By.desc("A step"))?.text != title
+      device.findObject(By.desc("New subtask of Plan the trip"))?.text != title
     }
   }
 

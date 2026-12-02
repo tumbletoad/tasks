@@ -95,9 +95,11 @@ export const WORDS = {
   description: "Description",
   thread: "Notes and log",
   knowledge: "Knowledge",
-  steps: "Steps",
-  addStep: "+ Step",
-  stepTitle: "A step",
+  // A task's steps, in the page's word for them.
+  steps: "Subtasks",
+  addStep: "+ Subtask",
+  stepTitle: "Subtask",
+  newStep: (title: string) => `New subtask of ${title}`,
   dropped: (title: string) => `Dropped: ${title}`,
   fromAbove: "From above",
   question: (by: string) => `Question from ${by}`,
@@ -115,7 +117,7 @@ export const WORDS = {
   moreSources: (n: number) =>
     n === 1 ? "1 more on the computer" : `${String(n)} more on the computer`,
   moreSteps: (n: number) =>
-    n === 1 ? "1 more step on the computer" : `${String(n)} more steps on the computer`,
+    n === 1 ? "1 more subtask on the computer" : `${String(n)} more subtasks on the computer`,
   /** A priority of 1, 2 or 3; none (4) shows nothing. */
   level: (n: number) => `P${String(n)}`,
   who: (by: string) =>

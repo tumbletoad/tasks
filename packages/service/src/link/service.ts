@@ -157,7 +157,7 @@ const IN_TRASH: Readonly<Record<string, string>> = {
   "/api/v1/op/entry.add":
     "The task is in the Trash on the computer. Restore it there, then send the note again.",
   "/api/v1/op/task.add":
-    "The task is in the Trash on the computer. Restore it there, then add the step again.",
+    "The task is in the Trash on the computer. Restore it there, then add the subtask again.",
 };
 
 /** A check-off refused because the task has open steps, in the page's words for them. */
