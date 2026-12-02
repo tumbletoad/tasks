@@ -250,10 +250,11 @@ function liveDoors(home: string, path: string): Door[] {
       ways: WAYS,
       ask: (space) => rpc("cli-interactive", "op/call", status(space)),
     },
-    // An agent's shell that is no session takes the one space served, as it opens.
+    // An agent's shell that is no session names its space: told so when it names none.
     {
       name: "an agent's shell",
       ways: WAYS,
+      otherwise: { default: "invalid_input space final" },
       ask: (space) => rpc("cli-agent", "op/call", status(space)),
     },
     // A bridge settles its space at the bind, from its entry or the default. A name or a folder

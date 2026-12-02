@@ -1,8 +1,7 @@
 // The machine's default space (A2 3.1, 3.2.4, 3.10.5; A5 3.3; A7 M5.01): Make default over the
 // UI's HTTP route and `space/use` over the socket write `[service] default_space` to machine.toml,
 // and the default decides only what a new tab (a feed subscription that names no space) and an
-// unbound call of the person use. A tab that names its space, and an agent's CLI, never get it:
-// an agent's CLI takes the one space served, else names one.
+// unbound call of the person use. A tab that names its space, and an agent's CLI, never get it.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -36,20 +35,6 @@ describe("[A2.3.1.default-space] Make default and the machine's default space", 
       const world = await httpWorld("default-space");
       worlds.push(world);
       const user = await world.user();
-      // One space served: an agent's shell works there without naming it.
-      const shell = await classSession(world.home, world.service.endpoint.path, "cli-agent", {
-        CLAUDECODE: "1",
-      });
-      try {
-        const status = (await shell.call(
-          "op/call",
-          { op: "space.status", input: {} },
-          { timeoutMs: 60_000 },
-        )) as { space?: { name?: string } };
-        expect(status.space?.name).toBe("Mira");
-      } finally {
-        shell.close();
-      }
       const created = (await user.call(
         "space/create",
         { name: "Studio", path: join(world.root, "s", "studio"), ref_prefix: "S" },

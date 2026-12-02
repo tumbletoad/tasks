@@ -998,11 +998,7 @@ function pickByRule(host: OpsHost, caller: Caller, named: string | undefined): U
     if (isAmbiguity(found)) throw ambiguousError();
     return answerFor(live, found, wanted);
   }
-  // An agent's shell never takes the default, which the person may change while it works: the
-  // one space served, else the one it names.
   if (caller.class === "cli-agent") {
-    const only = onlySpace(live);
-    if (only !== undefined && only !== "several") return answerFor(live, only, undefined);
     throw invalid(
       "space",
       "Name the space",
