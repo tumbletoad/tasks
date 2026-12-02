@@ -979,6 +979,7 @@ S2.tree.web.organize
 S2.tree.web.unserved
 S2.tree.web.walk
 S2.under.service
+S3.add.service
 S3.files.content
 S3.files.kill
 S3.files.layout
@@ -988,6 +989,7 @@ S3.files.pass
 S3.files.refresh
 S3.files.service
 S3.files.settings
+S3.tree.drafts-checked
 S3.update.service
 S5.link.answers
 S5.link.capture-once
