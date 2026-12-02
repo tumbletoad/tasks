@@ -164,6 +164,8 @@ export function Card(props: {
       </View>
       <ScrollView
         ref={props.scroll}
+        // Named for the tests: the list under the sheet shows the same titles.
+        testID="card"
         contentContainerStyle={styles.body}
         // A tap on a button in the card, such as a subtask's Add, does not put the keyboard away.
         keyboardShouldPersistTaps="handled"

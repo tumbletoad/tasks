@@ -36,6 +36,7 @@ import {
   type SpaceView,
 } from "@ttasks/client/link";
 import {
+  aboveTitle,
   questionsWaiting,
   stepsOf,
   trail,
@@ -410,7 +411,19 @@ export function Space(props: {
       next.delete(hold.task.id);
       return next;
     });
+    setUndone((now) => new Map(now).set(hold.task.id, hold.task));
   };
+  /**
+   * Tasks whose check-off was taken back here, as they were: a check-off the computer had already
+   * taken leaves the task out of the feed until the reopening lands, and its card stays meanwhile.
+   */
+  const [undone, setUndone] = useState<ReadonlyMap<string, TaskRow>>(new Map());
+  useEffect(() => {
+    setUndone((now) => {
+      const still = [...now].filter(([id]) => view?.tasks.has(id) !== true);
+      return still.length === now.size ? now : new Map(still);
+    });
+  }, [view]);
 
   /** What the typed words say, read again as they change: the sheet shows it before Add. */
   const capture = useMemo(
@@ -454,9 +467,14 @@ export function Space(props: {
 
   const live = view?.link.kind === "connected";
   const openHeld = open === undefined ? undefined : held.get(open.id);
-  const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
+  const shownCard =
+    open === undefined
+      ? undefined
+      : (view?.tasks.get(open.id) ?? openHeld?.task ?? undone.get(open.id));
   const shownStep =
-    step === undefined ? undefined : (view?.tasks.get(step.id) ?? held.get(step.id)?.task);
+    step === undefined
+      ? undefined
+      : (view?.tasks.get(step.id) ?? held.get(step.id)?.task ?? undone.get(step.id));
   const sheet = useRef<TrueSheet>(null);
   /** The card's and the page's scroll views: the sheet drags by the one in front. */
   const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -586,6 +604,7 @@ export function Space(props: {
         ) : (
           <Row
             change={section.key === "changes" ? changeOf.get(item.id) : undefined}
+            above={aboveTitle(item, shown)}
             snippet={section.key === "computer" ? snippets.get(item.id) : undefined}
             task={item}
             done={held.has(item.id) || item.lifecycle !== "active"}
@@ -664,12 +683,14 @@ export function Space(props: {
     Keyboard.dismiss();
     setStep(next);
   };
-  /** A task's card, with its steps. Checked off there, it goes back to where it was opened from. */
+  /**
+   * A task's card, with its steps. Checked off there, it stays, done with its Undo for the moment;
+   * then the task leaves the feed and the card closes, or a step's goes back to its task.
+   */
   const cardFor = (
     task: TaskRow,
     scroll: Scroll,
     thread: RefObject<number | undefined>,
-    checked: () => void,
     linked: SpaceSession,
   ) => {
     const hold = held.get(task.id);
@@ -721,10 +742,7 @@ export function Space(props: {
           />
         }
         onClose={close}
-        onCheck={(row) => {
-          check(row);
-          checked();
-        }}
+        onCheck={check}
         onPage={setReading}
       />
     );
@@ -917,6 +935,7 @@ export function Space(props: {
           setOpen(undefined);
           setStep(undefined);
           setReading(undefined);
+          setUndone(new Map());
         }}
       >
         {session.current === undefined ? null : (
@@ -929,7 +948,7 @@ export function Space(props: {
                   reading === undefined && shownStep === undefined ? null : styles.hidden,
                 ]}
               >
-                {cardFor(cardShown, cardScroll, threadAt, close, session.current)}
+                {cardFor(cardShown, cardScroll, threadAt, session.current)}
               </View>
             )}
             {shownStep === undefined ? null : (
@@ -937,15 +956,7 @@ export function Space(props: {
                 key={shownStep.id}
                 style={[shared.fill, reading === undefined ? null : styles.hidden]}
               >
-                {cardFor(
-                  shownStep,
-                  stepScroll,
-                  stepThreadAt,
-                  () => {
-                    setStep(undefined);
-                  },
-                  session.current,
-                )}
+                {cardFor(shownStep, stepScroll, stepThreadAt, session.current)}
               </View>
             )}
             {reading === undefined ? null : (
@@ -985,6 +996,8 @@ const needsYou = (task: TaskRow) => questionsWaiting(task) > 0 || task.run?.stat
 function Row(props: {
   /** In Changes: who changed it, and when. */
   change: TaskChange | undefined;
+  /** A subtask's task, by its title, in the muted place the page names it. */
+  above: string | undefined;
   /** Found by the computer: where it matched. */
   snippet?: string | undefined;
   task: TaskRow;
@@ -1024,6 +1037,11 @@ function Row(props: {
         >
           {task.title}
         </Text>
+        {props.above === undefined ? null : (
+          <Text style={[shared.small, { color: colors.muted }]} numberOfLines={1}>
+            {props.above}
+          </Text>
+        )}
         {asks ? (
           <Text style={[styles.needs, { color: colors.accent }]}>{WORDS.needsYou}</Text>
         ) : null}

@@ -1040,3 +1040,4 @@ S5.phone.steps-read
 S5.phone.version
 S5.phones.e2e
 S5.phones.web
+S5.store.above-title

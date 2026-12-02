@@ -24,7 +24,7 @@ import { useEdits } from "../edit/useEdits.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
 import { useIntl } from "react-intl";
-import type { NodeRow, TaskRow } from "@ttasks/client/store";
+import { aboveTitle, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { agentMarker } from "../task/runs.ts";
 import { placeFact, sourceFacts } from "../task/sources.ts";
 import { classes } from "../app/css.ts";
@@ -350,9 +350,7 @@ function RowView({
   const edits = useEdits();
   const kept = useKeptActions(live.spaceId ?? "", task, edits.sending(task.id));
   // A subtask's task above it, by its title, while the page holds it.
-  const above = useSyncExternalStore(live.subscribe, () =>
-    task.above === undefined ? undefined : live.getState().tasks.get(task.above)?.title,
-  );
+  const above = useSyncExternalStore(live.subscribe, () => aboveTitle(task, live.getState().tasks));
   const model = renderRow(
     {
       task,
