@@ -30,7 +30,7 @@ export interface LocalCommand {
 const OPEN_HELP = `Usage: ${CLI_NAME} open [<space>] [--task <ref>] [--browser] [--no-sandbox | --sandbox]
        ${CLI_NAME} open [<space>] [--task <ref>] --print-url
 
-Opens ${PRODUCT_NAME} signed in: in its window where the install has one (Linux), else in the
+Opens ${PRODUCT_NAME} signed in: in its window where the install has one, else in the
 browser. Starts the service first when it is not running. When the window does not start, the
 browser opens instead and the page says why.
 

@@ -170,7 +170,6 @@ export function renderBootstrap(
   return substitute(readFileSync(BOOTSTRAP_TEMPLATES[kind], "utf8"), {
     PRODUCT: PRODUCT_ID,
     PRODUCT_NAME,
-    HOME_VAR: `${ENV_PREFIX}HOME`,
     VERSION: version,
     REPOSITORY: RELEASE_REPOSITORY,
     INSTALLER: installerName(kind, version, build),

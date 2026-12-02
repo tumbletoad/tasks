@@ -230,18 +230,20 @@ const live = (said: string) => {
   installerSaid = said;
 };
 
-// 1. The daily install. Its output closes once the `open` at the line's end has ended too: that
-// open inherits it.
+// 1. The daily install. A first install ends with the window open; on this elevated runner the
+// service does not run, so it opens nothing, and says nothing of it either.
+let said: string;
 if (testLine) {
   const served = await serveFolder();
   try {
     const pasted = await run(
-      "the pasted line: its downloads, the installer and the open at its end",
+      "the pasted line: its downloads and the installer",
       INSTALL_MS,
       "powershell.exe",
       ["-NoProfile", "-Command", `irm ${served.origin}/install-test.ps1 | iex`],
       { env: { TTASKS_TEST_RELEASE: served.origin }, live },
     );
+    said = pasted.said;
     check("the pasted line makes this account's daily install", pasted.status === 0, pasted.said);
   } finally {
     served.close();
@@ -254,9 +256,15 @@ if (testLine) {
     ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, installer), "-Source", dist],
     { live },
   );
+  said = installed.said;
   check("the installer makes this account's daily install", installed.status === 0, installed.said);
 }
-// What the line opened at its end goes, so the checks below start the window themselves.
+check(
+  "a window that cannot open after the install is not reported as a failure",
+  !/^error [a-z_]+:/m.test(said),
+  said,
+);
+// Whatever the install left running goes, so the checks below start the window themselves.
 await endProgram();
 
 // 2. Read back.

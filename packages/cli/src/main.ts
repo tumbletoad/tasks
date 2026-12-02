@@ -146,9 +146,7 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         return await doctor(io, globals, args, options);
       case "install":
         // The install scripts' hand-over. Loaded only for this command: it loads storage.
-        return await (
-          await import("./install.ts")
-        ).installCommand(io, globals, args, options.versionFolder);
+        return await (await import("./install.ts")).installCommand(io, globals, args, options);
       case "update":
         // The updater. Loaded only for this command: it loads storage for its lock.
         return await (

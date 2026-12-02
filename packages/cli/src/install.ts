@@ -16,7 +16,9 @@
 //      install only names it,
 //   5. when this install's service runs another version, the last lines say so and name the
 //      restart. A person at a terminal is asked once whether to restart it now: a restart ends
-//      background runs, so it never happens unasked.
+//      background runs, so it never happens unasked,
+//   6. the daily install's first install opens the window, as its Start menu or app grid entry
+//      does. An update or a repair opens nothing.
 // It loads the service's install code, and with it storage, only for this command.
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
@@ -27,6 +29,7 @@ import { hostFacts, type Layout } from "@ttasks/service/paths";
 import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
 import type { Io } from "./io.ts";
+import { openCommand, type OpenOptions } from "./open.ts";
 import { printUsage } from "./output.ts";
 import { windowApp } from "./window.ts";
 
@@ -62,8 +65,9 @@ export async function installCommand(
   io: Io,
   globals: Globals,
   args: readonly string[],
-  versionFolder: string | undefined,
+  options: OpenOptions,
 ): Promise<number> {
+  const { versionFolder } = options;
   const parsed = parse(args);
   if (parsed === undefined) return printUsage(io, globals.json, INSTALL_USAGE);
   if (versionFolder === undefined) {
@@ -187,7 +191,29 @@ export async function installCommand(
       service,
     );
   }
+  if (daily && finished.first) await openAfterInstall(io, globals, options);
   return 0;
+}
+
+/**
+ * The end of a first install: TTasks opens in its window, as `ttasks open` opens it. The install
+ * has finished and its message says how to open it, so where the window cannot open (no display,
+ * an agent's shell, a service that does not start) this says nothing.
+ */
+export async function openAfterInstall(
+  io: Io,
+  globals: Globals,
+  options: OpenOptions,
+): Promise<void> {
+  if (globals.json || windowApp(options.versionFolder, io) === undefined) return;
+  let notes = "";
+  const quiet: Io = {
+    ...io,
+    stderr: (text) => {
+      notes += text;
+    },
+  };
+  if ((await openCommand(quiet, globals, [], options)) === 0) io.stderr(notes);
 }
 
 /** What the end of an install knows, for its message. */

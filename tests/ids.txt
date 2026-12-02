@@ -160,6 +160,7 @@ A2.3.12.4.build.archives
 A2.3.12.4.build.signing
 A2.3.12.4.install.installed-root
 A2.3.12.4.install.message
+A2.3.12.4.install.opens
 A2.3.12.4.install.render
 A2.3.12.4.install.replace
 A2.3.12.4.install.restart

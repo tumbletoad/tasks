@@ -10,8 +10,9 @@
 //   1. The bootstrap with `--source <dist>`: the daily install. Then the command in ~/.local/bin,
 //      the launcher entry in ~/.local/share/applications, the service install asked of systemctl
 //      (the account's stand-in: no real user manager reads a throwaway home), and the window the
-//      bootstrap opened, with the window class the entry names (what a dock matches). One space,
-//      made over a session of the person's class.
+//      first install opened, with the window class the entry names (what a dock matches). The
+//      bootstrap run again repairs the install and opens no window. One space, made over a session
+//      of the person's class.
 //   2. The window, driven by Playwright: it signs in by itself (the page reaches the space's route,
 //      which it does only after the service accepted its token), keeps no token in localStorage,
 //      stays on the service's origin when the page navigates away, and opens no popup.
@@ -221,7 +222,11 @@ try {
     existsSync(account.systemctlLog) &&
       readFileSync(account.systemctlLog, "utf8").includes("--user"),
   );
-  check("the bootstrap opened the window", windows() !== "");
+  check(
+    "the first install opened the window and said so",
+    windows() !== "" && installed.stdout.includes(IN_WINDOW),
+    installed.stdout,
+  );
   const tree = run("xwininfo", ["-root", "-tree"]).stdout;
   check(
     "the window's class is the entry's StartupWMClass",
@@ -232,6 +237,13 @@ try {
       .join("\n"),
   );
   closeWindows();
+  // The same line again is a repair: it opens nothing.
+  const repaired = run("sh", [join(dist, bootstrap ?? "install.sh"), "--source", dist]);
+  check(
+    "the bootstrap run again repairs the install and opens no window",
+    repaired.status === 0 && !repaired.stdout.includes(IN_WINDOW) && windows() === "",
+    `${repaired.stdout}\n${repaired.stderr}`,
+  );
   const user = await personSession();
   try {
     await ownSpace(user, { name: "Smoke", path: join(home, "ttasks-smoke-spaces", "smoke") });
