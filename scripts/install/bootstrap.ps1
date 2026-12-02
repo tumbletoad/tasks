@@ -14,8 +14,9 @@
 #   3. runs the installer in Windows PowerShell, with the execution policy set aside for that one
 #      process only (a stock Windows runs no saved script otherwise). It checks the signature of
 #      SHA256SUMS against the release keys it pins and the archive against SHA256SUMS before
-#      anything from the archive runs, and changes nothing when a check fails;
-#   4. removes the temporary folder, and opens @@PRODUCT_NAME@@.
+#      anything from the archive runs, and changes nothing when a check fails. A first install
+#      ends with @@PRODUCT_NAME@@ open in its window;
+#   4. removes the temporary folder.
 # Everything is inside the one block below, which its last line closes: a download cut off before
 # it runs nothing. Nothing it downloads is marked as coming from the internet. This script itself is
 # trusted as GitHub serves it; the installer only by the SHA-256 written here; the archive only by
@@ -74,11 +75,5 @@
     if ($LASTEXITCODE -ne 0) { Stop-Install 'The installer stopped. It says why above.' }
   } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
-  }
-
-  # The daily install's window, from the Start menu's own launcher.
-  if ([string]::IsNullOrEmpty($env:@@HOME_VAR@@)) {
-    $window = Join-Path ([Environment]::GetFolderPath('UserProfile')) ".local\bin\$($Product)w.exe"
-    if (Test-Path -LiteralPath $window) { & $window open }
   }
 }
