@@ -5,7 +5,7 @@
 // is one by this check's own predicate. Making them one rule would change which commit a warning
 // names; the two stay as they are. Its statements run on a reader whose `tasks`, `notes` and
 // others may be views, so the tree's own tables are named `main.`.
-import { filedIntoNewGroup, undoRule, type KindRows } from "../undo-rule.ts";
+import { undoRule, type KindRows } from "../undo-rule.ts";
 
 /** The kind of the node change row `a` is of. */
 const kindOf = (a: string): string => `(SELECT kind FROM main.nodes WHERE id = ${a}.entity_id)`;
@@ -61,15 +61,10 @@ const note = (kinds: "note" | "entry"): string =>
   `${kinds === "note" ? "" : "coalesce("}(SELECT kind FROM main.notes WHERE id = c.entity_id)` +
   (kinds === "note" ? " = 'note')" : ", '') <> 'learning')");
 
-/** The project a place is under, and the project above that one: the area and project it names. */
-const PLACE_PARENT = "json_extract(c.after, '$.parent_id')";
-const INTO =
-  `CASE WHEN (SELECT kind FROM main.nodes WHERE id = ${PLACE_PARENT}) = 'project' ` +
-  `THEN ${PLACE_PARENT} END, (SELECT up.id FROM main.nodes x JOIN main.nodes up ` +
-  `ON up.id = x.parent_id WHERE x.id = ${PLACE_PARENT} AND x.kind = 'project' AND up.kind = 'project')`;
-
-/** A task's move into an area or project that the same person's commit right before made. */
-const INTO_NEW_GROUP = filedIntoNewGroup(INTO, project("g"));
+/** A project node's change row `c` of commit `c.seq` that also moved it. */
+const PROJECT_MOVED =
+  "EXISTS (SELECT 1 FROM main.changes d WHERE d.seq = c.seq AND d.entity = 'nodes' " +
+  "AND d.entity_id = c.entity_id AND d.field = 'place')";
 
 /** How the tree's change rows show each kind the service's check takes (undo-rule.ts). */
 const KINDS: KindRows = {
@@ -86,11 +81,11 @@ const KINDS: KindRows = {
     // A page's words; a node's texts, the words alone.
     `OR (c.entity = 'pages' AND c.field IN ('title', 'brief', 'body')) OR ${TEXTS}`,
   inbox: `${taskField("c", "inbox")} OR (${taskField("c", "status")} AND ${sameTask("inbox")})`,
-  // A task's first filing: from under no project.
-  filing:
-    `(${taskField("c", "grouping")} AND coalesce((SELECT kind FROM main.nodes ` +
-    "WHERE id = json_extract(c.before, '$.parent_id')), '') <> 'project') " +
-    `OR (${taskField("c", "grouping")} AND ${INTO_NEW_GROUP})`,
+  // A routine's move too, as the writer takes it.
+  move:
+    `${taskField("c", "grouping")} OR (c.entity = 'nodes' AND c.field = 'place' ` +
+    `AND ${kindOf("c")} = 'routine') OR (${project("c")} AND (c.field = 'place' ` +
+    `OR (c.field = 'slug' AND ${PROJECT_MOVED})))`,
   group:
     `(${project("c")} AND (c.action = 'create' OR (c.field = 'archived' ` +
     "AND (json_extract(c.before, '$') IS NOT NULL OR json_extract(c.after, '$') IS NOT NULL)))) " +

@@ -1,12 +1,12 @@
 // Undo and Redo on the tree, by the one rule of undo-rule.ts: a person's commit is a step when every
 // row it changed is of the few kinds Undo is for (a check-off or a reopen, the Trash and out of it,
-// a removed note or source, words, out of the Inbox, a first filing or one into a project just made, a
-// dismissal, a new project, an archive or unarchive, a routine's time done or skipped). Undo takes a step back with the ordinary
-// commands that write what its change rows held before, and Redo does the same to the undo's own
-// commit. Neither writes over a change made since, by anyone: only where every field it writes
-// still stands as the step left it, and never taking a task or a note out of sight that someone
-// else worked on since. A step that newer work keeps, or whose opposite cannot be applied, leaves
-// the stack, and the answer says whose work or why.
+// a removed note or source, words, out of the Inbox, a task's or a project's move, a dismissal, a
+// new project, an archive or unarchive, a routine's time done or skipped). Undo takes a step back
+// with the ordinary commands that write what its change rows held before, and Redo does the same to
+// the undo's own commit. Neither writes over a change made since, by anyone: only where every field
+// it writes still stands as the step left it, and never taking a task or a note out of sight that
+// someone else worked on since. A step that newer work keeps, or whose opposite cannot be applied,
+// leaves the stack, and the answer says whose work or why.
 import { newerBy } from "@ttasks/contracts/newer-work";
 import type { Connection, Row } from "../driver.ts";
 import { misuse } from "../errors.ts";
@@ -14,13 +14,7 @@ import { formatTaskRef } from "../refs.ts";
 import { columnsValue, fieldJson } from "../write/fields.ts";
 import type { HistoryRun, Tx } from "./tx.ts";
 import { columnsOf, isEntity, TreeProblem } from "./fields.ts";
-import {
-  filedIntoNewGroup,
-  newerSql,
-  RUNS_OF_TASK,
-  undoRule,
-  type KindRows,
-} from "../undo-rule.ts";
+import { newerSql, RUNS_OF_TASK, undoRule, type KindRows } from "../undo-rule.ts";
 
 /** A change row `c` of commit `c.seq` whose node the same commit also changed `field` of. */
 const sameNode = (field: string): string =>
@@ -29,16 +23,6 @@ const sameNode = (field: string): string =>
 
 const IS_TASK = "EXISTS (SELECT 1 FROM tasks k WHERE k.id = c.entity_id)";
 const IS_PROJECT = "EXISTS (SELECT 1 FROM nodes p WHERE p.id = c.entity_id AND p.kind = 'project')";
-
-/**
- * A move of node row `c` into a project the same person's commit right before made, or into one
- * inside such a project, as today's rule takes a task's new area and its new project alike.
- */
-const INTO_NEW_PROJECT = filedIntoNewGroup(
-  "json_extract(c.after, '$.parent_id'), (SELECT up.parent_id FROM nodes up " +
-    "WHERE up.id = json_extract(c.after, '$.parent_id'))",
-  "g.entity = 'nodes' AND json_extract(g.after, '$.kind') = 'project'",
-);
 
 /** How the tree's change rows show each kind Undo is for (undo-rule.ts). */
 const KINDS: KindRows = {
@@ -70,10 +54,9 @@ const KINDS: KindRows = {
   inbox:
     "(c.entity = 'tasks' AND c.field = 'inbox') " +
     `OR (c.entity = 'tasks' AND c.field = 'status' AND ${sameNode("inbox")})`,
-  filing:
-    `(c.entity = 'nodes' AND c.field = 'place' AND ${IS_TASK} ` +
-    "AND json_extract(c.before, '$.parent_id') = (SELECT space_id FROM space)) " +
-    `OR (c.entity = 'nodes' AND c.field = 'place' AND ${IS_TASK} AND ${INTO_NEW_PROJECT})`,
+  move:
+    `(c.entity = 'nodes' AND c.field = 'place' AND (${IS_TASK} OR ${IS_PROJECT})) ` +
+    `OR (c.entity = 'nodes' AND c.field = 'slug' AND ${IS_PROJECT} AND ${sameNode("place")})`,
   // An archive pauses the routines in its project, and an unarchive leaves them paused.
   // A project made for a folder is one step, its folder coming along, as today's is.
   group:
@@ -212,6 +195,15 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
         if (Object.keys(words).length > 0) {
           calls.push({ command: "node.set", input: { node: id, ...words } });
         }
+        // Back under its parent, at its place there. The free name it took there stays its name.
+        const place = of("place");
+        if (place !== undefined) {
+          const was = columns(place.before);
+          calls.push({
+            command: "project.move",
+            input: { project: id, under: was["parent_id"], position: was["position"] },
+          });
+        }
         const agents = of("for_agents");
         if (agents !== undefined) {
           calls.push({
@@ -247,12 +239,13 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       }
       const set: Record<string, unknown> = {};
       for (const c of group) {
-        if (c.field === "place")
+        if (c.field === "place") {
+          const was = columns(c.before);
           calls.push({
             command: "task.move",
-            input: { task: id, under: columns(c.before)["parent_id"] },
+            input: { task: id, under: was["parent_id"], position: was["position"] },
           });
-        else if (c.field !== null) set[c.field] = parsed(c.before);
+        } else if (c.field !== null) set[c.field] = parsed(c.before);
       }
       if (Object.keys(set).length > 0)
         calls.push(
@@ -426,6 +419,7 @@ function stateOf(c: Stored, json: string | undefined): string | undefined {
     case "wrap":
       return fieldJson([value["wrap_state"] ?? null, value["outcome"] ?? null]);
     case "place":
+      // Its parent: a person's own Undo may have put it at another place among the same children.
       return fieldJson(value["parent_id"] ?? null);
     case "body":
       // A note's words, not when they were edited; a page's body is its words alone.

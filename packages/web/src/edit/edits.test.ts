@@ -130,7 +130,6 @@ class World {
       failed: () => false,
       onChanges: (listener) => this.store.onChanges(listener),
       rowOf: (ref) => [...this.store.getState().tasks.values()].find((t) => t.ref === ref),
-      space: () => SPACE.id,
       instances: () => this.instances,
       levels: () => this.levels,
       newRequest: () => `rq-${String((requests += 1))}`,
@@ -1591,7 +1590,7 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
     expect(w.lastToast()?.text).toEqual({ id: "toast.newerFirst" });
   });
 
-  test("a change whose old value the page cannot choose again keeps Undo: out of the Inbox, and a first area; a move between areas does not", async () => {
+  test("a change whose old value the page cannot choose again keeps Undo: out of the Inbox, a first area, and a move from one area to another; a priority does not", async () => {
     const w = new World([task(1, { inbox: true }), task(2), task(3, { parent: "a_home" })]);
     const answered = (ref: string) => () => ({
       result: "updated",
@@ -1600,17 +1599,22 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       as_of: w.asOf(11),
       warnings: [],
     });
+    const undo = { kind: "undo", action: { label: { id: "toast.undo" } } };
     w.answer("task.update", answered("M-1"));
     w.edits.edit(task(1, { inbox: true }), triageChange("open"));
-    expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
+    expect(w.lastToast()).toMatchObject(undo);
     w.answer("task.update", answered("M-2"));
     w.edits.edit(task(2), groupingChange({ id: "a_home", title: "Home" }, undefined));
-    expect(w.lastToast()).toMatchObject({ kind: "undo", action: { label: { id: "toast.undo" } } });
+    expect(w.lastToast()).toMatchObject(undo);
     w.answer("task.update", answered("M-3"));
     w.edits.edit(
       task(3, { parent: "a_home" }),
       groupingChange({ id: "a_yard", title: "Yard" }, undefined),
     );
+    expect(w.lastToast()).toMatchObject(undo);
+    await flush();
+    w.answer("task.update", answered("M-2"));
+    w.edits.edit(task(2), priorityChange(1));
     expect(w.lastToast()).toBeUndefined();
     await flush();
   });
