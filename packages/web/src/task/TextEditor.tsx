@@ -47,11 +47,8 @@ const line = classes(unsaved, ["line", "why", "act", "value"]);
 /** A log entry's own limit, the writer's: shorter than a note's or a description's. */
 export const LOG_MAX = 16_384;
 
-/**
- * How many boxes have opened on this page. A box that closes gives the focus back to its pen a frame
- * later, once the pen is drawn again: only if no box opened meanwhile, which has the keys.
- */
-const boxes = { opened: 0 };
+/** The frame in which the last box closed gives the focus back to its pen: one at a time. */
+const returning = { frame: 0 };
 
 /**
  * The pen that opens a text for the person to correct: always in sight, named for what it edits.
@@ -299,15 +296,21 @@ export function TextEditor({
   );
   /**
    * Closes the box. When the focus was in it, as after a key, it goes to the field's pen or Add once
-   * that is drawn again; a click elsewhere keeps the focus where it went.
+   * that is drawn again, unless the person went somewhere meanwhile: only while the focus is still
+   * where the closed box left it, on the page or the window it stood in, which both hold the pen,
+   * and only for the box that closed last. A click elsewhere keeps the focus where it went.
    */
   const close = (saved: string | undefined) => {
     const inBox = box.current?.contains(document.activeElement) ?? false;
     onDone(saved);
     if (!inBox || opener === undefined) return;
-    const before = boxes.opened;
-    requestAnimationFrame(() => {
-      if (boxes.opened === before) opener.current?.focus({ preventScroll: true });
+    cancelAnimationFrame(returning.frame);
+    returning.frame = requestAnimationFrame(() => {
+      const pen = opener.current;
+      const now = document.activeElement;
+      if (pen !== null && (now === null || !now.isConnected || now.contains(pen))) {
+        pen.focus({ preventScroll: true });
+      }
     });
   };
   /** A save on its way: the box takes no other. */
@@ -323,7 +326,6 @@ export function TextEditor({
   };
   useLayoutEffect(fit);
   useEffect(() => {
-    boxes.opened += 1;
     const area = field.current;
     area?.focus({ preventScroll: true });
     area?.setSelectionRange(area.value.length, area.value.length);
