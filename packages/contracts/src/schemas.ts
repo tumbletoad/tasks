@@ -85,7 +85,7 @@ export const Base = z
 export const GroupBase = z
   .string()
   .max(40)
-  .describe("as_of of the organize list that showed the group, or of your write of it");
+  .describe("as_of of the organize list that showed the project, or of your write of it");
 
 /** Each entry that takes it gives it the default `"apply"` in its `defaults`. */
 export const Mode = z
@@ -463,7 +463,7 @@ export const CompactTaskRow = z.strictObject({
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   parent: z.string().describe("The node it sits under: a task, a project or the space"),
   above: TaskId.describe("The task it is a step of").optional(),
-  position: z.string().describe("Order key within its group"),
+  position: z.string().describe("Order key among its siblings"),
   wrap_state: WrapState.optional(),
   completed_at: Millis.describe("When it was completed").optional(),
   finished_at: Millis.describe("When it was completed or dropped").optional(),

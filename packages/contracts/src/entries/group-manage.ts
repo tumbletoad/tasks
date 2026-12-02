@@ -45,7 +45,7 @@ export const GROUP_CURSOR = new RegExp(`^sp_${B32}\\.(?:${POSITION}\\.)+p_${B32}
 const CURSOR_LENGTH = 330;
 
 export const GroupManageInput = z.strictObject({
-  action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a group"),
+  action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a project"),
   path: safeLine(250)
     .describe('A project by path ("Home/Garden") or ID; list: it and all under it')
     .optional(),

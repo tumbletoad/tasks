@@ -35,7 +35,7 @@ export interface ErrorSpec {
  */
 export const ERROR_CODES = {
   invalid_input: { class: "usage", http: 400, when: "Schema or rule violation" },
-  not_found: { class: "not_found", http: 404, when: "No task, group, entry or cursor there" },
+  not_found: { class: "not_found", http: 404, when: "No task, project, entry or cursor there" },
   ambiguous: { class: "not_found", http: 404, when: "A reference matches several entities" },
   unbound: { class: "unbound", http: 404, when: "No task given and the call is no session's" },
   launch_unknown: { class: "not_found", http: 404, when: "Unknown launch reference" },

@@ -1001,7 +1001,7 @@
       "positionals": [
         {
           "field": "action",
-          "help": "list reads; the others change a group",
+          "help": "list reads; the others change a project",
           "name": "action",
           "required": true,
           "type": "string",
@@ -1381,7 +1381,7 @@
           "type": "string"
         }
       ],
-      "summary": "Change a task's fields, brief, description, group or sources; a finished one's sources only.",
+      "summary": "Change a task's fields, brief, description, where it sits or sources; a finished one's sources only.",
       "verb": "set"
     },
     {

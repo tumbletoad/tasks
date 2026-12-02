@@ -243,7 +243,7 @@ function samePlan(a: Known, b: Known, here: boolean): boolean {
 function vocabularyChanging(): AppError {
   return new AppError({
     code: "space_unavailable",
-    message: "The space's statuses, areas, projects or folders changed while searching.",
+    message: "The space's statuses, projects or folders changed while searching.",
     hint: "Search again.",
     data: { reason: "busy", retryable: true },
   });
