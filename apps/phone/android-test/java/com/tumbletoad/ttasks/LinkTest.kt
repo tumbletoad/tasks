@@ -496,32 +496,13 @@ class LinkTest {
    */
   private fun sendsOnce(device: UiDevice, desc: String, button: () -> UiObject2) {
     button().click()
-    timeline(device, desc)
+    holds(device, "the keyboard went down at the tap") { keyboardUp() }
     holds(device, "the field kept its words after the tap") { wordsIn(desc) == "" }
+    // A second tap, on a button greyed now, does nothing: no words, and the keyboard stays.
     button().click()
     device.waitForIdle()
     if (wordsIn(desc) != "") failed(device, "the field has words again after a second tap")
-  }
-
-  /**
-   * For the log: what the field read as `desc`, its focus, the keyboard and an Undo do in the six
-   * seconds after a tap, each change with its time.
-   */
-  private fun timeline(device: UiDevice, desc: String) {
-    val start = System.currentTimeMillis()
-    val changes = mutableListOf<String>()
-    var last = ""
-    while (System.currentTimeMillis() - start < 6_000) {
-      val field = device.findObject(By.desc(desc))
-      val state = "field " + (if (field == null) "gone" else if (field.isFocused) "focused" else "unfocused") +
-        ", keyboard " + (if (keyboardUp()) "up" else "down") +
-        ", Undo " + (if (device.hasObject(By.text("Undo"))) "shown" else "gone")
-      if (state != last) {
-        changes.add("${System.currentTimeMillis() - start} ms: $state")
-        last = state
-      }
-    }
-    seen("after the tap in \"$desc\": ${changes.joinToString("; ")}")
+    if (!keyboardUp()) failed(device, "the keyboard went down at a second tap")
   }
 
   /**

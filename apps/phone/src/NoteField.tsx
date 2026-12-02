@@ -7,7 +7,7 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import type { Entry, Refused, SpaceSession } from "@ttasks/client/link";
 import type { TaskRow } from "@ttasks/client/store";
-import { Button, shared, useSentWords, type Colors } from "./ui.tsx";
+import { Button, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 export function NoteField(props: {
@@ -21,11 +21,8 @@ export function NoteField(props: {
 }) {
   const { task, session, waiting, refused, colors, onSent } = props;
   const [text, setText] = useState(() => session.draft("note", task.id));
-  const justSent = useSentWords();
   const send = () => {
-    const words = text;
     if (session.send("note", task) === undefined) return;
-    justSent.sent(words);
     setText("");
     onSent();
   };
@@ -60,7 +57,6 @@ export function NoteField(props: {
           ]}
           value={text}
           onChangeText={(next) => {
-            if (justSent.echo(next)) return;
             setText(next);
             session.keepDraft("note", task.id, next);
           }}
