@@ -761,6 +761,21 @@ describe("[S5.link.steps] a phone reads a task's steps: the open ones in its fee
         expect(Object.keys(step).sort()).toEqual(["lifecycle", "ref", "title"]);
       }
 
+      // The task with a step still open is not checked off, and the phone is told why.
+      const parent = (await link.call("/api/v1/op/task.get", { task: task?.ref })).body[
+        "result"
+      ] as { as_of: string };
+      const early = await link.call("/api/v1/op/task.finish", {
+        task: task?.ref,
+        base: parent.as_of,
+        request_id: "fixture-request-steps-06",
+      });
+      expect(early.status).toBeGreaterThanOrEqual(400);
+      expect((early.body["error"] as { message: string; data: unknown }).message).toBe(
+        "1 subtask is still open. Check them off first, or finish this task on the computer.",
+      );
+      expect((early.body["error"] as { data: unknown }).data).toEqual({ rule: "phone_steps" });
+
       // A step under a task in the Trash: the next step, and nothing of the computer.
       const before = (await link.call("/api/v1/op/task.get", { task: task?.ref })).body[
         "result"

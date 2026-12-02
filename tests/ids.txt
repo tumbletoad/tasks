@@ -1019,6 +1019,7 @@ S5.link.version
 S5.phone.agents
 S5.phone.capture
 S5.phone.card
+S5.phone.card-steps
 S5.phone.draft
 S5.phone.due-when
 S5.phone.icon

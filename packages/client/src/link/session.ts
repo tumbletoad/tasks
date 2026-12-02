@@ -48,7 +48,15 @@ import {
   type Part,
   type Read,
 } from "./card.ts";
-import { answerOf, Outbox, type Entry, type Keep, type Refused } from "./outbox.ts";
+import {
+  answerOf,
+  Outbox,
+  type Entry,
+  type Keep,
+  type Landing,
+  type Refused,
+  type Written,
+} from "./outbox.ts";
 import { linkOwner, type LinkState } from "./owner.ts";
 
 export interface SpaceView {
@@ -68,6 +76,8 @@ export interface SpaceView {
   readonly refused: readonly Refused[];
   /** Whether an applied change still waits for the feed to show it. */
   readonly settling: boolean;
+  /** The steps the computer added that the feed does not show yet. */
+  readonly landing: readonly Landing[];
   /** The last capture the computer took: its request ID and what it asked for. */
   readonly added: { readonly request: string; readonly draft: CaptureDraft } | undefined;
   /** How each task that left lately went, as the feed showed it: finished, or to the Trash. */
@@ -91,17 +101,16 @@ export interface SpaceSession {
   undo(request: string): void;
   /** Adds a task from a capture. Its request ID. */
   add(draft: CaptureDraft, text: string): string;
-  /** The words typed for a note on the task `task` and not sent. */
-  noteDraft(task: string): string;
-  /** Keeps the words typed for a note on the task `task`, from the first key. */
-  keepNote(task: string, text: string): void;
+  /** The words typed for a note on the task `task`, or a step under it, and not sent. */
+  draft(kind: Written, task: string): string;
+  /** Keeps the words typed for a note on the task `task`, or a step under it, from the first key. */
+  keepDraft(kind: Written, task: string, text: string): void;
   /**
-   * Sends the kept words as a note on `task`, out of the draft and into what waits in one write.
-   * Its request ID, or none when there are no words. It starts no agent, then or later.
+   * Sends the kept words as a note on `task`, or adds them as a step under it: out of the draft and
+   * into what waits in one write. Its request ID, or none when there are no words. A note starts no
+   * agent, then or later.
    */
-  sendNote(task: TaskRow): string | undefined;
-  /** A step under `task` with `title`, as a capture goes: kept, then sent. Its request ID. */
-  addStep(task: TaskRow, title: string): string;
+  send(kind: Written, task: TaskRow): string | undefined;
   /**
    * A task's card beyond its row: from the computer when the link is up, else the phone's last
    * read with its age.
@@ -307,6 +316,7 @@ export function spaceSession(options: SessionOptions): SpaceSession {
       waiting: outbox.waiting,
       refused: outbox.refused,
       settling: outbox.settling,
+      landing: outbox.landing,
       added,
       left,
       changes: log.getEntries(),
@@ -538,18 +548,14 @@ export function spaceSession(options: SessionOptions): SpaceSession {
       outbox.add({ kind: "add", draft, text }, request, now());
       return act(request);
     },
-    noteDraft: (task) => outbox.draft(task),
-    keepNote: (task, text) => {
-      outbox.keepDraft(task, text);
+    draft: (kind, task) => outbox.draft(kind, task),
+    keepDraft: (kind, task, text) => {
+      outbox.keepDraft(kind, task, text);
     },
-    sendNote: (task) => {
+    send: (kind, task) => {
       const request = newId();
-      if (!outbox.sendNote({ task: task.id, title: task.title }, request, now())) return undefined;
-      return act(request);
-    },
-    addStep: (task, title) => {
-      const request = newId();
-      outbox.add({ kind: "step", task: task.id, title: task.title, text: title }, request, now());
+      if (!outbox.send(kind, { task: task.id, title: task.title }, request, now()))
+        return undefined;
       return act(request);
     },
     card: (task) =>

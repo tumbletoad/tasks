@@ -146,10 +146,10 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
   test("the words are kept by task, and Send moves them out of the draft and into what waits in one write", () => {
     const keep = memory();
     const box = new Outbox(keep, PIN, "sp_1");
-    box.keepDraft("t_1", "Both exports match");
-    box.keepDraft("t_2", "Another task's words");
+    box.keepDraft("note", "t_1", "Both exports match");
+    box.keepDraft("note", "t_2", "Another task's words");
     // A restart finds both drafts.
-    expect(new Outbox(keep, PIN, "sp_1").draft("t_1")).toBe("Both exports match");
+    expect(new Outbox(keep, PIN, "sp_1").draft("note", "t_1")).toBe("Both exports match");
     let writes = 0;
     const counted: Keep = {
       read: (name) => keep.read(name),
@@ -159,11 +159,11 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
       },
     };
     const sending = new Outbox(counted, PIN, "sp_1");
-    expect(sending.sendNote(TASK, "r1-0000000000000000", 1)).toBe(true);
+    expect(sending.send("note", TASK, "r1-0000000000000000", 1)).toBe(true);
     expect(writes).toBe(1);
     const after = new Outbox(keep, PIN, "sp_1");
-    expect(after.draft("t_1")).toBe("");
-    expect(after.draft("t_2")).toBe("Another task's words");
+    expect(after.draft("note", "t_1")).toBe("");
+    expect(after.draft("note", "t_2")).toBe("Another task's words");
     expect(after.waiting.map((e) => e.request)).toEqual(["r1-0000000000000000"]);
     const entry = after.next();
     if (entry === undefined) throw new Error("nothing waits");
@@ -181,16 +181,16 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
   test("no words: nothing is sent and nothing is written", () => {
     const keep = memory();
     const box = new Outbox(keep, PIN, "sp_1");
-    box.keepDraft("t_1", "   ");
-    expect(box.sendNote(TASK, "r1-0000000000000000", 1)).toBe(false);
+    box.keepDraft("note", "t_1", "   ");
+    expect(box.send("note", TASK, "r1-0000000000000000", 1)).toBe(false);
     expect(box.waiting).toEqual([]);
   });
 
   test("refused, a note keeps its task, its title and its words, and a check-off after it does not wait for it", () => {
     const keep = memory();
     const box = new Outbox(keep, PIN, "sp_1");
-    box.keepDraft("t_1", "Both exports match");
-    box.sendNote(TASK, "r1-0000000000000000", 1);
+    box.keepDraft("note", "t_1", "Both exports match");
+    box.send("note", TASK, "r1-0000000000000000", 1);
     box.add(finish, "r2-0000000000000000", 2);
     // The check-off goes from its own base: a note is no link in the task's chain of writes.
     expect(box.waiting.find((e) => e.request === "r2-0000000000000000")).not.toHaveProperty(
@@ -210,11 +210,48 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
   });
 });
 
-describe("[S5.phone.step-outbox] a step added under a task waits as a capture does, and stays with its task", () => {
+describe("[S5.phone.step-outbox] a step's words are kept from the first key, wait as a capture does, and are never in neither place", () => {
+  test("its words are kept apart from the task's note, and adding it moves them into what waits", () => {
+    const keep = memory();
+    const box = new Outbox(keep, PIN, "sp_1");
+    box.keepDraft("step", "t_1", "Buy the soil");
+    box.keepDraft("note", "t_1", "Both exports match");
+    const after = new Outbox(keep, PIN, "sp_1");
+    expect(after.draft("step", "t_1")).toBe("Buy the soil");
+    expect(after.send("step", TASK, "r1-0000000000000000", 1)).toBe(true);
+    expect(after.draft("step", "t_1")).toBe("");
+    expect(after.draft("note", "t_1")).toBe("Both exports match");
+    expect(after.waiting.map((e) => [e.kind, e.request])).toEqual([
+      ["step", "r1-0000000000000000"],
+    ]);
+  });
+
+  test("taken by the computer, it stands as landing until the feed's cursor covers its answer", () => {
+    const box = new Outbox(memory(), PIN, "sp_1");
+    box.keepDraft("step", "t_1", "Buy the soil");
+    box.send("step", TASK, "r1-0000000000000000", 1);
+    box.answered("r1-0000000000000000", { kind: "applied", asOf: "1.9.abcdefgh" });
+    expect(box.waiting).toEqual([]);
+    expect(box.landing).toEqual([
+      { request: "r1-0000000000000000", task: "t_1", title: "Buy the soil" },
+    ]);
+    // A check-off of the task after it goes from the feed's base, not from the step's answer.
+    box.add(finish, "r2-0000000000000000", 2);
+    expect(box.waiting.find((e) => e.request === "r2-0000000000000000")).toMatchObject({
+      base: finish.base,
+    });
+    expect(box.hidden().has("t_1")).toBe(true);
+    box.covered(cursor(8));
+    expect(box.landing).toHaveLength(1);
+    box.covered(cursor(9));
+    expect(box.landing).toEqual([]);
+  });
+
   test("it goes as a task under the task, outside the check-offs' chain; refused, it keeps the task, its title and the words", () => {
     const keep = memory();
     const box = new Outbox(keep, PIN, "sp_1");
-    box.add({ kind: "step", ...TASK, text: "Buy the soil" }, "r1-0000000000000000", 1);
+    box.keepDraft("step", "t_1", "Buy the soil");
+    box.send("step", TASK, "r1-0000000000000000", 1);
     box.add(finish, "r2-0000000000000000", 2);
     expect(box.waiting.find((e) => e.request === "r2-0000000000000000")).not.toHaveProperty(
       "after",

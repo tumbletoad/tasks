@@ -98,6 +98,8 @@ export function Card(props: {
   sending: readonly string[];
   /** Its steps, as `Steps` shows them: they open in this sheet. */
   steps: ReactNode;
+  /** Why a step opened over it closed by itself, for its few seconds. */
+  notice: string | undefined;
   /** Where the thread starts in the card's scroll, for Send to bring it into sight. */
   threadAt: RefObject<number | undefined>;
   onClose: () => void;
@@ -160,6 +162,9 @@ export function Card(props: {
         <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>
       <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
+        {props.notice === undefined ? null : (
+          <Text style={[shared.small, { color: colors.text }]}>{props.notice}</Text>
+        )}
         <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
         <View style={styles.title}>
           <Check
@@ -314,11 +319,13 @@ export function Section(props: {
   colors: Colors;
   children: ReactNode;
   onLayout?: (e: LayoutChangeEvent) => void;
+  testID?: string;
 }) {
   return (
     <View
       style={styles.section}
       {...(props.onLayout === undefined ? {} : { onLayout: props.onLayout })}
+      {...(props.testID === undefined ? {} : { testID: props.testID })}
     >
       <Text style={[styles.label, { color: props.colors.muted }]}>{props.label}</Text>
       {props.children}

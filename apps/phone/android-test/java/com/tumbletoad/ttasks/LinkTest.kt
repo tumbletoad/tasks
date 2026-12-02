@@ -391,19 +391,40 @@ class LinkTest {
     shown(device, "Plan the trip").click()
     expand(device)
     shown(device, "Steps")
-    shown(device, "Book the train")
+    device.wait(Until.findObject(inSteps(By.text("Book the train"))), WAIT_MS)
+      ?: failed(device, "an open step is not in the Steps")
     shown(device, "Renew the passport")
-    val check = device.wait(Until.findObject(By.desc("Pack the bag")), WAIT_MS)
+    val check = device.wait(Until.findObject(inSteps(By.desc("Done: Pack the bag"))), WAIT_MS)
       ?: failed(device, "no check for a step")
     check.click()
     shown(device, "Undo")
-    addStep(device, "Fixture step from the phone")
-    shown(device, "Fixture step from the phone")
+    val step = "Fixture step from the phone"
+    addStep(device, step)
+    // From Enter until it stands once with the open steps: how long it showed twice, or nowhere.
+    val waits = "Waits for the computer: \u201c$step\u201d"
+    val deadline = System.currentTimeMillis() + WAIT_MS
+    var twice = 0L
+    var nowhere = 0L
+    var last = System.currentTimeMillis()
+    while (true) {
+      val now = System.currentTimeMillis()
+      if (now > deadline) failed(device, "the step did not come to stand once with the open steps")
+      // In the card's Steps only: Today's list under the sheet may show the step too.
+      val waiting = device.findObject(inSteps(By.text(waits))) != null
+      val shown = device.findObjects(inSteps(By.text(step))).size
+      if (waiting && shown > 0 || shown > 1) twice += now - last
+      if (!waiting && shown == 0) nowhere += now - last
+      last = now
+      if (!waiting && shown == 1) break
+    }
+    seen("a step just added showed twice for about $twice ms, and nowhere for about $nowhere ms")
+    holds(device, "the keyboard went down when the step was added") { keyboardUp() }
     device.pressBack()
-    holds(device, "Back did not hide the keyboard") { !keyboardUp() }
-    if (bar(device) == -1) failed(device, "Back closed the sheet with the keyboard up")
+    holds(device, "the first Back did not hide the keyboard") { !keyboardUp() }
+    if (bar(device) == -1) failed(device, "the first Back closed the sheet with the keyboard up")
     picture(device, "steps.png")
-    shown(device, "Book the train").click()
+    (device.wait(Until.findObject(inSteps(By.text("Book the train"))), WAIT_MS)
+      ?: failed(device, "no step to open")).click()
     if (!device.wait(Until.gone(By.text("Renew the passport")), WAIT_MS)) {
       failed(device, "a step's title did not open it")
     }
@@ -428,11 +449,16 @@ class LinkTest {
     picture(device, "step-waits.png")
   }
 
+  /** In the card's Steps: Today's list under the sheet shows the open steps too. */
+  private fun inSteps(selector: androidx.test.uiautomator.BySelector) =
+    selector.hasAncestor(By.res("steps"))
+
   /** "+ Step", the step's title, Enter: the field empties for the next. */
   private fun addStep(device: UiDevice, title: String) {
     shown(device, "+ Step").click()
     val field = device.wait(Until.findObject(By.desc("A step")), WAIT_MS)
       ?: failed(device, "no field for a step")
+    holds(device, "the keyboard did not come up for the step") { keyboardUp() }
     field.text = title
     device.pressEnter()
     holds(device, "Enter did not add the step") {

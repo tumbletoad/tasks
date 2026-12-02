@@ -20,9 +20,9 @@ export function NoteField(props: {
   onSent: () => void;
 }) {
   const { task, session, waiting, refused, colors, onSent } = props;
-  const [text, setText] = useState(() => session.noteDraft(task.id));
+  const [text, setText] = useState(() => session.draft("note", task.id));
   const send = () => {
-    if (session.sendNote(task) === undefined) return;
+    if (session.send("note", task) === undefined) return;
     setText("");
     onSent();
   };
@@ -58,7 +58,7 @@ export function NoteField(props: {
           value={text}
           onChangeText={(next) => {
             setText(next);
-            session.keepNote(task.id, next);
+            session.keepDraft("note", task.id, next);
           }}
           onSubmitEditing={send}
           submitBehavior="submit"

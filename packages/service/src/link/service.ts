@@ -160,6 +160,11 @@ const IN_TRASH: Readonly<Record<string, string>> = {
     "The task is in the Trash on the computer. Restore it there, then add the step again.",
 };
 
+/** A check-off refused because the task has open steps, in the page's words for them. */
+const stillOpen = (n: number): string =>
+  `${n === 1 ? "1 subtask is" : `${String(n)} subtasks are`} still open. ` +
+  "Check them off first, or finish this task on the computer.";
+
 /** The calls that act on the task or run they name. */
 const ACTS_ON: ReadonlySet<string> = new Set([
   "/api/v1/op/entry.add",
@@ -839,6 +844,17 @@ export class LinkService {
           error.data["reason"] === "in_trash"
         ) {
           throw phoneRefusal(error.code, next, { rule: "phone_trash" });
+        }
+        // A check-off of a task with open steps: how many, and where it is decided.
+        if (
+          path === "/api/v1/op/task.finish" &&
+          error instanceof AppError &&
+          error.data["cause"] === "OPEN_SUBTASKS"
+        ) {
+          const open = error.data["subtasks"];
+          throw phoneRefusal(error.code, stillOpen(Array.isArray(open) ? open.length : 1), {
+            rule: "phone_steps",
+          });
         }
         throw error;
       }

@@ -610,10 +610,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   the same phone again, makes one task.
 - What you check off, capture, add as a step or write as a note on the phone while it cannot
   reach this computer, or while the space is closed here, is kept on the phone, also when the app
-  is closed, and sent when it can, once. A note's words are kept from the first key you type; a
-  step's once you add it. When this
-  computer refuses something, the phone says so with your words. A check-off still on the phone
-  is taken back by its Undo without this computer hearing of it.
+  is closed, and sent when it can, once. A note's or a step's words are kept from the first key
+  you type. When this computer refuses something, the phone says so with your words. A check-off
+  still on the phone is taken back by its Undo without this computer hearing of it.
 - When the phone and this computer run versions of TTasks that cannot talk to each other, both say
   which one to update: the phone in place of "Can't reach the computer", Settings > Phones beside
   that phone. The phone keeps its pairing and everything that waits on it. Only a paired phone

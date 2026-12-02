@@ -2,11 +2,19 @@
 // a row's does, with Undo for a moment; the finished ones quiet below, checked when done and named
 // "Dropped: …" when dropped; then "+ Step", which adds one under the task. A step's title opens it
 // in the same sheet. The open steps are the feed's rows; the finished ones come from the task's
-// read. A step added while the computer is away waits here until the computer has it; refused, it
-// stands here with the reason, as in the space's refusals.
+// read. A step added while the computer is away waits here until the computer has it, then stands
+// with the open ones; refused, it stands here with the reason, as in the space's refusals.
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import type { Entry, Refused, SpaceSession, StepsRead } from "@ttasks/client/link";
+import {
+  cardSteps,
+  stepsKey,
+  type Entry,
+  type Landing,
+  type Refused,
+  type SpaceSession,
+  type StepsRead,
+} from "@ttasks/client/link";
 import type { TaskRow } from "@ttasks/client/store";
 import { Section, useRead } from "./Card.tsx";
 import { Refusal } from "./NoteField.tsx";
@@ -23,6 +31,7 @@ export function Steps(props: {
   /** Checked off here, in their moment for Undo. */
   checked: ReadonlySet<string>;
   waiting: readonly Entry[];
+  landing: readonly Landing[];
   refused: readonly Refused[];
   session: SpaceSession;
   live: boolean;
@@ -31,45 +40,38 @@ export function Steps(props: {
   onUndo: (step: TaskRow) => void;
   onOpen: (step: TaskRow) => void;
 }) {
-  const { task, rows, checked, waiting, refused, session, live, colors } = props;
+  const { task, rows, checked, waiting, landing, refused, session, live, colors } = props;
+  const openRows = rows.filter((r) => r.lifecycle === "active" || checked.has(r.id));
   const read = useRead<StepsRead>(
     () => session.steps(task.id),
-    `${task.id} ${String(live)} ${rows.map((r) => `${r.id}:${r.lifecycle}`).join(",")}`,
+    stepsKey(task.id, openRows, waiting, live),
   );
   const listed = read?.kind === "read" ? read.value : undefined;
-  const open = rows.filter((r) => r.lifecycle === "active" || checked.has(r.id));
-  // A step open now is not finished, whatever an older read said.
-  const openRefs = new Set(open.map((r) => r.ref));
-  const finished = new Map<string, { title: string; dropped: boolean; row?: TaskRow }>();
-  for (const s of [...(listed?.steps ?? []), ...rows]) {
-    if (s.lifecycle === "active" || openRefs.has(s.ref)) continue;
-    const row = rows.find((r) => r.ref === s.ref);
-    finished.set(s.ref, {
-      title: s.title,
-      dropped: s.lifecycle === "archived",
-      ...(row === undefined ? {} : { row }),
-    });
-  }
+  const {
+    open,
+    finished,
+    more,
+    landing: landed,
+  } = cardSteps(task.id, rows, checked, landing, listed);
   const mine = waiting.filter(isStep).filter((e) => e.task === task.id);
   const turnedDown = refused.filter((r) => r.kind === "step" && r.task === task.id);
   const canAdd = task.lifecycle === "active" && task.deleted_at === undefined;
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
+  // The words typed for a step are kept from the first key: a sheet dragged away keeps them.
+  const [title, setTitle] = useState(() => session.draft("step", task.id));
+  const [adding, setAdding] = useState(title !== "");
   const add = () => {
-    const words = title.trim();
-    if (words === "") return;
-    session.addStep(task, words);
-    setTitle("");
+    if (session.send("step", task) !== undefined) setTitle("");
   };
   const empty =
     open.length === 0 &&
-    finished.size === 0 &&
+    landed.length === 0 &&
+    finished.length === 0 &&
     mine.length === 0 &&
     turnedDown.length === 0 &&
-    (listed?.more ?? 0) === 0;
+    more === 0;
   if (empty && !canAdd) return null;
   return (
-    <Section label={WORDS.steps} colors={colors}>
+    <Section label={WORDS.steps} colors={colors} testID="steps">
       {open.map((step) => {
         const done = checked.has(step.id);
         return (
@@ -77,7 +79,7 @@ export function Steps(props: {
             <Check
               priority={step.priority}
               done={done}
-              label={step.title}
+              label={WORDS.finish(step.title)}
               colors={colors}
               onPress={() => {
                 if (done) props.onUndo(step);
@@ -108,6 +110,12 @@ export function Steps(props: {
           </View>
         );
       })}
+      {landed.map((l) => (
+        <View key={l.request} style={styles.step}>
+          <View style={[styles.quiet, { borderColor: colors.muted }]} />
+          <Text style={[shared.body, styles.grow, { color: colors.text }]}>{l.title}</Text>
+        </View>
+      ))}
       {mine.map((e) => (
         <Text key={e.request} style={[shared.small, { color: colors.muted }]} numberOfLines={2}>
           {WORDS.waits(e.text)}
@@ -123,36 +131,20 @@ export function Steps(props: {
           }}
         />
       ))}
-      {[...finished].map(([ref, step]) => {
-        const words = step.dropped ? WORDS.dropped(step.title) : step.title;
-        const row = step.row;
-        return (
-          <View key={ref} style={styles.step}>
-            <View style={[styles.quiet, { borderColor: colors.muted }]}>
-              {step.dropped ? null : (
-                <View style={[styles.mark, { backgroundColor: colors.muted }]} />
-              )}
-            </View>
-            {row === undefined ? (
-              <Text style={[shared.body, styles.grow, { color: colors.muted }]}>{words}</Text>
-            ) : (
-              <Pressable
-                style={styles.grow}
-                accessibilityRole="button"
-                onPress={() => {
-                  props.onOpen(row);
-                }}
-              >
-                <Text style={[shared.body, { color: colors.muted }]}>{words}</Text>
-              </Pressable>
+      {finished.map((step) => (
+        <View key={step.ref} style={styles.step}>
+          <View style={[styles.quiet, { borderColor: colors.muted }]}>
+            {step.dropped ? null : (
+              <View style={[styles.mark, { backgroundColor: colors.muted }]} />
             )}
           </View>
-        );
-      })}
-      {(listed?.more ?? 0) === 0 ? null : (
-        <Text style={[shared.small, { color: colors.muted }]}>
-          {WORDS.moreSteps(listed?.more ?? 0)}
-        </Text>
+          <Text style={[shared.body, styles.grow, { color: colors.muted }]}>
+            {step.dropped ? WORDS.dropped(step.title) : step.title}
+          </Text>
+        </View>
+      ))}
+      {more === 0 ? null : (
+        <Text style={[shared.small, { color: colors.muted }]}>{WORDS.moreSteps(more)}</Text>
       )}
       {!canAdd ? null : adding ? (
         <TextInput
@@ -161,7 +153,10 @@ export function Steps(props: {
             { color: colors.text, borderColor: colors.muted, backgroundColor: colors.background },
           ]}
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(next) => {
+            setTitle(next);
+            session.keepDraft("step", task.id, next);
+          }}
           onSubmitEditing={add}
           submitBehavior="submit"
           returnKeyType="done"
@@ -193,7 +188,8 @@ const styles = StyleSheet.create({
   step: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
   grow: { flex: 1 },
   add: { alignSelf: "flex-start" },
-  // A finished step's circle: quiet, filled when done, empty when dropped.
+  // A finished step's circle: quiet, filled when done, empty when dropped; empty too for a step
+  // the computer added that the feed does not show yet, which takes no check until it does.
   quiet: {
     width: 22,
     height: 22,

@@ -241,7 +241,9 @@ export function Space(props: {
     // Added again whenever what it reads changes: after a page opened over the card it comes before
     // the sheet's own listener, so Back returns to the card instead of closing the sheet.
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (reading !== undefined && open !== undefined) setReading(undefined);
+      // The keyboard goes first, wherever a field has it: what was typed stays where it is.
+      if (Keyboard.isVisible()) Keyboard.dismiss();
+      else if (reading !== undefined && open !== undefined) setReading(undefined);
       else if (step !== undefined) setStep(undefined);
       else if (reading !== undefined || open !== undefined) close();
       else if (adding) setAdding(false);
@@ -401,7 +403,7 @@ export function Space(props: {
   const openHeld = open === undefined ? undefined : held.get(open.id);
   const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
   const shownStep =
-    step === undefined ? undefined : (view?.tasks.get(step.id) ?? held.get(step.id)?.task ?? step);
+    step === undefined ? undefined : (view?.tasks.get(step.id) ?? held.get(step.id)?.task);
   const sheet = useRef<TrueSheet>(null);
   /** The card's and the page's scroll views: the sheet drags by the one in front. */
   const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -446,6 +448,17 @@ export function Space(props: {
     );
     return undefined;
   }, [open, shownCard, view]);
+  // A step no longer open closes back to its task, with a page it opened, saying what happened.
+  useEffect(() => {
+    if (step === undefined || shownStep !== undefined || view?.loaded !== true) return;
+    setStep(undefined);
+    setReading(undefined);
+    if (checkedHere.current.has(step.id)) return;
+    const why = view.left.get(step.id);
+    setClosed(
+      why === "trash" ? WORDS.movedToTrash : why === "done" ? WORDS.doneThere : WORDS.noLongerOpen,
+    );
+  }, [step, shownStep, view]);
   // What happened on the computer stays for its own few seconds, whatever closes meanwhile.
   useEffect(() => {
     if (closed === undefined) return undefined;
@@ -609,6 +622,7 @@ export function Space(props: {
           .filter((e) => e.kind === "note" && e.task === task.id)
           .map((e) => e.request)}
         scroll={scroll}
+        notice={closed}
         threadAt={thread}
         steps={
           <Steps
@@ -622,6 +636,7 @@ export function Space(props: {
             )}
             checked={new Set(held.keys())}
             waiting={view?.waiting ?? []}
+            landing={view?.landing ?? []}
             refused={view?.refused ?? []}
             session={linked}
             live={live}
