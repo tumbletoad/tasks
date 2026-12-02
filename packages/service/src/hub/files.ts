@@ -14,6 +14,7 @@ export {
   createFile,
   makeDir,
   removeStaleTemps,
+  renameWhenFree,
   setModeOf,
   stageFile,
   writeAll,

@@ -244,6 +244,26 @@ function present(path: string): boolean {
   }
 }
 
+/**
+ * Renames `from` to `to`, trying again for a moment while Windows refuses because another process
+ * has the file open or has just started it. Any other refusal throws at once.
+ */
+export function renameWhenFree(
+  from: string,
+  to: string,
+  rename: (from: string, to: string) => void = renameSync,
+): void {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      rename(from, to);
+      return;
+    } catch (error) {
+      if (!busyCode(error) || attempt >= RENAME_TRIES) throw error;
+      pause(RENAME_PAUSE_MS);
+    }
+  }
+}
+
 /** A new file, written whole and flushed under a temporary name beside the file it is for. */
 export interface StagedFile {
   /**

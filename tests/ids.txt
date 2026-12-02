@@ -281,6 +281,7 @@ A2.3.9.cli.open-window
 A2.cli.uninstall
 A2.desktop.window-rules
 A2.desktop.windows-exe
+A2.files.rename-when-free
 A2.install.bootstrap
 A2.install.daily-uninstall
 A2.install.desktop-entry
