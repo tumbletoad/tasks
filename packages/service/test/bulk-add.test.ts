@@ -99,14 +99,14 @@ const WORDS = [
 ];
 
 /**
- * A draft that uses every field an agent may send at its longest: a new project two levels deep of its
- * own, ten sources with keys, a log entry and a folder.
+ * A draft that uses every field an agent may send at its longest: a new project of its own (an add
+ * makes a path's last level), ten sources with keys, a log entry and a folder.
  */
 function fullDraft(k: number, label: string, folder: string): Json {
   return {
     title: wide(200, `${label} ${String(k)}`),
     brief: wide(240, "Next"),
-    under: `${label} ${WORDS[k] ?? ""}/${WORDS[k] ?? ""} work`,
+    under: `${label} ${WORDS[k] ?? ""} work`,
     status: "waiting",
     priority: 2,
     effort: "M",

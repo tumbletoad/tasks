@@ -365,6 +365,8 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
       continue;
     }
     if (op.kind === "task.create") {
+      // A block takes at most 25 drafts, as a call does: a longer run is several blocks.
+      if (block !== undefined && block.drafts.length === 25) block = undefined;
       if (block === undefined) {
         block = { drafts: [], folders: [], byId: new Map() };
         const { drafts, folders } = block;

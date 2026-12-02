@@ -6808,15 +6808,6 @@ function hereHint(
   return undefined;
 }
 
-/** The space's name and prefix, for a person's output. */
-export async function spaceNameOf(
-  space: ServedSpace,
-): Promise<{ name: string; refPrefix: string } | undefined> {
-  if (space.reader === undefined) return undefined;
-  const facts = await readSpace(space.reader);
-  return { name: facts.name, refPrefix: facts.refPrefix };
-}
-
 /**
  * complete_task's library: an agent names the pages its work updated, or "nothing reusable", so it
  * weighs what a later task should know before it leaves. One that names neither, nor gives the

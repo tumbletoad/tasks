@@ -1,7 +1,8 @@
 // New tasks as a caller sends them, refused by the caller's own field names, and the projects a
-// draft's path makes: at most its last level, under levels that exist or that an earlier draft
-// of the same call made; a missing level higher up is refused at that draft's `under`, and nothing
-// is made. The same for a finish's follow-ups. Fixture text only.
+// draft's path makes: named from the top, at most its last level, under levels that exist or that
+// an earlier draft of the same call made; a missing level higher up is refused at that draft's
+// `under` with the nearest paths, and nothing is made. The same for a finish's follow-ups. Fixture
+// text only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { treeWorld, type Space, type TreeWorld } from "./tree-world.ts";
 
@@ -36,13 +37,14 @@ const issue = (body: { data?: unknown }): { path?: string; suggestions?: string[
 describe("[S3.add.service] new tasks and the projects their paths make", () => {
   test("a missing level above the last is refused at that draft's under, and nothing is made", async () => {
     const before = await paths();
+    // A typo higher up: refused as close to the level that is there.
     const refused = await w.refused("task.add", {
       tasks: [
         { title: "Fixture order the tiles", under: "Home/Renovation" },
         { title: "Fixture fit the worktop", under: "Home/Rennovation/Kitchen" },
       ],
     });
-    expect(refused.code).toBe("not_found");
+    expect(refused.code).toBe("invalid_input");
     expect(issue(refused.toBody())).toEqual({
       path: "tasks.1.under",
       suggestions: ["Home/Renovation"],
@@ -68,12 +70,21 @@ describe("[S3.add.service] new tasks and the projects their paths make", () => {
     expect(await paths()).toEqual(expect.arrayContaining(["Garage", "Garage/Shelves"]));
   });
 
-  test("a nested project's name finds it, and the new last level goes below it", async () => {
-    const added = (await w.call("task.add", {
+  test("a new project is named from the top: a nested project's name above it is refused with its path", async () => {
+    const before = await paths();
+    const refused = await w.refused("task.add", {
       tasks: [{ title: "Fixture dig the beds", under: "Garden/Beds" }],
+    });
+    expect(issue(refused.toBody())).toEqual({
+      path: "tasks.0.under",
+      suggestions: ["Home/Garden"],
+    });
+    expect(await paths()).toEqual(before);
+    // Its name alone finds it, as an existing project's.
+    const found = (await w.call("task.add", {
+      tasks: [{ title: "Fixture weed the beds", under: "Garden" }],
     })) as { tasks: { under?: string }[] };
-    expect(added.tasks[0]?.under).toBe("Home/Garden/Beds");
-    expect(await paths()).not.toContain("Garden");
+    expect(found.tasks[0]?.under).toBe("Home/Garden");
   });
 
   test("a draft's refused field is named at that draft", async () => {

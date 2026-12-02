@@ -227,19 +227,20 @@ export function projectToCreate(
   | { readonly exists: TreeProject }
   | { readonly under: string; readonly above: readonly string[]; readonly title: string } {
   if (!create) {
-    // A task's path makes at most its last level, under levels that exist: a typo higher up would
-    // otherwise leave a branch of stray projects.
     const named = walk(projects, space, given, field, true);
     if (named.rest.length === 0 && named.found !== undefined) return { exists: named.found };
-    const [missing, ...after] = named.rest;
+    // A task's new project is named from the top, and only its last level is made, under levels
+    // that exist: a typo higher up would otherwise leave a branch of stray projects.
+    const { found, rest, level } = walk(projects, space, given, field, false);
+    const [missing, ...after] = rest;
     if (missing !== undefined && !isId(missing, "p")) {
-      const close = closeTo(projects, named.level, missing);
-      if (after.length > 0) {
-        const level = `No project "${missing}" here: only the last level of a path is made`;
-        throw notFound(field, close, face, level);
-      }
+      const close = closeTo(projects, level, missing);
       if (close.length > 0) throw closeName(field, close, face);
-      return { under: named.found?.id ?? space, above: [], title: missing };
+      if (after.length > 0) {
+        const issue = `No project "${missing}" here: only the last level of a path is made`;
+        throw notFound(field, [], face, issue);
+      }
+      return { under: found?.id ?? space, above: [], title: missing };
     }
   }
   const { found, rest, level } = walk(projects, space, given, field, false);
