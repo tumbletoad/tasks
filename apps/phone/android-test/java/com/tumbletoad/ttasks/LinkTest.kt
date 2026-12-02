@@ -375,6 +375,34 @@ class LinkTest {
     seen("the note stood in neither place for at most $gap ms")
   }
 
+  /**
+   * A note that answers an agent's question, sent with the sheet open: the question's block above
+   * the thread goes as the note lands, after Send scrolled, and the note still stands in sight.
+   */
+  @Test
+  fun noteAnswersInSight() {
+    val device = launch()
+    shown(device, "Connected")
+    shown(device, "Fixture asked again").click()
+    expand(device)
+    shown(device, ASKS)
+    val note = "Fixture the short way over the stone bridge"
+    val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
+      ?: failed(device, "no field for a note")
+    field.click()
+    typeAsKeyboard(device, "Write a note", note)
+    sendsOnce(device, "Write a note") { shown(device, "Send") }
+    // Answered: the question's block goes from above the thread.
+    if (!device.wait(Until.gone(By.text(ASKS)), WAIT_MS)) failed(device, "the question still waits")
+    holds(device, "the note that answered is not in sight between the bar and the field") {
+      val shownAt = device.findObject(inCard(By.text(note)))?.visibleBounds
+      val fieldAt = device.findObject(By.desc("Write a note"))?.visibleBounds
+      keyboardUp() && shownAt != null && fieldAt != null &&
+        shownAt.top > bar(device) && shownAt.bottom <= fieldAt.top
+    }
+    picture(device, "note-answers.png")
+  }
+
   /** A line for the harness's log: `am instrument` prints a status's stream text. */
   private fun seen(line: String) {
     val status = android.os.Bundle()
