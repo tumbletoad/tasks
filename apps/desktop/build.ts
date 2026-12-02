@@ -177,8 +177,11 @@ export function linuxApp(zip: Buffer, own: Build): Promise<Map<string, Buffer>> 
 /** The Windows window's executable in `app\`. */
 export const APP_EXE = `${APP_BINARY}.exe`;
 
-/** The sizes of the executable's icon: what Explorer, the taskbar and Alt+Tab ask for. */
-const EXE_ICON_SIZES = [16, 24, 32, 48, 64, 128, 256] as const;
+/**
+ * The sizes of the executable's icon: what Explorer, the taskbar and Alt+Tab ask for, at 100% to
+ * 250% scaling. A size that is missing is scaled from another and blurs.
+ */
+const EXE_ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256] as const;
 
 /**
  * `electron.exe` as TTasks's window: our icon in place of Electron's first icon group, and the

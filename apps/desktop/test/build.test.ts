@@ -22,7 +22,7 @@ describe("[A2.desktop.windows-exe] the Windows window's executable carries TTask
       const made = windowsExecutable(source, own);
       expect(windowsExecutable(source, own).equals(made)).toBe(true);
       expect(iconGroups(made)[0]?.icons.map((icon) => icon.width)).toEqual([
-        16, 24, 32, 48, 64, 128, 0,
+        16, 20, 24, 32, 40, 48, 64, 128, 0,
       ]);
       const resources = ResEdit.NtExecutableResource.from(
         ResEdit.NtExecutable.from(made, { ignoreCert: true }),
@@ -49,7 +49,7 @@ describe("[A2.desktop.windows-exe] the Windows window's executable carries TTask
       const source = readFileSync(process.execPath);
       const made = withIcon(source);
       expect(withIcon(source).equals(made)).toBe(true);
-      expect(iconGroups(made)[0]?.icons).toHaveLength(7);
+      expect(iconGroups(made)[0]?.icons).toHaveLength(9);
       expect(
         ResEdit.Resource.VersionInfo.fromEntries(
           ResEdit.NtExecutableResource.from(ResEdit.NtExecutable.from(made)).entries,
