@@ -455,17 +455,35 @@ class LinkTest {
 
   /** "+ Subtask", its title, Add: the field empties for the next. */
   private fun addStep(device: UiDevice, title: String) {
-    shown(device, "+ Subtask").click()
+    reach(device, inSteps(By.text("+ Subtask"))).click()
     val field = device.wait(Until.findObject(By.desc("New subtask of Plan the trip")), WAIT_MS)
       ?: failed(device, "no field for a step")
     holds(device, "the keyboard did not come up for the step") { keyboardUp() }
     field.text = title
     // Add, as a person taps it: a hardware Enter makes the field put the keyboard away itself.
-    (device.wait(Until.findObject(inSteps(By.text("Add"))), WAIT_MS)
-      ?: failed(device, "no Add beside the field")).click()
+    reach(device, inSteps(By.text("Add"))).click()
     holds(device, "Add did not add the step") {
       device.findObject(By.desc("New subtask of Plan the trip"))?.text != title
     }
+  }
+
+  /**
+   * What `selector` finds, scrolled into sight above the note's field at the sheet's foot as a
+   * finger scrolls the card: a tap lower down lands on the field that floats over the card.
+   */
+  private fun reach(device: UiDevice, selector: androidx.test.uiautomator.BySelector): UiObject2 {
+    val density = instrumentation.targetContext.resources.displayMetrics.density
+    repeat(6) {
+      val target = device.wait(Until.findObject(selector), WAIT_MS)
+        ?: failed(device, "nothing in the card to reach")
+      val foot = device.findObject(By.desc("Write a note"))?.visibleBounds?.top ?: device.displayHeight
+      if (target.visibleBounds.bottom <= foot) return target
+      // From just above the field upward, on the card: never on the field or the keyboard.
+      val from = foot - (16 * density).toInt()
+      device.swipe(device.displayWidth / 2, from, device.displayWidth / 2, from - device.displayHeight / 4, 40)
+      device.waitForIdle()
+    }
+    failed(device, "it did not come above the note's field")
   }
 
   /** Whether the keyboard is up, as the input method service says. */
