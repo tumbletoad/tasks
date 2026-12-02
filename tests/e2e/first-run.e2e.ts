@@ -149,11 +149,13 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     fresh,
   }) => {
     await signIn(page, fresh, "/");
-    await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+    // The welcome takes the focus as it shows, and Enter goes on from there.
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
+    await expect(greeted).toBeFocused({ timeout: SLOW_MS });
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(welcome(page)).toBeVisible();
+    await expect(greeted).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.type("Atlas");
