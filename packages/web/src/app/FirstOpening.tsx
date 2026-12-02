@@ -1,0 +1,261 @@
+// The first opening of TTasks on a machine with no space: a welcome, the space's name (or the
+// folder of one the person has), the agent apps, the look, and then the Inbox with the New task
+// field ready, where the first task shows as soon as it is written. One step at a time, in the middle of the window, each arriving with the same calm
+// movement. The movement never holds a key back: a step takes the focus as it starts to show.
+// Enter goes on, Escape goes back where there is a way back. The space switcher's New space uses
+// the same form without any of this.
+import { useNavigate } from "@tanstack/react-router";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Button } from "react-aria-components";
+import type { MadeSpace } from "../api.ts";
+import { useT, type MessageId } from "../i18n/intl.tsx";
+import { formatInstant, type Clock } from "@ttasks/client/today";
+import { useClock } from "../row/useClock.ts";
+import { AgentApps } from "./AgentApps.tsx";
+import { classes } from "./css.ts";
+import { useFocusOnOpen } from "./focus.ts";
+import { Gate } from "./Gate.tsx";
+import { BackIcon } from "./Icons.tsx";
+import css from "./FirstOpening.module.css";
+import { openedFor } from "./opened.ts";
+import { SpaceForm } from "./SpaceForm.tsx";
+import setup from "./Setup.module.css";
+import { ThemeCards } from "./ThemeCards.tsx";
+
+const styles = classes(css, [
+  "back",
+  "go",
+  "greeting",
+  "head",
+  "lead",
+  "look",
+  "mark",
+  "notes",
+  "stage",
+  "step",
+  "title",
+  "welcome",
+  "words",
+]);
+const buttons = classes(setup, ["error", "primary", "quiet"]);
+
+type Step =
+  | { readonly kind: "welcome" }
+  | { readonly kind: "name" }
+  | { readonly kind: "open" }
+  | { readonly kind: "apps"; readonly made: MadeSpace }
+  | { readonly kind: "look"; readonly made: MadeSpace };
+
+/** Where Back and Escape lead: before the space exists, and from the look to the apps. */
+function backOf(step: Step): Step | undefined {
+  switch (step.kind) {
+    case "name":
+    case "open":
+      return { kind: "welcome" };
+    case "look":
+      return { kind: "apps", made: step.made };
+    default:
+      return undefined;
+  }
+}
+
+/** The part of the day a greeting names, on the page's clock. */
+function partOfDay(clock: Clock): "morning" | "afternoon" | "evening" {
+  const hour = Number(formatInstant(clock.now, clock, { hour: "2-digit", hourCycle: "h23" }));
+  return hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "afternoon" : "evening";
+}
+
+export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const [step, setStep] = useState<Step>({ kind: "welcome" });
+  /** The welcome came once: back on it, it arrives as every other step does. */
+  const [again, setAgain] = useState(false);
+  const back = backOf(step);
+  const go = (next: Step) => {
+    if (step.kind === "welcome") setAgain(true);
+    setStep(next);
+  };
+
+  const toList = (made: MadeSpace) => {
+    openedFor(made.id, made.copy);
+    void navigate({
+      to: "/s/$space/$view",
+      params: { space: made.id, view: "inbox" },
+      replace: true,
+      state: { welcomed: true },
+    });
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || back === undefined) return;
+    event.preventDefault();
+    go(back);
+  };
+
+  return (
+    <main className={styles.stage}>
+      {/* A new key per step: each one arrives afresh, with the same movement. */}
+      <div
+        key={step.kind}
+        className={styles.step}
+        data-step={step.kind}
+        data-again={again || undefined}
+        onKeyDown={onKeyDown}
+      >
+        {back === undefined ? null : (
+          <Button
+            className={styles.back}
+            onPress={() => {
+              go(back);
+            }}
+          >
+            <BackIcon />
+            {t("start.back")}
+          </Button>
+        )}
+        {step.kind === "welcome" ? (
+          <Welcome
+            notes={notes}
+            onBegin={() => {
+              go({ kind: "name" });
+            }}
+            onOpen={() => {
+              go({ kind: "open" });
+            }}
+          />
+        ) : step.kind === "name" || step.kind === "open" ? (
+          <>
+            <Head
+              title={step.kind === "name" ? "start.nameTitle" : "start.openFirstTitle"}
+              lead={step.kind === "name" ? "start.lead" : "start.openLead"}
+            />
+            <SpaceForm
+              mode={step.kind === "name" ? "new" : "open"}
+              onMade={(made) => {
+                go({ kind: "apps", made });
+              }}
+            />
+          </>
+        ) : step.kind === "apps" ? (
+          <>
+            <Head title="apps.titleFirst" lead="apps.leadFirst" />
+            {step.made.notRemembered === undefined ? null : (
+              <p className={buttons.error} role="alert">
+                {step.made.notRemembered}
+              </p>
+            )}
+            <AgentApps
+              space={step.made.id}
+              firstStart
+              titled={false}
+              headingLevel={1}
+              onDone={() => {
+                go({ kind: "look", made: step.made });
+              }}
+            />
+          </>
+        ) : (
+          <Look
+            onDone={() => {
+              toList(step.made);
+            }}
+            onBack={() => {
+              go({ kind: "apps", made: step.made });
+            }}
+          />
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Head({ title, lead }: { readonly title: MessageId; readonly lead: MessageId }) {
+  const t = useT();
+  return (
+    <header className={styles.head}>
+      <h1 className={styles.title}>{t(title)}</h1>
+      <p className={styles.lead}>{t(lead)}</p>
+    </header>
+  );
+}
+
+/**
+ * The gate, a greeting for the time of day, what TTasks is for, and the way on. It holds the focus
+ * itself, so Enter goes on without a ring drawn around the button at first sight.
+ */
+function Welcome({
+  notes,
+  onBegin,
+  onOpen,
+}: {
+  readonly notes: ReactNode;
+  readonly onBegin: () => void;
+  readonly onOpen: () => void;
+}) {
+  const t = useT();
+  const titleId = useId();
+  const self = useFocusOnOpen<HTMLElement>();
+  const clock = useClock(false);
+  const [part] = useState(() => partOfDay(clock));
+  return (
+    <section
+      ref={self}
+      tabIndex={-1}
+      aria-labelledby={titleId}
+      className={styles.welcome}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+        event.preventDefault();
+        onBegin();
+      }}
+    >
+      <Gate className={styles.mark} />
+      <div className={styles.words}>
+        <p className={styles.greeting}>{t("start.greeting", { time: part })}</p>
+        <h1 id={titleId} className={styles.title}>
+          {t("start.welcome")}
+        </h1>
+        <p className={styles.lead}>{t("start.welcomeLead")}</p>
+      </div>
+      <div className={styles.go}>
+        <Button className={buttons.primary} onPress={onBegin}>
+          {t("start.begin")}
+        </Button>
+        <Button className={buttons.quiet} onPress={onOpen}>
+          {t("start.haveOne")}
+        </Button>
+      </div>
+      {notes === null ? null : <div className={styles.notes}>{notes}</div>}
+    </section>
+  );
+}
+
+/**
+ * The three looks; the chosen one shows at once, and Enter goes on to the list. The cards keep the
+ * keys they are pressed with to themselves, so Enter and Escape are taken before they reach them.
+ */
+function Look({ onDone, onBack }: { readonly onDone: () => void; readonly onBack: () => void }) {
+  const t = useT();
+  return (
+    <div
+      className={styles.look}
+      onKeyDownCapture={(event) => {
+        if (event.target instanceof HTMLButtonElement) return;
+        if (event.key === "Enter") onDone();
+        else if (event.key === "Escape") onBack();
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <Head title="start.lookTitle" lead="start.lookLead" />
+      <ThemeCards label={{ hidden: t("start.lookTitle") }} focused />
+      <div className={styles.go}>
+        <Button className={buttons.primary} onPress={onDone}>
+          {t("start.toList")}
+        </Button>
+      </div>
+    </div>
+  );
+}

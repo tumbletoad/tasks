@@ -3,7 +3,7 @@
 // words, with exactly what is written one click away, and nothing changes before Apply. The first
 // start shows it with the usual choice made (every switch that can be on is on) and a way to skip;
 // Settings shows it as it stands, for a person who skipped or installs an app later.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Heading, SwitchButton, SwitchField } from "react-aria-components";
 import { Refused, SignedOut } from "../api.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
@@ -129,6 +129,12 @@ export function AgentApps({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | undefined>(undefined);
   const [details, setDetails] = useState(false);
+  /** At the first start Enter applies, or goes on: the apps are read, and the button has the focus. */
+  const primary = useRef<HTMLButtonElement>(null);
+  const loaded = view !== undefined && view !== "failed";
+  useEffect(() => {
+    if (firstStart && loaded) primary.current?.focus({ preventScroll: true });
+  }, [firstStart, loaded]);
 
   const signedOut = useCallback(
     (error: unknown): boolean => {
@@ -163,7 +169,7 @@ export function AgentApps({
   ) : null;
   if (view === undefined) {
     return (
-      <section className={styles.apps} aria-busy="true">
+      <section className={styles.apps} data-first={firstStart || undefined} aria-busy="true">
         {heading}
         <p className={styles.lead}>{t("apps.looking")}</p>
       </section>
@@ -171,7 +177,7 @@ export function AgentApps({
   }
   if (view === "failed") {
     return (
-      <section className={styles.apps}>
+      <section className={styles.apps} data-first={firstStart || undefined}>
         {heading}
         <p className={styles.error}>{t("apps.failed")}</p>
         {firstStart ? <FirstStartEnd t={t} onDone={onDone} /> : null}
@@ -282,9 +288,9 @@ export function AgentApps({
   };
 
   return (
-    <section className={styles.apps} aria-busy={busy}>
+    <section className={styles.apps} data-first={firstStart || undefined} aria-busy={busy}>
       {heading}
-      <p className={styles.lead}>{t(firstStart ? "apps.leadFirst" : "apps.lead")}</p>
+      {firstStart ? null : <p className={styles.lead}>{t("apps.lead")}</p>}
       {view.record === undefined ? null : (
         <p className={styles.note} data-part="record">
           {t("apps.recordUnreadable", { file: view.record })}
@@ -377,11 +383,11 @@ export function AgentApps({
       {said === undefined ? null : <SaidLine t={t} said={said} />}
       <div className={styles.actions}>
         {pending.length > 0 ? (
-          <Button className={styles.primary} isDisabled={busy} onPress={apply}>
+          <Button ref={primary} className={styles.primary} isDisabled={busy} onPress={apply}>
             {t(busy ? "apps.applying" : "apps.apply")}
           </Button>
         ) : firstStart ? (
-          <Button className={styles.primary} onPress={() => onDone?.()}>
+          <Button ref={primary} className={styles.primary} onPress={() => onDone?.()}>
             {t("apps.continue")}
           </Button>
         ) : null}

@@ -1,7 +1,7 @@
 // New space and Open folder: one name and one button make a space, its prefix and folder proposed
 // from the name and shown, and changed only behind a small "Choose another prefix or folder". Open
-// folder takes a folder that holds a space already. The first start, the space switcher and any
-// later visit use this same form.
+// folder takes a folder that holds a space already. The space switcher shows the form with its
+// heading and a way to the other one; the first opening gives it its own heading and Back.
 import { useEffect, useId, useState, type SyntheticEvent } from "react";
 import { Button, Heading } from "react-aria-components";
 import { Refused, SignedOut, type MadeSpace } from "../api.ts";
@@ -20,9 +20,12 @@ const styles = classes(css, [
   "input",
   "label",
   "lead",
+  "more",
   "note",
   "primary",
   "quiet",
+  "refusal",
+  "secondary",
   "title",
 ]);
 
@@ -31,21 +34,26 @@ const PROPOSE_MS = 250;
 
 export type SpaceFormMode = "new" | "open";
 
+/** The space switcher's: a heading, and a way to the other form. */
+interface InDialog {
+  readonly onMode: (mode: SpaceFormMode) => void;
+  readonly headingLevel: 2;
+}
+
 export function SpaceForm({
   mode,
-  onMode,
   onMade,
-  headingLevel = 1,
+  dialog,
 }: {
   readonly mode: SpaceFormMode;
-  readonly onMode: (mode: SpaceFormMode) => void;
   readonly onMade: (space: MadeSpace) => void;
-  readonly headingLevel?: 1 | 2;
+  /** Absent: the first opening, which heads the form itself. */
+  readonly dialog?: InDialog;
 }) {
   return mode === "new" ? (
-    <NewSpace onMode={onMode} onMade={onMade} headingLevel={headingLevel} />
+    <NewSpace onMade={onMade} dialog={dialog} />
   ) : (
-    <OpenFolder onMode={onMode} onMade={onMade} headingLevel={headingLevel} />
+    <OpenFolder onMade={onMade} dialog={dialog} />
   );
 }
 
@@ -57,6 +65,7 @@ function Field({
   label,
   onChange,
   autoFocus = false,
+  short = false,
   ...input
 }: {
   readonly label: string;
@@ -66,12 +75,14 @@ function Field({
   readonly required?: boolean;
   readonly maxLength?: number;
   readonly autoFocus?: boolean;
+  /** A few letters long: the field is as wide as they need. */
+  readonly short?: boolean;
   readonly "aria-describedby"?: string;
 }) {
   const id = useId();
   const field = useFocusOnOpen<HTMLInputElement>(autoFocus);
   return (
-    <div className={styles.field}>
+    <div className={styles.field} data-short={short || undefined}>
       <label className={styles.label} htmlFor={id}>
         {label}
       </label>
@@ -90,6 +101,12 @@ function Field({
   );
 }
 
+/** The folder of a refusal that found a space where the new one would go, as the person reads it. */
+function spaceThere(refused: Refused): string | undefined {
+  const folder = refused.data["folder"];
+  return refused.data["holds_space"] === true && typeof folder === "string" ? folder : undefined;
+}
+
 /** What the service said when it refused, with its next step, or the page's own words. */
 function useFailure(): (error: unknown, fallback: string) => string | undefined {
   const auth = useAuth();
@@ -104,13 +121,11 @@ function useFailure(): (error: unknown, fallback: string) => string | undefined 
 }
 
 function NewSpace({
-  onMode,
   onMade,
-  headingLevel,
+  dialog,
 }: {
-  readonly onMode: (mode: SpaceFormMode) => void;
   readonly onMade: (space: MadeSpace) => void;
-  readonly headingLevel: 1 | 2;
+  readonly dialog: InDialog | undefined;
 }) {
   const t = useT();
   const api = useMachineApi();
@@ -123,6 +138,8 @@ function NewSpace({
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  /** The folder the name leads to holds a space already: the way on is to open it. */
+  const [taken, setTaken] = useState<string | undefined>();
 
   useEffect(() => {
     if (name.trim() === "") {
@@ -149,6 +166,7 @@ function NewSpace({
     if (busy || name.trim() === "") return;
     setBusy(true);
     setError(undefined);
+    setTaken(undefined);
     api
       .createSpace({
         name: name.trim(),
@@ -156,7 +174,27 @@ function NewSpace({
         ...(more && folder.trim() !== "" ? { folder: folder.trim() } : {}),
       })
       .then(onMade, (failed: unknown) => {
-        setError(failure(failed, t("start.failed")));
+        const there = failed instanceof Refused ? spaceThere(failed) : undefined;
+        setTaken(there);
+        setError(
+          there === undefined
+            ? failure(failed, t("start.failed"))
+            : t("start.taken", { folder: there }),
+        );
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+
+  const openTaken = (there: string) => {
+    if (busy) return;
+    setBusy(true);
+    api
+      .openSpace(there)
+      .then(onMade, (failed: unknown) => {
+        setTaken(undefined);
+        setError(failure(failed, t("start.openFailed")));
       })
       .finally(() => {
         setBusy(false);
@@ -164,15 +202,28 @@ function NewSpace({
   };
 
   return (
-    <form className={styles.form} onSubmit={submit} aria-busy={busy}>
-      <Heading level={headingLevel} className={styles.title}>
-        {t("start.title")}
-      </Heading>
-      <p className={styles.lead}>{t("start.lead")}</p>
+    <form
+      className={styles.form}
+      onSubmit={submit}
+      aria-busy={busy}
+      data-place={dialog === undefined ? "first" : "dialog"}
+    >
+      {dialog === undefined ? null : (
+        <>
+          <Heading level={dialog.headingLevel} className={styles.title}>
+            {t("start.title")}
+          </Heading>
+          <p className={styles.lead}>{t("start.lead")}</p>
+        </>
+      )}
       <Field
         label={t("start.name")}
         value={name}
-        onChange={setName}
+        onChange={(value) => {
+          setName(value);
+          setError(undefined);
+          setTaken(undefined);
+        }}
         required
         maxLength={100}
         autoFocus
@@ -190,12 +241,14 @@ function NewSpace({
           : t("start.proposal", { prefix: proposal.prefix, folder: proposal.folder })}
       </p>
       {more ? (
-        <>
+        <div className={styles.more} data-part="more">
           <Field
             label={t("start.prefix")}
             value={prefix}
             onChange={setPrefix}
             maxLength={6}
+            autoFocus
+            short
             placeholder={proposal?.prefix ?? ""}
           />
           <FolderField
@@ -207,12 +260,25 @@ function NewSpace({
             placeholder={proposal?.folder ?? ""}
           />
           <p className={styles.note}>{t("start.moreNote")}</p>
-        </>
+        </div>
       ) : null}
       {error === undefined ? null : (
-        <p className={styles.error} role="alert" data-machine="">
-          {error}
-        </p>
+        <div className={styles.refusal}>
+          <p className={styles.error} role="alert" data-machine="">
+            {error}
+          </p>
+          {taken === undefined ? null : (
+            <Button
+              className={styles.secondary}
+              isDisabled={busy}
+              onPress={() => {
+                openTaken(taken);
+              }}
+            >
+              {t("start.openTaken")}
+            </Button>
+          )}
+        </div>
       )}
       <div className={styles.actions}>
         <Button type="submit" className={styles.primary} isDisabled={busy || name.trim() === ""}>
@@ -229,26 +295,26 @@ function NewSpace({
           </Button>
         )}
       </div>
-      <Button
-        className={styles.quiet}
-        onPress={() => {
-          onMode("open");
-        }}
-      >
-        {t("start.openInstead")}
-      </Button>
+      {dialog === undefined ? null : (
+        <Button
+          className={styles.quiet}
+          onPress={() => {
+            dialog.onMode("open");
+          }}
+        >
+          {t("start.openInstead")}
+        </Button>
+      )}
     </form>
   );
 }
 
 function OpenFolder({
-  onMode,
   onMade,
-  headingLevel,
+  dialog,
 }: {
-  readonly onMode: (mode: SpaceFormMode) => void;
   readonly onMade: (space: MadeSpace) => void;
-  readonly headingLevel: 1 | 2;
+  readonly dialog: InDialog | undefined;
 }) {
   const t = useT();
   const api = useMachineApi();
@@ -273,11 +339,20 @@ function OpenFolder({
   };
 
   return (
-    <form className={styles.form} onSubmit={submit} aria-busy={busy}>
-      <Heading level={headingLevel} className={styles.title}>
-        {t("start.openTitle")}
-      </Heading>
-      <p className={styles.lead}>{t("start.openLead")}</p>
+    <form
+      className={styles.form}
+      onSubmit={submit}
+      aria-busy={busy}
+      data-place={dialog === undefined ? "first" : "dialog"}
+    >
+      {dialog === undefined ? null : (
+        <>
+          <Heading level={dialog.headingLevel} className={styles.title}>
+            {t("start.openTitle")}
+          </Heading>
+          <p className={styles.lead}>{t("start.openLead")}</p>
+        </>
+      )}
       <FolderField
         api={api}
         label={t("start.folder")}
@@ -297,14 +372,16 @@ function OpenFolder({
           {t(busy ? "start.opening" : "start.open")}
         </Button>
       </div>
-      <Button
-        className={styles.quiet}
-        onPress={() => {
-          onMode("new");
-        }}
-      >
-        {t("start.newInstead")}
-      </Button>
+      {dialog === undefined ? null : (
+        <Button
+          className={styles.quiet}
+          onPress={() => {
+            dialog.onMode("new");
+          }}
+        >
+          {t("start.newInstead")}
+        </Button>
+      )}
     </form>
   );
 }

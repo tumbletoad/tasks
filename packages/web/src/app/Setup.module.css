@@ -85,8 +85,8 @@
   font: inherit;
   cursor: pointer;
   transition:
-    background-color var(--k-fast) var(--k-ease),
-    color var(--k-fast) var(--k-ease);
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
 .primary {
@@ -305,4 +305,81 @@
   .primary {
     border: 1px solid ButtonText;
   }
+}
+
+/* "Choose another prefix or folder", opened: the two choices together in one quiet panel. */
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-self: stretch;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--k-line);
+  border-radius: 12px;
+  background: var(--k-raised);
+  animation: unfold var(--k-quick-move) var(--k-quick-ease) both;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.field[data-short] {
+  align-self: flex-start;
+}
+
+.field[data-short] .input {
+  width: 9em;
+}
+
+/* The first opening heads the form itself and gives it the step's whole width. */
+.form[data-place="first"] {
+  align-items: stretch;
+  gap: 10px;
+  max-width: none;
+}
+
+.form[data-place="first"] .input {
+  min-height: 40px;
+  font-size: 0.9375rem;
+}
+
+.form[data-place="first"] .more {
+  animation-duration: var(--k-calm);
+  animation-timing-function: var(--k-calm-ease);
+}
+
+.form[data-place="first"] .actions,
+.apps[data-first] .actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-block-start: 14px;
+}
+
+.form[data-place="first"] .actions .quiet,
+.apps[data-first] .note {
+  align-self: center;
+  text-align: center;
+}
+
+.form[data-place="first"] .primary,
+.apps[data-first] .primary,
+.apps[data-first] .secondary {
+  min-height: 40px;
+}
+
+/* A refusal with its way on beside it. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.form[data-place="first"] .refusal {
+  align-items: stretch;
 }

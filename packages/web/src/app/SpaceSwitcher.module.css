@@ -13,7 +13,7 @@
   font-weight: 600;
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .trigger[data-hovered],
@@ -44,7 +44,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .popover[data-entering] {
-    animation: appear var(--k-fast) var(--k-ease);
+    animation: appear var(--k-quick) var(--k-quick-ease);
   }
 }
 
@@ -145,8 +145,8 @@ a.pick:hover {
   font-size: 0.75rem;
   cursor: pointer;
   transition:
-    background-color var(--k-fast) var(--k-ease),
-    color var(--k-fast) var(--k-ease);
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
 .make[data-hovered],

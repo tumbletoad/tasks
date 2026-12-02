@@ -39,7 +39,7 @@
   border-radius: 8px;
   color: var(--k-text-2);
   text-decoration: none;
-  transition: background-color var(--k-fast) var(--k-ease);
+  transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
 .number:hover {
