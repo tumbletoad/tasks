@@ -579,7 +579,7 @@ const FIELD_SEQS = (map: "fp" | "fv") =>
   `json_patch(t.${map}, json_object('title', json_extract(n.${map}, '$.title'), ` +
   `'brief', json_extract(n.${map}, '$.brief'), ` +
   `'description', json_extract(n.${map}, '$.description'), ` +
-  `'grouping', json_extract(n.${map}, '$.place'), ` +
+  `'under', json_extract(n.${map}, '$.place'), ` +
   `'deleted', json_extract(n.${map}, '$.deleted')))`;
 
 /** Whether node `n` or a project above it is archived: an archive stamps only the project itself. */

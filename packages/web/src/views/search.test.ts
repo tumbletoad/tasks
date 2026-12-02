@@ -320,7 +320,7 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(searchFields("fence")).toEqual([]);
     expect(searchFields("fence p<=2")).toEqual(["priority"]);
     expect([...searchFields("status:open")].sort()).toEqual(["due", "priority", "status"]);
-    expect(searchFields("fence project:home")).toEqual(["project", "grouping"]);
+    expect(searchFields("fence project:home")).toEqual(["project", "under"]);
     expect(searchFields("fence updated>1d")).toContain("title");
   });
 });

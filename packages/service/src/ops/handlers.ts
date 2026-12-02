@@ -1499,18 +1499,45 @@ function linksNamed(links: readonly Row[], names: readonly string[], path: strin
  * holder's link in its conflicts, and this says where captures go, with the key from `links`.
  * Undefined for any other refusal, such as a stale base on the task's own link.
  */
-function keyHeld(error: unknown, task: Id<"t"> | undefined, links: readonly Row[]): unknown {
+async function keyHeld(
+  call: Call,
+  error: unknown,
+  task: Id<"t"> | undefined,
+  links: readonly Row[],
+): Promise<unknown> {
   if (!(error instanceof AppError) || error.code !== "conflict" || task === undefined) {
     return undefined;
   }
-  const conflicts = (error.data["conflicts"] ?? []) as { task?: string; id?: string }[];
+  const conflicts = (error.data["conflicts"] ?? []) as {
+    task?: string;
+    entity?: string;
+    id?: string;
+  }[];
+  if (conflicts.length === 0 || conflicts.some((c) => c.entity !== "links")) return undefined;
+  // Each conflict is another task's link to the source: its two ends, as the space has them.
+  const ends = new Map<string, { owner: string; target: string }>();
+  try {
+    const [rows] = await readerOf(call.space).transaction("deferred", [
+      {
+        sql: "SELECT id, owner_id, target_id FROM links WHERE id IN (SELECT value FROM json_each($ids))",
+        mode: "all",
+        params: { ids: JSON.stringify(conflicts.map((c) => c.id)) },
+      },
+    ]);
+    for (const row of rows as Row[]) {
+      ends.set(String(row["id"]), {
+        owner: String(row["owner_id"]),
+        target: String(row["target_id"]),
+      });
+    }
+  } catch (cause) {
+    throw storageFailure(cause);
+  }
   const held = new Map<string, string[]>();
   for (const c of conflicts) {
-    const [holder, source] = (c.id ?? "").split("|");
-    if (holder === undefined || source === undefined || holder === task || c.task === undefined) {
-      return undefined;
-    }
-    held.set(source, [...(held.get(source) ?? []), c.task]);
+    const end = ends.get(c.id ?? "");
+    if (end === undefined || end.owner === task || c.task === undefined) return undefined;
+    held.set(end.target, [...(held.get(end.target) ?? []), c.task]);
   }
   if (held.size === 0) return undefined;
   // A replay answers with the holders the request was refused for: they may hold it no more.
@@ -4329,13 +4356,12 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const reader = readerOf(call.space);
     const space = await readSpace(reader);
     const target = await targetIn(call, String(input["target"]), space.refPrefix, "target");
-    let of: { entity: "pages" | "node_texts"; id: string };
+    let of: { entity: "pages" | "nodes"; id: string };
     if ("page" in target) {
       const { row } = await readPageRow(reader, target.page);
       if (row?.["shown"] !== 1) throw noPage("target");
       of = { entity: "pages", id: String(row["id"]) };
-    } else
-      of = { entity: "node_texts", id: target.node.kind === "space" ? space.id : target.node.id };
+    } else of = { entity: "nodes", id: target.node.kind === "space" ? space.id : target.node.id };
     return readHistory(reader, of, {
       seq: typeof input["seq"] === "number" ? input["seq"] : undefined,
       cursor: typeof input["cursor"] === "string" ? input["cursor"] : undefined,
@@ -4942,7 +4968,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         },
       );
     } catch (error) {
-      throw keyHeld(error, linkTask, links) ?? error;
+      throw (await keyHeld(call, error, linkTask, links)) ?? error;
     }
     await markersAfter(call, marks, ownResults(submitted), { cleared });
     return answerOf(call, submitted);
@@ -6166,8 +6192,8 @@ interface Place {
 /**
  * The keys the `preferences` tool shows (A3 3.4.11), sorted: the registry's space keys whose value
  * is one of the tool's kinds, a word, a whole number, true or false, or a list of keys. An object
- * (`grouping.names`) has no form in the schema grammar's outputs yet, and a machine key lives in
- * machine.toml (A1 3.16).
+ * has no form in the schema grammar's outputs yet, and a machine key lives in machine.toml (A1
+ * 3.16).
  */
 const TOOL_PREFERENCES: readonly PreferenceSpec[] = PREFERENCES.filter(
   (p) =>

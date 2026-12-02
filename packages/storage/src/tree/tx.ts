@@ -87,8 +87,8 @@ export interface CheckedTreeRequest extends Envelope {
  * value now, its version, and who changed it and when. A receipt keeps all but the value.
  */
 export interface TreeConflict {
-  /** The row's table, or a node's as today's row names it. */
-  entity: Entity | "areas" | "projects" | "node_texts" | "task_sources";
+  /** The row's table. */
+  entity: Entity;
   id: string;
   task?: string;
   ref?: string;

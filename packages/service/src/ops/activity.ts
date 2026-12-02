@@ -350,7 +350,9 @@ export async function readActivity(
   };
   /** A place by its name: its project's, else its area's; null for neither. */
   const place = (value: unknown): ActivityValue => {
-    const { project_id: project, area_id: area } = record(value);
+    const { project_id: project, area_id: area, task_ref: step } = record(value);
+    // A step of a task is under that task, by its reference.
+    if (typeof step === "number") return `${prefix}-${String(step)}`;
     return groupName(project) ?? groupName(area) ?? null;
   };
   /** A field's value as a line shows it: a scalar, or none for a value of several parts. */
@@ -358,7 +360,7 @@ export async function readActivity(
     if (value === undefined) return undefined;
     // A log entry's kind is a word of its own; any other value without a field is a place.
     if (field === undefined && typeof value === "string") return value;
-    if (field === undefined || field === "grouping") return place(value);
+    if (field === undefined || field === "under") return place(value);
     if (FLAGS.has(field)) return value === null ? null : value === 1 || value === true;
     if (field === "due") {
       if (value === null) return null;

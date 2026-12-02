@@ -155,7 +155,18 @@ describe("[A5.activity.service] the lines of what agents did", () => {
     expect(JSON.stringify(lines)).not.toContain("Fixture words");
     expect(JSON.stringify(lines)).not.toContain("Fixture person waited on");
     expect(only(lines, moved).targets[0]?.acts).toEqual([
-      { op: "task.move", field: "grouping", from: "Home", to: "Portal" },
+      { op: "task.move", field: "under", from: "Home", to: "Portal" },
+    ]);
+  });
+
+  test("a task made a step of another in its project reads as moved under that task", async () => {
+    const parent = await create(codex, "Fixture parent task", { under: "Home" });
+    const step = await create(codex, "Fixture step task", { under: "Home" });
+    const moved = await update(codex, step, { set: { under: parent } });
+    const ref = String(((await read("task.get", { task: parent }))["task"] as Json)["ref"]);
+    const { lines } = await activity();
+    expect(only(lines, moved).targets[0]?.acts).toEqual([
+      { op: "task.move", field: "under", from: "Home", to: ref },
     ]);
   });
 

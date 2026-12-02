@@ -811,7 +811,7 @@ function Where({ routine }: { readonly routine: RoutineRow }) {
     return (
       <span data-part="routine-where">
         <AreaPicker task={pickedAs(routine)} />
-        <Unsaved task={routine.id} field="grouping" />
+        <Unsaved task={routine.id} field="under" />
       </span>
     );
   }

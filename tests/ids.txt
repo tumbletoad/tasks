@@ -980,6 +980,7 @@ S2.tree.web.unserved
 S2.tree.web.walk
 S2.under.service
 S3.add.service
+S3.conflict.rows
 S3.files.content
 S3.files.kill
 S3.files.layout

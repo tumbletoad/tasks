@@ -216,9 +216,9 @@ const FIELDS_OF: Readonly<Record<string, readonly string[]>> = {
   sort: ["effort"],
   due: ["due"],
   // A project renamed, moved or trashed may change what a filter by its name matches.
-  project: ["project", "grouping"],
+  project: ["project", "under"],
   is: ["inbox", "focus", "due", "wrap"],
-  on: ["grouping"],
+  on: ["under"],
   updated: ["*"],
 };
 
@@ -235,7 +235,7 @@ const EVERY_FIELD = [
   "owner",
   "waiting_on",
   "due",
-  "grouping",
+  "under",
   "lifecycle",
   "wrap",
   "deleted",
