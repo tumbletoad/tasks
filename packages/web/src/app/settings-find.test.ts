@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import en from "../i18n/en.json" with { type: "json" };
 import type { MessageId, Values } from "../i18n/intl.tsx";
-import { findSettings, keyOf } from "./settings-find.ts";
+import { findable, findSettings, keyOf, type Here } from "./settings-find.ts";
 
 const intl = createIntl({
   locale: "en",
@@ -17,7 +17,9 @@ const intl = createIntl({
 const t = (id: MessageId, values?: Values) =>
   intl.formatMessage({ id }, { product: PRODUCT_NAME, cli: CLI_NAME, ...values });
 
-const found = (query: string) => findSettings(query, t).map(keyOf);
+const WINDOW: Here = { window: true, updates: true };
+const found = (query: string, here: Here = WINDOW) =>
+  findSettings(query, t, findable(here)).map(keyOf);
 
 describe("[A7.3.12.settings.find] a word finds its setting, on whichever page it is", () => {
   test("the words people use find a setting whose label does not hold them", () => {
@@ -40,6 +42,15 @@ describe("[A7.3.12.settings.find] a word finds its setting, on whichever page it
   test("a label that begins with the words comes first, then one that holds them", () => {
     expect(found("show")[0]).toBe("keys");
     expect(found("effort")[0]).toBe("levels");
+  });
+
+  test("it offers what this copy shows: a page without the setting, the browser's own words", () => {
+    // A copy that does not update itself has no switch: its page is the match.
+    expect(found("upgrade", { window: true, updates: false })).toEqual(["updates"]);
+    expect(found("upgrade")).toEqual(["updates-check"]);
+    // In a browser the scale is the explanation that names the browser's zoom.
+    expect(found("browser zoom", { window: false, updates: true })).toEqual(["scale"]);
+    expect(found("browser zoom")).toEqual([]);
   });
 
   test("words that start no word of any setting find nothing, and nothing asked finds nothing", () => {

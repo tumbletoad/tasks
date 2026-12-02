@@ -1,7 +1,8 @@
-// Finding a setting by the words a person would use: every setting and page of Settings, the
-// section it is on, its label, its description, and the other words people say for it ("dark"
-// finds the theme). A setting's place on its page carries `data-setting`, which a found one leads
-// to; a page that is one list of things leads to the page.
+// Finding a setting by the words a person would use: every setting and page of Settings that this
+// copy shows, the section it is on, its label, its description, and the other words people say for
+// it ("dark" finds the theme). A setting's place on its page carries `data-setting`, which a found
+// one leads to; a page that is one list of things, or whose setting this copy lacks, leads to the
+// page.
 import type { MessageId, Translate } from "../i18n/intl.tsx";
 import type { Section } from "./settings-address.tsx";
 
@@ -14,8 +15,16 @@ export interface Findable {
   readonly words: readonly MessageId[];
 }
 
-/** In the order Settings shows them. */
-export const FINDABLE: readonly Findable[] = [
+/** What this copy of Settings shows that another may not. */
+export interface Here {
+  /** In TTasks's window, with its scale; a browser's zoom is its own. */
+  readonly window: boolean;
+  /** This copy updates itself, so Updates has its switch. */
+  readonly updates: boolean;
+}
+
+/** What Settings shows here, in its order. */
+export const findable = (here: Here): readonly Findable[] => [
   {
     section: "appearance",
     setting: "theme",
@@ -33,7 +42,7 @@ export const FINDABLE: readonly Findable[] = [
     section: "appearance",
     setting: "scale",
     label: "settings.scale",
-    words: ["find.scale"],
+    words: [here.window ? "settings.scaleNote" : "settings.scaleBrowser", "find.scale"],
   },
   {
     section: "keyboard",
@@ -49,12 +58,14 @@ export const FINDABLE: readonly Findable[] = [
     label: "settings.open",
     words: ["settings.terminal", "find.terminal"],
   },
-  {
-    section: "updates",
-    setting: "updates-check",
-    label: "updates.check",
-    words: ["updates.checkNote", "updates.title", "find.updates"],
-  },
+  here.updates
+    ? {
+        section: "updates",
+        setting: "updates-check",
+        label: "updates.check",
+        words: ["updates.checkNote", "updates.title", "find.updates"],
+      }
+    : { section: "updates", label: "updates.title", words: ["updates.notHere", "find.updates"] },
   { section: "phones", label: "phones.title", words: ["phones.lead", "find.phones"] },
   { section: "levels", label: "levels.heading", words: ["levels.lead", "find.levels"] },
   { section: "files", label: "files.heading", words: ["files.lead", "find.files"] },
@@ -64,7 +75,7 @@ export const FINDABLE: readonly Findable[] = [
 export const keyOf = (item: Findable): string => item.setting ?? item.section;
 
 /** The values the descriptions name, empty: their words around them are what is searched. */
-const BLANKS = { search: "", space: "" } as const;
+const BLANKS = { search: "", space: "", larger: "", smaller: "", reset: "" } as const;
 
 /** Lower case, without accents, in words. */
 const wordsOf = (text: string): string[] =>
@@ -83,7 +94,7 @@ const wordsOf = (text: string): string[] =>
 export function findSettings(
   query: string,
   t: Translate,
-  items: readonly Findable[] = FINDABLE,
+  items: readonly Findable[],
 ): readonly Findable[] {
   const asked = wordsOf(query);
   if (asked.length === 0) return [];

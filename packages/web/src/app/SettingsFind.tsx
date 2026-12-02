@@ -16,8 +16,10 @@ import { useKeyLabel } from "../keys/labels.ts";
 import { classes } from "./css.ts";
 import { CrossIcon, SearchIcon } from "./Icons.tsx";
 import { useMachine } from "./machine.ts";
+import { useScale } from "./scale.ts";
 import { SECTION_NAMES } from "./settings-address.tsx";
-import { findSettings, keyOf, type Findable } from "./settings-find.ts";
+import { findable, findSettings, keyOf, type Findable } from "./settings-find.ts";
+import { useUpdates } from "./updates.ts";
 import css from "./Settings.module.css";
 
 const styles = classes(css, [
@@ -42,11 +44,14 @@ export function SettingsFind({
 }) {
   const t = useT();
   const label = useKeyLabel();
-  const { singleKeys } = useMachine();
+  const { singleKeys, api } = useMachine();
+  const inWindow = useScale() !== undefined;
+  const updates = useUpdates(api).view?.eligible === true;
+  const items = useMemo(() => findable({ window: inWindow, updates }), [inWindow, updates]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const list = useId();
-  const found = useMemo(() => findSettings(query, t), [query, t]);
+  const found = useMemo(() => findSettings(query, t, items), [query, t, items]);
   const searching = query.trim() !== "";
   const shown = searching && found.length > 0;
   /** The key that comes here, shown in the field: `/`, or Ctrl K while single keys are off. */
