@@ -1019,6 +1019,7 @@ S5.link.version
 S5.phone.agents
 S5.phone.capture
 S5.phone.card
+S5.phone.card-steps
 S5.phone.draft
 S5.phone.due-when
 S5.phone.icon
@@ -1031,6 +1032,8 @@ S5.phone.run-badge
 S5.phone.run-line
 S5.phone.search
 S5.phone.sequences
+S5.phone.step-outbox
+S5.phone.steps-read
 S5.phone.version
 S5.phones.e2e
 S5.phones.web

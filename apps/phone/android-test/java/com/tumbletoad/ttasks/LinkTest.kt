@@ -378,6 +378,114 @@ class LinkTest {
     instrumentation.sendStatus(0, status)
   }
 
+  /**
+   * A task's steps in its sheet: the open ones with their check, the finished one quiet. One is
+   * checked off there with Undo for a moment, one is added there and comes back from the computer,
+   * and a step's title opens it in the same sheet: Back returns to its task, the next closes the
+   * sheet.
+   */
+  @Test
+  fun stepsInSheet() {
+    val device = launch()
+    shown(device, "Connected")
+    shown(device, "Plan the trip").click()
+    expand(device)
+    shown(device, "Subtasks")
+    device.wait(Until.findObject(inSteps(By.text("Book the train"))), WAIT_MS)
+      ?: failed(device, "an open step is not in the Steps")
+    shown(device, "Renew the passport")
+    val check = device.wait(Until.findObject(inSteps(By.desc("Done: Pack the bag"))), WAIT_MS)
+      ?: failed(device, "no check for a step")
+    check.click()
+    shown(device, "Undo")
+    val step = "Fixture step from the phone"
+    addStep(device, step)
+    // From Enter until it stands once with the open steps: how long it showed twice, or nowhere.
+    val waits = "Waits for the computer: \u201c$step\u201d"
+    val deadline = System.currentTimeMillis() + WAIT_MS
+    var twice = 0L
+    var nowhere = 0L
+    var last = System.currentTimeMillis()
+    while (true) {
+      val now = System.currentTimeMillis()
+      if (now > deadline) failed(device, "the step did not come to stand once with the open steps")
+      // In the card's Steps only: Today's list under the sheet may show the step too.
+      val waiting = device.findObject(inSteps(By.text(waits))) != null
+      val shown = device.findObjects(inSteps(By.text(step))).size
+      if (waiting && shown > 0 || shown > 1) twice += now - last
+      if (!waiting && shown == 0) nowhere += now - last
+      last = now
+      if (!waiting && shown == 1) break
+    }
+    seen("a step just added showed twice for about $twice ms, and nowhere for about $nowhere ms")
+    holds(device, "the keyboard went down when the step was added") { keyboardUp() }
+    device.pressBack()
+    holds(device, "the first Back did not hide the keyboard") { !keyboardUp() }
+    if (bar(device) == -1) failed(device, "the first Back closed the sheet with the keyboard up")
+    picture(device, "steps.png")
+    (device.wait(Until.findObject(inSteps(By.text("Book the train"))), WAIT_MS)
+      ?: failed(device, "no step to open")).click()
+    if (!device.wait(Until.gone(By.text("Renew the passport")), WAIT_MS)) {
+      failed(device, "a step's title did not open it")
+    }
+    if (bar(device) == -1) failed(device, "the sheet closed when a step opened")
+    device.pressBack()
+    shown(device, "Renew the passport")
+    if (bar(device) == -1) failed(device, "Back from a step closed the sheet")
+    device.pressBack()
+    holds(device, "the next Back did not close the sheet") { bar(device) == -1 }
+  }
+
+  /** With the computer away, a step added to a task waits in its Steps until the computer has it. */
+  @Test
+  fun addsStepAway() {
+    val device = launch()
+    device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
+      ?: failed(device, "the app did not say the computer is away")
+    shown(device, "Plan the trip").click()
+    expand(device)
+    addStep(device, "Fixture step written away")
+    shown(device, "Waits for the computer: \u201cFixture step written away\u201d")
+    picture(device, "step-waits.png")
+  }
+
+  /** In the card's Steps: Today's list under the sheet shows the open steps too. */
+  private fun inSteps(selector: androidx.test.uiautomator.BySelector) =
+    selector.hasAncestor(By.res("steps"))
+
+  /** "+ Subtask", its title, Add: the field empties for the next. */
+  private fun addStep(device: UiDevice, title: String) {
+    reach(device, inSteps(By.text("+ Subtask"))).click()
+    val field = device.wait(Until.findObject(By.desc("New subtask of Plan the trip")), WAIT_MS)
+      ?: failed(device, "no field for a step")
+    holds(device, "the keyboard did not come up for the step") { keyboardUp() }
+    field.text = title
+    // Add, as a person taps it: a hardware Enter makes the field put the keyboard away itself.
+    reach(device, inSteps(By.text("Add"))).click()
+    holds(device, "Add did not add the step") {
+      device.findObject(By.desc("New subtask of Plan the trip"))?.text != title
+    }
+  }
+
+  /**
+   * What `selector` finds, scrolled into sight above the note's field at the sheet's foot as a
+   * finger scrolls the card: a tap lower down lands on the field that floats over the card.
+   */
+  private fun reach(device: UiDevice, selector: androidx.test.uiautomator.BySelector): UiObject2 {
+    val density = instrumentation.targetContext.resources.displayMetrics.density
+    repeat(6) {
+      val target = device.wait(Until.findObject(selector), WAIT_MS)
+        ?: failed(device, "nothing in the card to reach")
+      val foot = device.findObject(By.desc("Write a note"))?.visibleBounds?.top ?: device.displayHeight
+      if (target.visibleBounds.bottom <= foot) return target
+      // From just above the field upward, on the card: never on the field or the keyboard.
+      val from = foot - (16 * density).toInt()
+      device.swipe(device.displayWidth / 2, from, device.displayWidth / 2, from - device.displayHeight / 4, 40)
+      device.waitForIdle()
+    }
+    failed(device, "it did not come above the note's field")
+  }
+
   /** Whether the keyboard is up, as the input method service says. */
   private fun keyboardUp(): Boolean {
     val fd = instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")

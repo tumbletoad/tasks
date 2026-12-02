@@ -6,7 +6,7 @@
 // the last rows stay, with how old they are, and what the person does waits to be sent. One session
 // holds the link: it opens at launch and when the app comes back to the front, again on another
 // network, retries while it is down, and holds nothing in the background.
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import {
   AppState,
   BackHandler,
@@ -32,6 +32,7 @@ import {
 } from "@ttasks/client/link";
 import {
   questionsWaiting,
+  stepsOf,
   trail,
   type NodeRow,
   type PageRow,
@@ -58,9 +59,10 @@ import { TrueSheet } from "@lodev09/react-native-true-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bar, CLEAR_OF_PLUS, type Tab } from "./Bar.tsx";
 import { Browse, Entry, type BrowseView } from "./Browse.tsx";
-import { Card, PageView } from "./Card.tsx";
+import { Card, PageView, type Scroll } from "./Card.tsx";
 import { NewTask } from "./NewTask.tsx";
 import { NoteField, Refusal } from "./NoteField.tsx";
+import { Steps } from "./Steps.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
 import { Button, Check, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
@@ -168,6 +170,8 @@ export function Space(props: {
   /** The tasks this phone checked off: their card closes without a word. */
   const checkedHere = useRef(new Set<string>());
   const [reading, setReading] = useState<PageLink | undefined>(undefined);
+  /** A step opened from the card: it stands over its task's card, which Back returns to. */
+  const [step, setStep] = useState<TaskRow | undefined>(undefined);
   /** How much of the screen's foot the keyboard covers, where the window does not shrink for it. */
   const [cover, setCover] = useState(0);
   /** The keyboard is up: the bar and the plus make room for it. */
@@ -237,7 +241,10 @@ export function Space(props: {
     // Added again whenever what it reads changes: after a page opened over the card it comes before
     // the sheet's own listener, so Back returns to the card instead of closing the sheet.
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (reading !== undefined && open !== undefined) setReading(undefined);
+      // The keyboard goes first, wherever a field has it: what was typed stays where it is.
+      if (Keyboard.isVisible()) Keyboard.dismiss();
+      else if (reading !== undefined && open !== undefined) setReading(undefined);
+      else if (step !== undefined) setStep(undefined);
       else if (reading !== undefined || open !== undefined) close();
       else if (adding) setAdding(false);
       else {
@@ -250,7 +257,7 @@ export function Space(props: {
     return () => {
       back.remove();
     };
-  }, [open, reading, adding, place, nodes]);
+  }, [open, reading, step, adding, place, nodes]);
 
   /** The open tasks, and those checked off here while they keep their place with Undo. */
   const shown = useMemo(() => {
@@ -395,11 +402,16 @@ export function Space(props: {
   const live = view?.link.kind === "connected";
   const openHeld = open === undefined ? undefined : held.get(open.id);
   const shownCard = open === undefined ? undefined : (view?.tasks.get(open.id) ?? openHeld?.task);
+  const shownStep =
+    step === undefined ? undefined : (view?.tasks.get(step.id) ?? held.get(step.id)?.task);
   const sheet = useRef<TrueSheet>(null);
   /** The card's and the page's scroll views: the sheet drags by the one in front. */
   const cardScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const stepScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** Where each card's thread starts in its scroll: the card's, and a step's over it. */
   const threadAt = useRef<number | undefined>(undefined);
+  const stepThreadAt = useRef<number | undefined>(undefined);
   // The sheet stays mounted and rises when a card or a page opens. What it shows stays until it has
   // gone (`onDidDismiss`), so nothing empties while it slides down. A drag, a tap above it and Back
   // close it from the sheet's side; everything else closes it through `close`.
@@ -436,6 +448,17 @@ export function Space(props: {
     );
     return undefined;
   }, [open, shownCard, view]);
+  // A step no longer open closes back to its task, with a page it opened, saying what happened.
+  useEffect(() => {
+    if (step === undefined || shownStep !== undefined || view?.loaded !== true) return;
+    setStep(undefined);
+    setReading(undefined);
+    if (checkedHere.current.has(step.id)) return;
+    const why = view.left.get(step.id);
+    setClosed(
+      why === "trash" ? WORDS.movedToTrash : why === "done" ? WORDS.doneThere : WORDS.noLongerOpen,
+    );
+  }, [step, shownStep, view]);
   // What happened on the computer stays for its own few seconds, whatever closes meanwhile.
   useEffect(() => {
     if (closed === undefined) return undefined;
@@ -559,8 +582,84 @@ export function Space(props: {
   };
   const openTask = (task: TaskRow) => {
     Keyboard.dismiss();
+    setStep(undefined);
     setOpen(task);
   };
+  /**
+   * A step opens over the card the sheet opened with, which stays where it was for Back. A step
+   * opened from a step takes its place: Back goes one level, to the card the sheet opened with.
+   */
+  const openStep = (next: TaskRow) => {
+    Keyboard.dismiss();
+    setStep(next);
+  };
+  /** A task's card, with its steps. Checked off there, it goes back to where it was opened from. */
+  const cardFor = (
+    task: TaskRow,
+    scroll: Scroll,
+    thread: RefObject<number | undefined>,
+    checked: () => void,
+    linked: SpaceSession,
+  ) => {
+    const hold = held.get(task.id);
+    return (
+      <Card
+        task={task}
+        done={hold !== undefined}
+        {...(hold === undefined
+          ? {}
+          : {
+              onUndo: () => {
+                undo(hold);
+              },
+            })}
+        nodes={view?.nodes ?? new Map()}
+        clock={clock}
+        colors={colors}
+        session={linked}
+        live={live}
+        sending={(view?.waiting ?? [])
+          .filter((e) => e.kind === "note" && e.task === task.id)
+          .map((e) => e.request)}
+        scroll={scroll}
+        notice={closed}
+        threadAt={thread}
+        steps={
+          <Steps
+            task={task}
+            rows={stepsOf(
+              new Map([
+                ...(view?.tasks ?? []),
+                ...[...held.values()].map((h) => [h.task.id, h.task] as const),
+              ]).values(),
+              task.id,
+            )}
+            checked={new Set(held.keys())}
+            waiting={view?.waiting ?? []}
+            landing={view?.landing ?? []}
+            refused={view?.refused ?? []}
+            session={linked}
+            live={live}
+            colors={colors}
+            onCheck={check}
+            onUndo={(row) => {
+              const stepHold = held.get(row.id);
+              if (stepHold !== undefined) undo(stepHold);
+            }}
+            onOpen={openStep}
+          />
+        }
+        onClose={close}
+        onCheck={(row) => {
+          check(row);
+          checked();
+        }}
+        onPage={setReading}
+      />
+    );
+  };
+  /** The card in front: a step opened from the card, or the card itself. */
+  const front = shownStep ?? cardShown;
 
   return (
     <View ref={root} style={[shared.fill, { paddingBottom: cover }]}>
@@ -713,24 +812,26 @@ export function Space(props: {
         // The sheet's content takes only the size given here: it fills the sheet at each height, so
         // the card's scroll view does too.
         style={shared.fill}
-        scrollableRef={reading === undefined ? cardScroll : pageScroll}
+        scrollableRef={
+          reading !== undefined ? pageScroll : shownStep !== undefined ? stepScroll : cardScroll
+        }
         // A note on the task at the foot while its card is in front: it floats over the card and
         // rises with the keyboard, which brings the sheet to its full height.
-        {...(reading === undefined && cardShown !== undefined && session.current !== undefined
+        {...(reading === undefined && front !== undefined && session.current !== undefined
           ? {
               footer: (
                 <NoteField
-                  key={cardShown.id}
-                  task={cardShown}
+                  key={front.id}
+                  task={front}
                   session={session.current}
                   waiting={view?.waiting ?? []}
                   refused={view?.refused ?? []}
                   colors={colors}
                   onSent={() => {
                     // The thread's head at the top of what shows, so the note is seen as it lands.
-                    if (threadAt.current !== undefined) {
-                      cardScroll.current?.scrollTo({ y: threadAt.current });
-                    }
+                    const at = (shownStep === undefined ? threadAt : stepThreadAt).current;
+                    const scroll = shownStep === undefined ? cardScroll : stepScroll;
+                    if (at !== undefined) scroll.current?.scrollTo({ y: at });
                   }}
                 />
               ),
@@ -740,41 +841,37 @@ export function Space(props: {
         onDidDismiss={() => {
           leaving.current = undefined;
           setOpen(undefined);
+          setStep(undefined);
           setReading(undefined);
         }}
       >
         {session.current === undefined ? null : (
           <>
             {cardShown === undefined ? null : (
-              // Under a page it opened, so Back finds it scrolled where it was.
-              <View style={[shared.fill, reading === undefined ? null : styles.hidden]}>
-                <Card
-                  task={cardShown}
-                  done={openHeld !== undefined}
-                  {...(openHeld === undefined
-                    ? {}
-                    : {
-                        onUndo: () => {
-                          undo(openHeld);
-                        },
-                      })}
-                  nodes={view?.nodes ?? new Map()}
-                  clock={clock}
-                  colors={colors}
-                  session={session.current}
-                  live={live}
-                  sending={(view?.waiting ?? [])
-                    .filter((e) => e.kind === "note" && e.task === cardShown.id)
-                    .map((e) => e.request)}
-                  scroll={cardScroll}
-                  threadAt={threadAt}
-                  onClose={close}
-                  onCheck={(task) => {
-                    check(task);
-                    close();
-                  }}
-                  onPage={setReading}
-                />
+              // Under a page or a step it opened, so Back finds it scrolled where it was.
+              <View
+                style={[
+                  shared.fill,
+                  reading === undefined && shownStep === undefined ? null : styles.hidden,
+                ]}
+              >
+                {cardFor(cardShown, cardScroll, threadAt, close, session.current)}
+              </View>
+            )}
+            {shownStep === undefined ? null : (
+              <View
+                key={shownStep.id}
+                style={[shared.fill, reading === undefined ? null : styles.hidden]}
+              >
+                {cardFor(
+                  shownStep,
+                  stepScroll,
+                  stepThreadAt,
+                  () => {
+                    setStep(undefined);
+                  },
+                  session.current,
+                )}
               </View>
             )}
             {reading === undefined ? null : (

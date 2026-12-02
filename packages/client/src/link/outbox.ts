@@ -5,8 +5,9 @@
 // - An entry gets its request ID when the person acts and is kept before anything is sent. It is
 //   marked as tried before each send.
 // - It leaves only on a definite answer, in one write of the file:
-//   - applied (also a replay of an earlier send): a check-off or reopening is remembered with the
-//     answer's `as_of` until the feed's cursor covers it, so the screen does not flicker back;
+//   - applied (also a replay of an earlier send): a check-off, a reopening or a step is remembered
+//     with the answer's `as_of` until the feed's cursor covers it, so the screen does not flicker
+//     back, and a step is never in neither place;
 //   - refused for good: it moves to the refusals the person reads, which outlast a restart.
 //   No answer, one that says it may work later, or a space not open on the computer now, leaves it
 //   for the next try under the same ID.
@@ -16,10 +17,10 @@
 //   earlier one of the same task waits or is not shown by the feed yet, from where that one landed:
 //   the computer then takes them in order, and none conflicts with the one before it.
 // - Undo of a check-off never tried takes it out. Otherwise Undo is a reopening of its own.
-// - A note on a task is typed into the box itself, kept per task from the first key, and Send moves
-//   the words from there into what waits, in the same one write: they are never in neither place
-//   or in both. A note stands outside the check-offs' chain and has no Undo; refused, it keeps its
-//   task and its words.
+// - A note on a task, and a step added under it, is typed into the box itself, kept per task from
+//   the first key, and sending moves the words from there into what waits, in the same one write:
+//   they are never in neither place or in both. Neither stands in the check-offs' chain or has an
+//   Undo; refused, each keeps its task and its words.
 import type { CaptureDraft } from "../capture/index.ts";
 import { covers, landedOf } from "../store/pending.ts";
 import type { Cursor } from "../store/rows.ts";
@@ -48,12 +49,19 @@ export type Change =
       readonly undoes: string;
     } & TaskChange)
   | { readonly kind: "add"; readonly draft: CaptureDraft; readonly text: string }
-  | {
-      readonly kind: "note";
-      readonly task: string;
-      readonly title: string;
-      readonly text: string;
-    };
+  | ({ readonly kind: "note" } & OnTask)
+  | ({ readonly kind: "step" } & OnTask);
+
+/** What is written on a task: a note on it, or the title of a step added under it. */
+export type Written = "note" | "step";
+
+/** Words written on a task: a note on it, or the title of a step added under it. */
+interface OnTask {
+  readonly task: string;
+  /** The task's title, as the phone knew it. */
+  readonly title: string;
+  readonly text: string;
+}
 
 /** A check-off or a reopening: a change in the chain of its task's writes. */
 type Chained = Extract<Change, { kind: "finish" | "reopen" }>;
@@ -67,24 +75,34 @@ export type Entry = Change & {
   readonly tried: boolean;
 };
 
-/** An applied check-off or reopening, until the feed shows it. */
+/** An applied check-off, reopening or step, until the feed shows it. */
 interface Applied {
   readonly request: string;
-  readonly kind: "finish" | "reopen";
+  readonly kind: "finish" | "reopen" | "step";
+  /** The task checked off or reopened, or the task a step went under. */
   readonly task: string;
+  /** The task's title, or the step's. */
   readonly title: string;
   readonly asOf: string;
+}
+
+/** A step the computer added that the feed does not show yet. */
+export interface Landing {
+  readonly request: string;
+  /** The task it went under. */
+  readonly task: string;
+  readonly title: string;
 }
 
 /** Something the computer refused: it did nothing, and its words say why. */
 export interface Refused {
   readonly request: string;
   readonly kind: Change["kind"];
-  /** The task's title, or the words of a capture or a note. */
+  /** The task's title, or the words of a capture, a note or a step. */
   readonly words: string;
-  /** A note's task: its words stay with it, whether the task is still there or not. */
+  /** A note's or a step's task: its words stay with it, whether the task is still there or not. */
   readonly task?: string;
-  /** A note's task's title, as the phone knew it: which task the words were for. */
+  /** That task's title, as the phone knew it: which task the words were for. */
   readonly title?: string;
   /** The computer's words, when it gave any. */
   readonly why: string | undefined;
@@ -96,7 +114,18 @@ interface Box {
   readonly refused: readonly Refused[];
   /** The words typed for a note and not sent, by task. */
   readonly notes: Readonly<Record<string, string>>;
+  /** The words typed for a step and not added, by the task it goes under. */
+  readonly steps: Readonly<Record<string, string>>;
 }
+
+const DRAFTS = { note: "notes", step: "steps" } as const;
+
+const words = (value: unknown): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(isRecord(value) ? value : {}).filter(
+      (pair): pair is [string, string] => typeof pair[1] === "string",
+    ),
+  );
 
 /** What came of one send. */
 export type Answer =
@@ -106,7 +135,7 @@ export type Answer =
   | { readonly kind: "again" };
 
 const FILE = "outbox";
-const EMPTY: Box = { waiting: [], applied: [], refused: [], notes: {} };
+const EMPTY: Box = { waiting: [], applied: [], refused: [], notes: {}, steps: {} };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -141,11 +170,8 @@ function boxOf(value: unknown): Box {
     ),
     applied: list<Applied>(value["applied"]),
     refused: list<Refused>(value["refused"]),
-    notes: Object.fromEntries(
-      Object.entries(isRecord(value["notes"]) ? value["notes"] : {}).filter(
-        (pair): pair is [string, string] => typeof pair[1] === "string",
-      ),
-    ),
+    notes: words(value["notes"]),
+    steps: words(value["steps"]),
   };
 }
 
@@ -157,7 +183,7 @@ function freed(entry: Entry, base: string): Entry {
 }
 
 export const wordsOf = (change: Change): string =>
-  change.kind === "add" || change.kind === "note" ? change.text : change.title;
+  change.kind === "finish" || change.kind === "reopen" ? change.title : change.text;
 
 export class Outbox {
   readonly #keep: Keep;
@@ -198,35 +224,47 @@ export class Outbox {
     return this.#box.refused;
   }
 
-  /** Whether an applied check-off or reopening still waits for the feed to show it. */
+  /** Whether an applied change still waits for the feed to show it. */
   get settling(): boolean {
     return this.#box.applied.length > 0;
   }
 
-  /** The words typed for a note on `task` and not sent. */
-  draft(task: string): string {
-    return this.#box.notes[task] ?? "";
+  /** The steps the computer added that the feed does not show yet. */
+  get landing(): readonly Landing[] {
+    return this.#box.applied
+      .filter((a) => a.kind === "step")
+      .map(({ request, task, title }) => ({ request, task, title }));
   }
 
-  /** Keeps the words typed for a note on `task`; none clears them. */
-  keepDraft(task: string, text: string): void {
-    const notes = { ...this.#box.notes };
-    if (text === "") Reflect.deleteProperty(notes, task);
-    else notes[task] = text;
-    this.#save({ ...this.#box, notes });
+  /** The words typed for a note on `task`, or a step under it, and not sent. */
+  draft(kind: Written, task: string): string {
+    return this.#box[DRAFTS[kind]][task] ?? "";
+  }
+
+  /** Keeps the words typed for a note on `task`, or a step under it; none clears them. */
+  keepDraft(kind: Written, task: string, text: string): void {
+    const kept = { ...this.#box[DRAFTS[kind]] };
+    if (text === "") Reflect.deleteProperty(kept, task);
+    else kept[task] = text;
+    this.#save({ ...this.#box, [DRAFTS[kind]]: kept });
   }
 
   /**
-   * The words typed for a note on `task` go out as a note under `request`: out of the draft and
-   * into what waits, in one write. False when there are none.
+   * The words typed for a note on `task`, or a step under it, go out under `request`: out of the
+   * draft and into what waits, in one write. False when there are none.
    */
-  sendNote(task: { readonly task: string; readonly title: string }, request: string, at: number) {
-    const text = this.draft(task.task).trim();
+  send(
+    kind: Written,
+    task: { readonly task: string; readonly title: string },
+    request: string,
+    at: number,
+  ): boolean {
+    const text = this.draft(kind, task.task).trim();
     if (text === "") return false;
-    const notes = { ...this.#box.notes };
-    Reflect.deleteProperty(notes, task.task);
-    const entry: Entry = { kind: "note", ...task, text, request, at, tried: false };
-    this.#save({ ...this.#box, waiting: [...this.#box.waiting, entry], notes });
+    const kept = { ...this.#box[DRAFTS[kind]] };
+    Reflect.deleteProperty(kept, task.task);
+    const entry: Entry = { kind, ...task, text, request, at, tried: false };
+    this.#save({ ...this.#box, waiting: [...this.#box.waiting, entry], [DRAFTS[kind]]: kept });
     return true;
   }
 
@@ -243,7 +281,9 @@ export class Outbox {
       const before = [...this.#box.waiting]
         .reverse()
         .find((e) => chained(e) && e.task === change.task);
-      const applied = [...this.#box.applied].reverse().find((a) => a.task === change.task);
+      const applied = [...this.#box.applied]
+        .reverse()
+        .find((a) => a.kind !== "step" && a.task === change.task);
       if (before !== undefined) made = { ...change, after: before.request };
       else if (applied !== undefined) made = { ...change, base: applied.asOf };
     }
@@ -277,6 +317,11 @@ export class Outbox {
           path: "/api/v1/op/task.reopen",
           body: { task: entry.task, base: entry.base, request_id: entry.request },
         };
+      case "step":
+        return {
+          path: "/api/v1/op/task.add",
+          body: { tasks: [{ title: entry.text, under: entry.task }], request_id: entry.request },
+        };
       case "note":
         return {
           path: "/api/v1/op/entry.add",
@@ -299,6 +344,12 @@ export class Outbox {
           { request, kind: entry.kind, task: entry.task, title: entry.title, asOf: answer.asOf },
         ];
       }
+      if (entry.kind === "step" && answer.asOf !== undefined) {
+        applied = [
+          ...applied,
+          { request, kind: "step", task: entry.task, title: entry.text, asOf: answer.asOf },
+        ];
+      }
     } else {
       refused = [
         ...refused,
@@ -307,7 +358,9 @@ export class Outbox {
           kind: entry.kind,
           words: wordsOf(entry),
           why: answer.why,
-          ...(entry.kind === "note" ? { task: entry.task, title: entry.title } : {}),
+          ...(entry.kind === "note" || entry.kind === "step"
+            ? { task: entry.task, title: entry.title }
+            : {}),
         },
       ];
       // A refused check-off left the task open: its Undo has nothing to take back.

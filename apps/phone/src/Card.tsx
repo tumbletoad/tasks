@@ -1,10 +1,10 @@
 // A task in its sheet, in the order of its window on the page: where it sits, its check and title,
 // a question an agent left, its properties as rows and its Brief (from its live row), its agent's
-// run, its Description, its Knowledge, and its thread of notes and log entries newest first with who
-// wrote each (from the computer, read again when the row moves and when a note sent from it
-// lands). A page opens from the Knowledge to read in the same sheet. Without the computer the sheet
-// shows the phone's last read with its age, or says it has not been loaded. Both drag the sheet by
-// their one scroll view (`scroll`).
+// run, its Description, its Steps, its Knowledge, and its thread of notes and log entries newest
+// first with who wrote each (from the computer, read again when the row moves and when a note sent
+// from it lands). A page opens from the Knowledge to read in the same sheet. Without the computer
+// the sheet shows the phone's last read with its age, or says it has not been loaded. Both drag the
+// sheet by their one scroll view (`scroll`).
 import {
   useEffect,
   useRef,
@@ -44,7 +44,7 @@ const DAY = { weekday: "short", day: "numeric", month: "short" } as const;
 const RUN_TICK_MS = 15_000;
 
 /** A read from the session, read again whenever `again` changes. */
-function useRead<T>(read: () => Promise<Read<T>>, again: string): Read<T> | undefined {
+export function useRead<T>(read: () => Promise<Read<T>>, again: string): Read<T> | undefined {
   const [value, setValue] = useState<Read<T> | undefined>(undefined);
   const reader = useRef(read);
   reader.current = read;
@@ -96,6 +96,10 @@ export function Card(props: {
   live: boolean;
   /** This task's notes that wait for the computer, by request: as each lands, the card reads again. */
   sending: readonly string[];
+  /** Its steps, as `Steps` shows them: they open in this sheet. */
+  steps: ReactNode;
+  /** Why a step opened over it closed by itself, for its few seconds. */
+  notice: string | undefined;
   /** Where the thread starts in the card's scroll, for Send to bring it into sight. */
   threadAt: RefObject<number | undefined>;
   onClose: () => void;
@@ -157,7 +161,15 @@ export function Card(props: {
       <View style={[styles.bar, { borderColor: colors.line }]}>
         <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>
-      <ScrollView ref={props.scroll} contentContainerStyle={styles.body}>
+      <ScrollView
+        ref={props.scroll}
+        contentContainerStyle={styles.body}
+        // A tap on a button in the card, such as a subtask's Add, does not put the keyboard away.
+        keyboardShouldPersistTaps="handled"
+      >
+        {props.notice === undefined ? null : (
+          <Text style={[shared.small, { color: colors.text }]}>{props.notice}</Text>
+        )}
         <Text style={[shared.small, { color: colors.muted }]}>{crumbs.join(" › ")}</Text>
         <View style={styles.title}>
           <Check
@@ -237,6 +249,7 @@ export function Card(props: {
             <Text style={[shared.body, { color: colors.text }]}>{detail.description}</Text>
           </Section>
         )}
+        {props.steps}
         {detail === undefined || (detail.pages.length === 0 && detail.above.length === 0) ? null : (
           <Section label={WORDS.knowledge} colors={colors}>
             {detail.pages.map((page) => (
@@ -306,16 +319,19 @@ function statusWord(status: string): string {
     : status;
 }
 
-function Section(props: {
+export function Section(props: {
   label: string;
   colors: Colors;
   children: ReactNode;
   onLayout?: (e: LayoutChangeEvent) => void;
+  testID?: string;
 }) {
   return (
     <View
       style={styles.section}
       {...(props.onLayout === undefined ? {} : { onLayout: props.onLayout })}
+      // Named, it stays a view of its own: the renderer folds away a view that only lays out.
+      {...(props.testID === undefined ? {} : { testID: props.testID, collapsable: false })}
     >
       <Text style={[styles.label, { color: props.colors.muted }]}>{props.label}</Text>
       {props.children}
