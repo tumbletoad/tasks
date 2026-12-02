@@ -48,6 +48,7 @@ import {
   type Part,
   type Read,
 } from "./card.ts";
+import { SEARCH_ALL, searchAnswerOf, type SearchAnswer } from "./found.ts";
 import {
   answerOf,
   Outbox,
@@ -122,6 +123,11 @@ export interface SpaceSession {
   runs(task: string): Promise<Read<readonly PhoneRun[]>>;
   /** A task's steps, open and finished, as `card` reads it. */
   steps(task: string): Promise<Read<StepsRead>>;
+  /**
+   * The computer's search of the whole space for `q`, one page, or why it failed; none while the
+   * link is down.
+   */
+  searchAll(q: string): Promise<SearchAnswer | undefined>;
   /** The person read a refusal. */
   dismiss(request: string): void;
 }
@@ -578,6 +584,10 @@ export function spaceSession(options: SessionOptions): SpaceSession {
           reads.keepRuns(task, value, at);
         },
       ),
+    searchAll: async (q) => {
+      if (link.kind !== "connected") return undefined;
+      return searchAnswerOf(await call(SEARCH_ALL.path, SEARCH_ALL.body(q)));
+    },
     steps: (task) =>
       read(
         () => ({ path: STEPS_READ.path, body: STEPS_READ.body(task) }),

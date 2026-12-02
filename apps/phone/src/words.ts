@@ -55,6 +55,15 @@ export const WORDS = {
   // Search reads only what the phone holds: say so where a person looks for what it did not find.
   searchScope: "Searches the open tasks and projects on this phone.",
   nothingFound: "Nothing found among the open tasks and projects on this phone.",
+  searchAll: "Searches the whole space.",
+  searching: "Searching the computer…",
+  nothingAnywhere: "Nothing found.",
+  onComputer: "On the computer",
+  computerPage: (total: number, page: number) =>
+    `The computer found ${String(total)}; its first ${String(page)} are here. More words find the rest.`,
+  searchFailed: (why: string | undefined) => why ?? "The computer did not answer the search.",
+  searchAway:
+    "Finished tasks and words inside tasks are searched when the computer can be reached.",
   view: {
     open: "Open",
     waiting: "Waiting",

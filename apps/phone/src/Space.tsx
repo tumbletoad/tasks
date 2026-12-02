@@ -22,10 +22,15 @@ import {
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { phoneCapture, type CaptureDraft } from "@ttasks/client/capture";
 import {
+  foundShown,
   keepDraft,
+  answerFor,
+  computerPageOf,
   keptDraft,
   spaceSession,
+  type FoundAll,
   type PageLink,
+  type SearchAnswer,
   type Saved,
   type SpaceSession,
   type SpaceView,
@@ -70,6 +75,8 @@ import { WORDS } from "./words.ts";
 
 /** How long a checked-off row stays at its place, with Undo. */
 const HOLD_MS = 5_000;
+/** How long typing pauses before Search asks the computer. */
+const SEARCH_PAUSE_MS = 400;
 
 /** Now, today and the phone's own zone and language: read again every minute. */
 function useClock(): Clock {
@@ -307,15 +314,60 @@ export function Space(props: {
       }));
     });
   }, [under, shown, nodes, view, clock]);
-  /** Search's results: the tasks found, then the projects. */
+  /**
+   * The computer's answer for the words typed, asked once typing pauses. An answer for earlier
+   * words is never shown under later ones, and none outlasts the link: back again, it asks again.
+   */
+  const [remote, setRemote] = useState<{ q: string; answer: SearchAnswer } | undefined>(undefined);
+  const online = view?.link.kind === "connected";
+  useEffect(() => {
+    if (!online) setRemote(undefined);
+  }, [online]);
+  useEffect(() => {
+    const q = query.trim();
+    if (place.kind !== "search" || q === "" || !online) return undefined;
+    let current = true;
+    const timer = setTimeout(() => {
+      void session.current?.searchAll(q).then((answer) => {
+        if (current && answer !== undefined) setRemote({ q, answer });
+      });
+    }, SEARCH_PAUSE_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [place.kind, query, online]);
+  const answered = answerFor(remote, query, online);
+  /** Search's results: the tasks found, the projects, then what only the computer found. */
   const found = useMemo((): ListSection[] => {
     if (place.kind !== "search") return [];
     const { tasks, projects } = searchOf(query, shown.values(), nodes ?? new Map());
+    const theirs =
+      answered?.kind !== "found"
+        ? []
+        : foundShown(
+            answered.found,
+            shown,
+            new Set(tasks.map((t) => t.id)),
+            view?.left ?? new Map(),
+            nodes ?? new Map(),
+          );
     return [
       { key: "tasks", title: WORDS.tasks, data: [...tasks] },
       { key: "projects", title: WORDS.projects, data: [...projects] },
+      { key: "computer", title: WORDS.onComputer, data: theirs.map((f) => f.row) },
     ].filter((section) => section.data.length > 0);
-  }, [place.kind, query, shown, nodes]);
+  }, [place.kind, query, shown, nodes, answered, view?.left]);
+  /** Where each task the computer found matched. */
+  const snippets = useMemo(
+    () =>
+      new Map(
+        (answered?.kind === "found" ? answered.found.tasks : []).map(
+          (f): [string, string | undefined] => [f.id, f.snippet],
+        ),
+      ),
+    [answered],
+  );
 
   const changeOf = useMemo(
     () =>
@@ -336,7 +388,8 @@ export function Space(props: {
 
   const check = (task: TaskRow) => {
     const live = session.current;
-    if (live === undefined || held.has(task.id)) return;
+    // A finished task found on the computer is shown as it is: its check changes nothing.
+    if (live === undefined || held.has(task.id) || task.lifecycle !== "active") return;
     const request = live.finish(task);
     checkedHere.current.add(task.id);
     setHeld((now) => new Map(now).set(task.id, { task, request }));
@@ -437,7 +490,9 @@ export function Space(props: {
   const leaving = useRef<string | undefined>(undefined);
   // A card whose task is no longer open closes to its list, saying what happened on the computer.
   useEffect(() => {
+    // A finished task opened from Search is not in the feed and stays open as it was found.
     if (open === undefined || shownCard !== undefined || view?.loaded !== true) return undefined;
+    if (open.lifecycle !== "active") return undefined;
     if (leaving.current === open.id) return undefined;
     leaving.current = open.id;
     const why = view.left.get(open.id);
@@ -531,8 +586,9 @@ export function Space(props: {
         ) : (
           <Row
             change={section.key === "changes" ? changeOf.get(item.id) : undefined}
+            snippet={section.key === "computer" ? snippets.get(item.id) : undefined}
             task={item}
-            done={held.has(item.id)}
+            done={held.has(item.id) || item.lifecycle !== "active"}
             colors={colors}
             clock={clock}
             onCheck={check}
@@ -546,8 +602,14 @@ export function Space(props: {
             ? WORDS.loading
             : at.kind === "search"
               ? query.trim() === ""
-                ? WORDS.searchScope
-                : WORDS.nothingFound
+                ? online
+                  ? WORDS.searchAll
+                  : WORDS.searchScope
+                : !online || answered?.kind === "failed"
+                  ? WORDS.nothingFound
+                  : answered === undefined
+                    ? WORDS.searching
+                    : WORDS.nothingAnywhere
               : WORDS.empty[
                   at.kind === "view" ? at.view : at.kind === "project" ? "open" : at.kind
                 ]}
@@ -555,6 +617,15 @@ export function Space(props: {
       }
       ListFooterComponent={
         <View style={[styles.footer, styles.pages]}>
+          {at.kind !== "search" || query.trim() === "" ? null : !online ? (
+            <Text style={[shared.small, { color: colors.muted }]}>{WORDS.searchAway}</Text>
+          ) : answered?.kind === "failed" ? (
+            <Text style={[shared.small, { color: colors.muted }]}>
+              {WORDS.searchFailed(answered.why)}
+            </Text>
+          ) : answered === undefined ? null : (
+            <ComputerPage found={answered.found} colors={colors} />
+          )}
           {at.kind !== "today" || changedPages.length === 0 ? null : (
             <Text style={[styles.sectionLabel, { color: colors.muted }]}>{WORDS.pagesChanged}</Text>
           )}
@@ -605,7 +676,7 @@ export function Space(props: {
     return (
       <Card
         task={task}
-        done={hold !== undefined}
+        done={hold !== undefined || task.lifecycle !== "active"}
         {...(hold === undefined
           ? {}
           : {
@@ -817,7 +888,10 @@ export function Space(props: {
         }
         // A note on the task at the foot while its card is in front: it floats over the card and
         // rises with the keyboard, which brings the sheet to its full height.
-        {...(reading === undefined && front !== undefined && session.current !== undefined
+        {...(reading === undefined &&
+        front !== undefined &&
+        front.lifecycle === "active" &&
+        session.current !== undefined
           ? {
               footer: (
                 <NoteField
@@ -895,12 +969,24 @@ export function Space(props: {
   );
 }
 
+/** The computer's page, when it found more than it holds: say so, or nothing. */
+function ComputerPage(props: { found: FoundAll; colors: Colors }) {
+  const page = computerPageOf(props.found);
+  return page === undefined ? null : (
+    <Text style={[shared.small, { color: props.colors.muted }]}>
+      {WORDS.computerPage(page.total, page.page)}
+    </Text>
+  );
+}
+
 /** An agent waits for the person on it: a question, or a run that ended needing them. */
 const needsYou = (task: TaskRow) => questionsWaiting(task) > 0 || task.run?.state === "needs_you";
 
 function Row(props: {
   /** In Changes: who changed it, and when. */
   change: TaskChange | undefined;
+  /** Found by the computer: where it matched. */
+  snippet?: string | undefined;
   task: TaskRow;
   done: boolean;
   colors: Colors;
@@ -944,6 +1030,11 @@ function Row(props: {
         {change === undefined ? null : (
           <Text style={[shared.small, { color: colors.muted }]}>
             {`${WORDS.who(change.actor)} · ${formatWhen(change.at, clock)}`}
+          </Text>
+        )}
+        {props.snippet === undefined || props.snippet === "" ? null : (
+          <Text style={[shared.small, { color: colors.muted }]} numberOfLines={2}>
+            {props.snippet}
           </Text>
         )}
         {task.due_date === undefined ? null : (

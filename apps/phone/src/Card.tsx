@@ -127,7 +127,8 @@ export function Card(props: {
     [WORDS.fact.effort, task.effort],
     // Who it waits on, only while it waits: the name stays stored when the status moves on.
     [WORDS.fact.waitingOn, task.status === "waiting" ? task.waiting_on : undefined],
-    [WORDS.fact.created, formatWhen(task.created_at, clock)],
+    // A finished task found by a search carries no creation time (0): it is left out.
+    [WORDS.fact.created, task.created_at === 0 ? undefined : formatWhen(task.created_at, clock)],
   ].filter((row): row is [string, string] => row[1] !== undefined && row[1] !== "");
   const detail = read?.kind === "read" ? read.value : undefined;
   // The task's newest run, read again when its row says the run moved. While it goes on, it is
