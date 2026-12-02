@@ -114,6 +114,9 @@ jobs:
       # second start, and says whether that was proven (tests/desktop/smoke-windows-install.ts).
       - name: The per-user install, read back, and its uninstall
         if: matrix.platform == 'win-x64'
+        # Each wait of the smoke ends it sooner, saying what it saw; a step that times out keeps its
+        # log, where a job cancelled at its limit keeps none.
+        timeout-minutes: 15
         run: pnpm windows-install-smoke dist
 
       # The window's pictures the smokes took, for a person to look at: an extra, never a check. A

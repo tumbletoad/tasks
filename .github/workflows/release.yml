@@ -334,6 +334,7 @@ jobs:
       # (tests/desktop/smoke-windows-install.ts).
       - name: The per-user install, its entries and window, and its uninstall
         if: matrix.platform == 'win-x64'
+        timeout-minutes: 15
         env:
           DIST: ${{ runner.temp }}/signed/current
         run: pnpm windows-install-smoke "$DIST"
