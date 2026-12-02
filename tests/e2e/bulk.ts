@@ -254,8 +254,8 @@ export async function addLargeSpace(folder: string, machine: Machine): Promise<v
     // The sample's own areas by their slugs, at the top; a new one by the key it is made with.
     let areaRef = area;
     if (area !== "lumen" && area !== "home") {
-      const id = newId("a");
-      groups.push({ command: "area.create", input: { id, title: area } });
+      const id = newId("p");
+      groups.push({ command: "project.make", input: { id, title: area } });
       areaRef = id;
     }
     for (const title of titles) {

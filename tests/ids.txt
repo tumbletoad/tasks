@@ -281,6 +281,7 @@ A2.3.9.cli.open-window
 A2.cli.uninstall
 A2.desktop.window-rules
 A2.desktop.windows-exe
+A2.files.rename-when-free
 A2.install.bootstrap
 A2.install.daily-uninstall
 A2.install.desktop-entry
@@ -990,6 +991,8 @@ S3.files.pass
 S3.files.refresh
 S3.files.service
 S3.files.settings
+S3.finish.service
+S3.trash.service
 S3.tree.drafts-checked
 S3.update.service
 S5.link.answers

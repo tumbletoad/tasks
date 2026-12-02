@@ -65,7 +65,11 @@ export const WRITE_LIMITS = {
   brief: 400,
   /** UTF-8 bytes. */
   description: 64 * 1024,
-  outcome: 4 * 1024,
+  /**
+   * An outcome, where a finish writes it and where history writes it back: one limit, so a Redo
+   * never refuses what a finish stored. A caller's is the schema's, in characters.
+   */
+  outcome: 64 * 1024,
   /** Characters of a free one-line field A1 does not limit (owner, waiting on), and of a reason. */
   line: 300,
   reason: 1_000,
@@ -81,9 +85,6 @@ export const WRITE_LIMITS = {
   sourceKey: 512,
   /** Characters of a place's relative path (A1 3.15). */
   path: 1_024,
-  /** UTF-8 bytes of a learning, and the live learnings a task holds (A1 3.7, 3.11.2). */
-  learning: 1_024,
-  learnings: 20,
   /** Characters of a slug of an area or a project. */
   slug: 64,
   /** UTF-8 bytes of an area's or a project's brief. */
@@ -480,82 +481,6 @@ export interface Base {
 
 export type Due = { date: string } | { at: number; tz: string };
 
-export interface TaskComplete {
-  kind: "task.complete";
-  task: string;
-  outcome?: string;
-  /**
-   * A task that is completed or archived already is left as it is (`unchanged`), instead of
-   * INVALID_TRANSITION: complete_task's way to finish a task whatever the user did first (A3 3.4.8).
-   */
-  if_active?: boolean;
-  /** `completed_at` of work done before it was recorded here. Absent: the commit's instant. */
-  at?: number;
-  /** A task on the tree with open subtasks: finish it alone, or with all of them. */
-  subtasks?: "only" | "all";
-}
-
-export interface TaskReopen {
-  kind: "task.reopen";
-  task: string;
-  reason?: string;
-}
-
-/** `task.archive` (A1 3.11.3): active → archived, for work that will not be done. */
-export interface TaskArchive {
-  kind: "task.archive";
-  task: string;
-  reason?: string;
-  /** As for `task.complete`: a finished task is left as it is. */
-  if_active?: boolean;
-  /** As for `task.complete`: alone, or with all its open subtasks. */
-  subtasks?: "only" | "all";
-}
-
-/**
- * `task.wrap_up` (A1 3.11.2): additive. It writes the outcome, adds and removes learning rows and
- * marks a completed or archived task wrapped; with `clear_planning` it also clears `focus_on` and
- * `planned_for`. It never changes context, notes, log entries, sources or places.
- */
-export interface TaskWrapUp {
-  kind: "task.wrap_up";
-  task: string;
-  outcome?: string;
-  learnings?: {
-    /** Texts of new learnings. One the task holds already is left as it is. */
-    add?: string[];
-    /** IDs of the task's learnings to remove: each is tombstoned, its text stays in history. */
-    remove?: Id<"lr">[];
-  };
-  clear_planning?: boolean;
-  /**
-   * complete_task's rule (A3 3.4.8): a task the request finds wrapped already is left as it is
-   * when this operation would change nothing, and is a conflict on its `wrap` field otherwise,
-   * whatever the base. Without it a later wrap-up rewrites the outcome, with a base.
-   */
-  once?: boolean;
-}
-
-/**
- * `task.delete` (A1 3.11.4): sets the tombstone. Nothing is removed, and `task.restore` undoes it.
- * A deleted task is unchanged.
- */
-export interface TaskDelete {
-  kind: "task.delete";
-  task: string;
-}
-
-/**
- * `task.restore` (A1 3.11.4): clears the tombstone of a deleted task. A live task is unchanged, and
- * so is one with `change` whose tombstone another commit set: restored and moved to the Trash again
- * since, it belongs to that later change. `change` guards by that instead of a base.
- */
-export interface TaskRestore {
-  kind: "task.restore";
-  task: string;
-  change?: Id<"op">;
-}
-
 /** A1 3.4's source kinds, an open set that the writer checks (A1 3.4). */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
 export type SourceKind = (typeof SOURCE_KINDS)[number];
@@ -775,88 +700,6 @@ export interface OffList {
   tasks: string[];
   count: number;
 }
-
-/** The fields of an area or a project that `area.patch` and `project.patch` set. */
-export interface GroupValues {
-  title?: string;
-  brief?: string;
-  /** `#rrggbb` in lower case, or null for none. */
-  color?: string | null;
-}
-
-/**
- * `area.create`: a new area at the end of the space's areas. Without a slug the writer makes one
- * from the title, numbered when another live area holds it.
- */
-export interface AreaCreate extends GroupValues {
-  kind: "area.create";
-  id?: Id<"a">;
-  title: string;
-  slug?: string;
-}
-
-/**
- * `project.create`: a new project at the end of its area's projects, or of the projects without an
- * area. Its slug is unique among live projects, made from the title as an area's is.
- */
-export interface ProjectCreate extends GroupValues {
-  kind: "project.create";
-  id?: Id<"p">;
-  title: string;
-  slug?: string;
-  /** An area ID or slug, also of an area an earlier operation of the request creates. */
-  area?: string | null;
-}
-
-/**
- * `project.folder_set` and `task.folder_set`: the owner's folder on the request's machine, as that
- * machine spells it, the home written as `~`. The path is stored exactly as sent. `carry` names
- * the owners, projects and tasks by their IDs, whose folders on that machine moved on disk with
- * this one: each that is the old folder or inside it moves along to the same place inside the new
- * one, unless one of the two folders is the other or inside it.
- */
-export interface FolderSet {
-  kind: "project.folder_set" | "task.folder_set";
-  project?: string;
-  task?: string;
-  path: string;
-  carry?: readonly string[];
-}
-
-/** `project.folder_clear` and `task.folder_clear`: removes the owner's folder on this machine. */
-export interface FolderClear {
-  kind: "project.folder_clear" | "task.folder_clear";
-  project?: string;
-  task?: string;
-}
-
-export type Operation =
-  | AreaCreate
-  | ProjectCreate
-  | FolderSet
-  | FolderClear
-  | TaskComplete
-  | TaskReopen
-  | TaskArchive
-  | TaskWrapUp
-  | TaskDelete
-  | TaskRestore;
-export type OperationKind = Operation["kind"];
-
-const OPERATION_KINDS = [
-  "task.complete",
-  "task.reopen",
-  "task.archive",
-  "task.wrap_up",
-  "task.delete",
-  "task.restore",
-  "area.create",
-  "project.create",
-  "project.folder_set",
-  "project.folder_clear",
-  "task.folder_set",
-  "task.folder_clear",
-] as const satisfies readonly OperationKind[];
 
 /**
  * What the caller asked for, as A3 3.4.1 and A1 3.8 define the intent: the registry entry and its
@@ -1118,14 +961,19 @@ export class Fields {
    * decomposed is another directory than its composed form, so it is never normalised, unlike a
    * key that names a row (`name`). It is refused for what text is: not one line, empty, too long.
    */
+  /** A folder as stored: an absolute path or one under `~`, exactly as sent. */
   folder(key: string, chars: number): string {
     const value = this.raw(key);
-    if (typeof value !== "string" || !value.isWellFormed()) {
-      return this.fail("VALIDATION_FAILED", "Expected text", key);
+    if (typeof value === "string" && codePoints(value) > chars) {
+      this.fail("TOO_LARGE", "The text is longer than its limit", key);
     }
-    if (/[\r\n]/u.test(value)) this.fail("VALIDATION_FAILED", "Expected one line of text", key);
-    if (value.trim() === "") this.fail("VALIDATION_FAILED", "Expected text that is not empty", key);
-    if (codePoints(value) > chars) this.fail("TOO_LARGE", "The text is longer than its limit", key);
+    if (!isFolderForm(value)) {
+      this.fail(
+        "VALIDATION_FAILED",
+        "Expected a folder: an absolute path or a path under ~, without control characters",
+        key,
+      );
+    }
     return value;
   }
 
@@ -1180,16 +1028,6 @@ export class Fields {
     const value = this.raw(key);
     if (typeof value !== "string" || value === "" || value.length > 64) {
       return this.fail("VALIDATION_FAILED", "Expected a reference", key);
-    }
-    return value;
-  }
-
-  /** An area or project: an ID or a slug, or null for none. */
-  group(key: string): string | null {
-    const value = this.raw(key);
-    if (value === null) return null;
-    if (typeof value !== "string" || value === "" || value.length > 120) {
-      return this.fail("VALIDATION_FAILED", "Expected an ID, a slug or null", key);
     }
     return value;
   }
@@ -1269,163 +1107,12 @@ export class Fields {
   }
 }
 
-/** A slug of an area or a project: lower-case ASCII letters and digits, `-` between. */
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 const fields = (value: unknown, path: string, op?: number): Fields => new Fields(value, path, op);
 
 /** A page's or a node's brief: one line, which a person may leave empty. */
 const BRIEF = { chars: WRITE_LIMITS.brief, line: true, empty: true } as const;
 /** A page's body, a description, a text for agents: Markdown, which may be empty. */
 const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
-
-export function checkOperation(value: unknown, i: number): Operation {
-  const f = fields(value, `ops[${String(i)}]`, i);
-  const kind = f.oneOf("kind", OPERATION_KINDS);
-  let op: Operation;
-  switch (kind) {
-    case "task.complete": {
-      const complete: TaskComplete = { kind, task: f.reference("task") };
-      const outcome = f.optText("outcome", { bytes: WRITE_LIMITS.outcome });
-      if (outcome !== undefined) complete.outcome = outcome;
-      if (f.has("if_active")) complete.if_active = f.boolean("if_active");
-      if (f.has("at")) complete.at = f.instant("at");
-      if (f.has("subtasks")) complete.subtasks = f.oneOf("subtasks", ["only", "all"]);
-      op = complete;
-      break;
-    }
-    case "task.archive": {
-      const archive: TaskArchive = { kind, task: f.reference("task") };
-      const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
-      if (reason !== undefined) archive.reason = reason;
-      if (f.has("if_active")) archive.if_active = f.boolean("if_active");
-      if (f.has("subtasks")) archive.subtasks = f.oneOf("subtasks", ["only", "all"]);
-      op = archive;
-      break;
-    }
-    case "task.wrap_up": {
-      const wrap: TaskWrapUp = { kind, task: f.reference("task") };
-      const outcome = f.optText("outcome", { bytes: WRITE_LIMITS.outcome });
-      if (outcome !== undefined) wrap.outcome = outcome;
-      if (f.has("learnings")) wrap.learnings = learningChanges(f.raw("learnings"), i);
-      if (f.has("clear_planning")) wrap.clear_planning = f.boolean("clear_planning");
-      if (f.has("once")) wrap.once = f.boolean("once");
-      op = wrap;
-      break;
-    }
-    case "task.delete": {
-      op = { kind, task: f.reference("task") };
-      break;
-    }
-    case "task.restore": {
-      const restore: TaskRestore = { kind, task: f.reference("task") };
-      if (f.has("change")) restore.change = f.id("change", "op");
-      op = restore;
-      break;
-    }
-    case "task.reopen": {
-      const reopen: TaskReopen = { kind, task: f.reference("task") };
-      const reason = f.optText("reason", { chars: WRITE_LIMITS.reason });
-      if (reason !== undefined) reopen.reason = reason;
-      op = reopen;
-      break;
-    }
-    case "area.create":
-    case "project.create": {
-      const values = groupValues(f);
-      const title = f.text("title", { chars: WRITE_LIMITS.title, line: true });
-      let slug: string | undefined;
-      if (f.has("slug")) {
-        const raw = f.raw("slug");
-        if (typeof raw !== "string" || raw.length > WRITE_LIMITS.slug || !SLUG.test(raw)) {
-          f.fail("VALIDATION_FAILED", "Expected a slug of a-z, 0-9 and -", "slug");
-        }
-        slug = raw as string;
-      }
-      if (kind === "area.create") {
-        const area: AreaCreate = { kind, ...values, title };
-        if (slug !== undefined) area.slug = slug;
-        if (f.has("id")) {
-          const id = f.raw("id");
-          if (!isId(id, "a")) f.fail("VALIDATION_FAILED", "Expected an ID", "id");
-          area.id = id as Id<"a">;
-        }
-        op = area;
-      } else {
-        const project: ProjectCreate = { kind, ...values, title };
-        if (slug !== undefined) project.slug = slug;
-        if (f.has("area")) project.area = f.group("area");
-        if (f.has("id")) {
-          const id = f.raw("id");
-          if (!isId(id, "p")) f.fail("VALIDATION_FAILED", "Expected an ID", "id");
-          project.id = id as Id<"p">;
-        }
-        op = project;
-      }
-      break;
-    }
-    case "project.folder_set":
-    case "task.folder_set": {
-      // Stored exactly as sent: a text normalisation could make it name another folder.
-      const path = f.raw("path");
-      if (!isFolderForm(path)) {
-        f.fail(
-          "VALIDATION_FAILED",
-          "Expected a folder: an absolute path or a path under ~, without control characters",
-          "path",
-        );
-      }
-      const set: FolderSet =
-        kind === "project.folder_set"
-          ? { kind, project: requiredGroup(f, "project"), path: path as string }
-          : { kind, task: f.reference("task"), path: path as string };
-      if (f.has("carry")) {
-        const carry = f.raw("carry");
-        if (!Array.isArray(carry) || !carry.every((id) => isId(id, "p") || isId(id, "t"))) {
-          f.fail("VALIDATION_FAILED", "Expected the IDs of projects and tasks", "carry");
-        }
-        set.carry = carry as string[];
-      }
-      op = set;
-      break;
-    }
-    case "project.folder_clear":
-    case "task.folder_clear":
-      op =
-        kind === "project.folder_clear"
-          ? { kind, project: requiredGroup(f, "project") }
-          : { kind, task: f.reference("task") };
-      break;
-  }
-  f.done();
-  return op;
-}
-
-/** An area or a project an operation acts on: an ID or a slug, never null. */
-function requiredGroup(f: Fields, key: "area" | "project"): string {
-  const group = f.group(key);
-  if (group === null) return f.fail("VALIDATION_FAILED", "Expected an ID or a slug", key);
-  return group;
-}
-
-/** A colour of an area or a project: `#rrggbb` in lower case. */
-const COLOR = /^#[0-9a-f]{6}$/u;
-
-/** The brief and the colour of an area or a project, where `f` has them. */
-function groupValues(f: Fields): GroupValues {
-  const values: GroupValues = {};
-  if (f.has("brief")) {
-    values.brief = f.text("brief", { bytes: WRITE_LIMITS.groupBrief, empty: true });
-  }
-  if (f.has("color")) {
-    const color = f.raw("color");
-    if (color !== null && (typeof color !== "string" || !COLOR.test(color))) {
-      f.fail("VALIDATION_FAILED", "Expected a colour #rrggbb in lower case, or null", "color");
-    }
-    values.color = color;
-  }
-  return values;
-}
 
 /**
  * A run's evidence (A4 3.16): A4's keys only, each with a value of its kind, refused under the
@@ -1639,48 +1326,6 @@ function launchEvidence(f: Fields, key: string): LaunchEvidence {
   return evidence;
 }
 
-/**
- * A wrap-up's learnings (A1 3.11.2): texts to add, each at most 1 KiB, and IDs of learnings to
- * remove, at most a task's 20 of each. A problem names the list, never a text.
- */
-function learningChanges(value: unknown, i: number): NonNullable<TaskWrapUp["learnings"]> {
-  const path = `ops[${String(i)}].learnings`;
-  const f = fields(value, path, i);
-  const list = (key: string): unknown[] | undefined => {
-    if (!f.has(key)) return undefined;
-    const items = f.raw(key);
-    if (!Array.isArray(items) || items.length > WRITE_LIMITS.learnings) {
-      return f.fail("VALIDATION_FAILED", "Expected a list of at most 20", key);
-    }
-    return items as unknown[];
-  };
-  const changes: NonNullable<TaskWrapUp["learnings"]> = {};
-  const add = list("add");
-  if (add !== undefined) {
-    changes.add = add.map((item) => {
-      if (typeof item !== "string") return f.fail("VALIDATION_FAILED", "Expected text", "add");
-      const text = normaliseStored(item);
-      if (text.trim() === "") f.fail("VALIDATION_FAILED", "Expected text that is not empty", "add");
-      if (utf8Bytes(text) > WRITE_LIMITS.learning) {
-        f.fail("TOO_LARGE", "A learning is larger than 1 KiB", "add");
-      }
-      return text;
-    });
-  }
-  const remove = list("remove");
-  if (remove !== undefined) {
-    if (!remove.every((id) => isId(id, "lr"))) {
-      f.fail("VALIDATION_FAILED", "Expected learning IDs", "remove");
-    }
-    if (new Set(remove).size !== remove.length) {
-      f.fail("VALIDATION_FAILED", "A learning is listed twice", "remove");
-    }
-    changes.remove = remove as Id<"lr">[];
-  }
-  f.done();
-  return changes;
-}
-
 /** A source's fields (A1 3.4, 3.6, 3.7). */
 export function sourceFields(f: Fields): SourceFields {
   const line = { chars: WRITE_LIMITS.line, line: true };
@@ -1836,17 +1481,6 @@ export function checkHistoryEnvelope(f: Fields, envelope: Envelope): void {
   if (envelope.active !== undefined) {
     f.fail("VALIDATION_FAILED", "An undo or redo takes no active", "active");
   }
-}
-
-/**
- * A request's operations: at most `WRITE_LIMITS.ops` of them, each by its own rules, and a draft
- * that may match a task by source key named only where a match can take it.
- */
-export function checkOperations(list: readonly unknown[]): Operation[] {
-  if (list.length > WRITE_LIMITS.ops) {
-    fail("TOO_LARGE", `A request has at most ${String(WRITE_LIMITS.ops)} operations`, "ops");
-  }
-  return list.map((op, i) => checkOperation(op, i));
 }
 
 /**

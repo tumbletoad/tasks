@@ -180,7 +180,6 @@ export const groupManage = defineEntry({
   remote: "write",
   audience: "caller",
   ops: [
-    "area.create",
     "area.patch",
     "area.move",
     "area.archive",

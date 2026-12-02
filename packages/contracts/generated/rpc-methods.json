@@ -638,7 +638,6 @@
       "kind": "write",
       "name": "folder.manage",
       "ops": [
-        "area.create",
         "project.create",
         "project.folder_set",
         "project.folder_clear",
@@ -942,7 +941,6 @@
       "kind": "write",
       "name": "group.manage",
       "ops": [
-        "area.create",
         "area.patch",
         "area.move",
         "area.archive",
@@ -6661,7 +6659,6 @@
         "log.add",
         "source.add",
         "task.folder_set",
-        "area.create",
         "project.create",
         "routine.set",
         "tasks.add"
@@ -6914,7 +6911,7 @@
               "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "as_of": {
@@ -6934,7 +6931,7 @@
               "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "moved": {
@@ -6944,7 +6941,7 @@
               "pattern": "^[A-Z]{1,6}-[1-9][0-9]{0,9}$",
               "type": "string"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "replayed": {
@@ -7030,7 +7027,7 @@
               ],
               "type": "object"
             },
-            "maxItems": 100,
+            "maxItems": 400,
             "type": "array"
           },
           "result": {
@@ -7326,7 +7323,6 @@
         "log.add",
         "source.add",
         "task.folder_set",
-        "area.create",
         "project.create",
         "routine.done"
       ],

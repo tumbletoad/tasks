@@ -964,7 +964,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
       text: "Fixture note",
       request_id: rid(),
     });
-    const area = newId("a");
+    const area = newId("p");
     const project = newId("p");
     const cases: {
       caller: Caller;
@@ -1044,7 +1044,7 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
         caller: USER,
         entry: "group.manage",
         input: { action: "create", path: "Area made earlier" },
-        sent: { command: "area.create", input: { id: area, title: "Area made earlier" } },
+        sent: { command: "project.make", input: { id: area, title: "Area made earlier" } },
       },
       {
         caller: USER,
@@ -1140,12 +1140,12 @@ describe("[A3.answers.earlier-version] a request another version applied is answ
     });
   });
 
-  test("an organize request an earlier version applied that only made an area, sent to folder.manage with a body that cannot be compared, names that area and clears nothing", async () => {
-    const area = newId("a");
+  test("an organize request an earlier version applied that only made a project at the top, sent to folder.manage with a body that cannot be compared, names that project and clears nothing", async () => {
+    const area = newId("p");
     const id = await decidedBefore(USER, {
       entry: "group.manage",
       input: { action: "create", path: "Only an area" },
-      sent: { command: "area.create", input: { id: area, title: "Only an area" } },
+      sent: { command: "project.make", input: { id: area, title: "Only an area" } },
     });
     const [answer] = await sentAgain(USER, id, [
       {
