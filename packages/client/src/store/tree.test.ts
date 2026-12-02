@@ -2,7 +2,16 @@
 // a task's place (its top project and its own), and a node found by the names a read gives.
 import { describe, expect, test } from "vitest";
 import { areaNode, projectNode, TEST_SPACE, treeOf } from "../../test/nodes.ts";
-import { childrenOf, isUnder, nodeAt, nodeFor, placeOf, topLevel, trail } from "./tree.ts";
+import {
+  aboveTitle,
+  childrenOf,
+  isUnder,
+  nodeAt,
+  nodeFor,
+  placeOf,
+  topLevel,
+  trail,
+} from "./tree.ts";
 
 const lumen = areaNode({ id: "a_lumen", title: "Lumen", position: "a1" });
 const home = areaNode({ id: "a_home", title: "Home", position: "a0" });
@@ -68,5 +77,14 @@ describe("[A5.tree.client.tree] the space's tree in the store", () => {
     expect(nodeFor(nodes, "M-1")).toBeUndefined();
     expect(nodeAt(nodes, "Gone")).toBe(TEST_SPACE);
     expect(nodeAt(nodes)).toBe(TEST_SPACE);
+  });
+});
+
+describe("[S5.store.above-title] a subtask in a list names its task", () => {
+  test("by the title of the task it is a step of, while the list holds that task", () => {
+    const tasks = new Map([["t_1", { title: "Fixture task" }]]);
+    expect(aboveTitle({ above: "t_1" }, tasks)).toBe("Fixture task");
+    expect(aboveTitle({ above: "t_2" }, tasks)).toBeUndefined();
+    expect(aboveTitle({}, tasks)).toBeUndefined();
   });
 });

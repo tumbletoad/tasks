@@ -392,6 +392,12 @@ class LinkTest {
   fun stepsInSheet() {
     val device = launch()
     shown(device, "Connected")
+    // In the list, a subtask names its task.
+    device.wait(
+      Until.findObject(By.hasChild(By.text("Book the train")).hasChild(By.text("Plan the trip"))),
+      WAIT_MS,
+    ) ?: failed(device, "the subtask's row does not name its task")
+    picture(device, "subtask-row.png")
     shown(device, "Plan the trip").click()
     expand(device)
     shown(device, "Subtasks")
@@ -434,9 +440,23 @@ class LinkTest {
       failed(device, "a step's title did not open it")
     }
     if (bar(device) == -1) failed(device, "the sheet closed when a step opened")
+    // Checked off from its own card: done there, with its Undo, and the sheet stays.
+    (device.wait(Until.findObject(inCard(By.desc("Done: Book the train"))), WAIT_MS)
+      ?: failed(device, "no check on the step's card")).click()
+    val undo = device.wait(Until.findObject(inCard(By.text("Undo"))), WAIT_MS)
+      ?: failed(device, "no Undo on the card after its check-off")
+    if (bar(device) == -1) failed(device, "the sheet closed at a check-off from its card")
+    picture(device, "card-undo.png")
+    undo.click()
+    holds(device, "Undo on the card did not take the check-off back") {
+      device.findObject(inCard(By.desc("Done: Book the train")))?.isChecked == false
+    }
     device.pressBack()
     shown(device, "Renew the passport")
     if (bar(device) == -1) failed(device, "Back from a step closed the sheet")
+    // Scrolled to its end, the card's last line stands clear above the note's field.
+    reach(device, inCard(By.text("Nothing written yet.")))
+    picture(device, "card-end.png")
     device.pressBack()
     holds(device, "the next Back did not close the sheet") { bar(device) == -1 }
   }
@@ -455,6 +475,10 @@ class LinkTest {
     if (device.findObjects(waits).size != 1) failed(device, "the subtask waits more than once")
     picture(device, "step-waits.png")
   }
+
+  /** In the card in front: the list under the sheet shows the same titles. */
+  private fun inCard(selector: androidx.test.uiautomator.BySelector) =
+    selector.hasAncestor(By.res("card"))
 
   /** In the card's Steps: Today's list under the sheet shows the open steps too. */
   private fun inSteps(selector: androidx.test.uiautomator.BySelector) =

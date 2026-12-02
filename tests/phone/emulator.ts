@@ -494,6 +494,9 @@ try {
     "its sheet shows its steps, the finished one quiet; a step checked off and one added there; a step opens in the same sheet, and Back returns to its task",
   );
   await pull("steps.png", "24-steps");
+  await pull("subtask-row.png", "28-subtask-row");
+  await pull("card-undo.png", "29-card-undo");
+  await pull("card-end.png", "30-card-end");
   await restart();
   check(
     await until(async () => (await lifecycle(pack?.ref ?? "")) === "completed", 120_000),

@@ -36,6 +36,7 @@ import {
   type SpaceView,
 } from "@ttasks/client/link";
 import {
+  aboveTitle,
   questionsWaiting,
   stepsOf,
   trail,
@@ -586,6 +587,7 @@ export function Space(props: {
         ) : (
           <Row
             change={section.key === "changes" ? changeOf.get(item.id) : undefined}
+            above={aboveTitle(item, shown)}
             snippet={section.key === "computer" ? snippets.get(item.id) : undefined}
             task={item}
             done={held.has(item.id) || item.lifecycle !== "active"}
@@ -664,12 +666,14 @@ export function Space(props: {
     Keyboard.dismiss();
     setStep(next);
   };
-  /** A task's card, with its steps. Checked off there, it goes back to where it was opened from. */
+  /**
+   * A task's card, with its steps. Checked off there, it stays, done with its Undo for the moment;
+   * then the task leaves the feed and the card closes, or a step's goes back to its task.
+   */
   const cardFor = (
     task: TaskRow,
     scroll: Scroll,
     thread: RefObject<number | undefined>,
-    checked: () => void,
     linked: SpaceSession,
   ) => {
     const hold = held.get(task.id);
@@ -721,10 +725,7 @@ export function Space(props: {
           />
         }
         onClose={close}
-        onCheck={(row) => {
-          check(row);
-          checked();
-        }}
+        onCheck={check}
         onPage={setReading}
       />
     );
@@ -929,7 +930,7 @@ export function Space(props: {
                   reading === undefined && shownStep === undefined ? null : styles.hidden,
                 ]}
               >
-                {cardFor(cardShown, cardScroll, threadAt, close, session.current)}
+                {cardFor(cardShown, cardScroll, threadAt, session.current)}
               </View>
             )}
             {shownStep === undefined ? null : (
@@ -937,15 +938,7 @@ export function Space(props: {
                 key={shownStep.id}
                 style={[shared.fill, reading === undefined ? null : styles.hidden]}
               >
-                {cardFor(
-                  shownStep,
-                  stepScroll,
-                  stepThreadAt,
-                  () => {
-                    setStep(undefined);
-                  },
-                  session.current,
-                )}
+                {cardFor(shownStep, stepScroll, stepThreadAt, session.current)}
               </View>
             )}
             {reading === undefined ? null : (
@@ -985,6 +978,8 @@ const needsYou = (task: TaskRow) => questionsWaiting(task) > 0 || task.run?.stat
 function Row(props: {
   /** In Changes: who changed it, and when. */
   change: TaskChange | undefined;
+  /** A subtask's task, by its title, in the muted place the page names it. */
+  above: string | undefined;
   /** Found by the computer: where it matched. */
   snippet?: string | undefined;
   task: TaskRow;
@@ -1024,6 +1019,11 @@ function Row(props: {
         >
           {task.title}
         </Text>
+        {props.above === undefined ? null : (
+          <Text style={[shared.small, { color: colors.muted }]} numberOfLines={1}>
+            {props.above}
+          </Text>
+        )}
         {asks ? (
           <Text style={[styles.needs, { color: colors.accent }]}>{WORDS.needsYou}</Text>
         ) : null}

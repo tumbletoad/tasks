@@ -158,7 +158,9 @@ export function Card(props: {
   }, [going]);
 
   return (
-    <View style={shared.fill}>
+    // Named for the tests, and kept a view of its own for it: the list under the sheet shows the
+    // same titles.
+    <View style={shared.fill} testID="card" collapsable={false}>
       <View style={[styles.bar, { borderColor: colors.line }]}>
         <Button label={WORDS.close} onPress={onClose} colors={colors} quiet />
       </View>

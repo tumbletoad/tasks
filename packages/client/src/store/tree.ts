@@ -85,6 +85,14 @@ export function nodeAt(nodes: Nodes, under?: string): string {
   return at;
 }
 
+/** The title of the task `task` is a step of, while `tasks` holds that task. */
+export function aboveTitle(
+  task: Pick<TaskRow, "above">,
+  tasks: ReadonlyMap<string, Pick<TaskRow, "title">>,
+): string | undefined {
+  return task.above === undefined ? undefined : tasks.get(task.above)?.title;
+}
+
 /** A task's steps on a tree: the tasks whose `above` it is, in their order. */
 export function stepsOf<T extends Pick<TaskRow, "id" | "above" | "position">>(
   tasks: Iterable<T>,
