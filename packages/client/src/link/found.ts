@@ -1,6 +1,8 @@
 // What the computer's search of the whole space found, for the phone's Search: one page of tasks,
-// open and finished, each with where it matched, and how many more there are. The phone shows them
-// under what it found itself, less the tasks it already shows; more words find the rest.
+// open and finished, each with where it matched. The answer is a picture of one moment, and the
+// phone's feed is live, so the live row wins: a task the feed holds is drawn from its row, wherever
+// it was found; one the answer called open that the feed no longer holds is not shown; only a
+// finished task the feed does not hold is drawn from the answer.
 import type { TaskRow } from "../store/rows.ts";
 import { nodeAt, type Nodes } from "../store/tree.ts";
 
@@ -10,64 +12,136 @@ export const SEARCH_ALL = {
   body: (q: string) => ({ q, scope: "all", limit: 25 }),
 } as const;
 
-export interface FoundTask {
-  readonly row: TaskRow;
+/** A task as the answer gives it. */
+export interface FoundEntry {
+  readonly id: string;
+  readonly ref: string;
+  readonly title: string;
+  readonly lifecycle: string;
+  readonly status: string;
+  readonly inbox: boolean;
+  readonly priority: number | undefined;
+  readonly under: string | undefined;
+  readonly completed: string | undefined;
+  readonly ending: string | undefined;
   /** Where it matched, else its brief. */
   readonly snippet: string | undefined;
 }
 
 export interface FoundAll {
-  readonly tasks: readonly FoundTask[];
-  /** Matches beyond this page. */
-  readonly more: number;
+  readonly tasks: readonly FoundEntry[];
+  /** How many the computer found in all. */
+  readonly total: number;
+  /** How many rows its page held. */
+  readonly page: number;
+}
+
+/** What came of asking: the page, or the computer's reason (none when it did not answer). */
+export type SearchAnswer =
+  | { readonly kind: "found"; readonly found: FoundAll }
+  | { readonly kind: "failed"; readonly why: string | undefined };
+
+export interface FoundTask {
+  readonly row: TaskRow;
+  readonly snippet: string | undefined;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-/**
- * The answer of `SEARCH_ALL`, or undefined. A task's row is the feed's when the phone holds it, so
- * an open task opens as it does anywhere; a finished one gets a row of what the search says,
- * finished, which its card shows as it is and does not change.
- */
-export function foundAllOf(
-  body: unknown,
-  held: ReadonlyMap<string, TaskRow>,
-  nodes: Nodes,
-): FoundAll | undefined {
-  const result = isRecord(body) ? body["result"] : undefined;
-  if (!isRecord(result) || !Array.isArray(result["rows"])) return undefined;
+/** The answer of `SEARCH_ALL`: its page, or why it failed; `reply` is none when none came. */
+export function searchAnswerOf(
+  reply: { readonly status: number; readonly body: unknown } | undefined,
+): SearchAnswer {
+  if (reply === undefined) return { kind: "failed", why: undefined };
+  const result = isRecord(reply.body) ? reply.body["result"] : undefined;
+  if (reply.status !== 200 || !isRecord(result) || !Array.isArray(result["rows"])) {
+    const error = isRecord(reply.body) ? reply.body["error"] : undefined;
+    return { kind: "failed", why: isRecord(error) ? text(error["message"]) : undefined };
+  }
   const rows = result["rows"].filter(isRecord);
   const tasks = rows
     .filter((r) => r["kind"] === "task" && typeof r["id"] === "string")
-    .map((r): FoundTask => {
-      const id = String(r["id"]);
-      const ending = text(r["ending"]);
-      const completed = text(r["completed"]);
-      const row: TaskRow = held.get(id) ?? {
-        id,
-        ref: text(r["ref"]) ?? "",
-        title: text(r["title"]) ?? "",
-        status: text(r["status"]) ?? "",
-        inbox: r["inbox"] === true,
-        lifecycle: text(r["lifecycle"]) ?? "",
-        ...(typeof r["priority"] === "number" ? { priority: r["priority"] } : {}),
-        ...(ending === undefined ? {} : { ending }),
-        ...(completed === undefined ? {} : { completed_on: completed }),
-        parent: nodeAt(nodes, text(r["under"])),
-        position: "",
-        created_at: 0,
-        version: 0,
-      };
-      return { row, snippet: text(r["snippet"]) };
-    });
+    .map((r): FoundEntry => ({
+      id: String(r["id"]),
+      ref: text(r["ref"]) ?? "",
+      title: text(r["title"]) ?? "",
+      lifecycle: text(r["lifecycle"]) ?? "",
+      status: text(r["status"]) ?? "",
+      inbox: r["inbox"] === true,
+      priority: typeof r["priority"] === "number" ? r["priority"] : undefined,
+      under: text(r["under"]),
+      completed: text(r["completed"]),
+      ending: text(r["ending"]),
+      snippet: text(r["snippet"]),
+    }));
   const total = result["total"];
-  const all = typeof total === "number" ? total : total === "10000+" ? 10_000 : rows.length;
-  return { tasks, more: Math.max(0, all - rows.length) };
+  return {
+    kind: "found",
+    found: {
+      tasks,
+      total: typeof total === "number" ? total : total === "10000+" ? 10_000 : rows.length,
+      page: rows.length,
+    },
+  };
 }
 
-/** What the computer found that the phone's own results do not show already. */
-export function foundElsewhere(found: FoundAll, shown: ReadonlySet<string>): readonly FoundTask[] {
-  return found.tasks.filter((f) => !shown.has(f.row.id));
+/**
+ * The answer's tasks as Search shows them now, less those the phone's own results show (`mine`).
+ * `live` is every task the screen holds, with the ones checked off here; `left` says how a task
+ * that left the feed went.
+ */
+export function foundShown(
+  found: FoundAll,
+  live: ReadonlyMap<string, TaskRow>,
+  mine: ReadonlySet<string>,
+  left: ReadonlyMap<string, string>,
+  nodes: Nodes,
+): readonly FoundTask[] {
+  return found.tasks.flatMap((f): FoundTask[] => {
+    if (mine.has(f.id)) return [];
+    const row = live.get(f.id);
+    if (row !== undefined) return [{ row, snippet: f.snippet }];
+    // Open when the computer answered and gone from the feed since: finished or trashed since.
+    if (f.lifecycle === "active" || left.get(f.id) === "trash") return [];
+    return [
+      {
+        row: {
+          id: f.id,
+          ref: f.ref,
+          title: f.title,
+          status: f.status,
+          inbox: f.inbox,
+          lifecycle: f.lifecycle,
+          ...(f.priority === undefined ? {} : { priority: f.priority }),
+          ...(f.ending === undefined ? {} : { ending: f.ending }),
+          ...(f.completed === undefined ? {} : { completed_on: f.completed }),
+          parent: nodeAt(nodes, f.under),
+          position: "",
+          // Not known from a search: a card leaves out what is 0.
+          created_at: 0,
+          version: 0,
+        },
+        snippet: f.snippet,
+      },
+    ];
+  });
+}
+
+/** The computer's page, when it found more than it holds: how many in all, and how many here. */
+export function computerPageOf(found: FoundAll): { total: number; page: number } | undefined {
+  return found.total > found.page ? { total: found.total, page: found.page } : undefined;
+}
+
+/**
+ * The answer Search shows for the words `q`: the one asked for these words, and only while the
+ * link is up. One for earlier words, or from before the link went down, is not shown.
+ */
+export function answerFor(
+  asked: { readonly q: string; readonly answer: SearchAnswer } | undefined,
+  q: string,
+  online: boolean,
+): SearchAnswer | undefined {
+  return online && asked !== undefined && asked.q === q.trim() ? asked.answer : undefined;
 }

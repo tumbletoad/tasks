@@ -56,7 +56,7 @@ export function Steps(props: {
   } = cardSteps(task.id, rows, checked, landing, listed);
   const mine = waiting.filter(isStep).filter((e) => e.task === task.id);
   const turnedDown = refused.filter((r) => r.kind === "step" && r.task === task.id);
-  const canAdd = task.lifecycle === "active" && task.deleted_at === undefined;
+  const writes = task.lifecycle === "active" && task.deleted_at === undefined;
   // The words typed for a step are kept from the first key: a sheet dragged away keeps them.
   const [title, setTitle] = useState(() => session.draft("step", task.id));
   const [adding, setAdding] = useState(title !== "");
@@ -70,23 +70,28 @@ export function Steps(props: {
     mine.length === 0 &&
     turnedDown.length === 0 &&
     more === 0;
-  if (empty && !canAdd) return null;
+  if (empty && !writes) return null;
   return (
     <Section label={WORDS.steps} colors={colors} testID="steps">
       {open.map((step) => {
         const done = checked.has(step.id);
         return (
           <View key={step.id} style={styles.step}>
-            <Check
-              priority={step.priority}
-              done={done}
-              label={WORDS.finish(step.title)}
-              colors={colors}
-              onPress={() => {
-                if (done) props.onUndo(step);
-                else props.onCheck(step);
-              }}
-            />
+            {/* A finished task's card is read only: its open subtasks are read, not checked. */}
+            {writes ? (
+              <Check
+                priority={step.priority}
+                done={done}
+                label={WORDS.finish(step.title)}
+                colors={colors}
+                onPress={() => {
+                  if (done) props.onUndo(step);
+                  else props.onCheck(step);
+                }}
+              />
+            ) : (
+              <View style={[styles.quiet, { borderColor: colors.muted }]} />
+            )}
             <Pressable
               style={styles.grow}
               accessibilityRole="button"
@@ -147,7 +152,7 @@ export function Steps(props: {
       {more === 0 ? null : (
         <Text style={[shared.small, { color: colors.muted }]}>{WORDS.moreSteps(more)}</Text>
       )}
-      {!canAdd ? null : adding ? (
+      {!writes ? null : adding ? (
         <View style={styles.row}>
           <TextInput
             style={[

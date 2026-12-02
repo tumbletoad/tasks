@@ -22,12 +22,15 @@ import {
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { phoneCapture, type CaptureDraft } from "@ttasks/client/capture";
 import {
-  foundElsewhere,
+  foundShown,
   keepDraft,
+  answerFor,
+  computerPageOf,
   keptDraft,
   spaceSession,
   type FoundAll,
   type PageLink,
+  type SearchAnswer,
   type Saved,
   type SpaceSession,
   type SpaceView,
@@ -313,20 +316,20 @@ export function Space(props: {
   }, [under, shown, nodes, view, clock]);
   /**
    * The computer's answer for the words typed, asked once typing pauses. An answer for earlier
-   * words is never shown under later ones.
+   * words is never shown under later ones, and none outlasts the link: back again, it asks again.
    */
-  const [remote, setRemote] = useState<{ q: string; found: FoundAll } | undefined>(undefined);
-  const rowsNow = useRef({ shown, nodes });
-  rowsNow.current = { shown, nodes };
+  const [remote, setRemote] = useState<{ q: string; answer: SearchAnswer } | undefined>(undefined);
   const online = view?.link.kind === "connected";
+  useEffect(() => {
+    if (!online) setRemote(undefined);
+  }, [online]);
   useEffect(() => {
     const q = query.trim();
     if (place.kind !== "search" || q === "" || !online) return undefined;
     let current = true;
     const timer = setTimeout(() => {
-      const { shown: rows, nodes: tree } = rowsNow.current;
-      void session.current?.searchAll(q, rows, tree ?? new Map()).then((found) => {
-        if (current && found !== undefined) setRemote({ q, found });
+      void session.current?.searchAll(q).then((answer) => {
+        if (current && answer !== undefined) setRemote({ q, answer });
       });
     }, SEARCH_PAUSE_MS);
     return () => {
@@ -334,24 +337,34 @@ export function Space(props: {
       clearTimeout(timer);
     };
   }, [place.kind, query, online]);
-  const answered = remote !== undefined && remote.q === query.trim() ? remote.found : undefined;
+  const answered = answerFor(remote, query, online);
   /** Search's results: the tasks found, the projects, then what only the computer found. */
   const found = useMemo((): ListSection[] => {
     if (place.kind !== "search") return [];
     const { tasks, projects } = searchOf(query, shown.values(), nodes ?? new Map());
     const theirs =
-      answered === undefined ? [] : foundElsewhere(answered, new Set(tasks.map((t) => t.id)));
+      answered?.kind !== "found"
+        ? []
+        : foundShown(
+            answered.found,
+            shown,
+            new Set(tasks.map((t) => t.id)),
+            view?.left ?? new Map(),
+            nodes ?? new Map(),
+          );
     return [
       { key: "tasks", title: WORDS.tasks, data: [...tasks] },
       { key: "projects", title: WORDS.projects, data: [...projects] },
       { key: "computer", title: WORDS.onComputer, data: theirs.map((f) => f.row) },
     ].filter((section) => section.data.length > 0);
-  }, [place.kind, query, shown, nodes, answered]);
+  }, [place.kind, query, shown, nodes, answered, view?.left]);
   /** Where each task the computer found matched. */
   const snippets = useMemo(
     () =>
       new Map(
-        (answered?.tasks ?? []).map((f): [string, string | undefined] => [f.row.id, f.snippet]),
+        (answered?.kind === "found" ? answered.found.tasks : []).map(
+          (f): [string, string | undefined] => [f.id, f.snippet],
+        ),
       ),
     [answered],
   );
@@ -592,7 +605,7 @@ export function Space(props: {
                 ? online
                   ? WORDS.searchAll
                   : WORDS.searchScope
-                : !online
+                : !online || answered?.kind === "failed"
                   ? WORDS.nothingFound
                   : answered === undefined
                     ? WORDS.searching
@@ -606,10 +619,12 @@ export function Space(props: {
         <View style={[styles.footer, styles.pages]}>
           {at.kind !== "search" || query.trim() === "" ? null : !online ? (
             <Text style={[shared.small, { color: colors.muted }]}>{WORDS.searchAway}</Text>
-          ) : answered === undefined || answered.more === 0 ? null : (
+          ) : answered?.kind === "failed" ? (
             <Text style={[shared.small, { color: colors.muted }]}>
-              {WORDS.moreFound(answered.more)}
+              {WORDS.searchFailed(answered.why)}
             </Text>
+          ) : answered === undefined ? null : (
+            <ComputerPage found={answered.found} colors={colors} />
           )}
           {at.kind !== "today" || changedPages.length === 0 ? null : (
             <Text style={[styles.sectionLabel, { color: colors.muted }]}>{WORDS.pagesChanged}</Text>
@@ -951,6 +966,16 @@ export function Space(props: {
         )}
       </TrueSheet>
     </View>
+  );
+}
+
+/** The computer's page, when it found more than it holds: say so, or nothing. */
+function ComputerPage(props: { found: FoundAll; colors: Colors }) {
+  const page = computerPageOf(props.found);
+  return page === undefined ? null : (
+    <Text style={[shared.small, { color: props.colors.muted }]}>
+      {WORDS.computerPage(page.total, page.page)}
+    </Text>
   );
 }
 

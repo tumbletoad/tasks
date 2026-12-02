@@ -59,7 +59,9 @@ export const WORDS = {
   searching: "Searching the computer…",
   nothingAnywhere: "Nothing found.",
   onComputer: "On the computer",
-  moreFound: (n: number) => `${String(n)} more: type more words`,
+  computerPage: (total: number, page: number) =>
+    `The computer found ${String(total)}; its first ${String(page)} are here. More words find the rest.`,
+  searchFailed: (why: string | undefined) => why ?? "The computer did not answer the search.",
   searchAway:
     "Finished tasks and words inside tasks are searched when the computer can be reached.",
   view: {
