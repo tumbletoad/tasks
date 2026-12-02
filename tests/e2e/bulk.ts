@@ -403,21 +403,19 @@ export async function addFinishedTasks(
       const ids = Array.from({ length: Math.min(25, count - from) }, () => newId("t"));
       requests.push((read) => {
         const slugs = projectsBySlug(read);
-        return [
-          drafted(
-            ids.map((id, i) =>
-              placed(
-                {
-                  id,
-                  title: `${title} ${String(from + i + 1)}`,
-                  brief: "Check the beds after the frost",
-                  project: "garden",
-                },
-                slugs,
-              ),
+        return drafted(
+          ids.map((id, i) =>
+            placed(
+              {
+                id,
+                title: `${title} ${String(from + i + 1)}`,
+                brief: "Check the beds after the frost",
+                project: "garden",
+              },
+              slugs,
             ),
           ),
-        ];
+        );
       });
       requests.push(
         ids.flatMap((task, i): Command[] => {
