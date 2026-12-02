@@ -1020,6 +1020,7 @@ S5.phone.due-when
 S5.phone.icon
 S5.phone.interleavings
 S5.phone.kept
+S5.phone.note-outbox
 S5.phone.outbox
 S5.phone.pairing
 S5.phone.run-badge

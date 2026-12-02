@@ -293,6 +293,90 @@ class LinkTest {
     place(device, "Browse")
   }
 
+  /**
+   * A note written while the computer is away: Send moves it beside the field, where it waits for
+   * the computer. With the keyboard up, the first Back hides it and the sheet stays; the next closes
+   * the sheet.
+   */
+  @Test
+  fun writesNoteAway() {
+    val device = launch()
+    device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
+      ?: failed(device, "the app did not say the computer is away")
+    shown(device, "Answer the agent").click()
+    shown(device, ASKS)
+    val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
+      ?: failed(device, "no field for a note")
+    field.click()
+    field.text = "Fixture answer from the phone"
+    shown(device, "Send").click()
+    shown(device, "Waits for the computer: \u201cFixture answer from the phone\u201d")
+    picture(device, "note-waits.png")
+    // The keyboard up for the next note, as a person taps the field again.
+    (device.findObject(By.desc("Write a note")) ?: failed(device, "the field for a note went")).click()
+    holds(device, "the keyboard did not come up for the note") { keyboardUp() }
+    device.pressBack()
+    holds(device, "the first Back did not hide the keyboard") { !keyboardUp() }
+    if (bar(device) == -1) failed(device, "the first Back closed the sheet with the keyboard up")
+    device.pressBack()
+    holds(device, "the next Back did not close the sheet") { bar(device) == -1 }
+  }
+
+  /**
+   * With the computer there: the note written away is in the thread and the question it answers is
+   * gone from the card. A note sent with the sheet open comes into its thread, and the sheet stays.
+   */
+  @Test
+  fun writesNoteHere() {
+    val device = launch()
+    shown(device, "Connected")
+    shown(device, "Answer the agent").click()
+    expand(device)
+    shown(device, "Fixture answer from the phone")
+    // Answered, the question leaves the top of the card; its words stay in the thread as the agent's.
+    if (!device.wait(Until.gone(By.text(ASKS)), WAIT_MS)) {
+      failed(device, "the question the note answers still waits on the card")
+    }
+    val note = "Fixture second note from the phone"
+    val field = device.wait(Until.findObject(By.desc("Write a note")), WAIT_MS)
+      ?: failed(device, "no field for a note")
+    field.click()
+    field.text = note
+    shown(device, "Send").click()
+    holds(device, "Send did not empty the field") {
+      device.findObject(By.desc("Write a note"))?.text != note
+    }
+    // How long the note stood in neither place, beside the field nor in the thread.
+    val waits = "Waits for the computer: “$note”"
+    val deadline = System.currentTimeMillis() + WAIT_MS
+    var gap = 0L
+    var since = -1L
+    while (device.findObject(By.text(note)) == null) {
+      val now = System.currentTimeMillis()
+      if (now > deadline) failed(device, "the note did not come into the open sheet's thread")
+      if (device.findObject(By.text(waits)) != null) since = -1L
+      else if (since < 0) since = now
+      else gap = maxOf(gap, now - since)
+    }
+    if (bar(device) == -1) failed(device, "the sheet closed when the note landed")
+    picture(device, "note-landed.png")
+    seen("the note stood in neither place for at most $gap ms")
+  }
+
+  /** A line for the harness's log: `am instrument` prints a status's stream text. */
+  private fun seen(line: String) {
+    val status = android.os.Bundle()
+    status.putString(android.app.Instrumentation.REPORT_KEY_STREAMRESULT, "\nseen: $line\n")
+    instrumentation.sendStatus(0, status)
+  }
+
+  /** Whether the keyboard is up, as the input method service says. */
+  private fun keyboardUp(): Boolean {
+    val fd = instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")
+    val text = ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes().toString(Charsets.UTF_8) }
+    return text.contains("mInputShown=true")
+  }
+
   /** A task an agent changed, under Today's Changes: its card opens with what the agent wrote. */
   @Test
   fun opensChange() {
@@ -477,5 +561,8 @@ class LinkTest {
   companion object {
     const val PAIRING_FILE = "/data/local/tmp/ttasks-pairing.txt"
     const val WAIT_MS = 60_000L
+
+    /** The head of a question that waits for the person, at the top of its card. */
+    const val ASKS = "Question from An agent"
   }
 }

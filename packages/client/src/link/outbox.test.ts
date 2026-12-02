@@ -139,3 +139,73 @@ describe("[S5.phone.outbox] the phone's outbox keeps what waits until the comput
     ).toEqual({ kind: "again" });
   });
 });
+
+describe("[S5.phone.note-outbox] a note's words move from its draft into what waits in one write, and stay with their task", () => {
+  const TASK = { task: "t_1", title: "Water the plants" };
+
+  test("the words are kept by task, and Send moves them out of the draft and into what waits in one write", () => {
+    const keep = memory();
+    const box = new Outbox(keep, PIN, "sp_1");
+    box.keepDraft("t_1", "Both exports match");
+    box.keepDraft("t_2", "Another task's words");
+    // A restart finds both drafts.
+    expect(new Outbox(keep, PIN, "sp_1").draft("t_1")).toBe("Both exports match");
+    let writes = 0;
+    const counted: Keep = {
+      read: (name) => keep.read(name),
+      write: (name, text) => {
+        writes += 1;
+        keep.write(name, text);
+      },
+    };
+    const sending = new Outbox(counted, PIN, "sp_1");
+    expect(sending.sendNote(TASK, "r1-0000000000000000", 1)).toBe(true);
+    expect(writes).toBe(1);
+    const after = new Outbox(keep, PIN, "sp_1");
+    expect(after.draft("t_1")).toBe("");
+    expect(after.draft("t_2")).toBe("Another task's words");
+    expect(after.waiting.map((e) => e.request)).toEqual(["r1-0000000000000000"]);
+    const entry = after.next();
+    if (entry === undefined) throw new Error("nothing waits");
+    expect(after.bodyOf(entry)).toEqual({
+      path: "/api/v1/op/entry.add",
+      body: {
+        task: "t_1",
+        kind: "note",
+        text: "Both exports match",
+        request_id: "r1-0000000000000000",
+      },
+    });
+  });
+
+  test("no words: nothing is sent and nothing is written", () => {
+    const keep = memory();
+    const box = new Outbox(keep, PIN, "sp_1");
+    box.keepDraft("t_1", "   ");
+    expect(box.sendNote(TASK, "r1-0000000000000000", 1)).toBe(false);
+    expect(box.waiting).toEqual([]);
+  });
+
+  test("refused, a note keeps its task, its title and its words, and a check-off after it does not wait for it", () => {
+    const keep = memory();
+    const box = new Outbox(keep, PIN, "sp_1");
+    box.keepDraft("t_1", "Both exports match");
+    box.sendNote(TASK, "r1-0000000000000000", 1);
+    box.add(finish, "r2-0000000000000000", 2);
+    // The check-off goes from its own base: a note is no link in the task's chain of writes.
+    expect(box.waiting.find((e) => e.request === "r2-0000000000000000")).not.toHaveProperty(
+      "after",
+    );
+    box.answered("r1-0000000000000000", { kind: "refused", why: "Restore it, then send again." });
+    expect(new Outbox(keep, PIN, "sp_1").refused).toEqual([
+      {
+        request: "r1-0000000000000000",
+        kind: "note",
+        words: "Both exports match",
+        why: "Restore it, then send again.",
+        task: "t_1",
+        title: TASK.title,
+      },
+    ]);
+  });
+});

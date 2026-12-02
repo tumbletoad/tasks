@@ -88,6 +88,15 @@ export interface SpaceSession {
   undo(request: string): void;
   /** Adds a task from a capture. Its request ID. */
   add(draft: CaptureDraft, text: string): string;
+  /** The words typed for a note on the task `task` and not sent. */
+  noteDraft(task: string): string;
+  /** Keeps the words typed for a note on the task `task`, from the first key. */
+  keepNote(task: string, text: string): void;
+  /**
+   * Sends the kept words as a note on `task`, out of the draft and into what waits in one write.
+   * Its request ID, or none when there are no words. It starts no agent, then or later.
+   */
+  sendNote(task: TaskRow): string | undefined;
   /**
    * A task's card beyond its row: from the computer when the link is up, else the phone's last
    * read with its age.
@@ -520,6 +529,15 @@ export function spaceSession(options: SessionOptions): SpaceSession {
     add: (draft, text) => {
       const request = newId();
       outbox.add({ kind: "add", draft, text }, request, now());
+      return act(request);
+    },
+    noteDraft: (task) => outbox.draft(task),
+    keepNote: (task, text) => {
+      outbox.keepDraft(task, text);
+    },
+    sendNote: (task) => {
+      const request = newId();
+      if (!outbox.sendNote({ task: task.id, title: task.title }, request, now())) return undefined;
       return act(request);
     },
     card: (task) =>
