@@ -53,7 +53,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   only when you press it until you resume it on its schedule.
 - Projects, at any depth, move with everything under them. A move into the project itself or one
   below it is refused, and so is one beside a project of the same name; the name it had before a
-  rename no longer counts. A rename and a move are not on Undo: you rename or move it back.
+  rename no longer counts. A move is on Undo, for a task and a project alike: it goes back under its
+  parent at its place there, also into a project archived since. A rename is not: you rename it
+  back.
 - Subtasks: finishing a task with open subtasks asks first, this task alone or with all of them, and
   an agent must say which. "All" is one step, and one Undo takes all of it back. The Trash takes a
   task with its subtasks, and they come back together.

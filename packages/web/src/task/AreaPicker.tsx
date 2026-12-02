@@ -126,11 +126,10 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
           if (made === undefined) return;
           // An answer that could not read the name back names none: the one typed.
           const name = made.path?.split("/").at(-1) ?? title;
-          // The new area is a step of its own, which the move must not end: Undo takes back the
-          // move, and then the area.
+          // The new area is a step of its own, and the move another: Undo takes back the move, and
+          // then the area.
           edits.edit(task, groupingChange({ id: made.id, title: name }, undefined), {
             base: seen,
-            undo: true,
             refused: (why) => ({ id: w.addedNotMoved, values: { name, why } }),
           });
         },

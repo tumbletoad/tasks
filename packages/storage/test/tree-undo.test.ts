@@ -1,7 +1,7 @@
-// Undo and Redo on the tree writer, by the one rule of undo-rule.ts (its walk of every kind runs
-// against both writers in undo-walk.test.ts): a new project walks back to archived; any other
-// change is no step and Undo passes over it; someone else's newer work keeps the step and
-// says whose; one Undo takes back a finish of a task and all its subtasks. Fixture text only.
+// Undo and Redo on the tree writer, by the one rule of undo-rule.ts: a new project walks back to
+// archived; a task's and a project's move walk back to their place among their siblings; any other
+// change is no step and Undo passes over it; someone else's newer work keeps the step and says
+// whose; one Undo takes back a finish of a task and all its subtasks. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { TreeResult } from "../src/tree/core.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
@@ -74,6 +74,80 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(archived()).toBe(false);
     applied(redo());
     expect(archived()).toBe(true);
+  });
+
+  const project = (title: string, under?: string): string => {
+    const made = send(["project.create", { title, ...(under === undefined ? {} : { under }) }]);
+    return (made.result as { project: { id: string } }).project.id;
+  };
+  const tasksIn = (under: string, ...titles: string[]): string[] => {
+    const made = send(["tasks.add", { tasks: titles.map((title) => ({ title, under })) }]);
+    return (made.result as { tasks: { id: string }[] }).tasks.map((t) => t.id);
+  };
+  /** The nodes of `kind` under `parent`, in their order. */
+  const children = (parent: string, kind: string): string[] =>
+    fx.conn
+      .prepare(
+        "SELECT id FROM nodes WHERE parent_id = $parent AND kind = $kind ORDER BY position, id",
+      )
+      .all({ parent, kind })
+      .map((row) => String(row["id"]));
+  const space = (): string =>
+    String(fx.conn.prepare("SELECT space_id FROM space").get()?.["space_id"]);
+
+  test("a task moved into another project walks back to its place among its siblings, and forth", () => {
+    const home = project("Home");
+    const garden = project("Garden");
+    const [first = "", moved = "", last = ""] = tasksIn(
+      home,
+      "Fix the gate",
+      "Oil the hinge",
+      "Paint the shed",
+    );
+    send(["task.move", { task: moved, under: garden }]);
+    expect(children(home, "task")).toEqual([first, last]);
+    applied(undo());
+    expect(children(home, "task")).toEqual([first, moved, last]);
+    expect(children(garden, "task")).toEqual([]);
+    applied(redo());
+    expect(children(garden, "task")).toEqual([moved]);
+    applied(undo());
+    expect(children(home, "task")).toEqual([first, moved, last]);
+  });
+
+  test("a project moved into another walks back to its place among the space's projects, and forth", () => {
+    const [home, garden, work] = [project("Home"), project("Garden"), project("Work")];
+    send(["project.move", { project: garden, under: work }]);
+    expect(children(space(), "project")).toEqual([home, work]);
+    applied(undo());
+    expect(children(space(), "project")).toEqual([home, garden, work]);
+    applied(redo());
+    expect(children(work, "project")).toEqual([garden]);
+    applied(undo());
+    expect(children(space(), "project")).toEqual([home, garden, work]);
+  });
+
+  test("a move's Undo goes back into a project archived since, as a filing does; under a task in the Trash since, the step is kept and says why", () => {
+    const home = project("Home");
+    const garden = project("Garden");
+    const [moved = ""] = tasksIn(home, "Oil the hinge");
+    send(["task.move", { task: moved, under: garden }]);
+    const archive = fx.send("project.archive", { project: home }, { who: fx.agent });
+    expect(archive.status).toBe("applied");
+    applied(undo());
+    expect(children(home, "task")).toEqual([moved]);
+
+    const parent = task();
+    const [step = ""] = tasksIn(parent, "Find the old one");
+    send(["task.move", { task: step, under: garden }]);
+    const trashed = fx.send("task.delete", { task: parent }, { who: fx.agent });
+    expect(trashed.status).toBe("applied");
+    const kept = undo();
+    expect(kept.status).toBe("unchanged");
+    expect((kept.result as { kept: { reason?: string } }).kept.reason).toBe(
+      "That task is in the Trash",
+    );
+    expect(children(garden, "task")).toEqual([step]);
   });
 
   test("any other change is no step: Undo passes over it to the step below", () => {

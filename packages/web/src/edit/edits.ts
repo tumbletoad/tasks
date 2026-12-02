@@ -9,12 +9,13 @@
 //   by Codex just now · Apply mine") and after a failed call ("Not saved · Try again"). Nothing is
 //   overwritten silently: "Apply mine" is the person's explicit choice.
 // - Undo is for what is a nuisance to put back by hand: a check-off or a reopen, a move to the
-//   Trash or out of it, a removed note, a text, out of the Inbox, a first filing, questions set
-//   aside, a new group or an unarchive (`#stepped`, STEP_FIELDS, `write`'s `undo`): the steps the service takes back
-//   (storage's steps.ts). Every other change saves without Undo. The history is one line, so a
-//   change without Undo made in this tab ends the Undo and Redo of what came before it (`#moved`). A
-//   change made elsewhere ends nothing here: each Undo names its own commit, and the service keeps a
-//   step that newer work stands in the way of, saying whose it was.
+//   Trash or out of it, a removed note, a text, out of the Inbox, a move into another project or
+//   the top, questions set aside, a new group or an unarchive (`#stepped`, STEP_FIELDS, `write`'s
+//   `undo`): the steps the service takes back (storage's steps.ts). Every other change saves
+//   without Undo. The history is one line, so a change without Undo made in this tab ends the Undo
+//   and Redo of what came before it (`#moved`). A change made elsewhere ends nothing here: each
+//   Undo names its own commit, and the service keeps a step that newer work stands in the way of,
+//   saying whose it was.
 // - A check-off by mistake is undone with one action. The row shows checked and struck through for
 //   a moment, then leaves at once; its toast's Undo names its own commit.
 // - Two windows, or a person and an agent, on one task: every edit carries a base, so the
@@ -180,8 +181,6 @@ export interface EditDeps {
   readonly onChanges: (listener: (changes: Changes) => void) => () => void;
   /** The live row of a task, by its reference (a conflict names tasks by reference). */
   readonly rowOf: (ref: string) => TaskRow | undefined;
-  /** The space's ID: the parent of a task in no area. */
-  readonly space: () => string | undefined;
   /** The instances this machine has: a toast names an agent by its instance's label. */
   readonly instances: () => readonly Instance[];
   /** The space's tree: a toast names a place as the page does. */
@@ -436,19 +435,20 @@ function backIn(task: Restored, title: string, nodes: Nodes): Msg {
     : { id: "toast.restoredInGroup", values: { thing: title, place, group } };
 }
 
-/** The fields whose edit is an undoable step: words the person would have to type again. */
-const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief"]);
+/**
+ * The fields whose edit is an undoable step: words the person would have to type again, and a
+ * place they would not remember.
+ */
+const STEP_FIELDS: ReadonlySet<string> = new Set(["title", "brief", "grouping"]);
 
 /**
- * Whether an edit of `task` is an undoable step: words typed again otherwise, or a change whose old
- * value the page offers no way to choose again (the Inbox, no area). Any other value is put back by
- * choosing it again.
+ * Whether an edit of `task` is an undoable step, as the service decides it: words, a move, or the
+ * Inbox left, whose old value the page offers no way to choose again. Any other value is put back
+ * by choosing it again.
  */
-function isStep(task: Pick<TaskRow, "inbox" | "parent">, change: Change, space?: string): boolean {
+function isStep(task: Pick<TaskRow, "inbox">, change: Change): boolean {
   if (change.fields.every((field) => STEP_FIELDS.has(field))) return true;
-  const outOfInbox = task.inbox && change.set?.["inbox"] === false;
-  const firstArea = change.fields.includes("grouping") && task.parent === space;
-  return outOfInbox || firstArea;
+  return task.inbox && change.set?.["inbox"] === false;
 }
 
 /** The key of a task's field in the maps of unsaved edits and others' changes. */
@@ -514,8 +514,6 @@ function keptToast(
 
 interface EditOptions {
   readonly base?: string | undefined;
-  /** An undoable step whatever `isStep` says: the move into an area this change of the person's made. */
-  readonly undo?: boolean;
   readonly refused?: (why: Msg) => Msg;
   /**
    * The service holds the change, or this tab keeps it as not saved (a refusal, no answer): the
@@ -726,7 +724,7 @@ export class Edits {
     };
     void sent.settled.then(shown, shown);
     // Any other change shows its value at once and needs no toast: it is put back by choosing again.
-    const step = options.undo === true || isStep(task, change, this.#deps.space());
+    const step = isStep(task, change);
     if (!step) this.#moved();
     const saved: Omit<Toast, "key"> | undefined = step
       ? { kind: "undo", text: change.said, action: this.#stepped(sent, task) }

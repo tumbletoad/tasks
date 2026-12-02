@@ -123,6 +123,51 @@ describe("[A3.3.2.3.history] undo and redo through the request path", () => {
   );
 
   test(
+    "a task filed from one project into another and a project moved into another each walk back where they stood, and forth; a script's change after a move names the move",
+    async () => {
+      const manage = async (input: Json) =>
+        call("group.manage", { ...input, base: await asOf(), request_id: rid() });
+      for (const path of ["Fixture home", "Fixture garden", "Fixture shed"])
+        await manage({ action: "create", path });
+      const added = await call("task.add", {
+        tasks: [{ title: "Fixture task to move", under: "Fixture home" }],
+        request_id: rid(),
+      });
+      const task = String((added["tasks"] as Json[])[0]?.["ref"]);
+      const under = async () => (await show(task))["under"];
+      const home = await under();
+
+      await set(task, { under: "Fixture garden" });
+      const moved = await under();
+      expect(moved).not.toEqual(home);
+      // The service's own reading of the stack takes the move as the step an undo takes back.
+      await add("Fixture script's own task").then((other) => set(other, { priority: 1 }, SCRIPT));
+      expect(
+        await refusal("history.undo", { check_script: true, request_id: rid() }),
+      ).toMatchObject({ code: "conflict", data: { reason: "script_change_after", tasks: [task] } });
+      expect(await call("history.undo", { request_id: rid() })).toMatchObject({
+        result: "undone",
+        tasks: [task],
+      });
+      expect(await under()).toEqual(home);
+      await call("history.redo", { request_id: rid() });
+      expect(await under()).toEqual(moved);
+
+      const paths = async () =>
+        ((await call("group.manage", { action: "list" }))["projects"] as Json[]).map(
+          (g) => g["path"],
+        );
+      await manage({ action: "move", path: "Fixture shed", to: "Fixture garden" });
+      expect(await paths()).toContain("Fixture garden/Fixture shed");
+      expect(await call("history.undo", { request_id: rid() })).toMatchObject({ result: "undone" });
+      expect(await paths()).toContain("Fixture shed");
+      await call("history.redo", { request_id: rid() });
+      expect(await paths()).toContain("Fixture garden/Fixture shed");
+    },
+    LONG,
+  );
+
+  test(
     "a malformed commit is refused before the writer; another one than the newest is a conflict",
     async () => {
       const task = await add("Fixture task for the named commit");

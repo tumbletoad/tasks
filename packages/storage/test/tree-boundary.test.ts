@@ -289,12 +289,20 @@ describe("[S2.tree.boundary] the tree writer keeps today's guarantees at the req
     expect(String(kept)).toContain("agent:codex");
   });
 
-  test("a move under a task made just before is no step; only a filing into a project made just before is", () => {
+  test("a move under a task made just before is a step: Undo puts it back in its project", () => {
     ok(fx.send("project.create", { title: "Papers" }, { who: fx.agent }));
     add("Renew the passport", "papers");
     add("Book an appointment");
     ok(fx.send("task.move", { task: "M-1", under: "M-2" }));
-    expect(fx.send("undo", {}).error?.code).toBe("NOTHING_TO_UNDO");
+    ok(fx.send("undo", {}));
+    const parent = (ref: number) =>
+      fx.conn.prepare("SELECT parent_id FROM tasks JOIN nodes USING (id) WHERE ref = $ref").get({
+        ref,
+      })?.["parent_id"];
+    const papers = fx.conn
+      .prepare("SELECT id FROM nodes WHERE kind = 'project' AND title = 'Papers'")
+      .get()?.["id"];
+    expect(parent(1)).toBe(papers);
   });
 
   test("retries are kept apart by scope; a reused ID says when; warnings and the caller's answer replay", () => {

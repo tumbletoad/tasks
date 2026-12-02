@@ -283,7 +283,7 @@ export function MoveTo({ node }: { readonly node: NodeRow }) {
       className={styles.add}
       onChange={(under) => {
         if (under === (top ? undefined : node.parent)) return;
-        writes.move(node.id, under, nameOf(under), live.store.asOf).catch((failed: unknown) => {
+        writes.move(node, under, nameOf(under), live.store.asOf).catch((failed: unknown) => {
           if (!live.failed(failed)) say(refusalText(failed, t("project.notMoved")));
         });
       }}
