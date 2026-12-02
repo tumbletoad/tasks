@@ -395,12 +395,16 @@ describe.skipIf(!posix)(
         const fake = fakeContext({ platform, dir: join(dir, platform) });
         expect((await run(fake, "install")).code).toBe(0);
         const agent = { ...fake, ctx: { ...fake.ctx, agentShell: true } };
-        const calls = fake.tools.lines().length;
-        for (const verb of ["stop", "uninstall", "install"] as const) {
+        const calls = changes(fake).length;
+        for (const verb of ["stop", "uninstall"] as const) {
           const result = await run(agent, verb);
           expect(result.code).toBe(5);
         }
-        expect(fake.tools.lines().slice(calls)).toEqual([]);
+        // The entry is this install's and on: install has nothing to change, and says so.
+        const installed = await run(agent, "install");
+        expect(installed.code).toBe(0);
+        expect(installed.io.text()).toContain("it runs now");
+        expect(changes(fake).slice(calls)).toEqual([]);
         expect(fake.service.running).toBe(true);
       }
     });
