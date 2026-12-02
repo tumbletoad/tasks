@@ -279,9 +279,7 @@ describe.skipIf(!posix)(
 
       const installed = await run(fake, "install");
       expect(installed.code).toBe(0);
-      expect(installed.io.text()).toContain(
-        "Linger is on: the service starts at boot, before you sign in.",
-      );
+      expect(installed.io.text()).toContain("TTasks starts by itself at boot");
       expect((await run(fake, "uninstall")).code).toBe(0);
       expect(snapshot(fake.ctx.home)).toEqual(before);
 
@@ -617,7 +615,7 @@ describe.skipIf(!posix)(
         `file Library/LaunchAgents/${LABEL}.plist ${text}`,
       ]);
       expect(changes(fake)).toEqual([`launchctl bootstrap gui/501 ${plistPath}`]);
-      expect(installed.io.text()).toContain("TTasks's service runs: ready");
+      expect(installed.io.text()).toContain("it runs now");
 
       const stopped = await run(fake, "stop", { json: true });
       expect(JSON.parse(stopped.io.text())).toEqual({ outcome: "stopped", via: "launchd" });

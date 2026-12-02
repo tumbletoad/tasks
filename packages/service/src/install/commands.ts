@@ -643,6 +643,11 @@ export interface Plan {
   readonly steps: readonly Step[];
   /** What a person should know before saying yes: linger, Task Manager's choice, the note. */
   readonly notes: readonly string[];
+  /**
+   * Install's only: when the entry starts the service. At boot with linger on, and not at all while
+   * Task Manager's Startup apps has it turned off.
+   */
+  readonly starts?: "sign_in" | "boot" | "turned_off";
   /** What the plan saw at the entry. Every step that touches it checks it (applyPlan). */
   readonly observed: Observed;
 }
@@ -806,6 +811,7 @@ export async function planInstall(ctx: ServiceContext): Promise<Plan> {
     wanted.info.state === "absent" ? "absent" : wanted.info.current ? "same" : "different";
   const steps: Step[] = [];
   const notes: string[] = [];
+  let starts: Plan["starts"] = "sign_in";
   let creates = false;
   switch (ctx.platform) {
     case "linux": {
@@ -836,7 +842,9 @@ export async function planInstall(ctx: ServiceContext): Promise<Plan> {
         { do: "start" },
       );
       creates ||= wantsMissing;
-      const note = lingerNote(await linger(ctx));
+      const lingers = await linger(ctx);
+      if (lingers === "yes") starts = "boot";
+      const note = lingerNote(lingers);
       if (note !== undefined) notes.push(note);
       break;
     }
@@ -855,7 +863,10 @@ export async function planInstall(ctx: ServiceContext): Promise<Plan> {
         { do: "start" },
       );
       creates = keys.length > 0;
-      if (wanted.startupApps === "off") notes.push(STARTUP_OFF_NOTE);
+      if (wanted.startupApps === "off") {
+        notes.push(STARTUP_OFF_NOTE);
+        starts = "turned_off";
+      }
       break;
     }
     case "darwin": {
@@ -886,7 +897,7 @@ export async function planInstall(ctx: ServiceContext): Promise<Plan> {
     seen.dropIns === undefined
       ? { entry: seen.entry }
       : { entry: seen.entry, dropIns: seen.dropIns };
-  return { verb: "install", entry: wanted.info, steps, notes, observed };
+  return { verb: "install", entry: wanted.info, steps, notes, starts, observed };
 }
 
 /**

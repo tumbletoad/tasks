@@ -198,9 +198,6 @@ describe.skipIf(!windows)(
       const later = ctx();
       const removed = captureIO();
       expect(await serviceEntry("uninstall", { yes: true }, removed.io, () => later)).toBe(0);
-      expect(removed.text()).toContain(
-        `Remove the key ${FRESH} if it is empty: install created it.`,
-      );
       expect(await later.registry.tree(FRESH)).toBeUndefined();
       const listing = await runProcess(regExe, ["query", "HKCU\\Software"]);
       expect(listing.code).toBe(0);

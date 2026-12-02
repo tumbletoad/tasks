@@ -29,10 +29,7 @@ describe("[A2.3.12.4.install.script] install.sh and install.ps1 make a separate 
         const root = join(homes, `good-${verifier}`);
         const ran = install({ env: { [HOME_VAR]: root }, verifier });
         expectInstalled(root, ran);
-        // The self-test came before the switch, and the offer of the service install after it.
-        expect(ran.stdout.indexOf("ok    candidate-bridge")).toBeLessThan(
-          ran.stdout.indexOf("Installed"),
-        );
+        // A separate install offers the service install.
         expect(ran.stdout).toContain(`${stableCommand(root)} service install`);
         const version = runProgram(stableCommand(root), ["version"]);
         expect(version.stdout.trim()).toBe(`${PRODUCT_NAME} ${release.version} (${release.build})`);

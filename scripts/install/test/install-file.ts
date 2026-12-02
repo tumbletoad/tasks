@@ -67,15 +67,7 @@ export const pasted = (path: string): string =>
 export function expectInstalled(root: string, ran: Ran, version = release.version): void {
   expect(ran.status, output(ran)).toBe(0);
   expect(ran.stdout).toContain(`Installed ${PRODUCT_NAME} ${version}`);
-  for (const row of [
-    "integrity",
-    "runtime",
-    "candidate-space",
-    "candidate-endpoint",
-    "candidate-bridge",
-  ]) {
-    expect(ran.stdout, row).toMatch(new RegExp(`^ok {4}${row}: `, "m"));
-  }
+  expect(ran.stdout).toContain("self-test passed");
   const current = join(root, "current");
   if (windows) expect(readFileSync(current, "utf8")).toBe(version);
   else expect(linkTarget(current)).toBe(`versions/${version}`);

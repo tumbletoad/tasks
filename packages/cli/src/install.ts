@@ -5,14 +5,15 @@
 // functional half:
 //   1. the install it belongs to is checked: a separate install whose root the launcher named, a
 //      umask that leaves the person's own bits, and a state folder no other user can change,
-//   2. the self-test: doctor's integrity and runtime rows and the candidate's checks,
-//      printed as doctor prints them. Any failure stops here, and current stays as it was. It
+//   2. the self-test: doctor's integrity and runtime rows and the candidate's checks, printed as
+//      doctor prints them when one fails, else said in one line. Any failure stops here, and
+//      current stays as it was. It
 //      checks the version, not whether bin holds both stable launchers yet: an install cut off
 //      between them is finished by the next step, never refused by this one,
 //   3. only then the switch (service's finishInstall): update.lock, current, the stable command,
 //      install.json with what the installer created,
-//   4. the stable command, and the offer of `ttasks service install`, which this
-//      never runs itself,
+//   4. the stable command, and for the daily install `ttasks service install --yes`; a separate
+//      install only names it,
 //   5. when this install's service runs another version, the last lines say so and name the
 //      restart. A person at a terminal is asked once whether to restart it now: a restart ends
 //      background runs, so it never happens unasked.
@@ -25,6 +26,7 @@ import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
 import type { Io } from "./io.ts";
 import { printUsage } from "./output.ts";
+import { windowApp } from "./window.ts";
 
 export const INSTALL_USAGE = `${CLI_NAME} install --finish [--created <path>]...: the install scripts run it, through the new version's own launcher.`;
 
@@ -91,7 +93,7 @@ export async function installCommand(
     ...(await candidateRows(io, versionFolder, true, state)),
   ];
   const failed = checks.some((check) => check.status === "fail");
-  if (!globals.json) {
+  if (failed && !globals.json) {
     io.stdout(`Self-test of ${PRODUCT_NAME} ${target.version} (${target.manifest.build}):\n`);
     for (const check of checks) {
       io.stdout(`${check.status.padEnd(4)}  ${check.id}: ${check.detail}\n`);
@@ -151,31 +153,41 @@ export async function installCommand(
   const onPath = (io.env["PATH"] ?? "")
     .split(io.platform === "win32" ? ";" : ":")
     .includes(target.layout.bin);
+  const command = daily ? CLI_NAME : finished.command;
   io.stdout(
-    [
-      `Installed ${PRODUCT_NAME} ${finished.version} (${finished.build}) in ${finished.root}, install ID ${finished.installId}.`,
-      `Its command: ${finished.command}`,
-      ...(daily && !onPath
-        ? [
-            `${target.layout.bin} is not on your PATH yet: most systems add it at your next sign-in. Until then, run the command by its full path.`,
-          ]
-        : []),
-      ...(daily
-        ? []
-        : [`To have its service start by itself: ${finished.command} service install`]),
-      `Its data is in ${target.layout.data}. Backups of its spaces go to ${target.layout.backups}, outside it.`,
-      `To remove the program: ${finished.command} uninstall. It keeps the data and the backups.`,
-      "",
-    ].join("\n"),
+    `Installed ${PRODUCT_NAME} ${finished.version} (${finished.build}) in ${finished.root}. Every file was checked, and its self-test passed.\n`,
   );
   if (daily && service !== undefined) {
     const code = await service.install();
     if (code !== 0) {
       io.stdout(
-        `\nThe service was not installed, so it does not start by itself yet. Once the cause is fixed: ${finished.command} service install\n`,
+        `The service was not installed, so it does not start by itself yet. Once the cause is fixed: ${command} service install\n`,
       );
     }
   }
+  // The daily install's launcher entry is in the Start menu or the app grid, when the build has a
+  // window.
+  const entry =
+    daily && windowApp(versionFolder, io) !== undefined
+      ? io.platform === "win32"
+        ? "from the Start menu, or "
+        : "from your apps, or "
+      : "";
+  io.stdout(
+    [
+      ...(daily ? [] : [`To have its service start by itself: ${command} service install`]),
+      `Open it ${entry}with: ${command} open`,
+      ...(daily && !onPath
+        ? [
+            io.platform === "win32"
+              ? `The command ${CLI_NAME} works in a new terminal window. In this one: ${finished.command}`
+              : `The command ${CLI_NAME} works after your next sign-in on most systems. Until then: ${finished.command}`,
+          ]
+        : []),
+      `Your data is in ${target.layout.data}, backups of your spaces in ${target.layout.backups}. To remove ${PRODUCT_NAME}: ${command} uninstall. It keeps both.`,
+      "",
+    ].join("\n"),
+  );
   if (pending && service !== undefined) {
     await offerRestart(
       io,
@@ -198,7 +210,7 @@ export interface InstalledService {
   readonly agentShell: boolean;
   /** `ttasks service restart`, printing what it prints; its exit code. */
   readonly restart: () => Promise<number>;
-  /** `ttasks service install --yes`, printing what it prints (what it changes, then Done); its exit code. */
+  /** `ttasks service install --yes`, printing what it did; its exit code. */
   readonly install: () => Promise<number>;
 }
 
