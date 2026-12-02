@@ -608,9 +608,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   connection keeps it.
 - A capture the phone sends again after its answer was lost, also after you removed and paired
   the same phone again, makes one task.
-- What you check off, capture or write as a note on the phone while it cannot reach this
-  computer, or while the space is closed here, is kept on the phone, also when the app is closed,
-  and sent when it can, once. A note's words are kept from the first key you type. When this
+- What you check off, capture, add as a step or write as a note on the phone while it cannot
+  reach this computer, or while the space is closed here, is kept on the phone, also when the app
+  is closed, and sent when it can, once. A note's words are kept from the first key you type; a
+  step's once you add it. When this
   computer refuses something, the phone says so with your words. A check-off still on the phone
   is taken back by its Undo without this computer hearing of it.
 - When the phone and this computer run versions of TTasks that cannot talk to each other, both say

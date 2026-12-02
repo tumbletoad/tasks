@@ -370,6 +370,62 @@ class LinkTest {
     instrumentation.sendStatus(0, status)
   }
 
+  /**
+   * A task's steps in its sheet: the open ones with their check, the finished one quiet. One is
+   * checked off there with Undo for a moment, one is added there and comes back from the computer,
+   * and a step's title opens it in the same sheet.
+   */
+  @Test
+  fun stepsInSheet() {
+    val device = launch()
+    shown(device, "Connected")
+    shown(device, "Plan the trip").click()
+    expand(device)
+    shown(device, "Steps")
+    shown(device, "Book the train")
+    shown(device, "Renew the passport")
+    val check = device.wait(Until.findObject(By.desc("Pack the bag")), WAIT_MS)
+      ?: failed(device, "no check for a step")
+    check.click()
+    shown(device, "Undo")
+    addStep(device, "Fixture step from the phone")
+    shown(device, "Fixture step from the phone")
+    device.pressBack()
+    holds(device, "Back did not hide the keyboard") { !keyboardUp() }
+    if (bar(device) == -1) failed(device, "Back closed the sheet with the keyboard up")
+    picture(device, "steps.png")
+    shown(device, "Book the train").click()
+    if (!device.wait(Until.gone(By.text("Renew the passport")), WAIT_MS)) {
+      failed(device, "a step's title did not open it")
+    }
+    if (bar(device) == -1) failed(device, "the sheet closed when a step opened")
+  }
+
+  /** With the computer away, a step added to a task waits in its Steps until the computer has it. */
+  @Test
+  fun addsStepAway() {
+    val device = launch()
+    device.wait(Until.findObject(By.textStartsWith("Can't reach the computer.")), WAIT_MS)
+      ?: failed(device, "the app did not say the computer is away")
+    shown(device, "Plan the trip").click()
+    expand(device)
+    addStep(device, "Fixture step written away")
+    shown(device, "Waits for the computer: \u201cFixture step written away\u201d")
+    picture(device, "step-waits.png")
+  }
+
+  /** "+ Step", the step's title, Enter: the field empties for the next. */
+  private fun addStep(device: UiDevice, title: String) {
+    shown(device, "+ Step").click()
+    val field = device.wait(Until.findObject(By.desc("A step")), WAIT_MS)
+      ?: failed(device, "no field for a step")
+    field.text = title
+    device.pressEnter()
+    holds(device, "Enter did not add the step") {
+      device.findObject(By.desc("A step"))?.text != title
+    }
+  }
+
   /** Whether the keyboard is up, as the input method service says. */
   private fun keyboardUp(): Boolean {
     val fd = instrumentation.uiAutomation.executeShellCommand("dumpsys input_method")

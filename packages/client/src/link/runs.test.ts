@@ -1,6 +1,7 @@
-// A run as a task's card on the phone says it: its one line, and what its agent said.
+// A run as a task's card on the phone says it: its one line, and what its agent said; and the
+// task's steps as the card reads them.
 import { describe, expect, test } from "vitest";
-import { runGoes, runLine, runsOf, type PhoneRun } from "./card.ts";
+import { runGoes, runLine, runsOf, stepsRead, type PhoneRun } from "./card.ts";
 
 const run = (state: string, more: Partial<PhoneRun> = {}): PhoneRun => ({
   id: "ru_1",
@@ -59,5 +60,35 @@ describe("[S5.phone.run-line] a card says how a run stands and shows what its ag
       },
     });
     expect(read?.value.map((r) => r.id)).toEqual(["ru_new", "ru_old"]);
+  });
+});
+
+describe("[S5.phone.steps-read] a card reads its task's steps from the task's digest", () => {
+  test("each step with its state, open first, and how many the read did not list; another view names none", () => {
+    expect(
+      stepsRead({
+        result: {
+          view: "digest",
+          task: {
+            subtasks: [
+              { ref: "M-2", title: "Book the train", lifecycle: "active" },
+              { ref: "M-3", title: "Renew the passport", lifecycle: "completed" },
+            ],
+            subtasks_more: 4,
+          },
+        },
+      })?.value,
+    ).toEqual({
+      steps: [
+        { ref: "M-2", title: "Book the train", lifecycle: "active" },
+        { ref: "M-3", title: "Renew the passport", lifecycle: "completed" },
+      ],
+      more: 4,
+    });
+    expect(stepsRead({ result: { view: "digest", task: {} } })?.value).toEqual({
+      steps: [],
+      more: 0,
+    });
+    expect(stepsRead({ result: { view: "sections", task: {} } })).toBeUndefined();
   });
 });

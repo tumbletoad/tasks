@@ -1,6 +1,6 @@
 // A task in its sheet, in the order of its window on the page: where it sits, its check and title,
 // a question an agent left, its properties as rows and its Brief (from its live row), its agent's
-// run, its Description, its Knowledge, and its thread of notes and log entries newest first with who
+// run, its Description, its Steps, its Knowledge, and its thread of notes and log entries newest first with who
 // wrote each (from the computer, read again when the row moves and when a note sent from it lands). A page opens from the Knowledge to
 // read in the same sheet. Without the computer the sheet shows the phone's last read with its age,
 // or says it has not been loaded. Both drag the sheet by their one scroll view (`scroll`).
@@ -35,7 +35,7 @@ const DAY = { weekday: "short", day: "numeric", month: "short" } as const;
 const RUN_TICK_MS = 15_000;
 
 /** A read from the session, read again whenever `again` changes. */
-function useRead<T>(read: () => Promise<Read<T>>, again: string): Read<T> | undefined {
+export function useRead<T>(read: () => Promise<Read<T>>, again: string): Read<T> | undefined {
   const [value, setValue] = useState<Read<T> | undefined>(undefined);
   const reader = useRef(read);
   reader.current = read;
@@ -87,6 +87,8 @@ export function Card(props: {
   live: boolean;
   /** This task's notes that wait for the computer, by request: as each lands, the card reads again. */
   sending: readonly string[];
+  /** Its steps, as `Steps` shows them: they open in this sheet. */
+  steps: ReactNode;
   onClose: () => void;
   onCheck: (task: TaskRow) => void;
   onPage: (page: PageLink) => void;
@@ -226,6 +228,7 @@ export function Card(props: {
             <Text style={[shared.body, { color: colors.text }]}>{detail.description}</Text>
           </Section>
         )}
+        {props.steps}
         {detail === undefined || (detail.pages.length === 0 && detail.above.length === 0) ? null : (
           <Section label={WORDS.knowledge} colors={colors}>
             {detail.pages.map((page) => (
@@ -289,7 +292,7 @@ function statusWord(status: string): string {
     : status;
 }
 
-function Section(props: { label: string; colors: Colors; children: ReactNode }) {
+export function Section(props: { label: string; colors: Colors; children: ReactNode }) {
   return (
     <View style={styles.section}>
       <Text style={[styles.label, { color: props.colors.muted }]}>{props.label}</Text>

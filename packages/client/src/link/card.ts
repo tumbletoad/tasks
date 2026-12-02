@@ -189,6 +189,7 @@ interface Box {
   readonly cards: Readonly<Record<string, Kept<CardDetail>>>;
   readonly pages: Readonly<Record<string, Kept<PageText>>>;
   readonly runs: Readonly<Record<string, Kept<readonly PhoneRun[]>>>;
+  readonly steps: Readonly<Record<string, Kept<StepsRead>>>;
 }
 
 /** The newest `KEPT` of `all`. */
@@ -227,6 +228,7 @@ export class Reads {
       cards: isRecord(box) && isRecord(box["cards"]) ? (box["cards"] as Box["cards"]) : {},
       pages: isRecord(box) && isRecord(box["pages"]) ? (box["pages"] as Box["pages"]) : {},
       runs: isRecord(box) && isRecord(box["runs"]) ? (box["runs"] as Box["runs"]) : {},
+      steps: isRecord(box) && isRecord(box["steps"]) ? (box["steps"] as Box["steps"]) : {},
     };
   }
 
@@ -251,6 +253,15 @@ export class Reads {
   keepRuns(task: string, value: readonly PhoneRun[], at: number): void {
     const box = this.#box();
     this.#save({ ...box, runs: newest({ ...box.runs, [task]: { at, value } }) });
+  }
+
+  steps(task: string): Kept<StepsRead> | undefined {
+    return this.#box().steps[task];
+  }
+
+  keepSteps(task: string, value: StepsRead, at: number): void {
+    const box = this.#box();
+    this.#save({ ...box, steps: newest({ ...box.steps, [task]: { at, value } }) });
   }
 
   keepCard(task: string, value: CardDetail, at: number): void {
@@ -357,5 +368,41 @@ export function runsOf(body: unknown): Part<readonly PhoneRun[]> | undefined {
 
 export const RUNS_READ = {
   path: "/api/v1/launch/runs",
+  body: (task: string) => ({ task }),
+} as const;
+
+/** A task's step as the task's read names it. */
+export interface StepRow {
+  readonly ref: string;
+  readonly title: string;
+  readonly lifecycle: string;
+}
+
+/** A task's steps as its read lists them, the open ones first, and how many it did not list. */
+export interface StepsRead {
+  readonly steps: readonly StepRow[];
+  readonly more: number;
+}
+
+/** A task's steps from `task.get`'s digest, or undefined. */
+export function stepsRead(body: unknown): Part<StepsRead> | undefined {
+  const result = isRecord(body) ? body["result"] : undefined;
+  if (!isRecord(result) || result["view"] !== "digest" || !isRecord(result["task"]))
+    return undefined;
+  const task = result["task"];
+  const steps = list(task["subtasks"])
+    .filter(isRecord)
+    .map((s) => ({
+      ref: text(s["ref"]),
+      title: text(s["title"]),
+      lifecycle: text(s["lifecycle"]),
+    }));
+  const more = typeof task["subtasks_more"] === "number" ? task["subtasks_more"] : 0;
+  return { value: { steps, more }, next: undefined };
+}
+
+/** The digest names a task's steps; the card's sections do not. */
+export const STEPS_READ = {
+  path: "/api/v1/op/task.get",
   body: (task: string) => ({ task }),
 } as const;

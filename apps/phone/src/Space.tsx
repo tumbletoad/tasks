@@ -32,6 +32,7 @@ import {
 } from "@ttasks/client/link";
 import {
   questionsWaiting,
+  stepsOf,
   trail,
   type NodeRow,
   type PageRow,
@@ -61,6 +62,7 @@ import { Browse, Entry, type BrowseView } from "./Browse.tsx";
 import { Card, PageView } from "./Card.tsx";
 import { NewTask } from "./NewTask.tsx";
 import { NoteField, Refusal } from "./NoteField.tsx";
+import { Steps } from "./Steps.tsx";
 import { connectSocket, keep, native } from "./link/socket.ts";
 import { Button, Check, shared, type Colors } from "./ui.tsx";
 import { ago } from "./time.ts";
@@ -560,6 +562,11 @@ export function Space(props: {
     Keyboard.dismiss();
     setOpen(task);
   };
+  /** A step opens in the sheet its task is in, from the top. */
+  const openStep = (step: TaskRow) => {
+    openTask(step);
+    cardScroll.current?.scrollTo({ y: 0, animated: false });
+  };
 
   return (
     <View ref={root} style={[shared.fill, { paddingBottom: cover }]}>
@@ -760,6 +767,30 @@ export function Space(props: {
                     .filter((e) => e.kind === "note" && e.task === cardShown.id)
                     .map((e) => e.request)}
                   scroll={cardScroll}
+                  steps={
+                    <Steps
+                      task={cardShown}
+                      rows={stepsOf(
+                        new Map([
+                          ...(view?.tasks ?? []),
+                          ...[...held.values()].map((h) => [h.task.id, h.task] as const),
+                        ]).values(),
+                        cardShown.id,
+                      )}
+                      checked={new Set(held.keys())}
+                      waiting={view?.waiting ?? []}
+                      refused={view?.refused ?? []}
+                      session={session.current}
+                      live={live}
+                      colors={colors}
+                      onCheck={check}
+                      onUndo={(step) => {
+                        const hold = held.get(step.id);
+                        if (hold !== undefined) undo(hold);
+                      }}
+                      onOpen={openStep}
+                    />
+                  }
                   onClose={close}
                   onCheck={(task) => {
                     check(task);

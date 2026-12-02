@@ -414,6 +414,43 @@ try {
   await pull("search.png", "16-search");
   await restart();
 
+  // A task with steps: two open, one finished.
+  const trip = await added("Plan the trip");
+  const stepped = await op("task.add", {
+    tasks: ["Book the train", "Pack the bag", "Renew the passport"].map((title) => ({
+      title,
+      under: trip,
+    })),
+    request_id: `fixture-${String(Date.now())}-steps`,
+  });
+  const [, pack, passport] = (stepped.result?.["tasks"] as { ref: string }[] | undefined) ?? [];
+  const passed = (await op("task.get", { task: passport?.ref })).result?.["as_of"];
+  await op("task.finish", {
+    task: passport?.ref,
+    base: passed,
+    request_id: `fixture-${String(Date.now())}-step-done`,
+  });
+  const stepsOf = async (title: string) => {
+    const got = (await op("task.get", { task: trip })).result?.["task"] as
+      { subtasks?: { title: string; lifecycle: string }[] } | undefined;
+    return (got?.subtasks ?? []).filter((s) => s.title === title);
+  };
+  check(await shows("Plan the trip"), "a task with steps shows");
+  check(
+    await instrument("stepsInSheet"),
+    "its sheet shows its steps, the finished one quiet; a step checked off and one added there, and a step opens in the same sheet",
+  );
+  await pull("steps.png", "24-steps");
+  await restart();
+  check(
+    await until(async () => (await lifecycle(pack?.ref ?? "")) === "completed", 120_000),
+    "the step checked off on the phone is finished on the computer",
+  );
+  check(
+    (await stepsOf("Fixture step from the phone")).length === 1,
+    "and the step added there is under its task, once",
+  );
+
   const vet = await added("Call the vet");
   check(await shows("Call the vet"), "a second task shows");
   // A task an agent asked on, to answer with a note while the computer is away.
@@ -458,8 +495,14 @@ try {
   await pull("note-waits.png", "22-note-waits");
   await restart();
   check(
-    await shows("2 changes wait for the computer."),
-    "started again without the service, the note waits too",
+    await instrument("addsStepAway"),
+    "with the service stopped, a step added to a task waits in its Steps",
+  );
+  await pull("step-waits.png", "25-step-waits");
+  await restart();
+  check(
+    await shows("3 changes wait for the computer."),
+    "started again without the service, the note and the step wait too",
   );
   await world.restart(link);
   ({ token } = await signIn(world));
@@ -475,6 +518,10 @@ try {
   check(
     await until(async () => (await answered("Fixture answer from the phone")) === 1, 120_000),
     "and the note reached it, once",
+  );
+  check(
+    await until(async () => (await stepsOf("Fixture step written away")).length === 1, 120_000),
+    "and the step reached its task, once",
   );
   const rows = (await op("task.search", { q: '"Answer the agent"' })).result?.["rows"] as
     { questions?: unknown[] }[] | undefined;

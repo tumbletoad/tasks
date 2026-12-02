@@ -19,7 +19,7 @@
 // - A note on a task is typed into the box itself, kept per task from the first key, and Send moves
 //   the words from there into what waits, in the same one write: they are never in neither place
 //   or in both. A note stands outside the check-offs' chain and has no Undo; refused, it keeps its
-//   task and its words.
+//   task and its words. A step added under a task does the same, from the words of its field.
 import type { CaptureDraft } from "../capture/index.ts";
 import { covers, landedOf } from "../store/pending.ts";
 import type { Cursor } from "../store/rows.ts";
@@ -48,12 +48,16 @@ export type Change =
       readonly undoes: string;
     } & TaskChange)
   | { readonly kind: "add"; readonly draft: CaptureDraft; readonly text: string }
-  | {
-      readonly kind: "note";
-      readonly task: string;
-      readonly title: string;
-      readonly text: string;
-    };
+  | ({ readonly kind: "note" } & Written)
+  | ({ readonly kind: "step" } & Written);
+
+/** Words written on a task: a note on it, or the title of a step added under it. */
+interface Written {
+  readonly task: string;
+  /** The task's title, as the phone knew it. */
+  readonly title: string;
+  readonly text: string;
+}
 
 /** A check-off or a reopening: a change in the chain of its task's writes. */
 type Chained = Extract<Change, { kind: "finish" | "reopen" }>;
@@ -80,11 +84,11 @@ interface Applied {
 export interface Refused {
   readonly request: string;
   readonly kind: Change["kind"];
-  /** The task's title, or the words of a capture or a note. */
+  /** The task's title, or the words of a capture, a note or a step. */
   readonly words: string;
-  /** A note's task: its words stay with it, whether the task is still there or not. */
+  /** A note's or a step's task: its words stay with it, whether the task is still there or not. */
   readonly task?: string;
-  /** A note's task's title, as the phone knew it: which task the words were for. */
+  /** That task's title, as the phone knew it: which task the words were for. */
   readonly title?: string;
   /** The computer's words, when it gave any. */
   readonly why: string | undefined;
@@ -157,7 +161,7 @@ function freed(entry: Entry, base: string): Entry {
 }
 
 export const wordsOf = (change: Change): string =>
-  change.kind === "add" || change.kind === "note" ? change.text : change.title;
+  change.kind === "finish" || change.kind === "reopen" ? change.title : change.text;
 
 export class Outbox {
   readonly #keep: Keep;
@@ -277,6 +281,11 @@ export class Outbox {
           path: "/api/v1/op/task.reopen",
           body: { task: entry.task, base: entry.base, request_id: entry.request },
         };
+      case "step":
+        return {
+          path: "/api/v1/op/task.add",
+          body: { tasks: [{ title: entry.text, under: entry.task }], request_id: entry.request },
+        };
       case "note":
         return {
           path: "/api/v1/op/entry.add",
@@ -307,7 +316,9 @@ export class Outbox {
           kind: entry.kind,
           words: wordsOf(entry),
           why: answer.why,
-          ...(entry.kind === "note" ? { task: entry.task, title: entry.title } : {}),
+          ...(entry.kind === "note" || entry.kind === "step"
+            ? { task: entry.task, title: entry.title }
+            : {}),
         },
       ];
       // A refused check-off left the task open: its Undo has nothing to take back.

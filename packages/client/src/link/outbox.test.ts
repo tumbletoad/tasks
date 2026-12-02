@@ -209,3 +209,38 @@ describe("[S5.phone.note-outbox] a note's words move from its draft into what wa
     ]);
   });
 });
+
+describe("[S5.phone.step-outbox] a step added under a task waits as a capture does, and stays with its task", () => {
+  test("it goes as a task under the task, outside the check-offs' chain; refused, it keeps the task, its title and the words", () => {
+    const keep = memory();
+    const box = new Outbox(keep, PIN, "sp_1");
+    box.add({ kind: "step", ...TASK, text: "Buy the soil" }, "r1-0000000000000000", 1);
+    box.add(finish, "r2-0000000000000000", 2);
+    expect(box.waiting.find((e) => e.request === "r2-0000000000000000")).not.toHaveProperty(
+      "after",
+    );
+    const entry = box.next();
+    if (entry === undefined) throw new Error("nothing waits");
+    expect(box.bodyOf(entry)).toEqual({
+      path: "/api/v1/op/task.add",
+      body: {
+        tasks: [{ title: "Buy the soil", under: "t_1" }],
+        request_id: "r1-0000000000000000",
+      },
+    });
+    box.answered("r1-0000000000000000", {
+      kind: "refused",
+      why: "Restore it there, then add the step again.",
+    });
+    expect(new Outbox(keep, PIN, "sp_1").refused).toEqual([
+      {
+        request: "r1-0000000000000000",
+        kind: "step",
+        words: "Buy the soil",
+        why: "Restore it there, then add the step again.",
+        task: "t_1",
+        title: TASK.title,
+      },
+    ]);
+  });
+});

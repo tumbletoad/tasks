@@ -39,6 +39,9 @@ import {
   Reads,
   RUNS_READ,
   runsOf,
+  STEPS_READ,
+  stepsRead,
+  type StepsRead,
   type CardDetail,
   type PageText,
   type PhoneRun,
@@ -97,6 +100,8 @@ export interface SpaceSession {
    * Its request ID, or none when there are no words. It starts no agent, then or later.
    */
   sendNote(task: TaskRow): string | undefined;
+  /** A step under `task` with `title`, as a capture goes: kept, then sent. Its request ID. */
+  addStep(task: TaskRow, title: string): string;
   /**
    * A task's card beyond its row: from the computer when the link is up, else the phone's last
    * read with its age.
@@ -106,6 +111,8 @@ export interface SpaceSession {
   page(ref: string): Promise<Read<PageText>>;
   /** A task's runs, newest first, as `card` reads it. */
   runs(task: string): Promise<Read<readonly PhoneRun[]>>;
+  /** A task's steps, open and finished, as `card` reads it. */
+  steps(task: string): Promise<Read<StepsRead>>;
   /** The person read a refusal. */
   dismiss(request: string): void;
 }
@@ -540,6 +547,11 @@ export function spaceSession(options: SessionOptions): SpaceSession {
       if (!outbox.sendNote({ task: task.id, title: task.title }, request, now())) return undefined;
       return act(request);
     },
+    addStep: (task, title) => {
+      const request = newId();
+      outbox.add({ kind: "step", task: task.id, title: task.title, text: title }, request, now());
+      return act(request);
+    },
     card: (task) =>
       read(
         (before) => ({ path: CARD_READ.path, body: CARD_READ.body(task, before) }),
@@ -558,6 +570,16 @@ export function spaceSession(options: SessionOptions): SpaceSession {
         () => reads.runs(task),
         (value, at) => {
           reads.keepRuns(task, value, at);
+        },
+      ),
+    steps: (task) =>
+      read(
+        () => ({ path: STEPS_READ.path, body: STEPS_READ.body(task) }),
+        stepsRead,
+        (first) => first,
+        () => reads.steps(task),
+        (value, at) => {
+          reads.keepSteps(task, value, at);
         },
       ),
     page: (ref) =>

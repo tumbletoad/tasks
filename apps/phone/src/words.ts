@@ -47,7 +47,7 @@ export const WORDS = {
   dismiss: "Dismiss",
   writeNote: "Write a note",
   send: "Send",
-  noteWaits: (words: string) => `Waits for the computer: “${words}”`,
+  waits: (words: string) => `Waits for the computer: “${words}”`,
 
   tab: { today: "Today", inbox: "Inbox", search: "Search", browse: "Browse" },
   searchFor: "Search tasks and projects",
@@ -95,6 +95,10 @@ export const WORDS = {
   description: "Description",
   thread: "Notes and log",
   knowledge: "Knowledge",
+  steps: "Steps",
+  addStep: "+ Step",
+  stepTitle: "A step",
+  dropped: (title: string) => `Dropped: ${title}`,
   fromAbove: "From above",
   question: (by: string) => `Question from ${by}`,
   // A task's properties in its sheet, as the page's window names them.
@@ -110,6 +114,8 @@ export const WORDS = {
   sources: "Sources",
   moreSources: (n: number) =>
     n === 1 ? "1 more on the computer" : `${String(n)} more on the computer`,
+  moreSteps: (n: number) =>
+    n === 1 ? "1 more step on the computer" : `${String(n)} more steps on the computer`,
   /** A priority of 1, 2 or 3; none (4) shows nothing. */
   level: (n: number) => `P${String(n)}`,
   who: (by: string) =>

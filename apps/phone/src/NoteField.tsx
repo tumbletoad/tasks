@@ -31,7 +31,7 @@ export function NoteField(props: {
     <View style={[styles.foot, { backgroundColor: colors.raised, borderColor: colors.line }]}>
       {mine.map((e) => (
         <Text key={e.request} style={[shared.small, { color: colors.muted }]} numberOfLines={2}>
-          {WORDS.noteWaits(e.text)}
+          {WORDS.waits(e.text)}
         </Text>
       ))}
       {turnedDown.map((r) => (
