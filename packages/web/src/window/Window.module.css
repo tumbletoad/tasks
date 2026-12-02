@@ -168,6 +168,11 @@
   gap: 2px;
 }
 
+/* The page's own actions: on a phone, the list of parts has none. */
+.menu {
+  display: contents;
+}
+
 .tool {
   display: grid;
   place-items: center;
@@ -398,7 +403,7 @@
   }
 
   .frame:has(> .nav:not([data-listing])) .nav,
-  .frame:has(> .nav[data-listing]) :is(.title, .main, .foot, .back) {
+  .frame:has(> .nav[data-listing]) :is(.title, .main, .foot, .back, .menu) {
     display: none;
   }
 

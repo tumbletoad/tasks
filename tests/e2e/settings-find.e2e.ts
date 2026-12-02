@@ -189,6 +189,23 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
     }
   });
 
+  test("on a phone the list of pages offers no Restore: the page it would restore is not in sight", async ({
+    page,
+    world,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await world.machine("ui.single_keys", false);
+      await signIn(page, world, `/s/${world.mira.id}/settings/keyboard`);
+      await expect(restore(page)).toBeVisible();
+      await settings(page).getByRole("button", { name: "Settings" }).click();
+      await expect(settings(page).getByRole("link", { name: "Keyboard" })).toBeVisible();
+      await expect(restore(page)).toBeHidden();
+    } finally {
+      await world.machine("ui.single_keys", null);
+    }
+  });
+
   test("agent apps, phones, effort levels and readable files never offer it", async ({
     page,
     world,

@@ -35,6 +35,7 @@ const styles = classes(css, [
   "head",
   "path",
   "tools",
+  "menu",
   "tool",
   "back",
   "title",
@@ -226,7 +227,7 @@ export function WindowFrame({
           {path}
         </nav>
         <div className={styles.tools}>
-          {menu}
+          {menu === undefined ? null : <span className={styles.menu}>{menu}</span>}
           <button
             type="button"
             className={styles.tool}
