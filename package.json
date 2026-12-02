@@ -16,6 +16,7 @@
     "check": "node scripts/check.ts",
     "gen": "node scripts/gen.ts",
     "icons": "node scripts/icons.ts",
+    "site": "node scripts/site.ts",
     "seed": "node scripts/seed.ts",
     "ttasks": "node packages/cli/src/bin.ts",
     "accept": "node scripts/accept.ts",

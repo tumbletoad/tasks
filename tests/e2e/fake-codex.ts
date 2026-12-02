@@ -119,7 +119,7 @@ process.stdin.on("data", (chunk: Buffer) => {
       const brief = message.params?.input?.[0]?.text;
       if (message.method === "turn/start" && typeof brief === "string") {
         const request = brief.slice(brief.lastIndexOf("\n\n") + 2);
-        scenario.answer = fakeAnswer(request, chosen === "long");
+        scenario.answer = fakeAnswer(request, chosen === "long", chosen === "plain");
       }
     } catch {
       // Not a message.

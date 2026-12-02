@@ -5334,6 +5334,30 @@
       "profiles": ["v1"]
     },
     {
+      "id": "A7.site.whole",
+      "title": "The site is whole as static files: every file the page refers to is in site/, no address leads out of it but the repository and its licence, and it runs no script",
+      "source": "A7 3.2",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.site.brand",
+      "title": "The site's name, icon, font and colours are the product's current ones: what pnpm site writes from packages/brand, the page's Inter and the two themes",
+      "source": "A7 3.2",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
+      "id": "A7.site.pictures",
+      "title": "The site's pictures of the Mira sample, Today with an agent's question and a task's window in Washi and Sumi, taken on request against the real service",
+      "source": "A7 3.2",
+      "owner": "M5",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "A7.3.2.brand.gate-colors",
       "title": "The icon is drawn in the themes' own colours: the gate's ink and Washi's ground are Washi's text and ground, its paper and Sumi's ground are Sumi's",
       "source": "A7 3.2",
