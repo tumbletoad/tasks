@@ -72,6 +72,11 @@ const SQL = {
   titled:
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
   lastPosition: "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind",
+  positionHeld:
+    "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = $kind AND position = $position",
+  positionBefore:
+    "SELECT max(position) AS p FROM nodes WHERE parent_id = $parent AND kind = $kind " +
+    "AND position < $position",
   slugTaken: "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug",
   slugHeld:
     "SELECT 1 FROM nodes WHERE parent_id = $parent AND kind = 'project' AND slug = $slug AND id <> $id",
@@ -196,6 +201,18 @@ export const endOf = (tx: Tx, parent: string, kind: string): string => {
   const last = tx.get(SQL.lastPosition, { parent, kind })?.["p"];
   return positionBetween(typeof last === "string" ? last : undefined, undefined);
 };
+
+/**
+ * Where a move puts a child of `kind` under `parent`: at the end, or at `position`, the place it
+ * had there. A child that took that place since keeps it, and the moved one goes just before it.
+ */
+function placeOf(tx: Tx, parent: string, kind: string, position: string | undefined): string {
+  if (position === undefined) return endOf(tx, parent, kind);
+  const at = { parent, kind, position };
+  if (tx.get(SQL.positionHeld, at) === undefined) return position;
+  const before = tx.get(SQL.positionBefore, at)?.["p"];
+  return positionBetween(typeof before === "string" ? before : undefined, position);
+}
 
 export const refText = (tx: Tx, ref: unknown): string =>
   formatTaskRef(tx.space.refPrefix, Number(ref));
@@ -482,8 +499,8 @@ const taskMove: Run = (tx, input) => {
     problem("INVALID_TRANSITION", "A task cannot go under itself or its subtasks", "under");
   }
   const moved = task["parent_id"] !== to;
-  const at = str(input, "position") ?? endOf(tx, to, kind);
-  if (moved) tx.set("nodes", id, id, { place: { parent_id: to, position: at } });
+  const position = placeOf(tx, to, kind, str(input, "position"));
+  if (moved) tx.set("nodes", id, id, { place: { parent_id: to, position } });
   return { task: { id, ref: refText(tx, task["ref"]) }, moved };
 };
 
@@ -940,7 +957,7 @@ const projectMove: Run = (tx, input) => {
   const taken = (slug: string) => tx.get(SQL.slugTaken, { parent: to, slug }) !== undefined;
   const slug = taken(String(project["slug"])) ? freeSlug(title, "project", taken) : undefined;
   tx.set("nodes", id, id, {
-    place: { parent_id: to, position: str(input, "position") ?? endOf(tx, to, "project") },
+    place: { parent_id: to, position: placeOf(tx, to, "project", str(input, "position")) },
     ...(slug === undefined ? {} : { slug }),
   });
   return { project: { id }, moved: true };

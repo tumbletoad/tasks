@@ -4,6 +4,7 @@
 // whose; one Undo takes back a finish of a task and all its subtasks. Fixture text only.
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { TreeResult } from "../src/tree/core.ts";
+import { UNDO_TARGET_SQL } from "../src/write/steps.ts";
 import { checkedDriver, tempFolders } from "./space-helpers.ts";
 import { openTree, treeHistoryProblems, type TreeFixture } from "./tree-helpers.ts";
 
@@ -125,6 +126,90 @@ describe("[S2.tree.undo] Undo and Redo of the steps a person takes back, on the 
     expect(children(work, "project")).toEqual([garden]);
     applied(undo());
     expect(children(space(), "project")).toEqual([home, garden, work]);
+  });
+
+  /** As an agent: its changes are on no person's stack and end no Redo. */
+  const byAgent = (command: string, input: Record<string, unknown>): TreeResult => {
+    const result = fx.send(command, input, { who: fx.agent });
+    expect(result.status).toBe("applied");
+    return result;
+  };
+
+  test("a task's former place taken since: Undo and Redo put it just before the one that holds it", () => {
+    const home = project("Home");
+    const garden = project("Garden");
+    const [first = "", moved = ""] = tasksIn(home, "Fix the gate", "Oil the hinge");
+    send(["task.move", { task: moved, under: garden }]);
+    // The next one added at the end of Home takes the place the moved one had.
+    const added = byAgent("tasks.add", { tasks: [{ title: "Paint the shed", under: home }] });
+    const [after = ""] = (added.result as { tasks: { id: string }[] }).tasks.map((t) => t.id);
+    applied(undo());
+    expect(children(home, "task")).toEqual([first, moved, after]);
+    const other = byAgent("tasks.add", { tasks: [{ title: "Rake the leaves", under: garden }] });
+    const [raked = ""] = (other.result as { tasks: { id: string }[] }).tasks.map((t) => t.id);
+    applied(redo());
+    expect(children(garden, "task")).toEqual([moved, raked]);
+  });
+
+  test("a project's former place taken since: Undo and Redo put it just before the one that holds it", () => {
+    const home = project("Home");
+    const garden = project("Garden");
+    send(["project.move", { project: garden, under: home }]);
+    const made = (title: string, under?: string) =>
+      (
+        byAgent("project.create", { title, ...(under === undefined ? {} : { under }) }).result as {
+          project: { id: string };
+        }
+      ).project.id;
+    const work = made("Work");
+    applied(undo());
+    expect(children(space(), "project")).toEqual([home, garden, work]);
+    const shed = made("Shed", home);
+    applied(redo());
+    expect(children(home, "project")).toEqual([garden, shed]);
+  });
+
+  test("an agent's move away and back to another place among the same siblings keeps the step and says whose", () => {
+    const home = project("Home");
+    const garden = project("Garden");
+    const work = project("Work");
+    const [moved = ""] = tasksIn(home, "Oil the hinge");
+    byAgent("tasks.add", { tasks: [{ title: "Rake the leaves", under: garden }] });
+    send(["task.move", { task: moved, under: garden }]);
+    byAgent("tasks.add", { tasks: [{ title: "Sweep the path", under: garden }] });
+    byAgent("task.move", { task: moved, under: work });
+    byAgent("task.move", { task: moved, under: garden });
+    const kept = undo();
+    expect(kept.status).toBe("unchanged");
+    const named = (kept.result as { kept: { work: { by: { label: string } }[] } }).kept.work;
+    expect(named.map((w) => w.by.label)).toEqual(["agent:codex"]);
+    expect(children(garden, "task").at(-1)).toBe(moved);
+  });
+
+  test("the reader that names the next step for the command line names the writer's, after a routine's, a task's and a project's move", () => {
+    const garden = project("Garden");
+    const next = (): unknown =>
+      fx.conn.prepare(UNDO_TARGET_SQL).get({ principal: fx.human.principal_id })?.["id"];
+    const routine = (
+      send([
+        "routine.set",
+        { title: "Water the plants", rule: "FREQ=WEEKLY;BYDAY=SA", tz: "Europe/Amsterdam" },
+      ]).result as { routine: { id: string } }
+    ).routine.id;
+    const id = task();
+    send(["task.patch", { task: id, set: { title: "Renew the passport first" } }]);
+    for (const move of [
+      ["task.move", { task: routine, under: garden }],
+      ["task.move", { task: id, under: garden }],
+      ["project.move", { project: project("Shed"), under: garden }],
+    ] as Call[]) {
+      const moved = send(move).commit;
+      expect(next()).toBe(moved);
+      const undone = undo();
+      applied(undone);
+      expect((undone.result as { commit: string }).commit).toBe(moved);
+      applied(redo());
+    }
   });
 
   test("a move's Undo goes back into a project archived since, as a filing does; under a task in the Trash since, the step is kept and says why", () => {

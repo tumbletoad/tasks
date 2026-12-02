@@ -81,8 +81,10 @@ const KINDS: KindRows = {
     // A page's words; a node's texts, the words alone.
     `OR (c.entity = 'pages' AND c.field IN ('title', 'brief', 'body')) OR ${TEXTS}`,
   inbox: `${taskField("c", "inbox")} OR (${taskField("c", "status")} AND ${sameTask("inbox")})`,
+  // A routine's move too, as the writer takes it.
   move:
-    `${taskField("c", "grouping")} OR (${project("c")} AND (c.field = 'place' ` +
+    `${taskField("c", "grouping")} OR (c.entity = 'nodes' AND c.field = 'place' ` +
+    `AND ${kindOf("c")} = 'routine') OR (${project("c")} AND (c.field = 'place' ` +
     `OR (c.field = 'slug' AND ${PROJECT_MOVED})))`,
   group:
     `(${project("c")} AND (c.action = 'create' OR (c.field = 'archived' ` +

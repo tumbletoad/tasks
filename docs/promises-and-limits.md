@@ -32,9 +32,10 @@ the behaviour it describes, and keep each one to a sentence or two.
   moving to the Trash and restoring, a whole change from the Trash too, removing a note and putting
   it back, the words of a title, a task's brief or description, a note or a log entry, the words
   of a page and moving it to the Trash and back, a description, the space's brief and a text for
-  agents, a move out of the Inbox or into it, a task's first area, setting questions aside, a new
-  project or area, and archiving or unarchiving one. Anything else you change back by doing it again, and
-  Undo passes over it, in the page and at the command line alike.
+  agents, a move out of the Inbox or into it, a task's or a project's move to another place,
+  setting questions aside, a new project or area, and archiving or unarchiving one. Anything else
+  you change back by doing it again, and Undo passes over it, in the page and at the command line
+  alike.
 - A routine is one task that comes back: checking it off logs that time under it and shows the next,
   and never finishes it. Times you missed leave one time still to do, never a pile. Undo takes back
   your own check-off or skip until anything of the routine changed since. Finishing it for good is
@@ -747,8 +748,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   a new one of the same name in the same place finds it.
 - organize's list of projects comes a page at a time: a project that moves between two pages may
   be listed twice or not at all. Every project that stayed put is listed once.
-- Undo of a task's first area puts it back without an area at the end of that list, not at its
-  earlier place.
+- Undo of a move puts a task or a project back at its place among its siblings. One that took that
+  place since keeps it, and the moved one goes just before it. A project that took a new folder
+  name where it moved, because its own was taken there, keeps that name when it goes back.
 - Undoing a reopen finishes the task again as yours; its wrap-up dates from its finish when it has
   outcome words, else from the Undo, as a dropped task's drop does.
 - One copy of a space at a time holds for one TTasks service. Two services with homes of their own
