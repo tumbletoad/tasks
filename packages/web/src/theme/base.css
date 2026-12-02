@@ -13,7 +13,8 @@
    * Motion has two tempos, and every movement takes one. Quick is daily use: a change is
    * acknowledged and the page is still before the next key. Calm is the first opening only, where
    * taking time is the welcome. Neither ever holds back a key. Reduced motion sets every duration
-   * to 0 below, so nothing moves and every end state shows.
+   * to 0 below, so nothing moves and every end state shows. The daily movements (arrive, leave,
+   * shift, answer) play from motion.ts on these values: change a value here, never where it plays.
    */
   --k-quick: 120ms; /* a change of state: a hover, a press, a colour */
   --k-quick-move: 200ms; /* something that moves or opens: a row, a window, a popover */
@@ -51,6 +52,12 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* The picture of a thing that is leaving (motion.ts): the pointer goes through it to the page. */
+[data-picture],
+[data-picture] * {
+  pointer-events: none !important;
 }
 
 html {

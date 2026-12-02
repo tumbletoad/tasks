@@ -33,6 +33,7 @@ import { ProjectLink } from "../app/project-link.tsx";
 import { useMachine } from "../app/machine.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, type ActionId } from "../keys/keymap.ts";
+import { movesExpected, parting, places, shift, type Places } from "../theme/motion.ts";
 import css from "./List.module.css";
 import {
   moveFrom,
@@ -271,11 +272,22 @@ export function List({
     if (Math.abs(top - margin) > 0.5) setMargin(top);
   });
 
-  // Scroll anchoring: before an update lands, where the anchor row is on screen.
+  // Scroll anchoring: before an update lands, where the anchor row is on screen. A change the
+  // person made moves the list (motion.ts): what it takes away leaves from where it stands, and
+  // where everything stood is kept for the move after it lands.
   const anchor = useRef<{ readonly key: string; readonly top: number } | undefined>(undefined);
   const anchored = useRef<Items | undefined>(undefined);
+  const moved = useRef<{ readonly before: Places; readonly was: Items } | undefined>(undefined);
   if (anchored.current !== shown) {
-    if (anchored.current !== undefined) anchor.current = readAnchor(root.current, focused);
+    const was = anchored.current;
+    if (was !== undefined) {
+      anchor.current = readAnchor(root.current, focused);
+      const before = movesExpected() ? places(root.current) : undefined;
+      if (before !== undefined) {
+        parting(root.current, (key) => shown.index.has(key));
+        moved.current = { before, was };
+      }
+    }
     anchored.current = shown;
   }
   // After it lands: the same row goes back to the same place.
@@ -295,6 +307,13 @@ export function List({
     }
     if (top !== undefined && Math.abs(top - before.top) > 0.5) window.scrollBy(0, top - before.top);
   }, [shown, index, virtual, virtualizer]);
+  // Then, where the page stands still: each item moves from where it stood.
+  useLayoutEffect(() => {
+    const change = moved.current;
+    moved.current = undefined;
+    if (change === undefined) return;
+    shift(root.current, change.before, (key) => !change.was.index.has(key));
+  }, [shown]);
 
   // Focus requested by a key: the row is mounted (it is current), focus it and bring it into view.
   const pending = useRef<string | undefined>(undefined);

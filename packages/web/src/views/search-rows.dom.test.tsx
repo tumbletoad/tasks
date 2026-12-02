@@ -68,7 +68,6 @@ beforeEach(() => {
             filter={() => false}
             groups={() => searchGroups(open, finished, new Map())}
             empty=""
-            keepsFinished
           />
         </Session.Provider>
       </I18n>,

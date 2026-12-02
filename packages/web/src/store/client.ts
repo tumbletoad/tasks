@@ -28,6 +28,7 @@ import { browserFrames } from "./browser-frames.ts";
 import type { FrameClock } from "./frame.ts";
 import type { Cursor, Overlay } from "@ttasks/client/store";
 import { parsePageMessage, type MachinePreference } from "./messages.ts";
+import { expectMoves } from "../theme/motion.ts";
 import { LiveStore, type Changes, type LiveState, type Sent, type Touched } from "./store.ts";
 
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
@@ -133,10 +134,14 @@ export class Live {
 
   /**
    * A write through the store: its overlay shows until the feed confirms it (store.ts). The caller
-   * handles the answer's refusal (`failed` first, then its own message).
+   * handles the answer's refusal (`failed` first, then its own message). Until it settles, the
+   * lists move with what it changes.
    */
   write<T>(send: (request: string) => Promise<T>, overlay?: Overlay, request?: string): Sent<T> {
-    return this.store.write(send, overlay, request);
+    const moved = expectMoves();
+    const sent = this.store.write(send, overlay, request);
+    sent.settled.then(moved, moved);
+    return sent;
   }
 
   start(): void {

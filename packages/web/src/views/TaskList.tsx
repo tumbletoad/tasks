@@ -150,11 +150,6 @@ export interface TaskListProps {
   /** The line an empty view shows; none while the view does not know yet (a query on its way). */
   readonly empty: string | undefined;
   /**
-   * Rows checked off here stay, checked, after their hold: the list's rows are a search's, which
-   * do not move under the pointer.
-   */
-  readonly keepsFinished?: boolean;
-  /**
    * The task the URL names (a reference or an ID): its window opens once it is found. In the live
    * rows, or else read with `task.get`: a task of another lifecycle, or one the view's filter
    * leaves out. Undefined: no window.
@@ -184,7 +179,6 @@ export function TaskList({
   groups: groupsOf,
   clock: viewClock,
   empty,
-  keepsFinished = false,
   expand: wantedRef,
   onExpand,
   onRead,
@@ -1172,10 +1166,6 @@ export function TaskList({
   let currentKey = current !== undefined && items.index.has(current) ? current : undefined;
   if (currentKey === undefined) currentKey = items.items.find((i) => i.kind === "row")?.key;
 
-  const leavingOf = (id: string) => {
-    const entry = holding.get(id);
-    return keepsFinished && entry?.out === true ? undefined : entry;
-  };
 
   const row = (item: RowItem, place: Place) => (
     <Row
@@ -1194,7 +1184,7 @@ export function TaskList({
       setsize={item.setsize}
       depth={item.depth}
       actions={actions}
-      leaving={leavingOf(item.key)}
+      leaving={holding.get(item.key)}
       muted={muted?.has(item.key) === true}
       beneath={beneath?.(item.task)}
       {...(place.index === undefined ? {} : { index: place.index })}
