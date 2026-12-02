@@ -54,7 +54,8 @@ export const FolderManageResult = z.strictObject({
     .strictObject({
       kind: z.enum(["project", "task"]).describe("Project or task"),
       id: z.string().regex(idPattern("[pt]")).describe("Its ID"),
-      path: z.string().describe("A project's path").optional(),
+      path: z.string().describe("A project's path, or its ID where none names it").optional(),
+      name: z.string().describe("A project's name").optional(),
       ref: TaskRef.optional(),
     })
     .describe("Whose folder it is"),

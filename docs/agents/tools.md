@@ -388,7 +388,8 @@ Give a project or a task its folder on this machine, or make a project for a fol
 | `owner` | object | yes | Whose folder it is |
 | `owner.kind` | "project" \| "task" | yes | Project or task |
 | `owner.id` | string | yes | Its ID |
-| `owner.path` | string | no | A project's path |
+| `owner.path` | string | no | A project's path, or its ID where none names it |
+| `owner.name` | string | no | A project's name |
 | `owner.ref` | string | no | Task reference |
 | `folder` | string, max 4096 | no | The folder here as stored, the home as ~; absent once cleared |
 | `also` | object[], max 1000 items | no | Other projects with this folder here |
@@ -496,7 +497,8 @@ MCP tool `organize`, "List or shape projects": The user's projects at any depth 
 | `result` | "created" \| "exists" \| "renamed" \| "moved" \| "archived" \| "unarchived" \| "folder_set" \| "folder_cleared" \| "no_change" | no | A write: what happened; exists: from an earlier build only |
 | `project` | object | no | A write: the project it changed |
 | `project.id` | string | yes | Its ID |
-| `project.path` | string | no | Its path now; absent when it is gone |
+| `project.path` | string | no | Its path now, or its ID where none names it |
+| `project.name` | string | no | Its name now; absent when it is gone |
 | `project.folder` | string | no | Its folder on this machine, the home as ~ |
 | `project.archived_in` | string | no | The nearest level above it that is archived, by its path: out of sight with it |
 | `also` | object[], max 1000 items | no | Other projects with this folder here |

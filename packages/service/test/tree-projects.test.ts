@@ -59,7 +59,7 @@ const organize = async (action: string, input: Json = {}, who?: Caller) => {
   if (action !== "list") expect(await w.problems()).toEqual([]);
   return answer as Json & {
     projects: Row[];
-    project?: { id: string; path?: string; folder?: string };
+    project?: { id: string; path?: string; name?: string; folder?: string };
   };
 };
 const paths = (answer: { projects: Row[] }) => answer.projects.map((p) => p.path);
@@ -544,7 +544,10 @@ describe("[S2.tree.projects.sendable] a place is given as a call can send it bac
     const made = await organize("create", { path: "Shed/Repairs in" });
     const repairs = idOf(made);
     const renamed = await organize("rename", { path: repairs, to: "In/out repairs" });
-    expect(renamed.project).toMatchObject({ id: repairs, path: repairs });
+    expect(renamed.project).toMatchObject({ id: repairs, path: repairs, name: "In/out repairs" });
+    // One name at the top that reads as a task's reference is named by its ID too, and by its name.
+    const phase = await organize("create", { path: "Phase-2" });
+    expect(phase.project).toMatchObject({ path: idOf(phase), name: "Phase-2" });
     await organize("create", { path: `${repairs}/Hinges` });
     const listed = await organize("list", { path: "Shed" });
     const [shed, slashed, below] = listed.projects;

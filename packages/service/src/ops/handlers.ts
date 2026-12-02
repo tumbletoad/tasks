@@ -3596,8 +3596,8 @@ function nameNow(read: GroupRead | undefined, id: string): { name?: string } {
   return name === undefined ? {} : { name };
 }
 
-/** A project's path now, as a call names it, from one read of the groups. */
-function pathNow(read: GroupRead | undefined, id: string): { path?: string } {
+/** A project's path now, as a call names it, and its name, from one read of the groups. */
+function pathNow(read: GroupRead | undefined, id: string): { path?: string; name?: string } {
   if (read === undefined) return {};
   const tree = [...read.areas, ...read.projects].map((row): TreeProject => ({
     id: String(row["id"]),
@@ -3608,7 +3608,7 @@ function pathNow(read: GroupRead | undefined, id: string): { path?: string } {
     archived: row["lifecycle"] !== "active",
   }));
   const project = tree.find((p) => p.id === id);
-  return project === undefined ? {} : { path: projectPath(tree, project) };
+  return project === undefined ? {} : { path: projectPath(tree, project), name: project.title };
 }
 
 /**
@@ -6141,6 +6141,7 @@ async function treeGroupAnswer(
     project: {
       id: said.id,
       ...(path === undefined ? {} : { path }),
+      ...(self === undefined ? {} : { name: self.title }),
       ...(folder === undefined ? {} : { folder }),
       ...(archivedIn === undefined ? {} : { archived_in: archivedIn }),
     },
