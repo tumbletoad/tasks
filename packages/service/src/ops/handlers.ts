@@ -2576,6 +2576,13 @@ function draftsSent(
   };
 }
 
+/** A finish's own fields by the caller's names. */
+const FINISH_FIELDS: Readonly<Record<string, string | undefined>> = {
+  task: "task",
+  outcome: "outcome",
+  at: "finished",
+};
+
 /** Status values that mean a finished task: complete_task's, never update_task's (A3 3.4.6). */
 const FINISHED: ReadonlySet<string> = new Set(["done", "completed", "dropped"]);
 
@@ -5097,9 +5104,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
           shared: folders.shared,
           ...(library === undefined ? {} : { library }),
         },
-        // The task's own refusals are of the task; a follow-up's, of its draft.
+        // The task's own refusals by the caller's names (`at` is when it was `finished`); a
+        // follow-up's, of its draft.
         pathOf: (i, field) =>
-          i < own ? (field === "task" ? "task" : undefined) : block?.pathOf(i, field),
+          i >= own
+            ? block?.pathOf(i, field)
+            : field !== undefined && Object.hasOwn(FINISH_FIELDS, field)
+              ? FINISH_FIELDS[field]
+              : undefined,
       },
     );
     await markersAfter(call, block?.marks ?? [], ownResults(submitted));

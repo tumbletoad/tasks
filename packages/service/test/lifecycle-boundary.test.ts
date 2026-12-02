@@ -42,6 +42,17 @@ describe("[S3.finish.service] a finish and a reopen refused by the caller's own 
     }
   });
 
+  test("a finish's own fields are refused by the caller's names: outcome, and finished for its time", async () => {
+    const task = await read("Fixture wipe the bench");
+    for (const [input, path] of [
+      [{ outcome: "" }, "outcome"],
+      [{ outcome: "Fixture wiped.", finished: "1969-12-31T23:59:59Z" }, "finished"],
+    ] as const) {
+      const refused = await w.refused("task.finish", { task, ...input, base: w.seen() });
+      expect(pathOf(refused.toBody()), path).toBe(path);
+    }
+  });
+
   test("a finish with an outcome and a follow-up is one write: done, wrapped, the follow-up added", async () => {
     const task = await read("Fixture paint the porch");
     const done = (await w.call("task.finish", {
