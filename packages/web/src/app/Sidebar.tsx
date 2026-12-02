@@ -46,7 +46,7 @@ import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { useFolds } from "./folds.ts";
 import { classes } from "./css.ts";
-import { arrive, moveWith } from "../theme/motion.ts";
+import { arrive, leave, moveWith } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "area",
@@ -144,13 +144,15 @@ function ProjectLink({
 }
 
 /**
- * A fold button's branch opens or closes: the lines below make room or close the gap, and what
- * opens unfolds into the room.
+ * A fold button's branch opens or closes: what opens unfolds into the room the lines below make,
+ * and what closes folds away as they close the gap.
  */
 function toggleIn(button: HTMLElement, toggle: () => void): void {
   const branch = button.closest("li") ?? button.parentElement;
+  const closing = branch?.querySelector(":scope > ul");
+  leave(closing, true);
   moveWith(button.closest("[data-tree]"), toggle);
-  arrive(branch?.querySelector(":scope > ul"), "row");
+  if (closing === null) arrive(branch?.querySelector(":scope > ul"), "row");
 }
 
 /** What every line of the tree reads. */
