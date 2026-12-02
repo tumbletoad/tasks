@@ -2,7 +2,16 @@
 // words keep across Close, Back and a reload. Made-up text only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, hold, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import {
+  atRest,
+  axeFound,
+  eachTheme,
+  hold,
+  picture,
+  showsSpace,
+  signIn,
+  taskWindow,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const newWindow = (page: Page): Locator =>
@@ -63,6 +72,7 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
       .click();
     await win.getByRole("radiogroup", { name: "Effort" }).getByRole("radio", { name: "M" }).click();
     await win.locator('[data-part="new-title"]').fill(title);
+    await atRest(page);
     const small = await win.boundingBox();
     await win.locator('[data-part="new-title"]').press("Enter");
 

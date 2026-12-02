@@ -266,6 +266,18 @@ const HOME = new RegExp(
   "i",
 );
 
+/** Waits until every movement of the page that ends has ended: the page as a person sees it. */
+export async function atRest(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => undefined)),
+    ).then(() => undefined),
+  );
+}
+
 /** Stops the page's clock, installed before, where it is now: its timers wait for `resume`. */
 export async function stopClock(page: Page): Promise<void> {
   for (;;) {
