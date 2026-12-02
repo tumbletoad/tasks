@@ -130,7 +130,7 @@ search (row 4.3); it does not hold the trail.
 | Work | State |
 |---|---|
 | Scale on Windows and Linux, on the new model | doing: measured once on Windows at 2,000 tasks five levels deep: a commit on the tree's writer costs what the older one did; adding a task no longer grows with the space (#357); the first snapshot took about half again as long while it read the tree through the older views, which are gone since #463; not measured again since |
-| A quality pass over the app, on the new screens | doing: a person's week on the new page, on a sample space, and what it found fixed: typed words go where the person meant (#489), the keyboard alone reaches the list (#493), one reply under an agent's question and a Run button that reads whole (#491), toasts in one shape and place and a page that holds still (#495); next: Undo of a move (#504, open) |
+| A quality pass over the app, on the new screens | done: a person's week on the new page, on a sample space, and what it found fixed: typed words go where the person meant (#489), the keyboard alone reaches the list (#493), one reply under an agent's question and a Run button that reads whole (#491), toasts in one shape and place and a page that holds still (#495), a task's and a project's move undone back to their place (#504). The next pass is the owner's own use |
 | A run reports through its answer and what it logs, and logs a decision it leaves the person as a question | done |
 | A run that stopped at a permission prompt goes on with Continue, in the agent app, on the run's own conversation | done (#247) |
 | Retiring old versions after an update | done |
