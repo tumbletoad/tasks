@@ -7,6 +7,7 @@ import { classes } from "../app/css.ts";
 import setup from "../app/Setup.module.css";
 import { useT } from "../i18n/intl.tsx";
 import css from "./FinishDialog.module.css";
+import { dimMotion } from "../theme/motion.ts";
 
 const sheet = classes(setup, [
   "dialog",
@@ -39,6 +40,7 @@ export function FinishDialog({
   const more = open.length - NAMED;
   return (
     <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable

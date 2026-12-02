@@ -47,6 +47,7 @@ import {
   type NameProblem,
 } from "./levels.ts";
 import css from "./EffortLevels.module.css";
+import { surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "about",
@@ -549,7 +550,7 @@ function LevelRow(props: RowProps) {
             >
               <MoreIcon />
             </Button>
-            <Popover className={styles.menu} placement="bottom end" offset={4}>
+            <Popover ref={surfaceMotion} className={styles.menu} placement="bottom end" offset={4}>
               <Menu
                 aria-label={t("levels.more", { name })}
                 disabledKeys={actions.filter((action) => action.off).map((action) => action.id)}

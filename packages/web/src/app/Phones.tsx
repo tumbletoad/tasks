@@ -23,6 +23,7 @@ import { useMachineApi } from "./session.tsx";
 import css from "./Phones.module.css";
 import settingsCss from "./Settings.module.css";
 import setupCss from "./Setup.module.css";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "list",
@@ -331,6 +332,7 @@ function PairDialog({ space, onClose }: { readonly space: string; readonly onClo
   const qr = useMemo(() => (code === undefined ? undefined : qrPath(code.code)), [code]);
   return (
     <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable
@@ -414,6 +416,7 @@ function RemoveDialog({
   const name = phone.name === "" ? t("phones.unnamed") : phone.name;
   return (
     <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable

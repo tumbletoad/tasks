@@ -175,18 +175,6 @@
   color: var(--k-muted);
 }
 
-/* After the hold the row leaves: it fades in 180 ms, at once under reduced motion. */
-.row[data-leaving="out"] {
-  opacity: 0;
-  transition: opacity 180ms var(--k-quick-ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .row[data-leaving="out"] {
-    transition: none;
-  }
-}
-
 /* The title's column, as tall as the line: a click anywhere in it opens the task. */
 .main {
   align-self: stretch;

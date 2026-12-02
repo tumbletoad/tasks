@@ -80,6 +80,7 @@ import { useServes } from "../store/hooks.ts";
 import { openAsked, useUnansweredOpens } from "../views/unanswered.ts";
 import keptCss from "../edit/Unsaved.module.css";
 import css from "./Task.module.css";
+import { surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "input",
@@ -164,7 +165,7 @@ export function AgentMenu({
       >
         <ChevronDownIcon />
       </Button>
-      <Popover className={styles.agents} placement="bottom end" offset={4}>
+      <Popover ref={surfaceMotion} className={styles.agents} placement="bottom end" offset={4}>
         <Menu
           aria-label={label}
           selectionMode="single"

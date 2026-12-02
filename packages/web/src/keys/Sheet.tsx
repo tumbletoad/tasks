@@ -10,6 +10,7 @@ import { classes } from "../app/css.ts";
 import { actionsIn, type KeyScope } from "./keymap.ts";
 import { useKeyCaps } from "./labels.ts";
 import css from "./Sheet.module.css";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "body",
@@ -52,6 +53,7 @@ export function Sheet({
   const actions = actionsIn(SCOPES, singleKeys);
   return (
     <ModalOverlay
+      ref={dimMotion}
       className={styles.overlay}
       isOpen={isOpen}
       onOpenChange={onOpenChange}

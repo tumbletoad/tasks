@@ -9,6 +9,7 @@ import { Session } from "../context.ts";
 import { CATALOGUE, useList, useT } from "../i18n/intl.tsx";
 import { chosenFolder } from "./chooser.ts";
 import { FolderField, type FolderLook } from "./FolderField.tsx";
+import { dimMotion } from "../theme/motion.ts";
 
 const sheet = classes(setup, [
   "actions",
@@ -147,6 +148,7 @@ export function FolderDialog({
 
   return (
     <ModalOverlay
+      ref={dimMotion}
       className={sheet.overlay}
       isOpen
       isDismissable

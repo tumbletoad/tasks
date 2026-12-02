@@ -696,6 +696,12 @@ A5.archived.service.feed
 A5.archived.service.where
 A5.archived.web.groups
 A5.capture.suggest.enter.e2e
+A5.e2e.motion.anchor
+A5.e2e.motion.during
+A5.e2e.motion.empty
+A5.e2e.motion.reduced
+A5.e2e.motion.top
+A5.e2e.motion.window
 A5.entry.correct.e2e
 A5.entry.correct.e2e.screens
 A5.entry.correct.web.thread
@@ -760,6 +766,7 @@ A5.tree.client.tree
 A5.tree.http.feed
 A5.web.actor-names
 A5.web.desktop-token
+A5.web.motion.others
 A5.web.window-notice
 A5.while-away.e2e.older
 A5.while-away.e2e.question

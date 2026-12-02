@@ -24,6 +24,7 @@ import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useFocusReturn } from "../library/parts.tsx";
 import css from "./Window.module.css";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "overlay",
@@ -107,6 +108,7 @@ export function WindowOverlay({
   }, []);
   return (
     <ModalOverlay
+      ref={dimMotion}
       className={styles.overlay}
       isOpen
       isDismissable

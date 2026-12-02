@@ -57,6 +57,7 @@ const WORDS_MAX = 16_000;
 import setupCss from "../app/Setup.module.css";
 import cardCss from "../task/Task.module.css";
 import css from "./Routine.module.css";
+import { dimMotion, surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "words",
@@ -440,6 +441,7 @@ export function RoutineCard({
       />
       {finishing ? (
         <ModalOverlay
+          ref={dimMotion}
           className={sheet.overlay}
           isOpen
           isDismissable
@@ -518,7 +520,7 @@ function RoutineMenu({
       <Button className={toolClass} data-part="window-menu" aria-label={label}>
         <MoreIcon />
       </Button>
-      <Popover className={card.menu} placement="bottom end" offset={4}>
+      <Popover ref={surfaceMotion} className={card.menu} placement="bottom end" offset={4}>
         <Menu
           aria-label={label}
           onAction={(key) => {

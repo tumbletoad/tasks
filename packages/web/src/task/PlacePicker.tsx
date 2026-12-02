@@ -14,6 +14,7 @@ import {
   usePlaceFilter,
   type Place,
 } from "./PlaceList.tsx";
+import { surfaceMotion } from "../theme/motion.ts";
 
 /** The top level's key in the list. */
 const TOP = "top";
@@ -88,7 +89,7 @@ export function PlacePicker({
           {children}
         </Button>
       )}
-      <Popover className={styles.popover} placement="bottom start">
+      <Popover ref={surfaceMotion} className={styles.popover} placement="bottom start">
         <PlaceList
           label={t("fact.project")}
           search={t("place.search")}

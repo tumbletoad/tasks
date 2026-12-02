@@ -30,6 +30,7 @@ import { Tips } from "./Tips.tsx";
 import { TopBar } from "./TopBar.tsx";
 import { classes } from "./css.ts";
 import { desktop } from "../desktop.ts";
+import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "bar",
@@ -281,6 +282,7 @@ export function Shell({ space }: { readonly space: string }) {
             </main>
           </div>
           <ModalOverlay
+            ref={dimMotion}
             className={styles.overlay}
             isOpen={drawer}
             onOpenChange={setDrawer}

@@ -33,6 +33,7 @@ import { tileClick, type BusyOf } from "./launch.ts";
 import { formatInstant } from "@ttasks/client/today";
 import { priorityTip, renderRow, type RowContext, type RowModel } from "./model.ts";
 import { sayMsg } from "./say.ts";
+import { answer } from "../theme/motion.ts";
 import { useServes } from "../store/hooks.ts";
 import { useHasDraft, useKeptActions } from "../unsent.ts";
 import {
@@ -424,7 +425,7 @@ function RowView({
       data-done={leaving?.done === true || undefined}
       data-muted={muted || undefined}
       data-depth={depth === 0 ? undefined : depth}
-      data-leaving={leaving === undefined ? undefined : leaving.out ? "out" : "hold"}
+      data-leaving={leaving !== undefined || undefined}
       aria-posinset={posinset}
       aria-setsize={setsize}
       onFocus={() => {
@@ -459,7 +460,9 @@ function RowView({
               disabled={!checkable}
               tabIndex={tab}
               onChange={(event) => {
-                actions.check(task, event.currentTarget);
+                const box = event.currentTarget;
+                if (box.checked) answer(box);
+                actions.check(task, box);
               }}
             />
           )}

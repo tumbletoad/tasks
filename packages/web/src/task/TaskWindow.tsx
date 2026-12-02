@@ -83,6 +83,7 @@ import { useDetail } from "./useDetail.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
 import { Steps } from "./Steps.tsx";
+import { surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "body",
@@ -1078,7 +1079,7 @@ function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boo
       <Button className={toolClass} data-part="window-menu" aria-label={label}>
         <MoreIcon />
       </Button>
-      <Popover className={styles.menu} placement="bottom end" offset={4}>
+      <Popover ref={surfaceMotion} className={styles.menu} placement="bottom end" offset={4}>
         <Menu
           aria-label={label}
           onAction={(key) => {

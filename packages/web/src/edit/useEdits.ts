@@ -7,6 +7,7 @@ import type { Live } from "../live.ts";
 import { levelsKey } from "./change.ts";
 import { Edits, type EditState } from "./edits.ts";
 import { actionKeeper, unsavedKeeper } from "../unsent.ts";
+import { expectMoves } from "../theme/motion.ts";
 
 const controllers = new WeakMap<Live, Edits>();
 
@@ -28,6 +29,7 @@ export function editsOf(live: Live, api: Api): Edits {
       instances: () => live.getState().instances,
       nodes: () => live.getState().nodes,
       newRequest: requestId,
+      moves: expectMoves,
       alive: () => !live.stopped,
       gone: (then) => {
         const check = () => {

@@ -23,6 +23,7 @@ import { scheduleWords } from "../row/schedule.ts";
 import { formatDay, type Clock } from "@ttasks/client/today";
 import type { TaskRow } from "@ttasks/client/store";
 import css from "./Picker.module.css";
+import { surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
   "pill",
@@ -176,7 +177,7 @@ export function DuePill({
         </svg>
         <span>{shown ?? t("fact.noDate")}</span>
       </Button>
-      <Popover className={styles.popover} placement="bottom start">
+      <Popover ref={surfaceMotion} className={styles.popover} placement="bottom start">
         <Dialog className={styles.dialog} aria-label={t("due.label")}>
           <DueBody
             current={current}

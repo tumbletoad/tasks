@@ -33,6 +33,15 @@ import { ProjectLink } from "../app/project-link.tsx";
 import { useMachine } from "../app/machine.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, type ActionId } from "../keys/keymap.ts";
+import {
+  arrive,
+  movesExpected,
+  parting,
+  places,
+  restingTop,
+  shift,
+  type Places,
+} from "../theme/motion.ts";
 import css from "./List.module.css";
 import {
   moveFrom,
@@ -271,11 +280,25 @@ export function List({
     if (Math.abs(top - margin) > 0.5) setMargin(top);
   });
 
-  // Scroll anchoring: before an update lands, where the anchor row is on screen.
+  // Scroll anchoring: before an update lands, where the anchor row is on screen. For a change the
+  // person made the top of what they see stays and the rows below close in, so a pointer that
+  // stays checks off the next row; the focused row is kept only through changes from elsewhere.
+  // A change the person made moves the list (motion.ts): what it takes away leaves from where it
+  // stands, and where everything stood is kept for the move after it lands.
   const anchor = useRef<{ readonly key: string; readonly top: number } | undefined>(undefined);
   const anchored = useRef<Items | undefined>(undefined);
+  const moved = useRef<{ readonly before: Places; readonly was: Items } | undefined>(undefined);
   if (anchored.current !== shown) {
-    if (anchored.current !== undefined) anchor.current = readAnchor(root.current, focused);
+    const was = anchored.current;
+    if (was !== undefined) {
+      const mine = movesExpected();
+      anchor.current = readAnchor(root.current, mine ? undefined : focused);
+      const before = mine ? places(root.current) : undefined;
+      if (before !== undefined) {
+        parting(root.current, (key) => shown.index.has(key));
+        moved.current = { before, was };
+      }
+    }
     anchored.current = shown;
   }
   // After it lands: the same row goes back to the same place.
@@ -291,10 +314,23 @@ export function List({
       const measured = virtualizer.measurementsCache[at];
       if (measured !== undefined) top = measured.start - window.scrollY;
     } else {
-      top = elementOf(root.current, before.key)?.getBoundingClientRect().top;
+      const element = elementOf(root.current, before.key);
+      if (element !== undefined) top = restingTop(element);
     }
     if (top !== undefined && Math.abs(top - before.top) > 0.5) window.scrollBy(0, top - before.top);
   }, [shown, index, virtual, virtualizer]);
+  // The empty line that takes the place of the last row the person took away fades in as the row
+  // folds away: one change, not a line under a row.
+  const emptied = useCallback((line: HTMLDivElement | null) => {
+    if (line !== null && moved.current !== undefined) arrive(line, "dim");
+  }, []);
+  // Then, where the page stands still: each item moves from where it stood.
+  useLayoutEffect(() => {
+    const change = moved.current;
+    moved.current = undefined;
+    if (change === undefined) return;
+    shift(root.current, change.before, (key) => !change.was.index.has(key));
+  }, [shown]);
 
   // Focus requested by a key: the row is mounted (it is current), focus it and bring it into view.
   const pending = useRef<string | undefined>(undefined);
@@ -401,7 +437,7 @@ export function List({
   };
   const total = virtual ? virtualizer.getTotalSize() : undefined;
 
-  if (shown.rows === 0 && empty !== undefined) return empty;
+  if (shown.rows === 0 && empty !== undefined) return <div ref={emptied}>{empty}</div>;
   return (
     <div
       ref={root}
@@ -548,8 +584,9 @@ function elementOf(root: HTMLElement | null, key: string): HTMLElement | undefin
 }
 
 /**
- * The row to keep in place across an update, and where it is on screen now: the focused row, or
- * else the first item below the top bar.
+ * The row to keep in place across an update, and where it stands on screen: the focused row, or
+ * else the first item below the top bar. Read at rest, as the place after the update is: a row
+ * still moving into its place is kept where it is going.
  */
 function readAnchor(
   root: HTMLElement | null,
@@ -558,14 +595,15 @@ function readAnchor(
   if (root === null) return undefined;
   if (focused !== undefined) {
     const element = elementOf(root, focused);
-    if (element !== undefined) return { key: focused, top: element.getBoundingClientRect().top };
+    if (element !== undefined) return { key: focused, top: restingTop(element) };
   }
   let best: { key: string; top: number } | undefined;
   for (const element of root.querySelectorAll<HTMLElement>("[data-key]")) {
-    const rect = element.getBoundingClientRect();
     const key = element.dataset["key"];
-    if (key === undefined || rect.bottom <= TOP || rect.top >= window.innerHeight) continue;
-    if (best === undefined || rect.top < best.top) best = { key, top: rect.top };
+    const top = restingTop(element);
+    const bottom = top + element.offsetHeight;
+    if (key === undefined || bottom <= TOP || top >= window.innerHeight) continue;
+    if (best === undefined || top < best.top) best = { key, top };
   }
   return best;
 }
