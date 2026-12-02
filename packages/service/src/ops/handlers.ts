@@ -80,7 +80,6 @@ import {
   type OpResult,
   type PageOwner,
   type SourceFields,
-  type PatchableField,
   type Receipt,
   type Row,
   type SpaceWriterHandle,
@@ -238,7 +237,7 @@ import { readFinished } from "./task-rows.ts";
 import { readChangeTasks, readTrash } from "./trash.ts";
 import { readActivity } from "./activity.ts";
 import { digestFolderOf } from "./digest-folder.ts";
-import { checkInput, checkPlan } from "./tree.ts";
+import { checkInput } from "./tree.ts";
 import { mapOf, nodeRoot, readTree, taskRoot, treePage, type TreeRoot } from "./tree-map.ts";
 import {
   noRoutine,
@@ -418,6 +417,16 @@ interface TreeCommand {
   readonly input: Record<string, unknown>;
 }
 
+/**
+ * One command of a call, with where in the call's input it comes from: the path its answer reads,
+ * and the path a refusal names for the field the tree names, the path itself by default.
+ */
+interface Part {
+  readonly command: TreeCommand;
+  readonly path: string;
+  readonly at?: (field: string | undefined) => string | undefined;
+}
+
 /** Several of the tree's commands, run in order in one commit, each one's slots after the last's. */
 interface TreeCommands {
   readonly commands: readonly TreeCommand[];
@@ -442,7 +451,7 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
 export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
 
 /**
- * One of today's operations of an update, as the tree's own command that stands for it: a slot
+ * One of today's operations, as the tree's own command that stands for it: a slot
  * each, answered as the operation is.
  */
 function toolCommand(op: Operation): TreeCommand {
@@ -457,30 +466,9 @@ function toolCommand(op: Operation): TreeCommand {
           ...(typeof op.area === "string" ? { under: op.area } : {}),
         },
       };
-    case "task.patch": {
-      const set: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(op.set ?? {})) set[key] = value;
-      for (const key of op.unset ?? []) set[key] = TEXTS.has(key) ? "" : null;
-      return { command: "task.patch", input: { task: op.task, set } };
-    }
-    case "task.context_append":
-      return { command: "task.context_append", input: { task: op.task, text: op.text } };
-    case "task.move": {
-      const under = op.project ?? op.area;
-      return {
-        command: "task.file",
-        input: { task: op.task, ...(typeof under === "string" ? { under } : {}) },
-      };
-    }
     case "source.add":
       return {
         command: "source.link",
-        input: { on: op.task, source: op.source, ...version(op.link_version) },
-      };
-    case "source.unlink":
-    case "source.relink":
-      return {
-        command: op.kind,
         input: { on: op.task, source: op.source, ...version(op.link_version) },
       };
     case "task.folder_set":
@@ -542,7 +530,6 @@ function submitOperations(
   sent: readonly Operation[],
   options: Parameters<typeof submit>[2] = {},
 ): Promise<WriteResult> {
-  checkPlan(call.entry, [...sent]);
   const checked = checkedOperations(call, sent);
   return submit(call, { commands: commandsFor(checked) }, { ...options, operations: checked });
 }
@@ -1304,6 +1291,8 @@ async function submit(
     readonly pathOf?: PathOf;
     /** Today's operations the tree's commands stand for, by slot: whose task a refusal is of. */
     readonly operations?: readonly Operation[];
+    /** The task every command of the request writes on, as the caller named it. */
+    readonly task?: string;
   } = {},
 ): Promise<WriteResult> {
   const writer = writerOf(call.space);
@@ -1381,7 +1370,9 @@ async function submit(
         : (i: number): number | undefined =>
             i < inserted.at ? i : i < inserted.at + inserted.count ? undefined : i - inserted.count;
     const field = result.error?.field;
-    const keyed = field === "status" || field === "effort" ? field : undefined;
+    // The tree names a task's field as the command has it: `status`, or `set.status`.
+    const named = field?.replace(/^set\./u, "");
+    const keyed = named === "status" || named === "effort" ? named : undefined;
     let hints = options.hints;
     if (result.error?.code === "VALIDATION_FAILED" && keyed !== undefined) {
       const keys = await readTaskKeys(readerOf(call.space)).catch(() => undefined);
@@ -1394,11 +1385,12 @@ async function submit(
     // on a task, which answers as the operation it stands for.
     const at = result.error?.op;
     const task =
-      options.operations !== undefined
+      options.task ??
+      (options.operations !== undefined
         ? refusedTask(options.operations, result)
         : at === undefined
           ? undefined
-          : taskOfCommand(commandAt(sent, at));
+          : taskOfCommand(commandAt(sent, at)));
     throw (await inTrash(call, task, result, failure)) ?? failure;
   }
   committed.set(call, result);
@@ -2216,13 +2208,33 @@ async function clearedOf(
 }
 
 /**
+ * A folder a write gives an owner, by the slot that gives it: a task by its ID, else by the slot's
+ * result.
+ */
+interface FolderMark {
+  readonly at: number;
+  readonly kind: "project" | "task";
+  readonly owner: string;
+  readonly path: string;
+}
+
+/** The folders a request of today's operations gives. */
+const marksOf = (ops: readonly Operation[]): FolderMark[] =>
+  ops.flatMap((op, at): FolderMark[] => {
+    if (op.kind !== "project.folder_set" && op.kind !== "task.folder_set") return [];
+    const owner = op.kind === "project.folder_set" ? op.project : op.task;
+    const kind = op.kind === "project.folder_set" ? "project" : "task";
+    return owner === undefined ? [] : [{ at, kind, owner, path: op.path }];
+  });
+
+/**
  * After a write applied (marker.ts): each folder it gave an owner takes that owner's marker, a
  * folder it cleared loses it, and the folders the writer moved along keep theirs, which moved with
  * them. A folder that takes no marker changes nothing here.
  */
 async function markersAfter(
   call: Call,
-  ops: readonly Operation[],
+  marks: readonly FolderMark[],
   result: WriteResult,
   extra: { readonly cleared?: Cleared | undefined } = {},
 ): Promise<void> {
@@ -2230,19 +2242,13 @@ async function markersAfter(
   const space = call.space.id;
   if (markers === undefined || space === undefined) return;
   if (result.status !== "applied" || result.replayed === true) return;
-  for (const [k, op] of ops.entries()) {
-    if (op.kind !== "project.folder_set" && op.kind !== "task.folder_set") continue;
+  for (const mark of marks) {
     // A draft that matched a task takes no folder.
-    if (result.results[k]?.status === "existing") continue;
+    if (result.results[mark.at]?.status === "existing") continue;
     const id =
-      op.kind === "project.folder_set"
-        ? op.project
-        : isId(op.task, "t")
-          ? op.task
-          : result.results[k]?.task;
+      mark.kind === "project" || isId(mark.owner, "t") ? mark.owner : result.results[mark.at]?.task;
     if (id === undefined) continue;
-    const kind = op.kind === "project.folder_set" ? "project" : "task";
-    await markers.mark({ space, kind, id }, op.path);
+    await markers.mark({ space, kind: mark.kind, id }, mark.path);
   }
   for (const f of result.results.flatMap((op) => op.inside?.along ?? [])) {
     await markers.moved({ space, kind: f.kind, id: f.owner }, f.from, f.to);
@@ -4094,28 +4100,6 @@ const ANSWERS: Readonly<Record<string, Answer>> = {
 const pathsOf = (ops: readonly Operation[], pathOf: PathOf): string[] =>
   ops.map((_, i) => pathOf(i, undefined) ?? "");
 
-/** Where an update's operation comes from in its input, for the request's record. */
-function updatePath(op: Operation, source: string | undefined): string {
-  switch (op.kind) {
-    case "task.context_append":
-      return "description";
-    case "task.move":
-      return "set.under";
-    case "source.add":
-      return source ?? "add_sources";
-    case "source.unlink":
-      return "remove_sources";
-    case "source.relink":
-      return "put_back_sources";
-    case "task.folder_set":
-      return "set.folder";
-    case "task.folder_clear":
-      return "clear";
-    default:
-      return "set";
-  }
-}
-
 /**
  * A write's answer: the entry's own (ANSWERS), from what the write stored, for its first answer,
  * a retry, or a call that failed after its commit.
@@ -4805,7 +4789,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       inserted: { at: 0, count: named.groups.length },
       pathOf,
     });
-    await markersAfter(call, ops, ownResults(submitted));
+    await markersAfter(call, marksOf(ops), ownResults(submitted));
     return answerOf(call, submitted);
   },
 
@@ -4823,7 +4807,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       return moveUnder(call, isRecord(filed) ? filed["under"] : undefined);
     }
     const task = await taskOf(call);
-    const ops: Operation[] = [];
+    const parts: Part[] = [];
     const fields: string[] = [];
     const set = isRecord(input["set"]) ? input["set"] : {};
     // A3 3.4.6: a finished task is not a status. The input alone decides it, so no receipt.
@@ -4862,28 +4846,42 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       values["reviewed_at"] = read.mark;
       readBase = read.asOf;
     }
-    const clear = Array.isArray(input["clear"]) ? (input["clear"] as string[]) : [];
-    // The folder is a row of its own, set or cleared after the other operations.
+    const clear = [...new Set(strings(input["clear"]))];
+    // A field both set and cleared asks for two values: the caller says which.
+    const both = clear.find((field) => set[field] !== undefined);
+    if (both !== undefined) throw invalid("clear", `Set ${both} or clear it, not both`);
+    // The folder is a row of its own, set or cleared after the task's fields.
     const clearFolder = clear.includes("folder");
-    if (clearFolder && set["folder"] !== undefined) {
-      throw invalid("clear", "Set the folder or clear it, not both");
-    }
-    const unset = clear.filter((field) => field !== "folder");
+    const emptied = clear.filter((field) => field !== "folder");
     const description = isRecord(input["description"]) ? input["description"] : undefined;
     const append = description?.["mode"] === "append";
     if (description !== undefined && !append) values["description"] = description["text"];
-    if (Object.keys(values).length > 0 || unset.length > 0) {
-      ops.push({
-        kind: "task.patch",
-        task,
-        ...(Object.keys(values).length > 0 ? { set: values } : {}),
-        ...(unset.length > 0 ? { unset: unset as PatchableField[] } : {}),
+    // A cleared text is empty, a cleared priority is none (4), any other cleared field has no value.
+    for (const field of emptied) {
+      values[field] = field === "priority" ? 4 : TEXTS.has(field) ? "" : null;
+    }
+    if (Object.keys(values).length > 0) {
+      parts.push({
+        command: { command: "task.patch", input: { task, set: values } },
+        path: "set",
+        // The tree names a field of the patch as `set.status` or as `status`.
+        at: (field) => {
+          const name = field?.replace(/^set\./u, "");
+          if (name === undefined || !/^[a-z_]+$/u.test(name)) return undefined;
+          if (emptied.includes(name)) return "clear";
+          if (name === "description") return "description.text";
+          return `set.${name === "reviewed_at" ? "reviewed" : name}`;
+        },
       });
     }
     // An append needs no base and commutes with another (A1 3.5, A3 3.4.6).
     const appended = append ? description["text"] : undefined;
     if (typeof appended === "string") {
-      ops.push({ kind: "task.context_append", task, text: appended });
+      parts.push({
+        command: { command: "task.context_append", input: { task, text: appended } },
+        path: "description",
+        at: () => "description.text",
+      });
     }
     if (namesProject(set["under"])) {
       // Moving makes no project, adding does: a level none has is refused with the nearest paths.
@@ -4895,20 +4893,24 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         "set.under",
         faceOf(call),
       );
-      ops.push({
-        kind: "task.move",
-        task,
-        ...(into.parent === read.space.id ? { area: into.id } : { project: into.id }),
+      parts.push({
+        command: { command: "task.file", input: { task, under: into.id } },
+        path: "set.under",
       });
     }
     const added = Array.isArray(input["add_sources"])
       ? (input["add_sources"] as Record<string, unknown>[])
       : [];
-    const sourcePaths = new Map<number, string>();
     added.forEach((source, k) => {
-      const at = `add_sources.${String(k)}`;
-      sourcePaths.set(ops.length, at);
-      ops.push({ kind: "source.add", task, source: sourceFields(source, at) });
+      const path = `add_sources.${String(k)}`;
+      parts.push({
+        command: {
+          command: "source.link",
+          input: { on: task, source: sourceFields(source, path) },
+        },
+        path,
+        at: (field) => (field?.startsWith("source.") === true ? `${path}.${field.slice(7)}` : path),
+      });
     });
     const detach = strings(input["remove_sources"]);
     const putBack = strings(input["put_back_sources"]);
@@ -4925,75 +4927,106 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       if (first !== undefined) linkTask = text(first["task_id"]) as Id<"t">;
       const detached = linksNamed(links, detach, "remove_sources");
       const back = linksNamed(links, putBack, "put_back_sources");
-      const both = back.findIndex((b) => detached.some((d) => d.source === b.source));
-      if (both >= 0) {
+      const twice = back.findIndex((b) => detached.some((d) => d.source === b.source));
+      if (twice >= 0) {
         throw invalid(
-          `put_back_sources.${String(both)}`,
+          `put_back_sources.${String(twice)}`,
           "Detach a source or put it back, not both",
         );
       }
       // Without a base, each change is checked against the link's version as read just now.
       const based = typeof input["base"] === "string";
-      const versioned = (link: NamedLink) =>
-        based || link.version === undefined ? {} : { link_version: link.version };
+      const linked = (link: NamedLink) => ({
+        on: task,
+        source: link.source,
+        ...(based || link.version === undefined ? {} : { version: link.version }),
+      });
       for (const link of detached) {
-        ops.push({ kind: "source.unlink", task, source: link.source, ...versioned(link) });
+        parts.push({
+          command: { command: "source.unlink", input: linked(link) },
+          path: "remove_sources",
+        });
       }
       for (const link of back) {
-        ops.push({ kind: "source.relink", task, source: link.source, ...versioned(link) });
+        parts.push({
+          command: { command: "source.relink", input: linked(link) },
+          path: "put_back_sources",
+        });
       }
     }
-    // The folder is a row of its own, after the task's other operations.
+    // The folder is a row of its own, after the task's other changes.
     const folder = set["folder"];
     let move = NO_MOVE;
+    const marks: FolderMark[] = [];
     if (typeof folder === "string") {
       const facts = bindFacts(call);
       const checked = await taskFolder(call, folder, "set.folder", facts);
       move = await folderMove(call, facts, { kind: "task", id: task }, checked);
-      ops.push({ kind: "task.folder_set", task, path: checked.stored, ...carryOf(move) });
+      marks.push({ at: parts.length, kind: "task", owner: task, path: checked.stored });
+      parts.push({
+        command: {
+          command: "task.folder_set",
+          input: { node: task, path: checked.stored, ...carryOf(move) },
+        },
+        path: "set.folder",
+      });
     }
     const cleared = clearFolder ? await clearedOf(call, { kind: "task", id: task }) : undefined;
-    if (clearFolder) ops.push({ kind: "task.folder_clear", task });
+    if (clearFolder) {
+      parts.push({
+        command: { command: "task.folder_clear", input: { node: task } },
+        path: "clear",
+      });
+    }
     fields.push(...Object.keys(set), ...clear);
     if (description !== undefined) fields.push("description");
     if (added.length > 0 || detach.length > 0 || putBack.length > 0) fields.push("sources");
-    if (ops.length === 0) throw invalid("set", "Nothing to change");
+    if (parts.length === 0) throw invalid("set", "Nothing to change");
+    /** Whether a part changes only when the person read an agent's questions. */
+    const dismisses = (part: Part): boolean =>
+      part.command.command === "task.patch" &&
+      Object.keys(part.command.input["set"] as object).join() === "reviewed_at";
     // update_task changes an active task (A3 3.4.6): the writer refuses a completed or archived
     // one with TASK_NOT_ACTIVE (wrong_tool), in the request's transaction. A
     // request that only detaches or puts back sources also corrects a finished task, which still
     // catches captures of its sources for a while, and a dismissal of its questions sets aside
     // what waits for the person whatever became of the task.
-    const anyLifecycle = ops.every(
-      (op) =>
-        op.kind === "source.unlink" ||
-        op.kind === "source.relink" ||
-        (op.kind === "task.patch" &&
-          op.unset === undefined &&
-          Object.keys(op.set ?? {}).every((field) => field === "reviewed_at")),
+    const anyLifecycle = parts.every(
+      (part) =>
+        part.command.command === "source.unlink" ||
+        part.command.command === "source.relink" ||
+        dismisses(part),
     );
     // Any other field in the request keeps its own check against the base the caller read.
-    const dismissOnly = ops.every(
-      (op) => op.kind === "task.patch" && Object.keys(op.set ?? {}).join() === "reviewed_at",
-    );
+    const dismissOnly = parts.every(dismisses);
     let submitted: WriteResult;
     try {
-      submitted = await submitOperations(call, ops, {
-        active: !anyLifecycle,
-        ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
-        answer: {
-          ...stayedOf(move),
-          fields: [...new Set(fields)],
-          paths: ops.map((op, i) => updatePath(op, sourcePaths.get(i))),
+      submitted = await submit(
+        call,
+        { commands: parts.map((part) => part.command) },
+        {
+          active: !anyLifecycle,
+          task,
+          ...(readBase === undefined || !dismissOnly ? {} : { base: readBase }),
+          answer: {
+            ...stayedOf(move),
+            fields: [...new Set(fields)],
+            paths: parts.map((part) => part.path),
+          },
+          // A refusal of the task itself (in the Trash, finished, no such task) names it, whichever
+          // command met it; the tree names it as each command does.
+          pathOf: (i, field) => {
+            const part = parts[i];
+            if (part === undefined) return undefined;
+            if (field === "task" || field === "on" || field === "node") return "task";
+            return part.at?.(field) ?? part.path;
+          },
         },
-        pathOf: (i, field) =>
-          ops[i]?.kind === "task.patch" && field !== undefined && /^[a-z_]+$/u.test(field)
-            ? `set.${field}`
-            : undefined,
-      });
+      );
     } catch (error) {
       throw keyHeld(error, linkTask, links) ?? error;
     }
-    await markersAfter(call, ops, ownResults(submitted), { cleared });
+    await markersAfter(call, marks, ownResults(submitted), { cleared });
     return answerOf(call, submitted);
   },
 
@@ -5170,7 +5203,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       },
       pathOf,
     });
-    await markersAfter(call, ops, ownResults(submitted));
+    await markersAfter(call, marksOf(ops), ownResults(submitted));
     return answerOf(call, submitted);
   },
 
@@ -5744,7 +5777,7 @@ async function folderWrite(
     const result = await submitOperations(call, ops, {
       answer: { action, project: projectId, folder: folder.stored, ...alsoOf(also) },
     });
-    await markersAfter(call, ops, result);
+    await markersAfter(call, marksOf(ops), result);
     return answerOf(call, result);
   }
 
@@ -5789,7 +5822,7 @@ async function folderWrite(
       ...alsoOf(also, move, stored?.stored),
     },
   });
-  await markersAfter(call, [op], result, { cleared });
+  await markersAfter(call, marksOf([op]), result, { cleared });
   return answerOf(call, result);
 }
 
@@ -6070,7 +6103,7 @@ async function treeFolderWrite(
     },
     hints: groupHints(faceOf(call)),
   });
-  await markersAfter(call, ops, result, { cleared });
+  await markersAfter(call, marksOf(ops), result, { cleared });
   return answerOf(call, result);
 }
 

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError, SEARCH_IDS, SEARCH_SCOPES, TaskSearchResult } from "@ttasks/contracts";
-import type { Connection, NotPromise, Operation, WriteResult } from "@ttasks/storage";
+import type { Connection, NotPromise, WriteResult } from "@ttasks/storage";
 import { changeAuthority } from "@ttasks/storage/search-helpers";
 import { rebuildTreeIndex } from "../../storage/src/tree/search.ts";
 import type { Caller } from "../src/ops/caller.ts";
@@ -28,6 +28,7 @@ import {
   TREE_MACHINE,
   treeFixture,
   type EntryOp,
+  type FixtureOp,
   type TreeFixture,
 } from "./tree-host.ts";
 
@@ -67,7 +68,7 @@ function envOf(f: TreeFixture, extra: Partial<SearchEnv> = {}): SearchEnv {
 const search = (input: Parameters<typeof runSearch>[1], extra: Partial<SearchEnv> = {}, f = fx) =>
   runSearch(f.reader, input, envOf(f, extra));
 
-function submit(f: TreeFixture, ops: readonly (Operation | EntryOp)[], who = f.human): WriteResult {
+function submit(f: TreeFixture, ops: readonly (FixtureOp | EntryOp)[], who = f.human): WriteResult {
   const result = submitInOrder(f, who, ops);
   // A setup write that is refused would leave the space other than the test means it.
   if (result.status !== "applied" && result.status !== "unchanged") {
@@ -464,7 +465,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
         if (calls === 2) {
           send("project.set", { project: fx.areas.home, title: "Elsewhere" });
           send("projects.refresh_names", {});
-          submit(fx, [{ kind: "task.move", task: moved, area: fx.areas.home }]);
+          submit(fx, [{ command: "task.file", input: { task: moved, under: fx.areas.home } }]);
         }
         return inner.transaction(mode, queries);
       },
@@ -514,7 +515,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
       const tasks = ownHere();
       if (calls === 1) {
         submit(fx, [
-          { kind: "task.patch", task, set: { title: "Newcwdword" } },
+          { command: "task.patch", input: { task, set: { title: "Newcwdword" } } },
           { kind: "task.folder_set", task, path: "/fixture/elsewhere" },
         ]);
       }
@@ -901,9 +902,8 @@ describe("[A3.5.search.cursors] cursor pages under random writes and deletions",
                   if (removed.has(target)) break;
                   submit(fx, [
                     {
-                      kind: "task.patch",
-                      task: target,
-                      set: { title: `${word} renamed ${String(n)}` },
+                      command: "task.patch",
+                      input: { task: target, set: { title: `${word} renamed ${String(n)}` } },
                     },
                   ]);
                   break;
@@ -949,7 +949,12 @@ describe("[A3.5.search.cursors] cursor pages under random writes and deletions",
     const again = await search({ cursor });
     expect(await search({ cursor })).toEqual(again);
     // A row changed after the snapshot is read fresh and marked; the others are not.
-    submit(fx, [{ kind: "task.patch", task: String(again.rows[0]?.["id"]), set: { priority: 1 } }]);
+    submit(fx, [
+      {
+        command: "task.patch",
+        input: { task: String(again.rows[0]?.["id"]), set: { priority: 1 } },
+      },
+    ]);
     const later = await search({ cursor });
     expect(ids(later)).toEqual(ids(again));
     expect(later.rows[0]).toMatchObject({ priority: 1, changed: true });
@@ -971,8 +976,8 @@ describe("[A3.5.search.cursors] cursor pages under random writes and deletions",
     const first = await search({ q: "markword", scope: "learnings", limit: 1 });
     expect(first.rows[0]).not.toHaveProperty("changed");
     submit(fx, [
-      { kind: "task.patch", task: one, set: { title: "Learn holder one renamed" } },
-      { kind: "task.patch", task: two, set: { title: "Learn holder two renamed" } },
+      { command: "task.patch", input: { task: one, set: { title: "Learn holder one renamed" } } },
+      { command: "task.patch", input: { task: two, set: { title: "Learn holder two renamed" } } },
     ]);
     const next = await search({ cursor: first.cursor ?? "" });
     expect(next.rows[0]).toMatchObject({ kind: "learning", changed: true });

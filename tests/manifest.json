@@ -2287,6 +2287,13 @@
       "profiles": ["v1"]
     },
     {
+      "id": "S3.update.service",
+      "title": "An update refused by the caller's own field names on a tree space: a field set and cleared in one call is refused at clear and changes nothing, a field listed twice is cleared once; a cleared priority is none; a description past its size, appended or replaced, is refused at description.text; a status or an effort the space does not know is refused at its field in set with the values the space knows; a source's key that is no key is refused at that source; a task in the Trash or finished is refused at task with the way to restore or reopen it",
+      "owner": "M3",
+      "kind": "ci",
+      "profiles": ["v1"]
+    },
+    {
       "id": "S2.under.service",
       "title": "Where a task sits, one field under, sent and read back on a tree space: a move travels with a description append, a clear and a source in one call; a move never makes a project and is refused with the nearest paths, an add makes its last level; a search by in: or area: is refused with project:, and a word with a colon stays a word; a read gives back the project's ID where its path would name another or several, and sending it back moves nothing elsewhere; a new project for a folder goes at the top for space and is refused in a task; a step's and a repeating draft's answer say where they went",
       "owner": "M3",
