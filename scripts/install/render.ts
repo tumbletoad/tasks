@@ -143,7 +143,10 @@ export const BOOTSTRAP_TEMPLATES: Readonly<Record<InstallerKind, string>> = {
   ps1: fileURLToPath(new URL("./bootstrap.ps1", import.meta.url)),
 };
 
-/** The variable a test build of the Windows bootstrap takes its release's address from. */
+/**
+ * The variable a test build of the Windows bootstrap takes a server's origin from, in place of
+ * GitHub's: the release's own path (`/<repository>/releases/download/v<version>`) it adds itself.
+ */
 export const TEST_RELEASE_VARIABLE = `${ENV_PREFIX}TEST_RELEASE`;
 
 /**
@@ -162,7 +165,8 @@ export function renderBootstrap(
   kind: InstallerKind,
 ): string {
   if (!isVersionName(version)) throw new Error("not a version name");
-  const github = `https://github.com/${RELEASE_REPOSITORY}/releases/download/v${version}`;
+  const path = `/${RELEASE_REPOSITORY}/releases/download/v${version}`;
+  const github = `https://github.com${path}`;
   return substitute(readFileSync(BOOTSTRAP_TEMPLATES[kind], "utf8"), {
     PRODUCT: PRODUCT_ID,
     PRODUCT_NAME,
@@ -173,7 +177,7 @@ export function renderBootstrap(
     INSTALLER_SHA256: createHash("sha256").update(installer, "utf8").digest("hex"),
     BASE:
       build === "test"
-        ? `$(if ($env:${TEST_RELEASE_VARIABLE}) { $env:${TEST_RELEASE_VARIABLE} } else { '${github}' })`
+        ? `$(if ($env:${TEST_RELEASE_VARIABLE}) { $env:${TEST_RELEASE_VARIABLE} + '${path}' } else { '${github}' })`
         : `'${github}'`,
   });
 }

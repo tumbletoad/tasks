@@ -112,15 +112,17 @@
         <dl>
           <dt>Linux</dt>
           <dd>
-            One line from the release page. It runs nothing from the download until the archive's
-            signature by the release key checks out.
+            One line from the release page. It runs the release's short bootstrap as GitHub serves
+            it, which takes the installer only by the SHA-256 it names; the installer checks the
+            release's signature and the archive before anything from the archive runs.
           </dd>
           <dt>Windows</dt>
           <dd>
             One line in PowerShell from the release page, or the installer from the release's files.
-            Either checks the same signature first, and adds a Start menu entry and one entry on
-            your Path. TTasks's programs for Windows are not signed: Microsoft Defender scans them
-            as any program, and where Smart App Control is on (Windows Security, App &amp; browser
+            The line trusts the same way, and the installer checks the same signature before
+            anything from the archive runs; it adds a Start menu entry and one entry on your Path.
+            TTasks's programs for Windows are not signed: Microsoft Defender scans them as any
+            program, and where Smart App Control is on (Windows Security, App &amp; browser
             control), Windows can refuse to start them and says so in its own notice.
           </dd>
         </dl>

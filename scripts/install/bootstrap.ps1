@@ -17,8 +17,9 @@
 #      anything from the archive runs, and changes nothing when a check fails;
 #   4. removes the temporary folder, and opens @@PRODUCT_NAME@@.
 # Everything is inside the one block below, which its last line closes: a download cut off before
-# it runs nothing. Nothing it downloads is marked as coming from the internet, and none of it runs
-# before its check.
+# it runs nothing. Nothing it downloads is marked as coming from the internet. This script itself is
+# trusted as GitHub serves it; the installer only by the SHA-256 written here; the archive only by
+# the release's signature, which the installer checks.
 & {
   Set-StrictMode -Version 3.0
   $ErrorActionPreference = 'Stop'
@@ -36,8 +37,6 @@
   }
 
   if (-not [Environment]::Is64BitOperatingSystem) { Stop-Install 'This installer is for 64-bit Windows.' }
-  # GitHub answers only TLS 1.2 or later; Windows PowerShell 5.1 may not offer it by itself.
-  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
   $work = Join-Path ([IO.Path]::GetTempPath()) "$Product-install-$([Guid]::NewGuid().ToString('N'))"
   [void][IO.Directory]::CreateDirectory($work)

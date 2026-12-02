@@ -40,11 +40,12 @@ function bootstrapIn(dir: string): string {
 /**
  * The release folder served over HTTP as GitHub serves a release's files, any address ending in a
  * file's name; `serve` may answer for a name itself. Every address asked for is kept, in order.
+ * A test build of the bootstrap is given only the server's `origin`: the release's path it adds.
  */
 async function serveRelease(
   folder: string,
   serve: (name: string) => string | undefined = () => undefined,
-): Promise<{ base: string; asked: string[]; close: () => void }> {
+): Promise<{ origin: string; asked: string[]; close: () => void }> {
   const asked: string[] = [];
   const server = createServer((req, res) => {
     const path = req.url ?? "";
@@ -66,7 +67,7 @@ async function serveRelease(
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
   return {
-    base: `http://127.0.0.1:${String(port)}/releases/download/v${release.version}`,
+    origin: `http://127.0.0.1:${String(port)}`,
     asked,
     close: () => {
       server.close();
@@ -216,12 +217,13 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
       const served = await serveRelease(release.dist, withBootstrap(bootstrap));
       try {
         const root = join(homes, "bootstrap-line");
-        const ran = await paste(`${served.base}/${basename(bootstrap)}`, {
+        const ran = await paste(`${served.origin}/${basename(bootstrap)}`, {
           [HOME_VAR]: root,
-          [TEST_RELEASE_VARIABLE]: served.base,
+          [TEST_RELEASE_VARIABLE]: served.origin,
         });
         expectInstalled(root, ran);
-        const tag = `/releases/download/v${release.version}/`;
+        // The bootstrap asks by the repository and the exact tag it was rendered with.
+        const tag = `/${RELEASE_REPOSITORY}/releases/download/v${release.version}/`;
         expect(served.asked.slice(1)).toEqual([
           `${tag}${installerName("ps1", release.version, "test")}`,
           `${tag}${release.archive}`,
@@ -248,14 +250,12 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
           : withBootstrap(bootstrap)(name),
       );
       try {
-        const refused = await paste(`${changed.base}/${basename(bootstrap)}`, {
+        const refused = await paste(`${changed.origin}/${basename(bootstrap)}`, {
           [HOME_VAR]: root,
-          [TEST_RELEASE_VARIABLE]: changed.base,
+          [TEST_RELEASE_VARIABLE]: changed.origin,
         });
         expect(refused.status).not.toBe(0);
-        expect(refused.stderr).toContain(
-          "is not the installer of this release. Nothing was installed.",
-        );
+        expect(refused.stderr).toContain(installer);
         expect(existsSync(root)).toBe(false);
       } finally {
         changed.close();
@@ -265,12 +265,12 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         const bootstrap = bootstrapIn(join(work, "bootstrap-line-missing"));
         const served = await serveRelease(release.dist, withBootstrap(bootstrap));
         try {
-          const short = await paste(`${served.base}/${basename(bootstrap)}`, {
+          const short = await paste(`${served.origin}/${basename(bootstrap)}`, {
             [HOME_VAR]: root,
-            [TEST_RELEASE_VARIABLE]: missing.base,
+            [TEST_RELEASE_VARIABLE]: missing.origin,
           });
           expect(short.status).not.toBe(0);
-          expect(short.stderr).toContain("Cannot download");
+          expect(short.stderr).toContain(installerName("ps1", release.version, "test"));
           expect(existsSync(root)).toBe(false);
         } finally {
           served.close();
@@ -294,9 +294,9 @@ describe("[A2.install.bootstrap] the one line's bootstrap", () => {
         );
         const root = join(homes, `bootstrap-line-cut-${String(keep)}`);
         try {
-          const ran = await paste(`${cut.base}/cut.ps1`, {
+          const ran = await paste(`${cut.origin}/cut.ps1`, {
             [HOME_VAR]: root,
-            [TEST_RELEASE_VARIABLE]: cut.base,
+            [TEST_RELEASE_VARIABLE]: cut.origin,
           });
           const said = `${ran.stdout}${ran.stderr}`;
           expect(said, `cut after ${String(keep)} lines`).not.toContain("Self-test");

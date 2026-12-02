@@ -88,7 +88,7 @@ if (installer === undefined) throw new Error(`no installer in ${dist}`);
 const testLine = existsSync(join(dist, "install-test.ps1"));
 
 /** The folder's files over HTTP, any address ending in a file's name. */
-async function serveFolder(): Promise<{ base: string; close: () => void }> {
+async function serveFolder(): Promise<{ origin: string; close: () => void }> {
   const server = createServer((req, res) => {
     const name = (req.url ?? "").split("/").pop() ?? "";
     if (!/^[0-9A-Za-z.+-]+$/.test(name) || !existsSync(join(dist, name))) {
@@ -102,7 +102,7 @@ async function serveFolder(): Promise<{ base: string; close: () => void }> {
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
   return {
-    base: `http://127.0.0.1:${String(port)}/releases/download/test`,
+    origin: `http://127.0.0.1:${String(port)}`,
     close: () => server.close(),
   };
 }
@@ -130,8 +130,8 @@ if (testLine) {
   try {
     const pasted = await run(
       "powershell.exe",
-      ["-NoProfile", "-Command", `irm ${served.base}/install-test.ps1 | iex`],
-      { TTASKS_TEST_RELEASE: served.base },
+      ["-NoProfile", "-Command", `irm ${served.origin}/install-test.ps1 | iex`],
+      { TTASKS_TEST_RELEASE: served.origin },
     );
     check("the pasted line makes this account's daily install", pasted.status === 0, pasted.said);
   } finally {
