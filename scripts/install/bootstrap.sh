@@ -13,8 +13,8 @@
 #   2. checks the installer against the SHA-256 written below, and stops if it differs;
 #   3. runs the installer. It checks the signature of SHA256SUMS against the release keys it pins
 #      and the archive against SHA256SUMS before anything from the archive runs, and changes
-#      nothing when a check fails;
-#   4. opens @@PRODUCT_NAME@@ when there is a display.
+#      nothing when a check fails. A first install ends with @@PRODUCT_NAME@@ open in its window
+#      when there is a display.
 # `--source <folder>` takes these files from a folder instead of the release page.
 # Everything is in functions that the last line runs: a download cut off before it runs nothing.
 
@@ -92,11 +92,6 @@ main() {
     sh "$work/$INSTALLER" --source "$work" < /dev/tty
   else
     sh "$work/$INSTALLER" --source "$work" < /dev/null
-  fi
-
-  command=$(getent passwd "$(id -u)" | cut -d : -f 6)/.local/bin/$PRODUCT
-  if [ -z "${@@HOME_VAR@@:-}" ] && [ -x "$command" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    "$command" open < /dev/null || true
   fi
 }
 

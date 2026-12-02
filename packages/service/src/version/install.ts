@@ -235,6 +235,8 @@ export interface Finished {
   /** The stable command: `<root>/bin/ttasks`, or `<root>\bin\ttasks.exe`. */
   readonly command: string;
   readonly record: InstallRecord;
+  /** No version was current before: this root's first install, not an update or a repair. */
+  readonly first: boolean;
 }
 
 /**
@@ -429,6 +431,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         installId: record.install_id,
         command: plan[0]?.path ?? join(commandFolder(target.root), PRODUCT_ID),
         record,
+        first: before.kind === "none",
       };
     } catch (error) {
       const left: string[] = (await placedEntries?.undo()) ?? [];

@@ -141,7 +141,13 @@ describe("[A2.3.12.6.install.finish] ttasks install --finish switches current on
     }
     const state = realpathSync.native(join(root, "state"));
     const id = installId(canonicalStatePath(state, process.platform));
-    expect(done).toMatchObject({ root, version: "0.1.0", build: "fixture0finish", installId: id });
+    expect(done).toMatchObject({
+      root,
+      version: "0.1.0",
+      build: "fixture0finish",
+      installId: id,
+      first: true,
+    });
     expect(record(root)).toEqual({
       format: 1,
       method: "script",
@@ -166,7 +172,12 @@ describe("[A2.3.12.6.install.finish] ttasks install --finish switches current on
     const { root, folder } = install();
     await finishInstall({ versionFolder: folder, facts: facts(root), created: ["."] });
     const next = addVersion(root, "0.2.0", "launcher two");
-    await finishInstall({ versionFolder: next, facts: facts(root), created: ["versions/0.2.0"] });
+    const update = await finishInstall({
+      versionFolder: next,
+      facts: facts(root),
+      created: ["versions/0.2.0"],
+    });
+    expect(update.first).toBe(false);
     expect(currentOf(root)).toBe(windows ? "0.2.0" : "versions/0.2.0");
     const second = record(root);
     expect(second.versions).toEqual(["0.1.0", "0.2.0"]);
@@ -181,8 +192,8 @@ describe("[A2.3.12.6.install.finish] ttasks install --finish switches current on
         "launcher one console",
       );
     }
-    // The same version again changes nothing it need not change.
-    await finishInstall({ versionFolder: next, facts: facts(root) });
+    // The same version again (a repair) changes nothing it need not change.
+    expect((await finishInstall({ versionFolder: next, facts: facts(root) })).first).toBe(false);
     expect(currentOf(root)).toBe(windows ? "0.2.0" : "versions/0.2.0");
     if (windows) expect(existsSync(join(root, "bin", `${PRODUCT_ID}.exe.old-2`))).toBe(false);
   });
