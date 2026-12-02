@@ -10,7 +10,7 @@ import { taskRows, type FeedHere } from "./task-rows.ts";
 
 const HERE = "m_7c0hq2m4w9d8k1r6t3v5x0b2nf";
 const LAPTOP = "m_3z8sm956jp8dajmtsar5kx026c";
-// Made in beforeAll: collecting the tests (the manifest check) loads this file but runs no hook.
+// Made in beforeAll: collecting the tests (the test-ID check) loads this file but runs no hook.
 let home = "";
 beforeAll(() => {
   home = mkdtempSync(join(tmpdir(), "ttasks-rows-"));

@@ -200,8 +200,8 @@ const pattern = (part: string) => part.slice(1, -1).replace(/\$\{[^}]*\}/g, "*")
 
 /**
  * Whether a module that names a file by its bare name also names its folder, as in
- * `join(root, "tests", "manifest.json")`. A bare name alone is too common to count: dozens of
- * modules say "manifest.json" about a version folder's manifest, not about the tests' one.
+ * `join(root, "tests", "ids.txt")`. A bare name alone is too common to count: dozens of modules
+ * say "manifest.json" about a version folder's manifest, not about one file of the repository.
  */
 function namesFolder(source: string, file: string): boolean {
   const folder = parentDir(file);

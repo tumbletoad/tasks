@@ -9,7 +9,7 @@
 //      whose runnable files are canary stand-ins, SHA256SUMS rewritten, signed again by another
 //      key, edited, or its signature missing. Each must stop before anything from it runs, with
 //      the canary folder empty and nothing left,
-//   4. the command that runs the installed acceptance next: pnpm accept m1 --installed <work>/home.
+//   4. the command that runs the installed acceptance next: pnpm accept smoke --installed <work>/home.
 // <work> must not exist: it is made user-only (on Windows: this user, SYSTEM and Administrators
 // alone, so the roots in it are trusted) and left in place for the acceptance.
 // It must lie below folders that no other account can rename (the install script refuses a root
@@ -103,7 +103,7 @@ function main(argv: readonly string[]): number {
       console.log(`smoke: ${verifier}, ${c.name}: refused before anything ran`);
     }
   }
-  console.log(`\nsmoke passed. Next: pnpm accept m1 --installed ${join(work, "home")}`);
+  console.log(`\nsmoke passed. Next: pnpm accept smoke --installed ${join(work, "home")}`);
   return 0;
 }
 

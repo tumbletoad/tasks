@@ -72,9 +72,9 @@ const allStages: Named[][] = [
       ]),
     ],
     [
-      "test manifest",
+      "test IDs",
       "checks",
-      () => runNodeCaptured(join(repoRoot, "scripts", "manifest.ts"), []),
+      () => runNodeCaptured(join(repoRoot, "scripts", "test-ids.ts"), ["--check"]),
     ],
   ],
   [
