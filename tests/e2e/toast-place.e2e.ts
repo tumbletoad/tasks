@@ -189,4 +189,49 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
     await expect(window.locator('[data-part="new-title"]')).toHaveValue(`Sweep the porch (${tag})`);
     await page.keyboard.press("Escape");
   });
+  test("a toast is said once: a sentence and a name that fit carry no tip, and a name cut short shows whole in a tip where the pointer rests", async ({
+    page,
+    world,
+  }) => {
+    const tag = test.info().project.name;
+    const long = `Sort the letters in the attic by year, the tax ones and the bank's on top, the rest in the brown boxes by the window (${tag})`;
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [
+        { title: `Oil the gate (${tag})`, under: "home" },
+        { title: long, under: "home" },
+      ],
+    })) as Added;
+    const [short, cut] = added.tasks.map((task) => task.ref);
+    await signIn(page, world, `/s/${world.mira.id}/open`);
+    await showsSpace(page, world.mira.name);
+    const tipped = toast(page).locator("[data-tip]");
+    const tip = page.getByRole("tooltip", { includeHidden: true });
+
+    // What fits is said once: resting the pointer on it draws no second copy.
+    await row(page, short ?? "")
+      .getByRole("checkbox")
+      .first()
+      .click({ timeout: SLOW_MS });
+    await expect(said(page)).toHaveText("Checked off");
+    expect(await tipped.count()).toBe(0);
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(
+      row(page, short ?? "")
+        .getByRole("checkbox")
+        .first(),
+    ).not.toBeChecked({
+      timeout: SLOW_MS,
+    });
+
+    // A name cut to one line is read whole in a tip.
+    await row(page, cut ?? "")
+      .getByRole("checkbox")
+      .first()
+      .click({ timeout: SLOW_MS });
+    await expect(named(page)).toHaveText(long);
+    expect(await named(page).evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    await expect(tipped).toHaveAttribute("data-tip", `Checked off: ${long}`);
+    await tipped.hover();
+    await expect(tip).toHaveText(`Checked off: ${long}`);
+  });
 });
