@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Api } from "../api.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { MachineContext, useMachine } from "./machine.ts";
+import { RestoreContext, type Restore } from "./restore.ts";
 import { Updates } from "./Updates.tsx";
 import { offered, useUpdates, viewOf } from "./updates.ts";
 
@@ -25,6 +26,10 @@ let status: Record<string, unknown>;
 let updateAnswers: unknown[];
 /** The service answers every request as another build: the update is done. */
 let newBuild = false;
+/** The service refuses the switch. */
+let switchRefused = false;
+/** What the section offers Settings' Restore, if anything. */
+let restoreOffered: Restore | undefined;
 
 const STATUS = {
   eligible: true,
@@ -47,6 +52,8 @@ beforeEach(() => {
   status = { ...STATUS };
   updateAnswers = [];
   newBuild = false;
+  switchRefused = false;
+  restoreOffered = undefined;
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init: { body: string }) => {
@@ -61,6 +68,7 @@ beforeEach(() => {
           ),
         );
       }
+      if (action === "updates_switch" && switchRefused) return Promise.resolve(refusal("No."));
       if (action === "updates_switch") status = { ...status, check: body["check"] };
       if (action !== "update") {
         return Promise.resolve(new Response(JSON.stringify({ result: status }), { status: 200 }));
@@ -104,7 +112,13 @@ function WithApi({ api, section }: { readonly api: Api; readonly section: boolea
   return (
     <MachineContext.Provider value={{ ...machine, api }}>
       <SideMenu />
-      {section ? <Updates /> : null}
+      <RestoreContext.Provider
+        value={(restore) => {
+          restoreOffered = restore;
+        }}
+      >
+        {section ? <Updates /> : null}
+      </RestoreContext.Provider>
     </MachineContext.Provider>
   );
 }
@@ -236,6 +250,39 @@ describe("[A2.3.12.6.update.page] Settings > Updates", () => {
     expect(posted).toContainEqual({ action: "updates_switch", body: { check: false } });
     expect(container.querySelector('[data-part="offer"]')?.textContent).toBe("");
     expect(button("Check now")).toBeDefined();
+  });
+
+  test("Restore turns the check back on once the service took it, and Undo once it took that", async () => {
+    status = { ...STATUS, check: false };
+    switchRefused = true;
+    await render();
+    const toggle = () => container.querySelector<HTMLInputElement>('input[role="switch"]');
+    const restore = restoreOffered;
+    if (restore === undefined) throw new Error("no Restore offered");
+    // A refusal is no restore: it says so, and the switch stays as the service has it.
+    let refused = false;
+    await act(async () => {
+      await restore().catch(() => {
+        refused = true;
+      });
+    });
+    await settle();
+    expect(refused).toBe(true);
+    expect(toggle()?.checked).toBe(false);
+
+    switchRefused = false;
+    let undo: (() => Promise<void>) | undefined;
+    await act(async () => {
+      undo = await restore();
+    });
+    await settle();
+    expect(toggle()?.checked).toBe(true);
+    expect(restoreOffered).toBeUndefined();
+    await act(async () => {
+      await undo?.();
+    });
+    await settle();
+    expect(toggle()?.checked).toBe(false);
   });
 });
 

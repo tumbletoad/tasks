@@ -228,27 +228,26 @@ class Store {
     );
   };
 
-  #call(calling: "check" | "switch", call: () => Promise<unknown>): void {
+  /** Settles as the service answered; a refusal is in the state too, for the page to show. */
+  async #call(calling: "check" | "switch", call: () => Promise<unknown>): Promise<void> {
     this.#set({ calling, answer: undefined });
-    call().then(
-      (value) => {
-        this.#set({ calling: undefined });
-        this.#take(value);
-        this.#soon();
-      },
-      (error: unknown) => {
-        this.#failed(error, { calling: undefined });
-      },
-    );
+    try {
+      const value = await call();
+      this.#set({ calling: undefined });
+      this.#take(value);
+      this.#soon();
+    } catch (error: unknown) {
+      this.#failed(error, { calling: undefined });
+      throw error;
+    }
   }
 
   check = (): void => {
-    this.#call("check", () => this.api.updatesCall("updates_check"));
+    this.#call("check", () => this.api.updatesCall("updates_check")).catch(() => undefined);
   };
 
-  setCheck = (on: boolean): void => {
+  setCheck = (on: boolean): Promise<void> =>
     this.#call("switch", () => this.api.updatesCall("updates_switch", { check: on }));
-  };
 
   /** Update; with `wait`, once the runs at work have finished. */
   update = (wait: boolean): void => {
@@ -281,7 +280,7 @@ const noStore = {
   subscribe: () => () => undefined,
   watch: () => () => undefined,
   check: () => undefined,
-  setCheck: () => undefined,
+  setCheck: () => Promise.resolve(),
   update: () => undefined,
 };
 

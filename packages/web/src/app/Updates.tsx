@@ -64,12 +64,9 @@ export function Updates() {
   const t = useT();
   const updates = useUpdates(useMachine().api, { inSight: true });
   const view = updates.view;
-  useRestore(view?.eligible === true && !view.check, () => {
-    updates.setCheck(true);
-    return Promise.resolve(() => {
-      updates.setCheck(false);
-      return Promise.resolve();
-    });
+  useRestore(view?.eligible === true && !view.check && !updates.replaced, async () => {
+    await updates.setCheck(true);
+    return () => updates.setCheck(false);
   });
   if (updates.replaced) {
     return (
@@ -148,7 +145,10 @@ export function Updates() {
         <SwitchField
           isSelected={view.check}
           aria-describedby="settings-updates-check"
-          onChange={updates.setCheck}
+          onChange={(on) => {
+            // A refusal shows in the page's status line.
+            updates.setCheck(on).catch(() => undefined);
+          }}
         >
           <SwitchButton className={styles.switch}>
             <span className={styles.track} aria-hidden="true">
