@@ -304,32 +304,9 @@ function inputOf(op: Operation): Record<string, unknown> {
 
 /** The tree's command for one operation that is not a new task, as the service sends it. */
 function toolCommand(op: Operation | NewSource): TreeCommand {
-  const carry = (c: unknown) => (c === undefined ? {} : { carry: c });
   switch (op.kind) {
-    case "project.create":
-      return {
-        command: "project.make",
-        input: {
-          ...(op.id === undefined ? {} : { id: op.id }),
-          title: op.title,
-          ...(typeof op.area === "string" ? { under: op.area } : {}),
-        },
-      };
-    case "area.create":
-      return {
-        command: "area.create",
-        input: { ...(op.id === undefined ? {} : { id: op.id }), title: op.title },
-      };
     case "source.add":
       return { command: "source.link", input: { on: op.task, source: op.source } };
-    case "task.folder_set":
-      return { command: op.kind, input: { node: op.task, path: op.path, ...carry(op.carry) } };
-    case "task.folder_clear":
-      return { command: op.kind, input: { node: op.task } };
-    case "project.folder_set":
-      return { command: op.kind, input: { node: op.project, path: op.path, ...carry(op.carry) } };
-    case "project.folder_clear":
-      return { command: op.kind, input: { node: op.project } };
     case "task.complete":
     case "task.archive":
     case "task.wrap_up":
@@ -380,10 +357,6 @@ function treeCommands(ops: readonly FixtureOp[]): TreeCommand[] {
     const named = "task" in op ? block?.byId.get(op.task) : undefined;
     if (op.kind === "source.add" && named !== undefined) {
       named.sources.push(op.source);
-      continue;
-    }
-    if (op.kind === "task.folder_set" && named !== undefined) {
-      block?.folders.push({ task: op.task, path: op.path });
       continue;
     }
     block = undefined;

@@ -167,8 +167,6 @@ export class Tx {
   readonly done = new Set<string>();
   /** The tasks a restore by its change brought back in this request, whichever an operation named. */
   readonly restored = new Set<string>();
-  /** The areas the request made, by the key its caller gave each (`a_`): their nodes' IDs. */
-  readonly areas = new Map<string, string>();
   /** The rows one of the tree's own commands names in its result, in order (namedResults). */
   readonly named: NamedRow[] = [];
   /**

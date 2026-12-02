@@ -501,7 +501,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
 
   test("on:cwd reads the folders in the query's own snapshot too", async () => {
     const [task = ""] = created(submit(fx, [{ kind: "task.create", title: "Oldcwdword" }]));
-    submit(fx, [{ kind: "task.folder_set", task, path: "/fixture/here" }]);
+    submit(fx, [{ command: "task.folder_set", input: { node: task, path: "/fixture/here" } }]);
     const ownHere = () =>
       fx.conn
         .prepare("SELECT owner_id FROM folders WHERE path = '/fixture/here' AND deleted_at IS NULL")
@@ -516,7 +516,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
       if (calls === 1) {
         submit(fx, [
           { command: "task.patch", input: { task, set: { title: "Newcwdword" } } },
-          { kind: "task.folder_set", task, path: "/fixture/elsewhere" },
+          { command: "task.folder_set", input: { node: task, path: "/fixture/elsewhere" } },
         ]);
       }
       return Promise.resolve({ tasks, projects: [] });
@@ -835,7 +835,7 @@ describe("[A3.5.search.find] task.search through the request path", () => {
   test("on:cwd finds a completed task whose folder is here, in the scope that holds it", async () => {
     const [task = ""] = created(submit(fx, [{ kind: "task.create", title: "Finishedcwdword" }]));
     // The home folder itself: `~` is a folder on every OS, and the host says what it means here.
-    submit(fx, [{ kind: "task.folder_set", task, path: "~" }]);
+    submit(fx, [{ command: "task.folder_set", input: { node: task, path: "~" } }]);
     send("task.finish", { task, outcome: "Completed." });
     const h: OpsHost = { ...host(), home: temp.root };
     const find = (q: string) => call(h, user, { q, scope: "finished", cwd: temp.root });

@@ -84,7 +84,6 @@ export const taskAdd = defineEntry({
     "log.add",
     "source.add",
     "task.folder_set",
-    "area.create",
     "project.create",
     "routine.set",
     "tasks.add",

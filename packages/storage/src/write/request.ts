@@ -782,71 +782,8 @@ export interface OffList {
   count: number;
 }
 
-/** The fields of an area or a project that `area.patch` and `project.patch` set. */
-export interface GroupValues {
-  title?: string;
-  brief?: string;
-  /** `#rrggbb` in lower case, or null for none. */
-  color?: string | null;
-}
-
-/**
- * `area.create`: a new area at the end of the space's areas. Without a slug the writer makes one
- * from the title, numbered when another live area holds it.
- */
-export interface AreaCreate extends GroupValues {
-  kind: "area.create";
-  id?: Id<"a">;
-  title: string;
-  slug?: string;
-}
-
-/**
- * `project.create`: a new project at the end of its area's projects, or of the projects without an
- * area. Its slug is unique among live projects, made from the title as an area's is.
- */
-export interface ProjectCreate extends GroupValues {
-  kind: "project.create";
-  id?: Id<"p">;
-  title: string;
-  slug?: string;
-  /** An area ID or slug, also of an area an earlier operation of the request creates. */
-  area?: string | null;
-}
-
-/**
- * `project.folder_set` and `task.folder_set`: the owner's folder on the request's machine, as that
- * machine spells it, the home written as `~`. The path is stored exactly as sent. `carry` names
- * the owners, projects and tasks by their IDs, whose folders on that machine moved on disk with
- * this one: each that is the old folder or inside it moves along to the same place inside the new
- * one, unless one of the two folders is the other or inside it.
- */
-export interface FolderSet {
-  kind: "project.folder_set" | "task.folder_set";
-  project?: string;
-  task?: string;
-  path: string;
-  carry?: readonly string[];
-}
-
-/** `project.folder_clear` and `task.folder_clear`: removes the owner's folder on this machine. */
-export interface FolderClear {
-  kind: "project.folder_clear" | "task.folder_clear";
-  project?: string;
-  task?: string;
-}
-
 export type Operation =
-  | AreaCreate
-  | ProjectCreate
-  | FolderSet
-  | FolderClear
-  | TaskComplete
-  | TaskReopen
-  | TaskArchive
-  | TaskWrapUp
-  | TaskDelete
-  | TaskRestore;
+  TaskComplete | TaskReopen | TaskArchive | TaskWrapUp | TaskDelete | TaskRestore;
 export type OperationKind = Operation["kind"];
 
 const OPERATION_KINDS = [
@@ -856,12 +793,6 @@ const OPERATION_KINDS = [
   "task.wrap_up",
   "task.delete",
   "task.restore",
-  "area.create",
-  "project.create",
-  "project.folder_set",
-  "project.folder_clear",
-  "task.folder_set",
-  "task.folder_clear",
 ] as const satisfies readonly OperationKind[];
 
 /**
@@ -1124,15 +1055,20 @@ export class Fields {
    * decomposed is another directory than its composed form, so it is never normalised, unlike a
    * key that names a row (`name`). It is refused for what text is: not one line, empty, too long.
    */
+  /** A folder as stored: an absolute path or one under `~`, exactly as sent. */
   folder(key: string, chars: number): string {
     const value = this.raw(key);
-    if (typeof value !== "string" || !value.isWellFormed()) {
-      return this.fail("VALIDATION_FAILED", "Expected text", key);
+    if (typeof value === "string" && codePoints(value) > chars) {
+      this.fail("TOO_LARGE", "The text is longer than its limit", key);
     }
-    if (/[\r\n]/u.test(value)) this.fail("VALIDATION_FAILED", "Expected one line of text", key);
-    if (value.trim() === "") this.fail("VALIDATION_FAILED", "Expected text that is not empty", key);
-    if (codePoints(value) > chars) this.fail("TOO_LARGE", "The text is longer than its limit", key);
-    return value;
+    if (!isFolderForm(value)) {
+      this.fail(
+        "VALIDATION_FAILED",
+        "Expected a folder: an absolute path or a path under ~, without control characters",
+        key,
+      );
+    }
+    return value as string;
   }
 
   optText(key: string, limits: Parameters<Fields["text"]>[1]): string | undefined {
@@ -1275,9 +1211,6 @@ export class Fields {
   }
 }
 
-/** A slug of an area or a project: lower-case ASCII letters and digits, `-` between. */
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 const fields = (value: unknown, path: string, op?: number): Fields => new Fields(value, path, op);
 
 /** A page's or a node's brief: one line, which a person may leave empty. */
@@ -1336,101 +1269,9 @@ export function checkOperation(value: unknown, i: number): Operation {
       op = reopen;
       break;
     }
-    case "area.create":
-    case "project.create": {
-      const values = groupValues(f);
-      const title = f.text("title", { chars: WRITE_LIMITS.title, line: true });
-      let slug: string | undefined;
-      if (f.has("slug")) {
-        const raw = f.raw("slug");
-        if (typeof raw !== "string" || raw.length > WRITE_LIMITS.slug || !SLUG.test(raw)) {
-          f.fail("VALIDATION_FAILED", "Expected a slug of a-z, 0-9 and -", "slug");
-        }
-        slug = raw as string;
-      }
-      if (kind === "area.create") {
-        const area: AreaCreate = { kind, ...values, title };
-        if (slug !== undefined) area.slug = slug;
-        if (f.has("id")) {
-          const id = f.raw("id");
-          if (!isId(id, "a")) f.fail("VALIDATION_FAILED", "Expected an ID", "id");
-          area.id = id as Id<"a">;
-        }
-        op = area;
-      } else {
-        const project: ProjectCreate = { kind, ...values, title };
-        if (slug !== undefined) project.slug = slug;
-        if (f.has("area")) project.area = f.group("area");
-        if (f.has("id")) {
-          const id = f.raw("id");
-          if (!isId(id, "p")) f.fail("VALIDATION_FAILED", "Expected an ID", "id");
-          project.id = id as Id<"p">;
-        }
-        op = project;
-      }
-      break;
-    }
-    case "project.folder_set":
-    case "task.folder_set": {
-      // Stored exactly as sent: a text normalisation could make it name another folder.
-      const path = f.raw("path");
-      if (!isFolderForm(path)) {
-        f.fail(
-          "VALIDATION_FAILED",
-          "Expected a folder: an absolute path or a path under ~, without control characters",
-          "path",
-        );
-      }
-      const set: FolderSet =
-        kind === "project.folder_set"
-          ? { kind, project: requiredGroup(f, "project"), path: path as string }
-          : { kind, task: f.reference("task"), path: path as string };
-      if (f.has("carry")) {
-        const carry = f.raw("carry");
-        if (!Array.isArray(carry) || !carry.every((id) => isId(id, "p") || isId(id, "t"))) {
-          f.fail("VALIDATION_FAILED", "Expected the IDs of projects and tasks", "carry");
-        }
-        set.carry = carry as string[];
-      }
-      op = set;
-      break;
-    }
-    case "project.folder_clear":
-    case "task.folder_clear":
-      op =
-        kind === "project.folder_clear"
-          ? { kind, project: requiredGroup(f, "project") }
-          : { kind, task: f.reference("task") };
-      break;
   }
   f.done();
   return op;
-}
-
-/** An area or a project an operation acts on: an ID or a slug, never null. */
-function requiredGroup(f: Fields, key: "area" | "project"): string {
-  const group = f.group(key);
-  if (group === null) return f.fail("VALIDATION_FAILED", "Expected an ID or a slug", key);
-  return group;
-}
-
-/** A colour of an area or a project: `#rrggbb` in lower case. */
-const COLOR = /^#[0-9a-f]{6}$/u;
-
-/** The brief and the colour of an area or a project, where `f` has them. */
-function groupValues(f: Fields): GroupValues {
-  const values: GroupValues = {};
-  if (f.has("brief")) {
-    values.brief = f.text("brief", { bytes: WRITE_LIMITS.groupBrief, empty: true });
-  }
-  if (f.has("color")) {
-    const color = f.raw("color");
-    if (color !== null && (typeof color !== "string" || !COLOR.test(color))) {
-      f.fail("VALIDATION_FAILED", "Expected a colour #rrggbb in lower case, or null", "color");
-    }
-    values.color = color;
-  }
-  return values;
 }
 
 /**
