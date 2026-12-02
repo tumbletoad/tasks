@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInspector
+import android.view.inspector.WindowInspector
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -528,7 +528,7 @@ class LinkTest {
   private fun field(desc: String): EditText =
     WindowInspector.getGlobalWindowViews().asSequence().flatMap { within(it) }
       .filterIsInstance<EditText>()
-      .firstOrNull { it.contentDescription == desc && it.isShown }
+      .firstOrNull { it.contentDescription?.toString() == desc && it.isShown }
       ?: throw AssertionError("no field \"$desc\"")
 
   private fun within(view: View): Sequence<View> = sequence {
