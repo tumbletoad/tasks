@@ -760,6 +760,27 @@ describe("[S5.link.steps] a phone reads a task's steps: the open ones in its fee
       for (const step of got.subtasks ?? []) {
         expect(Object.keys(step).sort()).toEqual(["lifecycle", "ref", "title"]);
       }
+
+      // A step under a task in the Trash: the next step, and nothing of the computer.
+      const before = (await link.call("/api/v1/op/task.get", { task: task?.ref })).body[
+        "result"
+      ] as { as_of: string };
+      const user = await p.world.user();
+      await user.call("op/call", {
+        op: "task.delete",
+        input: { tasks: [task?.ref], base: before.as_of, request_id: "fixture-request-steps-04" },
+      });
+      const trashed = await link.call("/api/v1/op/task.add", {
+        tasks: [{ title: "Fixture step under the Trash", under: task?.ref }],
+        request_id: "fixture-request-steps-05",
+      });
+      expect(trashed.status).toBe(404);
+      expect(trashed.body["error"]).toEqual({
+        code: "not_found",
+        message:
+          "The task is in the Trash on the computer. Restore it there, then add the step again.",
+        data: { rule: "phone_trash" },
+      });
     },
   );
 });
