@@ -219,6 +219,7 @@ const deletion = (what: "data" | "settings"): DeletionPlan => ({
   backupsLeft: what === "data",
   links: [],
   identity: what === "settings" ? at(daily.data, "state", "machine.json") : undefined,
+  skills: what === "settings" ? at(daily.data, "skills") : undefined,
   workdirs: [at(daily.data, "state", "workdirs", `space-${WORK}`)],
   strangers: what === "data" ? [at(daily.data, "notes.txt")] : [],
   unreadable: undefined,
@@ -315,6 +316,9 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
     expect(row(plan, "Leaves")).toContain(
       `the backup folder you chose for Life, ${at(home, "Backups", "life")}: it stays, and TTasks forgets this choice`,
     );
+    // Skills are named only when there are some.
+    const none = { ...daily, deletion: { ...deletion("settings"), skills: undefined } };
+    expect(uninstallPlanMessage(none, [], PLAIN_STYLE)).not.toContain("your skills");
     const done = uninstalledMessage(
       facts,
       { ...clean, deleted: [at(daily.data, "config")] },
