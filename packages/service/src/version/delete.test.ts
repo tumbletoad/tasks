@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -263,6 +264,38 @@ describe("[A2.uninstall.delete] --delete-data on a test install", () => {
       archive: tree(archive),
       old: tree(join(layout.backups, "sp_0000000000000000000000000z")),
     }).toEqual(before);
+  });
+
+  test("a space with a copy elsewhere under the same ID: the old copy's folder goes, and its backups stay byte for byte with the copy", async () => {
+    const person = home();
+    const layout = daily(person);
+    const old = await space(layout, join(layout.spaces, "work"), "Work");
+    const moved = join(person, "Documents", "work");
+    cpSync(old.folder, moved, { recursive: true });
+    register(layout, [{ id: old.id, folder: moved }]);
+    const before = { backups: tree(join(layout.backups, old.id)), copy: tree(moved) };
+    const { plan, went } = await all(layout, "data");
+    expect(plan.spaces).toMatchObject([{ id: old.id, folder: old.folder, backups: undefined }]);
+    expect(plan.elsewhere).toMatchObject([{ id: old.id, folder: moved }]);
+    expect(went.failed).toBeUndefined();
+    expect(existsSync(old.folder)).toBe(false);
+    expect({ backups: tree(join(layout.backups, old.id)), copy: tree(moved) }).toEqual(before);
+  });
+
+  test("a backup folder chosen around the backups (the backups folder itself): nothing in it goes, and no space's backups are named", async () => {
+    const person = home();
+    const layout = daily(person);
+    const work = await space(layout, join(layout.spaces, "work"), "Work");
+    const life = await space(layout, join(layout.spaces, "life"), "Life");
+    chooseBackups(layout, life.id, layout.backups);
+    put(join(layout.backups, "backup-2.db"), "chosen");
+    const before = tree(layout.backups);
+    const { plan, went } = await all(layout, "data");
+    expect(plan.spaces.map((s) => s.backups)).toEqual([undefined, undefined]);
+    expect(went.failed).toBeUndefined();
+    expect(existsSync(work.folder)).toBe(false);
+    expect(existsSync(life.folder)).toBe(false);
+    expect(tree(layout.backups)).toEqual(before);
   });
 
   test("a run again after the registration went still keeps a space elsewhere and its backups", async () => {

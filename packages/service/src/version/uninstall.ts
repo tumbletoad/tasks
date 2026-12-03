@@ -446,6 +446,4 @@ export {
   type Deleted,
   type Deletion,
   type DeletionPlan,
-  type ElsewhereSpace,
-  type FoundSpace,
 } from "./delete.ts";

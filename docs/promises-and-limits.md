@@ -654,8 +654,9 @@ the behaviour it describes, and keep each one to a sentence or two.
   left in its work folder. Each names every folder that goes and what stays before one question
   that defaults to no, and deletes nothing while the service still runs. It deletes only from a
   data folder the install made, never what is not TTasks's in it, a space outside its `spaces`
-  folder, or a backup folder you chose; it removes a link, never what it leads to. When it stops
-  half-way the program stays, and running it again goes on.
+  folder or the backups of its ID, or a backup folder you chose and what is in it; it removes a
+  link, never what it leads to. When it stops half-way the program stays, and running it again
+  goes on.
 - Agent setup shows what it will change, changes only its own entry, and removes only what it
   wrote. What it gives you to add or take out by hand is the file and the entry, never a command,
   which would act on whatever account the shell you paste it into selects.
@@ -733,6 +734,12 @@ the behaviour it describes, and keep each one to a sentence or two.
   browser's storage of TTasks's page, or a pairing's record in T3 Code or on the phone. An agent
   session that still runs keeps running until its tools fail; on Windows its TTasks processes are
   ended and named. A marker in a project folder that this computer has no record of stays.
+- Run again after it stopped, a deletion no longer knows a backup folder you chose inside TTasks's
+  `config` or `state` folder, and can delete it then. Nor does `--delete-data` know a copy of a
+  space elsewhere once the list of spaces went, or while that list cannot be read: the backups of
+  that space's ID then go with the copy in `spaces`.
+- When TTasks's `state` folder is itself a link, `--delete-data` and `--delete-settings` empty the
+  `tmp` folder where it leads.
 - A Path too long for a command line of `reg.exe` (near 32,000 characters) makes the Windows install
   fail and change nothing; another installer that changes your Path in the same moment can lose
   its change or TTasks's.

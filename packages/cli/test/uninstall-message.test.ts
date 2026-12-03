@@ -320,7 +320,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
     );
     expect(done).toContain("TTasks's program is uninstalled, and its settings are deleted.");
     expect(row(done, "Reinstall")).toEqual([
-      `install TTasks again: its welcome offers the spaces in ${spacesFolder}, and a space elsewhere opens again from its folder`,
+      `install TTasks again: its welcome offers the spaces in ${spacesFolder}; for a space elsewhere, choose I already have a space`,
     ]);
   });
 
@@ -379,5 +379,51 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
     expect(row(said, "Go on")).toEqual([
       "fix what is named, then run ttasks uninstall --delete-data again",
     ]);
+  });
+
+  test("a stop inside a space: the space is not called deleted, and the stop names it with the path", () => {
+    const stuck = at(spacesFolder, "work", "files", "report.pdf");
+    const said = deletionStoppedMessage(
+      deletion("data"),
+      {
+        deleted: [at(daily.backups, WORK), at(spacesFolder, "work", "tasks.db")],
+        failed: { path: stuck, code: "EBUSY" },
+      },
+      "--delete-data",
+      "win32",
+      PLAIN_STYLE,
+    );
+    expect(row(said, "Deleted")).toEqual([`the backups of Work, in ${at(daily.backups, WORK)}`]);
+    expect(row(said, "Stopped")).toEqual([
+      `the space Work, in ${at(spacesFolder, "work")}, at ${stuck}: in use by a running program; the space may be partly gone`,
+    ]);
+  });
+
+  test("a space whose copy elsewhere stays: its backups are not deleted, and the copy keeps them", () => {
+    const plan = deletion("data");
+    const copy: DeletionPlan["elsewhere"][number] = {
+      id: WORK,
+      name: "Work",
+      folder: at(home, "Documents", "work"),
+    };
+    const said = uninstallPlanMessage(
+      {
+        ...daily,
+        deletion: {
+          ...plan,
+          spaces: plan.spaces.map((s) => ({ ...s, backups: undefined })),
+          elsewhere: [copy],
+        },
+      },
+      [],
+      PLAIN_STYLE,
+    );
+    expect(row(said, "Deletes")).toContain(
+      `the space Work, in ${at(spacesFolder, "work")}: its backups stay with its copy in ${copy.folder}`,
+    );
+    expect(row(said, "Deletes").join("\n")).not.toContain("the backups of Work");
+    expect(row(said, "Leaves")).toContain(
+      `the space Work, in ${copy.folder}, and its backups: after a new install, open it again from its folder`,
+    );
   });
 });

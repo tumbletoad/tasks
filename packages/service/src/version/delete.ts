@@ -23,24 +23,28 @@ import { isId, MANIFEST_FILE, readManifest, type Id } from "@ttasks/storage";
 import { fatalProblems, loadMachineConfig, MACHINE_TOML } from "../config/machine-toml.ts";
 import { removeMarkersOf, MARKS_FILE } from "../ops/marker.ts";
 import { readSpaceSettings, SPACES_FOLDER } from "../hub/space-settings.ts";
+import { standardSpace } from "../hub/standard-space.ts";
 import { canonicalStatePath, installId, RUN_USER_BASE, type Layout } from "../hub/paths.ts";
 import { INSTALL_FILE } from "./switch.ts";
 
 export type Deletion = "settings" | "data";
 
 /** A space in the data folder's `spaces/`: it goes with `data`, and stays with `settings`. */
-export interface FoundSpace {
+interface FoundSpace {
   /** Undefined for a newer build's space, whose ID this build cannot read: its backups stay. */
   readonly id: Id<"sp"> | undefined;
   /** From its space.json; its folder's name when that cannot be read. */
   readonly name: string;
   readonly folder: string;
-  /** `<backups>/<id>`, when it is there and no folder a person chose is in it. */
+  /**
+   * `<backups>/<id>`, when it is there, no folder a person chose is in it or around it, and no copy
+   * of the space elsewhere keeps it.
+   */
   readonly backups: string | undefined;
 }
 
 /** A space registered here outside `spaces/`: it stays, with its backups. */
-export interface ElsewhereSpace {
+interface ElsewhereSpace {
   readonly id: Id<"sp">;
   readonly name: string;
   readonly folder: string;
@@ -119,27 +123,13 @@ function runtimeDirOf(layout: Layout, platform: NodeJS.Platform): string | undef
   }
 }
 
-/**
- * The spaces in `spaces/`: each folder there whose space.json is a regular file that names its
- * space (or is a newer build's). A link is never read through: it could name a space elsewhere.
- */
+/** The spaces in `spaces/`, as the welcome offers them. A link is never followed. */
 function spacesIn(folder: string): { folder: string; id: Id<"sp"> | undefined; name: string }[] {
-  const found: { folder: string; id: Id<"sp"> | undefined; name: string }[] = [];
-  for (const name of entries(folder)) {
+  return entries(folder).flatMap((name) => {
     const path = join(folder, name);
-    if (!isFolder(path) || lstatOf(join(path, MANIFEST_FILE))?.isFile() !== true) continue;
-    let read: ReturnType<typeof readManifest>;
-    try {
-      read = readManifest(path);
-    } catch {
-      continue;
-    }
-    if (read.state === "newer") found.push({ folder: path, id: undefined, name });
-    else if (read.state === "present" && read.safety.space_id !== undefined) {
-      found.push({ folder: path, id: read.safety.space_id, name: read.manifest?.name ?? name });
-    }
-  }
-  return found;
+    const space = name.startsWith(".") || !isFolder(path) ? undefined : standardSpace(path, name);
+    return space === undefined ? [] : [{ folder: path, ...space }];
+  });
 }
 
 /** The backup folder each space's settings on this machine name (`backup.dir`), by space ID. */
@@ -179,17 +169,9 @@ export function planDeletion(
   const data = what === "data";
   const chosenById = own ? chosenFolders(layout.state) : new Map<string, string>();
   const chosenDirs = [...chosenById.values()];
-  const spaces: FoundSpace[] = (own ? spacesIn(layout.spaces) : []).map((s) => {
-    const backups = s.id === undefined ? undefined : join(layout.backups, s.id);
-    const keep =
-      backups === undefined ||
-      !isFolder(layout.backups) ||
-      !exists(backups) ||
-      chosenDirs.some((dir) => within(dir, backups, platform));
-    return { ...s, backups: keep ? undefined : backups };
-  });
 
-  // The registration names what stays elsewhere; what goes never depends on it.
+  // The registration names what stays elsewhere: a copy there keeps its backups. Which folders in
+  // `spaces/` go never depends on it.
   const loaded = own ? loadMachineConfig(layout.config, platform) : undefined;
   const unreadable =
     loaded !== undefined &&
@@ -209,6 +191,18 @@ export function planDeletion(
                 : basename(s.path);
             return { id: s.id, name, folder: s.path };
           });
+
+  const spaces: FoundSpace[] = (own ? spacesIn(layout.spaces) : []).map((s) => {
+    const backups = s.id === undefined ? undefined : join(layout.backups, s.id);
+    const stat = backups === undefined ? undefined : lstatOf(backups);
+    const keep =
+      backups === undefined ||
+      !isFolder(layout.backups) ||
+      (stat?.isDirectory() !== true && stat?.isSymbolicLink() !== true) ||
+      elsewhere.some((e) => e.id === s.id) ||
+      chosenDirs.some((dir) => within(dir, backups, platform) || within(backups, dir, platform));
+    return { ...s, backups: keep ? undefined : backups };
+  });
   const nameOf = (id: string): string | undefined =>
     spaces.find((s) => s.id === id)?.name ?? elsewhere.find((s) => s.id === id)?.name;
   const chosen = [...chosenById].map(([id, dir]) => ({ name: nameOf(id), dir }));
@@ -309,18 +303,19 @@ function attempt(path: string, done: string[], work: () => void): void {
 
 /**
  * Removes `path`, a link as the link (rmSync never follows one, a junction included). A folder a
- * person chose for backups, and everything above it, stays: around it only the rest goes.
+ * person chose for backups stays with all that is in it, and so does each folder around it: there
+ * only the rest goes.
  */
 function remove(path: string, done: string[], keep: readonly string[], platform: NodeJS.Platform) {
   const stat = lstatOf(path);
-  if (stat === undefined) return;
+  if (stat === undefined || keep.some((dir) => within(path, dir, platform))) return;
   if (!keep.some((dir) => within(dir, path, platform))) {
     attempt(path, done, () => {
       rmSync(path, { recursive: true, force: true, maxRetries: 3 });
     });
     return;
   }
-  if (!stat.isDirectory() || keep.some((dir) => within(path, dir, platform))) return;
+  if (!stat.isDirectory()) return;
   for (const name of entries(path)) remove(join(path, name), done, keep, platform);
 }
 

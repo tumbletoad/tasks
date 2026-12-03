@@ -4,7 +4,7 @@
 import { posix, win32 } from "node:path";
 import { CLI_NAME, FOLDER_MARKER, PRODUCT_NAME } from "@ttasks/brand";
 import type { TerminalStyle } from "@ttasks/brand/terminal";
-import type { DeletionPlan } from "@ttasks/service/version-uninstall";
+import type { Deleted, DeletionPlan } from "@ttasks/service/version-uninstall";
 
 /** What the uninstall's plan names (version/uninstall.ts planUninstall). */
 export interface UninstallFacts {
@@ -63,12 +63,6 @@ export interface UninstallDone {
   readonly failed: readonly { readonly path: string; readonly code: string | undefined }[];
   /** `--delete-settings` or `--delete-data`: each path that went. */
   readonly deleted?: readonly string[];
-}
-
-/** What a deletion did, when it ran: what went, and where it stopped. */
-export interface DeletionDone {
-  readonly deleted: readonly string[];
-  readonly failed?: { readonly path: string; readonly code: string | undefined };
 }
 
 /** Why a path could not be removed, in words. */
@@ -174,10 +168,14 @@ const FOLDER_WORDS: Readonly<Record<string, string>> = {
   state: "what TTasks keeps about this computer (access, pairings, the window, logs)",
 };
 
-/** A line of what a deletion takes, and the path whose deletion it says. */
+/**
+ * A line of what a deletion takes, and the path whose deletion it says. `whole`: only that path's
+ * own deletion says it, not a part of it.
+ */
 interface Going {
   readonly path: string;
   readonly text: string;
+  readonly whole?: boolean;
 }
 
 const MARKERS = "\0markers";
@@ -187,12 +185,25 @@ function goingOf(d: DeletionPlan, style: TerminalStyle): Going[] {
   const data = d.what === "data";
   return [
     ...(data
-      ? d.spaces.flatMap((s) => [
-          { path: s.folder, text: `the space ${s.name}, in ${style.dim(s.folder)}` },
-          ...(s.backups === undefined
-            ? []
-            : [{ path: s.backups, text: `the backups of ${s.name}, in ${style.dim(s.backups)}` }]),
-        ])
+      ? d.spaces.flatMap((s) => {
+          const copy = d.elsewhere.find((e) => e.id === s.id);
+          return [
+            {
+              path: s.folder,
+              text: `the space ${s.name}, in ${style.dim(s.folder)}${copy === undefined ? "" : `: its backups stay with its copy in ${style.dim(copy.folder)}`}`,
+              whole: true,
+            },
+            ...(s.backups === undefined
+              ? []
+              : [
+                  {
+                    path: s.backups,
+                    text: `the backups of ${s.name}, in ${style.dim(s.backups)}`,
+                    whole: true,
+                  },
+                ]),
+          ];
+        })
       : []),
     ...(data && d.spaces.some((s) => s.id !== undefined)
       ? [
@@ -209,14 +220,16 @@ function goingOf(d: DeletionPlan, style: TerminalStyle): Going[] {
   ];
 }
 
-/** Of what a deletion planned, what went: a path that went, or anything in it. */
+/** Of what a deletion planned, what went: a path that went, or, for a folder, anything in it. */
 function wentOf(going: readonly Going[], deleted: readonly string[], platform: string): string[] {
   const { basename, sep } = platform === "win32" ? win32 : posix;
   return going
     .filter((g) =>
       g.path === MARKERS
         ? deleted.some((p) => basename(p) === FOLDER_MARKER)
-        : deleted.some((p) => p === g.path || p.startsWith(`${g.path}${sep}`)),
+        : deleted.some(
+            (p) => p === g.path || (g.whole !== true && p.startsWith(`${g.path}${sep}`)),
+          ),
     )
     .map((g) => g.text);
 }
@@ -362,7 +375,7 @@ export function uninstalledMessage(
       ? `install ${PRODUCT_NAME} again, and your spaces are there as you left them`
       : d.what === "data"
         ? `install ${PRODUCT_NAME} again to start afresh`
-        : `install ${PRODUCT_NAME} again: its welcome offers the spaces in ${style.dim(d.spacesFolder)}${d.elsewhere.length === 0 ? "" : ", and a space elsewhere opens again from its folder"}`;
+        : `install ${PRODUCT_NAME} again: its welcome offers the spaces in ${style.dim(d.spacesFolder)}${d.elsewhere.length === 0 ? "" : "; for a space elsewhere, choose I already have a space"}`;
   return [
     result,
     "",
@@ -389,11 +402,18 @@ export function uninstalledMessage(
  */
 export function deletionStoppedMessage(
   plan: DeletionPlan,
-  deleted: DeletionDone & { readonly failed: NonNullable<DeletionDone["failed"]> },
+  deleted: Deleted & { readonly failed: NonNullable<Deleted["failed"]> },
   flag: string,
   platform: NodeJS.Platform,
   style: TerminalStyle,
 ): string {
+  const { path, code } = deleted.failed;
+  const { sep } = platform === "win32" ? win32 : posix;
+  const fold = (p: string) => (platform === "linux" ? p : p.toLowerCase());
+  const space = plan.spaces.find(
+    (s) => fold(path) === fold(s.folder) || fold(path).startsWith(fold(`${s.folder}${sep}`)),
+  );
+  const at = `${style.warn(path)}: ${failedWhy(code)}`;
   return [
     `${style.warn(`${PRODUCT_NAME} is not uninstalled`)}: deleting stopped, and the program stays.`,
     "",
@@ -402,7 +422,9 @@ export function deletionStoppedMessage(
       [
         "Stopped",
         [
-          `${style.warn(deleted.failed.path)}: ${failedWhy(deleted.failed.code)}; it may be partly gone`,
+          space === undefined
+            ? `${at}; it may be partly gone`
+            : `the space ${space.name}, in ${style.dim(space.folder)}, at ${at}; the space may be partly gone`,
         ],
       ],
       ["Left", ["the rest of what was listed to delete, and the program"]],
