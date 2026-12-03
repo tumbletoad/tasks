@@ -17,7 +17,8 @@
 //      which it does only after the service accepted its token), keeps no token in localStorage,
 //      names its own build in Settings > About as the service's, makes everything larger on Ctrl +
 //      and puts it back on Ctrl 0, stays on the service's origin when the page navigates away, and
-//      opens no popup.
+//      opens no popup. Then Start TTasks again, as the page's button asks for it: the window ends,
+//      and the install's own command starts one window again, signed in at the space it showed.
 //   3. `ttasks open` with the sandbox allowed: the window shows; a second `ttasks open` is handed to
 //      it.
 //   4. With kernel.apparmor_restrict_unprivileged_userns=1 (stock Ubuntu 24.04): `ttasks open`
@@ -32,7 +33,15 @@
 // The job's log is public: nothing this prints holds a sign-in code. A URL is shown by its origin
 // and path, and every detail and error is scrubbed of `#k=…` before it is printed.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron, type ElectronApplication, type Page as WindowPage } from "@playwright/test";
@@ -223,6 +232,62 @@ async function aboutNamesWindow(page: WindowPage): Promise<void> {
   await settings.waitFor({ state: "hidden" });
 }
 
+/** The window's own bound on a sign-in (apps/desktop main.ts): a start that takes longer failed. */
+const SIGN_IN_MS = 120_000;
+
+/**
+ * Start TTasks again, as the page's button asks for it (after an update the window is the old
+ * build). The window's process ends; then, and only then, the install's own command starts the
+ * installed version's window, which takes the single-instance lock, signs in and opens the space
+ * the old window showed. The new window has no Playwright handle: it is seen as step 3 sees one, by
+ * its process, and its sign-in by the requests the service logs (a route and a status, nothing
+ * more).
+ */
+async function startsAgain(page: WindowPage, electron: ElectronApplication): Promise<void> {
+  const space = /^\/s\/(sp_[0-9a-z]{26})\//u.exec(new URL(page.url()).pathname)?.[1] ?? "";
+  const log = join(data, "state", "logs", "service.log");
+  const from = statSync(log).size;
+  const old = electron.process();
+  const ended = new Promise<boolean>((done) => {
+    if (old.exitCode !== null || old.signalCode !== null) done(true);
+    old.once("exit", () => {
+      done(true);
+    });
+    setTimeout(() => {
+      done(false);
+    }, SIGN_IN_MS).unref();
+  });
+  // The page goes with its window: the call may not return.
+  await page
+    .evaluate(() => {
+      (globalThis as unknown as { ttasksDesktop: { restart(): void } }).ttasksDesktop.restart();
+    })
+    .catch(() => undefined);
+  check("Start TTasks again ends the window", await ended);
+  // The window's main process: the program itself, without the `--type=` of Chromium's helpers.
+  const mains = () =>
+    run("pgrep", ["-af", app()])
+      .stdout.split(NL)
+      .filter((line) => line.split(" ")[1] === app() && !line.includes("--type="));
+  const said = () => readFileSync(log).subarray(from).toString("utf8");
+  const signedIn = () =>
+    said().includes('"route":"redeem","status":200') &&
+    said().includes('"route":"ws_ticket","status":200');
+  let found = mains();
+  for (const until = Date.now() + SIGN_IN_MS; Date.now() < until;) {
+    if (found.length === 1 && signedIn()) break;
+    run("sleep", ["0.2"]);
+    found = mains();
+  }
+  check("and one window of the install starts again", found.length === 1, found.join(NL));
+  check("signed in to the service, its page live on the feed", signedIn());
+  check(
+    "at the space it showed",
+    space !== "" && found[0]?.includes(`--ttasks-space=${space}`) === true,
+    found.join(NL),
+  );
+}
+
 /** The end of the run at its first failed step: what follows would only wait on what is broken. */
 class Stopped extends Error {}
 
@@ -335,6 +400,7 @@ try {
 
   // 2. The window itself.
   const electron = await _electron.launch({ executablePath: app(), env, timeout: 60_000 });
+  let restarted = false;
   try {
     const page = await electron.firstWindow();
     // The space's route, or the window's own status page with its Try again (a failed sign-in),
@@ -387,8 +453,11 @@ try {
       new URL(page.url()).origin === origin,
       `it shows ${shown(page.url())}`,
     );
+    restarted = true;
+    await startsAgain(page, electron);
   } finally {
-    await electron.close();
+    // A window that started again is the install's, not Playwright's: closeWindows ends it.
+    if (!restarted) await electron.close();
   }
   closeWindows();
 
