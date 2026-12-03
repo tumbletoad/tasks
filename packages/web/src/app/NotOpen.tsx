@@ -1,5 +1,5 @@
-// The spaces a person cannot open now, each with what happened and what to run. A machine whose
-// only space needs recovery must never read as a machine without a space.
+// The spaces a person cannot open now, each with what happened and what to do, in the service's
+// words. A machine whose only space needs recovery must never read as a machine without a space.
 import { useT } from "../i18n/intl.tsx";
 import type { NotOpen } from "./spaces.ts";
 
@@ -12,7 +12,7 @@ export function NotOpenNotes({
 }) {
   const t = useT();
   return spaces.map((space, i) => {
-    const way = t("space.way", { why: space.why });
+    const way = space.message ?? t("space.way", { why: space.why });
     return (
       <p key={i} className={className} data-part="not-open" data-why={space.why} dir="auto">
         {space.name === undefined

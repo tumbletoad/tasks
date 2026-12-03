@@ -464,6 +464,9 @@ test.describe("[A7.3.12.m5-01.e2e.task-links] A route that names a task opens th
   });
 });
 
+/** The service's words for a space an older version made (space-errors.ts), as its list sends them. */
+const OLDER = `An older version of ${PRODUCT_NAME} made this, in a format this version does not open or restore. That version still opens it and restores its backups. Nothing in the folder was changed.`;
+
 test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what to run", () => {
   test("a machine whose only space needs recovery names the command, never space create @one-browser", async ({
     page,
@@ -479,7 +482,13 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
           ...body,
           result: {
             spaces: [],
-            unopened: [{ state: "unavailable", reason: "needs_recovery" }],
+            unopened: [
+              {
+                state: "unavailable",
+                reason: "needs_recovery",
+                message: `A crash left an unfinished change beside this space's database, so it was not opened. Recover it with: ${CLI_NAME} space recover ~/spaces/mira. The folder as it was is kept beside it.`,
+              },
+            ],
             default: null,
           },
         },
@@ -506,7 +515,13 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
           ...body,
           result: {
             spaces: [
-              { id: world.mira.id, name: "Old", state: "unavailable", reason: "format_too_old" },
+              {
+                id: world.mira.id,
+                name: "Old",
+                state: "unavailable",
+                reason: "format_too_old",
+                message: OLDER,
+              },
             ],
             unopened: [],
             default: null,
@@ -517,9 +532,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     await signIn(page, world, "/");
     const note = page.locator('[data-part="not-open"]');
     await expect(note).toHaveAttribute("data-why", "format_too_old");
-    await expect(note).toHaveText(
-      `Old is not open. An older version of ${PRODUCT_NAME} made it, in a format this version does not open. That version still opens it.`,
-    );
+    await expect(note).toHaveText(`Old is not open. ${OLDER}`);
     await picture(page, "landing-older-format.png");
     await page.setViewportSize({ width: 390, height: 844 });
     await picture(page, "landing-older-format-390.png");
@@ -548,11 +561,12 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("link", { name: world.mira.name }).click();
     await showsSpace(page, world.mira.name);
-    // An ID of no space here: its page says the space is not open.
+    // An ID of no space here: its page says so, and sends nobody to the command line.
     await signIn(page, world, `/s/sp_${"0".repeat(26)}`);
-    await expect(
-      page.getByText(`This space is not open on this machine. ${CLI_NAME} space list`),
-    ).toBeVisible();
+    await expect(page.locator('[data-part="not-shown"]')).toContainText(
+      "This space is not on this computer's list of spaces now.",
+    );
+    await expect(page.getByText(`${CLI_NAME} space list`)).toHaveCount(0);
     await expect(page).toHaveURL(/\/s\/sp_0{26}/);
   });
 });

@@ -228,7 +228,11 @@ the behaviour it describes, and keep each one to a sentence or two.
 - When several copies of one space are on this machine, TTasks opens one of them at a time:
   opening another is refused, with what is open and how to switch. After a restart the copy you
   last changed opens.
-- In a space that takes no change, such as a restored copy or one another machine owns, the page
+- A space another computer used last, or an earlier install of TTasks on this one, says so where
+  you open it, and Use it on this computer (`ttasks space claim`) makes it this computer's where it
+  is. A backup of it as it was comes first: when none can be made, nothing is changed. An older
+  space is upgraded after that, behind its own backup.
+- In a space that takes no change, such as a restored copy or one another computer used last, the page
   says why before you act and keeps what you typed there to copy, never offering a Try again that
   cannot work, and never sends it later by itself.
 - A tab whose space was closed, restored or claimed since it loaded says so and saves no more
@@ -802,6 +806,11 @@ the behaviour it describes, and keep each one to a sentence or two.
   in turn, give out references on their own: a task in one can get a reference a task in the
   other has. A restore over a space, or a claim of a copy, goes on from the backup's counter when
   the earlier space's database cannot be read at all.
+- Only one computer works in a space folder. Use it on this computer does not check whether
+  another computer still opens the folder, such as a shared or synced folder TTasks does not
+  recognise: when both change it, a sync service can keep only one computer's changes.
+- With several copies of one space switched on, a stop right after a claim can open the copy that
+  was preferred before it on the next start: close that copy and open the claimed folder.
 - A command repeated without its request ID is a new change: a note added twice is there twice.
 - A change that another version of TTasks saved, sent again with its request ID, is answered only
   as already applied, with the tasks and rows it made or changed: it writes nothing, whatever tool

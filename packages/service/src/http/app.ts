@@ -182,6 +182,8 @@ export interface UiSpaces {
   readonly found: UiVerb;
   readonly files: UiVerb;
   readonly refresh: UiVerb;
+  /** Use it on this computer: the copy the tab shows, made this machine's (`space/claim`). */
+  readonly claim: UiVerb;
 }
 
 /** This machine's agent apps: what was found and each switch, and the switches turned over. */
@@ -922,11 +924,29 @@ export class HttpApp {
       const defaults = this.options.defaults;
       if (action === "list") {
         const all = this.options.ops.spaces().filter((s) => s.state !== "closed");
-        const reasonOf = (s: { readonly reason?: string }) =>
-          s.reason === undefined ? {} : { reason: s.reason };
-        // One row per space: the page names a space by its ID, which means the folder that
-        // serves it (copies.ts). A restored copy says so, with its folder and its record.
         const { home, platform } = this.options.ops;
+        // Why it is not open, and the service's own words for it, with its folder as the person
+        // reads it in place of `<folder>`.
+        const reasonOf = (s: {
+          readonly reason?: string;
+          readonly message?: string;
+          readonly folder?: string;
+        }) => {
+          const folder =
+            s.folder === undefined
+              ? undefined
+              : shownPath(platform ?? process.platform, home, s.folder);
+          return {
+            ...(s.reason === undefined ? {} : { reason: s.reason }),
+            ...(s.message === undefined
+              ? {}
+              : { message: s.message.replaceAll("<folder>", folder ?? "<folder>") }),
+            ...(folder === undefined ? {} : { folder }),
+          };
+        };
+        // One row per space: the page names a space by its ID, which means the folder that
+        // serves it (copies.ts), and the copy it is served as. A restored copy says so, with its
+        // record.
         const live = all.filter((s) => s.id !== undefined);
         const spaces = live
           .filter((s, i) => live.findIndex((other) => other.id === s.id) === i)
@@ -937,14 +957,10 @@ export class HttpApp {
               name: s.name ?? "",
               state: s.state,
               ...reasonOf(s),
+              ...(s.copy === undefined ? {} : { copy: s.copy }),
               // An open space whose backups are not working: a fixed word (hub/backup-health.ts).
               ...(s.backup === undefined ? {} : { backup: s.backup }),
-              ...(s.restored === undefined || s.folder === undefined
-                ? {}
-                : {
-                    restored: s.restored,
-                    folder: shownPath(platform ?? process.platform, home, s.folder),
-                  }),
+              ...(s.restored === undefined ? {} : { restored: s.restored }),
             };
           });
         // A space that never opened has no ID or name yet, but the person must still learn that
@@ -963,7 +979,8 @@ export class HttpApp {
         action === "open" ||
         action === "found" ||
         action === "files" ||
-        action === "refresh"
+        action === "refresh" ||
+        action === "claim"
       ) {
         const verbs = this.options.spaces;
         if (verbs === undefined) {
@@ -974,7 +991,7 @@ export class HttpApp {
           });
         }
         const result = await verbs[action](input);
-        if (action === "create" || action === "open") this.feed.poke();
+        if (action === "create" || action === "open" || action === "claim") this.feed.poke();
         this.#json(res, port, 200, { result });
         return;
       }

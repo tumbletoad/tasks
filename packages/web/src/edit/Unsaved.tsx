@@ -6,7 +6,7 @@
 // the Trash "… the task is in the Trash". An edit made against a history the space no longer has
 // (restored since) is not sent again: "<value> Not saved: the space was restored since · Copy ·
 // Discard"; nor a size chosen from effort levels that changed since, which may mean something else
-// now. In a space that takes no change (a restored copy, one another machine owns), nothing
+// now. In a space that takes no change (a restored copy, one another computer used last), nothing
 // can be saved until that changes: "<value> Not saved: this is a restored copy · Copy · Discard";
 // nor from a tab whose copy of the space was closed or replaced since it loaded. The line stays
 // until the person chooses, whatever the feed brings.

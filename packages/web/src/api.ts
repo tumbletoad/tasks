@@ -487,6 +487,14 @@ export class Api {
     return madeSpace(await this.#result("/api/v1/space/open", { folder }));
   }
 
+  /**
+   * Use it on this computer: the copy `copy` of `space` made this machine's. Answers with the copy
+   * the space is served as now.
+   */
+  async claimSpace(space: string, copy: string): Promise<MadeSpace> {
+    return madeSpace(await this.#result("/api/v1/space/claim", { space, copy }));
+  }
+
   /** The spaces in the folder new spaces go to that this machine does not list. */
   async foundSpaces(): Promise<FoundSpaces> {
     const reply = await this.#result<{ spaces?: unknown }>("/api/v1/space/found", {});

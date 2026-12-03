@@ -1232,6 +1232,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           found: (input) => pageSpaces.found(input, "ui"),
           files: (input) => pageSpaces.files(input, "ui"),
           refresh: (input) => pageSpaces.refresh(input, "ui"),
+          claim: (input) => pageSpaces.claim(input, "ui"),
         },
         apps: {
           view: (input) => apps.view(input, "ui"),

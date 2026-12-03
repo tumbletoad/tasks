@@ -4,10 +4,14 @@
 // by keyboard alone, opening a space folder the person has, Skip, a second visit in Settings, a
 // home that changed between the view and the click, removing again, and the space switcher's New
 // space and Open folder. The tests run in order on one worker's install.
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
 import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { newId } from "../../packages/storage/src/ids.ts";
+import { createSpace, createSpaceWith } from "../../packages/storage/src/space.ts";
+import { TREE_STEP } from "../../packages/storage/src/tree/schema.ts";
+import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { startFresh, SLOW_MS, type FreshWorld } from "./first-run.ts";
 import {
   axeFound,
@@ -249,6 +253,174 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
     await page.getByRole("button", { name: "Skip for now" }).click();
     await toList(page);
     await showsSpace(page, "Atlas");
+    await fresh.forgetSpaces();
+  });
+});
+
+/** A space another computer wrote in the spaces folder; `older`: at the tree's first revision. */
+async function theirs(fresh: FreshWorld, slug: string, name: string, older: boolean) {
+  mkdirSync(fresh.spaces, { recursive: true });
+  const options = { name, ownerLabel: "Fixture owner", machineId: newId("m") };
+  const folder = join(fresh.spaces, slug);
+  const checked = await checkedDriver();
+  return older
+    ? createSpaceWith(checked, folder, options, { steps: [TREE_STEP] })
+    : createSpace(checked, folder, options);
+}
+
+/** The page as it is now, in each theme, at 1,440 and 390 px. */
+async function shots(page: Page, fresh: FreshWorld, name: string): Promise<void> {
+  const served = await page.locator("html").getAttribute("data-theme");
+  await eachTheme(fresh, async (theme) => {
+    // A tab without its space has no feed to learn the theme from: set as the feed would set it.
+    await page.evaluate((choice) => {
+      document.documentElement.dataset["theme"] = choice;
+    }, theme);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      // Colours and the drawer move in transitions: the picture takes them once they are there.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+      );
+      await picture(page, `${name}-${theme}-${String(width)}.png`);
+    }
+  });
+  await page.evaluate((choice) => {
+    if (choice !== null) document.documentElement.dataset["theme"] = choice;
+  }, served);
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used on this computer from the page", () => {
+  test("found on the welcome, an older space offers Use it on this computer and opens with a backup made first; a direct tab of one at this version shows it read-only with the same offer", async ({
+    page,
+    fresh,
+  }) => {
+    const studio = await theirs(fresh, "studio", "Studio", true);
+    await signIn(page, fresh, "/");
+    await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Open Studio" }).click();
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await toList(page);
+    // The service cannot show an older space it does not own: the tab says what it is, and offers
+    // the one action, never a command to look up.
+    const offer = page.locator('[data-part="use-here"]');
+    await expect(offer).toContainText(
+      `Studio was last used by another computer, or by an earlier install of ${PRODUCT_NAME} on this one.`,
+      { timeout: SLOW_MS },
+    );
+    await expect(page.getByText("space list")).toHaveCount(0);
+    await showsSpace(page, "Studio");
+    await shots(page, fresh, "use-here-older");
+
+    // A backup that cannot be made: the service's words, and the offer stays.
+    const full = "No backup could be made, so nothing was changed: the disk is nearly full.";
+    await page.route("**/api/v1/space/claim", (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: "storage_failed", message: full } },
+      }),
+    );
+    const use = offer.getByRole("button", { name: "Use it on this computer" });
+    await use.click();
+    await expect(offer.getByRole("alert")).toHaveText(full);
+    await expect(use).toBeEnabled();
+    await shots(page, fresh, "use-here-backup-failed");
+    await page.unroute("**/api/v1/space/claim");
+
+    // While it works, it says so; then the tab loads the space as this computer's.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/space/claim", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await use.click();
+    await expect(offer.getByRole("status")).toHaveText(
+      "Making a backup, then opening Studio here…",
+    );
+    await expect(use).toBeDisabled();
+    await shots(page, fresh, "use-here-working");
+    release();
+    await showsSpace(page, "Studio");
+    await expect(offer).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(page.locator('[data-part="read-only"]')).toHaveCount(0);
+    await page.unroute("**/api/v1/space/claim");
+    await fresh.op(studio.space.spaceId, "task.add", {
+      tasks: [{ title: "Written here after the claim", inbox: true }],
+      request_id: "e2e-use-here-add-0001",
+    });
+    await expect(page.locator("main li[data-task]")).toContainText(
+      ["Written here after the claim"],
+      {
+        timeout: SLOW_MS,
+      },
+    );
+    await shots(page, fresh, "use-here-open");
+
+    // An upgrade that failed after the claim: the tab says so in the service's words.
+    const failed =
+      "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. Backup: pre-migrate-20261203T020000.000Z-e2-s3.";
+    await page.route("**/api/v1/space/list", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { result: { spaces: Record<string, unknown>[] } };
+      const spaces = body.result.spaces.map((s) =>
+        s["id"] === studio.space.spaceId
+          ? { ...s, state: "read_only", reason: "migration_failed", message: failed }
+          : s,
+      );
+      await route.fulfill({ response, json: { ...body, result: { ...body.result, spaces } } });
+    });
+    // An older space's snapshot cannot be read: the feed answers that it is not available.
+    let unreadable = true;
+    await page.routeWebSocket(/\/api\/v1\/ws/u, (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((message) => {
+        const type = (JSON.parse(String(message)) as { type?: unknown }).type;
+        ws.send(
+          unreadable && type === "snapshot"
+            ? JSON.stringify({ type: "error", code: "space_unavailable" })
+            : message,
+        );
+      });
+    });
+    await page.reload();
+    await expect(page.locator('[data-part="not-shown"]')).toContainText(failed, {
+      timeout: SLOW_MS,
+    });
+    await expect(offer).toHaveCount(0);
+    await shots(page, fresh, "use-here-upgrade-failed");
+    // A socket route stays for the page's life; it stops changing the feed here.
+    unreadable = false;
+    await page.unrouteAll();
+    await fresh.forgetSpaces();
+
+    // A space at this version, in a tab of its own: shown read-only, with the same offer above it.
+    const atelier = await theirs(fresh, "atelier", "Atelier", false);
+    await signIn(page, fresh, "/");
+    await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Open Atelier" }).click();
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await toList(page);
+    await signIn(page, fresh, `/s/${atelier.space.spaceId}/today`);
+    await showsSpace(page, "Atelier");
+    await expect(offer).toContainText("Atelier was last used by another computer", {
+      timeout: SLOW_MS,
+    });
+    await shots(page, fresh, "use-here-same-version");
+    await offer.getByRole("button", { name: "Use it on this computer" }).click();
+    await showsSpace(page, "Atelier");
+    await expect(offer).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(page.getByRole("textbox", { name: "New task" })).toBeEditable();
     await fresh.forgetSpaces();
   });
 });

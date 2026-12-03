@@ -2,8 +2,8 @@
 // line, with the folder as the person reads it (the home as `~`) and the name's own proposal for
 // the reference prefix and the folder, so one field and one button make a space. The spaces in the
 // folder new spaces go to that this machine does not list, offered by name wherever a space is
-// opened. And Settings' readable files: where they are, and their refresh, the same
-// `view/rebuild` as the command line.
+// opened. Use it on this computer: `space/claim` of the copy the tab shows. And Settings' readable
+// files: where they are, and their refresh, the same `view/rebuild` as the command line.
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
@@ -107,6 +107,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly found: Verb;
   readonly files: Verb;
   readonly refresh: Verb;
+  readonly claim: Verb;
 } {
   const { platform } = host.layout;
   const p = platform === "win32" ? win32 : posix;
@@ -220,6 +221,37 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
           a.folder.localeCompare(b.folder),
       );
       return { spaces: found };
+    },
+    claim: async (params, cls) => {
+      const space = spaceOf(params);
+      const copy = params["copy"];
+      // The copy the tab shows, and no other folder that serves the space by now.
+      const shown = host.spaces.manager
+        .list()
+        .find(
+          (view) => view.id === space && copy !== undefined && host.copyOf(view.entry) === copy,
+        );
+      if (shown === undefined) {
+        throw new AppError({
+          code: "space_unavailable",
+          message: "This space changed since the page showed it. Load it again.",
+          data: { reason: "replaced", retryable: false },
+        });
+      }
+      let result;
+      try {
+        result = await verb("space/claim")(
+          { space: host.spaces.manager.folderOf(shown.entry) },
+          cls,
+        );
+      } catch (error) {
+        throw shownIn(error, host.userHome, platform);
+      }
+      const { backup } = result as { backup?: unknown };
+      return {
+        ...described(result, host.copyOf),
+        ...(typeof backup === "string" ? { backup } : {}),
+      };
     },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");

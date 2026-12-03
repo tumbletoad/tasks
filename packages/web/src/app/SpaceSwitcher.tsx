@@ -110,6 +110,12 @@ export function SpaceSwitcher({
   }, [load]);
 
   const troubles = list === undefined || list === "failed" ? [] : backupTrouble(list);
+  // A space whose snapshot could not be sent is still named, from the list.
+  const shown =
+    name ??
+    (list === undefined || list === "failed"
+      ? undefined
+      : list.spaces.find((item) => item.id === space)?.name);
   const attention =
     list !== undefined &&
     list !== "failed" &&
@@ -143,10 +149,10 @@ export function SpaceSwitcher({
       >
         <Button
           className={styles.trigger}
-          aria-label={t(attention ? "space.switchBackup" : "space.switch", { name: name ?? "" })}
+          aria-label={t(attention ? "space.switchBackup" : "space.switch", { name: shown ?? "" })}
         >
           <span className={styles.name} dir="auto">
-            {name ?? ""}
+            {shown ?? ""}
           </span>
           {attention ? <span className={styles.attention} data-part="backup-attention" /> : null}
           <ChevronIcon />
