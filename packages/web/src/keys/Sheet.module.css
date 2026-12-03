@@ -89,6 +89,29 @@
   text-align: center;
 }
 
+/* Words the top field reads: as typed, in the text's own face, a quiet box like a key's. */
+.word {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--k-sunken);
+  font-family: var(--k-font-mono);
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+  white-space: nowrap;
+}
+
+/* The views: short lines, two to a row, so the twelve of them take six; the projects' line last,
+   with the row's room for its words. */
+@media (min-width: 600px) {
+  .list[data-scope="go"] {
+    grid-template-columns: 7.5rem 1fr 7.5rem 1fr;
+  }
+
+  .list[data-scope="go"] dd:last-child {
+    grid-column: 2 / -1;
+  }
+}
+
 .note {
   display: flex;
   flex-wrap: wrap;

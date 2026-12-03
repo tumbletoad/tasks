@@ -7,14 +7,19 @@
 // characters itself (a menu, a list box, a calendar) or in a dialog, and not at all when the person
 // turned single-letter keys off (for a screen reader or voice control). A character matches the
 // character typed (`event.key`), however the layout produces it: with Shift, or with AltGr.
+//
+// A view is two single keys away: `g`, then the view's letter; `g` then `p` goes to the side menu's
+// projects. The second key only counts while the first waits (`after`); any other key ends the wait
+// and is what it always is.
+import { VIEW_LABEL, VIEWS, type View } from "@ttasks/client/today";
 import type { MessageId } from "../i18n/intl.tsx";
 
 /**
- * Where an action is reached: `page` anywhere in the page, `list` on a task's row, `field` in the
- * top field, `composer` in a task's composer. Focus is in one of the last three at a time; `page`
- * is reached alongside each.
+ * Where an action is reached: `page` anywhere in the page, `go` (a view) anywhere in the page too,
+ * `list` on a task's row, `field` in the top field, `composer` in a task's composer. Focus is in one
+ * of the last three at a time; `page` and `go` are reached alongside each.
  */
-export type KeyScope = "page" | "list" | "field" | "composer";
+export type KeyScope = "page" | "go" | "list" | "field" | "composer";
 
 export interface Binding {
   /** `event.key`: one character, or a named key such as `ArrowDown`, `Escape` or `F2`. */
@@ -23,16 +28,45 @@ export interface Binding {
   readonly mod?: true;
   /** With Shift. A character never says so: the character typed is what counts. */
   readonly shift?: true;
+  /** Pressed while this key waits: `t` after `g`. */
+  readonly after?: string;
 }
 
 export interface KeyAction {
   readonly id: string;
   readonly scope: KeyScope;
   readonly keys: readonly Binding[];
-  readonly label: MessageId;
+  /** None for a key that only starts a sequence: the sheet lists the sequences. */
+  readonly label?: MessageId;
   /** Also while focus is in a text field: a chord with Ctrl, or the field's own keys. */
   readonly inFields?: true;
 }
+
+/** The key that waits for a view's letter, or `p`. */
+const GO = "g";
+
+/** Each view's letter after `g`: one a person can guess from its name. */
+const VIEW_KEYS = {
+  today: "t",
+  inbox: "i",
+  open: "o",
+  waiting: "w",
+  review: "r",
+  backlog: "b",
+  routines: "u",
+  completed: "c",
+  agents: "a",
+  activity: "v",
+  library: "l",
+  trash: "x",
+} as const satisfies Readonly<Record<View, string>>;
+
+const GO_TO = VIEWS.map((view) => ({
+  id: `go-${view}` as const,
+  scope: "go" as const,
+  keys: [{ key: VIEW_KEYS[view], after: GO }],
+  label: VIEW_LABEL[view],
+}));
 
 export const KEYMAP = [
   { id: "new", scope: "page", keys: [{ key: "n" }], label: "keys.new" },
@@ -118,9 +152,20 @@ export const KEYMAP = [
     label: "keys.runFirst",
     inFields: true,
   },
+
+  { id: "go", scope: "go", keys: [{ key: GO }] },
+  ...GO_TO,
+  { id: "go-projects", scope: "go", keys: [{ key: "p", after: GO }], label: "keys.projects" },
 ] as const satisfies readonly KeyAction[];
 
 export type ActionId = (typeof KEYMAP)[number]["id"];
+
+/** The action that goes to `view`. */
+export const goTo = (view: View): ActionId => `go-${view}`;
+
+/** The view an action goes to, if it is one of `g`'s. */
+export const viewOf = (id: ActionId | undefined): View | undefined =>
+  VIEWS.find((view) => goTo(view) === id);
 
 /** A single key: one character typed without Ctrl, Cmd or Alt. */
 export const isSingle = (binding: Binding): boolean =>
@@ -179,29 +224,33 @@ function inModal(target: EventTarget | null | undefined): boolean {
   return dialog !== null && !dialog.hasAttribute("data-window");
 }
 
-/** Whether focus is in a window over the page (window/Window.tsx). */
-export function inWindow(target: EventTarget | null | undefined): boolean {
-  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
-  return target.closest("[data-window]") !== null;
+/**
+ * Whether a window is over the page (window/Window.tsx): the page under it waits, wherever the focus
+ * is, also in the moment a text box that closed in the window leaves the focus nowhere.
+ */
+export function windowOver(): boolean {
+  return typeof document !== "undefined" && document.querySelector("[data-window]") !== null;
 }
 
 /**
  * The action `press` is in `scope`, or undefined. `singleKeys` is the person's setting: off, no
- * single key is anything.
+ * single key is anything. `after` is the key that waits for a second one, if one does.
  */
 export function actionOf(
   press: KeyPress,
   scope: KeyScope,
   singleKeys: boolean,
+  after?: string,
 ): ActionId | undefined {
   // An input method's composition: the key is the composition's (229: Chromium's "Process").
   if (press.isComposing === true || press.keyCode === 229) return undefined;
   const modal = inModal(press.target);
-  if (scope === "page" && modal) return undefined;
+  if ((scope === "page" || scope === "go") && modal) return undefined;
   const field = modal || inField(press.target);
   for (const action of KEYMAP as readonly KeyAction[]) {
     if (action.scope !== scope) continue;
     for (const binding of action.keys) {
+      if (binding.after !== undefined && binding.after !== after) continue;
       if (!matches(press, binding)) continue;
       if (isSingle(binding) && (!singleKeys || field)) continue;
       if (field && action.inFields !== true) continue;
@@ -222,11 +271,14 @@ export function is(press: KeyPress, id: ActionId): boolean {
 }
 
 /** The actions a view offers: the page's, and those of the parts it shows. */
-export function actionsIn(scopes: readonly KeyScope[], singleKeys: boolean): KeyAction[] {
+export function actionsIn(
+  scopes: readonly KeyScope[],
+  singleKeys: boolean,
+): (KeyAction & { readonly label: MessageId })[] {
   return (KEYMAP as readonly KeyAction[]).flatMap((action) => {
-    if (!scopes.includes(action.scope)) return [];
+    if (!scopes.includes(action.scope) || action.label === undefined) return [];
     const keys = action.keys.filter((binding) => singleKeys || !isSingle(binding));
-    return keys.length === 0 ? [] : [{ ...action, keys }];
+    return keys.length === 0 ? [] : [{ ...action, label: action.label, keys }];
   });
 }
 

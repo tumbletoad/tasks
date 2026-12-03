@@ -2,6 +2,7 @@
 // focus back to its pen only while nothing else has taken it. The next place is gone to in the
 // same tick as the box closes, before a frame is drawn: the description's box, in a task's window
 // and in a routine's, the note field, and a picker; the words typed then go there and nowhere else.
+// A page's key pressed in that moment (a new task, Search) waits for the window as it always does.
 // Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -195,5 +196,41 @@ test.describe("[A5.text.focus.e2e] What a person goes to keeps the keys from a t
     await page.keyboard.type("Lumen");
     await expect(find).toHaveValue("Lumen");
     await expect(saved).toHaveText("An hour, with coffee");
+  });
+
+  test("in a task's window: n or Ctrl+K pressed as the brief's box closes leaves the window open and the focus on the brief's pen", async ({
+    page,
+    world,
+  }) => {
+    const window = await taskOpen(page, world, "Book the venue");
+    const pen = window.locator('[data-part="add-summary"]');
+    for (const press of [{ key: "n" }, { key: "k", ctrlKey: true }, { key: "k", metaKey: true }]) {
+      await pen.click();
+      await page.keyboard.type("Two rooms");
+      // The key goes where the focus is in the tick the box closes, before a frame.
+      await page.evaluate((init) => {
+        const kept = window as unknown as { pressedOn?: string };
+        kept.pressedOn = "waiting";
+        const watch = new MutationObserver(() => {
+          if (document.querySelector('[data-part="text-editor"]') !== null) return;
+          watch.disconnect();
+          const at = document.activeElement ?? document.body;
+          kept.pressedOn = at.tagName;
+          at.dispatchEvent(
+            new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }),
+          );
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+      }, press);
+      await page.keyboard.press("Escape");
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { pressedOn?: string }).pressedOn))
+        .not.toBe("waiting");
+      await twoFrames(page);
+      await expect(window, JSON.stringify(press)).toBeVisible();
+      await expect(pen, JSON.stringify(press)).toBeFocused();
+      await expect(page.getByRole("textbox", { name: "New task" })).not.toBeFocused();
+      await expect(page.getByRole("textbox", { name: "Search" })).toHaveCount(0);
+    }
   });
 });

@@ -12,3 +12,26 @@ export function reachList(): boolean {
   row.focus();
   return row === document.activeElement;
 }
+
+/**
+ * Into a view just reached by its keys: its list's row, or the view itself while its rows are on
+ * their way, and the row once they come unless the person moved on. A view without rows keeps the
+ * focus itself, so Tab goes on to its first control.
+ */
+export function arrive(): void {
+  if (reachList()) return;
+  const main = document.getElementById("main");
+  if (main === null) return;
+  main.focus({ preventScroll: true });
+  const rows = new MutationObserver(() => {
+    if (document.activeElement !== main || reachList()) rows.disconnect();
+  });
+  rows.observe(main, { childList: true, subtree: true });
+  main.addEventListener(
+    "blur",
+    () => {
+      rows.disconnect();
+    },
+    { once: true },
+  );
+}

@@ -28,7 +28,7 @@ export function useKeyCaps(): (binding: Binding) => string[] {
         ...(binding.mod === true ? [t(mac ? "key.cmd" : "key.ctrl")] : []),
         ...(binding.shift === true ? [t("key.shift")] : []),
         named === undefined
-          ? binding.mod === true
+          ? binding.mod === true && binding.key.length === 1
             ? binding.key.toUpperCase()
             : binding.key
           : t(named),

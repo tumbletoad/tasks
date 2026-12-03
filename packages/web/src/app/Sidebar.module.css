@@ -131,6 +131,35 @@
   font-weight: 600;
 }
 
+/* A view's letter while `g` waits for one: in its count's place, so nothing beside it moves. */
+.hint {
+  display: none;
+  min-width: 1.25rem;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 4px;
+  color: var(--k-text-2);
+  font-family: var(--k-font-ui);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+/* A view's own, and the `p` of the project `g p` goes to (Shell.tsx marks it). */
+:global([data-going]) .item:is([data-view], [data-go-target]) .hint {
+  display: block;
+  animation: hint var(--k-quick) var(--k-quick-ease);
+}
+
+:global([data-going]) .item:is([data-view], [data-go-target]) .count {
+  display: none;
+}
+
+@keyframes hint {
+  from {
+    opacity: 0;
+  }
+}
+
 /* A counted view that holds nothing keeps its place, quieter and without a count. */
 .item[data-empty="true"]:not([aria-current="page"]):not(:hover) {
   color: var(--k-muted);
