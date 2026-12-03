@@ -4,7 +4,7 @@
 // by keyboard alone, opening a space folder the person has, Skip, a second visit in Settings, a
 // home that changed between the view and the click, removing again, and the space switcher's New
 // space and Open folder. The tests run in order on one worker's install.
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
 import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
@@ -14,6 +14,7 @@ import { TREE_STEP } from "../../packages/storage/src/tree/schema.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { startFresh, SLOW_MS, type FreshWorld } from "./first-run.ts";
 import {
+  answerOf,
   axeFound,
   eachTheme,
   picture,
@@ -399,10 +400,14 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
 });
 
 /** A space another computer wrote in the spaces folder; `older`: at the tree's first revision. */
+/** The space folders `theirs` made, removed after each test: the standard folder offers them. */
+const theirsMade: string[] = [];
+
 async function theirs(fresh: FreshWorld, slug: string, name: string, older: boolean) {
   mkdirSync(fresh.spaces, { recursive: true });
   const options = { name, ownerLabel: "Fixture owner", machineId: newId("m") };
   const folder = join(fresh.spaces, slug);
+  theirsMade.push(folder);
   const checked = await checkedDriver();
   return older
     ? createSpaceWith(checked, folder, options, { steps: [TREE_STEP] })
@@ -438,6 +443,11 @@ async function shots(page: Page, fresh: FreshWorld, name: string): Promise<void>
 }
 
 test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used on this computer from the page", () => {
+  test.afterEach(async ({ fresh }) => {
+    await fresh.forgetSpaces();
+    for (const folder of theirsMade.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
   test("found on the welcome, an older space offers Use it on this computer and opens with a backup made first; a direct tab of one at this version shows it read-only with the same offer", async ({
     page,
     fresh,
@@ -511,7 +521,7 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     const failed =
       "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. Backup: pre-migrate-20261203T020000.000Z-e2-s3.";
     await page.route("**/api/v1/space/list", async (route) => {
-      const response = await route.fetch();
+      const response = await answerOf(route);
       const body = (await response.json()) as { result: { spaces: Record<string, unknown>[] } };
       const spaces = body.result.spaces.map((s) =>
         s["id"] === studio.space.spaceId
@@ -562,7 +572,6 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     await showsSpace(page, "Atelier");
     await expect(offer).toHaveCount(0, { timeout: SLOW_MS });
     await expect(page.getByRole("textbox", { name: "New task" })).toBeEditable();
-    await fresh.forgetSpaces();
   });
 });
 
