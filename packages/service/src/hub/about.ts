@@ -1,7 +1,14 @@
 // Settings > About's answer (contracts/about.ts): the build this service runs, the Agent Monitor's,
-// the platform, and where the program, the data and the backups are, with the home folder as `~`.
+// the platform, where the program, the data and the backups are, with the home folder as `~`, and
+// the links to the licence and the website.
 import { posix, win32 } from "node:path";
+import { RELEASE_REPOSITORY, WEBSITE } from "@ttasks/brand";
 import type { AboutView } from "@ttasks/contracts/about";
+
+const LINKS: AboutView["links"] = {
+  licence: `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`,
+  website: `https://${WEBSITE}`,
+};
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = {
   win32: "Windows",
@@ -19,7 +26,7 @@ export function underHome(path: string, home: string | undefined, platform: Node
   return `~${p.sep}${inside}`;
 }
 
-/** The operating system by name, its release and the processor: "Windows 10.0.26300 x64". */
+/** The operating system by name, its release and the processor: "Linux 6.8.0 x64". */
 export const platformText = (platform: NodeJS.Platform, release: string, arch: string): string =>
   `${OS_NAMES[platform] ?? platform} ${release} ${arch}`;
 
@@ -43,5 +50,6 @@ export function aboutView(facts: AboutFacts, monitor: AboutView["monitor"]): Abo
       data: here(facts.places.data),
       backups: here(facts.places.backups),
     },
+    links: LINKS,
   };
 }

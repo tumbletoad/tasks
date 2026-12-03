@@ -3,7 +3,7 @@
 // data and the backups are, and the licence, privacy and website. After an update the parts can
 // run different builds: the one that differs says what brings it in line. The section shows once
 // the service answered, whole, so nothing moves when an answer comes late.
-import { RELEASE_REPOSITORY, WEBSITE } from "@ttasks/brand";
+import { WEBSITE } from "@ttasks/brand";
 import type { AboutView } from "@ttasks/contracts/about";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button } from "react-aria-components";
@@ -32,8 +32,6 @@ const styles = classes(css, [
 
 type Answer = AboutView | "stale" | "unreachable";
 
-const LICENCE = `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`;
-
 /** This window's build, or a browser tab's word. */
 const windowBuild = (): WindowBuild => (desktop === undefined ? "browser" : desktop.build);
 
@@ -52,6 +50,23 @@ function Facts({ facts, path }: { readonly facts: readonly Fact[]; readonly path
         </Fragment>
       ))}
     </dl>
+  );
+}
+
+/** A link the service gave; its words alone while the service has not answered. */
+function Link({
+  href,
+  children,
+}: {
+  readonly href: string | undefined;
+  readonly children: string;
+}) {
+  return href === undefined ? (
+    children
+  ) : (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
   );
 }
 
@@ -154,22 +169,18 @@ export function About() {
           />
         </div>
       )}
-      <div className={styles.setting} data-setting="terms">
+      <div className={styles.setting} data-setting="terms" tabIndex={-1}>
         <span className={styles.label}>{t("about.terms")}</span>
         <dl className={styles.facts}>
           <dt>{t("about.licence")}</dt>
           <dd>
-            <a href={LICENCE} target="_blank" rel="noreferrer">
-              {t("about.licenceName")}
-            </a>
+            <Link href={view?.links.licence}>{t("about.licenceName")}</Link>
           </dd>
           <dt>{t("about.privacy")}</dt>
           <dd>{t("about.privacyNote")}</dd>
           <dt>{t("about.website")}</dt>
           <dd>
-            <a href={`https://${WEBSITE}`} target="_blank" rel="noreferrer">
-              {WEBSITE}
-            </a>
+            <Link href={view?.links.website}>{WEBSITE}</Link>
           </dd>
         </dl>
         <p className={styles.description}>{t("about.notices")}</p>

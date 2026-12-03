@@ -15,12 +15,16 @@ const TOKEN = "token-that-stays-secret";
 
 const ABOUT = {
   service: { version: "0.4.0", build: "r40" },
-  platform: "Windows 10.0.26100 x64",
+  platform: "Windows 10.0.0 x64",
   monitor: { fits: true, build: { version: "0.2.1", build: "m21" } },
   places: {
     program: "~\\AppData\\Local\\Programs\\ttasks\\0.4.0",
     data: "~\\.ttasks",
     backups: "~\\.ttasks-backups",
+  },
+  links: {
+    licence: "https://github.com/tumbletoad/tasks/blob/main/LICENSE",
+    website: "https://ttasks.app",
   },
 };
 
@@ -175,7 +179,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
       "This page": "0.4.0, build r40",
       "This window": "0.4.0, build r40",
       TTAM: "0.2.1, build m21",
-      System: "Windows 10.0.26100 x64",
+      System: "Windows 10.0.0 x64",
       Program: "~\\AppData\\Local\\Programs\\ttasks\\0.4.0",
       Data: "~\\.ttasks",
       Backups: "~\\.ttasks-backups",
@@ -183,6 +187,10 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
       Website: "ttasks.app",
     });
     expect(facts()["Privacy"]).toContain("No telemetry.");
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "https://github.com/tumbletoad/tasks/blob/main/LICENSE",
+      "https://ttasks.app",
+    ]);
     // Every part runs the same build: nothing asks the person to do anything.
     expect(container.querySelectorAll('[role="status"]:not(:empty)')).toHaveLength(0);
   });
@@ -227,6 +235,9 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
     about = "lost";
     await render();
     expect(facts()["TTasks"]).toBe("Did not answer");
+    // The links come with the service's answer: without it, their words alone.
+    expect(facts()["Licence"]).toBe("Sustainable Use License 1.0");
+    expect(container.querySelectorAll("a")).toHaveLength(0);
     expect(container.textContent).toContain("TTasks's service did not answer. Try again.");
     about = ABOUT;
     await press(button("Try again"));
@@ -281,7 +292,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
         "This page: 0.4.0, build r40",
         "This window: 0.3.0, build r30",
         "TTAM: Did not answer",
-        "System: Windows 10.0.26100 x64",
+        "System: Windows 10.0.0 x64",
         "",
       ].join("\n"),
     ]);
