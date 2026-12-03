@@ -330,7 +330,8 @@ jobs:
 
       # Windows' per-user install from the same files with their own install script: the Start
       # menu entry, the PATH entry and the Apps entry read back, the installed window says ready
-      # and takes a second start, and the uninstall's steps take the install away again
+      # and takes a second start, and the real `ttasks uninstall --delete-settings`, a new install and
+      # `ttasks uninstall --delete-data` take it away again as a person runs them
       # (tests/desktop/smoke-windows-install.ts).
       - name: The per-user install, its entries and window, and its uninstall
         if: matrix.platform == 'win-x64'
