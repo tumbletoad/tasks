@@ -11,7 +11,7 @@
   "app.window.failed": "{product} opened in the browser because its window did not start. Run {cli} open in a terminal to see why.",
   "app.window.scope": "The profile lets the window of every account's {product} install under /home use the sandbox.",
   "app.window.dismiss": "Got it",
-  "app.noSpace": "This space is not on this computer's list of spaces now.",
+  "app.noSpace": "This space is not open on this computer.",
   "app.pickSpace": "Choose a space.",
   "app.unknownSpace": "This link names a space this machine does not have, so no space was opened.",
   "app.skip": "Skip to the list",

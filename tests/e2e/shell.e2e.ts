@@ -564,7 +564,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     // An ID of no space here: its page says so, and sends nobody to the command line.
     await signIn(page, world, `/s/sp_${"0".repeat(26)}`);
     await expect(page.locator('[data-part="not-shown"]')).toContainText(
-      "This space is not on this computer's list of spaces now.",
+      "This space is not open on this computer.",
     );
     await expect(page.getByText(`${CLI_NAME} space list`)).toHaveCount(0);
     await expect(page).toHaveURL(/\/s\/sp_0{26}/);
@@ -599,7 +599,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     await signIn(page, world, `/s/${away}`);
     const said = page.locator('[data-part="not-shown"]');
     await expect(said).toContainText(missing);
-    await expect(page.getByText("not on this computer's list")).toHaveCount(0);
+    await expect(page.getByText("This space is not open on this computer.")).toHaveCount(0);
     unread = true;
     await page.reload();
     await expect(said).toContainText("What this space is now could not be read.");
