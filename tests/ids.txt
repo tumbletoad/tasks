@@ -70,6 +70,7 @@ A1.5.rescue.damaged
 A1.5.rescue.registered
 A1.5.rescue.whole
 A1.5.restore.claim
+A1.5.restore.claim-in-place
 A1.5.restore.crash-windows
 A1.5.restore.failed-keeps-state
 A1.5.restore.new-folder
@@ -113,6 +114,7 @@ A2.3.1.hub.space-way-out
 A2.3.1.hub.spaces-not-remembered
 A2.3.1.hub.spaces-remembered
 A2.3.1.hub.startup
+A2.3.1.hub.use-here
 A2.3.10.1.recover.id-check
 A2.3.10.5.copies.e2e
 A2.3.10.5.copies.e2e-first-load
@@ -798,6 +800,7 @@ A7.3.12.e2e.effort-sort
 A7.3.12.e2e.equals-filter
 A7.3.12.e2e.priority-circle
 A7.3.12.e2e.sidebar-fixed
+A7.3.12.e2e.use-here
 A7.3.12.found.page
 A7.3.12.found.place
 A7.3.12.launch.e2e.left-out

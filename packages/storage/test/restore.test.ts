@@ -13,6 +13,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { backupSpace, backupSpaceWith, type BackupRecord } from "../src/backup/backup.ts";
+import { listBackups } from "../src/backup/list.ts";
 import { StorageError } from "../src/errors.ts";
 import { newId, type Id } from "../src/ids.ts";
 import { DATABASE_FILE, MANIFEST_FILE, MANIFEST_MAX_BYTES, readManifest } from "../src/manifest.ts";
@@ -41,7 +42,7 @@ import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./
 import { markOlderBackup } from "./older-format.ts";
 import { encodeRevision } from "../src/schema.ts";
 import { standIn0102, STEPS_1_2 } from "./stand-in-steps.ts";
-import { blocked, rejection, sent } from "./worker-helpers.ts";
+import { blocked, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
 
 const folders = tempFolders("restore");
 const OTHER_MACHINE: Id<"m"> = "m_7q7k9d2xw8f4r6t1c5v0b2n8aa";
@@ -284,7 +285,16 @@ describe("[A1.5.restore.read-only-copy] a backup restored into a new folder is a
 
     // The claim: a new epoch above every known one, a new incarnation, one commit that also ends
     // the copy state, in the one commits.ops format.
-    const claim = await w.claimSpace(target, { machine: FIXTURE_MACHINE, knownEpochs: [4] });
+    const claim = await w.claimSpace(target, {
+      machine: FIXTURE_MACHINE,
+      spaceId: backup.sidecar.space_id,
+      backupDir: backupsBeside(target),
+      knownEpochs: [4],
+    });
+    // Behind a backup of the copy as it was, kept until it is removed.
+    expect(
+      listBackups(backupsBeside(target)).backups.map((b) => [b.name, b.sidecar?.kind, b.state]),
+    ).toEqual([[claim.backup, "pre-claim", "ok"]]);
     expect(claim.epoch).toBe(5);
     expect(claim.incarnation).not.toBe(backup.sidecar.incarnation);
     expect(claim.seq).toBe(seq + 1);
@@ -349,10 +359,14 @@ describe("[A1.5.restore.read-only-copy] a backup restored into a new folder is a
     expect(result.incarnation).toBe(claim.incarnation);
     expect(result.seq).toBe(seq + 2);
     await writer.close();
-    // A claim again is refused: it is no read-only copy any more.
-    expect((await rejection(w.claimSpace(target, { machine: FIXTURE_MACHINE }))).code).toBe(
-      "STORAGE_MISUSE",
-    );
+    // A claim again is refused, before any backup: it is no read-only copy any more.
+    const claimAgain = {
+      machine: FIXTURE_MACHINE,
+      spaceId: backup.sidecar.space_id,
+      backupDir: backupsBeside(target),
+    };
+    expect((await rejection(w.claimSpace(target, claimAgain))).code).toBe("STORAGE_MISUSE");
+    expect(listBackups(backupsBeside(target)).backups).toHaveLength(1);
 
     // The original space is untouched.
     expectSameTree(treeDigest(folder), originalTree);
@@ -480,9 +494,12 @@ describe("[A1.5.restore.one-writer] restore in place, recovery and a claim hold 
     // space ID, which one writer per space refuses while the original is open.
     const target = join(folders.make(), "mira");
     await restoreBackup(await checkedDriver(), backup.file, target);
-    expect((await rejection(w.claimSpace(target, { machine: FIXTURE_MACHINE }))).code).toBe(
-      "SPACE_WRITER_TAKEN",
-    );
+    const claim = {
+      machine: FIXTURE_MACHINE,
+      spaceId: backup.sidecar.space_id,
+      backupDir: backupsBeside(folder),
+    };
+    expect((await rejection(w.claimSpace(target, claim))).code).toBe("SPACE_WRITER_TAKEN");
     expect((await readFacts(target)).space.transfer).not.toBeNull();
     // The writer still writes, and nothing moved.
     const result = await writer.submit(
@@ -977,4 +994,81 @@ describe("[A1.5.space.lineage-bound] the lineage against space.json's 64 KiB", (
     );
     expect((await readFacts(folder)).space.lineage.incarnations).toHaveLength(1001);
   });
+});
+
+describe("[A1.5.restore.claim-in-place] a space another machine or an earlier install wrote is claimed where it is", () => {
+  test("behind a backup taken before anything in the folder changes; an older revision then upgrades as this machine's", async () => {
+    const made = await createFixtureSpace(folders.make(), "mira", { machineId: OTHER_MACHINE });
+    const folder = made.folder;
+    // A build one step on: the space is at an older revision, and another machine owns it.
+    const w = await workerWithSteps("1.2");
+    workers.push(w);
+    const refused = await rejection(
+      w.openSpaceWriter(folder, { backupDir: backupsBeside(folder), machine: FIXTURE_MACHINE }),
+    );
+    expect(refused.code).toBe("SPACE_NEEDS_MIGRATION");
+
+    // space.json missing, as a moved folder may leave it: a writer's open would write it again.
+    rmSync(join(folder, MANIFEST_FILE));
+    const bytes = () => readFileSync(join(folder, DATABASE_FILE)).toString("hex");
+    const before = bytes();
+    const claim = { machine: FIXTURE_MACHINE, spaceId: made.space.spaceId };
+
+    // Another space than the one named: refused, nothing written.
+    const other = { ...claim, spaceId: newId("sp"), backupDir: backupsBeside(folder) };
+    expect((await rejection(w.claimSpace(folder, other))).code).toBe("SPACE_ID_MISMATCH");
+    // No backup can be made: nothing is claimed, and the folder is as it was.
+    const away = { ...claim, backupDir: join(folders.make(), "not-there") };
+    expect((await rejection(w.claimSpace(folder, away))).code).toBe("BACKUP_FAILED");
+    expect(bytes()).toBe(before);
+    expect(existsSync(join(folder, MANIFEST_FILE))).toBe(false);
+    expect((await readFacts(folder)).space.authority).toEqual(made.space.authority);
+
+    const claimed = await w.claimSpace(folder, { ...claim, backupDir: backupsBeside(folder) });
+    // The backup holds the space as the other machine left it.
+    const [backup] = listBackups(backupsBeside(folder)).backups;
+    expect(backup?.name).toBe(claimed.backup);
+    expect(backup?.sidecar).toMatchObject({
+      kind: "pre-claim",
+      space_id: made.space.spaceId,
+      epoch: made.space.authority.epoch,
+      incarnation: made.space.authority.incarnation,
+      seq: made.space.lastSeq,
+    });
+    const facts = await readFacts(folder);
+    expect(facts.space.authority).toMatchObject({
+      machineId: TEST_MACHINE,
+      epoch: made.space.authority.epoch + 1,
+      incarnation: claimed.incarnation,
+    });
+    expect(facts.space.lineage.incarnations.at(-1)).toMatchObject({
+      kind: "claim",
+      machine_id: TEST_MACHINE,
+      parent: { incarnation: made.space.authority.incarnation, through_seq: made.space.lastSeq },
+    });
+    expect(readManifest(folder).state).toBe("present");
+
+    // This machine's now: its open upgrades it behind its own barrier backup, and it takes writes.
+    const writer = await w.openSpaceWriter(folder, {
+      backupDir: backupsBeside(folder),
+      machine: FIXTURE_MACHINE,
+    });
+    expect(writer.migration?.to).toEqual({ major: 1, minor: 2 });
+    const result = await writer.submit(
+      createRequest(writer.spaceId, ownerCredential(await ownerOf(folder)), "Here now"),
+    );
+    expect(result.status).toBe("applied");
+    expect(result.incarnation).toBe(claimed.incarnation);
+    await writer.close();
+    expect(
+      listBackups(backupsBeside(folder))
+        .backups.map((b) => b.sidecar?.kind)
+        .sort(),
+    ).toEqual(["pre-claim", "pre-migrate"]);
+    // It is this machine's: there is nothing more to claim, and no backup is taken for it.
+    expect(
+      (await rejection(w.claimSpace(folder, { ...claim, backupDir: backupsBeside(folder) }))).code,
+    ).toBe("STORAGE_MISUSE");
+    expect(listBackups(backupsBeside(folder)).backups).toHaveLength(2);
+  }, 120_000);
 });

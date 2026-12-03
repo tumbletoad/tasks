@@ -236,8 +236,12 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
     const change = await service.spaceManager.claim(0);
     expect(change.epoch).toBe(8);
     expect(service.spaces()).toEqual([{ entry: 0, state: "open", id: original.space.spaceId }]);
-    expect(readSpaceSettings(stateOf(home), original.space.spaceId).seen).toEqual(change);
-    // Only a read-only copy is claimed.
+    expect(readSpaceSettings(stateOf(home), original.space.spaceId).seen).toEqual({
+      epoch: change.epoch,
+      incarnation: change.incarnation,
+    });
+    expect(change.backup).toMatch(/^pre-claim-/u);
+    // A space this machine has open is not claimed.
     await expect(service.spaceManager.claim(0)).rejects.toMatchObject({ code: "STORAGE_MISUSE" });
   }, 120_000);
 
@@ -251,7 +255,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
         state: "read_only",
         reason: "not_authority",
         id: other.space.spaceId,
-        message: expect.stringContaining("Another machine owns this space") as unknown,
+        message: expect.stringContaining("used this space last") as unknown,
       },
     ]);
     expect(events(home, "space.read_only")).toEqual([

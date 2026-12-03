@@ -59,7 +59,10 @@ export function goneOf(was: SpaceHead | undefined, now: SpaceHead): Gone {
   const folder = now.folder === undefined ? {} : { folder: now.folder };
   if (now.restored !== undefined) return { why: "restored_copy", ...folder };
   if (was.folder !== now.folder) return { why: "other_folder", ...folder };
-  return { why: was.restored !== undefined ? "claimed" : "restored", ...folder };
+  // The same folder under a new authority: a claim, of a restored copy or of a space another
+  // computer used last; else a restore over it.
+  const claimed = was.restored !== undefined || was.read_only?.reason === "not_authority";
+  return { why: claimed ? "claimed" : "restored", ...folder };
 }
 
 export interface LiveState {
@@ -91,6 +94,13 @@ export interface LiveState {
   /** The space's statuses and effort scale. */
   readonly scales: Scales;
 }
+
+/**
+ * The tab shows nothing of its space and will not: no snapshot came, and the service said it has
+ * none for this tab, or the copy it was opened for is gone. A tab still loading is not this.
+ */
+export const showsNothing = (state: LiveState): boolean =>
+  state.space === undefined && (state.gone !== undefined || state.phase === "no_space");
 
 /** What one frame touched besides rows: tasks whose thread or row changed, and launches. */
 export interface Touched {

@@ -284,8 +284,12 @@ export interface SpaceWriterOptions {
 }
 
 export interface ClaimCopyOptions {
-  /** This machine: the claimed copy's new authority. */
+  /** This machine: the claimed space's new authority. */
   machine: MachineInfo;
+  /** The space the caller means: the folder must still hold it, or the claim is refused. */
+  spaceId: Id<"sp">;
+  /** The space's backups folder, which must be there: its pre-claim backup goes there. */
+  backupDir: string;
   /** Epochs this machine knows for the space besides the copy's (`spaces_seen`, M1.08). */
   knownEpochs?: readonly number[];
   /** The lowest next task reference the claimed copy may give (restore/claim.ts). */
@@ -605,13 +609,19 @@ export class StorageWorker {
   }
 
   /**
-   * Claims a read-only copy, a backup restored into a new folder (A1 3.18, A6 3.5): a new epoch
-   * above every one this machine knows and a new incarnation, in one commit that also ends the
-   * copy state. It runs on the space's writer, under the space's claim for this process, and
-   * closes it again. A space that is no read-only copy is refused (STORAGE_MISUSE). Its next
-   * openSpaceWriter migrates it when its revision is older.
+   * Makes the space in `folder` this machine's where it is (A1 3.18, A6 3.5): a read-only copy (a
+   * backup restored into a new folder), or a space another machine or an earlier install wrote.
+   * Under the space's writer.lock and its claim for this process, and before the writer's open
+   * changes anything in the folder, the worker takes a proven `pre-claim` backup; then a new epoch
+   * above every one this machine knows and a new incarnation, in one commit that also ends a copy
+   * state; then it closes the writer. A space this machine already writes is refused
+   * (STORAGE_MISUSE), another space than `spaceId` with UnexpectedSpace. Its next openSpaceWriter
+   * migrates it when its revision is older.
    */
-  async claimSpace(folder: string, options: ClaimCopyOptions): Promise<RestoreClaim> {
+  async claimSpace(
+    folder: string,
+    options: ClaimCopyOptions,
+  ): Promise<RestoreClaim & { backup: string }> {
     const { machine, appVersion, busyTimeoutMs } = options;
     const dir = checkSpacePath(folder);
     const settings = {
@@ -621,9 +631,7 @@ export class StorageWorker {
     const { claim, info: probe } = await this.#claimSpace(dir, settings);
     try {
       if (probe === undefined) throw misuse("A claim reads the space ID");
-      if (!probe.readOnlyReasons.includes("read_only_copy")) {
-        throw misuse("Only a read-only copy is claimed");
-      }
+      if (probe.spaceId !== options.spaceId) throw new UnexpectedSpace();
       const { info } = await this.#openClaimed(
         claim,
         dir,
@@ -632,6 +640,7 @@ export class StorageWorker {
         settings,
         {
           kind: "claim",
+          backupDir: options.backupDir,
           knownEpochs: [...(options.knownEpochs ?? [])],
           ...(options.refFloor === undefined ? {} : { refFloor: options.refFloor }),
         },

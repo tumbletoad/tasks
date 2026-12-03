@@ -725,6 +725,8 @@ export interface SpaceWriterOpening {
   readonly dbPath: string;
   /** The space ID phase 1 read from the database. Phase 2 refuses another (SPACE_CHANGED). */
   readonly spaceId: Id<"sp">;
+  /** The space row phase 1 read, under its opener's lock. */
+  readonly space: SpaceRow;
   /**
    * Phase 2: the inspection hook, the writer's pragmas and space.json. A refusal or failure
    * closes the connection.
@@ -862,6 +864,7 @@ function beginWriter(
   return {
     dbPath,
     spaceId: facts.space.spaceId,
+    space: facts.space,
     finish: () => {
       if (state !== "open") throw misuse("This writer's open has already finished or closed");
       state = "finished";

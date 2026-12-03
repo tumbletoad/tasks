@@ -17,6 +17,7 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
       `${CLI_NAME} space recover <folder>`,
     );
     expect(wayOutOf("read_only", "read_only_copy")).toContain(`${CLI_NAME} space claim <folder>`);
+    expect(wayOutOf("read_only", "not_authority")).toContain(`${CLI_NAME} space claim <folder>`);
     expect(wayOutOf("open", "needs_recovery")).toBeUndefined();
     expect(wayOutOf("opening", undefined)).toBeUndefined();
   });

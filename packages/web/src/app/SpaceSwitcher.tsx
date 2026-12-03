@@ -65,9 +65,15 @@ const RELIST_MS = 5 * 60_000;
 export function SpaceSwitcher({
   space,
   name,
+  named,
 }: {
   readonly space: string;
   readonly name: string | undefined;
+  /**
+   * The tab shows nothing of its space: the name comes from the list instead. A tab still loading
+   * shows none, so a shown name means the space is loaded.
+   */
+  readonly named: boolean;
 }) {
   const t = useT();
   const api = useMachineApi();
@@ -110,6 +116,11 @@ export function SpaceSwitcher({
   }, [load]);
 
   const troubles = list === undefined || list === "failed" ? [] : backupTrouble(list);
+  const shown =
+    name ??
+    (!named || list === undefined || list === "failed"
+      ? undefined
+      : list.spaces.find((item) => item.id === space)?.name);
   const attention =
     list !== undefined &&
     list !== "failed" &&
@@ -143,10 +154,10 @@ export function SpaceSwitcher({
       >
         <Button
           className={styles.trigger}
-          aria-label={t(attention ? "space.switchBackup" : "space.switch", { name: name ?? "" })}
+          aria-label={t(attention ? "space.switchBackup" : "space.switch", { name: shown ?? "" })}
         >
           <span className={styles.name} dir="auto">
-            {name ?? ""}
+            {shown ?? ""}
           </span>
           {attention ? <span className={styles.attention} data-part="backup-attention" /> : null}
           <ChevronIcon />

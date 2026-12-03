@@ -12,18 +12,24 @@ export interface SpaceItem {
   readonly state: string;
   /** Why it is read-only or unavailable: a fixed word, such as `needs_recovery`. */
   readonly reason?: string;
+  /** Why it is read-only or not open, and what to do, in the service's words. */
+  readonly message?: string;
   /** Why its backups are not working, while it is open: a fixed word, such as `disk_full`. */
   readonly backup?: string;
   /** A restored copy not claimed: when it was restored, and the backup file it came from. */
   readonly restored?: { readonly at: string; readonly backup?: string };
-  /** A restored copy's folder, as the person reads it (the home as `~`). */
+  /** Its folder, as the person reads it (the home as `~`). */
   readonly folder?: string;
+  /** The copy it is served as, while it is served: what a call about that copy names. */
+  readonly copy?: string;
 }
 
-/** A space that never opened: it has no ID or name yet. */
+/** A space that never opened: it has no name yet, and its ID only as its entry names it. */
 export interface UnopenedSpace {
+  readonly id?: string;
   readonly state: string;
   readonly reason?: string;
+  readonly message?: string;
 }
 
 export interface SpaceList {
@@ -34,6 +40,7 @@ export interface SpaceList {
 }
 
 const REASON = /^[a-z_]{1,40}$/u;
+const COPY = /^[0-9a-f]{24}$/u;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -42,24 +49,38 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 export const isServed = (space: SpaceItem | UnopenedSpace): boolean =>
   space.state === "open" || space.state === "read_only";
 
-/** A space the person cannot open now, and the word that picks what to tell them. */
+/** A space the person cannot open now, and what to tell them. */
 export interface NotOpen {
   readonly name?: string;
-  /** A reason such as `needs_recovery`, `opening`, or `other`. */
+  /** `opening`, or another word when the service gave no words of its own. */
   readonly why: string;
+  /** Why, and what to do, in the service's words. */
+  readonly message?: string;
 }
 
 /** The spaces of `list` that are not open now, named ones first. */
 export function notOpen(list: SpaceList): NotOpen[] {
-  const why = (s: SpaceItem | UnopenedSpace) =>
-    s.reason ?? (s.state === "opening" ? "opening" : "other");
+  const of = (s: SpaceItem | UnopenedSpace) => ({
+    why: s.state === "opening" ? "opening" : (s.reason ?? "other"),
+    ...(s.message === undefined ? {} : { message: s.message }),
+  });
   return [
     ...list.spaces
       .filter((s) => !isServed(s))
-      .map((s) => ({ ...(s.name === "" ? {} : { name: s.name }), why: why(s) })),
-    ...list.unopened.filter((s) => !isServed(s)).map((s) => ({ why: why(s) })),
+      .map((s) => ({ ...(s.name === "" ? {} : { name: s.name }), ...of(s) })),
+    ...list.unopened.filter((s) => !isServed(s)).map(of),
   ];
 }
+
+/**
+ * Whether Use it on this computer is offered for `space` as a tab shows `copy` (none: whatever copy
+ * is served): served read-only because another computer, or an earlier install, used it last.
+ */
+export const usableHere = (space: SpaceItem | undefined, copy: string | undefined): boolean =>
+  space?.state === "read_only" &&
+  space.reason === "not_authority" &&
+  space.copy !== undefined &&
+  (copy === undefined || copy === space.copy);
 
 /** An open space whose backups are not working, and the word that picks what to tell them. */
 export interface BackupTrouble {
@@ -93,7 +114,11 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
   if (!isRecord(value) || !Array.isArray(value["spaces"])) throw new Error("No space list");
   const reasonOf = (s: Record<string, unknown>) => {
     const reason = s["reason"];
-    return typeof reason === "string" && REASON.test(reason) ? { reason } : {};
+    const message = s["message"];
+    return {
+      ...(typeof reason === "string" && REASON.test(reason) ? { reason } : {}),
+      ...(typeof message === "string" && message.length <= 2000 ? { message } : {}),
+    };
   };
   const backupOf = (s: Record<string, unknown>) => {
     const backup = s["backup"];
@@ -101,7 +126,6 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
   };
   const restoredOf = (s: Record<string, unknown>) => {
     const restored = s["restored"];
-    const folder = s["folder"];
     if (!isRecord(restored) || typeof restored["at"] !== "string") return {};
     const file = restored["backup"];
     return {
@@ -109,7 +133,14 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
         at: restored["at"],
         ...(typeof file === "string" ? { backup: file } : {}),
       },
+    };
+  };
+  const placeOf = (s: Record<string, unknown>) => {
+    const folder = s["folder"];
+    const copy = s["copy"];
+    return {
       ...(typeof folder === "string" ? { folder } : {}),
+      ...(typeof copy === "string" && COPY.test(copy) ? { copy } : {}),
     };
   };
   const spaces = value["spaces"].flatMap((s): SpaceItem[] =>
@@ -126,13 +157,22 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
             ...reasonOf(s),
             ...backupOf(s),
             ...restoredOf(s),
+            ...placeOf(s),
           },
         ]
       : [],
   );
   const unopened = (Array.isArray(value["unopened"]) ? value["unopened"] : []).flatMap(
     (s): UnopenedSpace[] =>
-      isRecord(s) && typeof s["state"] === "string" ? [{ state: s["state"], ...reasonOf(s) }] : [],
+      isRecord(s) && typeof s["state"] === "string"
+        ? [
+            {
+              ...(typeof s["id"] === "string" && SPACE_ID.test(s["id"]) ? { id: s["id"] } : {}),
+              state: s["state"],
+              ...reasonOf(s),
+            },
+          ]
+        : [],
   );
   const chosen = value["default"];
   return {

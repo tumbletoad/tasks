@@ -64,14 +64,16 @@ export const SPACE_HELP = `Usage: ttasks space <command> [arguments] [--json]
                                            one does not take the default
   rescue [<space>]                         Write the rows that can still be read into the space's
                                            exchange/rescued folder
-  claim [<space>]                          Make a restored copy this machine's
+  claim [<space>]                          Make a restored copy, or a space another computer
+                                           used last, this machine's where it is, behind a
+                                           backup
   recover [<space>]                        Play back a space's rollback journal (also: ttasks recover)
   use <space>                              Make it the default: what a new tab and a command
                                            without --space open
 
 <space> is an ID, a name or a folder. Without one: --space, TTASKS_SPACE, the default space
 (ttasks space use), else the one space the service serves; recover takes the space that needs it
-and claim the restored copy. One copy of a space is open at a time: an ID or a name means the
+and claim the restored copy or the space another computer used last. One copy of a space is open at a time: an ID or a name means the
 folder that serves it, and a closed copy is named by its folder. <backup> is a file, or a name
 ttasks space backups prints. A space
 stays open or closed as you left it, also after a restart: the service records it in machine.toml.
@@ -214,7 +216,7 @@ function restoredLine(row: SpaceRow, restored: NonNullable<SpaceRow["restored"]>
 
 /** Whether `space claim` takes the space as it is now. */
 const claimable = (row: Pick<SpaceRow, "state" | "reason">): boolean =>
-  row.state === "read_only" && row.reason === "read_only_copy";
+  row.state === "read_only" && (row.reason === "read_only_copy" || row.reason === "not_authority");
 
 function printSpace(io: Io, row: SpaceRow, verb: string, isDefault = false): void {
   // A space not served since the start (closed, or unavailable) has no name read yet.
@@ -436,13 +438,13 @@ export async function spaceCommand(
       case "recover": {
         const o = options(rest, [], []);
         if (o.positional.length > 1) throw new UsageError(`ttasks space ${sub} takes one <space>`);
-        // Unnamed, `recover` takes the one space that needs a recovery and `claim` the one restored
-        // copy, before the default.
+        // Unnamed, `recover` takes the one space that needs a recovery and `claim` the one it takes,
+        // before the default.
         const prefer: Unnamed["prefer"] =
           sub === "recover"
             ? (row) => row.reason === "needs_recovery"
             : sub === "claim"
-              ? (row) => row.restored !== undefined
+              ? claimable
               : undefined;
         const space = await whichSpace(io, globals, o.positional[0], call, {
           ...(prefer === undefined ? {} : { prefer }),
@@ -460,6 +462,10 @@ export async function spaceCommand(
           } else {
             const verb = { close: "Closed ", claim: "Claimed ", recover: "Recovered " }[sub];
             printSpace(io, result["space"] as SpaceRow, verb);
+            if (typeof result["backup"] === "string") {
+              io.stdout(`The space as it was before the claim is in the backup ${result["backup"]}
+`);
+            }
             // The warning at a claim, in the service's words.
             if (typeof result["warning"] === "string") io.stdout(`${result["warning"]}\n`);
             printNotRemembered(io, result);

@@ -368,9 +368,12 @@ describe("[A1.5.writer.cross-process] one writer per space across processes: wri
     await restoreBackup(await checkedDriver(), backup.file, copy);
     const copyLock = await holder("lock", join(copy, WRITER_LOCK_FILE));
     expect(copyLock.ready).toEqual({ ready: true });
-    expect((await rejection(w.claimSpace(copy, { machine: FIXTURE_MACHINE }))).code).toBe(
-      "SPACE_LOCKED_ELSEWHERE",
-    );
+    const claim = {
+      machine: FIXTURE_MACHINE,
+      spaceId: backup.sidecar.space_id,
+      backupDir: backupsBeside(copy),
+    };
+    expect((await rejection(w.claimSpace(copy, claim))).code).toBe("SPACE_LOCKED_ELSEWHERE");
     expect((await readFacts(copy)).space.transfer).not.toBeNull();
     await copyLock.close();
 
@@ -471,9 +474,12 @@ describe("[A1.5.writer.cross-process] one writer per space across processes: wri
     });
     await restoreBackup(await checkedDriver(), again.file, copy);
     linkSync(join(copy, DATABASE_FILE), join(parent, "copy.db"));
-    expect((await rejection(w.claimSpace(copy, { machine: FIXTURE_MACHINE }))).code).toBe(
-      "SPACE_DATABASE_LINKED",
-    );
+    const claim = {
+      machine: FIXTURE_MACHINE,
+      spaceId: again.sidecar.space_id,
+      backupDir: backupsBeside(copy),
+    };
+    expect((await rejection(w.claimSpace(copy, claim))).code).toBe("SPACE_DATABASE_LINKED");
     expect(existsSync(join(copy, WRITER_LOCK_FILE))).toBe(false);
   }, 120_000);
 

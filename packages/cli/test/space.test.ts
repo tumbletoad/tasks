@@ -624,7 +624,7 @@ describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says wh
 });
 
 describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it names work", () => {
-  test("another machine's space: claim names the way that works, the way works, and the claim prints A6's warning", async () => {
+  test("another computer's space: the list names claim, which takes it where it is behind a backup and prints A6's warning", async () => {
     const theirs = join(world.root, "s", "theirs");
     createSpace(await checkedDriver(), theirs, {
       name: "Theirs",
@@ -637,42 +637,27 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
       state: "read_only",
       reason: "not_authority",
     });
-    const refused = await user(["space", "claim", theirs]);
-    expect(refused.code).toBe(2);
-    expect(refused.stderr).toContain("This space belongs to another machine");
-    for (const step of [
-      `${CLI_NAME} space export <folder>`,
-      `${CLI_NAME} space close <folder>`,
-      `${CLI_NAME} space restore <bundle> --to <new folder>`,
-      `${CLI_NAME} space claim <new folder>`,
-    ]) {
-      expect(refused.stderr).toContain(step);
-    }
+    const listed = await user(["space", "list"]);
+    expect(listed.stdout).toContain(`To work in it on this computer, run: ${CLI_NAME} space claim`);
 
-    // The way, as it is printed.
-    const exported = await user(["space", "export", theirs]);
-    expect(exported.code, exported.stdout + exported.stderr).toBe(0);
-    const bundle = /^Exported to (.+) \(seq /mu.exec(exported.stdout)?.[1] ?? "";
-    expect(bundle).not.toBe("");
-    expect((await user(["space", "close", theirs])).code).toBe(0);
-    const mine = join(world.root, "s", "theirs-mine");
-    const restored = await user(["space", "restore", bundle, "--to", mine]);
-    expect(restored.code, restored.stdout + restored.stderr).toBe(0);
-    const claimed = await user(["space", "claim", mine]);
+    const claimed = await user(["space", "claim", theirs]);
     expect(claimed.code, claimed.stdout + claimed.stderr).toBe(0);
     expect(claimed.stdout).toMatch(/^Claimed Theirs .* open /mu);
+    expect(claimed.stdout).toMatch(
+      /^The space as it was before the claim is in the backup pre-claim-\S+$/mu,
+    );
     expect(claimed.stdout).toContain(
       "If another machine still has this space, its later changes will not appear here.\n",
     );
     // An open space is not claimed, and says why.
-    const again = await user(["space", "claim", mine, "--json"]);
+    const again = await user(["space", "claim", theirs, "--json"]);
     expect(again.code).toBe(2);
     expect(parsed(again.stdout)).toMatchObject({
       error: {
         message: "This space takes writes on this machine already: there is nothing to claim.",
       },
     });
-    expect((await user(["space", "close", mine])).code).toBe(0);
+    expect((await user(["space", "close", theirs])).code).toBe(0);
   }, 240_000);
 
   test("[A1.5.restore.own-space] a backup's file named with a space, by its argument or --space, restores only a backup of that space; named alone, it restores the space it holds", async () => {

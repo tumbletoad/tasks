@@ -32,7 +32,12 @@ const WAYS: Partial<Record<SpaceReason, string>> = {
   other_space:
     "This folder holds another space than the one this machine opened there, so it is not " +
     "opened. Put the original folder back, or change the space's entry in machine.toml.",
-  not_authority: "Another machine owns this space, so it is read-only here. Change it there.",
+  not_authority:
+    `Another computer, or an earlier install of ${PRODUCT_NAME} on this one, used this space last, ` +
+    "so it is read-only here. To work in it on this computer, run: " +
+    `${CLI_NAME} space claim <folder>. A backup is made first. Only one computer works in a ` +
+    "space folder: if another computer still opens this folder, such as a shared or synced " +
+    "folder, leave it as it is.",
   read_only_copy:
     "This is a restored copy, to look inside: nothing in it can be changed. Close it when you " +
     `are done (${CLI_NAME} space close <folder>), or make it the space from now on: ` +

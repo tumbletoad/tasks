@@ -192,9 +192,12 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     // The copy is claimed: the tab says so, offers to load it as it is now, and writes nothing
     // more. Its words stay, to copy.
     await world.space("claim", { space: copyFolder });
-    await expect(gone).toContainText(`This copy of ${name} was claimed since this page loaded it`, {
-      timeout: SLOW_MS,
-    });
+    await expect(gone).toContainText(
+      `${name} was claimed on this computer since this page loaded it`,
+      {
+        timeout: SLOW_MS,
+      },
+    );
     await expect(gone.getByRole("button", { name: `Load ${name} as it is now` })).toBeVisible();
     await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
     await expect(line).toHaveAttribute("data-reason", "gone");

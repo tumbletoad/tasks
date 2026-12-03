@@ -15,7 +15,7 @@ import { isAppVersion } from "../manifest.ts";
 import { inRange } from "../rows.ts";
 
 /** Why a backup was taken. Each kind has its own retention (retention.ts). */
-export const BACKUP_KINDS = ["daily", "manual", "pre-migrate"] as const;
+export const BACKUP_KINDS = ["daily", "manual", "pre-migrate", "pre-claim"] as const;
 export type BackupKind = (typeof BACKUP_KINDS)[number];
 
 /** The marker of a sidecar, and its version. A format constant, like space.json's marker. */

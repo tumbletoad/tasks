@@ -4,7 +4,15 @@
 // the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button. Settings opens in a
 // window over whatever is on screen (settings-address.tsx).
 import { Outlet, useRouterState } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -22,11 +30,14 @@ import { valueOf, windowShown } from "../window/address.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { useLive } from "../store/hooks.ts";
+import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
 import { Sidebar } from "./Sidebar.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
 import { Tips } from "./Tips.tsx";
+import { NotShown } from "./UseHere.tsx";
+import { Session } from "../context.ts";
 import { TopBar } from "./TopBar.tsx";
 import { classes } from "./css.ts";
 import { desktop } from "../desktop.ts";
@@ -58,6 +69,7 @@ function withoutAction(toast: Shown | undefined): Shown | undefined {
 export function Shell({ space }: { readonly space: string }) {
   const t = useT();
   const state = useLive();
+  const { live } = useContext(Session);
   const edits = useEdits();
   const [toast, setToast] = useState<Shown | undefined>(undefined);
   const toastHandle = useRef<ToastHandle | undefined>(undefined);
@@ -186,13 +198,10 @@ export function Shell({ space }: { readonly space: string }) {
   }, [path]);
 
   let content: ReactNode;
-  if (state.gone !== undefined && state.space === undefined) {
-    // The bar above says why nothing was loaded.
-    content = null;
+  if (showsNothing(state)) {
+    content = <NotShown space={space} copy={live.copy} gone={state.gone} />;
   } else if (state.phase === "starting" || state.phase === "connecting") {
     content = <p className={styles.line}>{t("app.starting")}</p>;
-  } else if (state.phase === "no_space") {
-    content = <p className={styles.line}>{t("app.noSpace")}</p>;
   } else {
     content = <Outlet />;
   }
