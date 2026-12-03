@@ -394,9 +394,14 @@ export async function processList(run: Runner): Promise<Running[]> {
 
 /**
  * Removes `holding` once the processes `pids` ended, however long they run: a hidden PowerShell of
- * its own, detached, so it outlives the uninstall whose own files are in that folder.
+ * its own, detached, so it outlives the uninstall whose own files are in that folder. Then each of
+ * `emptied`, in order, only when nothing is in it.
  */
-export function removeWhenEnded(holding: string, pids: readonly number[]): void {
+export function removeWhenEnded(
+  holding: string,
+  pids: readonly number[],
+  emptied: readonly string[] = [],
+): void {
   const child = spawn(
     "powershell.exe",
     [
@@ -405,13 +410,18 @@ export function removeWhenEnded(holding: string, pids: readonly number[]): void 
       "-WindowStyle",
       "Hidden",
       "-Command",
-      "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue",
+      "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue; foreach ($dir in ($env:TTASKS_EMPTIED -split [char]10)) { if ($dir -ne '' -and (Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue } }",
     ],
     {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
-      env: { ...process.env, TTASKS_WAIT_PIDS: pids.join(","), TTASKS_HOLDING: holding },
+      env: {
+        ...process.env,
+        TTASKS_WAIT_PIDS: pids.join(","),
+        TTASKS_HOLDING: holding,
+        TTASKS_EMPTIED: emptied.join("\n"),
+      },
     },
   );
   child.unref();

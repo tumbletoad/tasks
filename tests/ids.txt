@@ -285,6 +285,7 @@ A2.3.9.cli.open-start
 A2.3.9.cli.open-window
 A2.cli.cwd-removed
 A2.cli.uninstall
+A2.cli.uninstall.delete
 A2.cli.uninstall.message
 A2.cli.uninstall.no-service
 A2.desktop.scale
@@ -297,6 +298,8 @@ A2.install.desktop-entry
 A2.install.uninstall-ends
 A2.install.windows-entries
 A2.install.windows-uninstall
+A2.uninstall.delete
+A2.uninstall.delete-settings
 A3.2.cli.base
 A3.3.10.mcp.framing
 A3.3.10.safe-text

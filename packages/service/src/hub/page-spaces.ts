@@ -4,15 +4,16 @@
 // folder new spaces go to that this machine does not list, offered by name wherever a space is
 // opened. And Settings' readable files: where they are, and their refresh, the same
 // `view/rebuild` as the command line.
-import { lstat, readdir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
-import { defaultRefPrefix, MANIFEST_FILE, readManifest, type ManifestRead } from "@ttasks/storage";
+import { defaultRefPrefix } from "@ttasks/storage";
 import type { ConnectionClass } from "../local/index.ts";
 import { shownPath } from "./agent-apps.ts";
 import { defaultSpaceFolder, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
+import { standardSpace } from "./standard-space.ts";
 
 export interface PageSpacesHost {
   readonly layout: Pick<Layout, "platform" | "spaces">;
@@ -208,27 +209,10 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
         const folder = p.join(spaces, entry.name);
         if (here.has(keyOf(folder))) continue;
-        // Only a regular file is read: a link could name a space elsewhere, and a pipe would hold
-        // the read.
-        const file = await lstat(p.join(folder, MANIFEST_FILE)).catch(() => undefined);
-        if (file?.isFile() !== true) continue;
-        let read: ManifestRead;
-        try {
-          read = readManifest(folder);
-        } catch {
-          continue;
-        }
-        // Only a folder whose space.json names its space is offered: one that names none does not
-        // open as a space.
-        if (read.state === "missing") continue;
-        if (read.state === "present") {
-          const id = read.safety.space_id;
-          // Another copy of a space this machine lists is a space the person has here already.
-          if (id === undefined || ids.has(id)) continue;
-        }
-        // A description that needs a rebuild, or a newer build's space, goes by its folder's name.
-        const name = read.state === "present" ? (read.manifest?.name ?? entry.name) : entry.name;
-        found.push({ name, folder: shownPath(platform, host.userHome, folder) });
+        const space = standardSpace(folder, entry.name);
+        // Another copy of a space this machine lists is a space the person has here already.
+        if (space === undefined || (space.id !== undefined && ids.has(space.id))) continue;
+        found.push({ name: space.name, folder: shownPath(platform, host.userHome, folder) });
       }
       found.sort(
         (a, b) =>

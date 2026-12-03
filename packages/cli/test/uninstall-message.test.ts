@@ -1,8 +1,11 @@
 // What an uninstall says, as a person reads it: before the question what goes, what is ended and
 // what stays; after it the result and a row each, the same words with colour and without.
+import { win32 } from "node:path";
 import { describe, expect, test } from "vitest";
 import { PLAIN_STYLE, terminalStyle } from "@ttasks/brand/terminal";
+import type { DeletionPlan } from "@ttasks/service/version-uninstall";
 import {
+  deletionStoppedMessage,
   uninstalledMessage,
   uninstallPlanMessage,
   type UninstallDone,
@@ -186,5 +189,241 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
     expect(plan.replace(ANSI, "")).toBe(uninstallPlanMessage(daily, [], PLAIN_STYLE));
     expect(result.replace(ANSI, "")).toBe(uninstalledMessage(daily, clean, PLAIN_STYLE));
     expect(terminalStyle(false, {})).toBe(PLAIN_STYLE);
+  });
+});
+
+const at = win32.join;
+const home = String.raw`C:\Users\p`;
+const WORK = "sp_000000000000000000000000a";
+const LIFE = "sp_000000000000000000000000b";
+const spacesFolder = at(daily.data, "spaces");
+const deletion = (what: "data" | "settings"): DeletionPlan => ({
+  what,
+  home: daily.data,
+  own: true,
+  spaces: [
+    {
+      id: WORK,
+      name: "Work",
+      folder: at(spacesFolder, "work"),
+      backups: what === "data" ? at(daily.backups, WORK) : undefined,
+    },
+  ],
+  elsewhere: [{ id: LIFE, name: "Life", folder: at(home, "Documents", "life") }],
+  chosen: [{ name: "Life", dir: at(home, "Backups", "life") }],
+  folders: (what === "data"
+    ? ["config", "cache", "skills", "state"]
+    : ["config", "cache", "state"]
+  ).map((name) => ({ name, path: at(daily.data, name) })),
+  backups: what === "data" ? daily.backups : undefined,
+  backupsLeft: what === "data",
+  links: [],
+  workdirs: [at(daily.data, "state", "workdirs", `space-${WORK}`)],
+  strangers: what === "data" ? [at(daily.data, "notes.txt")] : [],
+  unreadable: undefined,
+  pairings: { t3: true, phone: false },
+  runtimeDir: undefined,
+  spacesFolder,
+  state: at(daily.data, "state"),
+});
+
+/** The lines of a row: its label's line and the lines under it. */
+function row(text: string, label: string): string[] {
+  const all = text.split("\n");
+  const start = all.findIndex((line) => line.startsWith(`  ${label.padEnd(9)}  `));
+  if (start < 0) return [];
+  const end = all.findIndex((line, n) => n > start && !line.startsWith(" ".repeat(13)));
+  return all.slice(start, end < 0 ? undefined : end).map((line) => line.slice(13));
+}
+
+describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say", () => {
+  test("--delete-data: each space and its backups and every folder that goes, agent work to look in, and what it leaves with why", () => {
+    const facts = { ...daily, deletion: deletion("data") };
+    const plan = uninstallPlanMessage(facts, [], PLAIN_STYLE);
+    expect(plan).toContain("and deletes your data.");
+    const deletes = row(plan, "Deletes");
+    expect(deletes.slice(0, 2)).toEqual([
+      `the space Work, in ${at(spacesFolder, "work")}`,
+      `the backups of Work, in ${at(daily.backups, WORK)}`,
+    ]);
+    for (const folder of ["config", "cache", "skills", "state"]) {
+      expect(deletes.some((line) => line.endsWith(`, in ${at(daily.data, folder)}`))).toBe(true);
+    }
+    expect(row(plan, "Look in")).toEqual([
+      `${at(daily.data, "state", "workdirs", `space-${WORK}`)}: what an agent made there outside a project folder may be its only copy`,
+    ]);
+    expect(row(plan, "Leaves")).toEqual([
+      `the space Life, in ${at(home, "Documents", "life")}, and its backups: after a new install, open it again from its folder`,
+      `the backup folder you chose for Life, ${at(home, "Backups", "life")}: what is in it stays`,
+      `what else is in ${daily.backups}: backups of spaces this does not delete`,
+      `${at(daily.data, "notes.txt")}, which is not TTasks's`,
+      "T3 Code's record of the pairing: remove TTasks there",
+    ]);
+    expect(row(plan, "Keeps")).toEqual([]);
+    expect(plan).toContain(
+      "Everything in the folders under Deletes goes, and cannot be brought back.",
+    );
+  });
+
+  test("after it, Deleted names only what went: a marker that did not go gets no line", () => {
+    const facts = { ...daily, deletion: deletion("data") };
+    const done = uninstalledMessage(
+      facts,
+      {
+        ...clean,
+        deleted: [
+          at(daily.backups, WORK),
+          at(spacesFolder, "work", "space.json"),
+          at(spacesFolder, "work"),
+          at(daily.data, "cache"),
+        ],
+      },
+      PLAIN_STYLE,
+    );
+    expect(done).toContain("TTasks's program is uninstalled, and your data is deleted.");
+    expect(row(done, "Deleted")).toEqual([
+      `the space Work, in ${at(spacesFolder, "work")}`,
+      `the backups of Work, in ${at(daily.backups, WORK)}`,
+      `the cache, in ${at(daily.data, "cache")}`,
+    ]);
+    expect(row(done, "Reinstall")).toEqual(["install TTasks again to start afresh"]);
+    const marked = uninstalledMessage(
+      facts,
+      { ...clean, deleted: [at(home, "code", "project", ".ttasks-marker")] },
+      PLAIN_STYLE,
+    );
+    expect(row(marked, "Deleted")).toEqual([
+      "the markers TTasks put in these spaces' project folders, where no other space uses one",
+    ]);
+  });
+
+  test("--delete-settings: what goes, and each space, the backups, the skills and an agent's work it keeps; a chosen backup folder is forgotten", () => {
+    const facts = { ...daily, deletion: deletion("settings") };
+    const plan = uninstallPlanMessage(facts, [], PLAIN_STYLE);
+    expect(plan).toContain("and deletes its settings.");
+    expect(row(plan, "Deletes")).toHaveLength(3);
+    expect(row(plan, "Look in")).toEqual([]);
+    expect(row(plan, "Keeps")).toEqual([
+      `the space Work, in ${at(spacesFolder, "work")}`,
+      `the space Life, in ${at(home, "Documents", "life")}: after a new install, open it again from its folder`,
+      `the backups of your spaces, in ${daily.backups}`,
+      `your skills, in ${at(daily.data, "skills")}`,
+      `${at(daily.data, "state", "workdirs", `space-${WORK}`)}: what an agent made there outside a project folder`,
+    ]);
+    expect(row(plan, "Leaves")).toContain(
+      `the backup folder you chose for Life, ${at(home, "Backups", "life")}: it stays, and TTasks forgets this choice`,
+    );
+    const done = uninstalledMessage(
+      facts,
+      { ...clean, deleted: [at(daily.data, "config")] },
+      PLAIN_STYLE,
+    );
+    expect(done).toContain("TTasks's program is uninstalled, and its settings are deleted.");
+    expect(row(done, "Reinstall")).toEqual([
+      `install TTasks again: its welcome offers the spaces in ${spacesFolder}; for a space elsewhere, choose I already have a space`,
+    ]);
+  });
+
+  test("a registration that cannot be read and a spaces folder that is a link are said in one line each", () => {
+    const facts = {
+      ...daily,
+      deletion: {
+        ...deletion("data"),
+        elsewhere: [],
+        chosen: [],
+        unreadable: at(daily.data, "config", "machine.toml"),
+        links: [{ path: spacesFolder, target: at("D:", "spaces") }],
+      },
+    };
+    const leaves = row(uninstallPlanMessage(facts, [], PLAIN_STYLE), "Leaves");
+    expect(leaves).toContain(
+      `${at("D:", "spaces")}, where the link ${spacesFolder} leads: the link goes, and this stays`,
+    );
+    expect(leaves).toContain(
+      `${at(daily.data, "config", "machine.toml")} cannot be read, so a space outside ${spacesFolder} is not named here; nothing of it is deleted`,
+    );
+  });
+
+  test("a home that was a folder before the install: nothing in it is deleted, in one sentence", () => {
+    const work = at("D:", "work");
+    const plan = uninstallPlanMessage(
+      { ...daily, deletion: { ...deletion("data"), own: false, home: work } },
+      [],
+      PLAIN_STYLE,
+    );
+    expect(plan).toContain("This removes TTasks's program from this account.\n");
+    expect(row(plan, "Deletes")).toEqual([]);
+    expect(row(plan, "Leaves")).toEqual([]);
+    expect(row(plan, "Keeps")[0]).toBe(`your data, in ${daily.data}`);
+    expect(plan).toContain(
+      `${work} was a folder before TTasks was installed in it, so nothing in it is deleted: delete what you want gone yourself.`,
+    );
+  });
+
+  test("a deletion that stopped: what went, the path that may be partly gone and why, and how to go on", () => {
+    const said = deletionStoppedMessage(
+      deletion("data"),
+      {
+        deleted: [at(spacesFolder, "work")],
+        failed: { path: at(daily.data, "cache"), code: "EBUSY" },
+      },
+      "--delete-data",
+      "win32",
+      PLAIN_STYLE,
+    );
+    expect(said).toContain("TTasks is not uninstalled: deleting stopped, and the program stays.");
+    expect(row(said, "Deleted")).toEqual([`the space Work, in ${at(spacesFolder, "work")}`]);
+    expect(row(said, "Stopped")).toEqual([
+      `${at(daily.data, "cache")}: in use by a running program; it may be partly gone`,
+    ]);
+    expect(row(said, "Go on")).toEqual([
+      "fix what is named, then run ttasks uninstall --delete-data again",
+    ]);
+  });
+
+  test("a stop inside a space: the space is not called deleted, and the stop names it with the path", () => {
+    const stuck = at(spacesFolder, "work", "files", "report.pdf");
+    const said = deletionStoppedMessage(
+      deletion("data"),
+      {
+        deleted: [at(daily.backups, WORK), at(spacesFolder, "work", "tasks.db")],
+        failed: { path: stuck, code: "EBUSY" },
+      },
+      "--delete-data",
+      "win32",
+      PLAIN_STYLE,
+    );
+    expect(row(said, "Deleted")).toEqual([`the backups of Work, in ${at(daily.backups, WORK)}`]);
+    expect(row(said, "Stopped")).toEqual([
+      `the space Work, in ${at(spacesFolder, "work")}, at ${stuck}: in use by a running program; the space may be partly gone`,
+    ]);
+  });
+
+  test("a space whose copy elsewhere stays: its backups are not deleted, and the copy keeps them", () => {
+    const plan = deletion("data");
+    const copy: DeletionPlan["elsewhere"][number] = {
+      id: WORK,
+      name: "Work",
+      folder: at(home, "Documents", "work"),
+    };
+    const said = uninstallPlanMessage(
+      {
+        ...daily,
+        deletion: {
+          ...plan,
+          spaces: plan.spaces.map((s) => ({ ...s, backups: undefined })),
+          elsewhere: [copy],
+        },
+      },
+      [],
+      PLAIN_STYLE,
+    );
+    expect(row(said, "Deletes")).toContain(
+      `the space Work, in ${at(spacesFolder, "work")}: its backups stay with its copy in ${copy.folder}`,
+    );
+    expect(row(said, "Deletes").join("\n")).not.toContain("the backups of Work");
+    expect(row(said, "Leaves")).toContain(
+      `the space Work, in ${copy.folder}, and its backups: after a new install, open it again from its folder`,
+    );
   });
 });
