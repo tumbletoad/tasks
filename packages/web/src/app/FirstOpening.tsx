@@ -1,12 +1,20 @@
 // The first opening of TTasks on a machine with no space: a welcome, the space's name (or the
 // folder of one the person has), the agent apps, the look, and then the Inbox with the New task
-// field ready, where the first task shows as soon as it is written. One step at a time, in the middle of the window, each arriving with the same calm
-// movement. The movement never holds a key back: a step takes the focus as it starts to show.
-// Enter goes on, Escape goes back where there is a way back. The space switcher's New space uses
-// the same form without any of this. The spaces found in the folder new spaces go to are offered
-// on the welcome and in Open your space, by name.
+// field ready, where the first task shows as soon as it is written. One step at a time, in the
+// middle of the window, each arriving with the same calm movement. A step takes the focus as it
+// starts to show; only the first welcome's button that makes a new space waits, for its lines to
+// be read. Enter goes on, Escape goes back where there is a way back. The space switcher's New
+// space uses the same form without any of this. The spaces found in the folder new spaces go to
+// are offered on the welcome and in Open your space, by name.
 import { useNavigate } from "@tanstack/react-router";
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "react-aria-components";
 import type { MadeSpace } from "../api.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
@@ -27,6 +35,7 @@ import { ThemeCards } from "./ThemeCards.tsx";
 
 const styles = classes(css, [
   "back",
+  "begin",
   "found",
   "go",
   "greeting",
@@ -209,10 +218,38 @@ function Head({ title, lead }: { readonly title: MessageId; readonly lead: Messa
 }
 
 /**
+ * Whether the welcome's lines are all there: at once when they do not fade in (reduced motion, or
+ * the welcome come back to), else once the last one has.
+ */
+function useLinesShown() {
+  const lines = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    const playing = (lines.current?.getAnimations({ subtree: true }) ?? []).filter(
+      (animation) => Number(animation.effect?.getComputedTiming().endTime) > 0,
+    );
+    if (playing.length === 0) {
+      setShown(true);
+      return;
+    }
+    let current = true;
+    const done = () => {
+      if (current) setShown(true);
+    };
+    Promise.all(playing.map((animation) => animation.finished)).then(done, done);
+    return () => {
+      current = false;
+    };
+  }, []);
+  return { lines, shown };
+}
+
+/**
  * The gate, a greeting for the time of day, what TTasks is for, and the way on. It holds the focus
- * itself, so Enter goes on without a ring drawn around the button at first sight. When a space of
- * the person's was found, it is the way on and making a new one comes second: Enter makes none,
- * and Tab reaches the found space first.
+ * itself, so Enter goes on without a ring drawn around the button at first sight. The first time,
+ * making a new space waits until the lines have come; a space the person has opens at any moment.
+ * When a space of the person's was found, it is the way on and making a new one comes second:
+ * Enter makes none, and Tab reaches the found space first.
  */
 function Welcome({
   notes,
@@ -234,6 +271,7 @@ function Welcome({
   const self = useFocusOnOpen<HTMLElement>();
   const clock = useClock(false);
   const [part] = useState(() => partOfDay(clock));
+  const { lines, shown } = useLinesShown();
   return (
     <section
       ref={self}
@@ -241,13 +279,13 @@ function Welcome({
       aria-labelledby={titleId}
       className={styles.welcome}
       onKeyDown={(event) => {
-        if (event.key !== "Enter" || event.target !== event.currentTarget || found) return;
+        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
         event.preventDefault();
-        onBegin();
+        if (shown && !found) onBegin();
       }}
     >
       <Gate className={styles.mark} />
-      <div className={styles.words}>
+      <div ref={lines} className={styles.words}>
         <p className={styles.greeting}>{t("start.greeting", { time: part })}</p>
         <h1 id={titleId} className={styles.title}>
           {t("start.welcome")}
@@ -256,7 +294,11 @@ function Welcome({
       </div>
       {offered}
       <div className={styles.go}>
-        <Button className={found ? buttons.secondary : buttons.primary} onPress={onBegin}>
+        <Button
+          className={`${found ? buttons.secondary : buttons.primary} ${styles.begin}`}
+          isDisabled={!shown}
+          onPress={onBegin}
+        >
           {t(found ? "start.beginNew" : "start.begin")}
         </Button>
         <Button className={buttons.quiet} onPress={onOpen}>

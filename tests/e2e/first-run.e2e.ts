@@ -84,10 +84,67 @@ const welcome = (page: Page) => page.getByRole("heading", { name: `Welcome to ${
 const begin = (page: Page) =>
   page.getByRole("button", { name: /^(?:Get started|Make a new space)$/u });
 
+/** The first welcome's lines at their end, as if read: no test waits for them to fade in. */
+const linesRead = (page: Page): Promise<void> =>
+  page.locator('[data-step="welcome"]').evaluate((step) => {
+    for (const animation of step.getAnimations({ subtree: true })) animation.finish();
+  });
+
+/**
+ * From now on in this tab, the welcome's lines and its button's waking stand still where they
+ * begin, the moment they are made, so a test sees each state for as long as it likes.
+ */
+async function holdWelcome(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const hold = () => {
+      for (const animation of document.getAnimations()) {
+        const target = (animation.effect as KeyframeEffect | null)?.target;
+        if (
+          animation instanceof CSSAnimation &&
+          animation.playState === "running" &&
+          target?.closest('[data-step="welcome"]') !== null &&
+          target?.matches("h1, p, button") === true
+        ) {
+          animation.pause();
+        }
+      }
+    };
+    new MutationObserver(hold).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
+  });
+}
+
+/** The welcome's lines as they fade in: when each starts and how long it takes, in ms. */
+const lineTimes = (page: Page) =>
+  page.locator('[data-step="welcome"]').evaluate((step) =>
+    [...step.querySelectorAll("h1, p")].flatMap((line) =>
+      line.getAnimations().map((animation) => {
+        const timing = animation.effect?.getComputedTiming();
+        return { delay: Number(timing?.delay), duration: Number(timing?.duration) };
+      }),
+    ),
+  );
+
+/** The waking of the welcome's button: its length in ms and how far it is, or none. */
+const waking = (page: Page) =>
+  begin(page).evaluate((button) =>
+    button
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSAnimation)
+      .map((animation) => ({
+        duration: Number(animation.effect?.getComputedTiming().duration),
+        progress: Number(animation.effect?.getComputedTiming().progress),
+      })),
+  );
+
 /** The first opening, from its welcome to the space's name. */
 async function firstStart(page: Page, fresh: FreshWorld): Promise<void> {
   await signIn(page, fresh, "/");
   await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+  await linesRead(page);
   await begin(page).click();
   await expect(nameField(page)).toBeFocused();
 }
@@ -105,6 +162,81 @@ const moving = (page: Page): Promise<number> =>
       document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 0)
         .length,
   );
+
+test.describe("[A7.3.12.welcome.e2e.tempo] The first welcome's lines come one after another, and the way to a new space wakes once the last is there", () => {
+  test("Get started cannot be pressed by pointer, Enter or Tab until then, and can be from the start of its waking; a space the person has opens at once; Back does not lock it again; reduced motion shows everything at once", async ({
+    page,
+    browser,
+    fresh,
+  }) => {
+    await holdWelcome(page);
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
+    const begin = page.getByRole("button", { name: "Get started" });
+    const haveOne = page.getByRole("button", { name: "I already have a space" });
+    await signIn(page, fresh, "/");
+    await expect(greeted).toBeFocused({ timeout: SLOW_MS });
+    await expect(begin).toBeDisabled();
+    // Each line fades in after the one before has, with a short pause between.
+    const lines = await lineTimes(page);
+    expect(lines).toHaveLength(3);
+    for (const [k, line] of lines.entries()) {
+      expect(line.duration).toBeGreaterThanOrEqual(1000);
+      expect(line.duration).toBeLessThanOrEqual(2000);
+      const before = lines[k - 1];
+      if (before === undefined) continue;
+      const pause = line.delay - (before.delay + before.duration);
+      expect(pause).toBeGreaterThan(0);
+      expect(pause).toBeLessThanOrEqual(1000);
+    }
+    // Neither Enter on the welcome, nor a click on the grey button, nor Tab reaches a new space.
+    await page.keyboard.press("Enter");
+    await begin.click({ force: true });
+    await expect(greeted).toBeVisible();
+    await expect(nameField(page)).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(haveOne).toBeFocused();
+    // The lines are there: the button can be pressed from the start of its waking, which is
+    // over in about a second, and the first click on it counts, whatever went before.
+    await linesRead(page);
+    await expect(begin).toBeEnabled();
+    const [wake, ...more] = await waking(page);
+    expect(more).toEqual([]);
+    expect(wake?.progress).toBe(0);
+    expect(wake?.duration).toBeGreaterThanOrEqual(500);
+    expect(wake?.duration).toBeLessThanOrEqual(1000);
+    await begin.click();
+    await expect(nameField(page)).toBeFocused();
+    // Back on the welcome, nothing comes again and nothing waits.
+    await page.keyboard.press("Escape");
+    await expect(greeted).toBeFocused();
+    await expect(begin).toBeEnabled();
+    expect(await lineTimes(page)).toEqual([]);
+    expect(await waking(page)).toEqual([]);
+
+    // A space the person has opens while the lines still come. The sign-in changes only the
+    // address's hash: a page of its own makes the welcome new.
+    await page.goto("about:blank");
+    await signIn(page, fresh, "/");
+    await expect(greeted).toBeFocused({ timeout: SLOW_MS });
+    await expect(begin).toBeDisabled();
+    await haveOne.click();
+    await expect(page.getByRole("heading", { name: "Open your space" })).toBeVisible();
+
+    // Reduced motion: every line is there and Get started can be pressed at once.
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    try {
+      const still = await context.newPage();
+      await signIn(still, fresh, "/");
+      await expect(still.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` })).toBeFocused({
+        timeout: SLOW_MS,
+      });
+      expect(await still.getByRole("button", { name: "Get started" }).isEnabled()).toBe(true);
+      expect(await moving(still)).toBe(0);
+    } finally {
+      await context.close();
+    }
+  });
+});
 
 test.describe("[A7.3.12.m5-12.e2e.skip] Skip: a space is all a person needs, and nothing else is changed", () => {
   test("a name and one button make the space, and Skip goes to it with every agent app as it was", async ({
@@ -159,17 +291,26 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     page,
     fresh,
   }) => {
+    await holdWelcome(page);
     await signIn(page, fresh, "/");
     // The welcome takes the focus as it shows. Mira, made and forgotten before, is found: Enter
-    // makes no new space beside it, and Tab reaches it first, then the way to a new one.
+    // makes no new space beside it, and Tab reaches it first, then the way to a new one. While
+    // the lines still come, Mira opens at once and the way to a new space waits.
     const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
     await expect(greeted).toBeFocused({ timeout: SLOW_MS });
     await expect(begin(page)).toHaveText("Make a new space");
+    await expect(begin(page)).toBeDisabled();
     await page.keyboard.press("Enter");
     await expect(greeted).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Open Mira" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Open Mira" })).toBeEnabled();
     await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "I already have a space" })).toBeFocused();
+    await linesRead(page);
+    await expect(begin(page)).toBeEnabled();
+    expect(await waking(page)).toEqual([expect.objectContaining({ progress: 0 })]);
+    await page.keyboard.press("Shift+Tab");
     await expect(begin(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
