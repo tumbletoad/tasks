@@ -95,6 +95,13 @@ export interface LiveState {
   readonly scales: Scales;
 }
 
+/**
+ * The tab shows nothing of its space and will not: no snapshot came, and the service said it has
+ * none for this tab, or the copy it was opened for is gone. A tab still loading is not this.
+ */
+export const showsNothing = (state: LiveState): boolean =>
+  state.space === undefined && (state.gone !== undefined || state.phase === "no_space");
+
 /** What one frame touched besides rows: tasks whose thread or row changed, and launches. */
 export interface Touched {
   readonly tasks: ReadonlySet<string>;

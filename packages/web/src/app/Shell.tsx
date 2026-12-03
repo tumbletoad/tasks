@@ -30,6 +30,7 @@ import { valueOf, windowShown } from "../window/address.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { useLive } from "../store/hooks.ts";
+import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
 import { Sidebar } from "./Sidebar.tsx";
@@ -197,7 +198,7 @@ export function Shell({ space }: { readonly space: string }) {
   }, [path]);
 
   let content: ReactNode;
-  if (state.space === undefined && (state.gone !== undefined || state.phase === "no_space")) {
+  if (showsNothing(state)) {
     content = <NotShown space={space} copy={live.copy} gone={state.gone} />;
   } else if (state.phase === "starting" || state.phase === "connecting") {
     content = <p className={styles.line}>{t("app.starting")}</p>;

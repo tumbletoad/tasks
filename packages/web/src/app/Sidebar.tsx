@@ -38,6 +38,7 @@ import { isUnder } from "@ttasks/client/store";
 import { useT } from "../i18n/intl.tsx";
 import { ChevronIcon, PlusIcon, SettingsIcon, ViewIcon } from "./Icons.tsx";
 import { useLive } from "../store/hooks.ts";
+import { showsNothing } from "../store/store.ts";
 import css from "./Sidebar.module.css";
 import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
 import { SettingsLink } from "./settings-address.tsx";
@@ -342,7 +343,7 @@ export function Sidebar({
 
   return (
     <div className={styles.sidebar}>
-      <SpaceSwitcher space={space} name={state.space?.name} />
+      <SpaceSwitcher space={space} name={state.space?.name} named={showsNothing(state)} />
       <div className={styles.scroll} data-tree="">
         <ul className={styles.list}>
           {[...entries].map(([view, { count, empty }]) => {

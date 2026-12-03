@@ -65,9 +65,15 @@ const RELIST_MS = 5 * 60_000;
 export function SpaceSwitcher({
   space,
   name,
+  named,
 }: {
   readonly space: string;
   readonly name: string | undefined;
+  /**
+   * The tab shows nothing of its space: the name comes from the list instead. A tab still loading
+   * shows none, so a shown name means the space is loaded.
+   */
+  readonly named: boolean;
 }) {
   const t = useT();
   const api = useMachineApi();
@@ -110,10 +116,9 @@ export function SpaceSwitcher({
   }, [load]);
 
   const troubles = list === undefined || list === "failed" ? [] : backupTrouble(list);
-  // A space whose snapshot could not be sent is still named, from the list.
   const shown =
     name ??
-    (list === undefined || list === "failed"
+    (!named || list === undefined || list === "failed"
       ? undefined
       : list.spaces.find((item) => item.id === space)?.name);
   const attention =

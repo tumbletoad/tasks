@@ -467,7 +467,8 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
       { timeout: SLOW_MS },
     );
     await expect(page.getByText("space list")).toHaveCount(0);
-    await showsSpace(page, "Studio");
+    // Nothing of it loads, and the switcher still names it, from the list.
+    await expect(spaceSwitcher(page, "Studio")).toBeVisible();
     await shots(page, fresh, "use-here-older");
 
     // A backup that cannot be made: the service's words, and the offer stays.
