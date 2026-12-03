@@ -1175,17 +1175,21 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         await runs.settleRestored(space);
         await launches.settleRestored(space);
       },
-      claimed: (space) =>
-        keepClaimedFolders(space, {
-          machine: machine.id,
-          home: personHome,
-          platform,
-          reserved: () => [
-            layout.data,
-            ...knownSpaces().flatMap((s) => (s.folder === undefined ? [] : [s.folder])),
-          ],
-          markers,
-        }),
+      claimed: (space, budgetMs) =>
+        keepClaimedFolders(
+          space,
+          {
+            machine: machine.id,
+            home: personHome,
+            platform,
+            reserved: () => [
+              layout.data,
+              ...knownSpaces().flatMap((s) => (s.folder === undefined ? [] : [s.folder])),
+            ],
+            markers,
+          },
+          budgetMs,
+        ),
     });
     made.spaces = hosted;
 

@@ -106,6 +106,7 @@ A1.5.writer.worker
 A1.writes.order
 A2.3.1.default-space
 A2.3.1.hub.claimed-folders
+A2.3.1.hub.claimed-folders.writes
 A2.3.1.hub.failed-migration
 A2.3.1.hub.migration-timeout
 A2.3.1.hub.search-after-migration

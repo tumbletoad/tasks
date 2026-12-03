@@ -27,8 +27,6 @@
 // the next start. A rename that fails stops the pass before it writes: the next pass tries again.
 // Where something already stands at the new place, the project keeps its folder and nothing of
 // it is written there; the pass says what is in the way, and moves it once the way is free.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { formerOwner, type Connection } from "@ttasks/storage";
 import { sha256, type Hook } from "../tree.ts";
 import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
@@ -185,13 +183,15 @@ export class FilesProjector {
     );
     if (former === undefined) return 0;
     const files = renderTree(
-      readSnapshot(conn, former),
+      readSnapshot(conn, former.machine),
       timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
-    // The README says which commit the files show, and the space has moved on since.
-    const readme = this.#shownReadme();
-    if (readme === undefined) files.delete(README);
-    else files.set(README, readme);
+    // The README as the former owner's last pass stamped it: at the last commit it made.
+    const at = conn
+      .prepare("SELECT at FROM commits WHERE seq = $seq")
+      .get({ seq: former.throughSeq })?.["at"];
+    if (typeof at === "number") files.set(README, readmeText(former.throughSeq, at));
+    else files.delete(README);
     let adopted = 0;
     for (const [path, content] of files) {
       const own = { sha256: sha256(content), size: Buffer.byteLength(content) };
@@ -203,19 +203,6 @@ export class FilesProjector {
     }
     if (adopted > 0) this.#save();
     return adopted;
-  }
-
-  /** The README as a pass would have written it for the commit the one on disk names. */
-  #shownReadme(): string | undefined {
-    let text: string;
-    try {
-      text = readFileSync(join(this.#options.dir, README), "utf8");
-    } catch {
-      return undefined;
-    }
-    const shown = /^As of commit (\d+), (\S+)\.$/mu.exec(text);
-    const at = Date.parse(shown?.[2] ?? "");
-    return shown === null || Number.isNaN(at) ? undefined : readmeText(Number(shown[1]), at);
   }
 
   /**

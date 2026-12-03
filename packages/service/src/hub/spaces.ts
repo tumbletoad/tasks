@@ -304,7 +304,7 @@ export interface SpaceManagerOptions {
    * Runs at the open that follows a claim: the projects' and tasks' folders the former owner had
    * come along where they are folders here too (claimed-folders.ts).
    */
-  readonly claimed?: (space: OpeningSpace) => Promise<KeptFolders>;
+  readonly claimed?: (space: OpeningSpace, budgetMs: number) => Promise<KeptFolders>;
 }
 
 /** A claim's folders: those that came along, and those that are not folders on this computer. */
@@ -1562,7 +1562,10 @@ export class SpaceManager {
     if (this.#options.claimed === undefined || writer === undefined || reader === undefined) return;
     if (space.state !== "open") return;
     try {
-      const kept = await this.#options.claimed({ id: writer.spaceId, writer, reader });
+      const kept = await this.#options.claimed(
+        { id: writer.spaceId, writer, reader },
+        this.#openMs,
+      );
       space.keptFolders = kept;
       log.log("space.folders_kept", {
         entry: space.index,
