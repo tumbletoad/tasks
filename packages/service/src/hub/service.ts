@@ -22,6 +22,7 @@
 // the lock removes its own service.json.
 import { randomBytes } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync, rmdirSync, rmSync } from "node:fs";
+import { release } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { CLI_NAME, envVar, PRODUCT_NAME } from "@ttasks/brand";
 import { nodeDetectHost, type Instance } from "@ttasks/launch";
@@ -86,6 +87,7 @@ import { Logger, MANAGERS, type Level, type Manager } from "./log.ts";
 import { DefaultSpace } from "./default-space.ts";
 import { MachineSettings } from "./machine-settings.ts";
 import { Updates } from "./updates.ts";
+import { aboutView } from "./about.ts";
 import { loadOrCreateMachine, MACHINE_FILE, MachineFileInvalid } from "./machine.ts";
 import { Maintenance } from "./maintenance.ts";
 import {
@@ -817,19 +819,20 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           env[MONITOR_VARIABLE],
         ),
       );
+    const monitorCommand = async (): Promise<MonitorCommand> => {
+      const source = launching.service?.environment;
+      return monitorIn(
+        source === undefined
+          ? env
+          : await personBase(source).then(
+              (base) => base.env,
+              () => env,
+            ),
+      );
+    };
     const monitor = new Monitor({
       ...(options.monitor?.times === undefined ? {} : { times: options.monitor.times }),
-      command: async () => {
-        const source = launching.service?.environment;
-        return monitorIn(
-          source === undefined
-            ? env
-            : await personBase(source).then(
-                (base) => base.env,
-                () => env,
-              ),
-        );
-      },
+      command: monitorCommand,
       log: (event, fields) => {
         log.log(event, fields);
       },
@@ -1241,6 +1244,21 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         defaults,
         machine: machineSettings,
         updates,
+        // Settings > About: the monitor's build while it runs, else the hello of a look at it.
+        about: async () => {
+          const build = monitor.status().build;
+          return aboutView(
+            {
+              service: BUILD,
+              platform,
+              release: release(),
+              arch: process.arch,
+              home: personHome,
+              places: { program: layout.root, data: layout.data, backups: layout.backups },
+            },
+            build === null ? await monitor.probe(await monitorCommand()) : { fits: true, build },
+          );
+        },
         spaces: {
           propose: (input) => pageSpaces.propose(input, "ui"),
           create: (input) => pageSpaces.create(input, "ui"),

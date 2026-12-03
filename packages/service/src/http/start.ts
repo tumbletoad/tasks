@@ -5,6 +5,7 @@
 // first in the drain (hub/service.ts).
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
+import type { AboutView } from "@ttasks/contracts/about";
 import { editMachineToml } from "../config/edit.ts";
 import type { OpsHost } from "../ops/index.ts";
 import { LinkService, type LinkOptions } from "../link/service.ts";
@@ -98,8 +99,10 @@ export interface HttpOptions extends HttpStart {
   readonly defaults?: UiDefaultSpace;
   /** This machine's settings, which the page's Settings reads and changes. */
   readonly machine?: UiMachine;
-  /** The update from inside the app, for Settings > Updates. */
+  /** The update from inside the app, for Settings > About. */
   readonly updates?: UiUpdates;
+  /** What Settings > About says of this computer. */
+  readonly about?: () => Promise<AboutView>;
   /** New space and Open folder in the page. */
   readonly spaces?: UiSpaces;
   /** This machine's agent apps in the page. */
@@ -193,6 +196,7 @@ export async function startHttp(options: HttpOptions): Promise<RunningHttp> {
     ...(options.defaults === undefined ? {} : { defaults: options.defaults }),
     ...(options.machine === undefined ? {} : { machine: options.machine }),
     ...(options.updates === undefined ? {} : { updates: options.updates }),
+    ...(options.about === undefined ? {} : { about: options.about }),
     ...(options.spaces === undefined ? {} : { spaces: options.spaces }),
     ...(options.apps === undefined ? {} : { apps: options.apps }),
     ...(options.folders === undefined ? {} : { folders: options.folders }),

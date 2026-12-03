@@ -36,6 +36,7 @@ import type { Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { httpHeader, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { httpRoutes } from "@ttasks/contracts/generated/http-routes.ts";
+import type { AboutView } from "@ttasks/contracts/about";
 import {
   ERROR_CODES,
   AppError,
@@ -133,8 +134,10 @@ export interface AppOptions {
   readonly folders?: UiFolders;
   /** The paired phones (link/service.ts), for Settings > Phones. None: no phone pairs. */
   readonly phones?: () => UiPhones | undefined;
-  /** The update from inside the app (hub/updates.ts), for Settings > Updates. None: no offer. */
+  /** The update from inside the app (hub/updates.ts), for Settings > About. None: no offer. */
   readonly updates?: UiUpdates;
+  /** What Settings > About says of this computer (hub/about.ts). None: About shows the page's own. */
+  readonly about?: () => Promise<AboutView>;
   /** The Agent Monitor, asked at the pace of the tabs that show an Agents page. None: no part. */
   readonly monitor?: Pick<Monitor, "ask" | "recheck" | "status">;
   /** The agent sessions TTasks holds, which link the monitor's agents to tasks. Default: none. */
@@ -1039,6 +1042,18 @@ export class HttpApp {
     space: string | undefined,
   ): Promise<void> {
     try {
+      if (action === "about") {
+        const about = this.options.about;
+        if (about === undefined) {
+          throw new AppError({
+            code: "service_unavailable",
+            message: "This service says nothing about itself.",
+            data: { reason: "ui_unavailable", retryable: false },
+          });
+        }
+        this.#json(res, port, 200, { result: await about() });
+        return;
+      }
       if (action === "folders" || action === "folder_make" || action === "project_folder") {
         const folders = this.options.folders;
         if (folders === undefined) {
