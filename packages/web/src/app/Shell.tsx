@@ -30,6 +30,7 @@ import { RoutineAt } from "../routine/RoutineCard.tsx";
 import { valueOf, windowShown } from "../window/address.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
+import { staleWay } from "./stale.ts";
 import { useLive } from "../store/hooks.ts";
 import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
@@ -293,19 +294,7 @@ export function Shell({ space }: { readonly space: string }) {
                   ended={ended}
                 />
               </header>
-              {state.stale ? (
-                <div className={styles.bar} role="status">
-                  <span>{t("app.updated")}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      location.reload();
-                    }}
-                  >
-                    {t("app.reload")}
-                  </button>
-                </div>
-              ) : null}
+              {state.stale ? <StaleBar /> : null}
               {/* A page of an older build is refused by the service, which runs: it is not offline. */}
               {state.phase === "offline" && !state.stale ? (
                 <div className={styles.bar} data-tone="late" role="status">
@@ -375,5 +364,18 @@ export function Shell({ space }: { readonly space: string }) {
         </Going.Provider>
       </SheetContext.Provider>
     </ToastContext.Provider>
+  );
+}
+
+/** The page's build is no longer the service's: what brings it in line, as About says it too. */
+function StaleBar() {
+  const way = staleWay(useT());
+  return (
+    <div className={styles.bar} role="status" data-part="stale">
+      <span>{way.said}</span>
+      <button type="button" onClick={way.run}>
+        {way.action}
+      </button>
+    </div>
   );
 }

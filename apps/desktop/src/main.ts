@@ -11,6 +11,10 @@
 //      proves its listener and mints a one-time code, and loads that URL itself. The code passes
 //      only through the command's stdout pipe and `loadURL`: never an argument, a log or a file.
 //
+// The window shows only a page of its own build. After an update the service runs another, and the
+// window starts again through the install's own command, which starts the installed version's
+// window (`restart`); a reload could only show the status page.
+//
 // The page is the service's: the window shows that origin and its own status page only. Every other
 // navigation, redirect, subframe, popup, webview and permission is refused; a web link a person
 // clicked opens in their browser.
@@ -20,17 +24,19 @@
 // moves to. Ctrl + and Ctrl - (Cmd on a Mac) and Ctrl with the wheel step through it, Ctrl 0 puts it
 // back to 100 %, and the page's Settings sets it.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, readlinkSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "electron";
 import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
-import { OPEN, SCALE, SCALED, SIGN_IN } from "./channels.ts";
+import { commandFolder } from "@ttasks/service/version-folder";
+import { buildArgument, OPEN, RESTART, SCALE, SCALED, SIGN_IN } from "./channels.ts";
 import {
   boundsToOpen,
   checkedTarget,
+  currentOf,
   DEFAULT_SIZE,
   GESTURE_MS,
   isWebLink,
@@ -40,17 +46,21 @@ import {
   QUIT_ARG,
   readPlace,
   readSignIn,
+  restartArgs,
   routeOf,
   shortcutOf,
   SIGN_IN_AGAIN_MS,
   signInArgs,
+  spaceOfPath,
   targetOf,
   type Build,
   type Place,
   type SignIn,
+  type SignInError,
   type Target,
 } from "./rules.ts";
 import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "./scale.ts";
+import { say } from "./words.ts";
 
 /** The page's background (Sumi's), so the window shows no white flash before the page paints. */
 const BACKGROUND = "#171614";
@@ -65,6 +75,12 @@ const statusPage = join(__dirname, "status.html");
 const STATUS_URL = pathToFileURL(statusPage).href;
 /** This window's build, from its package.json (apps/desktop/build.ts writes both fields). */
 const OWN = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")) as Build;
+/** The install this window is part of, when it runs from `<root>/versions/<version>/app`. */
+const ROOT = (() => {
+  if (!app.isPackaged) return undefined;
+  const versions = dirname(dirname(dirname(process.execPath)));
+  return basename(versions) === "versions" ? dirname(versions) : undefined;
+})();
 
 let win: BrowserWindow | undefined;
 /** The service's origin while the window shows its page; undefined on the status page. */
@@ -106,6 +122,38 @@ const MISSING: SignIn = {
   },
 };
 
+/** The version the install's `current` names, which its command starts. */
+function installedVersion(): string | undefined {
+  if (ROOT === undefined) return undefined;
+  const current = join(ROOT, "current");
+  try {
+    const value =
+      process.platform === "win32" ? readFileSync(current, "utf8") : readlinkSync(current);
+    return currentOf(value, process.platform);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Starts the window again, at the space it shows, through the install's own command (`ttasksw.exe`
+ * on Windows, as the Start menu starts it): that starts the installed version's window, where this
+ * window's own executable would only start this version again. Electron starts the command once this
+ * process has ended, so the new window is the only one. What a person typed is kept by the page.
+ */
+function restart(): void {
+  const exe = process.platform === "win32" ? `${PRODUCT_ID}w.exe` : PRODUCT_ID;
+  const stable = ROOT === undefined ? undefined : join(commandFolder(ROOT), exe);
+  const space = spaceOfPath(currentPath()) ?? started.space;
+  app.relaunch(
+    stable !== undefined && existsSync(stable)
+      ? { execPath: stable, args: restartArgs(space) }
+      : undefined,
+  );
+  if (win !== undefined) savePlace(win);
+  app.exit(0);
+}
+
 /** Runs `ttasks open --print-url --json` and reads its answer from the pipe. */
 function askForSignIn(target: Target): Promise<SignIn> {
   const { file, args } = command();
@@ -140,7 +188,7 @@ function askForSignIn(target: Target): Promise<SignIn> {
     child.once("close", () => {
       clearTimeout(timer);
       resolve(
-        readSignIn(out, OWN) ?? {
+        readSignIn(out, OWN, installedVersion()) ?? {
           error: {
             message: `${PRODUCT_NAME}'s command gave no sign-in.`,
             hint: `Run ${PRODUCT_ID} open in a terminal to see why.`,
@@ -151,10 +199,16 @@ function askForSignIn(target: Target): Promise<SignIn> {
   });
 }
 
-function showStatus(error?: { message: string; hint?: string }): void {
+function showStatus(error?: SignInError): void {
   origin = undefined;
   const query: Record<string, string> =
-    error === undefined ? {} : { m: error.message, h: error.hint ?? "" };
+    error === undefined
+      ? {}
+      : {
+          m: error.message,
+          h: error.hint ?? "",
+          ...(error.restart === true ? { s: say("app.startAgain") } : {}),
+        };
   win?.loadFile(statusPage, { query }).catch(() => undefined);
 }
 
@@ -257,6 +311,7 @@ function createWindow(target: Target): void {
       zoomMode: "isolated",
       zoomFactor: scale,
       preload: join(__dirname, "preload.cjs"),
+      additionalArguments: [buildArgument(OWN)],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -341,17 +396,25 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
+/** Who asked: the service's page, the window's status page, or neither (then nothing is done). */
+function askedBy(frame: Electron.WebFrameMain | null): "page" | "status" | undefined {
+  if (win === undefined || frame === null || frame !== win.webContents.mainFrame) return undefined;
+  if (onOrigin(frame.url, origin)) return "page";
+  return frame.url.split(/[?#]/)[0] === STATUS_URL ? "status" : undefined;
+}
+
 ipcMain.on(SIGN_IN, (event) => {
-  const frame = event.senderFrame;
-  if (win === undefined || frame === null || frame !== win.webContents.mainFrame) return;
-  const fromPage = onOrigin(frame.url, origin);
-  const fromStatus = frame.url.split(/[?#]/)[0] === STATUS_URL;
-  if (!fromPage && !fromStatus) return;
-  if (fromPage && Date.now() - lastSignIn < SIGN_IN_AGAIN_MS) {
+  const by = askedBy(event.senderFrame);
+  if (by === undefined) return;
+  if (by === "page" && Date.now() - lastSignIn < SIGN_IN_AGAIN_MS) {
     showStatus({ message: `${PRODUCT_NAME} could not keep its sign-in.`, hint: "Try again." });
     return;
   }
   void signIn({});
+});
+
+ipcMain.on(RESTART, (event) => {
+  if (askedBy(event.senderFrame) !== undefined) restart();
 });
 
 ipcMain.on(SCALE, (event, value: unknown) => {
@@ -393,11 +456,11 @@ makeDir(profile, 0o700);
 app.setPath("userData", profile);
 Menu.setApplicationMenu(null);
 
-const target = targetOf(process.argv);
+const started = targetOf(process.argv);
 // `ttasks uninstall` closes the window: a start with QUIT_ARG hands it over and the open window
 // quits; with none open there is nothing to close.
 const quitting = process.argv.includes(QUIT_ARG);
-if (!app.requestSingleInstanceLock(quitting ? { quit: true } : target)) {
+if (!app.requestSingleInstanceLock(quitting ? { quit: true } : started)) {
   announce("handed");
   app.quit();
 } else if (quitting) {
@@ -433,6 +496,6 @@ if (!app.requestSingleInstanceLock(quitting ? { quit: true } : target)) {
         permission === "clipboard-sanitized-write" && requestingOrigin === origin,
     );
     scale = readSavedScale();
-    createWindow(target);
+    createWindow(started);
   });
 }

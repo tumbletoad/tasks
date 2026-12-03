@@ -90,6 +90,7 @@ export const MACHINE_ACTIONS: readonly string[] = [
   "phone_pair",
   "phone_rights",
   "phone_remove",
+  "about",
   "updates",
   "updates_check",
   "updates_switch",

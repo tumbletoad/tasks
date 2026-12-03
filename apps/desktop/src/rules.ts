@@ -3,6 +3,7 @@
 // is put back. main.ts applies them; test/rules.test.ts holds them.
 
 import { CLI_NAME } from "@ttasks/brand";
+import { say } from "./words.ts";
 
 /** A space's ID and a task's reference, as the page's routes take them (packages/web route.ts). */
 export const SPACE_ID = /^sp_[0-9a-z]{26}$/;
@@ -110,10 +111,16 @@ export function routeOf(target: Target): string | undefined {
     : `/s/${target.space}/task/${target.task}`;
 }
 
+/** Why the window shows no page; `restart` when starting the window again is what brings it in line. */
+export interface SignInError {
+  readonly message: string;
+  readonly hint?: string;
+  readonly restart?: true;
+}
+
 /** The answer of `ttasks open --print-url --json`: the sign-in URL, or the error to show. */
 export type SignIn =
-  | { readonly url: string; readonly origin: string }
-  | { readonly error: { readonly message: string; readonly hint?: string } };
+  { readonly url: string; readonly origin: string } | { readonly error: SignInError };
 
 /** A build of TTasks: its version and build label, as the service names its own. */
 export interface Build {
@@ -130,9 +137,13 @@ const LABEL = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
  * else the command printed is never loaded; an error keeps only its message and hint, as text. The
  * window and the service are one build: a service of another version or build serves a page that
  * may not be this window's (an older one kept its sign-in on disk), so its sign-in is not loaded,
- * and the person is told how to make them one again.
+ * and the person is told how to make them one again (`otherBuild`).
  */
-export function readSignIn(stdout: string, own: Build): SignIn | undefined {
+export function readSignIn(
+  stdout: string,
+  own: Build,
+  installed: string | undefined,
+): SignIn | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout.trim());
@@ -150,14 +161,7 @@ export function readSignIn(stdout: string, own: Build): SignIn | undefined {
     if (match === null || port > 65535) return undefined;
     if (typeof version !== "string" || typeof build !== "string") return undefined;
     if (version !== own.version || build !== own.build) {
-      const named = (b: Build) =>
-        LABEL.test(b.version) && LABEL.test(b.build) ? `${b.version} (${b.build})` : "another";
-      return {
-        error: {
-          message: `The service that runs is version ${named({ version, build })}, and this window is ${named(own)}: they must be the same build.`,
-          hint: `Run: ${CLI_NAME} service restart`,
-        },
-      };
+      return { error: otherBuild({ version, build }, own, installed) };
     }
     return { url: p["url"], origin: `http://127.0.0.1:${String(port)}` };
   }
@@ -172,6 +176,43 @@ export function readSignIn(stdout: string, own: Build): SignIn | undefined {
     },
   };
 }
+
+/**
+ * What brings a window and a service of two builds in line, judged by the version the install's
+ * `current` names (`installed`), which its launchers start: when the service runs it, the window is
+ * the old one and starts again through the install; when the window is it, the service is the old
+ * one and restarts. Without an install to judge by, both are named.
+ */
+export function otherBuild(service: Build, own: Build, installed: string | undefined): SignInError {
+  if (installed !== undefined && service.version !== own.version) {
+    if (installed === service.version) return { message: say("app.windowUpdated"), restart: true };
+    if (installed === own.version) {
+      return { message: say("app.installed", { version: own.version, running: service.version }) };
+    }
+  }
+  const named = (b: Build) =>
+    LABEL.test(b.version) && LABEL.test(b.build) ? `${b.version} (${b.build})` : "another";
+  return {
+    message: `The service that runs is version ${named(service)}, and this window is ${named(own)}: they must be the same build.`,
+    hint: `Run: ${CLI_NAME} service restart`,
+  };
+}
+
+/** The version `current` names, from its text (Windows) or its link (`versions/<version>`). */
+export function currentOf(value: string, platform: NodeJS.Platform): string | undefined {
+  const name = platform === "win32" ? value : /^versions\/(.*)$/.exec(value)?.[1];
+  return name !== undefined && LABEL.test(name) && !name.includes("..") ? name : undefined;
+}
+
+/** The space a page path shows, checked, when it shows one. */
+export const spaceOfPath = (path: string | undefined): string | undefined =>
+  checkedTarget({ space: /^\/s\/([^/]+)/.exec(path ?? "")?.[1] }).space;
+
+/** The install's own command, which starts the window of the version `current` names. */
+export const restartArgs = (space: string | undefined): string[] => [
+  "open",
+  ...(space === undefined ? [] : ["--space", space]),
+];
 
 /** Whether `url` is on `origin` (scheme, host and port), the one place the window may show. */
 export function onOrigin(url: string, origin: string | undefined): boolean {

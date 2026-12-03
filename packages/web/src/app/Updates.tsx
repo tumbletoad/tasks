@@ -1,8 +1,8 @@
-// Settings > Updates: which version runs, what the last look for a newer one found, and Update,
-// with the attempt as the service records it and its reason when it failed. A copy that does not
-// update itself (a run from source, a test build) says so plainly and offers no button. While
-// background runs work, Update says so and offers to wait for them; it never stops them. Once the
-// service runs the new version, the section says so and offers Reload, here where the person is.
+// The updates in Settings > About: what the last look for a newer version found, and Update, with
+// the attempt as the service records it and its reason when it failed. A copy that does not update
+// itself (a run from source, a test build) says so plainly and offers no button. While background
+// runs work, Update says so and offers to wait for them; it never stops them. Once the service
+// runs the new version, About says so and offers what brings this page in line.
 import { Button, SwitchButton, SwitchField } from "react-aria-components";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { useMachine } from "./machine.ts";
@@ -14,8 +14,8 @@ import { offered, updating, useUpdates, type UpdatesState, type UpdateView } fro
 const styles = classes(css, [
   "button",
   "description",
+  "label",
   "name",
-  "section",
   "setting",
   "status",
   "switch",
@@ -68,39 +68,21 @@ export function Updates() {
     await updates.setCheck(true);
     return () => updates.setCheck(false);
   });
-  if (updates.replaced) {
-    return (
-      <section className={styles.section} data-part="updates">
-        <p className={styles.status} role="status">
-          {t("updates.replaced")}
-        </p>
-        <Button
-          className={styles.button}
-          onPress={() => {
-            location.reload();
-          }}
-        >
-          {t("app.reload")}
-        </Button>
-      </section>
-    );
-  }
-  if (view === undefined) return null;
-  const version = view.installed ?? view.running;
+  if (view === undefined || updates.replaced) return null;
   if (!view.eligible) {
     return (
-      <section className={styles.section} data-part="updates">
-        <p className={styles.description}>{t("updates.installed", { version })}</p>
+      <div className={styles.setting} data-part="updates">
+        <span className={styles.label}>{t("about.updates")}</span>
         <p className={styles.description}>{t("updates.notHere")}</p>
-      </section>
+      </div>
     );
   }
   const newer = updates.pressed === undefined && !updating(view) ? offered(view) : null;
   const runs = updates.answer?.kind === "runs" ? updates.answer : undefined;
   const attempt = attemptLine(t, updates);
   return (
-    <section className={styles.section} data-part="updates">
-      <p className={styles.description}>{t("updates.installed", { version })}</p>
+    <div className={styles.setting} data-part="updates">
+      <span className={styles.label}>{t("about.updates")}</span>
       <p className={styles.description}>{checkLine(t, view)}</p>
       <p className={styles.status} role="status">
         {attempt}
@@ -161,6 +143,6 @@ export function Updates() {
           {t("updates.checkNote")}
         </p>
       </div>
-    </section>
+    </div>
   );
 }

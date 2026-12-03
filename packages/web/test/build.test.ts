@@ -100,9 +100,10 @@ describe("[A7.3.9.m2-13.web.build] the built page under SRI and the strict CSP",
   });
 
   test("the service takes the folder only while every file it loads is hashed", () => {
-    const bundle = loadUiFolder(built.out, { build: "b-test" });
+    const bundle = loadUiFolder(built.out, { version: "1.2.3", build: "b-test" });
     expect(indexProblems(bundle.index, bundle.files)).toEqual([]);
     expect(bundle.index).toContain('<meta name="app-build" content="b-test"');
+    expect(bundle.index).toContain('<meta name="app-version" content="1.2.3"');
 
     // A changed asset, an inline script, an unhashed stylesheet: each is refused.
     const copy = (name: string) => {

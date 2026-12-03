@@ -158,6 +158,9 @@ export class UiFolderInvalid extends Error {}
 /** Where a built `index.html` takes the build of the service that serves it (`TTasks-Build`). */
 export const BUILD_PLACEHOLDER = "__TTASKS_BUILD__";
 
+/** Where it takes that build's version, which Settings > About names for the page. */
+export const VERSION_PLACEHOLDER = "__TTASKS_VERSION__";
+
 /**
  * Where a built `index.html` takes this machine's theme, so the first paint is already in it,
  * in a fresh browser too. Replaced per response: the person may change it at any time.
@@ -211,14 +214,22 @@ export function indexProblems(index: string, files: ReadonlyMap<string, UiFile>)
  * Reads a built UI folder once (M2.13): `index.html` with the nonce placeholder, the files under
  * `assets/`, and the plain files at the root. Only regular files of a known type are served. A
  * folder whose `index.html` would load anything without an integrity hash is refused, and its
- * build placeholder becomes this service's build, which the page sends back as `TTasks-Build`.
+ * build placeholders become this service's build, which the page sends back as `TTasks-Build`, and
+ * its version.
  */
-export function loadUiFolder(dir: string, build?: { readonly build: string }): UiBundle {
+export function loadUiFolder(
+  dir: string,
+  build?: { readonly version: string; readonly build: string },
+): UiBundle {
   const root = realpathSync.native(dir);
   const read = readFileSync(join(root, "index.html"), "utf8");
   if (!read.includes(NONCE_PLACEHOLDER)) throw new UiFolderInvalid("index.html has no nonce");
   const index =
-    build === undefined ? read : read.replaceAll(BUILD_PLACEHOLDER, escapeAttr(build.build));
+    build === undefined
+      ? read
+      : read
+          .replaceAll(BUILD_PLACEHOLDER, escapeAttr(build.build))
+          .replaceAll(VERSION_PLACEHOLDER, escapeAttr(build.version));
   const files = new Map<string, UiFile>();
   const add = (folder: string, prefix: string) => {
     if (!existsSync(folder)) return;

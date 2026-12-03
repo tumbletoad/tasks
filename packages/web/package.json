@@ -5,7 +5,8 @@
   "type": "module",
   "description": "The browser UI (A5). M2.13: the skeleton page, served by the service from the version folder's ui/.",
   "exports": {
-    "./build": "./build.ts"
+    "./build": "./build.ts",
+    "./messages": "./src/i18n/en.json"
   },
   "dependencies": {
     "@fontsource-variable/fira-code": "5.3.0",

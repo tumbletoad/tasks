@@ -1,10 +1,9 @@
 // The update from inside the app, the page's half, end to end in Chromium and Firefox. Against the
-// real service, which runs from source here, Settings > Updates says plainly that this copy does
+// real service, which runs from source here, Settings > About says plainly that this copy does
 // not update itself, and the side menu offers nothing. The states of an install that does update
 // itself come from the service's status as the page reads it, answered by the test: the side
-// menu's one line, Settings > Updates with Update, runs at work, and the attempt under way, wide
-// and in the 390 px drawer, until the service answers as its new build and the section offers
-// Reload.
+// menu's one line, About with Update, runs at work, and the attempt under way, wide and in the
+// 390 px drawer, until the service answers as its new build and About offers Reload.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -12,6 +11,7 @@ import { SLOW_MS, type World } from "./world.ts";
 
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
 const section = (page: Page) => page.locator('[data-part="updates"]');
+const about = (page: Page) => page.locator('[data-part="about"]');
 const offer = (page: Page) => page.locator('[data-part="update-offer"]');
 
 const NEWER = {
@@ -34,13 +34,21 @@ async function answerAsAnInstall(
   statuses: { status: Record<string, unknown> },
   update: unknown[],
 ): Promise<void> {
-  await page.route("**/api/v1/machine/updates", (route) =>
+  await page.route(/\/api\/v1\/machine\/(updates|about)$/u, (route) =>
     statuses.status === NEW_BUILD
       ? route.fulfill({
           status: 409,
-          json: { error: { code: "conflict", message: "", data: { reason: "build" } } },
+          json: {
+            error: {
+              code: "conflict",
+              message: "",
+              data: { reason: "build", service: { version: "0.4.0", build: "new" } },
+            },
+          },
         })
-      : route.fulfill({ json: { result: statuses.status } }),
+      : route.request().url().endsWith("/about")
+        ? route.continue()
+        : route.fulfill({ json: { result: statuses.status } }),
   );
   await page.route("**/api/v1/machine/update", (route) =>
     route.fulfill({ json: { result: update.shift() } }),
@@ -52,19 +60,19 @@ async function open(page: Page, world: World, path: string): Promise<void> {
   await showsSpace(page, world.mira.name);
 }
 
-test.describe("[A2.3.12.6.update.page-e2e] Settings > Updates and the side menu's line", () => {
+test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the side menu's line", () => {
   test("from source it says this copy does not update itself, and the side menu offers nothing", async ({
     page,
     world,
   }) => {
     await open(page, world, "/inbox");
-    await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=updates`);
+    await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=about`);
     await expect(section(page)).toContainText("does not update itself", { timeout: SLOW_MS });
     await expect(section(page).getByRole("button")).toHaveCount(0);
     await expect(offer(page)).toHaveCount(0);
   });
 
-  test("an install with a newer version: the side menu's line opens Updates; runs at work make Update offer to wait; then it runs", async ({
+  test("an install with a newer version: the side menu's line opens About; runs at work make Update offer to wait; then it runs", async ({
     browser,
     world,
   }) => {
@@ -114,10 +122,10 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > Updates and the side menu'
           await expect(offer(page)).toHaveCount(0);
           // The new service answers: the update is done, and Reload is here, in sight.
           statuses.status = NEW_BUILD;
-          await expect(section(page)).toContainText("TTasks runs its new version now.", {
+          await expect(about(page).locator('[data-part="stale"]')).toBeVisible({
             timeout: SLOW_MS,
           });
-          await expect(section(page).getByRole("button", { name: "Reload" })).toBeInViewport();
+          await expect(about(page).getByRole("button", { name: "Reload" })).toBeInViewport();
           await picture(page, `reload-${theme}-${String(width)}.png`);
         } finally {
           await context.close();

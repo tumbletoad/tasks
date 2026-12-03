@@ -38,6 +38,9 @@ export const DESKTOP_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
  */
 export const RELEASE_REPOSITORY = "tumbletoad/tasks";
 
+/** The product's website, by its host: Settings > About links to it. */
+export const WEBSITE = "ttasks.app";
+
 /** The MCP server key in every agent configuration. Clients namespace tools with it. */
 export const MCP_SERVER_KEY = "ttasks";
 

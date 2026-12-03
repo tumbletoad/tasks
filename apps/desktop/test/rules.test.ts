@@ -2,18 +2,24 @@ import { describe, expect, test } from "vitest";
 import {
   boundsToOpen,
   checkedTarget,
+  currentOf,
   isWebLink,
   onOrigin,
   readPlace,
   readSignIn,
+  restartArgs,
   routeOf,
   shortcutArg,
   shortcutOf,
   SHORTCUT_ARG,
   signInArgs,
+  spaceOfPath,
   targetOf,
 } from "../src/rules.ts";
+import { say, WINDOW_WORDS } from "../src/words.ts";
+import catalogue from "@ttasks/web/messages" with { type: "json" };
 import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "../src/scale.ts";
+import { buildArgument, buildOf } from "../src/channels.ts";
 
 const SPACE = "sp_0123456789abcdefghjkmnpqrs";
 const CODE = "A".repeat(42) + "_";
@@ -45,7 +51,7 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
   test("only a loopback sign-in URL of the command's exact shape is loaded", () => {
     const url = `http://127.0.0.1:4100/#k=${CODE}&to=${encodeURIComponent(`/s/${SPACE}`)}`;
     const service = OWN;
-    expect(readSignIn(JSON.stringify({ url, port: 4100, service }), OWN)).toEqual({
+    expect(readSignIn(JSON.stringify({ url, port: 4100, service }), OWN, undefined)).toEqual({
       url,
       origin: "http://127.0.0.1:4100",
     });
@@ -56,25 +62,27 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
       `file:///etc/passwd#k=${CODE}`,
       `http://127.0.0.1:4100/#k=short`,
     ]) {
-      expect(readSignIn(JSON.stringify({ url: bad, service }), OWN)).toBeUndefined();
+      expect(readSignIn(JSON.stringify({ url: bad, service }), OWN, undefined)).toBeUndefined();
     }
-    expect(readSignIn(JSON.stringify({ url }), OWN)).toBeUndefined();
-    expect(readSignIn("not json", OWN)).toBeUndefined();
+    expect(readSignIn(JSON.stringify({ url }), OWN, undefined)).toBeUndefined();
+    expect(readSignIn("not json", OWN, undefined)).toBeUndefined();
     expect(
       readSignIn(
         JSON.stringify({ error: { code: "x", message: "Not running.", hint: "Run it." } }),
         OWN,
+        undefined,
       ),
     ).toEqual({ error: { message: "Not running.", hint: "Run it." } });
   });
 
-  test("a service of another version or build is refused, with the command that restarts it", () => {
+  test("a service of another build is refused; without an install to judge by, both builds are named", () => {
     const url = `http://127.0.0.1:4100/#k=${CODE}`;
-    for (const service of [
-      { version: "0.1.0", build: "abcdef012345" },
-      { version: "0.2.0", build: "0123456789ab" },
-    ]) {
-      const answer = readSignIn(JSON.stringify({ url, service }), OWN);
+    for (const [service, installed] of [
+      [{ version: "0.1.0", build: "abcdef012345" }, undefined],
+      [{ version: "0.2.0", build: "0123456789ab" }, "0.2.0"],
+      [{ version: "0.1.0", build: "abcdef012345" }, "0.3.0"],
+    ] as const) {
+      const answer = readSignIn(JSON.stringify({ url, service }), OWN, installed);
       expect(answer).toEqual({
         error: {
           message: `The service that runs is version ${service.version} (${service.build}), and this window is 0.2.0 (abcdef012345): they must be the same build.`,
@@ -84,6 +92,49 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
       // The refusal carries no part of the sign-in.
       expect(JSON.stringify(answer)).not.toContain(CODE);
     }
+  });
+
+  test("after an update the side that is behind is named, with what brings the two in line", () => {
+    const url = `http://127.0.0.1:4100/#k=${CODE}`;
+    const newer = { version: "0.3.0", build: "0123456789ab" };
+    // The install runs the service's version: this window is the old one, and starts again.
+    const behind = readSignIn(JSON.stringify({ url, service: newer }), OWN, "0.3.0");
+    expect(behind).toEqual({
+      error: {
+        message: "TTasks was updated. This window still runs the old version.",
+        restart: true,
+      },
+    });
+    expect(JSON.stringify(behind)).not.toContain(CODE);
+    // The install is this window's version: the service is the old one, and restarts.
+    const older = { version: "0.1.0", build: "0123456789ab" };
+    expect(readSignIn(JSON.stringify({ url, service: older }), OWN, "0.2.0")).toEqual({
+      error: {
+        message:
+          "TTasks 0.2.0 is installed, and the service still runs 0.1.0: run ttasks service restart to switch.",
+      },
+    });
+  });
+
+  test("the window's words are the page's, plain, with every value filled", () => {
+    for (const id of WINDOW_WORDS) {
+      expect(catalogue[id]).toMatch(/^[^{}']*(?:\{\w+\}[^{}']*)*$/);
+      expect(say(id, { version: "1", running: "0" })).not.toMatch(/[{}]/);
+    }
+    expect(say("app.startAgain")).toBe("Start TTasks again");
+  });
+
+  test("the installed version is read from current; starting again keeps the space shown", () => {
+    expect(currentOf("versions/0.3.0", "linux")).toBe("0.3.0");
+    expect(currentOf("0.3.0", "win32")).toBe("0.3.0");
+    expect(currentOf("/elsewhere/0.3.0", "linux")).toBeUndefined();
+    expect(currentOf("versions/..", "linux")).toBeUndefined();
+    expect(currentOf("", "win32")).toBeUndefined();
+    expect(spaceOfPath(`/s/${SPACE}/settings/about`)).toBe(SPACE);
+    expect(spaceOfPath("/s/Mira/")).toBeUndefined();
+    expect(spaceOfPath(undefined)).toBeUndefined();
+    expect(restartArgs(SPACE)).toEqual(["open", "--space", SPACE]);
+    expect(restartArgs(undefined)).toEqual(["open"]);
   });
 
   test("the window stays on the service's origin; only web links go outside", () => {
@@ -180,5 +231,18 @@ describe("[A2.desktop.scale] the window's scale: the keys step it, and it is the
     expect(readScale("{}")).toBe(1);
     expect(readScale("not json")).toBe(1);
     expect(readScale('{"scale":"2"}')).toBe(1);
+  });
+});
+
+describe("[A2.desktop.build] the page learns the window's own build", () => {
+  test("the build the window starts its page with is the one the page reads", () => {
+    const own = { version: "0.4.0", build: "abc123" };
+    expect(buildOf(["electron", "--type=renderer", buildArgument(own)])).toEqual(own);
+  });
+
+  test("without that argument, or with another shape, the page reads none", () => {
+    expect(buildOf(["electron", "--type=renderer"])).toBeNull();
+    expect(buildOf(["--ttasks-build=0.4.0"])).toBeNull();
+    expect(buildOf(["--ttasks-build=0.4.0 abc extra"])).toBeNull();
   });
 });

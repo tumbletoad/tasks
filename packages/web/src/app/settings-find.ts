@@ -19,7 +19,7 @@ export interface Findable {
 export interface Here {
   /** In TTasks's window, with its scale; a browser's zoom is its own. */
   readonly window: boolean;
-  /** This copy updates itself, so Updates has its switch. */
+  /** This copy updates itself, so About has the switch that looks for new versions. */
   readonly updates: boolean;
 }
 
@@ -58,17 +58,53 @@ export const findable = (here: Here): readonly Findable[] => [
     label: "settings.open",
     words: ["settings.terminal", "find.terminal"],
   },
-  here.updates
-    ? {
-        section: "updates",
-        setting: "updates-check",
-        label: "updates.check",
-        words: ["updates.checkNote", "updates.title", "find.updates"],
-      }
-    : { section: "updates", label: "updates.title", words: ["updates.notHere", "find.updates"] },
   { section: "phones", label: "phones.title", words: ["phones.lead", "find.phones"] },
   { section: "levels", label: "levels.heading", words: ["levels.lead", "find.levels"] },
   { section: "files", label: "files.heading", words: ["files.lead", "find.files"] },
+  {
+    section: "about",
+    setting: "versions",
+    label: "about.versions",
+    words: [
+      "about.title",
+      "about.page",
+      "about.window",
+      "about.system",
+      "about.copy",
+      "find.versions",
+      ...(here.updates ? [] : (["updates.notHere", "find.updates"] as const)),
+    ],
+  },
+  ...(here.updates
+    ? [
+        {
+          section: "about",
+          setting: "updates-check",
+          label: "updates.check",
+          words: ["updates.checkNote", "find.updates"],
+        } as const,
+      ]
+    : []),
+  {
+    section: "about",
+    setting: "places",
+    label: "about.places",
+    words: ["about.program", "about.data", "about.backups", "find.places"],
+  },
+  {
+    section: "about",
+    setting: "terms",
+    label: "about.terms",
+    words: [
+      "about.title",
+      "about.licence",
+      "about.licenceName",
+      "about.privacy",
+      "about.website",
+      "about.notices",
+      "find.terms",
+    ],
+  },
 ];
 
 /** What tells one apart from the others: a React key, an option's ID. */

@@ -293,6 +293,7 @@ A2.cli.uninstall
 A2.cli.uninstall.delete
 A2.cli.uninstall.message
 A2.cli.uninstall.no-service
+A2.desktop.build
 A2.desktop.scale
 A2.desktop.window-rules
 A2.desktop.windows-exe
@@ -883,6 +884,9 @@ A7.3.12.new-task.e2e.screens
 A7.3.12.project-window.e2e
 A7.3.12.request.e2e.screens
 A7.3.12.request.e2e.thread
+A7.3.12.settings.about
+A7.3.12.settings.about.page
+A7.3.12.settings.e2e.about
 A7.3.12.settings.e2e.find
 A7.3.12.settings.e2e.restore
 A7.3.12.settings.e2e.scale

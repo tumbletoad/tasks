@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 //
-// Settings > Updates against a service the test answers: a copy that does not update itself says
-// so with the running version and offers nothing; the last look for a newer version is said as it
+// The updates in Settings > About against a service the test answers: a copy that does not update
+// itself says so and offers no Update; the last look for a newer version is said as it
 // was, also before the first; Update meets runs at work and offers to wait; a press is "starting"
 // until the service names it, then its record wins over the page's own words; a service that did
-// not answer is said; after a good update the service's new build ends it with Reload here. And
+// not answer is said; after a good update the service's new build ends it with Reload in a browser
+// tab. And
 // the side menu: which version it offers, and that it reads nothing while Settings is closed.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -13,7 +14,7 @@ import { Api } from "../api.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { MachineContext, useMachine } from "./machine.ts";
 import { RestoreContext, type Restore } from "./restore.ts";
-import { Updates } from "./Updates.tsx";
+import { About } from "./About.tsx";
 import { offered, useUpdates, viewOf } from "./updates.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,6 +43,14 @@ const STATUS = {
   attempt: null,
 };
 
+const ABOUT = {
+  service: { version: "0.3.0", build: "b" },
+  platform: "Linux 6.8.0 x64",
+  monitor: { fits: false, problem: { kind: "not_installed", reason: "not_found" } },
+  places: { program: "~/.local/share/ttasks", data: "~/.ttasks", backups: "~/.ttasks-backups" },
+  links: { licence: "https://example.test/licence", website: "https://example.test" },
+};
+
 const refusal = (message: string) =>
   new Response(JSON.stringify({ error: { code: "conflict", message, data: {} } }), {
     status: 409,
@@ -67,6 +76,9 @@ beforeEach(() => {
             { status: 409 },
           ),
         );
+      }
+      if (action === "about") {
+        return Promise.resolve(new Response(JSON.stringify({ result: ABOUT }), { status: 200 }));
       }
       if (action === "updates_switch" && switchRefused) return Promise.resolve(refusal("No."));
       if (action === "updates_switch") status = { ...status, check: body["check"] };
@@ -117,7 +129,7 @@ function WithApi({ api, section }: { readonly api: Api; readonly section: boolea
           restoreOffered = restore;
         }}
       >
-        {section ? <Updates /> : null}
+        {section ? <About /> : null}
       </RestoreContext.Provider>
     </MachineContext.Provider>
   );
@@ -152,13 +164,14 @@ const press = async (el: HTMLElement) => {
 
 const reads = () => posted.filter((p) => p.action === "updates").length;
 
-describe("[A2.3.12.6.update.page] Settings > Updates", () => {
-  test("a copy that does not update itself names the running version, says so plainly and offers no button", async () => {
+describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
+  test("a copy that does not update itself names the running version, says so plainly and offers no Update", async () => {
     status = { ...STATUS, eligible: false, installed: null, newer: null };
     await render();
-    expect(container.textContent).toContain("This is TTasks 0.3.0.");
+    expect(container.textContent).toContain("0.3.0, build b");
     expect(container.textContent).toContain("does not update itself");
-    expect(container.querySelectorAll("button")).toHaveLength(0);
+    expect(() => button("Check now")).toThrow();
+    expect(container.querySelector('input[role="switch"]')).toBeNull();
   });
 
   test("before the first look it does not claim the newest; a failed look says why, apart from an update that finished", async () => {
@@ -232,7 +245,7 @@ describe("[A2.3.12.6.update.page] Settings > Updates", () => {
       await vi.advanceTimersByTimeAsync(2_000);
     });
     await settle();
-    expect(container.textContent).toContain("TTasks runs its new version now. Reload this page");
+    expect(container.querySelector('[data-part="stale"]')).not.toBeNull();
     expect(button("Reload")).toBeDefined();
     const before = posted.length;
     await act(async () => {

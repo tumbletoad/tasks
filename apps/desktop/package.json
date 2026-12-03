@@ -10,7 +10,8 @@
   "dependencies": {
     "@ttasks/brand": "workspace:*",
     "@ttasks/files": "workspace:*",
-    "@ttasks/service": "workspace:*"
+    "@ttasks/service": "workspace:*",
+    "@ttasks/web": "workspace:*"
   },
   "devDependencies": {
     "electron": "44.10.1",

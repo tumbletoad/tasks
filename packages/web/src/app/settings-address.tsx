@@ -9,16 +9,16 @@ import { useMemo, type AnchorHTMLAttributes, type MouseEvent } from "react";
 import type { MessageId } from "../i18n/intl.tsx";
 import { useAddressWindow, withWindow } from "../window/address.ts";
 
-/** In the order a person looks for them: this machine's, the agents', then the space's. */
+/** In the order a person looks for them: this machine's, the agents', the space's, then About. */
 export const SECTIONS = [
   "appearance",
   "keyboard",
   "apps",
   "terminal",
-  "updates",
   "phones",
   "levels",
   "files",
+  "about",
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];
@@ -29,10 +29,10 @@ export const SECTION_NAMES: Readonly<Record<Section, MessageId>> = {
   keyboard: "settings.keyboard",
   apps: "apps.title",
   terminal: "settings.terminal",
-  updates: "updates.title",
   phones: "phones.title",
   levels: "levels.heading",
   files: "files.heading",
+  about: "about.title",
 };
 
 /** What the address asks for: a section, `""` for Settings without one, or nothing. */

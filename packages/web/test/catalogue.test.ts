@@ -121,6 +121,7 @@ const SAMPLE = {
   search: "Ctrl K",
   version: "0.2.0",
   running: "0.1.0",
+  build: "a1b2c3d",
   prefix: "W",
   host: "codex_app",
   file: "~/.claude.json",

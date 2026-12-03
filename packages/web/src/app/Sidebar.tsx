@@ -18,7 +18,7 @@
 // archived project leaves the tree for Archived, folded until the person opens it, named with the
 // projects above it and with all it holds, where it keeps its count, so open work in it is never
 // out of sight, and its page has the way back. When a newer version of the program is out, one
-// quiet line above the foot's buttons says so and opens Settings > Updates: nothing else in the
+// quiet line above the foot's buttons says so and opens Settings > About: nothing else in the
 // page announces it. While `g` waits for a view's letter, each view shows its letter where its
 // count stands, and the project `g p` goes to shows its `p`. On a project, ↑ and ↓ go to the
 // project above and below, as the side menu shows them.
@@ -80,13 +80,13 @@ const styles = classes(css, [
   "sidebar",
 ]);
 
-/** The one line that offers a newer version: it opens Settings > Updates. */
+/** The one line that offers a newer version: it opens Settings > About. */
 function UpdateOffer() {
   const t = useT();
   const version = offered(useUpdates(useMachine().api).view);
   if (version === null) return null;
   return (
-    <SettingsLink section="updates" className={styles.offer} data-part="update-offer">
+    <SettingsLink section="about" className={styles.offer} data-part="update-offer">
       {t("updates.offer", { version })}
       <span className={styles.offerAction}>{t("updates.offerAction")}</span>
     </SettingsLink>

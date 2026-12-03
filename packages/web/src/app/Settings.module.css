@@ -591,3 +591,32 @@
     background: CanvasText;
   }
 }
+
+/* About's facts: each name with its value beside it. The names take one fixed column in every group,
+   so all values share one left edge. */
+.facts {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 6px 16px;
+  align-self: stretch;
+  margin: 0;
+  padding-inline: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.facts dt {
+  color: var(--k-muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--k-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* A place on this computer, in the monospace face. */
+.path {
+  font-family: var(--k-font-mono);
+}

@@ -43,6 +43,7 @@ function windowBridge(): void {
   Object.assign(globalThis, {
     ttasksDesktop: {
       signIn: () => undefined,
+      restart: () => undefined,
       onOpen: () => undefined,
       scale: {
         steps: [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2],

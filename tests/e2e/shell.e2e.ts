@@ -1085,7 +1085,7 @@ test.describe("[A5.3.3.e2e.installed] A newer installed version, and the restart
     const row = page.locator(`li[data-task="${world.task.ref}"]`);
     await expect(row).toBeVisible();
     const installed = page.locator('[data-part="installed"]');
-    await expect(installed).toContainText(`${PRODUCT_NAME} 99.0.0 is installed.`);
+    await expect(installed).toContainText("99.0.0");
     await expect(installed).toContainText(`${CLI_NAME} service restart`);
     await picture(page, "installed-newer.png");
 

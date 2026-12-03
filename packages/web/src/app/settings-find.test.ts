@@ -45,12 +45,23 @@ describe("[A7.3.12.settings.find] a word finds its setting, on whichever page it
   });
 
   test("it offers what this copy shows: a page without the setting, the browser's own words", () => {
-    // A copy that does not update itself has no switch: its page is the match.
-    expect(found("upgrade", { window: true, updates: false })).toEqual(["updates"]);
+    // A copy that does not update itself has no switch: About's versions are the match.
+    expect(found("upgrade", { window: true, updates: false })).toEqual(["versions"]);
     expect(found("upgrade")).toEqual(["updates-check"]);
     // In a browser the scale is the explanation that names the browser's zoom.
     expect(found("browser zoom", { window: false, updates: true })).toEqual(["scale"]);
     expect(found("browser zoom")).toEqual([]);
+  });
+
+  test("About's rows are found by the words of a version, the licence and About itself", () => {
+    expect(found("version")[0]).toBe("versions");
+    expect(found("version")).toContain("updates-check");
+    expect(found("build")).toEqual(["versions"]);
+    expect(found("licence")).toEqual(["terms"]);
+    expect(found("license")).toEqual(["terms"]);
+    expect(found("privacy")).toEqual(["terms"]);
+    expect(found("backups")).toContain("places");
+    expect(found("about")).toEqual(["versions", "terms"]);
   });
 
   test("words that start no word of any setting find nothing, and nothing asked finds nothing", () => {

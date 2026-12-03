@@ -10,6 +10,7 @@
 // Stop, have routes of their own (`/api/v1/launch/…`).
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
+import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
 import type { LastUsed } from "@ttasks/contracts/runs";
 import { TOKEN_SHAPE } from "./stored.ts";
 
@@ -148,8 +149,28 @@ export interface ViewFiles {
 
 /** The service refused the token: it expired or was revoked. */
 export class SignedOut extends Error {}
-/** The service runs another build than the one that served this page. */
-export class StaleBuild extends Error {}
+/** The service runs another build than the one that served this page: `service`, when it said. */
+export class StaleBuild extends Error {
+  readonly service: AboutBuild | undefined;
+  constructor(service?: AboutBuild) {
+    super();
+    this.service = service;
+  }
+}
+
+/** The build a refusal of this page's build names, when it has the shape of one. */
+function staleService(body: string): AboutBuild | undefined {
+  try {
+    const service = (JSON.parse(body) as { error?: { data?: { service?: unknown } } }).error?.data
+      ?.service as Record<string, unknown> | undefined;
+    const { version, build } = service ?? {};
+    return typeof version === "string" && typeof build === "string"
+      ? { version, build }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
 /** The service answered with an error: its code, or `unknown` when the answer had none. */
 export class Refused extends Error {
   readonly status: number;
@@ -443,7 +464,9 @@ export class Api {
     if (copy !== undefined) headers[COPY_HEADER] = copy;
     const reply = await postJson(path, body, headers);
     if (reply.status === 401) throw new SignedOut();
-    if (reply.status === 409 && reply.body.includes('"reason":"build"')) throw new StaleBuild();
+    if (reply.status === 409 && reply.body.includes('"reason":"build"')) {
+      throw new StaleBuild(staleService(reply.body));
+    }
     if (unknownOp(reply)) this.unserved.add(calledName(path));
     return reply;
   }
@@ -579,7 +602,12 @@ export class Api {
     return this.#result(`/api/v1/machine/${action}`, input);
   }
 
-  /** Settings > Updates (`updates`, `updates_check`, `updates_switch`, `update`). */
+  /** Settings > About: the service's build, the monitor's, the platform and the places. */
+  async about(): Promise<AboutView> {
+    return this.#result("/api/v1/machine/about", {});
+  }
+
+  /** Settings > About's updates (`updates`, `updates_check`, `updates_switch`, `update`). */
   async updatesCall(
     action: "updates" | "updates_check" | "updates_switch" | "update",
     input: Record<string, unknown> = {},

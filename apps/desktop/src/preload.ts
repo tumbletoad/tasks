@@ -1,13 +1,18 @@
-// What the page may ask of the window, and nothing more: `signIn()`, `onOpen(route)` and the scale.
+// What the page may ask of the window, and nothing more: `signIn()`, `restart()`, `onOpen(route)`
+// and the scale, and what it may know: the window's build.
 // The main process decides whether a sign-in is allowed and loads it itself, and takes only a scale
 // of its own list; what reaches the page is a string or a number, without Electron's event.
 import { contextBridge, ipcRenderer, webFrame } from "electron";
-import { OPEN, SCALE, SCALED, SIGN_IN } from "./channels.ts";
+import { buildOf, OPEN, RESTART, SCALE, SCALED, SIGN_IN } from "./channels.ts";
 import { nearestScale, SCALES } from "./scale.ts";
 
 contextBridge.exposeInMainWorld("ttasksDesktop", {
+  build: buildOf(process.argv),
   signIn: () => {
     ipcRenderer.send(SIGN_IN);
+  },
+  restart: () => {
+    ipcRenderer.send(RESTART);
   },
   onOpen: (listener: (route: string) => void) => {
     ipcRenderer.on(OPEN, (_event, route: unknown) => {
