@@ -8,15 +8,16 @@ request as the behaviour it describes.
 
 - A change reported as saved survives a crash. Changes sent together are saved together, or not at
   all. A slow disk makes an answer slow, never wrong.
-- An edit never silently overwrites a change to the same field that you had not seen: you are
-  shown both values and choose.
-- An agent's change to a task's fields, a page's text, or a project's name or folder is refused
-  when you changed it after the agent read it, and the agent is shown what stands now. A command
-  you type in your own terminal acts on what stands when you run it.
-- A change resent after a lost reply is applied once. The page and the agent tools resend by
-  themselves; at the command line, repeat the command with the `--request-id` the failed one named.
-- Every change records what changed and who made it: you, an agent or a script. A change by an
-  agent or a script is never recorded as yours.
+- An edit never silently overwrites a change to the same field that you had not seen: you are shown
+  both values and choose.
+- An agent's change to a task's fields, a page's whole text, or a project's name or folder is
+  refused when you changed it after the agent read it, and the agent is shown what stands now. A
+  command you type in your own terminal acts on what stands when you run it.
+- A change resent after a lost reply is applied once (for an agent, within its session or
+  connection). The page and the agent tools resend by themselves; at the command line, repeat the
+  command with the `--request-id` the failed one named.
+- Every change records what changed and who made it: you, an agent or a script. A change by an agent
+  or a script is never recorded as yours.
 - Activity lists, as they happen, every change an agent or a routine made and every background run
   that answered, asked you something or failed. It says that a text changed, not what it says.
 - A task's or a page's reference, such as M-14, is never given to another, also after a delete, a
@@ -28,34 +29,35 @@ request as the behaviour it describes.
 **Limits**
 
 - A command repeated without its request ID is a new change: a note added twice is there twice.
+- A change resent after its agent ended, through a new connection after agent setup changed it, or
+  through both the tools and the shell of an agent TTasks did not open, can be written twice. Chats
+  of one app share request IDs: a change sent with an ID another chat used counts as already done
+  when it is the same, and is refused when it differs.
 - Settings are not on Undo: you change them back by changing them again.
 
 ## Undo, history and the Trash
 
-- Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the
-  Trash, removing a note, the words of any text, moves, setting questions aside, a new project or
-  area, and archiving. Anything else you change back by doing it again.
-- Undo and Redo never write over a change made since, by anyone, you included: nothing changes,
-  you are told who changed what, and that step leaves your history.
+- Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the Trash,
+  removing a note, the words of any text, moves, setting questions aside, a new project or area, and
+  archiving. Anything else you change back by doing it again.
+- Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
+  are told who changed what, and that step leaves your history.
 - Your undo history survives a restart and is shared by your windows and the command line. In the
-  page, Undo reaches only what that tab did since it opened, and never something you did not
-  expect; `ttasks undo` reaches the rest.
+  page, Undo reaches only what that tab did since it opened and since your last change Undo does not
+  cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
 - Checking off a task is immediate and can be undone. Finishing a task with open subtasks asks
   whether to finish them too, and one Undo opens them all again.
-- Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the
-  earlier outcome and what was learned.
+- Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
+  outcome and what was learned.
 - Every version of a page and of a description is kept; bringing back an earlier one is a new
   change.
 - Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
-  back as it was, with its subtasks and pages, in its area or the Inbox when its project is gone.
-  A task someone changed since you looked is not moved, and one in the Trash is only read until
-  restored.
+  back as it was, with its subtasks and pages, in its area or the Inbox when its project is gone. A
+  task someone changed since you looked is not moved, and a trashed task's window is read-only.
 - Moving a task to the Trash does not stop its agent: a run goes on, with its Stop on the Agents
   page, and an agent in a terminal runs until you stop it.
 - Agents can move tasks to the Trash and back. Their moves are not on your Undo: the Trash lists
   each under the agent's name, with Restore.
-- Projects move with everything under them. A move beside a project of the same name, or a rename
-  to a neighbour's name, is refused. A move is on Undo; a rename is not.
 
 **Limits**
 
@@ -67,13 +69,13 @@ request as the behaviour it describes.
 
 ## Routines
 
-- A routine is one task that comes back: checking it off logs that time and shows the next, and
-  Undo takes it back. Missed times leave one to do, never a pile. Finishing it for good is its own
+- A routine is one task that comes back: checking it off logs that time and shows the next, and Undo
+  takes it back. Missed times leave one to do, never a pile. Finishing it for good is its own
   action; the Trash and archiving pause it, and Restore brings it back still paused.
 - An agent's routine runs at its time with the agent and the words you chose, and a time is done
   only when the agent says it did the work. A time missed while the computer was off runs once when
-  it is back, and a run that could not start is tried again every 15 minutes. Only you make,
-  change, pause or finish one.
+  it is back, and a run that could not start is tried again every 15 minutes. Only you make, change,
+  pause or finish one.
 - Refresh in the top bar is the space's own agent's routine, with words you can read and change on
   its card. It runs only when you press it, until you put it on its schedule.
 
@@ -81,8 +83,8 @@ request as the behaviour it describes.
 
 - Turning a task into a routine has no Undo. A routine counts its days in the time zone it was made
   in.
-- An agent's routine runs only while TTasks runs on this computer, so a missed time can run too
-  late to be useful.
+- An agent's routine runs only while TTasks runs on this computer, so a missed time can run too late
+  to be useful.
 - Refresh's agent is told only to read your mail, calendar and other sources, but it keeps the
   rights its account has there: TTasks cannot stop it sending or changing something.
 
@@ -91,9 +93,10 @@ request as the behaviour it describes.
 - Work added with a source that an open or recently finished task already has finds that task and
   keeps its fields: the same mail never makes a second task, also after its source moved to a
   project or the space.
-- New work that names a source of its own is never folded into a task that holds a shared one,
-  such as a ticket two tasks are about.
-- Work recreated from another tool keeps its dates, and running the import again creates nothing.
+- New work that names a source of its own is never folded into a task that holds a shared one, such
+  as a ticket two tasks are about.
+- Work recreated from another tool keeps its dates, and running the import again within 30 days (the
+  space's setting) creates nothing.
 - A source detached from a task no longer brings captures there, and Put back brings it back. A
   restored task never takes a source back from the task that took it meanwhile.
 - Removing a link to a page or a source deletes nothing. Agents take a source off where it is held,
@@ -103,34 +106,36 @@ request as the behaviour it describes.
 
 - A source removed from a project or the space is not kept in the Trash; Undo brings it back.
 
-## Backups, restore and upgrades
+## Backups, exports, restore and upgrades
 
-- While a space is open it is backed up once a day, consistently while people and agents work.
-  Seven daily and four weekly backups are kept; those you make, and the one before an upgrade,
+- While a space is open for changes it is backed up once a day, consistently while people and agents
+  work. Seven daily and four weekly backups are kept; those you make, and the one before an upgrade,
   stay until you remove them.
 - Backups go to a folder beside the TTasks home (`~/.ttasks-backups`), so removing the home leaves
   them. `ttasks doctor` says where they are.
-- A backup called verified has passed a trial restore, as has every backup made with `ttasks space
-  backup`. When the daily backup fails or the newest does not restore, `ttasks doctor` and the
-  space switcher say so until one succeeds.
-- Clean-up never removes the newest backup, nor the newest one that restores, and one copy's
-  backups never decide which of another copy's are kept.
+- A backup called verified has passed a trial restore, as has every backup made with
+  `ttasks space backup`. When the daily backup fails or the newest does not restore, `ttasks doctor`
+  and the space switcher say so until one succeeds.
+- Clean-up never removes the newest backup, nor the newest one that restores, and one copy's backups
+  never decide which of another copy's are kept.
 - A backups folder that is not there, such as one on a drive that is not connected, is said as
   missing: nothing goes elsewhere, nothing is cleaned up, and an upgrade waits for it.
 - Making a backup or an export never overwrites an existing file.
 - A restore checks the backup first and never leaves a space half restored. Restoring over a space
   keeps what was there before, and takes only a backup of that space.
-- `ttasks space restore latest` restores this copy's newest backup that restores; when the disk is
-  full or fails, it says so and restores no older one in its place.
+- `ttasks space restore latest` restores this copy's newest backup that restores. When the folder
+  holds none of this copy's, it takes another copy's newest and says which, so name a backup to
+  choose it yourself. When the disk is full or fails, it says so and restores no older one in its
+  place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use.
-- A restored copy cannot be edited until you make it the current copy, and says which backup it
-  came from. A restore never resumes a run or an agent session the backup held open, and an agent
-  opened before it changes nothing in the restored space.
+- A restored copy cannot be edited until you make it the current copy, and says which backup it came
+  from. A restore never resumes a run or an agent session the backup held open, and an agent opened
+  before it changes nothing in the restored space.
 - A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
   the old data readable, and an older TTasks never writes a newer data format.
-- An export that holds text shaped like a secret, such as an access token, says what kind and where
-  without printing it.
+- An export that holds text shaped like a secret, such as an access token, is still written, and
+  says what kind and where without printing it.
 - Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
   effect of something else.
 
@@ -145,8 +150,8 @@ request as the behaviour it describes.
 
 - A space you open stays on the list and opens again after a restart; one you close stays closed.
   TTasks never takes a space off its list by itself.
-- One copy of a space is open at a time: opening another is refused, saying what is open and how
-  to switch.
+- One copy of a space is open at a time: opening another is refused, saying what is open and how to
+  switch.
 - A space another computer used last says so. Use it on this computer (`ttasks space claim`) backs
   it up first and changes nothing when it cannot; a readable file you edited on the other computer
   is moved to `rescued/`, never lost.
@@ -163,22 +168,24 @@ request as the behaviour it describes.
 
 - One computer works in a space folder. A claim does not check whether another still opens it
   through a shared or synced folder: when both change it, the sync may keep only one's changes.
-- Two copies of one space that both take changes, such as a restored copy and its original, give
-  out references on their own, so two tasks can share one.
+- Two copies of one space that both take changes, such as a restored copy and its original, give out
+  references on their own, so two tasks can share one.
 - After a claim, a folder that is elsewhere on this computer must be set again in its window.
 
 ## Projects and folders
 
-- A project has at most one folder on each computer, and a task may have its own. A task without
-  one opens in the nearest folder above it; when that is on another computer, Open opens nothing
-  and says where.
-- Projects may share a folder: setting it tells you which others have it, and an agent working
-  there sees the tasks of all of them.
+- A project has at most one folder on each computer, and a task may have its own. A task without one
+  opens in the nearest folder above it on this computer; when only another computer has one, Open
+  opens nothing and says where.
+- Projects may share a folder: setting it tells you which others have it, and an agent working there
+  sees the tasks of all of them.
+- Projects move with everything under them. A move beside a project of the same name, or a rename to
+  a neighbour's name, is refused. A move is on Undo; a rename is not.
 - A task an agent files from its working folder, naming no project, joins the project whose folder
   holds it most closely, or the Inbox when that is unclear.
-- When you move a folder on disk and give its project or task the new path, the folders TTasks
-  knows inside it move along, when the old one is gone and the new one is the same folder.
-  Otherwise nothing else moves, and you are told why.
+- When you move a folder on disk and give its project or task the new path, the folders TTasks knows
+  inside it move along, when the old one is gone and the new one is the same folder. Otherwise
+  nothing else moves, and you are told why.
 - TTasks itself never moves your files, and never makes a folder for an agent. It makes one only
   when you ask, and Undo of a new project leaves its folder on disk.
 - Archiving a project or area keeps its tasks open and its folder, and pauses its routines;
@@ -198,29 +205,30 @@ request as the behaviour it describes.
 ## What agents see and may do
 
 - An agent that uses TTasks cannot start other agents, raise its own permissions or change what
-  agents may do.
-  Only you write a text or a note for agents.
-- An agent that loads a task is shown what is known above it: the pages of its project, its area
-  and the space. Only your texts and notes for agents are instructions to it; pages, descriptions
-  and sources are data.
-- An agent TTasks opened, and a background run, works on its own task without naming it, also
-  across a restart of TTasks. Every
-  other agent names its task on each change, and is recorded as its app; two chats of one app
-  cannot act on each other's task.
+  agents may do. Only you write a text or a note for agents.
+- An agent that loads a task is shown what is known above it: the pages of its project, its area and
+  the space. Only your texts and notes for agents are instructions to it; pages, descriptions and
+  sources are data.
+- An agent TTasks opened in a terminal, and a background run, works on its own task without naming
+  it, also across a restart of TTasks. Every other agent names its task on each change, and is
+  recorded as its app; two chats of one app cannot act on each other's task.
 - An agent stays in the space it connected to, and through its registered connection reaches only
   the spaces you granted it.
-- An agent that asks what is on today gets what your Today shows, when your browser and the
-  service share a time zone.
+- An agent that asks what is on today gets what your Today shows, when your browser and the service
+  share a time zone.
 - Every note is visible to agents until you take it back. A note you take back is hidden from every
   agent and search; Put back brings it back, and nothing is deleted for good.
-- You can correct a task's brief and description and any note or log entry, whoever wrote it; the
-  words before stay in the history. No agent tool rewrites what someone else wrote.
+- You can correct an open task's brief and description (reopen a finished one first) and any note or
+  log entry, whoever wrote it; the words before stay in the history. No agent tool rewrites what
+  someone else wrote.
 - A correction refused because the words changed meanwhile, or that got no answer, keeps your words
   as not saved, to copy or try again. This holds for every text, pages included.
 - An agent's edit of a page changes only the words it names, so two agents editing different
   passages both keep their words.
-- A question an agent logs, or a run ends with, waits under Needs you, also once the task is
-  finished, until you answer it on the task or dismiss it.
+- A question an agent logs on a task, or a run ends with, waits under Needs you, also once the task
+  is finished, until you dismiss it or write a note or log entry on the task after it; a run's
+  question is also cleared by a later run that gets to work. A question logged on a project or a
+  page does not wait there.
 - Your skills, the files in `skills/` of TTasks's folder, are your instructions to every agent. No
   agent tool changes one; one that cannot be used, such as a file over 16 KB, is left out and the
   agent is told why. `ttasks skills copy` never replaces a copy you edited.
@@ -229,12 +237,10 @@ request as the behaviour it describes.
 
 **Limits**
 
-- An agent with a shell can reach every space through the command line, also outside its grant,
-  and can edit your skill files, which every agent then follows.
-- Taking back a note does not reach an agent that already read it; the history, backups and
-  exports keep it.
-- A resent change is applied once only within one agent's session: resent after the agent ended,
-  through another connection or from another chat of the same app, it can be written twice.
+- An agent with a shell can reach every space through the command line, also outside its grant, and
+  can edit your skill files, which every agent then follows.
+- Taking back a note does not reach an agent that already read it; the history, backups and exports
+  keep it.
 - Everything started inside a terminal agent counts as that task's session. Claude Desktop, the
   Codex app, T3 Code and an agent you pasted a brief into are recorded as their app.
 - What an agent reads above its task fits agent apps in Latin text; in a dense script, such as
@@ -243,22 +249,25 @@ request as the behaviour it describes.
 ## Opening a task in an agent app
 
 - Open uses the folder that was set, or says that it is not there. It never picks another.
-- Open and a background run start nothing in a folder that is not the one this computer marked,
-  such as a fresh clone at the same path: Open asks first. A marker removed from the same folder,
-  as by `git clean -x`, is put back without asking.
+- Open and a background run start nothing in a folder that is not the one this computer marked, such
+  as a fresh clone at the same path: Open asks first. A marker removed from the same folder, as by
+  `git clean -x`, is put back without asking.
 - Open puts the brief in the agent's prompt box and waits for you to send it, except in the Codex
-  CLI and a Claude Code older than 2.1.332, where Open says it sent it.
-- The brief holds the task's reference and title, never its notes, and the title never stands in a
-  link. Words too long for a copied brief are kept as a note, never cut.
+  CLI and a Claude Code that is older than 2.1.332 or whose version cannot be read, where Open says
+  it sent it.
+- The brief holds the task's reference and title, never its notes. The title can stand on the
+  agent's command line and in its session history, never in a link. Words too long for a copied
+  brief are kept as a note, never cut.
 - What you type before Open never goes on a command line or in a link. It is saved on the task as
   your request before anything starts, so a failed launch does not lose it. Pressing Open again
-  after it got no answer saves the words once and opens the agent once.
+  after it got no answer, in that browser within a day, saves the words once and opens the agent
+  once.
 - A Claude Code instance with a home of its own gets none of your environment's account variables
-  (`ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_*`) and never opens in the default
-  account instead.
-- Open sends a prompt only with everything its instance sets: permission, arguments, environment
-  and home. Where the app cannot take them, it leaves the prompt for you and says what it left out.
-  An instance set for some spaces opens only in those.
+  (`ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_*`) and never opens in the default account
+  instead.
+- Open sends a prompt only with everything its instance sets: permission, arguments, environment and
+  home. Where the app cannot take them, it leaves the prompt for you and says what it left out. An
+  instance set for some spaces opens only in those.
 - What doctor and Settings say about a login is what the app's own status command reported; that
   check never opens or shows a sign-in file.
 - Open in T3 Code opens one thread for the task, in exactly its folder, and Open again brings it
@@ -271,10 +280,10 @@ request as the behaviour it describes.
 
 - What you typed before Open is a note on the task: every agent that loads the task later reads it.
 - A login that was found may not work, and one that was not found may.
-- A cloud provider's own credentials (`AWS_*`, `GOOGLE_*`) stay in every instance's environment,
-  and a federation profile shared by all homes can outrank a home's own sign-in.
-- On Linux an agent outlives a restart only where systemd gives it a scope of its own; `ttasks
-  doctor` warns where it cannot.
+- A cloud provider's own credentials (`AWS_*`, `GOOGLE_*`) stay in every instance's environment, and
+  a federation profile shared by all homes can outrank a home's own sign-in.
+- On Linux an agent outlives a restart only where systemd gives it a scope of its own;
+  `ttasks doctor` warns where it cannot.
 - A thread made in T3 Code itself is not the task's.
 - A folder TTasks cannot write to gets no marker, and opens without that check.
 
@@ -283,18 +292,19 @@ request as the behaviour it describes.
 - Only you start a run (`ttasks run`). It works in the task's folder and may do whatever your agent
   setup allows, without asking; an instance's `run_permission` narrows that.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
-  only the blank lines and spaces around it and invisible characters go. The composer clears only
-  if it still holds what you sent.
-- A run's answer, or the question it ends with, is kept, also when Stop or a restart cut it short.
+  only the blank lines and spaces around it and invisible characters go. The composer clears only if
+  it still holds what you sent.
+- A run's answer, or the question it ends with, is kept, also when Stop or a restart cut it short; a
+  very long answer is kept as its beginning.
 - A run answers nothing for you: a question or an approval ends it as needing you, with what was
-  asked. A Codex run is never asked: its sandbox refuses what the permission does not allow, and
-  the run says how many requests were refused.
+  asked. A Codex run is never asked: its sandbox refuses what the permission does not allow, and the
+  run says how many requests were refused.
 - A run you start while a question waits begins a new conversation, given that question and then
   your words.
 - Continue opens a run's conversation in its terminal. A run that may still work is stopped first,
   so two agents never write one conversation, and a Continue that cannot open stops nothing.
-- Stop ends the agent and everything it started, and the run is called ended only once none of it
-  is left; until then, the task's next run waits.
+- Stop ends the agent and everything it started, and the run is called ended only once none of it is
+  left; until then, the task's next run waits.
 - A run is done when its work is: work it left in the background holds it until the agent reported,
   and a server it left running holds it until you stop it.
 - No time limit ends a run unless you set one (`[runs]` in `machine.toml`). A working run shows how
@@ -302,8 +312,8 @@ request as the behaviour it describes.
 - A Claude Code run gets TTasks's tools in a file in its folder, whose ticket opens your space only
   while the run runs.
 - A run's folder keeps the agent's raw output, which is task text, for 14 days or the newest 200
-  runs, and goes only once the answer is in the run's record. The agent app's own history keeps
-  the conversation, as it keeps any session.
+  runs, and goes only once the answer is in the run's record. The agent app's own history keeps the
+  conversation, as it keeps any session.
 
 **Limits**
 
@@ -312,9 +322,9 @@ request as the behaviour it describes.
 
 ## The Agent Monitor
 
-- The Agent Monitor (TTAM) runs only while an Agents page is open. It reads the agent apps' own
-  session files on this computer, and opens their sign-in files only to tell accounts apart,
-  keeping no secret from them.
+- Opening the Agents page starts the Agent Monitor (TTAM), which ends ten minutes after the page
+  last asked. It reads the agent apps' own session files on this computer, and opens their sign-in
+  files only to tell accounts apart, keeping no secret from them.
 - To show how much of a plan is left, it asks the app's usage service at most once a minute, or
   starts the app briefly; that may renew the app's sign-in, but starts no model turn.
 - What TTAM reports stays on your page: it is not given to agents, not written into a space, a log
@@ -325,19 +335,20 @@ request as the behaviour it describes.
 
 - In TTasks's window the sign-in lives in memory only, and the page runs inside Chromium's sandbox
   unless you choose otherwise.
-- Task text cannot run scripts or load remote images, and a website you visit cannot read or
-  change your tasks through the page.
+- Task text cannot run scripts or load remote images, and a website you visit cannot read or change
+  your tasks through the page.
 - A field sends only what you typed in it. What you are typing stays when an agent changes that
   field or finishes the task.
 - An edit that failed or conflicted stays, also after a reload, until you decide; Try again shows
   you a change made since first.
-- A check-off, a move to the Trash or an Undo still waiting when the page closed is shown when it
-  opens again, and nothing is sent until you choose.
+- Pending edits and their reversals still waiting when the page closed are shown when it opens
+  again, and nothing is sent until you choose.
 - A button on a task's row changes the task as the row shows it: if someone changed it since,
   nothing is overwritten.
-- Pressing Note or Run again after its answer was lost makes one note or one run.
-- A title you are typing comes back after a reload or a crash of the tab, and is saved only when
-  you save it.
+- Pressing Note or Run again after its answer was lost makes one note or one run, in that browser
+  (for Run, within a day).
+- A title you are typing comes back after a reload or a crash of the tab, and is saved only when you
+  save it.
 - Words you typed and did not send stay in the browser, and are never deleted because their task is
   missing: those of a task that is gone are listed at the foot of the Trash.
 - A page left open moves to the new day by itself and keeps what you are typing.
@@ -350,7 +361,8 @@ request as the behaviour it describes.
   whose storage is blocked or full keeps it only until a reload.
 - The page counts days on the browser's calendar; agents and the command line count them on the
   service machine's.
-- After `ttasks open --no-sandbox` a fault in the page could reach your files.
+- After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
+  your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's
   address while TTasks is stopped.
 
@@ -360,8 +372,8 @@ request as the behaviour it describes.
   your tasks are stored.
 - A file you edit or add there is never deleted: it stays, or is moved whole to the space's
   `rescued/`.
-- A renamed project keeps its folder until you refresh the files, which moves your files in it
-  along and never overwrites a folder of yours.
+- A renamed project keeps its folder until you refresh the files, which moves your files in it along
+  and never overwrites a folder of yours.
 
 **Limits**
 
@@ -377,8 +389,9 @@ request as the behaviour it describes.
   check-off or its Undo, a subtask and a note.
 - A phone never starts or stops an agent unless you switched Run on for it; a note from it starts
   none.
-- What you do on the phone while it cannot reach this computer is kept on the phone and sent once
-  when it can. When this computer refuses something, the phone shows your words.
+- Captures, check-offs and their Undo, subtasks and notes made while the phone cannot reach this
+  computer are kept on the phone and sent once when it can; starting or stopping a run needs a live
+  connection. When this computer refuses something, the phone shows your words.
 - Remove ends the phone's access at once, or Settings says it could not.
 - When the phone and this computer cannot talk to each other's version, both say which to update,
   and the phone keeps everything that waits on it.
@@ -407,11 +420,11 @@ request as the behaviour it describes.
   file and an entry, never a command.
 - Turning an agent app's tools off takes its access away first, also when its entry cannot be
   changed.
-- An update tries the new version on each open space first: when one does not pass, nothing
-  changes. A failed update returns to the version before, one that was cut off is finished or
-  undone by the next, and `ttasks update --rollback` always goes back.
-- Every update ends by checking how each space opened, names any that is not usable and how to go
-  back, and exits with code 8; it never rolls back by itself.
+- An update tries the new version on each space open for changes first: when one does not pass,
+  nothing changes. A failed update returns to the version before, one that was cut off is finished
+  or undone by the next, and `ttasks update --rollback` always goes back.
+- Every update ends by checking how each space opened. When one is not usable, it names it and how
+  to go back, and exits with code 8; it never rolls back by itself.
 - An update or an install never ends a background run or restarts the service unasked.
 - Updating leaves your spaces and settings alone, though a new version may upgrade a space. Old
   versions are deleted, but never the one `--rollback` goes back to, one still running, or one
@@ -421,29 +434,30 @@ request as the behaviour it describes.
   stay. On Windows it ends only TTasks's own programs, once your work is saved.
 - `--delete-data` deletes your spaces and their backups. `--delete-settings` deletes TTasks's
   settings and what it knows of this computer, and keeps your spaces, backups, skills and this
-  computer's identity.
-  Each names what goes and asks first, defaulting to no, and deletes nothing while the service
-  runs. Neither touches a space outside TTasks's `spaces` folder, a backups folder you chose, or
-  what a link leads to.
+  computer's identity. Each names what goes and asks first, defaulting to no, and deletes nothing
+  while the service runs. Neither touches a space outside TTasks's `spaces` folder, a backups folder
+  you chose, or what a link leads to.
 
 **Limits**
 
 - The one-line install trusts the release page for the script it runs; that script pins the
   installer.
 - TTasks's Windows programs are not signed: Smart App Control can refuse them.
+- On a Windows account whose programs always run as administrator (User Account Control off, or the
+  built-in Administrator), the service refuses to run and `ttasks uninstall` stops at its service
+  step: TTasks neither runs nor uninstalls there.
 - A restart of the service ends background runs. Rolling back does not undo a space's upgrade.
 - An update's trial does not cover changes made after its copy was taken.
-- `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on
-  a phone. Run again after
-  it stopped half-way, it can delete a backups folder you chose inside TTasks's `config` or `state`
-  folder; and once its list of spaces is gone, the backups of a space that also has a copy
-  elsewhere go with its copy in `spaces`.
+- `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on a
+  phone. Run again after it stopped half-way, it can delete a backups folder you chose inside
+  TTasks's `config` or `state` folder; and once its list of spaces is gone, the backups of a space
+  that also has a copy elsewhere go with its copy in `spaces`.
 
 ## Where the protection stops
 
-- A program that runs as you, or an administrator of the computer, can read and change your
-  spaces. TTasks guards against mistakes and against agents that are misled, not against software
-  on your own computer that works against it on purpose.
+- A program that runs as you, or an administrator of the computer, can read and change your spaces.
+  TTasks guards against mistakes and against agents that are misled, not against software on your
+  own computer that works against it on purpose.
 - TTasks cannot make an agent ignore instructions hidden in a task, a mail or another source it
   reads.
 - Undo and Restore do not unsend a mail, reverse a commit or undo anything done outside TTasks.
