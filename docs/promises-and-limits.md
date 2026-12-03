@@ -651,7 +651,7 @@ the behaviour it describes, and keep each one to a sentence or two.
 - `ttasks uninstall --delete-data` also deletes your data: the spaces in its `spaces` folder, each
   with the backups of its own ID. `--delete-settings` deletes only TTasks's settings and what it
   keeps about this computer, and keeps your spaces, their backups, your skills, what an agent left
-  in its work folder, and this computer's identity, so a new install changes your spaces again
+  in its work folder, and this computer's identity, so a new install works in your spaces again
   instead of opening them read-only. Each names every folder that goes and what stays before one
   question that defaults to no, and deletes nothing while the service still runs. It deletes only
   from a data folder the install made, never what is not TTasks's in it, a space outside its

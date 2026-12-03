@@ -308,7 +308,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
       `the space Work, in ${at(spacesFolder, "work")}`,
       `the space Life, in ${at(home, "Documents", "life")}: after a new install, open it again from its folder`,
       `the backups of your spaces, in ${daily.backups}`,
-      `this computer's identity, in ${at(daily.data, "state", "machine.json")}: with it a new install changes your spaces again`,
+      `this computer's identity, in ${at(daily.data, "state", "machine.json")}: with it a new install works in your spaces again`,
       `your skills, in ${at(daily.data, "skills")}`,
       `${at(daily.data, "state", "workdirs", `space-${WORK}`)}: what an agent made there outside a project folder`,
     ]);

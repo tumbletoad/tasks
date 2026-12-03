@@ -155,7 +155,7 @@ function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
     ...(d.identity === undefined
       ? []
       : [
-          `this computer's identity, in ${style.dim(d.identity)}: with it a new install changes your spaces again`,
+          `this computer's identity, in ${style.dim(d.identity)}: with it a new install works in your spaces again`,
         ]),
     `your skills, in ${style.dim(skillsOf(facts))}`,
     ...d.workdirs.map((w) => `${style.dim(w)}: what an agent made there outside a project folder`),

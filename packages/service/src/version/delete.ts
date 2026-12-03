@@ -70,7 +70,7 @@ export interface DeletionPlan {
   readonly links: readonly { readonly path: string; readonly target: string }[];
   /**
    * `settings`: this computer's identity, which the spaces it kept name as their writer. It stays,
-   * so a new install changes them again instead of opening them read-only.
+   * so a new install works in them again instead of opening them read-only.
    */
   readonly identity: string | undefined;
   /** Agent work folders that are not empty: `data` deletes them, `settings` keeps them. */

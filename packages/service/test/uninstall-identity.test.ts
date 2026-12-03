@@ -1,5 +1,5 @@
 // `ttasks uninstall --delete-settings` keeps the spaces, and a new install on the same data folder
-// changes them again: the identity the spaces name as their writer stays. Fixture spaces only.
+// works in them again: the identity the spaces name as their writer stays. Fixture spaces only.
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createSpace } from "@ttasks/storage";
