@@ -529,7 +529,12 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       main(page).locator("li[data-task]").filter({ hasText: "Find three sources" }),
     ).toHaveCount(0, { timeout: SLOW_MS });
     const outline = main(page).locator("li[data-task]").filter({ hasText: "Write the outline" });
-    await outline.locator('[data-part="check"]').first().click();
+    // The row leaves the list before its write is answered, and the reload below must find the
+    // step finished.
+    await Promise.all([
+      page.waitForResponse("**/api/v1/op/task.finish", { timeout: SLOW_MS }),
+      outline.locator('[data-part="check"]').first().click(),
+    ]);
     await expect(outline).toHaveCount(0, { timeout: SLOW_MS });
 
     // After a reload the page holds no open step under the task: the service names the one
