@@ -22,7 +22,8 @@ request as the behaviour it describes.
 - A task's or a page's reference, such as M-14, is never given to another, also after a delete, a
   restore or a claimed copy.
 - Agents read your effort levels and never change them. Renaming, merging or removing a level moves
-  its tasks in the same change, finished and trashed ones too.
+  its tasks in the same change, finished and trashed ones too. A list of levels that a newer version
+  wrote is shown read-only and never written over.
 
 **Limits**
 
@@ -47,8 +48,8 @@ request as the behaviour it describes.
   change.
 - Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
   back as it was, with its subtasks and pages, in its area or the Inbox when its project is gone.
-  A task someone
-  changed since you looked is not moved, and one in the Trash is only read until restored.
+  A task someone changed since you looked is not moved, and one in the Trash is only read until
+  restored.
 - Moving a task to the Trash does not stop its agent: a run goes on, with its Stop on the Agents
   page, and an agent in a terminal runs until you stop it.
 - Agents can move tasks to the Trash and back. Their moves are not on your Undo: the Trash lists
@@ -202,7 +203,8 @@ request as the behaviour it describes.
 - An agent that loads a task is shown what is known above it: the pages of its project, its area
   and the space. Only your texts and notes for agents are instructions to it; pages, descriptions
   and sources are data.
-- An agent TTasks opened, and a background run, works on its own task without naming it. Every
+- An agent TTasks opened, and a background run, works on its own task without naming it, also
+  across a restart of TTasks. Every
   other agent names its task on each change, and is recorded as its app; two chats of one app
   cannot act on each other's task.
 - An agent stays in the space it connected to, and through its registered connection reaches only
@@ -280,8 +282,9 @@ request as the behaviour it describes.
 
 - Only you start a run (`ttasks run`). It works in the task's folder and may do whatever your agent
   setup allows, without asking; an instance's `run_permission` narrows that.
-- Your request reaches the agent over its own connection, never on a command line, as you typed it.
-  The composer clears only if it still holds what you sent.
+- Your request reaches the agent over its own connection, never on a command line, as you typed it;
+  only the blank lines and spaces around it and invisible characters go. The composer clears only
+  if it still holds what you sent.
 - A run's answer, or the question it ends with, is kept, also when Stop or a restart cut it short.
 - A run answers nothing for you: a question or an approval ends it as needing you, with what was
   asked. A Codex run is never asked: its sandbox refuses what the permission does not allow, and
@@ -299,7 +302,8 @@ request as the behaviour it describes.
 - A Claude Code run gets TTasks's tools in a file in its folder, whose ticket opens your space only
   while the run runs.
 - A run's folder keeps the agent's raw output, which is task text, for 14 days or the newest 200
-  runs. The agent app's own history keeps the conversation, as it keeps any session.
+  runs, and goes only once the answer is in the run's record. The agent app's own history keeps
+  the conversation, as it keeps any session.
 
 **Limits**
 
@@ -313,8 +317,8 @@ request as the behaviour it describes.
   keeping no secret from them.
 - To show how much of a plan is left, it asks the app's usage service at most once a minute, or
   starts the app briefly; that may renew the app's sign-in, but starts no model turn.
-- What TTAM reports stays on your page: it is not given to agents, not written anywhere, and never
-  leaves this computer.
+- What TTAM reports stays on your page: it is not given to agents, not written into a space, a log
+  or the browser's storage, and never leaves this computer.
 - A picture that is no longer current is shown muted with its age.
 
 ## The page
@@ -342,7 +346,8 @@ request as the behaviour it describes.
 
 **Limits**
 
-- An unsaved edit is kept only in this browser: clearing the browser's data loses it.
+- An unsaved edit is kept only in this browser: clearing the browser's data loses it, and a browser
+  whose storage is blocked or full keeps it only until a reload.
 - The page counts days on the browser's calendar; agents and the command line count them on the
   service machine's.
 - After `ttasks open --no-sandbox` a fault in the page could reach your files.
@@ -414,7 +419,9 @@ request as the behaviour it describes.
 - `ttasks uninstall` names what it removes before it changes anything, and removes only what the
   installer placed: your data, your backups, your files and entries you changed in an agent app
   stay. On Windows it ends only TTasks's own programs, once your work is saved.
-- `--delete-data` deletes your spaces and their backups; `--delete-settings` deletes only settings.
+- `--delete-data` deletes your spaces and their backups. `--delete-settings` deletes TTasks's
+  settings and what it knows of this computer, and keeps your spaces, backups, skills and this
+  computer's identity.
   Each names what goes and asks first, defaulting to no, and deletes nothing while the service
   runs. Neither touches a space outside TTasks's `spaces` folder, a backups folder you chose, or
   what a link leads to.
@@ -426,7 +433,8 @@ request as the behaviour it describes.
 - TTasks's Windows programs are not signed: Smart App Control can refuse them.
 - A restart of the service ends background runs. Rolling back does not undo a space's upgrade.
 - An update's trial does not cover changes made after its copy was taken.
-- `--delete-data` does not reach another computer, the browser or a paired phone. Run again after
+- `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on
+  a phone. Run again after
   it stopped half-way, it can delete a backups folder you chose inside TTasks's `config` or `state`
   folder; and once its list of spaces is gone, the backups of a space that also has a copy
   elsewhere go with its copy in `spaces`.
