@@ -15,8 +15,9 @@
 //      of the person's class.
 //   2. The window, driven by Playwright: it signs in by itself (the page reaches the space's route,
 //      which it does only after the service accepted its token), keeps no token in localStorage,
-//      makes everything larger on Ctrl + and puts it back on Ctrl 0, stays on the service's origin
-//      when the page navigates away, and opens no popup.
+//      names its own build in Settings > About as the service's, makes everything larger on Ctrl +
+//      and puts it back on Ctrl 0, stays on the service's origin when the page navigates away, and
+//      opens no popup.
 //   3. `ttasks open` with the sandbox allowed: the window shows; a second `ttasks open` is handed to
 //      it.
 //   4. With kernel.apparmor_restrict_unprivileged_userns=1 (stock Ubuntu 24.04): `ttasks open`
@@ -198,6 +199,30 @@ async function pictures(page: WindowPage, electron: ElectronApplication): Promis
   }
 }
 
+/**
+ * Settings > About in the real window: the window's row is the build of the app's own package.json,
+ * which the main process hands the page, and the service's is the same.
+ */
+async function aboutNamesWindow(page: WindowPage): Promise<void> {
+  const own = JSON.parse(
+    readFileSync(join(app(), "..", "resources", "app", "package.json"), "utf8"),
+  ) as { version: string; build: string };
+  await page.getByRole("link", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("link", { name: "About" }).click();
+  const row = (name: string) =>
+    settings.locator("dt", { hasText: new RegExp(`^${name}$`, "u") }).locator("+ dd");
+  const window = await row("This window").innerText({ timeout: 30_000 });
+  const service = await row("TTasks").innerText();
+  check(
+    "Settings > About names the window's own build, which the service runs",
+    window === `${own.version}, build ${own.build}` && window === service,
+    `window ${window}, service ${service}`,
+  );
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "hidden" });
+}
+
 /** The end of the run at its first failed step: what follows would only wait on what is broken. */
 class Stopped extends Error {}
 
@@ -345,6 +370,7 @@ try {
     const origin = new URL(page.url()).origin;
     const keys = await page.evaluate(() => Object.keys(localStorage));
     check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
+    if (landed) await aboutNamesWindow(page);
     if (landed) await scaleKeys(page, electron);
     // The page's own globals, typed for this Node file.
     type Page = { open(url: string): unknown; location: { href: string } };
