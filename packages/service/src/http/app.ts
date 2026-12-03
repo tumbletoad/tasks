@@ -20,6 +20,8 @@
 //   POST /api/v1/space/default  Make default: machine.toml's `[service] default_space`
 //   POST /api/v1/space/files    Settings: where a space's readable files are, and when written
 //   POST /api/v1/space/refresh  Settings: the readable files refreshed (`ttasks view rebuild`)
+//   POST /api/v1/space/again    Try again, or Try the upgrade again, of a space not open
+//   POST /api/v1/space/recover  Recover a space a crash left with an unfinished change
 //   POST /api/v1/machine/pref    Settings: set or reset a machine preference of the page's
 //   POST /api/v1/machine/terminal  Settings: Open's terminal, and with `app` the choice of one
 //   POST /api/v1/machine/folders   the folder chooser: the folders in a folder here, by name
@@ -46,6 +48,7 @@ import { hasControl } from "@ttasks/launch";
 import { WebSocketServer } from "ws";
 import { shownPath } from "../hub/agent-apps.ts";
 import { errorCode, errorType } from "../hub/crash.ts";
+import { pageWayOf } from "../hub/space-ways.ts";
 import { copyOf } from "../ops/copies.ts";
 import { opCall, type OpsHost } from "../ops/index.ts";
 import { isLive, type Grant, type GrantStore } from "../local/index.ts";
@@ -184,6 +187,10 @@ export interface UiSpaces {
   readonly refresh: UiVerb;
   /** Use it on this computer: the copy the tab shows, made this machine's (`space/claim`). */
   readonly claim: UiVerb;
+  /** Try again, or Try the upgrade again: `space/open` of the folder the page shows. */
+  readonly again: UiVerb;
+  /** Recover: `space/recover` of the folder the page shows. */
+  readonly recover: UiVerb;
 }
 
 /** This machine's agent apps: what was found and each switch, and the switches turned over. */
@@ -925,23 +932,26 @@ export class HttpApp {
       if (action === "list") {
         const all = this.options.ops.spaces().filter((s) => s.state !== "closed");
         const { home, platform } = this.options.ops;
-        // Why it is not open, and the service's own words for it, with its folder as the person
-        // reads it in place of `<folder>`.
+        // Why it is not open, in the service's words for the page with its folder as the person
+        // reads it in place of `<folder>`, and the button that gets it out, when one does.
         const reasonOf = (s: {
+          readonly state: string;
           readonly reason?: string;
-          readonly message?: string;
+          readonly pageMessage?: string;
           readonly folder?: string;
         }) => {
           const folder =
             s.folder === undefined
               ? undefined
               : shownPath(platform ?? process.platform, home, s.folder);
+          const action = pageWayOf(s.state, s.reason);
           return {
             ...(s.reason === undefined ? {} : { reason: s.reason }),
-            ...(s.message === undefined
+            ...(s.pageMessage === undefined
               ? {}
-              : { message: s.message.replaceAll("<folder>", folder ?? "<folder>") }),
+              : { message: s.pageMessage.replaceAll("<folder>", folder ?? "<folder>") }),
             ...(folder === undefined ? {} : { folder }),
+            ...(action === undefined ? {} : { action }),
           };
         };
         // One row per space: the page names a space by its ID, which means the folder that
@@ -985,7 +995,9 @@ export class HttpApp {
         action === "found" ||
         action === "files" ||
         action === "refresh" ||
-        action === "claim"
+        action === "claim" ||
+        action === "again" ||
+        action === "recover"
       ) {
         const verbs = this.options.spaces;
         if (verbs === undefined) {
@@ -996,7 +1008,8 @@ export class HttpApp {
           });
         }
         const result = await verbs[action](input);
-        if (action === "create" || action === "open" || action === "claim") this.feed.poke();
+        // A space opened, claimed or recovered: tabs waiting on it look again.
+        if (["create", "open", "claim", "again", "recover"].includes(action)) this.feed.poke();
         this.#json(res, port, 200, { result });
         return;
       }

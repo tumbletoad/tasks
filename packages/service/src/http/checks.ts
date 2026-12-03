@@ -69,6 +69,8 @@ export const SPACE_ACTIONS: readonly string[] = [
   "files",
   "refresh",
   "claim",
+  "again",
+  "recover",
 ];
 /**
  * This machine: the preferences the page sets, Open's terminal, the agent apps, the folder

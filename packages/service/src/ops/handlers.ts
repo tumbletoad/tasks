@@ -297,8 +297,10 @@ export interface ServedSpace {
   readonly name: string | undefined;
   readonly state: "opening" | "open" | "read_only" | "unavailable" | "closing" | "closed";
   readonly reason?: string;
-  /** Why a read-only space is read-only, in A1 3.2's words (a synced or network folder). */
+  /** Why a space is not open for writing, and the command that gets it out (space-ways.ts). */
   readonly message?: string;
+  /** The same for the page, whose ending names the button beside it instead of the command. */
+  readonly pageMessage?: string;
   /** An open space whose backups are not working: why, in a fixed word (hub/backup-health.ts). */
   readonly backup?: string;
   /** Set while the space is open as this machine's. */

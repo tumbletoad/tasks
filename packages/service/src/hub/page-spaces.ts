@@ -2,7 +2,9 @@
 // line, with the folder as the person reads it (the home as `~`) and the name's own proposal for
 // the reference prefix and the folder, so one field and one button make a space. The spaces in the
 // folder new spaces go to that this machine does not list, offered by name wherever a space is
-// opened. Use it on this computer: `space/claim` of the copy the tab shows. And Settings' readable
+// opened. Use it on this computer: `space/claim` of the copy the tab shows. Try again, Try the
+// upgrade again and Recover: `space/open` and `space/recover` of the folder the page shows, while
+// the space is still in the state the button is for. And Settings' readable
 // files: where they are, and their refresh, the same `view/rebuild` as the command line.
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
@@ -13,6 +15,7 @@ import type { ConnectionClass } from "../local/index.ts";
 import { shownPath } from "./agent-apps.ts";
 import { defaultSpaceFolder, type Layout } from "./paths.ts";
 import { spaceVerbs, type SpaceVerbsHost } from "./space-verbs.ts";
+import { pageWayOf, type PageWay } from "./space-ways.ts";
 import { standardSpace } from "./standard-space.ts";
 
 export interface PageSpacesHost {
@@ -73,6 +76,14 @@ function described(
  * A refusal as the page shows it: the folders it names under the person's home read with `~`, as
  * the page shows folders everywhere else.
  */
+/** The page acted on a space as it showed it, and the space is not that any more. */
+const changed = (): AppError =>
+  new AppError({
+    code: "space_unavailable",
+    message: "This space changed since the page showed it. Load it again.",
+    data: { reason: "replaced", retryable: false },
+  });
+
 function shownIn(error: unknown, home: string | undefined, platform: NodeJS.Platform): unknown {
   if (!(error instanceof AppError) || home === undefined || home === "") return error;
   const p = platform === "win32" ? win32 : posix;
@@ -108,6 +119,8 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly files: Verb;
   readonly refresh: Verb;
   readonly claim: Verb;
+  readonly again: Verb;
+  readonly recover: Verb;
 } {
   const { platform } = host.layout;
   const p = platform === "win32" ? win32 : posix;
@@ -144,6 +157,44 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
     host.spaces.manager
       .list()
       .flatMap((view) => (view.ref_prefix === undefined ? [] : [view.ref_prefix]));
+  const entryFolder = (entry: number): string => host.spaces.manager.folderOf(entry);
+  /** A space verb's refusal in the page's words: the home as `~`. */
+  const run = async (name: string, params: JsonObject, cls: ConnectionClass) => {
+    try {
+      return await verb(name)(params, cls);
+    } catch (error) {
+      throw shownIn(error, host.userHome, platform);
+    }
+  };
+  /**
+   * The entry the page shows a way out for: the space's ID and its folder as the page shows it,
+   * still in a state that `ways` gets out of. Its folder is the entry: a space that is not open
+   * has no copy to name.
+   */
+  const waiting = (params: JsonObject, ways: readonly PageWay[]) => {
+    const space = spaceOf(params);
+    const folder = params["folder"];
+    for (const view of host.spaces.manager.list()) {
+      if ((view.id ?? view.registered) !== space) continue;
+      if (shownPath(platform, host.userHome, entryFolder(view.entry)) !== folder) continue;
+      const way = pageWayOf(view.state, view.reason);
+      if (way !== undefined && ways.includes(way)) return { space, entry: view.entry, way };
+    }
+    throw changed();
+  };
+  /** What the space is now, which the tab loads: its state and the copy it is served as. */
+  const now = (space: string, result: unknown) => {
+    const { space: view } = result as {
+      space?: { state?: unknown; reason?: unknown; entry?: unknown };
+    };
+    const served = typeof view?.entry === "number" ? host.copyOf(view.entry) : undefined;
+    return {
+      id: space,
+      ...(typeof view?.state === "string" ? { state: view.state } : {}),
+      ...(typeof view?.reason === "string" ? { reason: view.reason } : {}),
+      ...(served === undefined ? {} : { copy: served }),
+    };
+  };
   return {
     propose: (params) => {
       const name = nameOf(params);
@@ -231,35 +282,25 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         .find(
           (view) => view.id === space && copy !== undefined && host.copyOf(view.entry) === copy,
         );
-      if (shown === undefined) {
-        throw new AppError({
-          code: "space_unavailable",
-          message: "This space changed since the page showed it. Load it again.",
-          data: { reason: "replaced", retryable: false },
-        });
-      }
-      let result;
-      try {
-        result = await verb("space/claim")(
-          { space: host.spaces.manager.folderOf(shown.entry) },
-          cls,
-        );
-      } catch (error) {
-        throw shownIn(error, host.userHome, platform);
-      }
+      if (shown === undefined) throw changed();
+      const result = await run("space/claim", { space: entryFolder(shown.entry) }, cls);
       // The claim is committed: it is the answer whatever its reopen found, which the tab loads.
-      const { space: now, backup } = result as {
-        space?: { state?: unknown; reason?: unknown; entry?: unknown };
-        backup?: unknown;
-      };
-      const served = typeof now?.entry === "number" ? host.copyOf(now.entry) : undefined;
-      return {
-        id: space,
-        ...(typeof backup === "string" ? { backup } : {}),
-        ...(typeof now?.state === "string" ? { state: now.state } : {}),
-        ...(typeof now?.reason === "string" ? { reason: now.reason } : {}),
-        ...(served === undefined ? {} : { copy: served }),
-      };
+      const { backup } = result as { backup?: unknown };
+      return { ...now(space, result), ...(typeof backup === "string" ? { backup } : {}) };
+    },
+    again: async (params, cls) => {
+      const { space, entry, way } = waiting(params, ["again", "upgrade"]);
+      const path = entryFolder(entry);
+      const result = await run(
+        "space/open",
+        way === "upgrade" ? { path, retry_migration: true } : { path },
+        cls,
+      );
+      return now(space, result);
+    },
+    recover: async (params, cls) => {
+      const { space, entry } = waiting(params, ["recover"]);
+      return now(space, await run("space/recover", { space: entryFolder(entry) }, cls));
     },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");
