@@ -409,12 +409,30 @@ export const EVENTS = {
     c: "space",
     fields: { entry: "int", space: "space", code: "error_code" },
   },
+  // A claim's folders: counts, never a path.
+  "space.folders_kept": {
+    lvl: "info",
+    c: "space",
+    fields: { entry: "int", space: "space", kept: "int", not_here: "int" },
+  },
+  "space.folders_not_kept": {
+    lvl: "warn",
+    c: "space",
+    fields: { entry: "int", space: "space", code: "error_code" },
+  },
   // The space's readable files (@ttasks/projection's pass): counts and codes, never a path (a
   // file's name holds a task's title).
   "space.files_started": {
     lvl: "info",
     c: "space",
-    fields: { entry: "int", space: "space", recovered: "int", temps: "int", suspect: "int" },
+    fields: {
+      entry: "int",
+      space: "space",
+      recovered: "int",
+      temps: "int",
+      suspect: "int",
+      adopted: "int",
+    },
   },
   "space.files_passed": {
     lvl: "debug",

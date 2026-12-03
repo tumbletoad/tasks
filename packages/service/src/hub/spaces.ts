@@ -300,6 +300,17 @@ export interface SpaceManagerOptions {
    * brought back. A failure leaves the space unavailable, so no copy is served writable with them.
    */
   readonly settle?: (space: OpeningSpace) => Promise<void>;
+  /**
+   * Runs at the open that follows a claim: the projects' and tasks' folders the former owner had
+   * come along where they are folders here too (claimed-folders.ts).
+   */
+  readonly claimed?: (space: OpeningSpace) => Promise<KeptFolders>;
+}
+
+/** A claim's folders: those that came along, and those that are not folders on this computer. */
+export interface KeptFolders {
+  readonly kept: number;
+  readonly notHere: number;
 }
 
 /** A space opening as this machine's, its writer and reader open, not served yet. */
@@ -519,6 +530,10 @@ class Hosted {
    * it again.
    */
   retryOnOpen = false;
+  /** A claim just committed: the open that follows brings the former owner's folders along. */
+  claimedNow = false;
+  /** What the open after the last claim did with the former owner's folders. */
+  keptFolders: KeptFolders | undefined;
   readonly index: number;
   readonly folder: string;
   /**
@@ -1170,7 +1185,9 @@ export class SpaceManager {
    * any of this machine's spaces is. A failure before the claim's commit leaves the space as it
    * was; once it committed, the claim is the result whatever its open then finds.
    */
-  async claim(entry: number): Promise<SpaceChange & { readonly backup: string }> {
+  async claim(
+    entry: number,
+  ): Promise<SpaceChange & { readonly backup: string; readonly folders?: KeptFolders }> {
     const space = this.#space(entry);
     if (
       space.state !== "read_only" ||
@@ -1197,12 +1214,15 @@ export class SpaceManager {
         },
       });
       backup = claim.backup;
+      space.claimedNow = true;
       return {
         spaceId: claim.space.spaceId,
         change: { epoch: claim.epoch, incarnation: claim.incarnation },
       };
     });
-    return { ...change, backup };
+    const kept = space.keptFolders;
+    space.keptFolders = undefined;
+    return { ...change, backup, ...(kept === undefined ? {} : { folders: kept }) };
   }
 
   /**
@@ -1526,6 +1546,38 @@ export class SpaceManager {
     timer.unref();
     space.daily = timer;
     this.#project(space);
+    if (space.claimedNow) await this.#keepFolders(space);
+  }
+
+  /**
+   * After a claim, once the readable files have taken the former owner's files as their own: the
+   * folders that came along change those files, and are not taken for a person's edit. Never fails
+   * the open: a folder that did not come along is set again in its project's or task's window.
+   */
+  async #keepFolders(space: Hosted): Promise<void> {
+    const { log } = this.#options;
+    space.claimedNow = false;
+    if (space.projection !== undefined) await within(space.projection.started, this.#openMs);
+    const { writer, reader } = space;
+    if (this.#options.claimed === undefined || writer === undefined || reader === undefined) return;
+    if (space.state !== "open") return;
+    try {
+      const kept = await this.#options.claimed({ id: writer.spaceId, writer, reader });
+      space.keptFolders = kept;
+      log.log("space.folders_kept", {
+        entry: space.index,
+        space: writer.spaceId,
+        kept: kept.kept,
+        not_here: kept.notHere,
+      });
+    } catch (error) {
+      const code = codeOf(error);
+      log.log("space.folders_not_kept", {
+        entry: space.index,
+        space: writer.spaceId,
+        ...(code === undefined ? {} : { code }),
+      });
+    }
   }
 
   /**

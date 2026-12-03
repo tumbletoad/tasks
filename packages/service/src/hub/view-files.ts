@@ -126,6 +126,11 @@ const ENTRY = new URL("./view-files-entry.ts", import.meta.url);
 
 /** One tree space's readable files worker. */
 export class FilesRunner {
+  /**
+   * Settles once the worker has read its record and taken a former owner's files as its own (or
+   * ended): from then on, a change to the space is no longer taken for a person's edit.
+   */
+  readonly started: Promise<void>;
   readonly #worker: Worker;
   readonly #exited: Promise<void>;
   #stopping: Promise<void> | undefined;
@@ -133,10 +138,15 @@ export class FilesRunner {
   #rebuilds: { resolve: (r: FilesRebuilt) => void; reject: (e: Error) => void }[] = [];
 
   constructor(job: FilesJob, events: FilesEvents) {
+    let started = (): void => undefined;
+    this.started = new Promise((resolve) => {
+      started = resolve;
+    });
     this.#worker = new Worker(ENTRY, { workerData: job });
     this.#exited = new Promise((resolve) => {
       this.#worker.once("exit", () => {
         this.#ended = true;
+        started();
         for (const waiting of this.#rebuilds.splice(0)) {
           waiting.reject(new FilesGone("The readable files ended before their rebuild ran"));
         }
@@ -147,6 +157,7 @@ export class FilesRunner {
       switch (message.kind) {
         case "started":
           events.started(message.report);
+          started();
           return;
         case "pass":
           events.pass(message.report, message.ms);
@@ -161,6 +172,7 @@ export class FilesRunner {
         }
         case "error":
           events.failed(message.code);
+          started();
           return;
       }
     });
