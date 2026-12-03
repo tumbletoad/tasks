@@ -168,17 +168,20 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   };
   /**
    * The entry the page shows a way out for: the space's ID and its folder as the page shows it,
-   * still in a state that `ways` gets out of. Its folder is the entry: a space that is not open
-   * has no copy to name.
+   * still in the state the button it pressed gets out of (`action`, one of `ways`). Its folder is
+   * the entry: a space that is not open has no copy to name.
    */
   const waiting = (params: JsonObject, ways: readonly PageWay[]) => {
     const space = spaceOf(params);
     const folder = params["folder"];
+    const action = params["action"];
     for (const view of host.spaces.manager.list()) {
       if ((view.id ?? view.registered) !== space) continue;
       if (shownPath(platform, host.userHome, entryFolder(view.entry)) !== folder) continue;
       const way = pageWayOf(view.state, view.reason);
-      if (way !== undefined && ways.includes(way)) return { space, entry: view.entry, way };
+      if (way !== undefined && way === action && ways.includes(way)) {
+        return { space, entry: view.entry, way };
+      }
     }
     throw changed();
   };

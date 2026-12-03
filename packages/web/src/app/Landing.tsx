@@ -67,9 +67,12 @@ export function Landing({
   }
   const served = list.spaces.filter(isServed);
   const closed = notOpen(list);
+  // Where the space links go: a task link keeps its task.
   const opened = (answer: WayOutAnswer) => {
     openedFor(answer.id, answer.copy);
-    void navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } });
+    void (task === undefined
+      ? navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } })
+      : navigate({ to: "/s/$space/task/$task", params: { space: answer.id, task } }));
   };
   const changed = () => {
     setReads((n) => n + 1);

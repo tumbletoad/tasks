@@ -49,6 +49,7 @@ import type { RawData, WebSocket } from "ws";
 import type { ServerTimer } from "../local/index.ts";
 import type { MonitorPace } from "../monitor/index.ts";
 import { shownPath } from "../hub/agent-apps.ts";
+import { pageWayOf, type PageWay } from "../hub/space-ways.ts";
 import { copyOf, findSpace, isAmbiguity, onlySpace } from "../ops/copies.ts";
 import { defaultOf, type ServedSpace } from "../ops/index.ts";
 import type { HttpLog, WsClose } from "./events.ts";
@@ -147,7 +148,11 @@ const COPY = /^[0-9a-f]{24}$/u;
 interface CopyFacts {
   readonly copy?: string;
   readonly folder?: string;
-  readonly read_only?: { readonly reason: string; readonly message?: string };
+  readonly read_only?: {
+    readonly reason: string;
+    readonly message?: string;
+    readonly action?: PageWay;
+  };
   readonly restored?: { readonly at: string; readonly backup?: string };
 }
 
@@ -157,15 +162,19 @@ function factsOf(space: ServedSpace, host: FeedHost): CopyFacts {
     ...(space.folder === undefined
       ? {}
       : { folder: shownPath(host.platform ?? process.platform, host.home, space.folder) }),
-    ...(space.state === "read_only"
-      ? {
-          read_only: {
-            reason: space.reason ?? "read_only",
-            ...(space.message === undefined ? {} : { message: space.message }),
-          },
-        }
-      : {}),
+    ...(space.state === "read_only" ? { read_only: readOnlyFacts(space) } : {}),
     ...(space.restored === undefined ? {} : { restored: space.restored }),
+  };
+}
+
+/** Why a served space takes no change, in the page's words, and the button that ends it, if any. */
+function readOnlyFacts(space: ServedSpace): NonNullable<CopyFacts["read_only"]> {
+  const message = space.pageMessage ?? space.message;
+  const action = pageWayOf(space.state, space.reason);
+  return {
+    reason: space.reason ?? "read_only",
+    ...(message === undefined ? {} : { message }),
+    ...(action === undefined ? {} : { action }),
   };
 }
 

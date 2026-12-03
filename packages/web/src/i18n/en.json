@@ -76,6 +76,7 @@
   "wayOut.action": "{action, select, upgrade {Try the upgrade again} recover {Recover} other {Try again}}",
   "wayOut.working": "{action, select, upgrade {Trying the upgrade again. A backup is made first…} recover {Recovering {name}…} other {Opening {name} again…}}",
   "wayOut.failed": "It did not work. Try again.",
+  "wayOut.still": "It is still not open.",
   "wayOut.theSpace": "the space",
   "space.unread": "What this space is now could not be read.",
   "space.way": "{why, select, opening {It is still opening.} other {It could not be opened.}}",

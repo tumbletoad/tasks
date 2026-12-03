@@ -513,11 +513,17 @@ export class Api {
   }
 
   /**
-   * Try again (or the upgrade again), or Recover, the space `space` in `folder` as the list showed
-   * it. Answers with what the space is now.
+   * Try again, Try the upgrade again or Recover (`action`), the space `space` in `folder` as the
+   * page showed it: the service refuses when that button is no longer the space's. Answers with
+   * what the space is now.
    */
-  async wayOut(way: "again" | "recover", space: string, folder: string): Promise<WayOutAnswer> {
-    return wayOutAnswer(await this.#result(`/api/v1/space/${way}`, { space, folder }));
+  async wayOut(
+    action: "again" | "upgrade" | "recover",
+    space: string,
+    folder: string,
+  ): Promise<WayOutAnswer> {
+    const route = action === "recover" ? "recover" : "again";
+    return wayOutAnswer(await this.#result(`/api/v1/space/${route}`, { space, folder, action }));
   }
 
   /** The spaces in the folder new spaces go to that this machine does not list. */

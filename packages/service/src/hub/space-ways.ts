@@ -2,8 +2,8 @@
 // and the way out. One cause, two endings: the command line's names the command, the page's names
 // the button beside it (`pageWayOf`) when there is one. A state whose open wrote its own message (a
 // synced or network folder, a failed check or migration) keeps that one. `<folder>` stands for the
-// space's folder, which `ttasks space list` and the page show beside it: the message names no
-// path, so it can go where paths do not.
+// space's folder, which `ttasks space list` shows beside it and the page puts in its place: the
+// message names no path, so it can go where paths do not.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import type { SpaceReason } from "./log.ts";
 import { OLDER_FORMAT } from "./space-errors.ts";
@@ -17,6 +17,8 @@ export type Reader = "cli" | "page";
 /** What happened, then how to get out of it: by command, and on the page when it differs. */
 interface Way {
   readonly cause: string;
+  /** What happened, on the page when it differs: the page has no folder beside its words. */
+  readonly pageCause?: string;
   readonly command?: string;
   readonly page?: string;
 }
@@ -29,6 +31,7 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
   },
   missing: {
     cause: "There is no space in this folder now.",
+    pageCause: "There is no space in <folder> now.",
     command:
       `If its drive is not connected, connect it, then run: ${AGAIN}. ` +
       `If you moved it, open it where it is: ${CLI_NAME} space open <new folder>.`,
@@ -99,8 +102,9 @@ export function wayOutOf(
   if (reason === undefined || !notOpen(state)) return undefined;
   const way = WAYS[reason];
   if (way === undefined) return undefined;
+  const cause = reader === "page" ? (way.pageCause ?? way.cause) : way.cause;
   const ending = reader === "page" ? (way.page ?? way.command) : way.command;
-  return ending === undefined ? way.cause : `${way.cause} ${ending}`;
+  return ending === undefined ? cause : `${cause} ${ending}`;
 }
 
 /**

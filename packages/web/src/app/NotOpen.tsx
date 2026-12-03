@@ -26,8 +26,14 @@ export function NotOpenNotes({
   const t = useT();
   return spaces.map((space, i) => {
     const way = space.message ?? t("space.way", { why: space.why });
+    // Keyed by its entry, so a press's state stays with the space it was for when the list changes.
     return (
-      <div key={i} className={className} data-part="not-open" data-why={space.why}>
+      <div
+        key={`${space.id ?? ""}:${space.folder ?? String(i)}`}
+        className={className}
+        data-part="not-open"
+        data-why={space.why}
+      >
         <p className={styles.text} dir="auto">
           {withFolders(
             space.name === undefined
@@ -39,14 +45,12 @@ export function NotOpenNotes({
         space.id === undefined ||
         space.folder === undefined ? null : (
           <WayOut
+            key={space.action}
             space={space.id}
             folder={space.folder}
             action={space.action}
             name={space.name}
-            onDone={(answer) => {
-              if (answer.state === "open" || answer.state === "read_only") onOpened(answer);
-              else onChanged();
-            }}
+            onDone={onOpened}
             onChanged={onChanged}
           />
         )}

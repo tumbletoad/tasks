@@ -33,12 +33,19 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
       expect(pageWayOf("unavailable", reason), reason).toBe(pressed[reason]);
       const page = wayOutOf("unavailable", reason, "page") ?? "";
       const cli = wayOutOf("unavailable", reason) ?? "";
-      // One cause, two endings.
-      expect(cli.startsWith(page.split(". ")[0] ?? "-"), reason).toBe(true);
+      // One cause, two endings; the page names the folder it has no column for.
+      expect(
+        cli.startsWith(page.split(". ")[0]?.replace("<folder>", "this folder") ?? "-"),
+        reason,
+      ).toBe(true);
       expect(page, reason).not.toContain(`${CLI_NAME} space open`);
       expect(page, reason).not.toContain(`${CLI_NAME} space recover`);
       expect(page, reason).not.toContain("service restart");
     }
+    expect(wayOutOf("unavailable", "missing", "page")).toMatch(
+      /^There is no space in <folder> now\. /u,
+    );
+    expect(wayOutOf("unavailable", "missing")).toMatch(/^There is no space in this folder now\. /u);
     expect(wayOutOf("unavailable", "needs_recovery", "page")).toContain(
       "The folder as it was is kept beside it.",
     );

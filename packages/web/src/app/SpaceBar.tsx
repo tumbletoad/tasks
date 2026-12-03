@@ -1,15 +1,18 @@
 // What a tab says above its views about the copy of its space it shows, before the person acts: a
 // restored copy, with its folder, the backup it came from and the ways out; a space another
 // computer used last, with Use it on this computer; why a space takes no change, in the service's
-// words; and a copy closed or replaced since the tab loaded it, with the way to load what the space
+// words, with the button that ends it where one press does (a failed upgrade); and a copy closed or replaced since the tab loaded it, with the way to load what the space
 // is now. A tab that loaded nothing of its space says why in its view (UseHere.tsx NotShown).
 import { useContext } from "react";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { LiveState } from "../store/store.ts";
-import css from "./SpaceBar.module.css";
 import { classes } from "./css.ts";
+import { openedFor } from "./opened.ts";
+import css from "./SpaceBar.module.css";
+import { isWay } from "./spaces.ts";
 import { UseHere } from "./UseHere.tsx";
+import { WayOut } from "./WayOut.tsx";
 
 const styles = classes(css, ["bar", "line"]);
 
@@ -54,6 +57,7 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
   }
   // The service's words stand for the space's folder with `<folder>`: the page knows it.
   const why = readOnly?.message?.replaceAll("<folder>", folder);
+  const action = readOnly?.action;
   return (
     <div className={styles.bar} role="status" data-part="read-only" dir="auto">
       {restored === undefined ? null : (
@@ -80,6 +84,21 @@ export function SpaceBar({ state }: { readonly state: LiveState }) {
           {why ?? t("space.readOnlyNote")}
         </p>
       )}
+      {isWay(action) && head.folder !== undefined ? (
+        <WayOut
+          space={head.id}
+          folder={head.folder}
+          action={action}
+          name={name}
+          onDone={(answer) => {
+            openedFor(answer.id, answer.copy);
+            location.reload();
+          }}
+          onChanged={() => {
+            location.reload();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

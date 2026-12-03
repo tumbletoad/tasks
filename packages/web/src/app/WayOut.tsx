@@ -32,9 +32,9 @@ export function WayOut({
   readonly name: string | undefined;
   /** The button is the one thing to do where it stands. */
   readonly primary?: boolean;
-  /** The service answered: what the space is now. */
+  /** The space is served now: open, or read-only. */
   readonly onDone: (answer: WayOutAnswer) => void;
-  /** The space is no longer in the state the button is for. */
+  /** The space may be in another state than the place shows: it reads the space again. */
   readonly onChanged: () => void;
 }) {
   const t = useT();
@@ -48,9 +48,19 @@ export function WayOut({
     if (working) return;
     setWorking(true);
     setError(undefined);
-    api
-      .wayOut(action === "recover" ? "recover" : "again", space, folder)
-      .then(onDone, async (failed: unknown) => {
+    api.wayOut(action, space, folder).then(
+      (answer) => {
+        if (answer.state === "open" || answer.state === "read_only") {
+          onDone(answer);
+          return;
+        }
+        // Answered, and still not open: the button comes back, and the place reads what the
+        // service says of the space now.
+        setWorking(false);
+        setError(t("wayOut.still"));
+        onChanged();
+      },
+      async (failed: unknown) => {
         const said = failure(failed, t("wayOut.failed"));
         // Its answer may have been lost after it worked: the button comes back only while the
         // service says the space is still in the state it is for.
@@ -67,7 +77,8 @@ export function WayOut({
         }
         setWorking(false);
         setError(said);
-      });
+      },
+    );
   };
 
   return (
