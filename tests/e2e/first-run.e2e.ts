@@ -76,12 +76,15 @@ async function widths(page: Page, name: string): Promise<void> {
 const spaceOf = (page: Page): string => /\/s\/([^/]+)\//u.exec(page.url())?.[1] ?? "";
 
 const welcome = (page: Page) => page.getByRole("heading", { name: `Welcome to ${PRODUCT_NAME}` });
+/** The welcome's way to a new space: second, in other words, when a space of the person's was found. */
+const begin = (page: Page) =>
+  page.getByRole("button", { name: /^(?:Get started|Make a new space)$/u });
 
 /** The first opening, from its welcome to the space's name. */
 async function firstStart(page: Page, fresh: FreshWorld): Promise<void> {
   await signIn(page, fresh, "/");
   await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
-  await page.getByRole("button", { name: "Get started" }).click();
+  await begin(page).click();
   await expect(nameField(page)).toBeFocused();
 }
 
@@ -153,13 +156,23 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
     fresh,
   }) => {
     await signIn(page, fresh, "/");
-    // The welcome takes the focus as it shows, and Enter goes on from there.
+    // The welcome takes the focus as it shows. Mira, made and forgotten before, is found: Enter
+    // makes no new space beside it, and Tab reaches it first, then the way to a new one.
     const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
     await expect(greeted).toBeFocused({ timeout: SLOW_MS });
+    await expect(begin(page)).toHaveText("Make a new space");
+    await page.keyboard.press("Enter");
+    await expect(greeted).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Open Mira" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(begin(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(greeted).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.type("Atlas");
@@ -186,7 +199,7 @@ test.describe("[A7.3.12.m5-12.e2e.first-keyboard] The first opening by keyboard 
 });
 
 test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space the person has: from the welcome, or where its name leads", () => {
-  test("a name whose folder holds a space offers to open it, and the welcome's second choice opens a space folder", async ({
+  test("a name whose folder holds a space offers to open it; a space this machine does not list is offered on the welcome and in Open your space, and the folder field begins at the hidden spaces folder", async ({
     page,
     fresh,
   }) => {
@@ -206,13 +219,32 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
     await showsSpace(page, "Atlas");
     await fresh.forgetSpaces();
 
+    // Forgotten, Atlas is not on this machine's list: the welcome offers it by name, with its
+    // folder in the spaces folder under the home's hidden data folder.
+    const sep = process.platform === "win32" ? "\\" : "/";
+    const offered = page.getByRole("button", { name: "Open Atlas" });
+    await signIn(page, fresh, "/");
+    await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
+    await expect(offered).toHaveAccessibleDescription(`~${sep}.ttasks${sep}spaces${sep}atlas`);
+    await offered.click();
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await toList(page);
+    await showsSpace(page, "Atlas");
+    await fresh.forgetSpaces();
+
+    // Open your space offers it too. The folder field begins at the spaces folder, which the
+    // home's listing hides, and lists it from there.
     await signIn(page, fresh, "/");
     await expect(welcome(page)).toBeVisible({ timeout: SLOW_MS });
     await page.getByRole("button", { name: "I already have a space" }).click();
     const folder = page.getByRole("combobox", { name: "Folder" });
     await expect(folder).toBeFocused();
-    await folder.fill(join(fresh.spaces, "atlas"));
-    await page.keyboard.press("Enter");
+    const browser = page.locator('[data-part="folder-browser"]');
+    await browser.getByRole("option", { name: /Spaces$/u }).click();
+    await expect(folder).toHaveValue(/\.ttasks[\\/]spaces[\\/]$/u);
+    await expect(browser.getByRole("option", { name: "atlas", exact: true })).toBeVisible();
+    await offered.click();
     await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
     await page.getByRole("button", { name: "Skip for now" }).click();
     await toList(page);
@@ -543,7 +575,7 @@ test.describe("[A7.3.12.m5-12.e2e.screens] The first opening and the agent apps 
         await expect(page.getByRole("heading", { name: "Open your space" })).toBeVisible();
         await shoot(page, `start-open-${theme}`, "main");
         await page.getByRole("button", { name: "Back" }).click();
-        await page.getByRole("button", { name: "Get started" }).click();
+        await begin(page).click();
         await nameField(page).fill(space);
         await expect(page.getByText(/-1, .*-2 and on/u)).toBeVisible();
         await shoot(page, `start-${theme}`, "main");
