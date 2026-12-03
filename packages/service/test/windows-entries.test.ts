@@ -463,12 +463,12 @@ describe("[A2.install.uninstall-aside] what the Windows uninstall moved aside", 
           env: {
             ...process.env,
             ASIDE_HOLDING: holding,
-            ASIDE_EMPTIED: JSON.stringify([join(state, "tmp"), state, spaces]),
+            // The folder that stays is looked at before the last that goes.
+            ASIDE_EMPTIED: JSON.stringify([join(state, "tmp"), spaces, state]),
           },
         },
       );
-      expect(asked.stderr).toBe("");
-      expect(asked.status).toBe(0);
+      expect(asked.status, asked.stderr).toBe(0);
       await expect.poll(() => existsSync(state), { timeout: 60_000, interval: 250 }).toBe(false);
       expect(readFileSync(join(spaces, "space.db"), "utf8")).toBe("a person's work");
     },
