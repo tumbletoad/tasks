@@ -236,6 +236,7 @@ export function SpaceSwitcher({
                       spaces={notOpen(list)}
                       className={styles.note}
                       onOpened={(answer) => {
+                        close();
                         openedFor(answer.id, answer.copy);
                         // The tab's own space opened again: the tab loads it afresh.
                         if (answer.id === space) {

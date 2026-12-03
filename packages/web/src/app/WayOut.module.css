@@ -1,22 +1,19 @@
-/* The one button out of a state that is not open, what it is doing, and why it did not work. */
+/* The one button out of a state that is not open, what it is doing, and why it did not work, lined
+   up as the words above it are: left on a card, centred on the first welcome. */
 .way {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
   margin-top: 8px;
-}
-
-/* Empty, the live region takes no room: the gap before it is taken back. */
-.status:empty {
-  margin-top: -6px;
 }
 
 .status,
 .error {
-  margin: 0;
+  margin: 6px 0 0;
   font-size: 0.8125rem;
   line-height: 1.25rem;
+}
+
+/* Empty, the live region takes no room. */
+.status:empty {
+  margin-top: 0;
 }
 
 .status {

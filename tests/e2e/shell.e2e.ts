@@ -4,7 +4,7 @@
 // Verify line: No style is blocked under the strict CSP. Switching space in one tab leaves another
 // tab on its space, and a new tab opens the default space. (The contrast and the lint are unit
 // tests: packages/web/src/theme/contrast.test.ts, scripts/lint-rules.test.ts.)
-import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { SUMI, WASHI } from "../../packages/web/src/theme/themes.ts";
 import { test } from "./fixture.ts";
@@ -467,12 +467,21 @@ test.describe("[A7.3.12.m5-01.e2e.task-links] A route that names a task opens th
 /** The service's words for a space an older version made (space-errors.ts), as its list sends them. */
 const OLDER = `An older version of ${PRODUCT_NAME} made this, in a format this version does not open or restore. That version still opens it and restores its backups. Nothing in the folder was changed.`;
 
-test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what to run", () => {
-  test("a machine whose only space needs recovery names the command, never space create @one-browser", async ({
+/** The service's words for the page (space-ways.ts), where a button beside them gets it out. */
+const NEEDS_RECOVERY =
+  "A crash left an unfinished change beside this space's database, so it was not opened. Recover plays the change back into a checked copy, which takes the folder's place. The folder as it was is kept beside it.";
+const MISSING =
+  "There is no space in this folder now. If its drive is not connected, connect it, then try again. If you moved it, open it where it is with Open folder.";
+const OPEN_FAILED = (folder: string) =>
+  `The space could not be opened. Try again. If it keeps failing, restore its newest backup into a new folder: ${CLI_NAME} space restore latest ${folder} --to <new folder>.`;
+
+test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what to do", () => {
+  test("a machine whose only space needs recovery offers Recover, never space create @one-browser", async ({
     page,
     world,
   }) => {
-    // The service's answer for a space whose open was refused before it learned its ID.
+    // The service's answer for a space whose open was refused before it learned its ID: its
+    // entry names the ID it was registered with.
     await page.route("**/api/v1/space/list", async (route) => {
       const response = await answerOf(route);
       const body = (await response.json()) as { result: Record<string, unknown> };
@@ -484,9 +493,12 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
             spaces: [],
             unopened: [
               {
+                id: `sp_${"2".repeat(26)}`,
                 state: "unavailable",
                 reason: "needs_recovery",
-                message: `A crash left an unfinished change beside this space's database, so it was not opened. Recover it with: ${CLI_NAME} space recover ~/spaces/mira. The folder as it was is kept beside it.`,
+                message: NEEDS_RECOVERY,
+                folder: "~/spaces/mira",
+                action: "recover",
               },
             ],
             default: null,
@@ -497,8 +509,9 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     await signIn(page, world, "/");
     const note = page.locator('[data-part="not-open"]');
     await expect(note).toHaveAttribute("data-why", "needs_recovery");
-    await expect(note).toContainText(`${CLI_NAME} space recover`);
-    await expect(page.getByText(`${CLI_NAME} space create`)).toHaveCount(0);
+    await expect(note).toContainText(NEEDS_RECOVERY);
+    await expect(note.getByRole("button", { name: "Recover" })).toBeEnabled();
+    await expect(page.getByText(`${CLI_NAME} space`)).toHaveCount(0);
     await picture(page, "landing-needs-recovery.png");
   });
 
@@ -576,7 +589,6 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
   }) => {
     // A registered space that did not open at the start: listed by the ID its entry names.
     const away = `sp_${"1".repeat(26)}`;
-    const missing = `There is no space in this folder now. If its drive is not connected, connect it, then run: ${CLI_NAME} space open ~/spaces/lab.`;
     let unread = false;
     await page.route("**/api/v1/space/list", async (route) => {
       if (unread) {
@@ -591,18 +603,294 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
           ...body,
           result: {
             ...body.result,
-            unopened: [{ id: away, state: "unavailable", reason: "missing", message: missing }],
+            unopened: [
+              {
+                id: away,
+                state: "unavailable",
+                reason: "missing",
+                message: MISSING,
+                folder: "~/spaces/lab",
+                action: "again",
+              },
+            ],
           },
         },
       });
     });
     await signIn(page, world, `/s/${away}`);
     const said = page.locator('[data-part="not-shown"]');
-    await expect(said).toContainText(missing);
+    await expect(said).toContainText(MISSING);
+    await expect(said.getByRole("button", { name: "Try again" })).toBeEnabled();
+    await expect(page.getByText(`${CLI_NAME} space`)).toHaveCount(0);
     await expect(page.getByText("This space is not open on this computer.")).toHaveCount(0);
     unread = true;
     await page.reload();
     await expect(said).toContainText("What this space is now could not be read.");
+  });
+});
+
+/** A row of the page's space list, as a test changes it. */
+type Row = Readonly<Record<string, unknown>>;
+interface Listed {
+  readonly spaces: readonly Row[];
+  readonly unopened: readonly Row[];
+  readonly default: string | null;
+}
+
+/** A folder as long as a person's may be, in the service's words for a space that did not open. */
+const LONG = "~/Documents/Clients/harbour-studio/2026/planning-and-archive/the-studio-space";
+
+/** Answers the page's list as the service does, as `change` makes it while it returns a list. */
+async function listAs(page: Page, change: (listed: Listed) => Listed | undefined): Promise<void> {
+  await page.route("**/api/v1/space/list", async (route) => {
+    const response = await answerOf(route);
+    const body = (await response.json()) as { result: Listed };
+    await route.fulfill({
+      response,
+      json: { ...body, result: change(body.result) ?? body.result },
+    });
+  });
+}
+
+/** `row` as the service lists it when it is not open: no copy, and why. */
+const notOpenRow = (row: Row, why: Row): Row => ({
+  ...Object.fromEntries(Object.entries(row).filter(([key]) => key !== "copy")),
+  ...why,
+});
+
+/** The page's presses of `way`, each held until the test answers it. */
+async function presses(page: Page, way: "again" | "recover"): Promise<Route[]> {
+  const held: Route[] = [];
+  await page.route(`**/api/v1/space/${way}`, (route) => {
+    held.push(route);
+  });
+  return held;
+}
+
+test.describe("[A5.3.3.e2e.ways-out] The page's own way out of a space that is not open", () => {
+  test("the tab's Try again says what it does and, refused, why; once the folder is back the space loads", async ({
+    page,
+    world,
+  }) => {
+    let away = true;
+    let copy: unknown;
+    let folder: unknown;
+    await listAs(page, (listed) => {
+      const mira = listed.spaces.find((s) => s["id"] === world.mira.id);
+      copy = mira?.["copy"];
+      folder = mira?.["folder"];
+      if (!away) return undefined;
+      const why = { state: "unavailable", reason: "missing", message: MISSING, action: "again" };
+      return {
+        ...listed,
+        spaces: listed.spaces.map((s) => (s["id"] === world.mira.id ? notOpenRow(s, why) : s)),
+      };
+    });
+    // A space that is not served: the feed has no snapshot of it to send.
+    await page.routeWebSocket(/\/api\/v1\/ws/u, (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((message) => {
+        const type = (JSON.parse(String(message)) as { type?: unknown }).type;
+        ws.send(
+          away && type === "snapshot"
+            ? JSON.stringify({ type: "error", code: "space_unavailable" })
+            : message,
+        );
+      });
+    });
+    const held = await presses(page, "again");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    const card = page.locator('[data-part="not-shown"]');
+    const again = card.getByRole("button", { name: "Try again" });
+    await expect(card).toContainText(MISSING, { timeout: SLOW_MS });
+    await expect(page.getByText(`${CLI_NAME} space`)).toHaveCount(0);
+    await eachTheme(world, async (theme) => {
+      await page.reload();
+      await expect(again).toBeEnabled({ timeout: SLOW_MS });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await picture(page, `ways-out-card-${theme}-${String(width)}.png`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+
+    // Still away: the card says it is working, then why it did not, in the service's words.
+    await again.click();
+    await expect.poll(() => held.length).toBe(1);
+    expect(held[0]?.request().postDataJSON()).toEqual({ space: world.mira.id, folder });
+    await expect(card.getByRole("status")).toHaveText(`Opening ${world.mira.name} again…`);
+    await expect(again).toBeDisabled();
+    await picture(page, "ways-out-card-working.png");
+    await held[0]?.fulfill({
+      status: 404,
+      json: { error: { code: "not_found", message: "No space folder is there." } },
+    });
+    await expect(card.getByRole("alert")).toHaveText("No space folder is there.");
+    await expect(card.getByRole("status")).toHaveText("");
+    await expect(again).toBeEnabled();
+    await picture(page, "ways-out-card-refused.png");
+
+    // Back: the press opens it, and the tab loads the space.
+    away = false;
+    await again.click();
+    await expect.poll(() => held.length).toBe(2);
+    await held[1]?.fulfill({ json: { result: { id: world.mira.id, state: "open", copy } } });
+    // The switcher names the space on the card too: the composer is what a loaded space shows.
+    await expect(field(page)).toBeEditable({ timeout: SLOW_MS });
+    await expect(card).toHaveCount(0);
+    await showsSpace(page, world.mira.name);
+  });
+
+  test("the landing page's notes carry their buttons, two at once with a long folder, and Try again opens the space", async ({
+    page,
+    world,
+  }) => {
+    let closed = true;
+    let copy: unknown;
+    await listAs(page, (listed) => {
+      copy = listed.spaces.find((s) => s["id"] === world.quiet.id)?.["copy"];
+      const why = {
+        state: "unavailable",
+        reason: "open_failed",
+        message: OPEN_FAILED(LONG),
+        folder: LONG,
+        action: "again",
+      };
+      return closed
+        ? {
+            spaces: listed.spaces.map((s) => (s["id"] === world.quiet.id ? notOpenRow(s, why) : s)),
+            unopened: [
+              ...listed.unopened,
+              {
+                id: `sp_${"3".repeat(26)}`,
+                state: "unavailable",
+                reason: "needs_recovery",
+                message: NEEDS_RECOVERY,
+                folder: "~/spaces/archive",
+                action: "recover",
+              },
+            ],
+            default: null,
+          }
+        : { ...listed, default: null };
+    });
+    const held = await presses(page, "again");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, "/");
+    const notes = page.locator('[data-part="not-open"]');
+    const failed = notes.filter({ has: page.getByRole("button", { name: "Try again" }) });
+    await expect(notes).toHaveCount(2, { timeout: SLOW_MS });
+    await expect(failed).toHaveAttribute("data-why", "open_failed");
+    await expect(failed).toContainText(`${world.quiet.name} is not open. ${OPEN_FAILED(LONG)}`);
+    await expect(notes.getByRole("button", { name: "Recover" })).toBeEnabled();
+    await eachTheme(world, async (theme) => {
+      await page.reload();
+      await expect(notes).toHaveCount(2, { timeout: SLOW_MS });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        const scroll = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(scroll, `horizontal scroll at ${String(width)} px`).toBeLessThanOrEqual(0);
+        await picture(page, `ways-out-landing-${theme}-${String(width)}.png`, { fullPage: true });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+
+    await failed.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => held.length).toBe(1);
+    await expect(failed.getByRole("status")).toHaveText(`Opening ${world.quiet.name} again…`);
+    closed = false;
+    await held[0]?.fulfill({ json: { result: { id: world.quiet.id, state: "open", copy } } });
+    await showsSpace(page, world.quiet.name);
+  });
+
+  test("the switcher's notes carry the same buttons inside its popover, and Recover says so without moving the list", async ({
+    page,
+    world,
+  }) => {
+    let closed = true;
+    let copy: unknown;
+    await listAs(page, (listed) => {
+      copy = listed.spaces.find((s) => s["id"] === world.quiet.id)?.["copy"];
+      if (!closed) return undefined;
+      const why = {
+        state: "unavailable",
+        reason: "needs_recovery",
+        message: NEEDS_RECOVERY,
+        action: "recover",
+      };
+      return {
+        ...listed,
+        spaces: listed.spaces.map((s) => (s["id"] === world.quiet.id ? notOpenRow(s, why) : s)),
+        unopened: [
+          ...listed.unopened,
+          {
+            id: `sp_${"3".repeat(26)}`,
+            state: "unavailable",
+            reason: "open_failed",
+            message: OPEN_FAILED(LONG),
+            folder: LONG,
+            action: "again",
+          },
+        ],
+      };
+    });
+    const held = await presses(page, "recover");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const dialog = spaces(page);
+    const notes = dialog.locator('[data-part="not-open"]');
+    /** Opens the switcher where it is at this width: in the drawer on a narrow screen. */
+    const open = async (width: number) => {
+      if (width < 600) {
+        await page.getByRole("button", { name: "Menu" }).click();
+        await expect(page.getByRole("dialog", { name: "Views and projects" })).toBeVisible();
+      }
+      await spaceSwitcher(page, world.mira.name).click();
+      await expect(notes).toHaveCount(2);
+    };
+    await eachTheme(world, async (theme) => {
+      for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.reload();
+        await expect(field(page)).toBeEditable({ timeout: SLOW_MS });
+        await open(width);
+        // The popover holds its notes: it stays on screen, and what does not fit scrolls in it.
+        const popover = dialog.locator("..");
+        const box = await popover.boundingBox();
+        expect(box).not.toBeNull();
+        expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+        expect(
+          await popover.evaluate((element) => element.scrollWidth - element.clientWidth),
+        ).toBeLessThanOrEqual(0);
+        await picture(page, `ways-out-switcher-${theme}-${String(width)}.png`);
+        await page.keyboard.press("Escape");
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await showsSpace(page, world.mira.name);
+    await open(1440);
+    const list = dialog.getByRole("list").first();
+    const before = await list.boundingBox();
+    const recovering = notes.filter({ has: page.getByRole("button", { name: "Recover" }) });
+    await recovering.getByRole("button", { name: "Recover" }).click();
+    await expect.poll(() => held.length).toBe(1);
+    expect(held[0]?.request().postDataJSON()).toMatchObject({ space: world.quiet.id });
+    await expect(recovering.getByRole("status")).toHaveText(`Recovering ${world.quiet.name}…`);
+    expect(await list.boundingBox()).toEqual(before);
+    await picture(page, "ways-out-switcher-working.png");
+    closed = false;
+    await held[0]?.fulfill({ json: { result: { id: world.quiet.id, state: "open", copy } } });
+    await showsSpace(page, world.quiet.name);
   });
 });
 

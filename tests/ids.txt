@@ -115,6 +115,7 @@ A2.3.1.hub.spaces-not-remembered
 A2.3.1.hub.spaces-remembered
 A2.3.1.hub.startup
 A2.3.1.hub.use-here
+A2.3.1.hub.ways-out
 A2.3.10.1.recover.id-check
 A2.3.10.5.copies.e2e
 A2.3.10.5.copies.e2e-first-load
@@ -637,6 +638,7 @@ A5.3.3.e2e.not-open
 A5.3.3.e2e.owner-screens
 A5.3.3.e2e.sidebar-folds
 A5.3.3.e2e.sidebar-foot
+A5.3.3.e2e.ways-out
 A5.3.3.web.folds
 A5.3.3.web.landing
 A5.3.3.web.route

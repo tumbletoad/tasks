@@ -522,8 +522,6 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     // sends them (hub/spaces.ts), with the folder as the person reads it.
     const failed =
       "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. Backup: pre-migrate-20261203T020000.000Z-e2-s3.";
-    const retry = (folder: unknown) =>
-      `It is tried again after an update, or now with: ${CLI_NAME} space open ${String(folder)} --retry-migration`;
     await page.route("**/api/v1/space/list", async (route) => {
       const response = await answerOf(route);
       const body = (await response.json()) as { result: { spaces: Record<string, unknown>[] } };
@@ -533,7 +531,8 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
               ...s,
               state: "read_only",
               reason: "migration_failed",
-              message: `${failed} ${retry(s["folder"])}`,
+              message: `${failed} It is tried again after an update.`,
+              action: "upgrade",
             }
           : s,
       );
@@ -555,7 +554,8 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     await page.reload();
     const said = page.locator('[data-part="not-shown"]');
     await expect(said).toContainText(failed, { timeout: SLOW_MS });
-    await expect(said).toContainText("--retry-migration");
+    await expect(said.getByRole("button", { name: "Try the upgrade again" })).toBeEnabled();
+    await expect(said).not.toContainText(`${CLI_NAME} space`);
     await expect(offer).toHaveCount(0);
     await shots(page, fresh, "use-here-upgrade-failed");
     // A socket route stays for the page's life; it stops changing the feed here.

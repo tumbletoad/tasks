@@ -37,6 +37,8 @@
 .popover {
   min-width: 260px;
   max-width: min(360px, calc(100vw - 32px));
+  /* Its height is held to the room below the trigger: what more there is scrolls inside it. */
+  overflow-y: auto;
   border: 1px solid var(--k-line-strong);
   border-radius: 12px;
   background: var(--k-raised);
@@ -150,6 +152,11 @@ a.pick:hover {
 .note {
   margin: 6px 8px;
   color: var(--k-muted);
+}
+
+/* A note's button belongs to its own words: the next note stands further off. */
+.note + .note {
+  margin-top: 14px;
 }
 
 .attention {
