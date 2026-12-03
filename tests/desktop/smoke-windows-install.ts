@@ -13,8 +13,11 @@
 //      runs them: a command of the program that still runs is named and ended, and another
 //      program's that runs from the command's folder is not; the entries this install added
 //      go, but the PATH entry stays while another program's file is in the command's folder, and
-//      goes once it is not; the program's files go. `ttasks uninstall` itself needs a person at a
-//      terminal, which a runner has not: its order and words are packages/cli/test/uninstall.test.ts.
+//      goes once it is not; the program's files go. `ttasks uninstall` itself cannot run here: its
+//      service step refuses an elevated token, and this runner's account has no other (a
+//      scheduled task at run level Limited still gets the High label). A terminal is not what it
+//      lacks: in a hidden PowerShell console it has one. Its order and words are
+//      packages/cli/test/uninstall.test.ts; on Windows the real command is run by hand.
 //   4. What stays: a space, a backup, a file of someone else's in the command's folder, and a
 //      version folder with a file saved in it, that file and all.
 // The runner's account is elevated, so the service refuses to run: nothing here starts it, and
