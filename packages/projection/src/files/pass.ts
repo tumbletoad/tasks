@@ -28,8 +28,7 @@
 // Where something already stands at the new place, the project keeps its folder and nothing of
 // it is written there; the pass says what is in the way, and moves it once the way is free.
 import { formerOwner, type Connection } from "@ttasks/storage";
-import { sha256, type Hook } from "../tree.ts";
-import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
+import { Disk, foldersOf, newStem, newTag, Rescue, sha256, type Hook, type Owned } from "./disk.ts";
 import { layoutOf, type Layout } from "./layout.ts";
 import { allowedOf, FilesRecord } from "./record.ts";
 import { readmeText, renderTree } from "./render.ts";
