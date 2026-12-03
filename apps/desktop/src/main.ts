@@ -27,7 +27,7 @@ import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "elect
 import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
-import { OPEN, SCALE, SCALED, SIGN_IN } from "./channels.ts";
+import { buildArgument, OPEN, SCALE, SCALED, SIGN_IN } from "./channels.ts";
 import {
   boundsToOpen,
   checkedTarget,
@@ -257,6 +257,7 @@ function createWindow(target: Target): void {
       zoomMode: "isolated",
       zoomFactor: scale,
       preload: join(__dirname, "preload.cjs"),
+      additionalArguments: [buildArgument(OWN)],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

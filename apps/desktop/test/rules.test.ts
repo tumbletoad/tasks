@@ -14,6 +14,7 @@ import {
   targetOf,
 } from "../src/rules.ts";
 import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "../src/scale.ts";
+import { buildArgument, buildOf } from "../src/channels.ts";
 
 const SPACE = "sp_0123456789abcdefghjkmnpqrs";
 const CODE = "A".repeat(42) + "_";
@@ -180,5 +181,18 @@ describe("[A2.desktop.scale] the window's scale: the keys step it, and it is the
     expect(readScale("{}")).toBe(1);
     expect(readScale("not json")).toBe(1);
     expect(readScale('{"scale":"2"}')).toBe(1);
+  });
+});
+
+describe("[A2.desktop.build] the page learns the window's own build", () => {
+  test("the build the window starts its page with is the one the page reads", () => {
+    const own = { version: "0.4.0", build: "abc123" };
+    expect(buildOf(["electron", "--type=renderer", buildArgument(own)])).toEqual(own);
+  });
+
+  test("without that argument, or with another shape, the page reads none", () => {
+    expect(buildOf(["electron", "--type=renderer"])).toBeNull();
+    expect(buildOf(["--ttasks-build=0.4.0"])).toBeNull();
+    expect(buildOf(["--ttasks-build=0.4.0 abc extra"])).toBeNull();
   });
 });
