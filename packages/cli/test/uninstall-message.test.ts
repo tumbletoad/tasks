@@ -218,6 +218,7 @@ const deletion = (what: "data" | "settings"): DeletionPlan => ({
   backups: what === "data" ? daily.backups : undefined,
   backupsLeft: what === "data",
   links: [],
+  identity: what === "settings" ? at(daily.data, "state", "machine.json") : undefined,
   workdirs: [at(daily.data, "state", "workdirs", `space-${WORK}`)],
   strangers: what === "data" ? [at(daily.data, "notes.txt")] : [],
   unreadable: undefined,
@@ -297,7 +298,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
     ]);
   });
 
-  test("--delete-settings: what goes, and each space, the backups, the skills and an agent's work it keeps; a chosen backup folder is forgotten", () => {
+  test("--delete-settings: what goes, and each space, the backups, this computer's identity, the skills and an agent's work it keeps; a chosen backup folder is forgotten", () => {
     const facts = { ...daily, deletion: deletion("settings") };
     const plan = uninstallPlanMessage(facts, [], PLAIN_STYLE);
     expect(plan).toContain("and deletes its settings.");
@@ -307,6 +308,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
       `the space Work, in ${at(spacesFolder, "work")}`,
       `the space Life, in ${at(home, "Documents", "life")}: after a new install, open it again from its folder`,
       `the backups of your spaces, in ${daily.backups}`,
+      `this computer's identity, in ${at(daily.data, "state", "machine.json")}: with it a new install changes your spaces again`,
       `your skills, in ${at(daily.data, "skills")}`,
       `${at(daily.data, "state", "workdirs", `space-${WORK}`)}: what an agent made there outside a project folder`,
     ]);

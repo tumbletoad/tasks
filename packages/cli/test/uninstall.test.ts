@@ -593,7 +593,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
   );
 
   test.runIf(linux || process.platform === "win32")(
-    "--delete-settings: the spaces, their backups, the skills and an agent's report stay as they were; the rest goes",
+    "--delete-settings: the spaces, their backups, this computer's identity, the skills and an agent's report stay as they were; the rest goes",
     async () => {
       const { root, versionFolder } = installHere();
       const { id, backups } = registered(root);
@@ -610,6 +610,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
       expect(ran.stdout).toContain(`${dirname(report)}: what an agent made there`);
       expect(readdirSync(root).sort()).toEqual(["notes.txt", "skills", "spaces", "state"]);
       expect(readFileSync(report, "utf8")).toBe("what the agent found");
+      expect(readFileSync(join(root, "state", "machine.json"), "utf8")).toBe("{}");
       expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
       expect(readFileSync(join(root, "skills", "mine", "SKILL.md"), "utf8")).toBe("my skill");
       expect(readFileSync(join(backups, id, "backup-1.db"), "utf8")).toBe("backup");

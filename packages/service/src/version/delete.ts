@@ -21,6 +21,7 @@ import { basename, join, posix, resolve, sep } from "node:path";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { isId, MANIFEST_FILE, readManifest, type Id } from "@ttasks/storage";
 import { fatalProblems, loadMachineConfig, MACHINE_TOML } from "../config/machine-toml.ts";
+import { MACHINE_FILE } from "../hub/machine.ts";
 import { removeMarkersOf, MARKS_FILE } from "../ops/marker.ts";
 import { readSpaceSettings, SPACES_FOLDER } from "../hub/space-settings.ts";
 import { standardSpace } from "../hub/standard-space.ts";
@@ -67,6 +68,11 @@ export interface DeletionPlan {
   readonly backupsLeft: boolean;
   /** `spaces/` or the backups folder as a link: the link goes, what it leads to stays. */
   readonly links: readonly { readonly path: string; readonly target: string }[];
+  /**
+   * `settings`: this computer's identity, which the spaces it kept name as their writer. It stays,
+   * so a new install changes them again instead of opening them read-only.
+   */
+  readonly identity: string | undefined;
   /** Agent work folders that are not empty: `data` deletes them, `settings` keeps them. */
   readonly workdirs: readonly string[];
   /** In the data folder or in `spaces/`, not TTasks's: it stays. */
@@ -227,6 +233,7 @@ export function planDeletion(
         .map((name) => join(layout.workdirs, name))
         .filter((path) => entries(path).length > 0)
     : [];
+  const identity = join(layout.state, MACHINE_FILE);
   const going = new Set(spaces.map((s) => s.backups).filter((b) => b !== undefined));
   const backups = own && data && isFolder(layout.backups) ? layout.backups : undefined;
   const links = own && data ? [linkOf(layout.spaces), linkOf(layout.backups)] : [];
@@ -262,6 +269,7 @@ export function planDeletion(
     backupsLeft:
       backups !== undefined && entries(backups).some((name) => !going.has(join(backups, name))),
     links: links.filter((l) => l !== undefined),
+    identity: own && !data && lstatOf(identity)?.isFile() === true ? identity : undefined,
     workdirs,
     strangers,
     unreadable,
@@ -330,7 +338,8 @@ function removeIfEmpty(path: string, done: string[]): void {
 /**
  * The deletion, once the service stopped and before the program goes: the markers and each space
  * with its backups, then the rest, keeping in `state` only what the program's removal still needs
- * (its receipt) and, with `settings`, the agent work. Stops at the first failure.
+ * (its receipt) and, with `settings`, this computer's identity and the agent work. Stops at the
+ * first failure.
  */
 export async function deleteData(
   plan: DeletionPlan,
@@ -382,7 +391,7 @@ export async function deleteData(
       }
       for (const name of entries(folder.path)) {
         const path = join(folder.path, name);
-        if (name === INSTALL_FILE || path === layout.tmp) continue;
+        if (name === INSTALL_FILE || path === layout.tmp || path === plan.identity) continue;
         if (path === layout.workdirs && plan.what === "settings") {
           // The person's work stays: only the empty ones go.
           for (const work of entries(path)) removeIfEmpty(join(path, work), deleted);

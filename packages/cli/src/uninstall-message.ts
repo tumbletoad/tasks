@@ -152,6 +152,11 @@ function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
         `the space ${s.name}, in ${style.dim(s.folder)}: after a new install, open it again from its folder`,
     ),
     `the backups of your spaces, in ${style.dim(facts.backups)}`,
+    ...(d.identity === undefined
+      ? []
+      : [
+          `this computer's identity, in ${style.dim(d.identity)}: with it a new install changes your spaces again`,
+        ]),
     `your skills, in ${style.dim(skillsOf(facts))}`,
     ...d.workdirs.map((w) => `${style.dim(w)}: what an agent made there outside a project folder`),
     ...unprovenLines(facts, style),

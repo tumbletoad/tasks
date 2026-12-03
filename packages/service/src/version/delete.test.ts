@@ -418,7 +418,7 @@ describe("[A2.uninstall.delete] --delete-data on a test install", () => {
 });
 
 describe("[A2.uninstall.delete-settings] --delete-settings on a test install", () => {
-  test("the spaces, their backups, the skills and an agent's work stay byte for byte; nothing else of the home is left", async () => {
+  test("the spaces, their backups, this computer's identity, the skills and an agent's work stay byte for byte; nothing else of the home is left", async () => {
     for (const made of [undefined, "separate"] as const) {
       const person = home();
       const layout = made === undefined ? daily(person) : separate(join(person, "home"));
@@ -431,22 +431,25 @@ describe("[A2.uninstall.delete-settings] --delete-settings on a test install", (
         backups: tree(layout.backups),
         skills: tree(layout.skills),
         report: tree(report),
+        identity: readFileSync(join(layout.state, "machine.json"), "utf8"),
       };
       const plan = planDeletion(layout, "settings", new Set(made === undefined ? [] : ["."]), []);
       expect(plan.folders.map((f) => f.name)).toEqual(["config", "cache", "state"]);
       expect(plan.workdirs).toEqual([report]);
+      expect(plan.identity).toBe(join(layout.state, "machine.json"));
       const went = await deleteData(plan, layout);
       const after = deleteBookkeeping(plan, layout);
       expect(went.failed).toBeUndefined();
       expect(after.failed).toBeUndefined();
       expect(readdirSync(layout.data).sort()).toEqual(["skills", "spaces", "state"]);
-      expect(readdirSync(layout.state)).toEqual(["workdirs"]);
+      expect(readdirSync(layout.state).sort()).toEqual(["machine.json", "workdirs"]);
       expect(readdirSync(layout.workdirs)).toEqual(["space-x"]);
       expect({
         spaces: tree(layout.spaces),
         backups: tree(layout.backups),
         skills: tree(layout.skills),
         report: tree(report),
+        identity: readFileSync(join(layout.state, "machine.json"), "utf8"),
       }).toEqual(before);
     }
   });
