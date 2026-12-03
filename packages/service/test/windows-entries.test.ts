@@ -1,8 +1,18 @@
 // The per-user Windows install's entries (install/windows-entries.ts) against a registry in memory
 // and a Start menu folder of the test's own: PATH keeps its type and every other entry, the
 // command's folder is added once, a failed write puts back only what that run changed, and the
-// uninstall takes back only what the install record says this install added.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// uninstall takes back only what the install record says this install added. On Windows also the
+// real helper that removes what the uninstall moved aside.
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -422,4 +432,46 @@ describe("[A2.install.uninstall-ends] what the Windows uninstall ends of the pro
     expect(me?.ppid).toBe(process.ppid);
     expect(me?.path.toLowerCase()).toBe(process.execPath.toLowerCase());
   });
+});
+
+describe("[A2.install.uninstall-aside] what the Windows uninstall moved aside", () => {
+  test.runIf(process.platform === "win32")(
+    "a program that asks for its own files' removal and ends: they go, then the folders that emptied, and a folder that holds something stays",
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), "ttasks-aside-"));
+      folders.push(root);
+      const state = join(root, "state");
+      const holding = join(state, "tmp", "ttasks-uninstall-0a1b2c");
+      const spaces = join(root, "spaces");
+      mkdirSync(holding, { recursive: true });
+      mkdirSync(spaces);
+      writeFileSync(join(spaces, "space.db"), "a person's work");
+      // As the uninstall's own runtime: it runs from the holding folder, so nothing can remove
+      // that file before it ended.
+      const node = join(holding, "1-node.exe");
+      copyFileSync(process.execPath, node);
+      const source = new URL("../src/install/windows-entries.ts", import.meta.url).href;
+      const asked = spawnSync(
+        node,
+        [
+          "--input-type=module",
+          "-e",
+          `import { removeWhenEnded } from ${JSON.stringify(source)}; removeWhenEnded(process.env.ASIDE_HOLDING, [process.pid], JSON.parse(process.env.ASIDE_EMPTIED));`,
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            ASIDE_HOLDING: holding,
+            ASIDE_EMPTIED: JSON.stringify([join(state, "tmp"), state, spaces]),
+          },
+        },
+      );
+      expect(asked.stderr).toBe("");
+      expect(asked.status).toBe(0);
+      await expect.poll(() => existsSync(state), { timeout: 60_000, interval: 250 }).toBe(false);
+      expect(readFileSync(join(spaces, "space.db"), "utf8")).toBe("a person's work");
+    },
+    90_000,
+  );
 });
