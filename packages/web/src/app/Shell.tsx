@@ -16,7 +16,7 @@ import {
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf, inWindow } from "../keys/keymap.ts";
+import { actionOf, windowOver } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { askField } from "./field.ts";
@@ -154,7 +154,7 @@ export function Shell({ space }: { readonly space: string }) {
     const toList = (event: KeyboardEvent): boolean => {
       const move = actionOf(event, "list", singleKeys);
       if (move !== "next" && move !== "previous") return false;
-      if (inWindow(event.target)) return false;
+      if (windowOver()) return false;
       return reachList();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -166,7 +166,7 @@ export function Shell({ space }: { readonly space: string }) {
       }
       if (endedNow.current && action !== "sheet") return;
       // The top field is behind a window: it waits until the window closes.
-      if ((action === "new" || action === "search") && inWindow(event.target)) return;
+      if ((action === "new" || action === "search") && windowOver()) return;
       if (action === "undo") void edits.undo();
       else if (action === "redo") void edits.redo();
       else if (action === "new") askField({ kind: "new" });

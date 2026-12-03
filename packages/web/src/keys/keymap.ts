@@ -179,10 +179,12 @@ function inModal(target: EventTarget | null | undefined): boolean {
   return dialog !== null && !dialog.hasAttribute("data-window");
 }
 
-/** Whether focus is in a window over the page (window/Window.tsx). */
-export function inWindow(target: EventTarget | null | undefined): boolean {
-  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
-  return target.closest("[data-window]") !== null;
+/**
+ * Whether a window is over the page (window/Window.tsx): the page under it waits, wherever the focus
+ * is, also in the moment a text box that closed in the window leaves the focus nowhere.
+ */
+export function windowOver(): boolean {
+  return typeof document !== "undefined" && document.querySelector("[data-window]") !== null;
 }
 
 /**
