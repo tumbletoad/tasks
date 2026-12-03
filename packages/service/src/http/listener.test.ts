@@ -544,7 +544,7 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
           )
         ).status,
       ).toBe(403);
-      // The token works; a build the service does not have is told to reload.
+      // The token works; a build the service does not have is told to reload, and which build runs.
       const ticket = await post(s.port, "/api/v1/ws-ticket", {}, { token: body.token });
       expect(ticket.status).toBe(200);
       const stale = await post(
@@ -554,7 +554,9 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
         { token: body.token, headers: { "ttasks-build": "older" } },
       );
       expect(stale.status).toBe(409);
-      expect(JSON.parse(stale.body)).toMatchObject({ error: { data: { reason: "build" } } });
+      expect(JSON.parse(stale.body)).toMatchObject({
+        error: { data: { reason: "build", service: BUILD } },
+      });
       // A token one character off (a character it does not end in) is no token.
       const off = `${body.token.slice(0, -1)}${body.token.endsWith("A") ? "B" : "A"}`;
       expect(off).not.toBe(body.token);

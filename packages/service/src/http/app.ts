@@ -556,8 +556,10 @@ export class HttpApp {
     this.#error(res, port, status, body);
   }
 
+  /** A refusal in fixed words; a page of another build also learns the build that runs. */
   #refuse(res: ServerResponse, port: number, route: Route, status: number, reason: Refusal): void {
     const text = REFUSAL_BODY[reason];
+    const { version, build } = this.options.build;
     this.options.log({ ev: "http.refused", route, status, reason });
     this.#error(
       res,
@@ -567,7 +569,7 @@ export class HttpApp {
         code: text.code,
         message: text.message,
         ...(text.hint === undefined ? {} : { hint: text.hint }),
-        data: { reason },
+        data: reason === "build" ? { reason, service: { version, build } } : { reason },
       },
       reason === "too_large" || reason === "capacity",
     );
