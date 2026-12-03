@@ -73,6 +73,8 @@ export interface DeletionPlan {
    * so a new install works in them again instead of opening them read-only.
    */
   readonly identity: string | undefined;
+  /** `settings`: the skills folder, when it holds something. It stays. */
+  readonly skills: string | undefined;
   /** Agent work folders that are not empty: `data` deletes them, `settings` keeps them. */
   readonly workdirs: readonly string[];
   /** In the data folder or in `spaces/`, not TTasks's: it stays. */
@@ -270,6 +272,7 @@ export function planDeletion(
       backups !== undefined && entries(backups).some((name) => !going.has(join(backups, name))),
     links: links.filter((l) => l !== undefined),
     identity: own && !data && lstatOf(identity)?.isFile() === true ? identity : undefined,
+    skills: own && !data && entries(layout.skills).length > 0 ? layout.skills : undefined,
     workdirs,
     strangers,
     unreadable,

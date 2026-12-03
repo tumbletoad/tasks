@@ -418,6 +418,16 @@ describe("[A2.uninstall.delete] --delete-data on a test install", () => {
 });
 
 describe("[A2.uninstall.delete-settings] --delete-settings on a test install", () => {
+  test("the skills are named as kept only when there are some", () => {
+    const layout = daily(home());
+    put(join(layout.state, "machine.json"), "{}");
+    expect(planDeletion(layout, "settings", new Set(), []).skills).toBeUndefined();
+    mkdirSync(layout.skills, { recursive: true });
+    expect(planDeletion(layout, "settings", new Set(), []).skills).toBeUndefined();
+    put(join(layout.skills, "mine", "SKILL.md"), "my skill");
+    expect(planDeletion(layout, "settings", new Set(), []).skills).toBe(layout.skills);
+  });
+
   test("the spaces, their backups, this computer's identity, the skills and an agent's work stay byte for byte; nothing else of the home is left", async () => {
     for (const made of [undefined, "separate"] as const) {
       const person = home();
@@ -437,6 +447,7 @@ describe("[A2.uninstall.delete-settings] --delete-settings on a test install", (
       expect(plan.folders.map((f) => f.name)).toEqual(["config", "cache", "state"]);
       expect(plan.workdirs).toEqual([report]);
       expect(plan.identity).toBe(join(layout.state, "machine.json"));
+      expect(plan.skills).toBe(layout.skills);
       const went = await deleteData(plan, layout);
       const after = deleteBookkeeping(plan, layout);
       expect(went.failed).toBeUndefined();

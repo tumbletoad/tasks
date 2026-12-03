@@ -157,14 +157,11 @@ function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
       : [
           `this computer's identity, in ${style.dim(d.identity)}: with it a new install works in your spaces again`,
         ]),
-    `your skills, in ${style.dim(skillsOf(facts))}`,
+    ...(d.skills === undefined ? [] : [`your skills, in ${style.dim(d.skills)}`]),
     ...d.workdirs.map((w) => `${style.dim(w)}: what an agent made there outside a project folder`),
     ...unprovenLines(facts, style),
   ];
 }
-
-const skillsOf = (facts: UninstallFacts): string =>
-  (facts.platform === "win32" ? win32 : posix).join(facts.data, "skills");
 
 const FOLDER_WORDS: Readonly<Record<string, string>> = {
   config: "your settings and the list of your spaces",
