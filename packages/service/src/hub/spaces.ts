@@ -124,7 +124,6 @@ import {
   readSpaceSettings,
   recordFailedMigration,
   recordMigration,
-  recordProjectionRescue,
   recordSeen,
   recordSyncedConfirmed,
   recordWriterFolder,
@@ -1617,14 +1616,6 @@ export class SpaceManager {
           });
           if (report.rescueFolder !== undefined) {
             log.log("space.projection_rescued", { entry, space: spaceId, files: report.rescued });
-            try {
-              recordProjectionRescue(this.#options.settingsDir, spaceId, {
-                stem: report.rescueFolder,
-                files: report.rescued,
-              });
-            } catch {
-              // The rescue folder stays whatever is recorded: the person's bytes are in it.
-            }
           }
           if (report.code !== undefined) {
             log.log("space.projection_failed", { entry, space: spaceId, code: report.code });

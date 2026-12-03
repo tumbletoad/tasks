@@ -37,7 +37,37 @@ import {
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { createFile, makeDir, writeAll } from "@ttasks/files";
-import { ProjectionError, sha256, type Hook } from "../tree.ts";
+
+export const sha256 = (data: string | Uint8Array): string =>
+  createHash("sha256").update(data).digest("hex");
+
+/** A failure with an errno-style code and no path: a path holds a task's title. */
+export class ProjectionError extends Error {
+  override readonly name = "ProjectionError";
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const ERRNO = /^E[A-Z0-9]{1,20}$/;
+
+/** The errno code of a file system error, else `code`. Never the message, which holds the path. */
+export function codeOf(error: unknown, code = "EIO"): string {
+  if (error instanceof ProjectionError) return error.code;
+  const found = (error as { code?: unknown } | null)?.code;
+  return typeof found === "string" && (ERRNO.test(found) || /^[A-Z_]{3,40}$/.test(found))
+    ? found
+    : code;
+}
+
+/** Every act on disk, named for the crash tests: a hook runs before each. */
+export type Act =
+  "mkdir" | "temp" | "write" | "chmod" | "rename" | "rescue" | "unlink" | "rmdir" | "record";
+
+/** Tests only: runs before every act on disk. Throwing is a kill: the act does not happen. */
+export type Hook = (act: Act, path: string) => void;
 
 /** A file's bytes as the record holds them. */
 export interface Owned {
@@ -174,7 +204,7 @@ export class Disk {
     return path === "" ? this.#dir : join(this.#dir, ...path.split("/"));
   }
 
-  #act(act: Parameters<Hook>[0], path: string): void {
+  #act(act: Act, path: string): void {
     this.#at?.(act, path);
   }
 

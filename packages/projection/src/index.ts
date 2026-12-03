@@ -3,19 +3,7 @@
 // nothing to it; what they placed is in their record in the product's machine state, never in the
 // tree. The service runs them in a worker thread of their own per open space.
 export { mdLine, yamlValue } from "./text.ts";
-export {
-  codeOf,
-  isTempPath,
-  isTreePath,
-  ProjectionError,
-  ROOT_FILES,
-  sha256,
-  STEM,
-  Tree,
-  type Act,
-  type Hook,
-  type Look,
-} from "./tree.ts";
+export { codeOf, type Act } from "./files/disk.ts";
 // The readable files of a tree space: its snapshot, the one calculation of a path, and the files.
 export { layoutOf, nodePath, type Layout, type Level, type Place } from "./files/layout.ts";
 export { renderTree } from "./files/render.ts";

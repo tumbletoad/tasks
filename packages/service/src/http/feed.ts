@@ -28,7 +28,7 @@
 //   question the space no longer has.
 import type { CompactNode, PreferenceRead } from "@ttasks/contracts";
 import { RUN_WAITS, TASK_NODE, WAITS, type Row, type WorkerConnection } from "@ttasks/storage";
-import { levelsAbove } from "../ops/read.ts";
+import { levelsAbove, PREFERENCE_ROWS, spacePreferencesOf } from "../ops/read.ts";
 import {
   CHANGE_JOINS,
   COMMIT_KIND,
@@ -47,7 +47,6 @@ import {
   type CompactRow,
   type FeedHere,
 } from "../ops/task-rows.ts";
-import { PREFERENCE_ROWS, spacePreferencesOf } from "../ops/preferences.ts";
 import { compactRoutine, LIVE_ROUTINES, ROUTINE_ROWS } from "../ops/routines.ts";
 
 export type { FeedHere } from "../ops/task-rows.ts";
