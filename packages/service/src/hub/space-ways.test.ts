@@ -29,8 +29,8 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
       open_failed: "again",
       needs_recovery: "recover",
     } as const;
-    for (const [reason, way] of Object.entries(pressed)) {
-      expect(pageWayOf("unavailable", reason), reason).toBe(way);
+    for (const reason of Object.keys(pressed) as (keyof typeof pressed)[]) {
+      expect(pageWayOf("unavailable", reason), reason).toBe(pressed[reason]);
       const page = wayOutOf("unavailable", reason, "page") ?? "";
       const cli = wayOutOf("unavailable", reason) ?? "";
       // One cause, two endings.
@@ -48,7 +48,12 @@ describe("[A2.3.1.hub.space-way-out] every space that is not open for writing na
     );
     expect(pageWayOf("read_only", "migration_failed")).toBe("upgrade");
     // Nothing to press for these: their words stay, without a button that cannot work.
-    for (const reason of ["format_too_new", "format_too_old", "other_space", "linked_database"]) {
+    for (const reason of [
+      "format_too_new",
+      "format_too_old",
+      "other_space",
+      "linked_database",
+    ] as const) {
       expect(pageWayOf("unavailable", reason), reason).toBeUndefined();
       expect(wayOutOf("unavailable", reason, "page")).toBe(wayOutOf("unavailable", reason));
     }

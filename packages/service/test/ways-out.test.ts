@@ -145,7 +145,7 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
       ).machine_id;
       const folder = join(w.root, "s", "work");
       mkdirSync(dirname(folder), { recursive: true });
-      const made = await createSpace(await checkedDriver(), folder, {
+      const made = createSpace(await checkedDriver(), folder, {
         name: "Work",
         ownerLabel: "Fixture owner",
         machineId: machine,
