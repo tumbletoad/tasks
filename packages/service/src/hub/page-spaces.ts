@@ -247,10 +247,18 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       } catch (error) {
         throw shownIn(error, host.userHome, platform);
       }
-      const { backup } = result as { backup?: unknown };
+      // The claim is committed: it is the answer whatever its reopen found, which the tab loads.
+      const { space: now, backup } = result as {
+        space?: { state?: unknown; reason?: unknown; entry?: unknown };
+        backup?: unknown;
+      };
+      const served = typeof now?.entry === "number" ? host.copyOf(now.entry) : undefined;
       return {
-        ...described(result, host.copyOf),
+        id: space,
         ...(typeof backup === "string" ? { backup } : {}),
+        ...(typeof now?.state === "string" ? { state: now.state } : {}),
+        ...(typeof now?.reason === "string" ? { reason: now.reason } : {}),
+        ...(served === undefined ? {} : { copy: served }),
       };
     },
     open: async (params, cls) => {

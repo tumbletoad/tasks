@@ -569,6 +569,41 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     await expect(page.getByText(`${CLI_NAME} space list`)).toHaveCount(0);
     await expect(page).toHaveURL(/\/s\/sp_0{26}/);
   });
+
+  test("a tab of a space whose folder is away says why in the service's words; a list that cannot be read says so", async ({
+    page,
+    world,
+  }) => {
+    // A registered space that did not open at the start: listed by the ID its entry names.
+    const away = `sp_${"1".repeat(26)}`;
+    const missing = `There is no space in this folder now. If its drive is not connected, connect it, then run: ${CLI_NAME} space open ~/spaces/lab.`;
+    let unread = false;
+    await page.route("**/api/v1/space/list", async (route) => {
+      if (unread) {
+        await route.fulfill({ status: 500, json: { error: { code: "internal", message: "" } } });
+        return;
+      }
+      const response = await answerOf(route);
+      const body = (await response.json()) as { result: Record<string, unknown> };
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          result: {
+            ...body.result,
+            unopened: [{ id: away, state: "unavailable", reason: "missing", message: missing }],
+          },
+        },
+      });
+    });
+    await signIn(page, world, `/s/${away}`);
+    const said = page.locator('[data-part="not-shown"]');
+    await expect(said).toContainText(missing);
+    await expect(page.getByText("not on this computer's list")).toHaveCount(0);
+    unread = true;
+    await page.reload();
+    await expect(said).toContainText("What this space is now could not be read.");
+  });
 });
 
 test.describe("[A5.3.3.e2e.backup-trouble] A space whose backups fail says so calmly in the switcher", () => {

@@ -24,8 +24,9 @@ export interface SpaceItem {
   readonly copy?: string;
 }
 
-/** A space that never opened: it has no ID or name yet. */
+/** A space that never opened: it has no name yet, and its ID only as its entry names it. */
 export interface UnopenedSpace {
+  readonly id?: string;
   readonly state: string;
   readonly reason?: string;
   readonly message?: string;
@@ -163,7 +164,15 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
   );
   const unopened = (Array.isArray(value["unopened"]) ? value["unopened"] : []).flatMap(
     (s): UnopenedSpace[] =>
-      isRecord(s) && typeof s["state"] === "string" ? [{ state: s["state"], ...reasonOf(s) }] : [],
+      isRecord(s) && typeof s["state"] === "string"
+        ? [
+            {
+              ...(typeof s["id"] === "string" && SPACE_ID.test(s["id"]) ? { id: s["id"] } : {}),
+              state: s["state"],
+              ...reasonOf(s),
+            },
+          ]
+        : [],
   );
   const chosen = value["default"];
   return {

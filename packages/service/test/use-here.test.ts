@@ -2,13 +2,13 @@
 // page (bound to the copy the tab shows) and over the socket, behind its backup, then upgraded as
 // this machine's when it is older. Services run in this process on temporary homes; fixture data
 // only.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createSpace, listBackups, newId, type Id } from "@ttasks/storage";
+import { createSpace, listBackups, newId, StorageWorker, type Id } from "@ttasks/storage";
 import { checkedDriver } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { workerWithSteps } from "../../storage/test/worker-helpers.ts";
-import { backupsOf, stateOf } from "./harness.ts";
+import { backupsOf, stateOf, waitFor } from "./harness.ts";
 import { post } from "./http-client.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 import { errorOf } from "./ops-helpers.ts";
@@ -31,7 +31,7 @@ async function theirs(folder: string) {
 }
 
 interface Row {
-  id: string;
+  id?: string;
   state: string;
   reason?: string;
   message?: string;
@@ -81,7 +81,7 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
       });
       expect(claimed.error).toBeUndefined();
       const answer = claimed.result ?? {};
-      expect(answer).toMatchObject({ id: made.space.spaceId, name: "Studio" });
+      expect(answer).toMatchObject({ id: made.space.spaceId, state: "open" });
       // A new copy for the tab to load, and the backup of the space as it was.
       expect(answer["copy"]).toMatch(/^[0-9a-f]{24}$/u);
       expect(answer["copy"]).not.toBe(row?.copy);
@@ -161,7 +161,99 @@ describe("[A2.3.1.hub.use-here] a space another computer used last is made this 
       expect(failed.backup).toMatch(/^pre-claim-/u);
     },
   );
+
+  test(
+    "a claim whose open after it fails is still the page's answer; a space whose folder is away is listed by its ID",
+    SLOW,
+    async () => {
+      const w = await httpWorld(
+        "use-here-reopen",
+        {},
+        { space: false, spaceOptions: { startWorker: reopenFailsOnce() } },
+      );
+      worlds.push(w);
+      const { token } = await signIn(w);
+      const page = async (path: string, body: unknown) =>
+        JSON.parse((await post(w.port(), path, body, { token })).body) as {
+          result?: Record<string, unknown>;
+          error?: { code: string; message: string };
+        };
+      const made = await theirs(join(w.root, "s", "studio"));
+      const opened = (await page("/api/v1/space/open", { folder: made.folder })).result;
+      const claimed = await page("/api/v1/space/claim", {
+        space: made.space.spaceId,
+        copy: opened?.["copy"],
+      });
+      // Committed, so the answer is the claim: the space, its backup, and what its open found.
+      expect(claimed.error).toBeUndefined();
+      const list = async () =>
+        (await page("/api/v1/space/list", {})).result as { spaces: Row[]; unopened: Row[] };
+      const [row] = (await list()).unopened;
+      expect(claimed.result).toEqual({
+        id: made.space.spaceId,
+        backup: expect.stringMatching(/^pre-claim-/u) as unknown,
+        state: row?.state,
+        ...(row?.reason === undefined ? {} : { reason: row.reason }),
+      });
+      expect(row?.id).toBe(made.space.spaceId);
+
+      // The next start opens it as this machine's, without another claim.
+      await w.restart();
+      let session = (await signIn(w)).token;
+      const listed = async () =>
+        JSON.parse((await post(w.port(), "/api/v1/space/list", {}, { token: session })).body) as {
+          result: { spaces: Row[]; unopened: Row[] };
+        };
+      const open = await waitFor(
+        async () => (await listed()).result.spaces.find((s) => s.state === "open"),
+        60_000,
+        "the claimed space open after a restart",
+      );
+      expect(open.id).toBe(made.space.spaceId);
+
+      // Its folder moved away: the entry is listed by the space's ID, with why.
+      await w.stop();
+      renameSync(made.folder, `${made.folder}-moved`);
+      await w.restart();
+      session = (await signIn(w)).token;
+      const away = await waitFor(
+        async () => (await listed()).result.unopened.find((s) => s.state !== "opening"),
+        60_000,
+        "the moved space's entry settled",
+      );
+      expect((await listed()).result.spaces).toEqual([]);
+      expect(away).toMatchObject({
+        id: made.space.spaceId,
+        state: "unavailable",
+        reason: "missing",
+      });
+      expect(away.message).not.toContain("<folder>");
+    },
+  );
 });
+
+/**
+ * Workers as the service starts them, but the first start after a claim fails: the space's open
+ * after the claim, which the claim has committed before.
+ */
+function reopenFailsOnce(): () => Promise<StorageWorker> {
+  let failNext = false;
+  return async () => {
+    if (failNext) {
+      failNext = false;
+      throw new Error("The worker could not start.");
+    }
+    const worker = await StorageWorker.start({ driver: "node:sqlite" });
+    const claim = worker.claimSpace.bind(worker);
+    return Object.assign(worker, {
+      claimSpace: async (...args: Parameters<typeof claim>) => {
+        const claimed = await claim(...args);
+        failNext = true;
+        return claimed;
+      },
+    });
+  };
+}
 
 /** This machine's settings for a space (space-settings.ts), as a person's `backup.dir` sets them. */
 function writeSettings(home: string, spaceId: Id<"sp">, value: object): void {

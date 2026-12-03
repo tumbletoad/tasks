@@ -1,9 +1,9 @@
 // A space another computer used last, or an earlier install of TTasks on this one: what it is, and
 // the one action that makes it this computer's, where the person is. The service makes a backup,
 // claims the copy the tab shows and opens it again, upgraded when it is older; the tab then loads
-// the copy it answers with. And what a tab says when it shows nothing of its space: why, in the
+// the space as the claim left it. And what a tab says when it shows nothing of its space: why, in the
 // service's words, never a command to look the reason up.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { useT } from "../i18n/intl.tsx";
 import type { Gone } from "../store/store.ts";
@@ -12,10 +12,25 @@ import { useFailure } from "./failure.ts";
 import { openedFor } from "./opened.ts";
 import { useMachineApi } from "./session.tsx";
 import setup from "./Setup.module.css";
-import { listSpaces, usableHere, type SpaceItem } from "./spaces.ts";
+import {
+  listSpaces,
+  usableHere,
+  type SpaceItem,
+  type SpaceList,
+  type UnopenedSpace,
+} from "./spaces.ts";
 import css from "./UseHere.module.css";
 
-const styles = classes(css, ["caution", "error", "lead", "offer", "status", "title", "why"]);
+const styles = classes(css, [
+  "caution",
+  "error",
+  "folder",
+  "lead",
+  "offer",
+  "status",
+  "title",
+  "why",
+]);
 const buttons = classes(setup, ["primary", "secondary"]);
 
 export function UseHere({
@@ -45,12 +60,17 @@ export function UseHere({
       },
       async (failed: unknown) => {
         const said = failure(failed, t("useHere.failed"));
-        // A reply lost after the claim was made: what the space is now decides what is shown.
-        const now = await listSpaces(api).then(
-          (list) => list.spaces.find((s) => s.id === space),
-          () => undefined,
+        // The claim may have been made with its reply lost: the offer comes back only when the
+        // service says this copy is still another computer's; anything else loads the tab again.
+        const still = await listSpaces(api).then(
+          (list) =>
+            usableHere(
+              list.spaces.find((s) => s.id === space),
+              copy,
+            ),
+          () => false,
         );
-        if (now !== undefined && !usableHere(now, copy)) {
+        if (!still) {
           location.reload();
           return;
         }
@@ -82,6 +102,19 @@ export function UseHere({
   );
 }
 
+/** The service's words with each folder in them marked as this machine's, kept left to right. */
+function withFolders(text: string): ReactNode[] {
+  return text.split(/(\S*[\\/]\S*)/u).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className={styles.folder} data-machine="" dir="ltr">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 /**
  * A tab that shows nothing of its space: the service could not send it (another computer's older
  * space, a space not open), or the folder it was opened for is not what is served now. What the
@@ -99,41 +132,50 @@ export function NotShown({
 }) {
   const t = useT();
   const api = useMachineApi();
-  const [row, setRow] = useState<SpaceItem | "none" | undefined>();
+  const [list, setList] = useState<SpaceList | "unread" | undefined>();
   useEffect(() => {
     let current = true;
     listSpaces(api).then(
-      (list) => {
-        if (current) setRow(list.spaces.find((s) => s.id === space) ?? "none");
+      (read) => {
+        if (current) setList(read);
       },
       () => {
-        if (current) setRow("none");
+        if (current) setList("unread");
       },
     );
     return () => {
       current = false;
     };
   }, [api, space]);
-  if (row === undefined) return null;
-  const listed = row === "none" ? undefined : row;
+  if (list === undefined) return null;
+  const listed = list === "unread" ? undefined : list.spaces.find((s) => s.id === space);
   if (listed?.copy !== undefined && usableHere(listed, copy)) {
     return <UseHere space={space} name={listed.name} copy={listed.copy} />;
   }
-  // The copy the tab was opened for is still what is served: why it is not shown.
+  // A served copy comes first; else the entry that names the space and did not open.
   const same = listed !== undefined && (copy === undefined || listed.copy === copy);
+  const away =
+    list === "unread" || listed !== undefined
+      ? undefined
+      : list.unopened.find((s) => s.id === space);
+  const said = (s: SpaceItem | UnopenedSpace) =>
+    s.message ?? t("space.way", { why: s.state === "opening" ? "opening" : "other" });
+  const moved = gone !== undefined || listed !== undefined;
   const why =
-    same && listed.message !== undefined
-      ? listed.message
-      : gone !== undefined
-        ? t("space.goneBeforeLoad", { why: gone.why === "closed" ? "closed" : "other" })
-        : t("app.noSpace");
+    list === "unread"
+      ? t("space.unread")
+      : same
+        ? said(listed)
+        : away !== undefined
+          ? said(away)
+          : moved
+            ? t("space.goneBeforeLoad", { why: gone?.why === "closed" ? "closed" : "other" })
+            : t("app.noSpace");
+  const part = list !== "unread" && !same && away === undefined && moved ? "gone" : "not-shown";
   return (
-    <section
-      className={styles.offer}
-      data-part={gone !== undefined && !same ? "gone" : "not-shown"}
-    >
-      <p className={styles.why} dir="auto" {...(/[\\/]/u.test(why) ? { "data-machine": "" } : {})}>
-        {why}
+    <section className={styles.offer} data-part={part}>
+      <p className={styles.why} dir="auto">
+        {withFolders(why)}
       </p>
       <Button
         className={buttons.secondary}

@@ -963,11 +963,16 @@ export class HttpApp {
               ...(s.restored === undefined ? {} : { restored: s.restored }),
             };
           });
-        // A space that never opened has no ID or name yet, but the person must still learn that
-        // it is there and why it is not open, never that the machine has no space.
+        // A space that never opened has no name yet, but the person must still learn that it is
+        // there and why it is not open, never that the machine has no space. The ID its entry
+        // names lets a tab of that space find why.
         const unopened = all
           .filter((s) => s.id === undefined)
-          .map((s) => ({ state: s.state, ...reasonOf(s) }));
+          .map((s) => ({
+            ...(s.registered === undefined ? {} : { id: s.registered }),
+            state: s.state,
+            ...reasonOf(s),
+          }));
         this.#json(res, port, 200, {
           result: { spaces, unopened, default: defaults?.get() ?? null },
         });

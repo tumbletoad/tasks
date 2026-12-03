@@ -489,10 +489,19 @@ export class Api {
 
   /**
    * Use it on this computer: the copy `copy` of `space` made this machine's. Answers with the copy
-   * the space is served as now.
+   * the space is served as now, when its open after the claim served one.
    */
-  async claimSpace(space: string, copy: string): Promise<MadeSpace> {
-    return madeSpace(await this.#result("/api/v1/space/claim", { space, copy }));
+  async claimSpace(space: string, copy: string): Promise<{ id: string; copy?: string }> {
+    const reply = await this.#result<Record<string, unknown>>("/api/v1/space/claim", {
+      space,
+      copy,
+    });
+    const { id, copy: now } = reply;
+    if (typeof id !== "string") throw new Refused(200, "unknown");
+    return {
+      id,
+      ...(typeof now === "string" && /^[0-9a-f]{24}$/u.test(now) ? { copy: now } : {}),
+    };
   }
 
   /** The spaces in the folder new spaces go to that this machine does not list. */

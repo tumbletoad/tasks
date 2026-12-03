@@ -73,6 +73,7 @@
   "space.openFolder": "Open folder",
   "space.notOpen": "{name} is not open. {way}",
   "space.unnamedNotOpen": "A space on this machine is not open. {way}",
+  "space.unread": "What this space is now could not be read.",
   "space.way": "{why, select, opening {It is still opening.} other {It could not be opened.}}",
 
   "top.newTask": "New task",

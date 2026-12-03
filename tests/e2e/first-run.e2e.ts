@@ -7,7 +7,7 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
-import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { CLI_NAME, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { newId } from "../../packages/storage/src/ids.ts";
 import { createSpace, createSpaceWith } from "../../packages/storage/src/space.ts";
 import { TREE_STEP } from "../../packages/storage/src/tree/schema.ts";
@@ -517,15 +517,23 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
     );
     await shots(page, fresh, "use-here-open");
 
-    // An upgrade that failed after the claim: the tab says so in the service's words.
+    // An upgrade that failed after the claim: the tab says so in the service's words, as its list
+    // sends them (hub/spaces.ts), with the folder as the person reads it.
     const failed =
       "Migration to 1.1 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.0. Backup: pre-migrate-20261203T020000.000Z-e2-s3.";
+    const retry = (folder: unknown) =>
+      `It is tried again after an update, or now with: ${CLI_NAME} space open ${String(folder)} --retry-migration`;
     await page.route("**/api/v1/space/list", async (route) => {
       const response = await answerOf(route);
       const body = (await response.json()) as { result: { spaces: Record<string, unknown>[] } };
       const spaces = body.result.spaces.map((s) =>
         s["id"] === studio.space.spaceId
-          ? { ...s, state: "read_only", reason: "migration_failed", message: failed }
+          ? {
+              ...s,
+              state: "read_only",
+              reason: "migration_failed",
+              message: `${failed} ${retry(s["folder"])}`,
+            }
           : s,
       );
       await route.fulfill({ response, json: { ...body, result: { ...body.result, spaces } } });
@@ -544,9 +552,9 @@ test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used
       });
     });
     await page.reload();
-    await expect(page.locator('[data-part="not-shown"]')).toContainText(failed, {
-      timeout: SLOW_MS,
-    });
+    const said = page.locator('[data-part="not-shown"]');
+    await expect(said).toContainText(failed, { timeout: SLOW_MS });
+    await expect(said).toContainText("--retry-migration");
     await expect(offer).toHaveCount(0);
     await shots(page, fresh, "use-here-upgrade-failed");
     // A socket route stays for the page's life; it stops changing the feed here.
