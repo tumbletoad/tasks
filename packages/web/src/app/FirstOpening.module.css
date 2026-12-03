@@ -29,7 +29,11 @@
   width: min(100%, 560px);
 }
 
-/* The welcome arrives in its own parts: the mark, then the words, then the way on. */
+/*
+ * The first welcome arrives in its own parts: the mark settles while its lines fade in one after
+ * another. The spaces found and the ways on are there from the start, so a person who has a space
+ * never waits.
+ */
 .step[data-step="welcome"]:not([data-again]) {
   animation: none;
 }
@@ -38,15 +42,48 @@
   animation: settle var(--k-calm-long) var(--k-calm-ease) both;
 }
 
-.step[data-step="welcome"]:not([data-again]) .words {
-  animation: arrive var(--k-calm) var(--k-calm-ease) both;
-  animation-delay: calc(var(--k-calm-long) * 0.35);
+.step[data-step="welcome"]:not([data-again]) .words > * {
+  animation: fade var(--k-calm-words) var(--k-calm-fade) both;
 }
 
-.step[data-step="welcome"]:not([data-again]) .found,
-.step[data-step="welcome"]:not([data-again]) .go {
-  animation: arrive var(--k-calm) var(--k-calm-ease) both;
-  animation-delay: calc(var(--k-calm-long) * 0.6);
+.step[data-step="welcome"]:not([data-again]) .words > :nth-child(2) {
+  animation-delay: calc(var(--k-calm-words) + var(--k-calm-pause));
+}
+
+.step[data-step="welcome"]:not([data-again]) .words > :nth-child(3) {
+  animation-delay: calc((var(--k-calm-words) + var(--k-calm-pause)) * 2);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * The button that makes a new space waits, grey, until the last line is there; then it takes its
+ * colour in one movement, and can be pressed from the moment that starts. While it waits it takes
+ * no pointer at all: Chromium gives a disabled button its pointer events, and react-aria would hold
+ * that press open and swallow the first press once the button wakes.
+ */
+.go .begin[data-disabled] {
+  border-color: transparent;
+  background: var(--k-hover);
+  color: var(--k-muted);
+  opacity: 1;
+  pointer-events: none;
+}
+
+.step[data-step="welcome"]:not([data-again]) .go .begin:not([data-disabled]) {
+  animation: wake var(--k-calm-wake) var(--k-calm-fade);
+}
+
+@keyframes wake {
+  from {
+    border-color: transparent;
+    background: var(--k-hover);
+    color: var(--k-muted);
+  }
 }
 
 @keyframes arrive {
