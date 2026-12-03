@@ -60,6 +60,20 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
       await expect(hint("open")).toBeHidden();
     });
 
+    // A view's link holds its name alone while nothing waits; a screen reader hears the same name
+    // while g waits.
+    const backlog = menu(page).locator('a[data-view="backlog"]');
+    const today = menu(page).locator('a[data-view="today"]');
+    await expect(today).toHaveText("Today");
+    const backlogName = (await backlog.getAttribute("aria-label")) ?? "Backlog";
+    await expect(today).toHaveAccessibleName("Today");
+    await page.keyboard.press("g");
+    await expect(hint("backlog")).toBeVisible();
+    await expect(backlog).toHaveAccessibleName(backlogName);
+    await expect(today).toHaveAccessibleName("Today");
+    await page.keyboard.press("Escape");
+    await expect(hint("backlog")).toHaveCount(0);
+
     await page.keyboard.press("g");
     for (const [view, letter] of [
       ["open", "o"],

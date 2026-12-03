@@ -24,6 +24,7 @@
 // project above and below, as the side menu shows them.
 import { Link, useParams } from "@tanstack/react-router";
 import {
+  useContext,
   useId,
   useMemo,
   useState,
@@ -53,6 +54,7 @@ import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
 import { SettingsLink } from "./settings-address.tsx";
 import { useMachine } from "./machine.ts";
 import { goTo, keysOf, type ActionId } from "../keys/keymap.ts";
+import { Going } from "../keys/waiting.ts";
 import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { useFolds } from "./folds.ts";
@@ -109,7 +111,7 @@ function tipIfCut(event: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>): v
 /** The letter after `g` that goes here, shown while `g` waits (Sidebar.module.css). */
 function GoHint({ id }: { readonly id: ActionId }) {
   const letter = keysOf(id, useMachine().singleKeys)[0]?.key;
-  if (letter === undefined) return null;
+  if (!useContext(Going) || letter === undefined) return null;
   return (
     <kbd className={styles.hint} aria-hidden="true">
       {letter}

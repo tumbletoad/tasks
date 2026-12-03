@@ -1,5 +1,12 @@
 // A key that waits for a second one, as `g` waits for a view's letter: until the next key, or
 // until a moment passes, so a `g` pressed and left ends by itself.
+import { createContext } from "react";
+
+/**
+ * `g` waits: the side menu draws its letters. Only then: a link holds its name alone otherwise,
+ * for whatever reads the page's text.
+ */
+export const Going = createContext(false);
 
 /** How long a key waits for its second: long enough to read the side menu's letter. */
 export const WAIT_MS = 1500;
