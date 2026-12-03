@@ -214,6 +214,18 @@ function restoredLine(row: SpaceRow, restored: NonNullable<SpaceRow["restored"]>
     : look;
 }
 
+/** What a claim did with the former owner's folders of projects and tasks, in a line. */
+function keptFolders(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { kept, not_here: notHere } = value as Record<string, unknown>;
+  if (typeof kept !== "number" || typeof notHere !== "number") return undefined;
+  if (notHere === 0) return `The projects' and tasks' folders came along (${String(kept)}).`;
+  if (kept === 0) {
+    return `None of the projects' and tasks' folders (${String(notHere)}) is on this computer.`;
+  }
+  return `${String(kept)} of the projects' and tasks' folders came along; ${String(notHere)} ${notHere === 1 ? "is" : "are"} not on this computer.`;
+}
+
 /** Whether `space claim` takes the space as it is now. */
 const claimable = (row: Pick<SpaceRow, "state" | "reason">): boolean =>
   row.state === "read_only" && (row.reason === "read_only_copy" || row.reason === "not_authority");
@@ -466,6 +478,8 @@ export async function spaceCommand(
               io.stdout(`The space as it was before the claim is in the backup ${result["backup"]}
 `);
             }
+            const folders = keptFolders(result["folders"]);
+            if (folders !== undefined) io.stdout(`${folders}\n`);
             // The warning at a claim, in the service's words.
             if (typeof result["warning"] === "string") io.stdout(`${result["warning"]}\n`);
             printNotRemembered(io, result);

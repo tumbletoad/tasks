@@ -212,6 +212,37 @@ export function decodeLineage(value: unknown): Lineage | undefined {
   return { forked_from, incarnations: entries };
 }
 
+/** The owner a claim took a space from: its machine, and the last commit it made. */
+export interface FormerOwner {
+  readonly machine: Id<"m">;
+  readonly throughSeq: number;
+}
+
+/**
+ * Who held the space before its current incarnation took it over, when another machine than that
+ * incarnation's. `row` is the `space` row, or any row with its `lineage` and
+ * `authority_incarnation`.
+ */
+export function formerOwner(row: Row | undefined): FormerOwner | undefined {
+  const raw = row?.["lineage"];
+  let parsed: unknown;
+  try {
+    parsed = typeof raw === "string" ? JSON.parse(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+  const entries = decodeLineage(parsed)?.incarnations ?? [];
+  const now = entries.find((e) => e.incarnation === row?.["authority_incarnation"]);
+  const parent = now?.parent;
+  const machine = entries.find((e) => e.incarnation === parent?.incarnation)?.machine_id;
+  return machine === undefined ||
+    parent === undefined ||
+    parent === null ||
+    machine === now?.machine_id
+    ? undefined
+    : { machine, throughSeq: parent.through_seq };
+}
+
 /** Decodes the one `space` row. A missing row or a value outside its domain is SPACE_INVALID. */
 export function decodeSpaceRow(row: Row | undefined): SpaceRow {
   if (row === undefined) {

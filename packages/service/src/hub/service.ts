@@ -148,6 +148,7 @@ import {
   type MonitorTimes,
 } from "../monitor/index.ts";
 import { pageFolderVerbs } from "./page-folders.ts";
+import { keepClaimedFolders } from "./claimed-folders.ts";
 import { pageSpaceVerbs } from "./page-spaces.ts";
 import { within } from "./wait.ts";
 
@@ -1174,6 +1175,21 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         await runs.settleRestored(space);
         await launches.settleRestored(space);
       },
+      claimed: (space, budgetMs) =>
+        keepClaimedFolders(
+          space,
+          {
+            machine: machine.id,
+            home: personHome,
+            platform,
+            reserved: () => [
+              layout.data,
+              ...knownSpaces().flatMap((s) => (s.folder === undefined ? [] : [s.folder])),
+            ],
+            markers,
+          },
+          budgetMs,
+        ),
     });
     made.spaces = hosted;
 

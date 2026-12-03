@@ -79,6 +79,8 @@ export {
 export {
   decodeLineage,
   decodeSpaceRow,
+  formerOwner,
+  type FormerOwner,
   inRange,
   invalidValue,
   isSpaceName,

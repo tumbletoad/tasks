@@ -18,7 +18,8 @@
 // ours that a person changed is rescued when a pass must replace it, and left where it is when its
 // path is no longer used. Edits are found at the start, before a file is replaced, and by a full
 // check (`rebuild`); a file that went missing is found by its folder's listing before every pass
-// and whenever the loop sweeps.
+// and whenever the loop sweeps. A machine that took the space over has no record of it: there a
+// file that holds what the space's former owner would show now is taken as ours at the start.
 //
 // **A project's folder** that a pass finds in another place than the record holds (a refresh of
 // the names, a move) is moved there whole before anything is written, so a person's own files in
@@ -26,12 +27,12 @@
 // the next start. A rename that fails stops the pass before it writes: the next pass tries again.
 // Where something already stands at the new place, the project keeps its folder and nothing of
 // it is written there; the pass says what is in the way, and moves it once the way is free.
-import type { Connection } from "@ttasks/storage";
+import { formerOwner, type Connection } from "@ttasks/storage";
 import { sha256, type Hook } from "../tree.ts";
 import { Disk, foldersOf, newStem, newTag, Rescue, type Owned } from "./disk.ts";
 import { layoutOf, type Layout } from "./layout.ts";
 import { allowedOf, FilesRecord } from "./record.ts";
-import { renderTree } from "./render.ts";
+import { readmeText, renderTree } from "./render.ts";
 import { readSnapshot } from "./snapshot.ts";
 
 const README = "README.md";
@@ -62,6 +63,8 @@ export interface StartReport {
   readonly temps: number;
   /** Files of the record found changed or missing. */
   readonly suspect: number;
+  /** With no record: files that hold what the space's former owner would show, taken as ours. */
+  readonly adopted: number;
 }
 
 /** What one pass did. Counts and a code only, and the folder in a project's way. */
@@ -145,6 +148,7 @@ export class FilesProjector {
    */
   start(): StartReport {
     this.#record = FilesRecord.load(this.#options.record);
+    const adopted = this.#record.files.size === 0 ? this.#adopt() : 0;
     this.#settleMove();
     let recovered = 0;
     let changed = false;
@@ -164,7 +168,41 @@ export class FilesProjector {
     }
     if (changed) this.#save();
     const temps = this.#disk.cleanTemps();
-    return { recovered, temps, suspect: this.check() };
+    return { recovered, temps, suspect: this.check(), adopted };
+  }
+
+  /**
+   * A space this machine has no record of, taken over from another machine: each file that holds
+   * what that machine would show now, its folders included, is recorded as ours. Only a file that
+   * holds something else can be a person's edit, so only that one is rescued when it is replaced.
+   */
+  #adopt(): number {
+    const { conn, timeZone } = this.#options;
+    const former = formerOwner(
+      conn.prepare("SELECT lineage, authority_incarnation FROM space").get(),
+    );
+    if (former === undefined) return 0;
+    const files = renderTree(
+      readSnapshot(conn, former.machine),
+      timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+    // The README as the former owner's last pass stamped it: at the last commit it made.
+    const at = conn
+      .prepare("SELECT at FROM commits WHERE seq = $seq")
+      .get({ seq: former.throughSeq })?.["at"];
+    if (typeof at === "number") files.set(README, readmeText(former.throughSeq, at));
+    else files.delete(README);
+    let adopted = 0;
+    for (const [path, content] of files) {
+      const own = { sha256: sha256(content), size: Buffer.byteLength(content) };
+      const found = this.#disk.look(path);
+      if (found.kind === "file" && found.links === 1 && same(found, own)) {
+        this.#record.files.set(path, { placed: own });
+        adopted += 1;
+      }
+    }
+    if (adopted > 0) this.#save();
+    return adopted;
   }
 
   /**

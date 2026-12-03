@@ -1011,6 +1011,10 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         epoch: change.epoch,
         incarnation: change.incarnation,
         backup: change.backup,
+        // The former owner's folders: how many came along, and how many are not folders here.
+        ...(change.folders === undefined || change.folders.kept + change.folders.notHere === 0
+          ? {}
+          : { folders: { kept: change.folders.kept, not_here: change.folders.notHere } }),
         warning: CLAIM_WARNING,
         ...remember(claimed, true, { others: { keep: [] } }),
       };

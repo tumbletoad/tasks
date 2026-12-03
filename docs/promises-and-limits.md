@@ -231,7 +231,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 - A space another computer used last, or an earlier install of TTasks on this one, says so where
   you open it, and Use it on this computer (`ttasks space claim`) makes it this computer's where it
   is. A backup of it as it was comes first: when none can be made, nothing is changed. An older
-  space is upgraded after that, behind its own backup.
+  space is upgraded after that, behind its own backup. Its projects' and tasks' folders come
+  along where they are folders on this computer too, and the readable files the other computer
+  wrote become this one's: only a file you edited there is moved to `rescued/`.
 - A space that did not open says why where you would open it, and where one press gets it out the
   page offers it and does what the command does: Try again (`ttasks space open`), Try the upgrade
   again (`--retry-migration`, behind a backup) or Recover (`ttasks space recover`). Recover plays a
@@ -817,6 +819,9 @@ the behaviour it describes, and keep each one to a sentence or two.
 - Only one computer works in a space folder. Use it on this computer does not check whether
   another computer still opens the folder, such as a shared or synced folder TTasks does not
   recognise: when both change it, a sync service can keep only one computer's changes.
+- After Use it on this computer, a project's or task's folder that is somewhere else on this
+  computer has no folder here until you set it in its window. A stop between the claim and its
+  open leaves every folder for you to set.
 - With several copies of one space switched on, a stop right after a claim can open the copy that
   was preferred before it on the next start: close that copy and open the claimed folder.
 - A command repeated without its request ID is a new change: a note added twice is there twice.
