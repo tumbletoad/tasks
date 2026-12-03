@@ -30,24 +30,28 @@ function olderWindow(): void {
   });
 }
 
+const WIDE = { width: 1440, height: 900 };
 const ADDRESS = (world: World) => `/s/${world.mira.id}/settings/about`;
 
-async function open(page: Page, world: World): Promise<void> {
+/** At `width`: the space shows wide first, where its switcher is in sight. */
+const narrow = (page: Page, width: number) =>
+  page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+
+async function open(page: Page, world: World, width: number): Promise<void> {
   await signIn(page, world, ADDRESS(world));
   await showsSpace(page, world.mira.name);
+  await narrow(page, width);
   await expect(fact(page, "TTasks")).toHaveText(/, build /u, { timeout: SLOW_MS });
 }
 
-/** A page at `width` in a fresh context, closed after `run`. */
-async function atWidth(
+/** A page in a fresh context, closed after `run`. */
+async function inContext(
   context: () => Promise<BrowserContext>,
-  width: number,
   run: (page: Page) => Promise<void>,
 ): Promise<void> {
   const made = await context();
   try {
     const page = await made.newPage();
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await run(page);
   } finally {
     await made.close();
@@ -61,11 +65,10 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
   }) => {
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
-        await atWidth(
-          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce" }),
-          width,
+        await inContext(
+          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce", viewport: WIDE }),
           async (page) => {
-            await open(page, world);
+            await open(page, world, width);
             const service = await fact(page, "TTasks").textContent();
             // The page the service serves is its own build.
             await expect(fact(page, "This page")).toHaveText(service ?? "");
@@ -119,15 +122,18 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
   }) => {
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
-        await atWidth(
+        await inContext(
           async () => {
-            const context = await browser.newContext({ bypassCSP: true, reducedMotion: "reduce" });
+            const context = await browser.newContext({
+              bypassCSP: true,
+              reducedMotion: "reduce",
+              viewport: WIDE,
+            });
             await context.addInitScript(olderWindow);
             return context;
           },
-          width,
           async (page) => {
-            await open(page, world);
+            await open(page, world, width);
             await expect(fact(page, "This window")).toHaveText("0.0.1, build older");
             await expect(about(page).locator('[data-part="window-differs"]')).toContainText(
               "Close the window and start TTasks again",
@@ -145,13 +151,13 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
   }) => {
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
-        await atWidth(
-          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce" }),
-          width,
+        await inContext(
+          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce", viewport: WIDE }),
           async (page) => {
             await page.route("**/api/v1/machine/about", (route) => route.abort());
             await signIn(page, world, ADDRESS(world));
             await showsSpace(page, world.mira.name);
+            await narrow(page, width);
             await expect(fact(page, "TTasks")).toHaveText("Did not answer", { timeout: SLOW_MS });
             await expect(about(page)).toContainText("TTasks's service did not answer.");
             await picture(page, `unreachable-${theme}-${String(width)}.png`);
@@ -184,9 +190,8 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
   }) => {
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
-        await atWidth(
-          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce" }),
-          width,
+        await inContext(
+          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce", viewport: WIDE }),
           async (page) => {
             await page.route("**/api/v1/machine/updates", (route) =>
               route.fulfill({
@@ -204,7 +209,7 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
                 },
               }),
             );
-            await open(page, world);
+            await open(page, world, width);
             await expect(about(page)).toContainText(
               "TTasks has not looked for a newer version yet.",
             );
