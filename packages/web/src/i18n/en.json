@@ -875,7 +875,7 @@
   "keys.runFirst": "Run with the agent the Run button names, with what you typed",
   "keys.goTo": "Go to",
   "keys.then": "then",
-  "keys.projects": "Projects: ↑ and ↓ to one, Enter to open it",
+  "keys.projects": "The side menu's projects: ↑ and ↓ move between them, Enter opens one",
   "keys.words": "Typed in a new task",
   "keys.word.tomorrow": "tomorrow",
   "keys.word.weekday": "fri",

@@ -51,13 +51,24 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     const hint = (view: string) => menu(page).locator(`a[data-view="${view}"] kbd`);
     await expect(hint("open")).toBeHidden();
 
-    await page.keyboard.press("g");
-    await expect(hint("open")).toHaveText("o");
-    await expect(hint("today")).toHaveText("t");
-    await expect(hint("trash")).toHaveText("x");
+    // The pictures, each with a g of its own that Escape ends: apart from the keys tested below.
     await eachTheme(world, async (theme) => {
+      await page.keyboard.press("g");
+      await expect(hint("open")).toBeVisible();
       await picture(menu(page), `view-keys-hint-${theme}.png`);
+      await page.keyboard.press("Escape");
+      await expect(hint("open")).toBeHidden();
     });
+
+    await page.keyboard.press("g");
+    for (const [view, letter] of [
+      ["open", "o"],
+      ["today", "t"],
+      ["trash", "x"],
+    ] as const) {
+      await expect(hint(view)).toBeVisible();
+      await expect(hint(view)).toHaveText(letter);
+    }
     await page.keyboard.press("o");
     await landedIn(page, "open");
     await expect(hint("open")).toBeHidden();
@@ -101,6 +112,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     const second = (await projects.nth(1).textContent()) ?? "";
 
     await page.keyboard.press("g");
+    await expect(projects.first().locator("kbd")).toBeVisible();
     await expect(projects.first().locator("kbd")).toHaveText("p");
     await expect(projects.nth(1).locator("kbd")).toBeHidden();
     await page.keyboard.press("p");
@@ -117,7 +129,7 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     // On a project's page, g p starts at that project.
     await page.locator("main").focus();
     await page.keyboard.press("g");
-    await expect(projects.nth(1).locator("kbd")).toHaveText("p");
+    await expect(projects.nth(1).locator("kbd")).toBeVisible();
     await expect(projects.first().locator("kbd")).toBeHidden();
     await page.keyboard.press("p");
     await expect(projects.nth(1)).toBeFocused();
@@ -136,6 +148,44 @@ test.describe("[A7.keys.views.e2e] g and a view's letter go to that view", () =>
     await expect(page.locator('nav [data-group="projects"] a[aria-current="page"]')).toHaveText(
       first,
     );
+
+    // Archived, unfolded, is the side menu's too: g p starts at an archived project open there,
+    // and ↑ goes on to the projects above it.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const shed = `Shed (${test.info().project.name})`;
+    await world.op(world.mira.id, "group.manage", { action: "create", path: shed });
+    const { as_of: base } = (await world.op(world.mira.id, "group.manage", {
+      action: "list",
+    })) as { as_of: string };
+    await world.op(world.mira.id, "group.manage", { action: "archive", path: shed, base });
+    await menu(page).locator('[data-part="archived"]').click();
+    const archived = menu(page).locator("li[data-node] > div > a", { hasText: shed });
+    await archived.click();
+    await expect(menu(page).locator('a[aria-current="page"]')).toContainText(shed);
+    await page.locator("main").focus();
+    await page.keyboard.press("g");
+    await expect(archived.locator("kbd")).toBeVisible();
+    await expect(projects.first().locator("kbd")).toBeHidden();
+    await page.keyboard.press("p");
+    await expect(archived).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(projects.last()).toBeFocused();
+  });
+
+  test("a press of the pointer ends g's wait: the letters go, and a letter typed after is only a letter", async ({
+    page,
+    world,
+  }) => {
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    const hint = menu(page).locator('a[data-view="open"] kbd');
+    await page.keyboard.press("g");
+    await expect(hint).toBeVisible();
+    await page.getByRole("textbox", { name: "New task" }).click();
+    await expect(hint).toBeHidden();
+    await page.locator("main").focus();
+    await page.keyboard.press("o");
+    await expect(page).toHaveURL(/\/inbox$/u);
   });
 
   test("nothing goes anywhere while a person types: g and a letter in the top field are words", async ({

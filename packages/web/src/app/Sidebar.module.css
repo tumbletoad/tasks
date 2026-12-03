@@ -144,27 +144,13 @@
   text-align: center;
 }
 
-/* A view's own; a project's on the one `g p` goes to: the current project, else the first. */
-:global([data-going]) .item[data-view] .hint,
-:global([data-going]) [data-group="projects"] .item[aria-current="page"] .hint,
-:global([data-going])
-  [data-group="projects"]:not(:has(.item[aria-current="page"]))
-  > li:first-child
-  > .area
-  > .item
-  .hint {
+/* A view's own, and the `p` of the project `g p` goes to (Shell.tsx marks it). */
+:global([data-going]) .item:is([data-view], [data-go-target]) .hint {
   display: block;
   animation: hint var(--k-quick) var(--k-quick-ease);
 }
 
-:global([data-going]) .item[data-view] .count,
-:global([data-going]) [data-group="projects"] .item[aria-current="page"] .count,
-:global([data-going])
-  [data-group="projects"]:not(:has(.item[aria-current="page"]))
-  > li:first-child
-  > .area
-  > .item
-  .count {
+:global([data-going]) .item:is([data-view], [data-go-target]) .count {
   display: none;
 }
 

@@ -34,7 +34,7 @@ import { useLive } from "../store/hooks.ts";
 import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
-import { Sidebar } from "./Sidebar.tsx";
+import { projectTarget, Sidebar } from "./Sidebar.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
 import { Tips } from "./Tips.tsx";
 import { NotShown } from "./UseHere.tsx";
@@ -59,12 +59,6 @@ const styles = classes(css, [
   "skip",
   "top",
 ]);
-
-/** The side menu's project the page is on, else its first: where `g p` puts the focus. */
-const projectIn = (menu: Element | null | undefined): HTMLElement | null =>
-  menu?.querySelector<HTMLElement>('[data-group="projects"] a[aria-current="page"]') ??
-  menu?.querySelector<HTMLElement>('[data-group="projects"] a') ??
-  null;
 
 /** A toast as a tab that saves nothing more shows it: its words, no action. */
 function withoutAction(toast: Shown | undefined): Shown | undefined {
@@ -170,7 +164,14 @@ export function Shell({ space }: { readonly space: string }) {
     };
     const wait = waiting((key) => {
       setGoing(key !== undefined);
+      // The project `g p` goes to shows its `p`: found as the key finds it.
+      side.current?.querySelector("[data-go-target]")?.removeAttribute("data-go-target");
+      if (key !== undefined) projectTarget(side.current)?.setAttribute("data-go-target", "");
     });
+    // A press of the pointer goes somewhere too: the letters go.
+    const onPointer = () => {
+      wait.stop();
+    };
     const onKey = (event: KeyboardEvent) => {
       const waited = wait.take();
       if (event.defaultPrevented) return;
@@ -186,11 +187,11 @@ export function Shell({ space }: { readonly space: string }) {
       if (go === "go") wait.start(event.key);
       else if (go === "go-projects") {
         // Below 1,024 px the side menu is the drawer's: it opens on its projects.
-        if (side.current?.checkVisibility() === true) projectIn(side.current)?.focus();
+        if (side.current?.checkVisibility() === true) projectTarget(side.current)?.focus();
         else {
           setDrawer(true);
           requestAnimationFrame(() => {
-            projectIn(document.querySelector("[data-drawer]"))?.focus();
+            projectTarget(document.querySelector("[data-drawer]"))?.focus();
           });
         }
       } else if (view !== undefined) {
@@ -216,8 +217,10 @@ export function Shell({ space }: { readonly space: string }) {
       event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer, true);
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer, true);
       wait.stop();
     };
   }, [edits, singleKeys, router, space]);

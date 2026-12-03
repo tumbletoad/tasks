@@ -117,6 +117,18 @@ function GoHint({ id }: { readonly id: ActionId }) {
   );
 }
 
+/** The projects the side menu shows, live and archived, in its order: folded ones are not. */
+const projectLinks = (menu: Element): HTMLElement[] => [
+  ...menu.querySelectorAll<HTMLElement>("li[data-node] > div > a"),
+];
+
+/** Where `g p` goes in a side menu: the project the page is on, else the first it shows. */
+export function projectTarget(menu: Element | null | undefined): HTMLElement | undefined {
+  if (menu === null || menu === undefined) return undefined;
+  const links = projectLinks(menu);
+  return links.find((link) => link.getAttribute("aria-current") === "page") ?? links[0];
+}
+
 /**
  * ↑ and ↓ on a project: to the project above or below, as the side menu shows them. The views
  * keep theirs: from a view, ↓ goes into its list (Shell.tsx).
@@ -126,8 +138,8 @@ function toProject(event: KeyboardEvent<HTMLElement>): void {
   if (!down && event.key !== "ArrowUp") return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const at = event.target;
-  if (!(at instanceof HTMLAnchorElement) || at.closest("li[data-node]") === null) return;
-  const links = [...event.currentTarget.querySelectorAll<HTMLElement>("li[data-node] > div > a")];
+  const links = projectLinks(event.currentTarget);
+  if (!(at instanceof HTMLElement) || !links.includes(at)) return;
   event.preventDefault();
   links[links.indexOf(at) + (down ? 1 : -1)]?.focus();
 }
