@@ -135,6 +135,7 @@ describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
 
 const A = "sp_aaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B = "sp_bbbbbbbbbbbbbbbbbbbbbbbbbb";
+const C = "sp_cccccccccccccccccccccccccc";
 const list = (defaultId: string | null, states: [string, string][]): SpaceList => ({
   default: defaultId,
   spaces: states.map(([id, state]) => ({ id, name: id.slice(3, 4), state })),
@@ -198,11 +199,21 @@ describe("[A5.3.3.web.landing] what a new tab opens", () => {
         [A, "open"],
         [B, "unavailable"],
       ]),
-      unopened: [{ state: "unavailable", reason: "needs_recovery" }, { state: "opening" }],
+      unopened: [
+        {
+          id: C,
+          state: "unavailable",
+          reason: "needs_recovery",
+          folder: "~/spaces/c",
+          action: "recover",
+        },
+        { state: "opening" },
+      ],
     };
+    // A note carries what its button acts on: the space's ID and its folder as listed.
     expect(notOpen(listed)).toEqual([
-      { name: "b", why: "other" },
-      { why: "needs_recovery" },
+      { name: "b", why: "other", id: B },
+      { why: "needs_recovery", id: C, folder: "~/spaces/c", action: "recover" },
       { why: "opening" },
     ]);
     expect(notOpen(list(null, [[A, "open"]]))).toEqual([]);

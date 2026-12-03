@@ -1,0 +1,31 @@
+/* The one button out of a state that is not open, what it is doing, and why it did not work, lined
+   up as the words above it are: left on a card, centred on the first welcome. */
+.way {
+  margin-top: 8px;
+}
+
+.status,
+.error {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+/* Empty, the live region takes no room. */
+.status:empty {
+  margin-top: 0;
+}
+
+.status {
+  color: var(--k-muted);
+}
+
+.error {
+  color: var(--k-late);
+}
+
+/* A folder in the service's words wraps as one piece, on a line of its own when it is long. */
+.folder {
+  display: inline-block;
+  max-width: 100%;
+}

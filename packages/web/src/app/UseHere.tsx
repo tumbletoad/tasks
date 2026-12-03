@@ -3,7 +3,7 @@
 // claims the copy the tab shows and opens it again, upgraded when it is older; the tab then loads
 // the space as the claim left it. And what a tab says when it shows nothing of its space: why, in the
 // service's words, never a command to look the reason up.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 import { useT } from "../i18n/intl.tsx";
 import type { Gone } from "../store/store.ts";
@@ -20,17 +20,9 @@ import {
   type UnopenedSpace,
 } from "./spaces.ts";
 import css from "./UseHere.module.css";
+import { WayOut, withFolders } from "./WayOut.tsx";
 
-const styles = classes(css, [
-  "caution",
-  "error",
-  "folder",
-  "lead",
-  "offer",
-  "status",
-  "title",
-  "why",
-]);
+const styles = classes(css, ["caution", "error", "lead", "offer", "status", "title", "why"]);
 const buttons = classes(setup, ["primary", "secondary"]);
 
 export function UseHere({
@@ -102,19 +94,6 @@ export function UseHere({
   );
 }
 
-/** The service's words with each folder in them marked as this machine's, kept left to right. */
-function withFolders(text: string): ReactNode[] {
-  return text.split(/(\S*[\\/]\S*)/u).map((part, i) =>
-    i % 2 === 1 ? (
-      <span key={i} className={styles.folder} data-machine="" dir="ltr">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  );
-}
-
 /**
  * A tab that shows nothing of its space: the service could not send it (another computer's older
  * space, a space not open), or the folder it was opened for is not what is served now. What the
@@ -152,8 +131,11 @@ export function NotShown({
   if (listed?.copy !== undefined && usableHere(listed, copy)) {
     return <UseHere space={space} name={listed.name} copy={listed.copy} />;
   }
-  // A served copy comes first; else the entry that names the space and did not open.
-  const same = listed !== undefined && (copy === undefined || listed.copy === copy);
+  // A served copy comes first; else the entry that names the space and did not open. A space that
+  // is not served has no copy, and its words are the tab's to say.
+  const same =
+    listed !== undefined &&
+    (copy === undefined || listed.copy === undefined || listed.copy === copy);
   const away =
     list === "unread" || listed !== undefined
       ? undefined
@@ -172,19 +154,38 @@ export function NotShown({
             ? t("space.goneBeforeLoad", { why: gone?.why === "closed" ? "closed" : "other" })
             : t("app.noSpace");
   const part = list !== "unread" && !same && away === undefined && moved ? "gone" : "not-shown";
+  // The row whose words these are, and the one button that gets it out, when one does.
+  const row = same ? listed : away;
   return (
     <section className={styles.offer} data-part={part}>
       <p className={styles.why} dir="auto">
         {withFolders(why)}
       </p>
-      <Button
-        className={buttons.secondary}
-        onPress={() => {
-          location.reload();
-        }}
-      >
-        {t("space.goneBeforeLoadLoad")}
-      </Button>
+      {row?.action !== undefined && row.folder !== undefined ? (
+        <WayOut
+          space={space}
+          folder={row.folder}
+          action={row.action}
+          name={listed?.name}
+          primary
+          onDone={(answer) => {
+            openedFor(answer.id, answer.copy);
+            location.reload();
+          }}
+          onChanged={() => {
+            location.reload();
+          }}
+        />
+      ) : (
+        <Button
+          className={buttons.secondary}
+          onPress={() => {
+            location.reload();
+          }}
+        >
+          {t("space.goneBeforeLoadLoad")}
+        </Button>
+      )}
     </section>
   );
 }

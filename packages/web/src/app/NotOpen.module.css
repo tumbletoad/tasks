@@ -1,0 +1,5 @@
+/* A space that is not open: its words, then its button. */
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

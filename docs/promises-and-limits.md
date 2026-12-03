@@ -232,6 +232,13 @@ the behaviour it describes, and keep each one to a sentence or two.
   you open it, and Use it on this computer (`ttasks space claim`) makes it this computer's where it
   is. A backup of it as it was comes first: when none can be made, nothing is changed. An older
   space is upgraded after that, behind its own backup.
+- A space that did not open says why where you would open it, and where one press gets it out the
+  page offers it and does what the command does: Try again (`ttasks space open`), Try the upgrade
+  again (`--retry-migration`, behind a backup) or Recover (`ttasks space recover`). Recover plays a
+  crash's unfinished change back into a checked copy that takes the folder's place, and keeps the
+  folder as it was beside it; when the copy does not check out, nothing is changed. A synced folder
+  left out (`--excluded`), a second copy open (`space close`) and a database with a second name
+  (`space restore latest`) still take the command line.
 - In a space that takes no change, such as a restored copy or one another computer used last, the page
   says why before you act and keeps what you typed there to copy, never offering a Try again that
   cannot work, and never sends it later by itself.

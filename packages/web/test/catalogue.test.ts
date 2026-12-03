@@ -51,6 +51,7 @@ const SAMPLE = {
   smaller: "Ctrl -",
   reset: "Ctrl 0",
   name: "Mira",
+  action: "again",
   count: 2,
   renamed: 2,
   written: 3,

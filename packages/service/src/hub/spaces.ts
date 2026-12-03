@@ -144,7 +144,7 @@ import {
   type SyncHost,
 } from "./sync-folders.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import { wayOutOf } from "./space-ways.ts";
+import { wayOutOf, type Reader } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { readSpace } from "../ops/read.ts";
@@ -319,8 +319,14 @@ export const RECHECK_DELAYS_MS: readonly number[] = [5_000, 20_000, 60_000, 300_
 /** How a person has a failed migration tried again now (A1 3.17): `space/open`'s option. */
 export const RETRY_MIGRATION = `${CLI_NAME} space open <folder> --retry-migration`;
 
-/** What a failed migration's message adds: when it is tried again, and how to ask for it now. */
-const TRIED_AGAIN = `It is tried again after an update, or now with: ${RETRY_MIGRATION}`;
+/**
+ * What a failed migration's message adds: when it is tried again, and on the command line how to
+ * ask for it now. The page has Try the upgrade again beside it.
+ */
+const TRIED_AGAIN: Readonly<Record<Reader, string>> = {
+  cli: `It is tried again after an update, or now with: ${RETRY_MIGRATION}`,
+  page: "It is tried again after an update.",
+};
 
 /**
  * A folder's canonical form, the key of a confirmation that it is excluded from sync (A1 3.2): its
@@ -377,9 +383,10 @@ const revisionText = (userVersion: number): string => {
 
 /**
  * A migration that failed at this open: storage's message (A1 3.17: the revisions, the cause's
- * code, that the data is unchanged, the barrier backup's name), and how it is tried again.
+ * code, that the data is unchanged, the barrier backup's name). How it is tried again is added
+ * for its reader (Hosted.shown).
  */
-const failedMessage = (storage: string): string => `${sentence(storage)} ${TRIED_AGAIN}`;
+const failedMessage = (storage: string): string => sentence(storage);
 
 /**
  * A migration this build tried on this state of the database before, which failed, and which is
@@ -388,8 +395,7 @@ const failedMessage = (storage: string): string => `${sentence(storage)} ${TRIED
 const notTriedMessage = (failure: FailedMigration): string =>
   `Migration to ${revisionText(failure.to)} failed with this version (${failure.code}) and was ` +
   `not tried again. Your data is unchanged. The space stays at ${revisionText(failure.from)}.` +
-  (failure.backup === undefined ? "" : ` Backup: ${failure.backup}.`) +
-  ` ${TRIED_AGAIN}`;
+  (failure.backup === undefined ? "" : ` Backup: ${failure.backup}.`);
 
 const reasonFor = (error: unknown): SpaceReason => {
   // Before the codes: SPACE_ID_MISMATCH on its own is a space.json that names another space.
@@ -504,6 +510,8 @@ class Hosted {
    * message (A1 3.17). Never the log.
    */
   message: string | undefined;
+  /** `message` is a recorded failed migration's: how it is tried again follows it. */
+  triedAgain = false;
   /** The barrier backup of the failed migration that left it read-only, which `message` names. */
   migrationBackup: string | undefined;
   /**
@@ -565,6 +573,7 @@ class Hosted {
     this.closing = undefined;
     this.check = undefined;
     this.message = undefined;
+    this.triedAgain = false;
     this.migrationBackup = undefined;
     this.retryOnOpen = false;
     this.restored = undefined;
@@ -594,8 +603,9 @@ class Hosted {
   }
 
   /** What a person reads about the state: its own message, else its way out (space-ways.ts). */
-  shown(): string | undefined {
-    return this.message ?? wayOutOf(this.state, this.reason);
+  shown(reader: Reader = "cli"): string | undefined {
+    if (this.message === undefined) return wayOutOf(this.state, this.reason, reader);
+    return this.triedAgain ? `${this.message} ${TRIED_AGAIN[reader]}` : this.message;
   }
 
   view(): SpaceView {
@@ -755,6 +765,7 @@ export class SpaceManager {
       .filter((space) => !space.forgotten)
       .map((space) => {
         const message = space.shown();
+        const pageMessage = space.shown("page");
         const backup = space.view().backup;
         return {
           id: space.id,
@@ -764,6 +775,7 @@ export class SpaceManager {
             space.state === "closed" && space.replacing !== undefined ? "opening" : space.state,
           ...(space.reason === undefined ? {} : { reason: space.reason }),
           ...(message === undefined ? {} : { message }),
+          ...(pageMessage === undefined ? {} : { pageMessage }),
           ...(backup === undefined ? {} : { backup: backup.why }),
           writer: space.state === "open" ? space.writer : undefined,
           reader:
@@ -1660,6 +1672,7 @@ export class SpaceManager {
       if (await this.#stopped(space)) return true;
       await this.#learnSpace(space);
       space.message = notTriedMessage(failure);
+      space.triedAgain = true;
       space.migrationBackup = failure.backup;
       this.#readOnly(space, "migration_failed", failure.code, {
         ms: Math.round(performance.now() - t0),
@@ -1770,6 +1783,7 @@ export class SpaceManager {
         // once recorded, how it is tried again.
         if (readOnly === "migration_failed" && error instanceof StorageError) {
           space.message = recorded ? failedMessage(error.message) : error.message;
+          space.triedAgain = recorded;
           space.migrationBackup = error.attempt?.backup;
           space.retryOnOpen = !recorded;
         }

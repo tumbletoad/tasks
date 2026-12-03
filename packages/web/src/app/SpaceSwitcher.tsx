@@ -232,7 +232,24 @@ export function SpaceSwitcher({
                     })}
                   </ul>
                   {list === undefined ? null : (
-                    <NotOpenNotes spaces={notOpen(list)} className={styles.note} />
+                    <NotOpenNotes
+                      spaces={notOpen(list)}
+                      className={styles.note}
+                      onOpened={(answer) => {
+                        close();
+                        openedFor(answer.id, answer.copy);
+                        // The tab's own space opened again: the tab loads it afresh.
+                        if (answer.id === space) {
+                          location.assign(`/s/${encodeURIComponent(answer.id)}/${LANDING}`);
+                          return;
+                        }
+                        void navigate({
+                          to: "/s/$space/$view",
+                          params: { space: answer.id, view: LANDING },
+                        });
+                      }}
+                      onChanged={load}
+                    />
                   )}
                   {troubles.map((trouble) => (
                     <p
