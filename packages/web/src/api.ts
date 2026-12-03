@@ -10,6 +10,7 @@
 // Stop, have routes of their own (`/api/v1/launch/…`).
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
+import type { AboutView } from "@ttasks/contracts/about";
 import type { LastUsed } from "@ttasks/contracts/runs";
 import { TOKEN_SHAPE } from "./stored.ts";
 
@@ -579,7 +580,12 @@ export class Api {
     return this.#result(`/api/v1/machine/${action}`, input);
   }
 
-  /** Settings > Updates (`updates`, `updates_check`, `updates_switch`, `update`). */
+  /** Settings > About: the service's build, the monitor's, the platform and the places. */
+  async about(): Promise<AboutView> {
+    return this.#result("/api/v1/machine/about", {});
+  }
+
+  /** Settings > About's updates (`updates`, `updates_check`, `updates_switch`, `update`). */
   async updatesCall(
     action: "updates" | "updates_check" | "updates_switch" | "update",
     input: Record<string, unknown> = {},

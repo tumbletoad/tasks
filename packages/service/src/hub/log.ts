@@ -291,7 +291,7 @@ export const EVENTS = {
     fields: { key: ["ui.theme", "ui.single_keys"], reset: "bool" },
   },
   "config.terminal_set": { lvl: "info", c: "hub", fields: { app: ["auto", ...TERMINAL_ADAPTERS] } },
-  // Settings > Updates turned the check for a newer release on or off (`[updates] check`).
+  // Settings > About turned the check for a newer release on or off (`[updates] check`).
   "config.updates_set": { lvl: "info", c: "hub", fields: { check: "bool" } },
   // A space verb recorded what it did in [[spaces]] (space-records.ts), or could not. No ID, no path.
   "config.spaces_changed": { lvl: "info", c: "hub", fields: { enabled: "bool", edits: "int" } },

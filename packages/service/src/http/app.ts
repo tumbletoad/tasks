@@ -158,7 +158,7 @@ export interface UiFolders {
 }
 
 /** Settings > Phones: the paired phones, a pairing code, the Run switch, Remove. */
-/** Settings > Updates: the status, Check again, the switch and Update (hub/updates.ts). */
+/** Settings > About's updates: the status, Check again, the switch and Update (hub/updates.ts). */
 export interface UiUpdates {
   status(): unknown;
   checkNow(): Promise<void>;

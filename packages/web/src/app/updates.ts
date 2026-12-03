@@ -1,7 +1,7 @@
 // The update from inside the app, the page's half. The page holds the service's status as last
 // read, shown as it is, and one state of its own: Update pressed, not confirmed yet, until a
 // status names the attempt the service accepted. It reads once when the page comes to the front;
-// while Settings > Updates is in sight and waits for something (a start, an update, a check), it
+// while Settings > About is in sight and waits for something (a start, an update, a check), it
 // reads every two seconds. A service that answers with another build is the update's end: the
 // page stops reading and offers Reload.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
@@ -134,7 +134,7 @@ class Store {
   readonly api: Api;
   #state = EMPTY;
   readonly #listeners = new Set<() => void>();
-  /** How many Updates sections are in sight: only they read every two seconds. */
+  /** How many of About's updates are in sight: only they read every two seconds. */
   #watching = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -160,7 +160,7 @@ class Store {
     };
   };
 
-  /** An Updates section in sight; the returned function ends it. */
+  /** About's updates in sight; the returned function ends it. */
   watch = (): (() => void) => {
     this.#watching += 1;
     this.#soon();
@@ -179,7 +179,7 @@ class Store {
     for (const listener of this.#listeners) listener();
   }
 
-  /** The next read in two seconds, while an Updates section in sight waits for something. */
+  /** The next read in two seconds, while About's updates in sight wait for something. */
   #soon(): void {
     clearTimeout(this.#timer);
     const s = this.#state;

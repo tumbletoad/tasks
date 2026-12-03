@@ -136,8 +136,6 @@ const SECTION_SHAPES: Readonly<Record<Section, ReactNode>> = {
       <path d="m7 10 2.5 2L7 14M12 15h4" />
     </>
   ),
-  // An arrow down into a tray: a new version.
-  updates: <path d="M12 4v10M8 10l4 4 4-4M5 16v3h14v-3" />,
   // A phone.
   phones: (
     <>
@@ -152,6 +150,13 @@ const SECTION_SHAPES: Readonly<Record<Section, ReactNode>> = {
     <>
       <path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7Z" />
       <path d="M14 3v4h4M9 12h6M9 16h4" />
+    </>
+  ),
+  // An i in a ring.
+  about: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 11v5M12 8h.01" />
     </>
   ),
 };

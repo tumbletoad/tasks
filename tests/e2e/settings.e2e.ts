@@ -478,12 +478,12 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     await page.keyboard.press("ArrowDown");
     await expect(sections(page).filter({ hasText: "Keyboard" })).toBeFocused();
     await page.keyboard.press("End");
-    await expect(sections(page).filter({ hasText: "Readable files" })).toBeFocused();
+    await expect(sections(page).filter({ hasText: "About" })).toBeFocused();
     await page.keyboard.press("ArrowUp");
-    await expect(sections(page).filter({ hasText: "Effort levels" })).toBeFocused();
+    await expect(sections(page).filter({ hasText: "Readable files" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(heading(page)).toHaveText("Effort levels");
-    await expect(page).toHaveURL(/\?settings=levels$/u);
+    await expect(heading(page)).toHaveText("Readable files");
+    await expect(page).toHaveURL(/\?settings=files$/u);
     // One stop: Tab from the list goes on to the header's Close.
     await current.focus();
     await page.keyboard.press("Tab");

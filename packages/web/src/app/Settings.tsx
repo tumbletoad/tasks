@@ -3,9 +3,9 @@
 // the header. Every control changes something at once; a page whose settings differ from how they
 // came offers Restore defaults in the header, with Undo after it. Only what works is here. The
 // agent apps are the one exception: switches that change other apps' settings wait for Apply. Each
-// section says where what it holds lives: this machine's file, this window, or the space. Updates
-// says which version runs, whether a newer one is out, and updates to it, or plainly that this copy
-// does not update itself.
+// section says where what it holds lives: this machine's file, this window, or the space. About
+// names the version of each part that runs and updates them, or says plainly that this copy does
+// not update itself.
 import { useParams } from "@tanstack/react-router";
 import {
   useCallback,
@@ -35,6 +35,7 @@ import { actionOf } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
 import { DEFAULT_THEME } from "../theme/preference.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
+import { About } from "./About.tsx";
 import { AgentApps } from "./AgentApps.tsx";
 import { EffortLevels } from "./EffortLevels.tsx";
 import { useToast } from "./frame.ts";
@@ -46,7 +47,6 @@ import { RestoreContext, useRestore, type Restore } from "./restore.ts";
 import { useScale } from "./scale.ts";
 import { SettingsFind } from "./SettingsFind.tsx";
 import { failure, ThemeCards } from "./ThemeCards.tsx";
-import { Updates } from "./Updates.tsx";
 import css from "./Settings.module.css";
 import { classes } from "./css.ts";
 import {
@@ -91,14 +91,14 @@ const VIEWS: Readonly<Record<Section, () => ReactNode>> = {
   keyboard: () => <Keyboard />,
   apps: () => <Apps />,
   terminal: () => <Terminal />,
-  updates: () => <Updates />,
   phones: () => <PhonesHere />,
   levels: () => <EffortLevels />,
   files: () => <FilesHere />,
+  about: () => <About />,
 };
 
 /** The sections kept in this machine's file alone; the others say whose they are themselves. */
-const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal", "updates"]);
+const MACHINE: ReadonlySet<Section> = new Set(["appearance", "keyboard", "terminal"]);
 
 /** The heading of the window `inside` is in: where focus rests when nothing else should hold it. */
 const headingOf = (inside: Element | null): HTMLElement | null | undefined =>

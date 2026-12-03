@@ -1,7 +1,8 @@
 // The desktop window's bridge (apps/desktop preload.ts), when the page runs in it: `signIn()` asks
 // the window for a new sign-in, which the window's main process loads itself, `onOpen` hears a
-// route a second start of the window asked for, and `scale` is the size the window shows
-// everything at. In a browser there is none: there the browser's own zoom is the scale.
+// route a second start of the window asked for, `scale` is the size the window shows everything
+// at, and `build` is the window's own build, which Settings > About names. In a browser there is
+// none: there the browser's own zoom is the scale.
 
 export interface WindowScale {
   /** The scales the window offers, smallest first, 1 among them. */
@@ -16,6 +17,8 @@ export interface Desktop {
   readonly signIn: () => void;
   readonly onOpen: (listener: (route: string) => void) => void;
   readonly scale: WindowScale;
+  /** Null when the window could not say. */
+  readonly build: { readonly version: string; readonly build: string } | null;
 }
 
 function bridge(): Desktop | undefined {
@@ -24,7 +27,13 @@ function bridge(): Desktop | undefined {
   const v = value as Record<string, unknown>;
   if (typeof v["signIn"] !== "function" || typeof v["onOpen"] !== "function") return undefined;
   if (typeof v["scale"] !== "object" || v["scale"] === null) return undefined;
-  return value as Desktop;
+  const build = v["build"] as Record<string, unknown> | null | undefined;
+  const known =
+    typeof build === "object" &&
+    build !== null &&
+    typeof build["version"] === "string" &&
+    typeof build["build"] === "string";
+  return { ...(value as Desktop), build: known ? (build as unknown as Desktop["build"]) : null };
 }
 
 export const desktop: Desktop | undefined = bridge();

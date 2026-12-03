@@ -37,7 +37,7 @@ import type { Logger, Manager } from "./log.ts";
 export const FIRST_CHECK_MS = 60_000;
 export const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
-/** What Settings > Updates and the side menu's foot show. */
+/** What Settings > About and the side menu's foot show. */
 export interface UpdateStatus {
   /** Whether this install checks at all: one the installer made, from a release build. */
   readonly eligible: boolean;
