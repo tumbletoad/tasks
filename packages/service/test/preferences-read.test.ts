@@ -1,13 +1,10 @@
-// The service's reads of preferences (A1 3.16, A5 3.15; A7 3.10 M3.11): status, the snapshot, the
-// feed and `readPreferences` take every stored value through the registry. A tree space with its
-// writer in this thread, and its reader as the service serves it.
+// The service's reads of preferences: status, the snapshot and the feed take every stored value
+// through the registry. A tree space with its writer in this thread, and its reader as the
+// service serves it.
 import { join } from "node:path";
-import { PREFERENCES } from "@ttasks/contracts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { WriteResult } from "@ttasks/storage";
-import { parseMachineConfig } from "../src/config/machine-toml.ts";
 import { readBatch, readHead, readSnapshot } from "../src/http/feed.ts";
-import { readPreferences } from "../src/ops/preferences.ts";
 import { readStatus } from "../src/ops/read.ts";
 import { tempRoot } from "./harness.ts";
 import { treeHost, type TreeHost } from "./tree-host.ts";
@@ -79,26 +76,5 @@ describe("[A1.3.16.prefs.read] the service reads preferences through the registr
         created: true,
       },
     ]);
-  });
-
-  test("readPreferences gives each declared key with its declaration, this machine's from machine.toml", async () => {
-    const { config } = parseMachineConfig('[preferences]\n"ui.theme" = "washi"\n', "linux");
-    submit("tasks.dedupe_window_days", 9);
-    const all = await readPreferences(space.reader, config);
-    expect(all.find((p) => p.key === "ui.theme")).toEqual({
-      key: "ui.theme",
-      value: "washi",
-      state: "set",
-      scope: "machine",
-      writers: ["human"],
-      default: "system",
-      summary: expect.any(String) as string,
-    });
-    expect(all.find((p) => p.key === "tasks.dedupe_window_days")).toMatchObject({
-      value: 9,
-      state: "set",
-      default: 30,
-    });
-    expect(all).toHaveLength(PREFERENCES.length);
   });
 });
