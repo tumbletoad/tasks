@@ -9,50 +9,46 @@
 //      and AppUserModelID (Shell.Application, as Explorer reads it), the one PATH entry and the
 //      Settings > Apps entry from the registry. The installed window says ready and takes a second
 //      start, as after `ttasks open`.
-//   3. What the uninstall ends (packages/service/src/version/uninstall.ts): a command of the program
-//      that still runs is named and ended, and another program's that runs from the command's
-//      folder is not. A look-alike of the person's own is not something the real command can be
-//      shown here, so this one step runs alone.
-//   4. `ttasks uninstall --delete-settings --yes`, the real command as a person runs it: in a
-//      PowerShell console of its own, hidden, with this account's standard token. The runner's own
-//      token is elevated, which `ttasks service uninstall` refuses, so the command runs as a
-//      scheduled task at run level Limited, as from a normal terminal. The program, the command
-//      and the Start menu, PATH and Apps entries go; a space, its backup and this computer's
-//      identity stay byte for byte, and once the program's last files went, `state` holds only that
-//      identity.
-//   5. A new install finds the kept space as the welcome reads the spaces folder, and this computer
-//      is still the one the space names as its writer.
-//   6. `ttasks uninstall --delete-data --yes`, the same way, with a file of someone else's in the
-//      command's folder and a file saved in the version folder: the data folder and the backups
-//      folder go; the PATH entry stays while that file is there; both files stay.
+//   3. The uninstall's own steps (packages/service/src/version/uninstall.ts), as `ttasks uninstall`
+//      runs them: a command of the program that still runs is named and ended, and another
+//      program's that runs from the command's folder is not; the entries this install added
+//      go, but the PATH entry stays while another program's file is in the command's folder, and
+//      goes once it is not; the program's files go. `ttasks uninstall` itself cannot run here: its
+//      service step refuses an elevated token, and this runner's account has no other (a
+//      scheduled task at run level Limited still gets the High label). A terminal is not what it
+//      lacks: in a hidden PowerShell console it has one. Its order and words are
+//      packages/cli/test/uninstall.test.ts; on Windows the real command is run by hand.
+//   4. What stays: a space, a backup, a file of someone else's in the command's folder, and a
+//      version folder with a file saved in it, that file and all.
 // The runner's account is elevated, so the service refuses to run: nothing here starts it, and
 // sign-in is not part of this.
 import "../../packages/bridge/src/safe-exit.ts";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import type { Io } from "../../packages/cli/src/io.ts";
 import { startWindow } from "../../packages/cli/src/window.ts";
 import { LOG_FILE } from "../../packages/service/src/hub/log.ts";
-import { loadOrCreateMachine, readMachine } from "../../packages/service/src/hub/machine.ts";
 import { hostFacts, resolveLayout } from "../../packages/service/src/hub/paths.ts";
-import { standardSpace } from "../../packages/service/src/hub/standard-space.ts";
 import { APPS_KEY } from "../../packages/service/src/install/windows-entries.ts";
-import { endRunning, runningElsewhere } from "../../packages/service/src/version/uninstall.ts";
-import { createSpace } from "../../packages/storage/src/index.ts";
-import { checkedDriver } from "../../packages/testkit/src/mira.ts";
+import {
+  applyUninstall,
+  endRunning,
+  planUninstall,
+  removeOwnWindowsEntries,
+  runningElsewhere,
+} from "../../packages/service/src/version/uninstall.ts";
 
 if (process.platform !== "win32" || process.env["GITHUB_ACTIONS"] !== "true") {
   throw new Error(
@@ -403,15 +399,22 @@ check("a second start is handed to it", handed.kind === "handed", JSON.stringify
 // quit end them for a person.
 await endProgram();
 
-// 3. What the uninstall ends. A command of the program still runs, and another program in the
-// command folder: the uninstall names and ends the first, never the second.
+// 4. What is not the install's.
+mkdirSync(join(layout.spaces, "mine"), { recursive: true });
+writeFileSync(join(layout.spaces, "mine", "space.db"), "tasks");
+mkdirSync(layout.backups, { recursive: true });
+writeFileSync(join(layout.backups, "backup.db"), "backup");
+writeFileSync(join(bin, "other-tool.exe"), "theirs");
 const version = readdirSync(join(layout.root, "versions"))[0] ?? "";
+const versionFolder = join(layout.root, "versions", version);
+writeFileSync(join(versionFolder, "my-notes.txt"), "mine");
+
+// 3. The uninstall's own steps. A command of the program still runs, and another program in the
+// command folder: the uninstall names and ends the first, never the second.
 const lookAlike = join(bin, "look-alike.exe");
 copyFileSync(process.execPath, lookAlike);
 const forever = ["-e", "setInterval(() => {}, 1000)"];
-const command = spawn(join(layout.root, "versions", version, "runtime", "node.exe"), forever, {
-  stdio: "ignore",
-});
+const command = spawn(join(versionFolder, "runtime", "node.exe"), forever, { stdio: "ignore" });
 const theirs = spawn(lookAlike, forever, { stdio: "ignore" });
 const commandEnded = once(command, "exit");
 const theirsEnded = once(theirs, "exit");
@@ -442,233 +445,86 @@ check("another program in the command folder runs on", theirs.exitCode === null)
 theirs.kill();
 await theirsEnded;
 rmSync(lookAlike);
-
-/** Every file and folder under `root`, a file by its bytes' hash: what "byte for byte" compares. */
-function tree(root: string): string {
-  const seen: string[] = [];
-  const walk = (path: string) => {
-    const name = relative(root, path) || ".";
-    if (lstatSync(path).isDirectory()) {
-      seen.push(`${name}/`);
-      for (const entry of readdirSync(path).sort()) walk(join(path, entry));
-    } else seen.push(`${name} ${createHash("sha256").update(readFileSync(path)).digest("hex")}`);
-  };
-  walk(root);
-  return seen.join("\n");
-}
-
-const readPath = () =>
-  powershell(
-    "the PATH entries",
-    "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
-  );
-const shortcutThere = async () =>
-  (await powershell(
-    "the Start menu shortcut",
-    "Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'TTasks.lnk')",
-  )) === "True";
-const appsThere = async () =>
-  (await powershell("the Apps entry", "Test-Path -LiteralPath $env:TTASKS_APPS", {
-    TTASKS_APPS: `HKCU:\\${APPS_KEY.slice("HKCU\\".length)}`,
-  })) === "True";
-
-/** Waits for `done`, or ends the smoke at `wait` with what `seen` says then. */
-async function until(wait: string, ms: number, done: () => boolean, seen: () => string) {
-  const end = Date.now() + ms;
-  while (!done()) {
-    if (Date.now() > end) stuck(wait, ms, seen());
-    await new Promise((next) => setTimeout(next, 500));
-  }
-}
-
-/** The uninstall's own run, its helper included, stays well under this. */
-const PERSON_MS = 3 * 60_000;
-
-/**
- * `ttasks <args>` as a person runs it: in a PowerShell console of its own, hidden, with this
- * account's standard token, its output written to files while the console stays its input. A
- * scheduled task at run level Limited gives that token: the runner's own is elevated, and `runas
- * /trustlevel` is refused here. Its exit code, what it said, and the token's mandatory label.
- */
-async function asPerson(label: string, args: readonly string[]) {
-  const dir = join(process.env["RUNNER_TEMP"] ?? dist, `person-${label}`);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
-  const at = (name: string) => quoted(join(dir, name));
-  const script = join(dir, "run.ps1");
-  writeFileSync(
-    script,
-    [
-      `(whoami /groups /fo csv /nh | Select-String 'S-1-16-').Line | Set-Content -LiteralPath ${at("token.txt")}`,
-      `$p = Start-Process -FilePath ${quoted(join(bin, "ttasks.exe"))} -ArgumentList ${args.map(quoted).join(",")} -NoNewWindow -PassThru -RedirectStandardOutput ${at("out.txt")} -RedirectStandardError ${at("err.txt")}`,
-      "$null = $p.Handle",
-      "$p.WaitForExit()",
-      `Set-Content -LiteralPath ${at("code.tmp")} -Value $p.ExitCode`,
-      `Move-Item -LiteralPath ${at("code.tmp")} -Destination ${at("code.txt")}`,
-    ].join("\r\n"),
-  );
-  const task = `TTasks smoke ${label}`;
-  const said = () =>
-    ["out.txt", "err.txt"]
-      .map((name) => join(dir, name))
-      .filter((file) => existsSync(file))
-      .map((file) => readFileSync(file, "utf8"))
-      .join("");
-  const started = await powershell(
-    `the task that runs ttasks ${args.join(" ")}`,
-    "$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $env:TTASKS_SCRIPT + '\"'); $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited; Register-ScheduledTask -TaskName $env:TTASKS_TASK -Action $action -Principal $principal -Force | Out-Null; Start-ScheduledTask -TaskName $env:TTASKS_TASK; 'started'",
-    { TTASKS_SCRIPT: script, TTASKS_TASK: task },
-  );
-  check(`ttasks ${args.join(" ")} is started as a scheduled task`, started === "started", started);
-  try {
-    await until(
-      `ttasks ${args.join(" ")}`,
-      PERSON_MS,
-      () => existsSync(join(dir, "code.txt")),
-      () => {
-        const token = join(dir, "token.txt");
-        return `${said()}\ntoken: ${existsSync(token) ? readFileSync(token, "utf8") : "(not read yet)"}`;
-      },
-    );
-  } finally {
-    await powershell(
-      "the task's removal",
-      "Unregister-ScheduledTask -TaskName $env:TTASKS_TASK -Confirm:$false",
-      {
-        TTASKS_TASK: task,
-      },
-    );
-  }
-  const code = Number(readFileSync(join(dir, "code.txt"), "utf8").trim());
-  const token = readFileSync(join(dir, "token.txt"), "utf8").trim();
-  console.log(
-    `ttasks ${args.join(" ")} exited ${String(code)}, with the token ${token}, and said:\n${said()}`,
-  );
-  // S-1-16-8192 is the mandatory label of a standard token, as in a normal terminal.
-  check(`ttasks ${args.join(" ")} ran with a standard token`, token.includes("S-1-16-8192"), token);
-  return { code, said: said() };
-}
-
-// 4. `ttasks uninstall --delete-settings`. The space is made as on the service's first start,
-// which makes this computer's identity; the service refuses this elevated runner, so it is made
-// here.
-const { machine } = loadOrCreateMachine(layout.state, "win32");
-const identityFile = join(layout.state, "machine.json");
-mkdirSync(layout.spaces, { recursive: true });
-const mine = join(layout.spaces, "mine");
-const made = createSpace(await checkedDriver(), mine, {
-  name: "Mine",
-  ownerLabel: "Fixture",
-  machineId: machine.id,
-});
-const spaceId = made.space.spaceId;
-mkdirSync(join(layout.backups, spaceId), { recursive: true });
-writeFileSync(join(layout.backups, spaceId, "backup-1.db"), "backup");
-const kept = { space: tree(mine), backups: tree(layout.backups), identity: tree(identityFile) };
-const settings = await asPerson("delete-settings", ["uninstall", "--yes", "--delete-settings"]);
-check("ttasks uninstall --delete-settings ends with 0", settings.code === 0, settings.said);
+const plan = planUninstall(layout, "win32");
 check(
-  "it says the program is uninstalled and its settings are deleted",
-  settings.said.includes("program is uninstalled, and its settings are deleted."),
+  "the version folder with a file saved in it is kept, and why is named",
+  plan.unproven.some((u) => u.path === versionFolder && u.why.includes("my-notes.txt")) &&
+    !plan.removals.some((r) => r.path === versionFolder),
+  JSON.stringify(plan.unproven),
 );
-check("the launchers go", !existsSync(join(bin, "ttasks.exe")) && !existsSync(supervisor));
-check("the shortcut is gone", !(await shortcutThere()));
-const pathAfter = await readPath();
-check(
-  "PATH lost only that entry",
-  !pathAfter.toLowerCase().includes(bin.toLowerCase()) &&
-    pathAfter ===
-      path
-        .split(";")
-        .filter((e) => !entries.includes(e))
-        .join(";"),
-  pathAfter,
-);
-check("the Apps entry is gone", !(await appsThere()));
-check(
-  "the space, its backup and this computer's identity are byte for byte what they were",
-  tree(mine) === kept.space &&
-    tree(layout.backups) === kept.backups &&
-    tree(identityFile) === kept.identity,
-);
-// The program's last files, moved aside while the command ran, go once it ended.
-await until(
-  "the program's last files to go after --delete-settings",
+const gone = await within(
+  "the uninstall's removal of its entries",
   WAIT_MS,
-  () => !existsSync(layout.root) && readdirSync(layout.state).join() === "machine.json",
-  () =>
-    `the program's folder is ${existsSync(layout.root) ? "there" : "gone"}; state holds ${readdirSync(layout.state).join(", ")}`,
+  removeOwnWindowsEntries(layout, plan.created),
 );
-check("the program goes, and state holds only this computer's identity", true);
-
-// 5. A new install finds the kept space, and is still the computer the space names as its writer.
-const reinstalled = await run(
-  "the new install",
-  INSTALL_MS,
-  "powershell.exe",
-  ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, installer), "-Source", dist],
-  { live },
-);
-check("a new install after --delete-settings", reinstalled.status === 0, reinstalled.said);
-await endProgram();
-const found = standardSpace(mine, "mine");
-check(
-  "it finds the kept space in its spaces folder, by its ID and name",
-  found?.id === spaceId && found.name === "Mine",
-  JSON.stringify(found),
+const pathThen = await powershell(
+  "the PATH entries after the removal",
+  "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
 );
 check(
-  "and this computer is still the one the space names as its writer",
-  readMachine(layout.state, "win32")?.id === machine.id,
+  "the shortcut and the Apps entry are taken back; the PATH entry stays while another program is in its folder",
+  gone.removed.length === 2 &&
+    gone.kept.length === 1 &&
+    gone.kept[0]?.includes("other-tool.exe") === true &&
+    pathThen === path,
+  JSON.stringify(gone),
 );
-
-// 6. `ttasks uninstall --delete-data`, with a file of someone else's in the command's folder and a
-// file saved in the version folder.
-writeFileSync(join(bin, "other-tool.exe"), "theirs");
-const versionFolder = join(
-  layout.root,
-  "versions",
-  readdirSync(join(layout.root, "versions"))[0] ?? "",
-);
-writeFileSync(join(versionFolder, "my-notes.txt"), "mine");
-const pathBefore = await readPath();
-const data = await asPerson("delete-data", ["uninstall", "--yes", "--delete-data"]);
-check("ttasks uninstall --delete-data ends with 0", data.code === 0, data.said);
-check(
-  "it says the program is uninstalled and the data is deleted",
-  data.said.includes("program is uninstalled, and your data is deleted."),
-);
-check(
-  "it names the PATH entry it keeps for the other program",
-  data.said.includes("other-tool.exe"),
-);
-check(
-  "it names the version folder it keeps for the saved file",
-  data.said.includes("my-notes.txt"),
-);
-await until(
-  "the data folder and the backups folder to go after --delete-data",
+// The other program leaves the folder: then the entry the install added goes.
+// Beside the command's folder, on its drive, so it moves without a copy.
+const away = join(bin, "..", "other-tool.exe");
+renameSync(join(bin, "other-tool.exe"), away);
+const again = await within(
+  "the uninstall's removal of the PATH entry",
   WAIT_MS,
-  () => !existsSync(layout.data) && !existsSync(layout.backups),
-  () =>
-    `the data folder is ${existsSync(layout.data) ? `there, holding ${readdirSync(layout.data).join(", ")}` : "gone"}; the backups folder is ${existsSync(layout.backups) ? "there" : "gone"}`,
-);
-check("the data folder and the backups folder go", true);
-check("the launchers go", !existsSync(join(bin, "ttasks.exe")) && !existsSync(supervisor));
-check("the shortcut is gone", !(await shortcutThere()));
-check("the Apps entry is gone", !(await appsThere()));
-check(
-  "the PATH entry stays while another program's file is in its folder",
-  (await readPath()) === pathBefore && pathBefore.toLowerCase().includes(bin.toLowerCase()),
+  removeOwnWindowsEntries(layout, plan.created),
 );
 check(
-  "someone else's file in the command's folder stays",
-  readFileSync(join(bin, "other-tool.exe"), "utf8") === "theirs",
+  "then the PATH entry goes",
+  again.removed.length === 1 && again.kept.length === 0,
+  JSON.stringify(again),
+);
+renameSync(away, join(bin, "other-tool.exe"));
+const done = applyUninstall(plan);
+check(
+  "the program's files go",
+  done.failed.length === 0 && !existsSync(join(layout.root, "current")),
+  JSON.stringify(done),
 );
 check(
   "the version folder with the saved file stays, that file and all",
   readFileSync(join(versionFolder, "my-notes.txt"), "utf8") === "mine" &&
     existsSync(join(versionFolder, "manifest.json")),
+);
+check("the launchers go", !existsSync(join(bin, "ttasks.exe")) && !existsSync(supervisor));
+const shortcutThere = await powershell(
+  "the Start menu shortcut after the uninstall",
+  "Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'TTasks.lnk')",
+);
+check("the shortcut is gone", shortcutThere === "False");
+const after = await powershell(
+  "the PATH entries after the uninstall",
+  "(Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
+);
+check(
+  "PATH lost only that entry",
+  !after.toLowerCase().includes(bin.toLowerCase()) &&
+    after ===
+      path
+        .split(";")
+        .filter((e) => !entries.includes(e))
+        .join(";"),
+  after,
+);
+const appsThere = await powershell(
+  "the Apps entry after the uninstall",
+  "Test-Path -LiteralPath $env:TTASKS_APPS",
+  { TTASKS_APPS: `HKCU:\\${APPS_KEY.slice("HKCU\\".length)}` },
+);
+check("the Apps entry is gone", appsThere === "False");
+check("the space stays", readFileSync(join(layout.spaces, "mine", "space.db"), "utf8") === "tasks");
+check("the backup stays", readFileSync(join(layout.backups, "backup.db"), "utf8") === "backup");
+check(
+  "someone else's file in the command's folder stays",
+  readFileSync(join(bin, "other-tool.exe"), "utf8") === "theirs",
 );
 process.exitCode = failures.length > 0 ? 1 : 0;

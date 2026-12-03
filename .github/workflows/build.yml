@@ -108,10 +108,9 @@ jobs:
         run: pnpm desktop-smoke-windows dist
 
       # The per-user Windows install through the real test installer, read back (the Start menu
-      # shortcut's target, arguments, icon and identity, the PATH entry, the Apps entry), then taken
-      # away by the real `ttasks uninstall --delete-settings`, installed again, and taken away by
-      # `ttasks uninstall --delete-data`, each in a hidden console with this account's standard
-      # token, as a person runs them. With runas /trustlevel it also tries `ttasks open` and a
+      # shortcut's target, arguments, icon and identity, the PATH entry, the Apps entry), and taken
+      # away again by the uninstall's own steps, which keep a space, a backup and someone else's
+      # file. With a standard user's token (runas /trustlevel) it also tries `ttasks open` and a
       # second start, and says whether that was proven (tests/desktop/smoke-windows-install.ts).
       - name: The per-user install, read back, and its uninstall
         if: matrix.platform == 'win-x64'
