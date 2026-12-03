@@ -915,6 +915,8 @@ A7.3.9.m2-13.e2e.two-tabs
 A7.3.9.m2-13.web.build
 A7.calm.page.e2e
 A7.keys.reach-list.e2e
+A7.keys.views.e2e
+A7.keys.waiting
 A7.site.brand
 A7.site.pictures
 A7.site.whole

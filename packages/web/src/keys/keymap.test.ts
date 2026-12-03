@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 //
 // The keymap the page's handlers ask and the shortcut sheet lists: no two actions that can be
-// reached at once share a key, no chord a browser keeps for itself is taken, and a single key
-// fires only where a person is not typing, and only while single-letter keys are on.
+// reached at once share a key, no chord a browser keeps for itself is taken, a single key fires
+// only where a person is not typing, and only while single-letter keys are on, and a view is `g`
+// and its letter.
 import { afterEach, describe, expect, test } from "vitest";
 import {
   actionOf,
@@ -14,14 +15,18 @@ import {
   type KeyAction,
   type KeyPress,
   type KeyScope,
+  goTo,
+  viewOf,
   windowOver,
 } from "./keymap.ts";
+import { VIEWS } from "@ttasks/client/today";
 
-const SCOPES: readonly KeyScope[] = ["page", "list", "field", "composer"];
+const SCOPES: readonly KeyScope[] = ["page", "go", "list", "field", "composer"];
 const ACTIONS = KEYMAP as readonly KeyAction[];
 
-/** Focus is in one of list, field and composer at a time; the page's keys with each. */
-const together = (a: KeyScope, b: KeyScope): boolean => a === b || a === "page" || b === "page";
+/** Focus is in one of list, field and composer at a time; the page's keys and the views' with each. */
+const everywhere = (scope: KeyScope) => scope === "page" || scope === "go";
+const together = (a: KeyScope, b: KeyScope): boolean => a === b || everywhere(a) || everywhere(b);
 
 /** The key press that types `binding`, on `target`. */
 function press(binding: Binding, target: EventTarget | null = document.body, extra = {}): KeyPress {
@@ -49,7 +54,7 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
           if (!together(scope, action.scope)) continue;
           // On a row, the row's keys are asked; in the field, the field's; the page's everywhere.
           const target = document.body;
-          const found = actionOf(press(binding, target), scope, true);
+          const found = actionOf(press(binding, target), scope, true, binding.after);
           const expected = scope === action.scope ? action.id : undefined;
           // Keys of `expand` are the title button's own: the list's handler only names them.
           expect(found, `${action.id} ${JSON.stringify(binding)} in ${scope}`).toBe(expected);
@@ -58,11 +63,12 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     }
     // The same rule read off the map itself: every pair of actions reachable together.
     const same = (a: Binding, b: Binding) =>
-      isSingle(a) && isSingle(b)
+      a.after === b.after &&
+      (isSingle(a) && isSingle(b)
         ? a.key === b.key
         : a.key.toLowerCase() === b.key.toLowerCase() &&
           (a.mod === true) === (b.mod === true) &&
-          (a.shift === true) === (b.shift === true);
+          (a.shift === true) === (b.shift === true));
     const clashes: string[] = [];
     ACTIONS.forEach((a, i) => {
       ACTIONS.slice(i + 1).forEach((b) => {
@@ -140,12 +146,47 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     // Turned off: no single key anywhere; arrows and chords still work.
     for (const action of ACTIONS) {
       for (const binding of action.keys) {
-        const found = actionOf(press(binding), action.scope, false);
+        const found = actionOf(press(binding), action.scope, false, binding.after);
         if (isSingle(binding)) expect(found, `${action.id} ${binding.key}`).toBeUndefined();
         else if (action.inFields === true || action.scope !== "field")
           expect(found).toBe(action.id);
       }
     }
+  });
+
+  test("g, then a view's letter, goes to that view; a letter alone, or after any other key, is what it always is", () => {
+    const g = { key: "g" };
+    expect(actionOf(press(g), "go", true)).toBe("go");
+    for (const view of VIEWS) {
+      const letter = ACTIONS.find((a) => a.id === goTo(view))?.keys[0]?.key;
+      expect(letter, view).toMatch(/^[a-z]$/u);
+      const key = { key: letter ?? "" };
+      expect(viewOf(actionOf(press(key), "go", true, "g")), view).toBe(view);
+      // Without the g, or after another key, the letter goes nowhere.
+      expect(actionOf(press(key), "go", true), view).toBeUndefined();
+      expect(actionOf(press(key), "go", true, "x"), view).toBeUndefined();
+    }
+    // After g, a key of the page's is still the page's.
+    expect(actionOf(press({ key: "n" }), "go", true, "g")).toBeUndefined();
+    expect(actionOf(press({ key: "n" }), "page", true)).toBe("new");
+    // Where a person types, in a dialog, or with single keys off: neither g nor its letter.
+    for (const html of ['<input type="text">', '<div role="menu" tabindex="0"></div>']) {
+      document.body.innerHTML = html;
+      const target = document.body.firstElementChild;
+      expect(actionOf(press(g, target), "go", true), html).toBeUndefined();
+      expect(actionOf(press({ key: "t" }, target), "go", true, "g"), html).toBeUndefined();
+    }
+    document.body.innerHTML = '<div role="dialog" aria-modal="true"><button>x</button></div>';
+    expect(actionOf(press(g, document.body.querySelector("button")), "go", true)).toBeUndefined();
+    expect(actionOf(press(g), "go", false)).toBeUndefined();
+    expect(actionOf(press({ key: "t" }), "go", false, "g")).toBeUndefined();
+    // g p: the side menu's projects.
+    expect(actionOf(press({ key: "p" }), "go", true, "g")).toBe("go-projects");
+    expect(viewOf("go-projects")).toBeUndefined();
+    // The sheet lists the views and the projects, not the g alone.
+    const listed = actionsIn(["go"], true).map((a) => a.id);
+    expect(listed).toEqual([...VIEWS.map(goTo), "go-projects"]);
+    expect(actionsIn(["go"], false)).toEqual([]);
   });
 
   test("chords work in fields only where the field has no use for them", () => {

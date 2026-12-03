@@ -3,7 +3,7 @@
 // spacing separates them. Views have no heading; the active sidebar item and the tab's title name
 // the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button. Settings opens in a
 // window over whatever is on screen (settings-address.tsx).
-import { Outlet, useRouterState } from "@tanstack/react-router";
+import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
   useContext,
@@ -16,8 +16,9 @@ import {
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf, windowOver } from "../keys/keymap.ts";
-import { reachList } from "../list/reach.ts";
+import { actionOf, viewOf, windowOver } from "../keys/keymap.ts";
+import { arrive, reachList } from "../list/reach.ts";
+import { waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
@@ -59,6 +60,12 @@ const styles = classes(css, [
   "top",
 ]);
 
+/** The side menu's project the page is on, else its first: where `g p` puts the focus. */
+const projectIn = (menu: Element | null | undefined): HTMLElement | null =>
+  menu?.querySelector<HTMLElement>('[data-group="projects"] a[aria-current="page"]') ??
+  menu?.querySelector<HTMLElement>('[data-group="projects"] a') ??
+  null;
+
 /** A toast as a tab that saves nothing more shows it: its words, no action. */
 function withoutAction(toast: Shown | undefined): Shown | undefined {
   if (toast?.action === undefined && toast?.second === undefined) return toast;
@@ -78,6 +85,10 @@ export function Shell({ space }: { readonly space: string }) {
   // Archived in the sidebar, open or folded: the side menu and the drawer show the same.
   const [shelf, setShelf] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // `g` waits for its second key: the side menu shows each view's letter, and the projects' `p`.
+  const [going, setGoing] = useState(false);
+  const router = useRouter();
+  const side = useRef<HTMLElement>(null);
   const { singleKeys } = useMachine();
   const sheetControl = useMemo(
     () => ({
@@ -145,8 +156,8 @@ export function Shell({ space }: { readonly space: string }) {
   }, []);
 
   // The page's own keys (keymap.ts): undo and redo (a text field keeps Ctrl+Z for its own text),
-  // F6 to the toast's action, a new task, search, the sheet, and the way into the list. A key a part of the page took
-  // first (an editor, the list) is that part's.
+  // F6 to the toast's action, a new task, search, the sheet, a view by `g` and its letter, and the
+  // way into the list. A key a part of the page took first (an editor, the list) is that part's.
   useEffect(() => {
     // j, k and the arrows from outside the list and a window (the page, the side menu after a view
     // was chosen): to the list's current row, or its first, so the next press moves in it. The
@@ -157,17 +168,46 @@ export function Shell({ space }: { readonly space: string }) {
       if (windowOver()) return false;
       return reachList();
     };
+    const wait = waiting((key) => {
+      setGoing(key !== undefined);
+    });
     const onKey = (event: KeyboardEvent) => {
+      const waited = wait.take();
       if (event.defaultPrevented) return;
-      const action = actionOf(event, "page", singleKeys);
+      // A window over the page holds the person's work: `g` waits until it closes.
+      const go = windowOver() ? undefined : actionOf(event, "go", singleKeys, waited);
+      const action = go === undefined ? actionOf(event, "page", singleKeys) : undefined;
       if (action === "message") {
         if (toastHandle.current?.focusAction() === true) event.preventDefault();
         return;
       }
       if (endedNow.current && action !== "sheet") return;
+      const view = viewOf(go);
+      if (go === "go") wait.start(event.key);
+      else if (go === "go-projects") {
+        // Below 1,024 px the side menu is the drawer's: it opens on its projects.
+        if (side.current?.checkVisibility() === true) projectIn(side.current)?.focus();
+        else {
+          setDrawer(true);
+          requestAnimationFrame(() => {
+            projectIn(document.querySelector("[data-drawer]"))?.focus();
+          });
+        }
+      } else if (view !== undefined) {
+        const to = router.buildLocation({ to: "/s/$space/$view", params: { space, view } });
+        if (router.state.location.href === to.href) arrive();
+        else {
+          // Into the view once it is drawn: the location changes before the view does.
+          const off = router.subscribe("onRendered", ({ toLocation }) => {
+            off();
+            if (toLocation.href === to.href) arrive();
+          });
+          void router.navigate({ href: to.href });
+        }
+      }
       // The top field is behind a window: it waits until the window closes.
-      if ((action === "new" || action === "search") && windowOver()) return;
-      if (action === "undo") void edits.undo();
+      else if ((action === "new" || action === "search") && windowOver()) return;
+      else if (action === "undo") void edits.undo();
       else if (action === "redo") void edits.redo();
       else if (action === "new") askField({ kind: "new" });
       else if (action === "search") askField({ kind: "search" });
@@ -178,8 +218,9 @@ export function Shell({ space }: { readonly space: string }) {
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      wait.stop();
     };
-  }, [edits, singleKeys]);
+  }, [edits, singleKeys, router, space]);
   // A page that changes by other means (a key, a link in the page) closes the drawer too.
   useEffect(() => {
     setDrawer(false);
@@ -213,6 +254,7 @@ export function Shell({ space }: { readonly space: string }) {
           className={styles.frame}
           data-phase={state.phase}
           data-welcomed={welcomed || undefined}
+          data-going={going || undefined}
         >
           {/* Focus moves without following the link: a `#main` entry would not hold the search the
               tab's entry holds (route.ts). */}
@@ -227,7 +269,7 @@ export function Shell({ space }: { readonly space: string }) {
           >
             {t("app.skip")}
           </a>
-          <nav className={styles.sidebar} aria-label={t("nav.label")}>
+          <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
             <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
           </nav>
           <div className={styles.column}>
@@ -298,7 +340,7 @@ export function Shell({ space }: { readonly space: string }) {
             isDismissable
           >
             <Modal className={styles.drawer}>
-              <Dialog className={styles.drawerBody} aria-label={t("nav.label")}>
+              <Dialog className={styles.drawerBody} aria-label={t("nav.label")} data-drawer="">
                 {/* A link closes the drawer, also the one to the view already on screen. */}
                 <div
                   className={styles.drawerLinks}

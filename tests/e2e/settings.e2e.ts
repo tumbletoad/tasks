@@ -247,7 +247,8 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
       await expect(page.locator("header kbd")).toHaveText(/Ctrl K|⌘ K/u);
       await expect(addField(page)).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+K$/u);
       await rest(page);
-      for (const key of ["n", "/", "?", "j"]) await page.keyboard.press(key);
+      // g and a view's letter first: after "/", Firefox's quick find takes the keys.
+      for (const key of ["g", "o", "n", "/", "?", "j"]) await page.keyboard.press(key);
       // Nothing of the page's took a key: no field, no row, no sheet. Where the focus is now is the
       // browser's: "/" is its own again, and Firefox's quick find moves to a link that matches.
       await expect(page.locator("header :focus, main :focus")).toHaveCount(0);
@@ -264,6 +265,8 @@ test.describe("[A7.3.12.m5-11.e2e.keys] The keys: each where it works, never whe
       await expect(sheet(page)).toContainText("Single-letter keys are off.");
       await expect(sheet(page).locator('[data-action="new"]')).toHaveCount(0);
       await expect(sheet(page).locator('[data-action="search"]')).not.toContainText("/");
+      await expect(sheet(page).locator('[data-action="go-open"]')).toHaveCount(0);
+      await expect(sheet(page).getByRole("group", { name: "Go to" })).toHaveCount(0);
       await picture(page, "sheet-keys-off-1440.png");
       await sheet(page).getByRole("link", { name: "Turn them on in Settings" }).click();
       await expect(sheet(page)).toHaveCount(0);

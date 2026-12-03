@@ -131,6 +131,49 @@
   font-weight: 600;
 }
 
+/* A view's letter while `g` waits for one: in its count's place, so nothing beside it moves. */
+.hint {
+  display: none;
+  min-width: 1.25rem;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 4px;
+  color: var(--k-text-2);
+  font-family: var(--k-font-ui);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+/* A view's own; a project's on the one `g p` goes to: the current project, else the first. */
+:global([data-going]) .item[data-view] .hint,
+:global([data-going]) [data-group="projects"] .item[aria-current="page"] .hint,
+:global([data-going])
+  [data-group="projects"]:not(:has(.item[aria-current="page"]))
+  > li:first-child
+  > .area
+  > .item
+  .hint {
+  display: block;
+  animation: hint var(--k-quick) var(--k-quick-ease);
+}
+
+:global([data-going]) .item[data-view] .count,
+:global([data-going]) [data-group="projects"] .item[aria-current="page"] .count,
+:global([data-going])
+  [data-group="projects"]:not(:has(.item[aria-current="page"]))
+  > li:first-child
+  > .area
+  > .item
+  .count {
+  display: none;
+}
+
+@keyframes hint {
+  from {
+    opacity: 0;
+  }
+}
+
 /* A counted view that holds nothing keeps its place, quieter and without a count. */
 .item[data-empty="true"]:not([aria-current="page"]):not(:hover) {
   color: var(--k-muted);

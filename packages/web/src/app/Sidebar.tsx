@@ -19,9 +19,18 @@
 // projects above it and with all it holds, where it keeps its count, so open work in it is never
 // out of sight, and its page has the way back. When a newer version of the program is out, one
 // quiet line above the foot's buttons says so and opens Settings > Updates: nothing else in the
-// page announces it.
+// page announces it. While `g` waits for a view's letter, each view shows its letter where its
+// count stands, and the project `g p` goes to shows its `p`. On a project, ↑ and ↓ go to the
+// project above and below, as the side menu shows them.
 import { Link, useParams } from "@tanstack/react-router";
-import { useId, useMemo, useState, type FocusEvent, type PointerEvent } from "react";
+import {
+  useId,
+  useMemo,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
 import { NewProjectWindow } from "../folder/NewProjectWindow.tsx";
@@ -43,6 +52,7 @@ import css from "./Sidebar.module.css";
 import { SpaceSwitcher } from "./SpaceSwitcher.tsx";
 import { SettingsLink } from "./settings-address.tsx";
 import { useMachine } from "./machine.ts";
+import { goTo, keysOf, type ActionId } from "../keys/keymap.ts";
 import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
 import { useFolds } from "./folds.ts";
@@ -57,6 +67,7 @@ const styles = classes(css, [
   "fold",
   "foot",
   "gear",
+  "hint",
   "item",
   "label",
   "list",
@@ -93,6 +104,32 @@ function tipIfCut(event: PointerEvent<HTMLElement> | FocusEvent<HTMLElement>): v
   if (label !== null && label.scrollWidth > label.clientWidth) {
     item.dataset["tip"] = label.textContent;
   } else delete item.dataset["tip"];
+}
+
+/** The letter after `g` that goes here, shown while `g` waits (Sidebar.module.css). */
+function GoHint({ id }: { readonly id: ActionId }) {
+  const letter = keysOf(id, useMachine().singleKeys)[0]?.key;
+  if (letter === undefined) return null;
+  return (
+    <kbd className={styles.hint} aria-hidden="true">
+      {letter}
+    </kbd>
+  );
+}
+
+/**
+ * ↑ and ↓ on a project: to the project above or below, as the side menu shows them. The views
+ * keep theirs: from a view, ↓ goes into its list (Shell.tsx).
+ */
+function toProject(event: KeyboardEvent<HTMLElement>): void {
+  const down = event.key === "ArrowDown";
+  if (!down && event.key !== "ArrowUp") return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const at = event.target;
+  if (!(at instanceof HTMLAnchorElement) || at.closest("li[data-node]") === null) return;
+  const links = [...event.currentTarget.querySelectorAll<HTMLElement>("li[data-node] > div > a")];
+  event.preventDefault();
+  links[links.indexOf(at) + (down ? 1 : -1)]?.focus();
 }
 
 /** A count beside a project: none while the rows are unknown or it holds nothing. */
@@ -140,6 +177,7 @@ function ProjectLink({
         {name}
       </span>
       <Count n={n} />
+      <GoHint id="go-projects" />
     </Link>
   );
 }
@@ -344,7 +382,7 @@ export function Sidebar({
   return (
     <div className={styles.sidebar}>
       <SpaceSwitcher space={space} name={state.space?.name} named={showsNothing(state)} />
-      <div className={styles.scroll} data-tree="">
+      <div className={styles.scroll} data-tree="" onKeyDown={toProject}>
         <ul className={styles.list}>
           {[...entries].map(([view, { count, empty }]) => {
             const label = t(VIEW_LABEL[view]);
@@ -378,6 +416,7 @@ export function Sidebar({
                       {intl.formatNumber(mark)}
                     </span>
                   )}
+                  <GoHint id={goTo(view)} />
                 </Link>
               </li>
             );
