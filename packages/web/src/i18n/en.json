@@ -73,6 +73,10 @@
   "space.openFolder": "Open folder",
   "space.notOpen": "{name} is not open. {way}",
   "space.unnamedNotOpen": "A space on this machine is not open. {way}",
+  "wayOut.action": "{action, select, upgrade {Try the upgrade again} recover {Recover} other {Try again}}",
+  "wayOut.working": "{action, select, upgrade {Trying the upgrade again. A backup is made first…} recover {Recovering {name}…} other {Opening {name} again…}}",
+  "wayOut.failed": "It did not work. Try again.",
+  "wayOut.theSpace": "the space",
   "space.unread": "What this space is now could not be read.",
   "space.way": "{why, select, opening {It is still opening.} other {It could not be opened.}}",
 

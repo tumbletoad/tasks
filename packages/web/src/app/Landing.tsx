@@ -2,7 +2,7 @@
 // at the task `ttasks open <task>` named. A machine without a default opens its one space; when it
 // has several, or its default is not open, the person chooses, and nothing is chosen for them. A
 // machine with no space open is the first opening (FirstOpening).
-import { Link, Navigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { SignedOut } from "../api.ts";
@@ -14,6 +14,8 @@ import { FirstOpening } from "./FirstOpening.tsx";
 import { isServed, landingSpace, listSpaces, notOpen, type SpaceList } from "./spaces.ts";
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
+import { openedFor } from "./opened.ts";
+import type { WayOutAnswer } from "../api.ts";
 
 const styles = classes(css, ["line", "page", "space", "spaces"]);
 
@@ -29,6 +31,9 @@ export function Landing({
   const auth = useAuth();
   const api = useMachineApi();
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
+  // Read again when a space is in another state than its note says.
+  const [reads, setReads] = useState(0);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let current = true;
@@ -44,7 +49,7 @@ export function Landing({
     return () => {
       current = false;
     };
-  }, [api, auth]);
+  }, [api, auth, reads]);
 
   useEffect(() => {
     document.title = PRODUCT_NAME;
@@ -62,6 +67,13 @@ export function Landing({
   }
   const served = list.spaces.filter(isServed);
   const closed = notOpen(list);
+  const opened = (answer: WayOutAnswer) => {
+    openedFor(answer.id, answer.copy);
+    void navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } });
+  };
+  const changed = () => {
+    setReads((n) => n + 1);
+  };
   const note = unknown ? (
     <p className={styles.line} role="alert" data-part="unknown-space">
       {t("app.unknownSpace")}
@@ -74,7 +86,12 @@ export function Landing({
           note === null && closed.length === 0 ? null : (
             <>
               {note}
-              <NotOpenNotes spaces={closed} className={styles.line} />
+              <NotOpenNotes
+                spaces={closed}
+                className={styles.line}
+                onOpened={opened}
+                onChanged={changed}
+              />
             </>
           )
         }
@@ -109,7 +126,7 @@ export function Landing({
           </li>
         ))}
       </ul>
-      <NotOpenNotes spaces={closed} className={styles.line} />
+      <NotOpenNotes spaces={closed} className={styles.line} onOpened={opened} onChanged={changed} />
     </main>
   );
 }

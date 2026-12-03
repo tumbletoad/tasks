@@ -1,0 +1,34 @@
+/* The one button out of a state that is not open, what it is doing, and why it did not work. */
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Empty, the live region takes no room: the gap before it is taken back. */
+.status:empty {
+  margin-top: -6px;
+}
+
+.status,
+.error {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.status {
+  color: var(--k-muted);
+}
+
+.error {
+  color: var(--k-late);
+}
+
+/* A folder in the service's words wraps as one piece, on a line of its own when it is long. */
+.folder {
+  display: inline-block;
+  max-width: 100%;
+}

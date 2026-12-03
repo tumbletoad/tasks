@@ -5,6 +5,9 @@
 import type { Api } from "../api.ts";
 import { SPACE_ID } from "../route.ts";
 
+/** The button that gets a space out of a state that is not open (WayOut.tsx). */
+export type PageWay = "again" | "upgrade" | "recover";
+
 export interface SpaceItem {
   readonly id: string;
   readonly name: string;
@@ -22,6 +25,8 @@ export interface SpaceItem {
   readonly folder?: string;
   /** The copy it is served as, while it is served: what a call about that copy names. */
   readonly copy?: string;
+  /** The button that gets it out of its state, where one press does. */
+  readonly action?: PageWay;
 }
 
 /** A space that never opened: it has no name yet, and its ID only as its entry names it. */
@@ -30,6 +35,8 @@ export interface UnopenedSpace {
   readonly state: string;
   readonly reason?: string;
   readonly message?: string;
+  readonly folder?: string;
+  readonly action?: PageWay;
 }
 
 export interface SpaceList {
@@ -40,6 +47,9 @@ export interface SpaceList {
 }
 
 const REASON = /^[a-z_]{1,40}$/u;
+
+const isWay = (value: unknown): value is PageWay =>
+  value === "again" || value === "upgrade" || value === "recover";
 const COPY = /^[0-9a-f]{24}$/u;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -51,7 +61,10 @@ export const isServed = (space: SpaceItem | UnopenedSpace): boolean =>
 
 /** A space the person cannot open now, and what to tell them. */
 export interface NotOpen {
+  readonly id?: string;
   readonly name?: string;
+  readonly folder?: string;
+  readonly action?: PageWay;
   /** `opening`, or another word when the service gave no words of its own. */
   readonly why: string;
   /** Why, and what to do, in the service's words. */
@@ -63,6 +76,9 @@ export function notOpen(list: SpaceList): NotOpen[] {
   const of = (s: SpaceItem | UnopenedSpace) => ({
     why: s.state === "opening" ? "opening" : (s.reason ?? "other"),
     ...(s.message === undefined ? {} : { message: s.message }),
+    ...(s.id === undefined ? {} : { id: s.id }),
+    ...(s.folder === undefined ? {} : { folder: s.folder }),
+    ...(s.action === undefined ? {} : { action: s.action }),
   });
   return [
     ...list.spaces
@@ -115,9 +131,11 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
   const reasonOf = (s: Record<string, unknown>) => {
     const reason = s["reason"];
     const message = s["message"];
+    const action = s["action"];
     return {
       ...(typeof reason === "string" && REASON.test(reason) ? { reason } : {}),
       ...(typeof message === "string" && message.length <= 2000 ? { message } : {}),
+      ...(isWay(action) ? { action } : {}),
     };
   };
   const backupOf = (s: Record<string, unknown>) => {
@@ -170,6 +188,7 @@ export async function listSpaces(api: Api): Promise<SpaceList> {
               ...(typeof s["id"] === "string" && SPACE_ID.test(s["id"]) ? { id: s["id"] } : {}),
               state: s["state"],
               ...reasonOf(s),
+              ...(typeof s["folder"] === "string" ? { folder: s["folder"] } : {}),
             },
           ]
         : [],

@@ -24,12 +24,6 @@
   margin: 0 0 4px;
 }
 
-/* A folder in the service's words wraps as one piece, on a line of its own when it is long. */
-.folder {
-  display: inline-block;
-  max-width: 100%;
-}
-
 /* Empty, the live region takes no room: the gap before it is taken back. */
 .status:empty {
   margin-top: -8px;
