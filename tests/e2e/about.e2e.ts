@@ -30,7 +30,7 @@ function olderWindow(): void {
   });
 }
 
-const ADDRESS = (world: World) => `/s/${world.mira.id}/inbox?settings=about`;
+const ADDRESS = (world: World) => `/s/${world.mira.id}/settings/about`;
 
 async function open(page: Page, world: World): Promise<void> {
   await signIn(page, world, ADDRESS(world));
@@ -217,7 +217,7 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
   });
 
   test("“licence” finds the terms on About and leads to them", async ({ page, world }) => {
-    await signIn(page, world, `/s/${world.mira.id}/inbox?settings=appearance`);
+    await signIn(page, world, `/s/${world.mira.id}/settings/appearance`);
     await showsSpace(page, world.mira.name);
     await find(page).fill("licence");
     await page.keyboard.press("Enter");
