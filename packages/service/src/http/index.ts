@@ -83,6 +83,7 @@ export {
 export {
   BUILD_PLACEHOLDER,
   builtinUi,
+  VERSION_PLACEHOLDER,
   indexProblems,
   integrity,
   loadUiFolder,
