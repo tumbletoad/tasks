@@ -443,9 +443,9 @@ export {
   deleteBookkeeping,
   deleteData,
   planDeletion,
-  RegistrationUnreadable,
   type Deleted,
   type Deletion,
   type DeletionPlan,
-  type PlannedSpace,
+  type ElsewhereSpace,
+  type FoundSpace,
 } from "./delete.ts";

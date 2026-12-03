@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { newId } from "@ttasks/storage";
@@ -523,6 +523,11 @@ function registered(root: string): { id: string; backups: string } {
     `[[spaces]]\nid = "${id}"\npath = '${join(root, "spaces", "mine")}'\n`,
     { mode: 0o600 },
   );
+  // What makes the folder a space: a space.json that names it.
+  writeFileSync(
+    join(root, "spaces", "mine", "space.json"),
+    JSON.stringify({ tasks_space: 1, space_id: id }),
+  );
   const backups = `${root}-backups`;
   work.push(backups);
   mkdirSync(join(backups, id), { recursive: true });
@@ -588,10 +593,13 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
   );
 
   test.runIf(linux || process.platform === "win32")(
-    "--delete-settings: the spaces, their backups and the skills stay as they were; the rest goes",
+    "--delete-settings: the spaces, their backups, the skills and an agent's report stay as they were; the rest goes",
     async () => {
       const { root, versionFolder } = installHere();
       const { id, backups } = registered(root);
+      const report = join(root, "state", "workdirs", `space-${id}`, "report.md");
+      mkdirSync(dirname(report), { recursive: true });
+      writeFileSync(report, "what the agent found");
       const ran = await run(["uninstall", "--yes", "--delete-settings"], {
         home: root,
         tty: true,
@@ -599,7 +607,9 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
       });
       expect(ran.code, ran.stderr + ran.stdout).toBe(0);
       expect(ran.stdout).toContain("its settings are deleted.");
-      expect(readdirSync(root).sort()).toEqual(["notes.txt", "skills", "spaces"]);
+      expect(ran.stdout).toContain(`${dirname(report)}: what an agent made there`);
+      expect(readdirSync(root).sort()).toEqual(["notes.txt", "skills", "spaces", "state"]);
+      expect(readFileSync(report, "utf8")).toBe("what the agent found");
       expect(readFileSync(join(root, "spaces", "mine", "space.db"), "utf8")).toBe("tasks");
       expect(readFileSync(join(root, "skills", "mine", "SKILL.md"), "utf8")).toBe("my skill");
       expect(readFileSync(join(backups, id, "backup-1.db"), "utf8")).toBe("backup");
@@ -690,23 +700,47 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
   );
 
   test.runIf(linux || process.platform === "win32")(
-    "a registration that cannot be read stops it before anything is changed",
+    "a registration that cannot be read is named in one line, and the uninstall goes on",
     async () => {
       const { root, versionFolder } = installHere();
-      registered(root);
+      const { backups } = registered(root);
       writeFileSync(join(root, "config", "machine.toml"), "[[spaces]\nid = ");
-      const s = steps();
       const ran = await run(["uninstall", "--yes", "--delete-data"], {
         home: root,
         tty: true,
-        main: { versionFolder, uninstallSteps: s.uninstallSteps },
+        main: { versionFolder, uninstallSteps: steps().uninstallSteps },
       });
-      expect(ran.code).toBe(1);
-      expect(ran.stderr).toContain("cannot be read");
-      expect(ran.stderr).toContain("Nothing was changed.");
-      expect(s.calls).toEqual([]);
-      expect(existsSync(join(root, "versions"))).toBe(true);
-      expect(existsSync(join(root, "spaces", "mine", "space.db"))).toBe(true);
+      expect(ran.code, ran.stderr + ran.stdout).toBe(0);
+      expect(ran.stdout).toContain(
+        `${join(root, "config", "machine.toml")} cannot be read, so a space outside`,
+      );
+      expect(readdirSync(root)).toEqual(["notes.txt"]);
+      expect(existsSync(backups)).toBe(false);
+    },
+  );
+
+  test.runIf(linux && process.getuid?.() !== 0)(
+    "a file in state/tmp that cannot go stops the uninstall with the program still there",
+    async () => {
+      const { root, versionFolder } = separateInstall();
+      registered(root);
+      const tmp = join(root, "state", "tmp");
+      mkdirSync(tmp);
+      writeFileSync(join(tmp, "held.tmp"), "");
+      chmodSync(tmp, 0o500);
+      try {
+        const ran = await run(["uninstall", "--yes", "--delete-settings"], {
+          home: root,
+          tty: true,
+          main: { versionFolder, uninstallSteps: steps().uninstallSteps },
+        });
+        expect(ran.code).toBe(1);
+        expect(ran.stdout).toMatch(/Stopped +.*held\.tmp: no permission; it may be partly gone/);
+        expect(existsSync(join(root, "versions", "1.0.0"))).toBe(true);
+        expect(existsSync(join(root, "state", "install.json"))).toBe(true);
+      } finally {
+        chmodSync(tmp, 0o700);
+      }
     },
   );
 });

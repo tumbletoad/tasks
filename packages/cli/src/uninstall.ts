@@ -323,23 +323,15 @@ async function uninstall(
     }
     throw error;
   }
-  let deletionPlan: DeletionPlan | undefined;
-  if (deletion !== undefined) {
-    try {
-      deletionPlan = files.planDeletion(
-        layout,
-        deletion,
-        plan.created,
-        plan.removals.map((r) => r.path),
-      );
-    } catch (error) {
-      if (!(error instanceof files.RegistrationUnreadable)) throw error;
-      io.stderr(
-        `${error.file} cannot be read, and it says where your spaces are, so ${CLI_NAME} uninstall cannot tell what to delete. Nothing was changed.\n`,
-      );
-      return 1;
-    }
-  }
+  const deletionPlan: DeletionPlan | undefined =
+    deletion === undefined
+      ? undefined
+      : files.planDeletion(
+          layout,
+          deletion,
+          plan.created,
+          plan.removals.map((r) => r.path),
+        );
   const facts: UninstallFacts = {
     platform: io.platform,
     root: plan.root,
@@ -419,10 +411,19 @@ async function uninstall(
     // be moved there.
     holding = join(layout.tmp, `${PRODUCT_ID}-uninstall-${randomBytes(6).toString("hex")}`);
   }
+  let went: Deleted = { deleted: [] };
   if (deleting !== undefined) {
-    const went = await steps.deleteData(deleting, layout);
+    went = await steps.deleteData(deleting, layout);
     if (went.failed !== undefined) {
-      io.stdout(deletionStoppedMessage({ ...went, failed: went.failed }, flag, style));
+      io.stdout(
+        deletionStoppedMessage(
+          deleting,
+          { ...went, failed: went.failed },
+          flag,
+          io.platform,
+          style,
+        ),
+      );
       return 1;
     }
   }
@@ -436,7 +437,7 @@ async function uninstall(
   const aside = holding !== undefined && done.aside.length > 0 ? holding : undefined;
   const after: Deleted & { readonly later: readonly string[] } =
     deleting !== undefined && done.failed.length === 0
-      ? files.deleteBookkeeping(deleting, layout, aside)
+      ? files.deleteBookkeeping(deleting, layout)
       : { deleted: [], later: [] };
   // Its own node.exe and launcher still run, and maybe another of its processes: a hidden helper
   // removes their files once they ended, then the folders around them that are empty then.
@@ -461,6 +462,7 @@ async function uninstall(
         removed: done.removed,
         kept: done.kept,
         failed: [...done.failed, ...(after.failed === undefined ? [] : [after.failed])],
+        deleted: [...went.deleted, ...after.deleted],
       },
       style,
     ),
