@@ -393,7 +393,7 @@ describe("[A2.install.windows-uninstall] the per-user Windows install's uninstal
       const theirs = start(other);
       await Promise.all([ours.spawned, theirs.spawned]);
       try {
-        expect((await endRunning(layout, 1_000)).left).toEqual([]);
+        expect((await endRunning(layout)).left).toEqual([]);
         await ours.ended;
         expect(ours.child.exitCode !== null || ours.child.signalCode !== null).toBe(true);
         expect(theirs.child.exitCode).toBeNull();
