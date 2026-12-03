@@ -7,10 +7,11 @@
 // incarnations, and a base or cursor from before the claim no longer matches.
 //
 // Two kinds: `restore_claim`, which a restore in place makes in its staging folder before the swap,
-// and `claim`, which makes a read-only copy (a backup restored into a new folder) this machine's
-// authority. Either ends the read-only copy state: the same transaction clears `space.transfer`,
-// where a restore into a new folder marks the copy (restore.ts), so the claim and the end of the
-// copy state commit together or not at all.
+// and `claim`, which makes a space this machine does not write its own where it is: a read-only
+// copy (a backup restored into a new folder), or a space another machine or an earlier install
+// wrote. Either ends the read-only copy state: the same transaction clears `space.transfer`, where a
+// restore into a new folder marks the copy (restore.ts), so the claim and the end of the copy state
+// commit together or not at all.
 //
 // A copy comes from an earlier state, so its counter of task references may stand below references
 // this machine has given out since in the space elsewhere. The claim raises the counter to the
@@ -57,23 +58,32 @@ export interface Claim {
 
 const SPACE = "SELECT * FROM space WHERE one = 1";
 
+/** Whether `machineId` may claim the space: a read-only copy, or a space another machine writes. */
+export const claimable = (space: SpaceRow, machineId: Id<"m">): boolean =>
+  space.transfer !== null || space.authority.machineId !== machineId;
+
 /**
- * Claims the read-only copy that `opened` holds as its writer (opened with `read_only_copy`
- * allowed, under its process's claim: the storage worker's claimSpace), then rewrites space.json.
- * A crash between the claim's commit and space.json leaves a stale space.json, which the next
- * writer's open rebuilds from the database. The caller closes the connection.
+ * Claims the space that `opened` holds as its writer (opened with `read_only_copy` and
+ * `older_revision` allowed, under its process's claim: the storage worker's claimSpace), then
+ * rewrites space.json. Once the claim committed it is the result: a space.json that cannot be
+ * written, or a crash before it is, leaves a stale one, which the next writer's open rebuilds from
+ * the database. The caller closes the connection.
  */
 export function claimCopy(
   opened: OpenedSpace,
   options: Omit<ClaimOptions, "kind"> & { appVersion: string; steps: readonly SchemaStep[] },
 ): Claim {
-  if (opened.role !== "writer" || !opened.readOnlyReasons.includes("read_only_copy")) {
-    throw misuse("Only a read-only copy is claimed");
+  if (opened.role !== "writer" || !claimable(opened.space, options.machineId)) {
+    throw misuse("Only a read-only copy or another machine's space is claimed");
   }
   const position = stepPosition(options.steps, encodeRevision(opened.revision));
   if (position.state !== "known") throw misuse("The writer opened a revision it does not know");
   const claim = claimSpace(opened.conn, { ...options, kind: "claim" });
-  writeManifest(opened.folder, manifestFor(claim.space, position.step, options.appVersion));
+  try {
+    writeManifest(opened.folder, manifestFor(claim.space, position.step, options.appVersion));
+  } catch {
+    // The next writer's open rebuilds it.
+  }
   return claim;
 }
 

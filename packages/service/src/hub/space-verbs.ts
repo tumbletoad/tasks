@@ -222,6 +222,21 @@ export function viewNotKept(state: string): AppError {
   });
 }
 
+/** A claim that failed: before its commit, so the space is as it was. */
+function claimFailure(error: unknown): AppError {
+  if (
+    error instanceof StorageError &&
+    (error.code === "BACKUP_FAILED" || error.code === "BUNDLE_LIMIT_EXCEEDED")
+  ) {
+    const full = error.code === "BUNDLE_LIMIT_EXCEEDED";
+    return new AppError({
+      ...storageFailureBody(error.code),
+      message: `No backup could be made, so nothing was changed${full ? ": the disk is nearly full" : ""}.`,
+    });
+  }
+  return failure(error);
+}
+
 /** A storage failure, or a worker's code, as A3's error body. */
 function failure(error: unknown): AppError {
   if (error instanceof AppError) return error;
@@ -314,21 +329,13 @@ function existsAnswer(error: AppError, folder: string): AppError {
   });
 }
 
-/**
- * Why a space that is not a restored copy is not claimed, and the way that works: another
- * machine's space is copied through an export bundle, whose restore is a copy this machine claims
- * (A6 3.5; a transfer comes with M3.08).
- */
+/** Whether `space/claim` takes the space as it is now: a restored copy, or another's space. */
+const claimable = (view: SpaceView): boolean =>
+  view.state === "read_only" &&
+  (view.reason === "read_only_copy" || view.reason === "not_authority");
+
+/** Why a space is not claimed now. */
 function notClaimable(view: SpaceView): AppError {
-  if (view.state === "read_only" && view.reason === "not_authority") {
-    return new AppError({
-      code: "invalid_input",
-      message:
-        "This space belongs to another machine, so it is not claimed where it is. Make a copy of it this machine's: export it, close it, restore the bundle into a new folder and claim that copy.",
-      hint: `${CLI_NAME} space export <folder>; ${CLI_NAME} space close <folder>; ${CLI_NAME} space restore <bundle> --to <new folder>; ${CLI_NAME} space claim <new folder>`,
-      data: { issues: [{ path: "space", message: "Another machine's space" }] },
-    });
-  }
   // A restored copy that something else keeps read-only (a synced folder, a newer build): that
   // comes first, in its own words.
   if (view.restored !== undefined && view.message !== undefined) {
@@ -343,9 +350,8 @@ function notClaimable(view: SpaceView): AppError {
     message:
       view.state === "open"
         ? "This space takes writes on this machine already: there is nothing to claim."
-        : "Only a restored copy is claimed, and this space is not one.",
-    hint: `${CLI_NAME} space list shows a restored copy as read_only: read_only_copy.`,
-    data: { issues: [{ path: "space", message: "Not a restored copy" }] },
+        : "Only a restored copy, or a space another computer used last, is claimed, and this space is neither.",
+    data: { issues: [{ path: "space", message: "Not a restored copy or another's space" }] },
   });
 }
 
@@ -984,14 +990,16 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     "space/claim": async (params, cls) => {
       userOnly(cls);
       const view = find(required(params, "space"));
-      if (view.state !== "read_only" || view.reason !== "read_only_copy") {
-        throw notClaimable(view);
-      }
+      if (!claimable(view)) throw notClaimable(view);
+      // Its backup comes first, into the space's backups folder and nowhere else.
+      const folder = backupsOf(view);
+      const dir = readyBackupsFolder(folder);
+      if (dir === undefined || !existsSync(dir)) throw backupsAway(folder.dir);
       let change;
       try {
         change = await manager.claim(view.entry);
       } catch (error) {
-        throw failure(error);
+        throw claimFailure(error);
       }
       // The claimed copy is the space from now on, also after a restart: every other entry of the
       // space (none of them is served while this one is) is recorded closed, so the list shows this
@@ -1002,6 +1010,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         space: describe(claimed),
         epoch: change.epoch,
         incarnation: change.incarnation,
+        backup: change.backup,
         warning: CLAIM_WARNING,
         ...remember(claimed, true, { others: { keep: [] } }),
       };

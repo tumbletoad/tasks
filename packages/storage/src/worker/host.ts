@@ -26,7 +26,8 @@ import { fsCall } from "../files.ts";
 import { osRandom } from "../ids.ts";
 import { migrateOpened, type MigrateSeams } from "../migrate/runner.ts";
 import { configureConnection, openSpaceConnection, openUnconfigured } from "../open.ts";
-import { claimCopy } from "../restore/claim.ts";
+import { provenBackup } from "../backup/barrier.ts";
+import { claimable, claimCopy } from "../restore/claim.ts";
 import { checkSwapPath } from "../restore/folders.ts";
 import { recoverSpaceWith } from "../restore/recover.ts";
 import { restoreInPlaceWith, type RestoreSeams } from "../restore/restore.ts";
@@ -154,8 +155,11 @@ function checkPurpose(purpose: unknown): WriterPurpose {
     if (!Array.isArray(epochs)) throw misuse("A claim names the epochs this machine knows");
     const floor = p["refFloor"];
     if (floor !== undefined && typeof floor !== "number") throw misuse("refFloor is a number");
+    const dir = p["backupDir"];
+    if (typeof dir !== "string") throw misuse("A claim names the folder of its backup");
     return {
       kind: "claim",
+      backupDir: dir,
       knownEpochs: epochs as number[],
       ...(floor === undefined ? {} : { refFloor: floor }),
     };
@@ -395,13 +399,16 @@ export function serve(
         return { ...spaceInfo(handle, ready), ...(migration === undefined ? {} : { migration }) };
       };
 
-      /** Claims a read-only copy on its writer's connection. The caller closes it. */
+      /**
+       * Claims the space on its writer's connection, behind `backup`. The caller closes it.
+       */
       const claimHeld = (
         handle: number,
         opened: OpenedSpace,
         machine: MachineInfo,
         goal: Extract<WriterPurpose, { kind: "claim" }>,
         appVersion: string | undefined,
+        backup: string,
       ): OpenedSpaceInfo => {
         const claim = claimCopy(opened, {
           machineId: machine.id,
@@ -419,7 +426,7 @@ export function serve(
             // The claim ended the copy state. An older revision is migrated by the next writer.
             readOnlyReasons: opened.readOnlyReasons.filter((r) => r !== "read_only_copy"),
           }),
-          claim,
+          claim: { ...claim, backup },
         };
       };
 
@@ -508,14 +515,42 @@ export function serve(
           return hold(literalPath(opening.dbPath), (handle) => ({
             lock,
             proceed: async () => {
-              const opened = opening.finish();
               if (goal.kind === "claim") {
+                // Whether it may be claimed, and its backup, before phase 2 changes anything in
+                // the folder (the writer's pragmas, a rebuilt space.json): a failure leaves the
+                // space as it was.
+                let backup: string;
                 try {
-                  return claimHeld(handle, opened, record, goal, appVersion);
+                  if (!claimable(opening.space, record.id)) {
+                    throw misuse("Only a read-only copy or another machine's space is claimed");
+                  }
+                  backup = (
+                    await provenBackup(
+                      checked,
+                      dir,
+                      {
+                        kind: "pre-claim",
+                        backupDir: goal.backupDir,
+                        ...(appVersion === undefined ? {} : { appVersion }),
+                        ...(busyTimeoutMs === undefined ? {} : { busyTimeoutMs }),
+                      },
+                      migrateSeams.backup === undefined
+                        ? { steps }
+                        : { ...migrateSeams.backup, steps },
+                    )
+                  ).name;
+                } catch (error) {
+                  opening.abandon();
+                  throw error;
+                }
+                const opened = opening.finish();
+                try {
+                  return claimHeld(handle, opened, record, goal, appVersion, backup);
                 } finally {
                   opened.conn.close();
                 }
               }
+              const opened = opening.finish();
               try {
                 return await attachWriter(handle, opened, record, {
                   ...settings,

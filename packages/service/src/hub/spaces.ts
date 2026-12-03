@@ -1151,18 +1151,31 @@ export class SpaceManager {
   }
 
   /**
-   * Claims a read-only copy (A1 3.18, A6 3.5): a new epoch above every one this machine has seen
-   * and a new incarnation, under the space's writer.lock, then opens it as this machine's.
+   * Makes the space this machine's where it is (A1 3.18, A6 3.5): a read-only copy, or a space
+   * another machine or an earlier install wrote. Behind a proven backup into the space's backups
+   * folder, a new epoch above every one this machine has seen and a new incarnation, under the
+   * space's writer.lock; then it opens as this machine's, and an older revision is upgraded as
+   * any of this machine's spaces is. A failure before the claim's commit leaves the space as it
+   * was; once it committed, the claim is the result whatever its open then finds.
    */
-  async claim(entry: number): Promise<SpaceChange> {
+  async claim(entry: number): Promise<SpaceChange & { readonly backup: string }> {
     const space = this.#space(entry);
-    if (space.state !== "read_only" || space.reason !== "read_only_copy") {
-      throw new StorageError("STORAGE_MISUSE", "Only a read-only copy is claimed");
+    if (
+      space.state !== "read_only" ||
+      (space.reason !== "read_only_copy" && space.reason !== "not_authority")
+    ) {
+      throw new StorageError("STORAGE_MISUSE", "Only a read-only copy or another machine's space");
     }
-    return this.#changed(space, async (worker, settings) => {
+    let backup = "";
+    const change = await this.#changed(space, async (worker, settings) => {
       const refFloor = await this.#refFloor(space, worker);
+      const backups = backupsFolderOf(settings, this.#options.backups, space.registered);
       const claim = await worker.claimSpace(space.folder, {
         machine: this.#options.machine,
+        // The folder must still hold the space the entry names.
+        spaceId: space.registered,
+        // A folder that is not there stays so: the backup is refused, and nothing is claimed.
+        backupDir: readyBackupsFolder(backups) ?? backups.dir,
         knownEpochs: knownEpochs(settings),
         ...(refFloor === undefined ? {} : { refFloor }),
         holder: this.#holderFacts,
@@ -1171,11 +1184,13 @@ export class SpaceManager {
           this.#watch(space, worker, lock);
         },
       });
+      backup = claim.backup;
       return {
         spaceId: claim.space.spaceId,
         change: { epoch: claim.epoch, incarnation: claim.incarnation },
       };
     });
+    return { ...change, backup };
   }
 
   /**

@@ -67,8 +67,8 @@ export interface OpenedSpaceInfo {
   manifestRebuilt: boolean;
   /** The migration the writer's open ran before it attached the write path (A1 3.17). */
   migration?: MigrationReport;
-  /** A claim's result. The worker closed the connection after the claim. */
-  claim?: Claim;
+  /** A claim's result, with its pre-claim backup's name. The worker closed the connection after it. */
+  claim?: Claim & { backup: string };
   /** The space's authority (A1 3.1, A6 3.5): only this machine's writer writes. */
   authority: { machineId: Id<"m">; epoch: number; incarnation: Id<"ai"> };
   /**
@@ -101,8 +101,11 @@ export interface MigrationReport {
 export type WriterPurpose =
   /** The writer: migrated first when the space's revision is older, then the write path. */
   | { kind: "write"; backupDir?: string }
-  /** A claim of a read-only copy (A1 3.18): the claim commit, then the connection closes. */
-  | { kind: "claim"; knownEpochs: number[]; refFloor?: number };
+  /**
+   * A claim of a read-only copy or of another machine's space (A1 3.18): a proven backup into
+   * `backupDir`, the claim commit, then the connection closes.
+   */
+  | { kind: "claim"; backupDir: string; knownEpochs: number[]; refFloor?: number };
 
 /** An opened connection. A writer's is held until `proceed`. */
 export interface OpenedFile {
