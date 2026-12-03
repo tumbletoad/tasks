@@ -302,6 +302,24 @@ describe("[A7.3.12.m5-14.folders-list] The chooser lists folders by name, bounde
     });
   });
 
+  it("[A7.3.12.found.place] begins at the folder spaces go to, after the home, when asked and when it is there: the home's listing hides it", async () => {
+    const fs = fakeFs({
+      "/home/mira": { ".ttasks": "dir", work: "dir" },
+      "/home/mira/.ttasks/spaces": {},
+    });
+    const spaces = "/home/mira/.ttasks/spaces";
+    const projects = [{ id: "p_1", name: "Notes", stored: "~/.ttasks/spaces/notes" }];
+    expect(await listFolders("", linux(fs, { spaces, projects }))).toMatchObject({
+      places: [{ folder: "~" }, { folder: "~/.ttasks/spaces", spaces: true }],
+    });
+    expect(await listFolders("~/", linux(fs, { spaces }))).toMatchObject({
+      folders: [{ name: "work" }],
+    });
+    expect(await listFolders("", linux(fakeFs({}), { spaces }))).toMatchObject({
+      places: [{ folder: "~" }],
+    });
+  });
+
   it("on Windows: the drives that answer, a share by its server and name, and ~ as the home", async () => {
     const fs = fakeFs(
       {

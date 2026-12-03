@@ -65,6 +65,7 @@ export const SPACE_ACTIONS: readonly string[] = [
   "propose",
   "create",
   "open",
+  "found",
   "files",
   "refresh",
 ];

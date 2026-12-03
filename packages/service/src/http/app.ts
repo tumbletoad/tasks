@@ -178,6 +178,8 @@ export interface UiSpaces {
   readonly propose: UiVerb;
   readonly create: UiVerb;
   readonly open: UiVerb;
+  /** The spaces in the folder new spaces go to that this machine does not list. */
+  readonly found: UiVerb;
   readonly files: UiVerb;
   readonly refresh: UiVerb;
 }
@@ -959,6 +961,7 @@ export class HttpApp {
         action === "propose" ||
         action === "create" ||
         action === "open" ||
+        action === "found" ||
         action === "files" ||
         action === "refresh"
       ) {

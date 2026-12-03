@@ -13,6 +13,8 @@ export interface Choice {
   readonly link?: true;
   /** A place: the project whose folder it holds. */
   readonly project?: string;
+  /** A place: the folder new spaces go to. */
+  readonly spaces?: true;
 }
 
 /** The choices for a listing; `make` offers to make the folder whose name was typed. */
@@ -30,6 +32,7 @@ export function choicesOf(listing: FolderListing | undefined, make: boolean): Ch
               label: place.folder,
               value: `${place.folder}${sep}`,
               ...(place.project === undefined ? {} : { project: place.project }),
+              ...(place.spaces === undefined ? {} : { spaces: true }),
             },
       ),
       ...listing.roots.map((root): Choice => ({
