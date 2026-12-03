@@ -90,8 +90,8 @@ const linesRead = (page: Page): Promise<void> =>
  * From now on in this tab, the welcome's lines and its button's waking stand still where they
  * begin, the moment they are made, so a test sees each state for as long as it likes.
  */
-const holdWelcome = (page: Page): Promise<void> =>
-  page.addInitScript(() => {
+async function holdWelcome(page: Page): Promise<void> {
+  await page.addInitScript(() => {
     const hold = () => {
       for (const animation of document.getAnimations()) {
         const target = (animation.effect as KeyframeEffect | null)?.target;
@@ -111,6 +111,7 @@ const holdWelcome = (page: Page): Promise<void> =>
       attributes: true,
     });
   });
+}
 
 /** The welcome's lines as they fade in: when each starts and how long it takes, in ms. */
 const lineTimes = (page: Page) =>
