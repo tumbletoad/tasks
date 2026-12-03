@@ -1,8 +1,8 @@
 // Settings > About: the version of each part of TTasks that runs here (the service, this page,
 // this window or a browser tab, the Agent Monitor), the platform, updates, where the program, the
-// data and the backups are, and the licence, privacy and website. After an update the parts can
-// run different builds: the one that differs says what brings it in line. The section shows once
-// the service answered, whole, so nothing moves when an answer comes late.
+// data and the backups are, and the licence, privacy and website. After an update the service runs
+// another build than this page: About names it and offers what the page's bar offers. The section
+// shows once the service answered, whole, so nothing moves when an answer comes late.
 import { WEBSITE } from "@ttasks/brand";
 import type { AboutView } from "@ttasks/contracts/about";
 import { Fragment, useCallback, useEffect, useState } from "react";
@@ -11,11 +11,18 @@ import { StaleBuild } from "../api.ts";
 import { desktop } from "../desktop.ts";
 import { useT } from "../i18n/intl.tsx";
 import { pageBuild } from "../served.ts";
-import { detailsText, versionFacts, windowDiffers, type Fact, type WindowBuild } from "./about.ts";
+import {
+  detailsText,
+  versionFacts,
+  type Fact,
+  type ServiceSaid,
+  type WindowBuild,
+} from "./about.ts";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Settings.module.css";
+import { staleWay } from "./stale.ts";
 import { Updates } from "./Updates.tsx";
 import { useUpdates } from "./updates.ts";
 
@@ -30,7 +37,7 @@ const styles = classes(css, [
   "status",
 ]);
 
-type Answer = AboutView | "stale" | "unreachable";
+type Answer = Exclude<ServiceSaid, AboutView> | AboutView;
 
 /** This window's build, or a browser tab's word. */
 const windowBuild = (): WindowBuild => (desktop === undefined ? "browser" : desktop.build);
@@ -80,20 +87,21 @@ export function About() {
   const read = useCallback(() => {
     if (api === undefined) return;
     api.about().then(setAnswer, (error: unknown) => {
-      setAnswer(error instanceof StaleBuild ? "stale" : "unreachable");
+      setAnswer(error instanceof StaleBuild ? { stale: error.service } : "unreachable");
     });
   }, [api]);
   useEffect(read, [read]);
+  // An update that ended while About was open: the service's answer names its new build.
+  const { replaced } = updates;
+  useEffect(() => {
+    if (replaced) read();
+  }, [replaced, read]);
 
-  const stale = updates.replaced || answer === "stale";
-  if (answer === undefined && !stale) return null;
-  const view = typeof answer === "object" && !stale ? answer : undefined;
-  const own = windowBuild();
-  const versions = versionFacts(t, {
-    service: stale ? "newer" : (view ?? "unreachable"),
-    page: pageBuild(),
-    window: own,
-  });
+  if (answer === undefined) return null;
+  const stale = typeof answer === "object" && "stale" in answer;
+  const view = typeof answer === "object" && !("stale" in answer) ? answer : undefined;
+  const versions = versionFacts(t, { service: answer, page: pageBuild(), window: windowBuild() });
+  const way = staleWay(t);
   const installed = updates.view?.installed ?? null;
   const running = updates.view?.running ?? "";
 
@@ -115,17 +123,11 @@ export function About() {
         <Facts facts={versions} />
         {stale ? (
           <>
-            <p className={styles.status} role="status">
-              {t("updates.replaced")}
+            <p className={styles.status} role="status" data-part="stale">
+              {way.said}
             </p>
-            <Button
-              className={styles.button}
-              data-primary=""
-              onPress={() => {
-                location.reload();
-              }}
-            >
-              {t("app.reload")}
+            <Button className={styles.button} data-primary="" onPress={way.run}>
+              {way.action}
             </Button>
           </>
         ) : view === undefined ? (
@@ -137,20 +139,11 @@ export function About() {
               {t("about.again")}
             </Button>
           </>
-        ) : (
-          <>
-            {windowDiffers(own, view.service) ? (
-              <p className={styles.status} role="status" data-part="window-differs">
-                {t("about.windowDiffers", { window: own.version, version: view.service.version })}
-              </p>
-            ) : null}
-            {installed !== null && installed !== running ? (
-              <p className={styles.status} role="status">
-                {t("app.installed", { version: installed, running })}
-              </p>
-            ) : null}
-          </>
-        )}
+        ) : installed !== null && installed !== running ? (
+          <p className={styles.status} role="status" data-part="installed">
+            {t("app.installed", { version: installed, running })}
+          </p>
+        ) : null}
         <Button className={styles.button} onPress={copy}>
           {t("about.copy")}
         </Button>

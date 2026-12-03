@@ -1,6 +1,5 @@
 // What Settings > About says of the parts of TTasks that run, apart from how it shows them: each
-// part's version as a fact, which part runs another build than the service, and the details Copy
-// details puts on the clipboard. The details are the versions as the page shows them, nothing
+// part's version as a fact, and the details Copy details puts on the clipboard. The details are the versions as the page shows them, nothing
 // more: no path, no name of a space, a project or a person, and no token.
 import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
 import type { MonitorBuild } from "@ttasks/contracts/monitor";
@@ -16,14 +15,11 @@ export interface Fact {
   readonly machine?: boolean;
 }
 
-/** What About knows of the service: its answer, that it did not answer, or that it runs a newer build. */
-export type ServiceSaid = AboutView | "unreachable" | "newer";
-
-/** Whether the window runs another build than the service: then it should be started again. */
-export const windowDiffers = (window: WindowBuild, service: AboutBuild): window is AboutBuild =>
-  window !== null &&
-  window !== "browser" &&
-  (window.version !== service.version || window.build !== service.build);
+/**
+ * What About knows of the service: its answer, that it did not answer, or that it runs another
+ * build than this page, which it named or not.
+ */
+export type ServiceSaid = AboutView | "unreachable" | { readonly stale: AboutBuild | undefined };
 
 const buildText = (t: Translate, build: AboutBuild | MonitorBuild): string =>
   build.build === null
@@ -59,10 +55,12 @@ export function versionFacts(
     {
       name: t("about.service"),
       value:
-        service === "newer"
-          ? t("about.newer")
-          : service === "unreachable"
-            ? t("about.unreachable")
+        service === "unreachable"
+          ? t("about.unreachable")
+          : "stale" in service
+            ? service.stale === undefined
+              ? t("about.unknown")
+              : buildText(t, service.stale)
             : buildText(t, service.service),
     },
     { name: t("about.page"), value: page === null ? t("about.unknown") : buildText(t, page) },
@@ -76,7 +74,7 @@ export function versionFacts(
             : buildText(t, window),
     },
   ];
-  if (typeof service === "object") {
+  if (typeof service === "object" && !("stale" in service)) {
     facts.push(
       { name: t("about.monitor"), value: monitorText(t, service.monitor) },
       { name: t("about.system"), value: service.platform, machine: true },

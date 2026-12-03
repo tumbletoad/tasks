@@ -226,6 +226,9 @@ importers:
       '@ttasks/service':
         specifier: workspace:*
         version: link:../../packages/service
+      '@ttasks/web':
+        specifier: workspace:*
+        version: link:../../packages/web
     devDependencies:
       electron:
         specifier: 44.10.1

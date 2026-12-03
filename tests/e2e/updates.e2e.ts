@@ -38,7 +38,13 @@ async function answerAsAnInstall(
     statuses.status === NEW_BUILD
       ? route.fulfill({
           status: 409,
-          json: { error: { code: "conflict", message: "", data: { reason: "build" } } },
+          json: {
+            error: {
+              code: "conflict",
+              message: "",
+              data: { reason: "build", service: { version: "0.4.0", build: "new" } },
+            },
+          },
         })
       : route.request().url().endsWith("/about")
         ? route.continue()
@@ -116,7 +122,7 @@ test.describe("[A2.3.12.6.update.page-e2e] Settings > About's updates and the si
           await expect(offer(page)).toHaveCount(0);
           // The new service answers: the update is done, and Reload is here, in sight.
           statuses.status = NEW_BUILD;
-          await expect(about(page)).toContainText("TTasks runs its new version now.", {
+          await expect(about(page).locator('[data-part="stale"]')).toBeVisible({
             timeout: SLOW_MS,
           });
           await expect(about(page).getByRole("button", { name: "Reload" })).toBeInViewport();

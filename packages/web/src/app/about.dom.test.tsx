@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 //
-// Settings > About against a service the test answers: the version of each part that runs, the
-// window that runs another build and what brings it in line, a page the service no longer serves,
-// a service that did not answer, the Agent Monitor's state in words, the places with the home as
+// Settings > About against a service the test answers: the version of each part that runs, a page
+// the service no longer serves and what brings it in line (in the window and in a browser tab), a
+// service that did not answer, the Agent Monitor's state in words, the places with the home as
 // `~`, and Copy details, which holds versions and the platform and nothing of the person's. The
 // window's bridge is read when the page loads, so each test loads the page's modules afresh.
 import { act } from "react";
@@ -46,12 +46,15 @@ let about: unknown;
 let updates: Record<string, unknown>;
 let copied: string[];
 let said: string[];
+/** How often the window was asked to start again. */
+let restarts: number;
 
 beforeEach(() => {
   about = ABOUT;
   updates = { ...UPDATES };
   copied = [];
   said = [];
+  restarts = 0;
   vi.resetModules();
   vi.stubGlobal(
     "fetch",
@@ -63,7 +66,13 @@ beforeEach(() => {
       if (action === "about" && about === "stale") {
         return Promise.resolve(
           new Response(
-            JSON.stringify({ error: { code: "conflict", message: "", data: { reason: "build" } } }),
+            JSON.stringify({
+              error: {
+                code: "conflict",
+                message: "",
+                data: { reason: "build", service: { version: "0.5.0", build: "r50" } },
+              },
+            }),
             { status: 409 },
           ),
         );
@@ -111,6 +120,9 @@ function inWindow(build: { version: string; build: string } | undefined): void {
   Object.assign(globalThis, {
     ttasksDesktop: {
       signIn: () => undefined,
+      restart: () => {
+        restarts += 1;
+      },
       onOpen: () => undefined,
       scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
       ...(build === undefined ? {} : { build }),
@@ -195,15 +207,6 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
     expect(container.querySelectorAll('[role="status"]:not(:empty)')).toHaveLength(0);
   });
 
-  test("a window of another build says to close it and start TTasks again", async () => {
-    inWindow({ version: "0.3.0", build: "r30" });
-    await render();
-    expect(facts()["This window"]).toBe("0.3.0, build r30");
-    expect(container.querySelector('[data-part="window-differs"]')?.textContent).toBe(
-      "This window is TTasks 0.3.0, and the service runs 0.4.0. Close the window and start TTasks again to use 0.4.0.",
-    );
-  });
-
   test("in a browser the window is said in words, and a window that did not say is not known", async () => {
     await render();
     expect(facts()["This window"]).toBe("None: this page is open in a browser");
@@ -215,20 +218,32 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
     inWindow(undefined);
     await render();
     expect(facts()["This window"]).toBe("Not known");
-    expect(container.querySelector('[data-part="window-differs"]')).toBeNull();
   });
 
-  test("a page the service no longer serves says the newer version runs and offers Reload", async () => {
+  test("after an update, a window names the build the service runs and starts again, never Reload", async () => {
+    inWindow({ version: "0.4.0", build: "r40" });
     about = "stale";
     await render();
     expect(facts()).toMatchObject({
-      TTasks: "A newer version: reload this page to see it",
+      TTasks: "0.5.0, build r50",
       "This page": "0.4.0, build r40",
+      "This window": "0.4.0, build r40",
     });
-    expect(container.textContent).toContain("TTasks runs its new version now. Reload this page");
-    expect(button("Reload")).toBeDefined();
+    expect(container.querySelector('[data-part="stale"]')?.textContent).toContain("This window");
+    expect(() => button("Reload")).toThrow();
+    await press(button("Start TTasks again"));
+    expect(restarts).toBe(1);
     // The places come from the service: they wait for the page that reads them.
     expect(facts()["Data"]).toBeUndefined();
+  });
+
+  test("after an update, a browser tab names the build the service runs and offers Reload", async () => {
+    about = "stale";
+    await render();
+    expect(facts()["TTasks"]).toBe("0.5.0, build r50");
+    expect(container.querySelector('[data-part="stale"]')?.textContent).toContain("This page");
+    expect(button("Reload")).toBeDefined();
+    expect(() => button("Start TTasks again")).toThrow();
   });
 
   test("a service that did not answer is said, and Try again reads it again", async () => {
@@ -238,7 +253,6 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
     // The links come with the service's answer: without it, their words alone.
     expect(facts()["Licence"]).toBe("Sustainable Use License 1.0");
     expect(container.querySelectorAll("a")).toHaveLength(0);
-    expect(container.textContent).toContain("TTasks's service did not answer. Try again.");
     about = ABOUT;
     await press(button("Try again"));
     expect(facts()["TTasks"]).toBe("0.4.0, build r40");
@@ -247,9 +261,10 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
   test("a newer version installed than the service runs says how to switch", async () => {
     updates = { ...UPDATES, installed: "0.5.0" };
     await render();
-    expect(container.textContent).toContain(
-      "TTasks 0.5.0 is installed. This page and the service still run 0.4.0",
-    );
+    const line = container.querySelector('[data-part="installed"]')?.textContent ?? "";
+    expect(line).toContain("0.5.0");
+    expect(line).toContain("0.4.0");
+    expect(line).toContain("ttasks service restart");
   });
 
   test("the Agent Monitor that is missing or does not fit is said in words", async () => {

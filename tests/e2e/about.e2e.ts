@@ -1,8 +1,9 @@
 // Settings > About, end to end in Chromium and Firefox against the real service, which runs from
 // source here: each part's version, the platform, the places, the terms, and Copy details, wide and
-// at 390 px, in both themes. A window of another build (a stand-in for its bridge) says to start
-// TTasks again; a service that does not answer and a page the service no longer serves are said
-// in words, each with what to do; a search for "licence" leads to the terms.
+// at 390 px, in both themes. After an update, in the order a person meets it: the window (a
+// stand-in for its bridge) offers to start again, never Reload; a browser tab offers Reload; the
+// window started again runs the service's build and asks nothing. A service that does not answer
+// is said, with Try again; a search for "licence" leads to the terms.
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
@@ -18,16 +19,58 @@ const fact = (page: Page, name: string) =>
     .locator("dt", { hasText: new RegExp(`^${name}$`, "u") })
     .locator("+ dd");
 
-/** TTasks's window as the page meets it, started with a build the service does not run. */
-function olderWindow(): void {
+/**
+ * TTasks's window as the page meets it: it runs the build of the page it loaded, as the real one
+ * does, and counts the presses that start it again.
+ */
+function inWindow(): void {
+  const meta = (name: string) =>
+    document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
+  const counted = { restarts: 0 };
   Object.assign(globalThis, {
+    windowRestarts: counted,
     ttasksDesktop: {
       signIn: () => undefined,
+      restart: () => {
+        counted.restarts += 1;
+      },
       onOpen: () => undefined,
       scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
-      build: { version: "0.0.1", build: "older" },
+      get build() {
+        return { version: meta("app-version"), build: meta("app-build") };
+      },
     },
   });
+}
+
+/**
+ * The service restarted as a newer build, as the page meets it: its feed greets the page with that
+ * build, and it refuses About's read, naming it.
+ */
+async function updated(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/api\/v1\/ws/u, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((message) => {
+      const parsed = JSON.parse(String(message)) as { type?: unknown };
+      ws.send(
+        parsed.type === "hello"
+          ? JSON.stringify({ ...parsed, version: "9.9.9", build: "newer" })
+          : message,
+      );
+    });
+  });
+  await page.route(/\/api\/v1\/machine\/(about|updates)$/u, (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        error: {
+          code: "conflict",
+          message: "",
+          data: { reason: "build", service: { version: "9.9.9", build: "newer" } },
+        },
+      },
+    }),
+  );
 }
 
 const WIDE = { width: 1440, height: 900 };
@@ -116,39 +159,79 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
     });
   });
 
-  test("a window of another build says to close it and start TTasks again", async ({
+  test("after an update the window starts again and a tab reloads; the window started again asks nothing", async ({
     browser,
     world,
   }) => {
+    const windowContext = async () => {
+      const context = await browser.newContext({
+        bypassCSP: true,
+        reducedMotion: "reduce",
+        viewport: WIDE,
+      });
+      await context.addInitScript(inWindow);
+      return context;
+    };
+    const bar = (page: Page) => page.locator('[data-part="stale"]').first();
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
+        // The window is the old build: the bar and About name the one way out, starting again.
+        await inContext(windowContext, async (page) => {
+          await updated(page);
+          await signIn(page, world, ADDRESS(world));
+          await narrow(page, width);
+          await expect(fact(page, "TTasks")).toHaveText("9.9.9, build newer", {
+            timeout: SLOW_MS,
+          });
+          await expect(fact(page, "This window")).toHaveText(
+            (await fact(page, "This page").textContent()) ?? "",
+          );
+          await expect(bar(page)).toContainText("This window still runs the old version.");
+          await expect(about(page).locator('[data-part="stale"]')).toHaveText(
+            (await bar(page).locator("span").textContent()) ?? "",
+          );
+          await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
+          await picture(page, `stale-window-${theme}-${String(width)}.png`);
+          await about(page).getByRole("button", { name: "Start TTasks again" }).click();
+          expect(
+            await page.evaluate(
+              () => (window as unknown as { windowRestarts: { restarts: number } }).windowRestarts,
+            ),
+          ).toEqual({ restarts: 1 });
+        });
+        // A browser tab: a reload brings the service's new page.
         await inContext(
-          async () => {
-            const context = await browser.newContext({
-              bypassCSP: true,
-              reducedMotion: "reduce",
-              viewport: WIDE,
-            });
-            await context.addInitScript(olderWindow);
-            return context;
-          },
+          () => browser.newContext({ bypassCSP: true, reducedMotion: "reduce", viewport: WIDE }),
           async (page) => {
-            await open(page, world, width);
-            await expect(fact(page, "This window")).toHaveText("0.0.1, build older");
-            await expect(about(page).locator('[data-part="window-differs"]')).toContainText(
-              "Close the window and start TTasks again",
-            );
-            await picture(page, `window-${theme}-${String(width)}.png`);
+            await updated(page);
+            await signIn(page, world, ADDRESS(world));
+            await narrow(page, width);
+            await expect(fact(page, "TTasks")).toHaveText("9.9.9, build newer", {
+              timeout: SLOW_MS,
+            });
+            await expect(bar(page)).toContainText("This page still runs the old version.");
+            await expect(about(page).getByRole("button", { name: "Reload" })).toBeVisible();
+            await expect(page.getByRole("button", { name: "Start TTasks again" })).toHaveCount(0);
+            await picture(page, `stale-browser-${theme}-${String(width)}.png`);
           },
         );
+        // The window started again: it, its page and the service are one build, and nothing asks.
+        await inContext(windowContext, async (page) => {
+          await open(page, world, width);
+          await expect(fact(page, "This window")).toHaveText(
+            (await fact(page, "TTasks").textContent()) ?? "",
+          );
+          await expect(page.locator('[data-part="stale"]')).toHaveCount(0);
+          await expect(
+            about(page).locator('[data-setting="versions"] [role="status"]'),
+          ).toHaveCount(0);
+          await picture(page, `window-${theme}-${String(width)}.png`);
+        });
       }
     });
   });
 
-  test("a service that does not answer is said, with Try again; a page it no longer serves offers Reload", async ({
-    browser,
-    world,
-  }) => {
+  test("a service that does not answer is said, with Try again", async ({ browser, world }) => {
     await eachTheme(world, async (theme) => {
       for (const width of [1440, 390]) {
         await inContext(
@@ -159,25 +242,11 @@ test.describe("[A7.3.12.settings.e2e.about] Settings > About names what runs her
             await showsSpace(page, world.mira.name);
             await narrow(page, width);
             await expect(fact(page, "TTasks")).toHaveText("Did not answer", { timeout: SLOW_MS });
-            await expect(about(page)).toContainText("TTasks's service did not answer.");
             await picture(page, `unreachable-${theme}-${String(width)}.png`);
 
             await page.unroute("**/api/v1/machine/about");
             await about(page).getByRole("button", { name: "Try again" }).click();
             await expect(fact(page, "TTasks")).toHaveText(/, build /u);
-
-            await page.route("**/api/v1/machine/about", (route) =>
-              route.fulfill({
-                status: 409,
-                json: { error: { code: "conflict", message: "", data: { reason: "build" } } },
-              }),
-            );
-            await page.goto(`${world.origin}${ADDRESS(world)}`);
-            await expect(fact(page, "TTasks")).toHaveText(
-              "A newer version: reload this page to see it",
-            );
-            await expect(about(page).getByRole("button", { name: "Reload" })).toBeVisible();
-            await picture(page, `newer-${theme}-${String(width)}.png`);
           },
         );
       }

@@ -4,7 +4,8 @@
 // itself says so and offers no Update; the last look for a newer version is said as it
 // was, also before the first; Update meets runs at work and offers to wait; a press is "starting"
 // until the service names it, then its record wins over the page's own words; a service that did
-// not answer is said; after a good update the service's new build ends it with Reload here. And
+// not answer is said; after a good update the service's new build ends it with Reload in a browser
+// tab. And
 // the side menu: which version it offers, and that it reads nothing while Settings is closed.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -244,7 +245,7 @@ describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
       await vi.advanceTimersByTimeAsync(2_000);
     });
     await settle();
-    expect(container.textContent).toContain("TTasks runs its new version now. Reload this page");
+    expect(container.querySelector('[data-part="stale"]')).not.toBeNull();
     expect(button("Reload")).toBeDefined();
     const before = posted.length;
     await act(async () => {
