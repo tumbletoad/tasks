@@ -100,7 +100,6 @@ export const findable = (here: Here): readonly Findable[] => [
       "about.licence",
       "about.licenceName",
       "about.privacy",
-      "about.privacyNote",
       "about.website",
       "about.notices",
       "find.terms",

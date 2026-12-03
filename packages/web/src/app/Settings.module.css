@@ -592,10 +592,11 @@
   }
 }
 
-/* About's facts: each name with its value beside it, the names in one column. */
+/* About's facts: each name with its value beside it. The names take one fixed column in every group,
+   so all values share one left edge. */
 .facts {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   gap: 6px 16px;
   align-self: stretch;
   margin: 0;

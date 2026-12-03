@@ -2,7 +2,7 @@
 // the attempt as the service records it and its reason when it failed. A copy that does not update
 // itself (a run from source, a test build) says so plainly and offers no button. While background
 // runs work, Update says so and offers to wait for them; it never stops them. Once the service
-// runs the new version, About says so and offers Reload, here where the person is.
+// runs the new version, About says so and offers what brings this page in line.
 import { Button, SwitchButton, SwitchField } from "react-aria-components";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { useMachine } from "./machine.ts";
@@ -14,6 +14,7 @@ import { offered, updating, useUpdates, type UpdatesState, type UpdateView } fro
 const styles = classes(css, [
   "button",
   "description",
+  "label",
   "name",
   "setting",
   "status",
@@ -71,6 +72,7 @@ export function Updates() {
   if (!view.eligible) {
     return (
       <div className={styles.setting} data-part="updates">
+        <span className={styles.label}>{t("about.updates")}</span>
         <p className={styles.description}>{t("updates.notHere")}</p>
       </div>
     );
@@ -80,6 +82,7 @@ export function Updates() {
   const attempt = attemptLine(t, updates);
   return (
     <div className={styles.setting} data-part="updates">
+      <span className={styles.label}>{t("about.updates")}</span>
       <p className={styles.description}>{checkLine(t, view)}</p>
       <p className={styles.status} role="status">
         {attempt}
