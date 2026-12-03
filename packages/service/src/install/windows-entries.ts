@@ -14,7 +14,7 @@
 // and keeps saying so across a reinstall. The uninstall takes back only those: a PATH entry that
 // was there before (`.local\bin` is shared with other tools) stays, and so does one while another
 // program's files are in the folder; a separate (TTASKS_HOME) install adds none, so removes none.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createFile } from "@ttasks/files";
 import { win32 } from "node:path";
@@ -392,30 +392,34 @@ export async function processList(run: Runner): Promise<Running[]> {
     .filter((p) => Number.isSafeInteger(p.pid) && p.pid > 0);
 }
 
+/** What the hidden helper runs: it waits, removes the holding folder, then each emptied folder. */
+const REMOVE_WHEN_ENDED =
+  "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue; foreach ($dir in ($env:TTASKS_EMPTIED -split [char]10)) { if ($dir -ne '' -and (Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue } }";
+
 /**
- * Removes `holding` once the processes `pids` ended, however long they run: a hidden PowerShell of
- * its own, detached, so it outlives the uninstall whose own files are in that folder. Then each of
- * `emptied`, in order, only when nothing is in it.
+ * Removes `holding` once the processes `pids` ended, however long they run, then each of `emptied`,
+ * in order, only when nothing is in it. A hidden PowerShell with a console of its own does it, so
+ * it outlives the uninstall whose own files are in that folder. A first PowerShell starts it and
+ * ends: one that Node starts ends with Node, and one that Node starts detached has no console,
+ * without which Windows PowerShell runs nothing.
  */
 export function removeWhenEnded(
   holding: string,
   pids: readonly number[],
   emptied: readonly string[] = [],
 ): void {
-  const child = spawn(
+  spawnSync(
     "powershell.exe",
     [
       "-NoProfile",
       "-NonInteractive",
-      "-WindowStyle",
-      "Hidden",
       "-Command",
-      "foreach ($id in ($env:TTASKS_WAIT_PIDS -split ',')) { try { Wait-Process -Id ([int]$id) -ErrorAction Stop } catch {} }; Remove-Item -LiteralPath $env:TTASKS_HOLDING -Recurse -Force -ErrorAction SilentlyContinue; foreach ($dir in ($env:TTASKS_EMPTIED -split [char]10)) { if ($dir -ne '' -and (Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue } }",
+      `Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-Command','"${REMOVE_WHEN_ENDED.replaceAll("'", "''")}"'`,
     ],
     {
-      detached: true,
       stdio: "ignore",
       windowsHide: true,
+      timeout: 30_000,
       env: {
         ...process.env,
         TTASKS_WAIT_PIDS: pids.join(","),
@@ -424,5 +428,4 @@ export function removeWhenEnded(
       },
     },
   );
-  child.unref();
 }
