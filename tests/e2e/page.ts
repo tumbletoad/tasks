@@ -283,7 +283,7 @@ const HOME = new RegExp(
 );
 
 /** Waits until every movement of the page that ends has ended: the page as a person sees it. */
-async function atRest(page: Page): Promise<void> {
+export async function atRest(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.all(
       document

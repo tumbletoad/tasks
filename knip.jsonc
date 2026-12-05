@@ -24,7 +24,9 @@
     "packages/runs": {
       "entry": ["test/fake-agent.ts", "test/stand-ins/{harness,run-service,stand-in}.ts"],
     },
-    "packages/testkit": { "entry": ["src/fakes/*.ts"] },
+    "packages/testkit": {
+      "entry": ["src/fakes/{agent,cli-agent,clipboard,shell,systemd-run,terminal,ttam}.ts"],
+    },
   },
   // Two names for one value on purpose: the CLI's name is the product's ID today, and a test build
   // replaces the update keys while the release keys stay.
