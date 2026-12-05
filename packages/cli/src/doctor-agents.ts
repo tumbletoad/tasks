@@ -740,14 +740,16 @@ function grantsCheck(
     return {
       id: "grants",
       status: "fail",
-      detail: `${without.map(name).join(", ")} ${without.length === 1 ? "has" : "have"} no access in the service. Run: ${CLI_NAME} setup agents, then the apply it prints (it renews the rows)`,
+      detail: `${without.map(name).join(", ")} ${without.length === 1 ? "has" : "have"} no access in the service. Run: ${CLI_NAME} setup agents, then the apply it prints`,
     };
   }
   if (orphans.length > 0) {
     return {
       id: "grants",
       status: "warn",
-      detail: `The service gives access to ${String(orphans.length)} home${orphans.length === 1 ? "" : "s"} without an entry of setup's. Run: ${CLI_NAME} setup agents --remove (it takes that access back)`,
+      // By instance, which names one home's row and no path: a plain --remove would take out
+      // every entry setup wrote.
+      detail: `The service gives access to ${orphans.length === 1 ? "a home" : `${String(orphans.length)} homes`} without an entry of setup's. To take ${orphans.length === 1 ? "it" : "each"} back, run: ${orphans.map((r) => `${CLI_NAME} setup agents --remove --instance ${r.instance}`).join("; ")}`,
     };
   }
   return {

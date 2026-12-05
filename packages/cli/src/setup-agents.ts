@@ -970,7 +970,7 @@ async function status(
       rows === undefined
         ? ""
         : row === undefined
-          ? ", no access in the service"
+          ? ", no access of its own"
           : `, access ${row.grant ?? "(no ID)"}`;
     const live = rows === undefined ? undefined : row !== undefined;
     io.stdout(`${title(first.view)}\n`);

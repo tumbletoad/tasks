@@ -90,9 +90,10 @@ at its next start. The restart ends background runs, so new runs wait meanwhile 
 waits up to 15 minutes for the running ones; then it asks whether to stop them or give the update
 up.
 
-At the end it waits up to 2 minutes for the spaces to open. When one is not usable, it names it, in
-the service's words, and how to go back, and exits 8. With the service not running, it says the
-spaces were not checked and what to run once it runs.
+At the end it waits up to 2 minutes for the spaces to open, and exits 8 when it cannot say that
+each one is usable (one is not, is still opening, or the service stopped answering), naming each
+in the service's words and the way back. With the service not running, it says the spaces were not
+checked and what to run once it runs.
 
   --check           Say whether a newer release is out, and change nothing
   --from <archive>  The release archive to update from, for a machine without a network

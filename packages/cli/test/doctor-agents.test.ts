@@ -172,6 +172,27 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
       await applyAll();
       expect(row(await doctor(), "grants")?.status).toBe("ok");
 
+      // Access for a home setup has no entry in: doctor's command takes back that row alone, and
+      // every entry setup wrote stays.
+      const granting = await classSession(home, service.endpoint.path, "cli-interactive");
+      try {
+        await granting.call(
+          "setup/home_grant",
+          { app: "codex", home: join(user, ".codex-gone"), instance: "gone", account: "", space },
+          { timeoutMs: 30_000 },
+        );
+      } finally {
+        granting.close();
+      }
+      const entries = read();
+      const orphan = row(await doctor(), "grants");
+      expect(orphan?.status).toBe("warn");
+      expect(orphan?.detail).toContain("setup agents --remove --instance gone");
+      const taken = await run(["setup", "agents", "--remove", "--instance", "gone"]);
+      expect(taken.code, taken.stdout + taken.stderr).toBe(0);
+      expect(row(await doctor(), "grants")?.status).toBe("ok");
+      expect(read()).toEqual(entries);
+
       // T3 starts using another Codex home: it lacks the entry until setup adds it there.
       mkdirSync(join(user, ".codex-t3x"));
       const settings = join(user, ".t3", "userdata", "settings.json");
