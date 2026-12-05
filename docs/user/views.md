@@ -11,9 +11,8 @@ others and what you finished this week; each number links to its list. Below it:
 
 - **Needs you**: questions agents asked you, until you answer. A task's question also has
   **Dismiss**.
-- **Focus**: what is starred, late, due today or planned for today or earlier, and the routines
-  due today. Late work comes first.
-- **This week**: what is due or planned in the six days after today.
+- **Focus**: what is starred, late or due today, and the routines due today. Late work comes first.
+- **This week**: what is due in the six days after today.
 - **Next**: the first few other tasks in Open, by priority and then due date.
 - **Changes**: up to five open tasks an agent changed in the last seven days, that no section
   above shows.

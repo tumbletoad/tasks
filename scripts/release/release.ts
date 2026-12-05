@@ -65,7 +65,7 @@ export class Refusal extends Error {
 
 export const KEY_FILE = `${PRODUCT_ID}-release-ed25519.pem`;
 export const PUBLIC_KEY_FILE = `${PRODUCT_ID}-release-ed25519.pub`;
-export const KEY_COMMENT = `${PRODUCT_ID}-release`;
+const KEY_COMMENT = `${PRODUCT_ID}-release`;
 export const MIN_PASSPHRASE = 12;
 
 /** The names of the release environment's secrets, as the signing job passes them. */
@@ -90,10 +90,7 @@ export function refuseInCi(env: Env): void {
  * step which environment its job runs in; the secrets are what that environment gives, and only to
  * jobs that reference it from a ref its policy allows. Checked before any secret is read.
  */
-export function refuseOutsideReleaseJob(
-  env: Env,
-  secrets: { key: string; passphrase: string },
-): void {
+function refuseOutsideReleaseJob(env: Env, secrets: { key: string; passphrase: string }): void {
   if (env["GITHUB_ACTIONS"] !== "true") {
     throw new Refusal(
       "pnpm release sign-ci runs only in the release workflow. On your own machine: pnpm release sign.",
@@ -160,10 +157,7 @@ export function refuseRepositoryPath(
 }
 
 /** Refuses a key file that other users can read (Linux, macOS). Windows relies on the profile's ACL. */
-export function refuseOpenKeyFile(
-  path: string,
-  platform: NodeJS.Platform = process.platform,
-): void {
+function refuseOpenKeyFile(path: string, platform: NodeJS.Platform = process.platform): void {
   if (platform === "win32") return;
   if ((statSync(path).mode & 0o077) !== 0) {
     throw new Refusal("Other users can read the release key file. Make it yours alone: chmod 600.");
@@ -260,7 +254,7 @@ export const keyLinesIn = (text: string): string[] =>
   [...text.matchAll(KEY_IN_TEXT)].map((match) => match[0]);
 
 /** Every OpenSSH Ed25519 key line written in any file of a release archive. */
-export function keysInArchive(path: string): Set<string> {
+function keysInArchive(path: string): Set<string> {
   const data = readFileSync(path);
   const entries = path.endsWith(".zip") ? readZip(data) : readTarGz(data);
   const found = new Set<string>();
@@ -484,7 +478,7 @@ export function rehearsalSign(
  * The files a rehearsal holds: a release's (releaseAssets), with its install scripts under their
  * test names, and the marker of the key that signed it.
  */
-export function rehearsalFiles(version: string): string[] {
+function rehearsalFiles(version: string): string[] {
   const released = new Set([
     ...INSTALLER_KINDS.map((kind) => installerName(kind, version, "release")),
     ...INSTALLER_KINDS.map((kind) => bootstrapName("release", kind)),

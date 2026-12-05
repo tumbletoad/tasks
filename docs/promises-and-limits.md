@@ -352,7 +352,7 @@ lists only what is built; each section ends with its limits.
   missing: those of a task that is gone are listed at the foot of the Trash.
 - A page left open moves to the new day by itself and keeps what you are typing.
 - What you type in the top field, a search included, stays out of the page's address. A paste of
-  more than a title loses no word: the rest becomes the description.
+  more than a title loses no word.
 
 **Limits**
 
@@ -447,6 +447,8 @@ lists only what is built; each section ends with its limits.
 - The one-line install trusts the release page for the script it runs; that script pins the
   installer.
 - TTasks's Windows programs are not signed: Smart App Control can refuse them.
+- TTasks's Mac app is not signed by an Apple developer or notarised: what the one-line install
+  puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.
 - On macOS, an app you changed or put at `~/Applications/TTasks.app` yourself is left as it is,
   and `ttasks open` opens the app in TTasks's program folder instead. One TTasks put there that
   you changed by hand still opens until the next update.

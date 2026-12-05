@@ -35,7 +35,7 @@ import { ARCHIVE_NAME } from "./platforms.ts";
 export { parseOpensshPublicKey, RAW_SIGNATURE, SSH_SIGNATURE, SUMS_FILE, verifyRawSignature };
 
 /** The SSHSIG namespace and the allowed_signers identity of release signatures. */
-export const NAMESPACE = `${PRODUCT_ID}-release`;
+const NAMESPACE = `${PRODUCT_ID}-release`;
 /**
  * The public half of a throwaway test key, beside a test-signed SHA256SUMS. Its presence marks
  * the folder as test-signed: the release script refuses to sign such a folder.
@@ -84,7 +84,7 @@ const sshString = (data: Buffer | string): Buffer => {
 };
 
 /** The 32 raw bytes of an Ed25519 public key. */
-export function rawPublicKey(key: KeyObject): Buffer {
+function rawPublicKey(key: KeyObject): Buffer {
   const publicKey = key.type === "private" ? createPublicKey(key) : key;
   if (publicKey.asymmetricKeyType !== "ed25519") throw new Error("not an Ed25519 key");
   const jwk = publicKey.export({ format: "jwk" });

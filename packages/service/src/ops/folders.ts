@@ -394,7 +394,7 @@ export async function sharers<P extends ProjectFolder>(
 }
 
 /** A folder inside the one that changed, and where it goes. */
-export interface Follower {
+interface Follower {
   readonly kind: "project" | "task";
   readonly owner: string;
   readonly label: string;

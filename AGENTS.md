@@ -14,7 +14,7 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - The code and its tests are the only truth for what is built. Three texts stand beside them:
   - `docs/promises-and-limits.md`: what a person can count on, and where the protection stops.
   - `docs/user/`: the docs for the person who uses TTasks, one short page per question.
-  - `docs/planning/PLAN.md`: what is not built yet, in the order it comes. It is a direction,
+  - `docs/PLAN.md`: what is not built yet, in the order it comes. It is a direction,
     never a reason to build or keep something you would not defend.
 
 ## How we work

@@ -18,7 +18,7 @@ import { installedForFile } from "./installed.ts";
 const ROUNDS = 2_400_000;
 
 /** The update's journal steps a kill is tested at (the launcher swap only when launchers change). */
-export const POINTS = [
+const POINTS = [
   "locked",
   "prepared",
   "unpacked",

@@ -22,7 +22,7 @@ import {
 } from "../theme/preference.ts";
 import { Turns } from "./turns.ts";
 
-export interface MachineSettings {
+interface MachineSettings {
   readonly theme: ThemeChoice;
   readonly singleKeys: boolean;
 }

@@ -12,7 +12,7 @@ export interface ContractsGenerator {
   render(): Promise<ReadonlyMap<string, string>>;
 }
 
-export const CONTRACTS_DIR = "packages/contracts/generated";
+const CONTRACTS_DIR = "packages/contracts/generated";
 
 /** `mcpServerKey` is the MCP server key, which starts no tool name. */
 export function contractsGenerator(

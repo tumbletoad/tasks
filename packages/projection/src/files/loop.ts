@@ -8,12 +8,12 @@
 // at once, the scheduled one, so it is retried as any other.
 import type { FilesProjector, PassReport, StartReport } from "./pass.ts";
 
-export const POLL_MS = 100;
+const POLL_MS = 100;
 export const QUIET_MS = 500;
 export const MAX_WAIT_MS = 5_000;
 export const SWEEP_MS = 10_000;
-export const FIRST_PAUSE_MS = 500;
-export const MAX_PAUSE_MS = 30_000;
+const FIRST_PAUSE_MS = 500;
+const MAX_PAUSE_MS = 30_000;
 
 export interface FilesLoopOptions {
   /** True once the loop should end. It ends after the pass in progress. */

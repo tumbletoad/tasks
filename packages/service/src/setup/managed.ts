@@ -44,7 +44,7 @@ const fold = (platform: NodeJS.Platform, path: string): string =>
   caseless(platform) ? path.toLowerCase() : path;
 
 /** Whether `inner` is `outer` or lies inside it. */
-export function within(platform: NodeJS.Platform, outer: string, inner: string): boolean {
+function within(platform: NodeJS.Platform, outer: string, inner: string): boolean {
   const p = pathOf(platform);
   const rel = p.relative(fold(platform, p.resolve(outer)), fold(platform, p.resolve(inner)));
   return rel === "" || (!rel.startsWith("..") && !p.isAbsolute(rel));

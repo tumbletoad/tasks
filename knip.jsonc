@@ -1,0 +1,48 @@
+// pnpm verify fails on a file, export or dependency that nothing uses. The entries below are files
+// that run by path (a fake program, a stand-in, a recorder run by hand, a build entry), which no
+// import reaches.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/lint.ts",
+        "tests/claude-stream/record.ts",
+        "tests/codex-app-server/{record,mcp-stub}.ts",
+      ],
+      // The browser tests read axe-core's file by path; verify and check run prettier by path.
+      "ignoreDependencies": ["axe-core", "prettier"],
+    },
+    "apps/desktop": { "entry": ["src/{main,preload,status}.ts"] },
+    "apps/phone": {
+      // Expo's Babel transform loads the preset by name. Knip's Expo plugin asks for expo-updates,
+      // which the app does not use.
+      "ignoreDependencies": ["babel-preset-expo", "expo-updates"],
+    },
+    "packages/cli": { "entry": ["src/entry.ts"] },
+    "packages/launcher-win": { "entry": ["test/stub/ttasks.mjs"] },
+    "packages/runs": {
+      "entry": ["test/fake-agent.ts", "test/stand-ins/{harness,run-service,stand-in}.ts"],
+    },
+    "packages/testkit": {
+      "entry": ["src/fakes/{agent,cli-agent,clipboard,shell,systemd-run,terminal,ttam}.ts"],
+    },
+  },
+  // Two names for one value on purpose: the CLI's name is the product's ID today, and a test build
+  // replaces the update keys while the release keys stay.
+  "ignoreIssues": {
+    "packages/brand/src/index.ts": ["duplicates"],
+    "packages/service/src/version/release-keys.ts": ["duplicates"],
+  },
+  // Programs of the operating system, which the tests and the service run by name.
+  "ignoreBinaries": [
+    "fsutil.exe",
+    "getent",
+    "journalctl",
+    "openssl",
+    "pwsh",
+    "systemd-analyze",
+    "systemd-run",
+    "tasklist",
+  ],
+}

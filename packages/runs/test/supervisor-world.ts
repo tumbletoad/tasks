@@ -44,13 +44,13 @@ const lostWith = (answer: SavedAnswer | undefined, run: RunRecord): boolean =>
   (answer.text !== null || run.result === null);
 
 export const MACHINE = "m_3q7k9d2xw8f4r6t1c5v0b2n8a7";
-export const SPACES = ["sp_0000000000000000000000000a", "sp_0000000000000000000000000b"];
-export const TASKS = [
+const SPACES = ["sp_0000000000000000000000000a", "sp_0000000000000000000000000b"];
+const TASKS = [
   "t_0000000000000000000000000a",
   "t_0000000000000000000000000b",
   "t_0000000000000000000000000c",
 ];
-export const INSTANCES = ["claude-work", "claude-home", "codex-work"];
+const INSTANCES = ["claude-work", "claude-home", "codex-work"];
 const DAY = 24 * 60 * 60_000;
 
 export type Event =
