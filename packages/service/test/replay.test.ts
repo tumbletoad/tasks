@@ -858,7 +858,7 @@ describe("[S2.replay.knowledge] the learnings a tree space brought along", () =>
 
 describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", () => {
   test(
-    "an agent is told of steps, of projects by their path and of project:, and that organize gives a project its folder",
+    "an agent is told of subtasks, of projects by their path and of project:, and that organize gives a project its folder",
     async () => {
       const space = await newSpace(w, "skills");
       try {
@@ -873,7 +873,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         const text = asked.map((skill) => skill.text ?? "").join("\n");
         for (const line of [
           'subtasks, "all" only when this work did them all',
-          "a task's reference makes it a step of that task",
+          "a task's reference makes it a subtask of that task",
           "project:<path> keeps it to one project",
           "create or set_folder",
         ]) {
