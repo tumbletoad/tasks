@@ -9,7 +9,10 @@
 // to Windows Terminal, as measured); the console's starter is a hidden normal child too,
 // and the shim it starts through ShellExecute gets a console of its own, outside the service's
 // kill-on-close job (libuv's job lets a child's children break away silently).
+// macOS: Ghostty starts in a session of its own, and the service's LaunchAgent abandons its process
+// group; Terminal is started by LaunchServices, never as the service's child. Neither needs a scope.
 import { posix } from "node:path";
+import { envVar } from "@ttasks/brand";
 import type { TerminalSettings } from "../sections.ts";
 import {
   acceptTerminal,
@@ -67,6 +70,11 @@ export interface TerminalLauncherOptions {
   readonly executable?: (path: string) => Promise<boolean>;
   /** `systemd-run`, absolute, or undefined (no user manager, or not Linux). */
   readonly systemdRun: string | undefined;
+  /**
+   * macOS's Terminal: the start file of a launch, in its own private folder (records.ts). Without
+   * it Terminal cannot be started.
+   */
+  readonly startFile?: (launch: string) => string;
   /** `true`, absolute, for the scope probe. */
   readonly trueProgram?: string;
   readonly spawn?: Spawner;
@@ -110,11 +118,11 @@ export class TerminalLauncher {
   }
 
   /**
-   * Whether a terminal launch can start at all: the product's command is known on an OS the
-   * adapters serve. Which terminal opens is decided at the launch (the terminal chain).
+   * Whether a terminal launch can start at all: the product's command is known. Which terminal
+   * opens is decided at the launch (the terminal chain).
    */
   ready(): boolean {
-    return this.#o.shimCommand !== undefined && this.#o.platform !== "darwin";
+    return this.#o.shimCommand !== undefined;
   }
 
   /** Whether terminals go into transient scopes (Linux, with a working user manager). */
@@ -200,10 +208,15 @@ export class TerminalLauncher {
     const settings = this.#settings;
     const chain = terminalChoice(settings, host).chain;
     const run = this.#o.systemdRun;
+    const installHome = input.env[envVar("HOME")];
+    const startFile = this.#o.startFile?.(input.launch);
     const build = (entry: ChainEntry, ticket: string, attempt: number) => {
-      const command = this.#command(settings, entry, [...product, "shim", ticket]);
+      const command = this.#command(settings, entry, [...product, "shim", ticket], {
+        ...(startFile === undefined ? {} : { startFile }),
+        ...(installHome === undefined ? {} : { installHome }),
+      });
       if ("refused" in command) return command;
-      const program = command.argv[0] ?? "";
+      const program = command.program ?? command.argv[0] ?? "";
       const argv =
         scoped && run !== undefined
           ? scopeCommand(run, scopeUnit(this.#o.install, input.launch, attempt), command.argv)
@@ -245,15 +258,29 @@ export class TerminalLauncher {
     if (!this.ready() || product === undefined || product.length === 0) return false;
     const host = await this.#o.host(session, false);
     const settings = this.#settings;
+    // Built to be looked at only: nothing is written or started, so the start file is a name.
+    const startFile = this.#o.startFile?.("la_check");
     for (const entry of terminalChoice(settings, host).chain) {
-      const command = this.#command(settings, entry, [...product, "shim", "ticket"]);
-      if (!("refused" in command) && (await this.#found(host, command.argv[0] ?? ""))) return true;
+      const command = this.#command(
+        settings,
+        entry,
+        [...product, "shim", "ticket"],
+        startFile === undefined ? {} : { startFile },
+      );
+      if ("refused" in command) continue;
+      if (await this.#found(host, command.program ?? command.argv[0] ?? "")) return true;
     }
     return false;
   }
 
-  #command(settings: TerminalSettings, entry: ChainEntry, shim: readonly string[]) {
+  #command(
+    settings: TerminalSettings,
+    entry: ChainEntry,
+    shim: readonly string[],
+    extra: { startFile?: string; installHome?: string } = {},
+  ) {
     return terminalCommand({
+      ...extra,
       app: entry.app,
       program: entry.program,
       shim,

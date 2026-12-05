@@ -10,7 +10,8 @@
 // OS call, not argv), which is where a terminal that honours it opens.
 //
 // Every command is an argument array, spawned without a shell; the console's starter is Windows
-// PowerShell with a fixed script, its values in variables. Windows Terminal is the one terminal
+// PowerShell with a fixed script, its values in variables, and Terminal on macOS gets a start file
+// that holds the product's command and the install's home, each value quoted. Windows Terminal is the one terminal
 // that re-reads its own argv as text: it splits on `;` even inside an argument, so an element with
 // `;` (the product's path, in a test install) cannot be passed and the adapter refuses before
 // anything starts. The ticket is 24 symbols of the ID alphabet.
@@ -21,12 +22,17 @@
 // - `direct`: the process owns the window. Dispatched when the shim claimed, the process still
 //   runs after 2 s, or it exited 0. A non-zero exit within 2 s and before any claim took its window
 //   with it: the next terminal may be tried.
-// - `shim`: the console fallback on Windows. Node cannot give a child a console window of its own
-//   (a detached child gets none at all, and the stable launcher then keeps Node windowless), so a
-//   hidden Windows PowerShell runs a fixed script that starts the shim through ShellExecute, which
-//   gives it a new, visible console outside the service's job. The product's command reaches the
-//   script in two variables, never in the script's text. Judged like a direct terminal: the
-//   starter exits 0 at once, a non-zero exit means the start failed and nothing started.
+// - `starter`: a helper hands the start to the operating system and exits: 0 means the start was
+//   handed over (not that the agent runs: the claim window decides that), a non-zero exit that
+//   nothing started. Judged like a direct terminal.
+//   - Windows' console: Node cannot give a child a console window of its own (a detached child
+//     gets none at all, and the stable launcher then keeps Node windowless), so a hidden Windows
+//     PowerShell runs a fixed script that starts the shim through ShellExecute, which gives it a
+//     new, visible console outside the service's job. The product's command reaches the script in
+//     two variables, never in the script's text.
+//   - macOS's Terminal: `open -a` hands Terminal the launch's start file, which Terminal runs in a
+//     new window of its own login shell, with Terminal's environment, not the caller's. Terminal
+//     runs no command from its argv, and AppleScript would ask the person to let TTasks control it.
 import { randomBytes } from "node:crypto";
 import { basename, win32 } from "node:path";
 import { envVar, PRODUCT_ID } from "@ttasks/brand";
@@ -35,7 +41,13 @@ import type { TerminalApp } from "../sections.ts";
 /** A terminal adapter's app: machine.toml's names without `auto`. */
 export type AdapterApp = Exclude<TerminalApp, "auto">;
 
-export type TerminalKind = "handoff" | "direct" | "shim";
+export type TerminalKind = "handoff" | "direct" | "starter";
+
+/** A file the starter hands to the terminal, written right before the start (macOS's Terminal). */
+export interface StartFile {
+  readonly path: string;
+  readonly text: string;
+}
 
 /** A terminal adapter's command line, ready to spawn: argv[0] is the program. */
 export interface TerminalCommand {
@@ -51,6 +63,16 @@ export interface TerminalCommand {
   readonly env?: Readonly<Record<string, string>>;
   /** Started without a window of its own (Windows: the console's starter, a helper). */
   readonly hidden?: boolean;
+  /**
+   * The terminal's own program, checked before the start, when argv[0] only hands the start over
+   * (macOS's `open`). Otherwise argv[0] is checked.
+   */
+  readonly program?: string;
+  /**
+   * The start file the terminal runs. It carries the install's home itself, so the starter gets
+   * none of the product's own variables: a Terminal it launches would keep them for every window.
+   */
+  readonly file?: StartFile;
 }
 
 /** The console starter's variables: the product's program, and the rest of its command line. */
@@ -137,25 +159,31 @@ export interface CommandInput {
   readonly custom?: readonly string[];
   /** x-terminal-emulator: the kind of the terminal its link resolves to (default handoff). */
   readonly linkKind?: TerminalKind;
+  /** macOS's Terminal: where the launch's start file goes, in the launch's own private folder. */
+  readonly startFile?: string;
+  /** The install's home (`TTASKS_HOME`) the shim finds its service by, when it is not the default. */
+  readonly installHome?: string;
 }
 
-/** The OS each adapter exists on. macOS is not built (no Mac yet). */
+/** The OS each adapter exists on. */
 const ON: Readonly<Record<AdapterApp, readonly NodeJS.Platform[]>> = {
   wt: ["win32"],
   console: ["win32"],
-  ghostty: ["linux"],
+  "apple-terminal": ["darwin"],
+  ghostty: ["linux", "darwin"],
   "gnome-terminal": ["linux"],
   kitty: ["linux"],
   wezterm: ["linux"],
   konsole: ["linux"],
   "x-terminal-emulator": ["linux"],
-  custom: ["linux", "win32"],
+  custom: ["linux", "win32", "darwin"],
 };
 
 /** The kind of each built-in adapter (x-terminal-emulator and custom are decided per command). */
 export const ADAPTER_KIND: Readonly<Record<AdapterApp, TerminalKind>> = {
   wt: "handoff",
-  console: "shim",
+  console: "starter",
+  "apple-terminal": "starter",
   ghostty: "direct",
   "gnome-terminal": "handoff",
   kitty: "direct",
@@ -198,7 +226,7 @@ export function terminalCommand(input: CommandInput): Built {
     if (product === undefined || !isAbsoluteOn(product, platform)) return { refused: "template" };
     return {
       app,
-      kind: "shim",
+      kind: "starter",
       argv: [program, ...CONSOLE_FLAGS, CONSOLE_SCRIPT],
       detached: false,
       env: { [CONSOLE_PROGRAM]: product, [CONSOLE_ARGUMENTS]: windowsCommandLine(rest) },
@@ -206,6 +234,18 @@ export function terminalCommand(input: CommandInput): Built {
     };
   }
   switch (app) {
+    case "apple-terminal": {
+      const bundle = APP_PROGRAM.exec(program)?.[1];
+      if (bundle === undefined || input.startFile === undefined) return { refused: "no_program" };
+      return {
+        app,
+        kind: "starter",
+        argv: [OPEN, "-a", bundle, input.startFile],
+        detached,
+        program,
+        file: { path: input.startFile, text: startScript(input.shim, input.installHome) },
+      };
+    }
     case "wt": {
       // wt re-splits its own command line on `;`, inside arguments too.
       if (shim.some((element) => element.includes(";") || element.includes('"'))) {
@@ -228,6 +268,34 @@ export function terminalCommand(input: CommandInput): Built {
     case "x-terminal-emulator":
       return made(input.linkKind ?? "handoff", [program, "-e", ...shim]);
   }
+}
+
+/** macOS's opener, which hands a file to an app through LaunchServices. */
+export const OPEN = "/usr/bin/open";
+
+/** An app's program inside its bundle: `<…>.app/Contents/MacOS/<name>`, the bundle captured. */
+const APP_PROGRAM = /^(\/.+\.app)\/Contents\/MacOS\/[^/]+$/;
+
+/** One element for `sh`, in single quotes: the shell reads nothing in it. */
+const shQuote = (element: string): string => `'${element.replaceAll("'", "'\\''")}'`;
+
+/**
+ * The start file macOS's Terminal runs: it removes itself, so the ticket in it is gone once the
+ * window starts it, sets the install's home (Terminal's environment is Terminal's own, never the
+ * service's), and becomes the shim. Each element is quoted on its own: from source the product's
+ * command is Node and its entry.
+ */
+export function startScript(shim: readonly string[], installHome: string | undefined): string {
+  const home = envVar("HOME");
+  return [
+    "#!/bin/sh",
+    'rm -f -- "$0"',
+    installHome === undefined || installHome === ""
+      ? `unset ${home}`
+      : `${home}=${shQuote(installHome)}; export ${home}`,
+    `exec ${shim.map(shQuote).join(" ")}`,
+    "",
+  ].join("\n");
 }
 
 /**

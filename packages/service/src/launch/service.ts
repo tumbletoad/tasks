@@ -36,6 +36,7 @@ import {
   folderKeyOf,
   FolderRecords,
   identityKey,
+  START_FILE,
   isBuiltInTarget,
   isOpening,
   isUncPath,
@@ -548,6 +549,7 @@ export class LaunchService {
       },
       ...(seams.host === undefined ? { executable: (path: string) => probe.executable(path) } : {}),
       systemdRun,
+      startFile: (launch) => join(options.root, launch, START_FILE),
       ...(seams.trueProgram === undefined
         ? options.platform === "linux"
           ? { trueProgram: findOnPosixPath("true", options.env["PATH"]) ?? "/bin/true" }
