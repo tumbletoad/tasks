@@ -12,7 +12,10 @@ import { renderResult } from "../src/mcp/render.ts";
 import { treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
-const work = mkdtempSync(join(tmpdir(), "tree-folders-"));
+let work = "";
+beforeAll(() => {
+  work = mkdtempSync(join(tmpdir(), "tree-folders-"));
+});
 let w: Space;
 const ids: Record<string, string> = {};
 const refs: Record<string, string> = {};

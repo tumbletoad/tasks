@@ -109,6 +109,19 @@ const noConsoleless = [
 // would let its service run the machine's `ttam`.
 const ENV_MESSAGE =
   "Build a child's environment with testEnv() of the test kit: it removes every TTasks variable and names no real Agent Monitor.";
+/**
+ * A test's folder is made in a hook, never when its file is loaded: the test-ID check collects
+ * every file through Vitest, which runs no hook, so a folder made at load is left behind.
+ */
+const noLoadTimeFolders = [
+  {
+    selector:
+      "Program > * CallExpression[callee.name='mkdtempSync']:not(:function CallExpression)",
+    message:
+      "Make a test's temporary folder in beforeAll or a test: collecting the tests loads the file and runs no hook that would remove it.",
+  },
+];
+
 const noHandEnv = [
   {
     selector: "CallExpression[callee.property.name='startsWith'] > Literal[value=/^TTASKS_$/i]",
@@ -335,7 +348,13 @@ export default defineConfig([
   {
     files: TEST_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...noShell, ...noConsoleless, ...noHandEnv],
+      "no-restricted-syntax": [
+        "error",
+        ...noShell,
+        ...noConsoleless,
+        ...noHandEnv,
+        ...noLoadTimeFolders,
+      ],
       "no-restricted-imports": "off",
     },
   },

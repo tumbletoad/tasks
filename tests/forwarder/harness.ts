@@ -108,7 +108,10 @@ export function makeHome(label: string): Home {
       rmSync(join(state, "service.json"), { force: true });
     },
     remove: () => {
-      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      // A space's backups go beside the data folder, never inside it (paths.ts Layout.backups).
+      for (const dir of [root, `${root}-backups`]) {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      }
     },
   };
   home.writeKey(key);

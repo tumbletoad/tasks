@@ -16,7 +16,10 @@ import { treeWorld, type Json, type TreeWorld } from "./tree-world.ts";
 
 const LONG = 3_600_000;
 let world: TreeWorld;
-const work = mkdtempSync(join(tmpdir(), "tree-folders-prop-"));
+let work = "";
+beforeAll(() => {
+  work = mkdtempSync(join(tmpdir(), "tree-folders-prop-"));
+});
 beforeAll(async () => {
   world = await treeWorld("tree-folders-prop");
 }, 120_000);
