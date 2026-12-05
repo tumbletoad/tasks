@@ -35,6 +35,7 @@ function inWindow(): void {
         counted.restarts += 1;
       },
       onOpen: () => undefined,
+      onSettings: () => undefined,
       scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
       get build() {
         return { version: meta("app-version"), build: meta("app-build") };
