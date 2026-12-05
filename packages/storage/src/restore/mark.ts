@@ -1,6 +1,6 @@
 // A restore's first write on a copy in its staging folder, in one place (firstWrite):
-// - into a new folder, the read-only mark (markReadOnlyCopy), with a claim of the copy run and
-//   taken back before it, and the copy first brought to the build's schema;
+// - into a new folder, the read-only mark (markReadOnlyCopy), with a claim of the copy run and taken
+//   back before it, and the copy first brought to the build's schema;
 // - in place, the claim itself (claim.ts, restore.ts).
 // Both first drop what the exact-schema rule leaves out and make the search index again
 // (prepareCopy).
@@ -8,12 +8,12 @@
 // The mark is `space.transfer` = `{state: "restored_copy", at, backup}`: every open of the copy is
 // then read-only with the reason `read_only_copy` until it is claimed, and a person reads
 // when it was restored and from which backup file. It writes no commit: the space row has no
-// history
-//, and the copy's history stays the backup's.
+// history,
+// and the copy's history stays the backup's.
 //
-// THE TRIAL CLAIM. A copy is of use only once it is claimed (`ttasks space claim`, or the restore
-// in place's own claim), and a claim writes more than the mark: a commit by the space's system
-// actor, the next seq, the lineage. So the mark's transaction first runs the claim's own writes
+// THE TRIAL CLAIM. A copy is of use only once it is claimed (`ttasks space claim`, or the restore in
+// place's own claim), and a claim writes more than the mark: a commit by the space's system actor,
+// the next seq, the lineage. So the mark's transaction first runs the claim's own writes
 // (claim.ts claimInTransaction) under a savepoint and rolls them back: a copy that refuses a claim
 // refuses the restore, and therefore never verifies (restore.ts), whatever its schema or rows.
 import type { Connection } from "../driver.ts";

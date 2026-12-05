@@ -14,8 +14,7 @@
 // table), its space row holds at most SPACE_ROW_MAX_BYTES, the revision is one this build knows and
 // not newer, the space's format is its
 // revision's, and its tables, indexes and views are exactly its revision's (backup/snapshot.ts
-// requireOwnSchema). A bundle's live attachment rows must each have their blob, with the row's
-// size.
+// requireOwnSchema). A bundle's live attachment rows must each have their blob, with the row's size.
 import { basename, dirname, join } from "node:path";
 import { misuse, StorageError } from "../errors.ts";
 import { removeQuietly } from "../files.ts";
@@ -243,8 +242,8 @@ const sameCounts = (a: Record<string, number>, b: Record<string, number>): boole
 /**
  * The most a space row may hold for a restore to take it: the restore's
  * first write rewrites the row, twice with its trial claim, so the log and the growth of that write
- * stay a few MiB, which the free-space reserve covers. TTasks's own writes keep the row far
- * smaller: a name of at most 100 characters and about 260 bytes of lineage per claim.
+ * stay a few MiB, which the free-space reserve covers. TTasks's own writes keep the row far smaller:
+ * a name of at most 100 characters and about 260 bytes of lineage per claim.
  */
 export const SPACE_ROW_MAX_BYTES = 1024 * 1024;
 

@@ -2,8 +2,8 @@
 // a new folder or in place. Both build the restored folder complete and verified next to its final
 // place first (unpack.ts), so a restore never exposes a half-built space under a space's name. A
 // bundle restores as a backup does, whatever its mode: what a transfer or a fork bundle becomes on
-// import is not built yet, and until it is, a bundle restored into a new folder is a read-only
-// copy too.
+// import is not built yet, and until it is, a bundle restored into a new folder is a read-only copy
+// too.
 //
 // Into a new folder: the copy keeps the backup's identity (space ID, epoch, incarnation), so it is
 // a READ-ONLY COPY: before the folder takes its name, the copy's
@@ -16,11 +16,11 @@
 //
 // VERIFIED MEANS A TRIAL RESTORE. A backup is verified when restoreCopy, the restore's
 // own steps up to and with its first write (unpack with every check, then the read-only mark, whose
-// transaction runs a claim of the copy and takes it back, mark.ts), ran to its end on a scratch
-// copy (trialRestore). So a verified backup restores into a new folder, can be claimed there, and
-// restores in place, whose first write is that claim. There is no second checker to drift from what
-// a restore does: retention keeps the newest backup verified this way (backup/retention.ts), and
-// `restore latest` restores its candidates directly (rescue.ts).
+// transaction runs a claim of the copy and takes it back, mark.ts), ran to its end on a scratch copy
+// (trialRestore). So a verified backup restores into a new folder, can be claimed there, and
+// restores in place, whose first write is that claim. There is no second checker to drift from
+// what a restore does: retention keeps the newest backup verified this way (backup/retention.ts),
+// and `restore latest` restores its candidates directly (rescue.ts).
 //
 // In place (disaster recovery): the restored copy is claimed in its staging folder first, with a
 // new epoch and a new incarnation (claim.ts), then swapped in for the live space, whose folder
@@ -217,11 +217,12 @@ export async function restoreBackupWith(
 }
 
 /**
- * The restore's own steps for a read-only copy, up to and with its first write: `file` unpacked
- * into `place` with every check a restore makes (unpack.ts), then the read-only mark (mark.ts),
- * with `migrate` the copy brought to the build's schema first: a restore into a new folder asks for
- * it, a trial does not. A restore into a new folder runs them in its staging folder; a verification
- * runs exactly these on a scratch copy (verifyBackupFile). The caller removes `place` on failure.
+ * The restore's own steps for a read-only copy, up to and with its first write: `file` unpacked into
+ * `place` with every check a restore makes (unpack.ts), then the read-only mark (mark.ts), with
+ * `migrate` the copy brought to the build's schema first: a restore into a new folder asks for it,
+ * a trial does not. A
+ * restore into a new folder runs them in its staging folder; a verification runs exactly these on a
+ * scratch copy (verifyBackupFile). The caller removes `place` on failure.
  */
 export async function restoreCopy(
   checked: CheckedDriver,

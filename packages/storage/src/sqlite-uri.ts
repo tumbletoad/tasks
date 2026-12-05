@@ -117,7 +117,6 @@ export const destinationNotCreated = (): StorageError =>
 /**
  * Makes literalPath(`path`) the new file a backup writes, and returns the URI SQLite writes it
  * through. A backup writes only a new file, a temporary one: the file is
-
  * created here, exclusively and owner-only, or it is an empty regular file with no other name,
  * which a caller created for this backup (a storage worker's claim does, worker/client.ts).
  * Anything else stays as it is and is refused with STORAGE_MISUSE: a database, any file with

@@ -53,7 +53,8 @@ export const formatRevision = ({ major, minor }: Revision): string =>
  * plus the revision it produces, the app versions that may read and write that revision (copied
  * into space.json) and the tables the schema holds after it. Creating a space runs every step from
  * an empty database (`from: 0`) in one transaction. The migration runner runs the steps after a
- * space's revision, behind the verified barrier backup, and writes one system commit per step.
+ * space's
+ * revision, behind the verified barrier backup, and writes one system commit per step.
  */
 export interface SchemaStep {
   /** NNNN in the file name. */

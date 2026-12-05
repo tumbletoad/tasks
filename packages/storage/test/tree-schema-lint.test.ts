@@ -1,6 +1,7 @@
 // The schema lint (STRICT, forbidden column names) of the tree's schema, by the rules that hold for
-// every table. It reads the real schema from a space freshly created by this build: SQLite's own
-// table list, column lists, foreign keys and stored table definitions, never the SQL source text.
+// every table. It reads the real schema
+// from a space freshly created by this build: SQLite's own table list, column lists, foreign keys
+// and stored table definitions, never the SQL source text.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Connection } from "../src/driver.ts";
 import { StorageError } from "../src/errors.ts";

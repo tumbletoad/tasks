@@ -18,7 +18,8 @@
 //   finishInterruptedRestore completes the swap.
 // The new folder is complete, claimed and verified before step 1, so no crash exposes a half-built
 // or unclaimed space under the space's name. The service runs finishInterruptedRestore before it
-// opens a space, and the CLI's leftover cleanup lists the other names.
+// opens a
+// space, and the CLI's leftover cleanup lists the other names.
 //
 // A swap the caller rejects after step 1 (SwapHooks.afterMoveAside: on Windows the space was
 // written while the writer.lock had ended for the swap) moves the live folder back. When that
@@ -206,8 +207,7 @@ const REPLACED = /^(.+)\.replaced-(\d{8}T\d{6}\.\d{3}Z)$/;
 /**
  * Completes a restore in place or a recovery that a crash interrupted (see above), for the space
  * at `folder`: a missing space folder whose complete new folder and replaced folder are both
- * there is moved into place. Anything else is left alone. Run it before the space opens, while
- * nothing else works on it.
+ * there is moved into place. Anything else is left alone. Run it before the space opens, while nothing else works on it.
  */
 export function finishInterruptedRestore(folder: string): ResumeReport {
   const live = checkSpacePath(folder);

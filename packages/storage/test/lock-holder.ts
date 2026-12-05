@@ -1,11 +1,11 @@
 // A second process for the cross-process writer lock tests. Tests only.
 //
 //   writer <folder> <machine JSON>  holds the space's writer through a StorageWorker
-//   lock <file> tries the lock file once (takeFileLock), and holds it if it got it
+//   lock <file>                     tries the lock file once (takeFileLock), and holds it if it got it
 //
 // It prints one JSON line when it is ready, `{"ready": true}` or `{"ready": false, "code": …}`,
-// then waits: the line `close` on stdin closes what it holds, prints `{"closed": true}` and exits
-// 0. First, as in the product's entries: this script ends through process.exit.
+// then waits: the line `close` on stdin closes what it holds, prints `{"closed": true}` and exits 0.
+// First, as in the product's entries: this script ends through process.exit.
 import "../../bridge/src/safe-exit.ts";
 import { createInterface } from "node:readline";
 import { DEFAULT_DRIVER, loadDriver } from "../src/drivers.ts";

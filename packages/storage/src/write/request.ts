@@ -302,15 +302,14 @@ export interface OpResult {
    */
   regrouped?: "area" | "inbox";
   /**
-   * `task.restore` of a change, unchanged: the task was restored and moved to the Trash again
-   * since, and belongs to that later change.
+   * `task.restore` of a change, unchanged: the task was restored and moved to the Trash again since,
+   * and belongs to that later change.
    */
   later?: true;
   /** A change of the effort levels: how many tasks each move moved, by state. */
   moved?: (EffortMove & EffortCount)[];
   /**
-   * A change of the effort levels: the live tasks on a size the levels lack after it. Reported,
-   * never refused: such a task keeps its size and every reader takes it.
+   * A change of the effort levels: the live tasks on a size the levels lack after it. Reported, never refused: such a task keeps its size and every reader takes it.
    */
   off_list?: OffList[];
   /**
@@ -518,8 +517,8 @@ export type LaunchState = (typeof LAUNCH_STATES)[number];
  * A launch record's evidence: a flat map from one of the launch keys to a value of that
  * key's kind. packages/launch owns the list (EVIDENCE_FIELDS); the writer keeps this copy, as
  * it keeps the launch edges, and checks every key and value against it, so no caller of the write
- * path can store a key outside the list or a value of another kind. A launch test compares the
- * copies.
+ * path
+ * can store a key outside the list or a value of another kind. A launch test compares the copies.
  */
 export type LaunchEvidence = Record<string, string | number | boolean>;
 
@@ -612,7 +611,8 @@ export interface LaunchCreate {
  * in `expect`, and, when `expect_version` is given, still at that version: the record the caller
  * decided on, so a decision on a record that has changed since (a claim landed, evidence grew)
  * moves nothing. `expect → next` must be an edge of the launch machine. Evidence only grows: a key
- * the record holds keeps its value.
+ * the
+ * record holds keeps its value.
  */
 export interface LaunchTransition {
   kind: "launch.transition";
@@ -650,7 +650,8 @@ export interface RunCreate {
 /**
  * `run.transition`: one compare-and-set step of a run. The run must be in
  * `expect` and at `expect_version`, both required; `expect → next` must be an edge of the run
- * machine; evidence only grows; a result goes in once, entering a final state.
+ * machine;
+ * evidence only grows; a result goes in once, entering a final state.
  */
 export interface RunTransition {
   kind: "run.transition";
@@ -1294,7 +1295,6 @@ function prefValue(f: Fields): PrefSet {
 const INSTANCE_KEY = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 /** A fixed code: a reason. Never a sentence. The writer's stage checks it against its lists. */
-
 const CODE = /^[a-z][a-z0-9_]{0,39}$/;
 
 /**

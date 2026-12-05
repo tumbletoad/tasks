@@ -94,8 +94,7 @@ const PRERELEASE_MAX = 64;
 /**
  * Whether `value` is an app version: three numbers without leading zeros, and optionally a
  * pre-release of dot-separated identifiers, each non-empty, from `[0-9A-Za-z-]`, and without a
- * leading zero when it is numeric (SemVer 2.0.0 items 2 and 9). At most 64 characters of
- * pre-release.
+ * leading zero when it is numeric (SemVer 2.0.0 items 2 and 9). At most 64 characters of pre-release.
  */
 export function isAppVersion(value: unknown): value is string {
   return parseAppVersion(value) !== undefined;

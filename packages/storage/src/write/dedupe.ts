@@ -42,8 +42,7 @@ import type { TaskLifecycle } from "./request.ts";
 const DAY_MS = 86_400_000;
 
 /**
- * What dedupe reads of a space: the live source of a key, the tasks that hold each of some sources,
- * a task as dedupe compares it, and the keys a task has (tree/commands.ts).
+ * What dedupe reads of a space: the live source of a key, the tasks that hold each of some sources, a task as dedupe compares it, and the keys a task has (tree/commands.ts).
  */
 export interface DedupeReads {
   readonly sourceByKey: string;

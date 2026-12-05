@@ -93,12 +93,12 @@ export interface LatestRestored {
  * `target` (see the header), and names it. Its candidates are one history's (list.ts
  * backupHistories): that of the copy this machine serves (`incarnation`), whenever the folder
  * holds a backup of it, whole or not, never another's in its place; else, a choice the result
- * names along with the histories it passed over, the one written to last, then the next. Only a
- * damaged candidate (fault.ts) moves on to the next older one. Any other failure stops the restore
- * with its own code, and nothing older is tried: the candidate may be whole, and an older one would
- * bring back older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a
- * size limit, DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory).
- * BACKUP_INVALID when none restores, or the refusal of a backup's format when that is all there is.
+ * names along with the histories it passed over, the one written to last, then the next. Only a damaged candidate
+ * (fault.ts) moves on to the next older one. Any other failure stops the restore with its own
+ * code, and nothing older is tried: the candidate may be whole, and an older one would bring back
+ * older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a size limit,
+ * DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory). BACKUP_INVALID when
+ * none restores, or the refusal of a backup's format when that is all there is.
  */
 export async function restoreLatest(
   checked: CheckedDriver,
@@ -179,8 +179,8 @@ const COPY_ATTEMPTS = 3;
 /**
  * The bytes at the start of each file a copy must take from one moment that say what changed in it
  * (SQLite's file format): the database header with its change counter, which every commit moves
- * outside WAL mode; the log's header with its checkpoint sequence and salts, which change whenever
- * a checkpoint starts the log over, the one change between the two copies that loses what the
+ * outside WAL mode; the log's header with its checkpoint sequence and salts, which change whenever a
+ * checkpoint starts the log over, the one change between the two copies that loses what the
  * checkpoint moved; a rollback journal's header, new with each transaction.
  */
 const HEADER_BYTES = { "": 100, "-wal": 32, "-journal": 28 } as const;

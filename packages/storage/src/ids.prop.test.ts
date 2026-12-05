@@ -1,5 +1,5 @@
-// Immutable IDs: a typed prefix and 26 Crockford base32 characters that encode exactly 128 bits
-// from the OS random source.
+// Immutable IDs: a typed prefix and 26 Crockford base32 characters that encode exactly 128
+// bits from the OS random source.
 import fc from "fast-check";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {

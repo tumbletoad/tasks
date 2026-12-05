@@ -5,19 +5,19 @@
 // process, opens the writer, and when the space's revision is older than the build's, runs
 // migrateOpened on that writer's connection before it attaches the write path. So a migration
 // never runs beside the space's writer, and the service's hub has one call that opens a space for
-// writing and migrates it first. migrateSpace opens its own writer in the calling thread, without a
-// claim, as openSpace does: for tests and tools that work on a closed space.
+// writing
+// and migrates it first. migrateSpace opens its own writer in the calling thread, without a claim,
+// as openSpace does: for tests and tools that work on a closed space.
 //
 // When a space's revision is older than the build's latest:
 // 1. The runner notes PRAGMA data_version on the writer's connection, then takes the barrier backup
 //    through a separate read-only connection and trial restores it (backup/barrier.ts). If either
 //    fails, nothing starts: the outcome is `failed` at the `backup` stage with BACKUP_FAILED (or
 //    BUNDLE_LIMIT_EXCEEDED for a full disk), and the space stays as it was.
-// 2. PRAGMA foreign_keys = OFF (it cannot change inside a transaction), then BEGIN IMMEDIATE.
-//    Inside, the runner first proves the backup is the state it is about to change: data_version is
-//    as noted (no other connection committed since before the snapshot), and user_version,
-//    last_seq, the space ID and the incarnation equal the sidecar's. Otherwise SPACE_CHANGED, and
-//    nothing ran.
+// 2. PRAGMA foreign_keys = OFF (it cannot change inside a transaction), then BEGIN IMMEDIATE. Inside,
+//    the runner first proves the backup is the state it is about to change: data_version is as
+//    noted (no other connection committed since before the snapshot), and user_version, last_seq,
+//    the space ID and the incarnation equal the sidecar's. Otherwise SPACE_CHANGED, and nothing ran.
 // 3. Each pending step in order: its `up`, its `verify`, one system commit (kind `migration`,
 //    origin `migration`, written by the writer's writeSystemCommit), the space row's format,
 //    undo_floor_seq when the step sets `undoFloor`, and user_version. A step's `verify` runs right

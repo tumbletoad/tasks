@@ -279,7 +279,6 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     // A hard link to the database is the same file under another name, in another folder too.
     // A plain writer's claim refuses it; a space's writer is refused before its claim, for the
     // second name alone (writer.lock guards a folder), and the space is left untouched.
-
     const linked = join(temp.make(), "linked");
     mkdirSync(linked);
     linkSync(join(created.folder, "space.db"), join(linked, "space.db"));

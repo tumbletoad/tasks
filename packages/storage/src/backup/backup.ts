@@ -461,9 +461,9 @@ function isStill(path: string, before: BigIntStats): boolean {
 }
 
 /**
- * Makes a folder for backups or bundles, and every missing folder above it, owner-only, and syncs
- * each new folder's entry into its parent: on POSIX a new folder is durable only once its parent is
- * synced, and a migration must not commit while its barrier backup's folder could still vanish. The
+ * Makes a folder for backups or bundles, and every missing folder above it, owner-only, and syncs each new
+ * folder's entry into its parent: on POSIX a new folder is durable only once its parent is synced,
+ * and a migration must not commit while its barrier backup's folder could still vanish. The
  * backups folder's own entries are synced after each file lands in it.
  */
 export function makeDurableFolder(dir: string, io: FileIo = NODE_IO): void {

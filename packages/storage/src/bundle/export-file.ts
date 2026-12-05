@@ -26,8 +26,9 @@ export const EXPORT_MODES = ["backup", "fork", "transfer"] as const;
 export type ExportMode = (typeof EXPORT_MODES)[number];
 
 /**
- * A transfer bundle's statement. This step carries it as the caller gives it. It names at least
- * the transfer and the machine it is for.
+ * A transfer bundle's statement. This step carries it as the
+ * caller gives it. It
+ * names at least the transfer and the machine it is for.
  */
 export interface TransferStatement {
   transfer_id: Id<"tr">;

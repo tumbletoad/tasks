@@ -217,9 +217,9 @@ class Tap extends Transform {
 }
 
 /**
- * A stream into the new file `dest`: created exclusively with exactly FILE_MODE (whatever the
- * umask), flushed to disk before it closes. The creation can throw at once (the file exists, say),
- * so it comes before any source stream is opened: a source stream made first would be left with no
+ * A stream into the new file `dest`: created exclusively with exactly FILE_MODE (whatever the umask),
+ * flushed to disk before it closes. The creation can throw at once (the file exists, say), so it
+ * comes before any source stream is opened: a source stream made first would be left with no
  * listener, and its own error (which holds its path) would end the process.
  */
 export function newPrivateFile(dest: string): WriteStream {
@@ -303,8 +303,8 @@ export interface InflateLimits {
 
 /**
  * Decompresses `source` (a path, or a descriptor the caller holds: pipeInto) into the new file
- * `dest` (owner-only, exclusive, flushed), or only counts and hashes it when `dest` is undefined.
- * It stops as soon as the output passes either limit, so a small archive that expands without end
+ * `dest` (owner-only, exclusive, flushed), or only counts and hashes it when `dest` is undefined. It
+ * stops as soon as the output passes either limit, so a small archive that expands without end
  * never fills a disk or memory. The caller removes a partial `dest`.
  */
 export async function inflateFile(

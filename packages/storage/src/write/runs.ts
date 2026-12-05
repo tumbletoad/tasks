@@ -125,7 +125,6 @@ export const RUN_TEXT_MAX_BYTES = 8 * 1024;
 export const RUN_RESULT_TEXT_MAX_BYTES = 1024 * 1024;
 
 /** The person's instruction for a run, at most this many UTF-8 bytes (a note's size). */
-
 export const RUN_REQUEST_MAX_BYTES = 64 * 1024;
 
 export const RUN_LIMIT_BOUNDS = {

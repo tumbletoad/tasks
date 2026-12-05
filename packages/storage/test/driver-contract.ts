@@ -1,7 +1,7 @@
 // The driver contract suite. Every SqliteDriver implementation must pass it on
 // Linux and Windows: a test file calls driverContract() with a factory for the driver. The suite
-// lives in packages/storage, not testkit, because testkit holds fixtures, sample spaces and
-// harnesses, and this suite needs nothing from them. It is exported as
+// lives in packages/storage, not testkit, because testkit holds fixtures, sample spaces
+// and harnesses, and this suite needs nothing from them. It is exported as
 // @ttasks/storage/driver-contract so a second driver can run it from wherever it lives.
 //
 // Every test works in its own temporary folder and removes it afterwards. A connection left open

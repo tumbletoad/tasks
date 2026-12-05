@@ -39,8 +39,8 @@ import { checkDatabaseSize, type BundlePolicy } from "./policy.ts";
  * Copies the database on `source`, a read-only connection that holds no transaction, into the new
  * file `dest` with the driver's backup API in ONE step: one consistent snapshot taken inside one
  * read transaction, while WAL lets the writer go on (node:sqlite restarts a multi-step backup
- * whenever another connection writes). The driver creates `dest` exclusively and owner-only. A
- * database over the policy's limit is refused before and after the copy.
+ * whenever another connection writes). The driver creates `dest` exclusively and
+ * owner-only. A database over the policy's limit is refused before and after the copy.
  */
 export async function copySnapshot(
   checked: CheckedDriver,

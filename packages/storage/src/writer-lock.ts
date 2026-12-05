@@ -89,8 +89,8 @@ const sameFile = (a: FileIdentity, b: FileIdentity): boolean => a.dev === b.dev 
  * replacement's identity, which a watch would then never see change. So the path's identity is also
  * read before the open, and a try whose two readings differ counts as busy and is tried again.
  *
- * SQLite never creates the file: it would give it its own default mode masked by the umask
- *. The file is created here, exclusively and with exactly `mode`, when it is
+ * SQLite never creates the file: it would give it its own default mode masked by the umask.
+ * The file is created here, exclusively and with exactly `mode`, when it is
  * missing, and its identity is required before SQLite opens it without `create`. A file removed in
  * between is "gone", and the next try starts again from the exclusive creation.
  */

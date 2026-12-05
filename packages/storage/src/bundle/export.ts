@@ -29,8 +29,8 @@
 //    the total (the shared BundlePolicy), before the archive is written.
 // 4. The archive is written in the work folder and flushed. Each attachment is read through the
 //    descriptor that was checked: the regular file of its row under the space's own `attachments/`,
-//    reached through no link, of the row's size, in no secrets folder, its bytes scanned for
-//    secrets (a warning, as the rows') and hashed to the row's hash while they are written.
+//    reached through no link, of the row's size, in no secrets folder, its bytes scanned for secrets
+//    (a warning, as the rows') and hashed to the row's hash while they are written.
 // 5. A trial restore of the archive, the restore's own steps (restore/restore.ts restoreCopy) in
 //    the work folder: TTasks never publishes a bundle its restore would refuse.
 // 6. Publication: the archive takes its name `<mode>-<utc>-e<epoch>-s<seq>.zip` in the exports
@@ -219,12 +219,12 @@ export async function exportBundle(
 /**
  * What an export needs on disk at its peak, at most, from the space's database size D, its live
  * attachments' total A and data.jsonl's size J (0 without it): the snapshot and its vacuum's
- * write-ahead log (2D), then the snapshot, data.jsonl and the archive that holds them (2D + 2J +
- * A), then the archive and its trial restore (2D + 2A + J), or the archive and its published copy
- * where the file system makes no hard link (2D + 2A + 2J). So 2D + 2A + 2J bounds every step. J is
- * not known before data.jsonl is written (JSON can be many times the database: column names in
- * every row, escaped control characters), so the export checks 2D + 2A before it writes anything,
- * and data.jsonl may then hold half of what is left (jsonlBudget), counted as it is written.
+ * write-ahead log (2D), then the snapshot, data.jsonl and the archive that holds them (2D + 2J + A),
+ * then the archive and its trial restore (2D + 2A + J), or the archive and its published copy where
+ * the file system makes no hard link (2D + 2A + 2J). So 2D + 2A + 2J bounds every step. J is not
+ * known before data.jsonl is written (JSON can be many times the database: column names in every
+ * row, escaped control characters), so the export checks 2D + 2A before it writes anything, and
+ * data.jsonl may then hold half of what is left (jsonlBudget), counted as it is written.
  */
 export function exportPeak(databaseSize: number, attachments: number, jsonl: number): number {
   return 2 * databaseSize + 2 * attachments + 2 * jsonl;

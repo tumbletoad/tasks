@@ -9,9 +9,9 @@
 // Two kinds: `restore_claim`, which a restore in place makes in its staging folder before the swap,
 // and `claim`, which makes a space this machine does not write its own where it is: a read-only
 // copy (a backup restored into a new folder), or a space another machine or an earlier install
-// wrote. Either ends the read-only copy state: the same transaction clears `space.transfer`, where
-// a restore into a new folder marks the copy (restore.ts), so the claim and the end of the copy
-// state commit together or not at all.
+// wrote. Either ends the read-only copy state: the same transaction clears `space.transfer`, where a
+// restore into a new folder marks the copy (restore.ts), so the claim and the end of the copy state
+// commit together or not at all.
 //
 // A copy comes from an earlier state, so its counter of task references may stand below references
 // this machine has given out since in the space elsewhere. The claim raises the counter to the

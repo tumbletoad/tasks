@@ -197,8 +197,8 @@ export type ReadOnlyReason =
    */
   | "read_only_copy"
   /**
-   * The schema revision is older than this build's: the writer waits for the migration runner
-   *. A failed migration leaves the space here, readable (migrate/runner.ts).
+   * The schema revision is older than this build's: the writer waits for the migration runner.
+   * A failed migration leaves the space here, readable (migrate/runner.ts).
    */
   | "older_revision";
 
@@ -797,8 +797,8 @@ function inspectSpace(
   const timeout =
     options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
 
-  // Phase 1, inspection. space.json first: a newer format is refused before SQLite opens the file
-  //, and so is a valid min_reader above this build, whatever else the file holds.
+  // Phase 1, inspection. space.json first: a newer format is refused before SQLite opens the file,
+  // and so is a valid min_reader above this build, whatever else the file holds.
   const read = readManifest(dir, io);
   const early = manifestRefusal(read, appVersion);
   if (early !== undefined) throw early;
