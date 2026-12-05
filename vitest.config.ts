@@ -3,6 +3,7 @@ import { relative } from "node:path";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { SLOW } from "./scripts/check-plan.ts";
+import "./packages/testkit/src/wasm-wrappers.ts";
 
 /** Every test file in the repository, so none can escape the test-ID check. */
 export const testFiles = {

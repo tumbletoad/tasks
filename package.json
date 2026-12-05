@@ -18,7 +18,7 @@
     "icons": "node scripts/icons.ts",
     "site": "node scripts/site.ts",
     "seed": "node scripts/seed.ts",
-    "ttasks": "node packages/cli/src/bin.ts",
+    "ttasks": "node --require ./packages/testkit/src/wasm-wrappers.cjs packages/cli/src/bin.ts",
     "accept": "node scripts/accept.ts",
     "ids": "node scripts/test-ids.ts",
     "build": "node scripts/build.ts",
