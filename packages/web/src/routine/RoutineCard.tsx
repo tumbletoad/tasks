@@ -123,7 +123,7 @@ export interface RoutineRead {
  * schedule in words, read back as the person types), who does it, where it is, and Pause or
  * Resume. "Finish routine…" and Move to Trash are in the menu, the note's field at the foot.
  */
-export function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
+function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
   const windows = useRoutineWindow();
   const actions = useRoutineActions();
   return (
@@ -830,7 +830,7 @@ function Where({ routine }: { readonly routine: RoutineRow }) {
 }
 
 /** The routine's notes as get_task's sections give them, as a task's thread holds them. */
-export function notesOf(sections: {
+function notesOf(sections: {
   readonly notes?: readonly NoteView[] | undefined;
   readonly instructions?: readonly NoteView[] | undefined;
 }): DetailNote[] {

@@ -41,8 +41,7 @@ export type Phase = "starting" | "connecting" | "live" | "offline" | "signed_out
  * closed, or another copy is served now (claimed, restored in place, a restored copy, another
  * folder), or the service refused a call for another copy (`replaced`, nothing more known).
  */
-export type GoneWhy =
-  "closed" | "claimed" | "restored" | "restored_copy" | "other_folder" | "replaced";
+type GoneWhy = "closed" | "claimed" | "restored" | "restored_copy" | "other_folder" | "replaced";
 
 export interface Gone {
   readonly why: GoneWhy;

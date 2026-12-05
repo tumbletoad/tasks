@@ -206,7 +206,7 @@ export const FEED_NODE: Spec = keep(
 );
 
 /** Which of a phone's rights a call needs. */
-export type PhoneRight = "edit" | "run";
+type PhoneRight = "edit" | "run";
 
 export interface PhoneCall {
   readonly right: PhoneRight;
@@ -219,7 +219,7 @@ export interface PhoneCall {
 }
 
 /** The fields of a captured task a phone may send: never a folder, a source or a log. */
-export const DRAFT_FIELDS = [
+const DRAFT_FIELDS = [
   "title",
   "brief",
   "description",

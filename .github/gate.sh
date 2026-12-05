@@ -9,7 +9,7 @@ set -euo pipefail
 gate=$1
 expected=$2
 
-# GitHub's own API fails now and then (a 502 was seen), and after an outage it has answered with a
+# GitHub's own API fails now and then, and after an outage it has answered with a
 # leg still running: every leg ended before this job started, so that answer is behind. Either way
 # the question which jobs ran is asked again before the gate fails for it. A gate that got no
 # answer says so, and blames no job.

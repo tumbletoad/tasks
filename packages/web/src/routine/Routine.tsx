@@ -43,7 +43,7 @@ export const LoopIcon = () => (
 );
 
 /** A link to a routine's window over the page on screen: its title, or the caller's words. */
-export function RoutineLink({
+function RoutineLink({
   routine,
   className,
   children,

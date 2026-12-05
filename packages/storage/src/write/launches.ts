@@ -184,13 +184,6 @@ export function decodeLaunch(row: Row): LaunchRecord {
   };
 }
 
-/** The launch with this ID, on `conn`, or undefined. */
-export function readLaunch(conn: Connection, id: string): LaunchRecord | undefined {
-  if (!isId(id, "la")) return undefined;
-  const row = conn.prepare(LAUNCH_SQL.launch).get({ id });
-  return row === undefined ? undefined : decodeLaunch(row);
-}
-
 /**
  * The agent conversation a launch continues (`evidence.resumes`), or null: a second click gets the
  * launch still opening for its task and instance that continues the same one, or neither does.

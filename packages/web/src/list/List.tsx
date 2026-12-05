@@ -83,9 +83,9 @@ const MOVES: Partial<Record<ActionId, Parameters<typeof moveFrom>[2]>> = {
 };
 
 /** Lists over this many rows are virtualised; shorter lists are not. */
-export const VIRTUAL_ABOVE = 200;
+const VIRTUAL_ABOVE = 200;
 /** Items mounted beyond the visible ones, each way. */
-export const OVERSCAN = 10;
+const OVERSCAN = 10;
 /** The sticky top bar's height, and a little air: scrolling keeps rows clear of it. */
 const TOP = 64;
 const AIR = 8;

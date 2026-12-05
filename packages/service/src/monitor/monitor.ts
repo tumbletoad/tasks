@@ -46,7 +46,7 @@ export interface MonitorTimes {
   retryMs: readonly number[];
 }
 
-export const MONITOR_TIMES: Readonly<MonitorTimes> = {
+const MONITOR_TIMES: Readonly<MonitorTimes> = {
   helloMs: 5_000,
   slowMs: 10_000,
   slowMaxMs: 30_000,
@@ -58,7 +58,7 @@ export const MONITOR_TIMES: Readonly<MonitorTimes> = {
 };
 
 /** A TTAM line longer than this fails the child. */
-export const MONITOR_LINE_MAX_BYTES = 8 * 1024 * 1024;
+const MONITOR_LINE_MAX_BYTES = 8 * 1024 * 1024;
 
 /** What to start: a `ttam` found, or why there is none. */
 export type MonitorCommand =
@@ -124,7 +124,7 @@ interface Child {
 
 const closed: MonitorProblem = { kind: "failed", reason: "closed" };
 
-export function verdictOf(
+function verdictOf(
   schema: unknown,
   query: unknown,
   build: MonitorBuild | null,

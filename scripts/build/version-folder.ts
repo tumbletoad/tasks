@@ -96,8 +96,7 @@ export function programsOf(platform: Platform, app: AppFolder | undefined): Read
 }
 
 /** Where each file comes from: a file on disk, or text the build wrote. */
-export type Source =
-  { readonly file: string } | { readonly text: string } | { readonly data: Buffer };
+type Source = { readonly file: string } | { readonly text: string } | { readonly data: Buffer };
 
 export interface FolderInput {
   readonly platform: Platform;
@@ -127,7 +126,7 @@ export interface FolderInput {
 }
 
 /** Every file of the folder but manifest.json, with its source. */
-export function folderSources(input: FolderInput): Map<string, Source> {
+function folderSources(input: FolderInput): Map<string, Source> {
   const sources = new Map<string, Source>();
   const windows = input.platform === "win-x64";
   if ("ttasks" in input.launchers) {

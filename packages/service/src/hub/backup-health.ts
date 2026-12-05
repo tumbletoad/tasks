@@ -15,7 +15,7 @@ import type { MaintenanceReport } from "./maintenance.ts";
  *   (BUNDLE_LIMIT_EXCEEDED) or for another reason that is not the backup's. Nothing is known of it.
  * - `away`: the space's backups folder is not there (a drive away, or one that cannot be made).
  */
-export type BackupTroubleWhy = "disk_full" | "failed" | "unverified" | "unchecked" | "away";
+type BackupTroubleWhy = "disk_full" | "failed" | "unverified" | "unchecked" | "away";
 
 export interface BackupHealth {
   /** What is wrong, or undefined while backups work. */

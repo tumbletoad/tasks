@@ -27,7 +27,7 @@ export interface SpaceFacts {
 }
 
 /** What an agent is handed of one default: TTasks' lines, then the person's part. */
-export interface Served {
+interface Served {
   readonly ttasks: readonly string[];
   readonly body: string;
 }

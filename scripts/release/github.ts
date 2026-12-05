@@ -426,7 +426,7 @@ export function checkReleaseFolder(
 }
 
 /** The signed release folder's files, name to SHA-256. Refuses a rehearsal's. */
-export function releaseFiles(dist: string): Record<string, string> {
+function releaseFiles(dist: string): Record<string, string> {
   if (existsSync(join(dist, TEST_KEY_FILE))) {
     throw new Refusal("A test key or a rehearsal signed this folder: it is never released.");
   }

@@ -28,7 +28,7 @@ export const SEARCH_FTS = "search_fts";
 const FTS5_SHADOWS = ["data", "idx", "content", "docsize", "config"] as const;
 
 /** Every table name the search index uses: its two tables and the FTS5 shadow tables. */
-export const SEARCH_TABLE_NAMES: ReadonlySet<string> = new Set([
+const SEARCH_TABLE_NAMES: ReadonlySet<string> = new Set([
   "search_docs",
   SEARCH_FTS,
   ...FTS5_SHADOWS.map((suffix) => `${SEARCH_FTS}_${suffix}`),

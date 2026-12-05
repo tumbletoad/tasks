@@ -296,7 +296,7 @@ export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new
  * what a move to the Trash takes along. A view that reads its own rows (Completed, search) shows
  * finished steps the store may not hold.
  */
-export function under(from: HTMLElement, id: string, tasks: Iterable<TaskRow>): Set<string> {
+function under(from: HTMLElement, id: string, tasks: Iterable<TaskRow>): Set<string> {
   const above = new Map<string, string>();
   for (const task of tasks) if (task.above !== undefined) above.set(task.id, task.above);
   const rows = from.closest("[data-list]")?.querySelectorAll<HTMLElement>("li[data-above]") ?? [];

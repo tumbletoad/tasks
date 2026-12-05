@@ -68,7 +68,7 @@ const styles = classes(css, [
 const EXACT = { exact: true, includeSearch: false } as const;
 
 /** The status line's words: each part that is there, in its order. */
-export function statusWords(parts: readonly StatusPart[], clock: Clock, t: Translate): string[] {
+function statusWords(parts: readonly StatusPart[], clock: Clock, t: Translate): string[] {
   return parts.map((part) => {
     switch (part.kind) {
       case "open":
