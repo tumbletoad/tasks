@@ -1,5 +1,5 @@
 // The bridge's diagnostics on stderr are best effort: they never end the session and never grow
-// its memory, whatever the agent app does with its end of stderr. The conformance suite checks a
+// its memory, whatever the agent app does with its end of stderr. The end-to-end suite checks a
 // closed stderr through a real process (tests/forwarder/hygiene.test.ts).
 import { Writable } from "node:stream";
 import { describe, expect, test } from "vitest";
