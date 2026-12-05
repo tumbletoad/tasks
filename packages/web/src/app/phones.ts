@@ -27,7 +27,7 @@ export interface Phone {
 }
 
 /** What became of the code a dialog shows. */
-export type Pairing =
+type Pairing =
   | { readonly state: "waiting" }
   | { readonly state: "paired"; readonly phone: string }
   | { readonly state: "ended" };

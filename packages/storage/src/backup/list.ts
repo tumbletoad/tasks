@@ -238,7 +238,7 @@ function readBackups(
 }
 
 /** How long a leftover stays untouched before it is removed: younger, it may be in progress. */
-export const LEFTOVER_MIN_AGE_MS = 3_600_000;
+const LEFTOVER_MIN_AGE_MS = 3_600_000;
 
 /**
  * Removes the leftovers a listing found that have not changed for `minAgeMs` (default an hour)

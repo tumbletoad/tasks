@@ -24,14 +24,14 @@ import {
 } from "./protocol.ts";
 import { REVISION_1_1 } from "./steps.ts";
 
-export const SESSIONS = 10;
+const SESSIONS = 10;
 
 /**
  * The sessions that write as an agent actor, as the service's `cli-script` and `cli-agent` classes
  * do: the actor joins the space on its first act in an `actor.register` system
  * commit, which the checker must account for. The other sessions write as the space's human.
  */
-export const AGENT_SESSIONS: ReadonlyMap<number, string> = new Map([
+const AGENT_SESSIONS: ReadonlyMap<number, string> = new Map([
   [9, "script"],
   [10, "agent:unknown"],
 ]);

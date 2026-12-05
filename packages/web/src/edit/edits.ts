@@ -1363,47 +1363,53 @@ export class Edits {
     this.#mine.add(request);
     const moved = this.#deps.moves?.();
     if (moved !== undefined) this.#moving.set(request, moved);
-    const run = (async (): Promise<HistoryResult> => {
-      try {
-        const known = await this.#turnOf(ahead, (): KeptAction | undefined => {
+    // Through the store, so its change in the feed reads as this tab's own.
+    const sent = this.#deps.write(
+      async (): Promise<HistoryResult> => {
+        try {
+          const known = await this.#turnOf(ahead, (): KeptAction | undefined => {
+            const step = take();
+            const on = step === undefined ? undefined : this.#stepTask.get(step);
+            if (step === undefined || on === undefined) return undefined;
+            if (typeof step === "string") return { kind, request, ...on, commit: step };
+            return kind === "undo" ? { kind, request, ...on, of: step.request } : undefined;
+          });
+          if (!known) throw new NotSent();
           const step = take();
-          const on = step === undefined ? undefined : this.#stepTask.get(step);
-          if (step === undefined || on === undefined) return undefined;
-          if (typeof step === "string") return { kind, request, ...on, commit: step };
-          return kind === "undo" ? { kind, request, ...on, of: step.request } : undefined;
-        });
-        if (!known) throw new NotSent();
-        const step = take();
-        if (step === undefined) throw new NothingLeft();
-        const named = await this.#commitOf(step);
-        if (named === undefined) throw new UnknownCommit();
-        if ((kind === "undo" ? this.#redoable : this.#undoable).includes(named)) {
-          throw new AlreadyDone();
+          if (step === undefined) throw new NothingLeft();
+          const named = await this.#commitOf(step);
+          if (named === undefined) throw new UnknownCommit();
+          if ((kind === "undo" ? this.#redoable : this.#undoable).includes(named)) {
+            throw new AlreadyDone();
+          }
+          asked.commit = named;
+          const input = { commit: named, request_id: request };
+          const call = this.#call<HistoryResult>(
+            request,
+            (): Promise<HistoryResult> =>
+              kind === "undo"
+                ? this.#deps.client.history.undo(input)
+                : this.#deps.client.history.redo(input),
+            (result) => {
+              this.#ownCommits.add(result.as_of);
+            },
+          );
+          made(call);
+          if (asked.request !== undefined) this.#decidedKept(request, call);
+          const result = await call.answer;
+          // Kept by newer work: no change of it will come through the feed.
+          if (result.result === "kept") this.#landed(request);
+          return result;
+        } catch (error) {
+          made(undefined);
+          this.#landed(request);
+          throw error;
         }
-        asked.commit = named;
-        const input = { commit: named, request_id: request };
-        const call = this.#call<HistoryResult>(
-          request,
-          (): Promise<HistoryResult> =>
-            kind === "undo"
-              ? this.#deps.client.history.undo(input)
-              : this.#deps.client.history.redo(input),
-          (result) => {
-            this.#ownCommits.add(result.as_of);
-          },
-        );
-        made(call);
-        if (asked.request !== undefined) this.#decidedKept(request, call);
-        const result = await call.answer;
-        // Kept by newer work: no change of it will come through the feed.
-        if (result.result === "kept") this.#landed(request);
-        return result;
-      } catch (error) {
-        made(undefined);
-        this.#landed(request);
-        throw error;
-      }
-    })();
+      },
+      undefined,
+      request,
+    );
+    const run = sent.answer;
     this.#gate = turn;
     this.#release(run, () => {
       if (this.#gate === turn) this.#gate = undefined;

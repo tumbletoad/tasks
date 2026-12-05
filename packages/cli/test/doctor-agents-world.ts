@@ -23,9 +23,9 @@ export let fakes: FakeAgents;
 export let space: string;
 export let tasks: string;
 export let desktopFolder: string;
-export let desktopEnv: Record<string, string>;
+let desktopEnv: Record<string, string>;
 export let engine: string | undefined;
-export let cleanup: () => void;
+let cleanup: () => void;
 export let started: number | "not_running" | undefined;
 /** When Claude Desktop started, as doctor reads it from here on. */
 export const setStarted = (at: typeof started): void => {
@@ -120,14 +120,14 @@ export function useDoctorWorld(): void {
   }, SLOW);
 }
 
-export const fakeCodex = () =>
+const fakeCodex = () =>
   join(root, "t", "bin", "node_modules", "@openai", "codex", "bin", "codex.js");
 
 /**
  * Every program a test lets setup or doctor run: Node (the fakes run with it) or a file in the
  * scratch folder. Anything else would be a real program of this machine: the test fails instead.
  */
-export function scratchOnly(argv: readonly string[]): readonly string[] {
+function scratchOnly(argv: readonly string[]): readonly string[] {
   const file = argv[0] ?? "";
   const ok =
     file === process.execPath ||
@@ -187,7 +187,7 @@ export const agentRows = (report: Report) =>
     )
     .map((c) => [c.id, c.status]);
 
-export const files = () => [
+const files = () => [
   join(user, ".claude.json"),
   join(user, ".codex", "config.toml"),
   join(desktopFolder, "claude_desktop_config.json"),

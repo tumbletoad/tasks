@@ -19,10 +19,10 @@ import {
 import { REFUSED, SHIM_METHODS, type ReportMethod } from "@ttasks/launch/shim-wire";
 
 /** This build's identity in the bind frame. The release build stamps its own. */
-export const SHIM_BUILD = { version: "0.0.0", build: "source" } as const;
+const SHIM_BUILD = { version: "0.0.0", build: "source" } as const;
 
 /** Connect and handshake bounds, as the CLI's and the bridge's. */
-export const CONNECT_MS = 2_000;
+const CONNECT_MS = 2_000;
 /** How long one call may wait for its answer. The claim's own steps have deadlines of 15 and 30 s. */
 export const CALL_MS = 60_000;
 

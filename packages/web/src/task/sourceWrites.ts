@@ -25,7 +25,7 @@ export interface SourceWrites {
   readonly putBack: SourceWrite;
 }
 
-export function sourceWrites(client: Client, edits: Pick<Edits, "write">): SourceWrites {
+function sourceWrites(client: Client, edits: Pick<Edits, "write">): SourceWrites {
   const update = (input: UpdateInput, msg: Msg, base: string | undefined) =>
     edits.write(
       (request, sent) =>

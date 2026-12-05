@@ -33,7 +33,6 @@
     "windows-install-smoke": "node tests/desktop/smoke-windows-install.ts",
     "crash": "node tests/crash/cli.ts",
     "phone-emulator": "node tests/phone/emulator.ts",
-    "trial": "node tests/trial/run.ts",
     "node-version": "node -p process.version"
   },
   "devDependencies": {
@@ -47,6 +46,7 @@
     "eslint": "10.14.0",
     "eslint-plugin-formatjs": "8.1.4",
     "fontkit": "3.0.0",
+    "knip": "6.51.1",
     "marked": "18.2.1",
     "prettier": "3.9.10",
     "typescript": "6.0.3",

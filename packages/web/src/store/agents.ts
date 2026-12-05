@@ -18,7 +18,7 @@ import {
   type MonitorWindow,
 } from "@ttasks/contracts/monitor";
 
-export type { AgentsAccount, AgentsNested, AgentsSession, AgentsTask, AgentsView, MonitorWindow };
+export type { AgentsAccount, AgentsSession, AgentsTask, AgentsView, MonitorWindow };
 
 type Obj = Readonly<Record<string, unknown>>;
 

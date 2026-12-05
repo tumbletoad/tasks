@@ -72,7 +72,7 @@ export function heading(level: number, text: string): string {
  * longest run of backticks in the text (at least three), so no line of it closes the block, and
  * inside it nothing is markup. Each line gets `indent`, an empty one none.
  */
-export function fenced(text: string, indent: string): string[] {
+function fenced(text: string, indent: string): string[] {
   let longest = 0;
   for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   const fence = "`".repeat(Math.max(3, longest + 1));
