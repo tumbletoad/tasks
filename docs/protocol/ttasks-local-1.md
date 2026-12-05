@@ -1,6 +1,6 @@
 # ttasks-local/1
 
-The local protocol between the TTasks service and its clients on the same machine: the CLI, the launch shim, the MCP bridge and any native forwarder. This page is the reference an implementer needs. The Node implementation is `@ttasks/bridge/protocol` (wire code and client) and `@ttasks/service/local` (server).
+The local protocol between the TTasks service and its clients on the same machine: the CLI, the launch shim, the MCP bridge and any native forwarder. This page is the reference for a second implementation. The Node implementation is `@ttasks/bridge/protocol` (wire code and client) and `@ttasks/service/local` (server).
 
 ## Endpoint
 
@@ -96,11 +96,11 @@ The service accepts the protocols it lists in the challenge (`[current - 1, curr
 - Registry errors travel as code `-32000` with the error body in `data`. Other codes: `-32700` parse error (also a line that is not UTF-8), `-32600` invalid request, `-32601` method not found (also a method this service has no handler for), `-32602` invalid params, `-32603` internal error, `-32800` cancelled. An internal error carries nothing from the failure.
 - A method the connection's class may not call gets `-32000` with `forbidden` (`data: {reason: "connection_class", class}`).
 - A request's `id` is a safe integer or a string of at most 128 characters. `null` is refused as an invalid request: the service answers unidentifiable messages with `id: null`, so a request with that ID could not be told apart. A second request with the ID of one in flight is an invalid request. `method` is a string and `params`, when present, an object. A message without `method` is a response only with exactly one of `result` and `error`, and is then not answered. Anything else is an invalid request. `jsonrpc` must be `"2.0"`.
-- A connection has at most 64 requests in flight. The service answers one more at once with `-32000` and `too_large` (`data: {reason: "in_flight", max}`) and keeps reading, so `$/cancel` always arrives. A cancelled request counts until the service answers it. The Node client never sends more and queues the rest.
+- A connection has at most 64 requests in flight. The service answers one more at once with `-32000` and `too_large` (`data: {reason: "in_flight", max}`) and keeps reading, so `$/cancel` always arrives. A cancelled request counts until the service answers it.
 - The service sends rpc notifications (`feed/event`, the shim's `cancel`) only for a request in flight.
 - While the service drains, an rpc connection still reads `$/cancel`, answers every new request with `service_unavailable` (`not_running`, retryable), and ends once no request is in flight. So the reply to `service/shutdown` reaches its caller.
 
-**mcp** (bridge, forwarder): after the bind result, every line in both directions is an unchanged MCP message. A line that is not UTF-8 is dropped. The service may send the first lines right behind the bind result, in the same chunk. The Node client keeps them until its line handler is set and reports the close only after them. A consumer whose own output is backed up calls `pause()`, which stops reading the socket and holds what was already read, and `resume()` once it can take lines again.
+**mcp** (bridge, forwarder): after the bind result, every line in both directions is an unchanged MCP message. A line that is not UTF-8 is dropped. The service may send the first lines right behind the bind result, in the same chunk.
 
 ## The forwarder (`ttasks mcp`)
 
