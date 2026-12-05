@@ -1,8 +1,8 @@
-// What a later step builds (contracts' later.ts) is never offered: no tool, field or value on the
-// list reaches what an agent is shown (the tool list the endpoint and the offline file serve, the
-// instructions, the guides, and what a tool answers), and every row names
+// What only the user may give (contracts' user-only.ts) is never offered to an agent: no field or
+// value on the list reaches what an agent is shown (the tool list the endpoint and the offline
+// file serve, the instructions, the guides, and what a tool answers), and every row names
 // something its entry declares.
-import { coreOf, defOf, findEntry, LATER, isOffered, laterIn } from "@ttasks/contracts";
+import { coreOf, defOf, findEntry, USER_ONLY_INPUT, userOnlyIn } from "@ttasks/contracts";
 import { describe, expect, test } from "vitest";
 import { listSkills, servedText } from "../skills/index.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
@@ -31,18 +31,15 @@ function names(schema: unknown, into: Set<string>): Set<string> {
 
 const toolOfEntry = (entry: string) => TOOLS.find((t) => toolEntry(t.name)?.name === entry);
 
-/** A row's name as an agent would read it: the tool, the value, or the field. */
-function nameOf(row: (typeof LATER)[number]): string {
-  if ("field" in row) return row.value ?? row.field;
-  return findEntry(row.entry)?.faces.mcp?.tool ?? row.entry;
-}
+/** A row's name as an agent would read it: the value, or the field. */
+const nameOf = (row: (typeof USER_ONLY_INPUT)[number]): string => row.value ?? row.field;
 
-describe("[A3.3.3.mcp.later] what a later step builds is never offered", () => {
+describe("[A3.3.3.mcp.later] what only the user may give is never offered to an agent", () => {
   test("every row names an entry, and a field or a value that entry declares", () => {
-    for (const row of LATER) {
+    for (const row of USER_ONLY_INPUT) {
       const entry = findEntry(row.entry);
       expect(entry, row.entry).toBeDefined();
-      if (entry === undefined || !("field" in row)) continue;
+      if (entry === undefined) continue;
       const field = (entry.input.shape as Record<string, Parameters<typeof coreOf>[0]>)[row.field];
       expect(field, `${row.entry}.${row.field}`).toBeDefined();
       if (field === undefined || row.value === undefined) continue;
@@ -51,15 +48,9 @@ describe("[A3.3.3.mcp.later] what a later step builds is never offered", () => {
     }
   });
 
-  test("a whole entry has no tool, and a listed field or value is not in its tool or its answers", () => {
-    for (const row of LATER) {
+  test("a listed field or value is not in its entry's tool or its answers", () => {
+    for (const row of USER_ONLY_INPUT) {
       const tool = toolOfEntry(row.entry);
-      if (!("field" in row)) {
-        expect(tool, row.entry).toBeUndefined();
-        expect(isOffered(row.entry)).toBe(false);
-        expect(toolEntry(findEntry(row.entry)?.faces.mcp?.tool)).toBeUndefined();
-        continue;
-      }
       if (tool === undefined) continue;
       const property = (tool.inputSchema["properties"] as Record<string, unknown>)[row.field] as
         { enum?: unknown[] } | undefined;
@@ -68,7 +59,7 @@ describe("[A3.3.3.mcp.later] what a later step builds is never offered", () => {
       // Nor does the tool's text name it, nor what it answers to a call it takes.
       expect(JSON.stringify(tool), `${tool.name}: ${nameOf(row)}`).not.toMatch(word(nameOf(row)));
       for (const example of findEntry(row.entry)?.examples ?? []) {
-        if (laterIn(row.entry, example.input, "agent") !== undefined) continue;
+        if (userOnlyIn(row.entry, example.input, "agent") !== undefined) continue;
         const answer = renderResult(row.entry, example.output);
         expect(answer, `${tool.name} "${example.title}": ${nameOf(row)}`).not.toMatch(
           word(nameOf(row)),
@@ -97,7 +88,7 @@ describe("[A3.3.3.mcp.later] what a later step builds is never offered", () => {
       ...skills,
       ...TOOLS.map((t): [string, string] => [t.name, JSON.stringify(t)]),
     ];
-    const absent = [...new Set(LATER.map(nameOf))].filter((name) => !offered.has(name));
+    const absent = [...new Set(USER_ONLY_INPUT.map(nameOf))].filter((name) => !offered.has(name));
     // The position an answer returns is no advice to pass it on: the base is one of three answers.
     for (const [where, text] of texts) expect(text, where).not.toMatch(/pass it as base/iu);
     for (const name of absent) {

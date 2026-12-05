@@ -9,7 +9,7 @@ import {
   cliFaces,
   defOf,
   findEntry,
-  laterIn,
+  userOnlyIn,
   ReceiptGetResult,
   receiptResult,
   type ErrorBody,
@@ -21,25 +21,15 @@ import { USER_ONLY, type CliSurface, type Surface } from "./caller.ts";
 export type { CliSurface, Surface } from "./caller.ts";
 
 /**
- * Refuses a call that uses what a later step builds (contracts' later.ts), naming the step, on
- * every face. The same list keeps it out of the MCP tool list and docs/agents/tools.md; the
- * command line's help still offers it. What the person has already and agents do not yet is
- * refused to an agent as anything else only the user may do.
+ * Refuses an agent's call that uses what only the user may give (contracts' user-only.ts), as
+ * anything else only the user may do. The same list keeps it out of the MCP tool list.
  */
-export function refuseLater(
+export function refuseUserOnly(
   entry: string,
   input: Readonly<Record<string, unknown>>,
   audience: "user" | "agent",
 ): void {
-  const row = laterIn(entry, input, audience);
-  if (row === undefined) return;
-  if (row.audience === "agent") throw USER_ONLY();
-  throw new AppError({
-    code: "invalid_input",
-    message: "This service does not support that field yet.",
-    hint: `It arrives with ${row.step}.`,
-    data: { issues: [{ path: row.field, message: "Not supported by this service yet" }] },
-  });
+  if (userOnlyIn(entry, input, audience) !== undefined) throw USER_ONLY();
 }
 
 /** One field the handler refuses: a fixed sentence at a path. */

@@ -58,9 +58,9 @@
       "tokens": 559
     },
     {
-      "bytes": 1238,
+      "bytes": 1228,
       "name": "status",
-      "tokens": 619
+      "tokens": 614
     },
     {
       "bytes": 4042,
@@ -74,8 +74,8 @@
     }
   ],
   "total": {
-    "bytes": 26787,
-    "tokens": 13397,
+    "bytes": 26777,
+    "tokens": 13392,
     "tools": 14
   }
 }

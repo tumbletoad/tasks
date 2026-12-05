@@ -33,8 +33,7 @@ import {
   type EffortHeld,
   EFFORT_NAME_MAX,
   samePrefValue,
-  laterIn,
-  AUTONOMY_IN_FORCE,
+  userOnlyIn,
   LATER_SETS,
   LIBRARY_BUDGET,
   mayWrite,
@@ -156,7 +155,7 @@ import {
   resultFailure,
   schemaFailure,
   spaceUnavailable,
-  refuseLater,
+  refuseUserOnly,
   storageFailure,
   act,
   way,
@@ -633,14 +632,14 @@ async function callWith(
  */
 const RECORD_VERSION = 1;
 
-/** The input after the entry's rules: hidden fields, later steps, the contract, action fields. */
+/** The input after the entry's rules: hidden fields, user-only input, the contract, action fields. */
 function checkedInput(
   entry: AnyEntry,
   principal: Principal,
   input: Record<string, unknown>,
 ): Record<string, unknown> {
   checkHiddenFields(entry, input, principal.audience);
-  refuseLater(entry.name, input, principal.audience);
+  refuseUserOnly(entry.name, input, principal.audience);
   const parsed = parseInput(entry, principal.audience, input);
   if (!parsed.success) {
     const shown = shownSchemaFor(entry, principal.audience);
@@ -4417,7 +4416,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       as_of: status.space.asOf,
       date: call.today,
       time_zone: (call.host.timeZone ?? localTimeZone)(),
-      autonomy: AUTONOMY_IN_FORCE,
       space: { id: status.space.id, name: status.space.name, ref_prefix: status.space.refPrefix },
       session: sessionOf(call, status.bound),
       ...(here === undefined
@@ -6232,10 +6230,10 @@ const laterSet = (p: PreferenceSpec): string | undefined =>
 
 /**
  * Whether the caller may set the key here (A1 3.16): a key this build lets be set, by its
- * writers, and only for a caller who may set at all (later.ts).
+ * writers, and only for a caller who may set at all (user-only.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
-  laterIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
+  userOnlyIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
   laterSet(p) === undefined &&
   mayWrite(p, principal.actorKind);
 

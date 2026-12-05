@@ -817,11 +817,6 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     expect(unknown).toMatchObject({ code: "invalid_input", hint: "Did you mean tasks.statuses?" });
   });
 
-  test("status answers autonomy full: no change waits for the user", async () => {
-    const status = await call(fx, script, "space.status", {});
-    expect((status as { autonomy: string }).autonomy).toBe("full");
-  });
-
   test("a stored value its key's schema refuses reads as the default", async () => {
     const store = (key: string, value: string) =>
       edit(

@@ -168,7 +168,7 @@ function statusParts(result: Status, surface: Surface): Part[] {
   const counts = result.counts;
   // No as_of: a status row is no base (instructions.ts), so the text offers none.
   const header = fixed(
-    join(PRODUCT_NAME, withWeekday(result.date), result.time_zone, `autonomy ${result.autonomy}`),
+    join(PRODUCT_NAME, withWeekday(result.date), result.time_zone),
     sessionLine(result.session),
     // An agent's tools are told this as they start; an agent's shell, where it arrives.
     ...(surface.face === "cli" && !surface.person ? [INSTRUCTIONS_RULE, DATA_RULE] : []),

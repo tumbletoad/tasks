@@ -1433,7 +1433,7 @@
       "inputOnly": [],
       "kind": "read",
       "positionals": [],
-      "summary": "Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts.",
+      "summary": "Orientation: date, whether this is a task's session, a folder's tasks, counts.",
       "verb": "status"
     },
     {

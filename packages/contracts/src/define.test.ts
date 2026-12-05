@@ -20,7 +20,6 @@ import { TaskGetInput } from "./entries/task-get.ts";
 import { receiptGet, ReceiptGetInput } from "./entries/receipt-get.ts";
 import { taskUpdate, TaskUpdateInput } from "./entries/task-update.ts";
 import { mcpTools } from "./gen/artefacts.ts";
-import { isOffered } from "./later.ts";
 import { agentInputJsonSchema, inputJsonSchema, toJsonSchema } from "./json-schema.ts";
 import { registry, type ParsedInputOf } from "./registry.ts";
 
@@ -211,10 +210,10 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     });
   });
 
-  test("mcp-tools.json holds exactly the agent-allowed entries with an MCP face that are offered", () => {
+  test("mcp-tools.json holds exactly the agent-allowed entries with an MCP face", () => {
     const { tools } = mcpTools(registry);
     const expected = registry
-      .filter((e) => isAgentAllowed(e) && e.faces.mcp !== undefined && isOffered(e.name))
+      .filter((e) => isAgentAllowed(e) && e.faces.mcp !== undefined)
       .map((e) => e.faces.mcp?.tool)
       .sort();
     expect(tools.map((t) => t.name)).toEqual(expected);

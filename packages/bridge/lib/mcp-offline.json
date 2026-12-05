@@ -973,7 +973,7 @@
             "openWorldHint": false,
             "readOnlyHint": true
           },
-          "description": "Call first when a session did not start from a task, and again later. Gives the date, autonomy, whether this is a task's session, the tasks for cwd, counts, the user's skills. include adds sections; skills returns their text instead. You cannot open or run agents: ask the user.",
+          "description": "Call first when a session did not start from a task, and again later. Gives the date, whether this is a task's session, the tasks for cwd, counts, the user's skills. include adds sections; skills returns their text instead. You cannot open or run agents: ask the user.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -2335,7 +2335,7 @@
             "openWorldHint": false,
             "readOnlyHint": true
           },
-          "description": "Call first when a session did not start from a task, and again later. Gives the date, autonomy, whether this is a task's session, the tasks for cwd, counts, the user's skills. include adds sections; skills returns their text instead. You cannot open or run agents: ask the user.",
+          "description": "Call first when a session did not start from a task, and again later. Gives the date, whether this is a task's session, the tasks for cwd, counts, the user's skills. include adds sections; skills returns their text instead. You cannot open or run agents: ask the user.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
