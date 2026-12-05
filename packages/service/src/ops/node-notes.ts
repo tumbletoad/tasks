@@ -61,7 +61,7 @@ export const PAGE_HOLDER = "(SELECT p.id FROM main.pages p WHERE p.id = $pid OR 
  * Which notes: all of them, the person's instructions, the others, or the one of the others a
  * trail leads with (`lead`, never a progress line); its total counts all the others.
  */
-export type Which = "all" | "instructions" | "others" | "lead";
+type Which = "all" | "instructions" | "others" | "lead";
 
 export interface NodeNotesRead {
   readonly notes: Record<string, unknown>[];

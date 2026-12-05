@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 export const FIXTURE_TEXT = "Fixture text.";
 export const FIXTURE_WORK = "C:\\fixture\\work";
-export const FIXTURE_DIAGNOSTIC = "[fixture_diagnostic] Fixture text.";
+const FIXTURE_DIAGNOSTIC = "[fixture_diagnostic] Fixture text.";
 const DIAGNOSTIC = /^\[[a-z_]{1,40}\] /;
 const FIXTURE_PATH = /^C:\\fixture\\(?:work|path-\d{1,3})$/;
 const SYNTHETIC_ID =
@@ -25,7 +25,7 @@ const FIXTURE_TIME = /^2026-01-01T\d\d:\d\d:\d\d\.\d{3}Z$/;
 const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_.]{0,63}$/;
 
 /** Claude Code's built-in tools, and the recorder's stand-in for TTasks's tools. */
-export const TOOLS: ReadonlySet<string> = new Set([
+const TOOLS: ReadonlySet<string> = new Set([
   "Task",
   "Agent",
   "AskUserQuestion",
@@ -51,7 +51,7 @@ export const TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /** The protocol's words that a fixture keeps as they were recorded. */
-export const VOCAB: ReadonlySet<string> = new Set([
+const VOCAB: ReadonlySet<string> = new Set([
   // Directions and the recorder's own lines.
   "send",
   "recv",
@@ -342,7 +342,7 @@ export function sanitiseRecording(text: string, work: string | undefined): strin
 const MARK = /^[a-z][a-z ]{0,60}$/;
 
 /** The findings for one fixture value: every string must be one the sanitiser can write. */
-export function checkFixtureValue(value: unknown, key = ""): string[] {
+function checkFixtureValue(value: unknown, key = ""): string[] {
   const out: string[] = [];
   const visit = (v: unknown, k: string): void => {
     if (typeof v === "string") {

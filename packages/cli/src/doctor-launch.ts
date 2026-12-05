@@ -83,7 +83,7 @@ export function scopesCheck(scopes: unknown): Check {
 }
 
 /** A terminal adapter's name for people. */
-export const TERMINAL_NAMES: Readonly<Record<string, string>> = {
+const TERMINAL_NAMES: Readonly<Record<string, string>> = {
   wt: "Windows Terminal",
   console: "a console window",
   "apple-terminal": "Terminal",
@@ -97,7 +97,7 @@ export const TERMINAL_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** Why a terminal was chosen, in a few words. */
-export const TERMINAL_SOURCE_WORDS: Readonly<Record<string, string>> = {
+const TERMINAL_SOURCE_WORDS: Readonly<Record<string, string>> = {
   configured: "your choice in Settings",
   fallback: "a fallback",
   terminal_var: "$TERMINAL",

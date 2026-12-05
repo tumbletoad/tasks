@@ -10,7 +10,6 @@
 // - A value shape is one of the closed set below, never an unrestricted value. Every shape is
 //   bounded: lists and text have a maximum.
 // - `null` is never a value: it resets a key to its default. A default may be null, meaning "none".
-// - A key's name is never reused once removed: it moves to RETIRED_PREFERENCES.
 
 /** Plain JSON data, as a preference's value is stored. */
 export type PrefValue =
@@ -57,8 +56,6 @@ export interface PreferenceSpec {
    * shape; undefined when nothing can be taken and the default is read.
    */
   readonly salvage?: (value: unknown) => PrefValue | undefined;
-  /** A value an older version of the shape wrote, as this version reads it. */
-  readonly upgrade?: (value: PrefValue, schemaVer: number) => PrefValue;
   /**
    * A space always holds a value of its own: the service stores the default in a space that has
    * none, and a reset stores the default again. So a build whose default differs reads the same.
@@ -186,7 +183,6 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     writers: ["human", "agent"],
     summary: "The status keys a task may take, in their order",
   }),
-  // Version 1 held names only; version 2 adds each level's time and what belongs on it.
   pref("tasks.effort_scale", {
     scope: "space",
     shape: {
@@ -209,8 +205,6 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     schemaVer: 2,
     summary: "The effort levels a task may take, smallest first, each with a time and a line",
     salvage: effortLevels,
-    upgrade: (value, schemaVer) =>
-      schemaVer >= 2 ? value : withDefaultMeanings(value as readonly EffortLevel[]),
   }),
   pref("tasks.dedupe_window_days", {
     scope: "space",
@@ -218,19 +212,6 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
     default: 30,
     summary: "Days a finished task still matches a new draft by source key",
   }),
-];
-
-/** Names of removed preferences. A name here is never declared again. */
-export const RETIRED_PREFERENCES: readonly string[] = [
-  "grouping.names",
-  "autonomy.level",
-  "autonomy.agent_tasks_to_inbox",
-  "targets.default",
-  "projection.enabled",
-  "projection.dir",
-  "features.search_trigram",
-  "autonomy.overrides",
-  "autonomy.areas",
 ];
 
 const BY_KEY = new Map(PREFERENCES.map((spec) => [spec.key, spec]));
@@ -296,17 +277,6 @@ export function effortLevels(value: unknown): EffortLevel[] | undefined {
   }
   return levels;
 }
-
-/**
- * Version 1's levels, which were names only: a default level's name means what that level says,
- * since nothing else was ever said about it. Other names stay names.
- */
-const withDefaultMeanings = (levels: readonly EffortLevel[]): EffortLevel[] =>
-  levels.map((level) =>
-    level.time === undefined && level.about === undefined
-      ? (EFFORT_LEVELS.find((known) => known.key === level.key) ?? level)
-      : level,
-  );
 
 /**
  * Whether a person may set the level names `next` where the space holds `held`: a name longer
@@ -547,14 +517,12 @@ export function preferenceValue(
   }
   const newer = stored.schemaVer > spec.schemaVer;
   if (value === null && !newer) return fallback("default");
-  const taken = (read: PrefValue): PrefValue =>
-    newer || spec.upgrade === undefined ? read : spec.upgrade(read, stored.schemaVer);
   if (!newer && fitsShape(spec.shape, value)) {
-    return { key: spec.key, value: taken(value as PrefValue), state: "set" };
+    return { key: spec.key, value: value as PrefValue, state: "set" };
   }
   const salvaged = spec.salvage?.(value);
   if (salvaged === undefined) return fallback(newer ? "newer" : "invalid");
-  return { key: spec.key, value: taken(salvaged), state: newer ? "newer" : "set" };
+  return { key: spec.key, value: salvaged, state: newer ? "newer" : "set" };
 }
 
 /**
@@ -571,10 +539,7 @@ export function readPreference(key: string, stored: StoredPreference | undefined
 // The registry's own rules
 
 /** Every rule a declaration keeps, as one sentence per broken rule naming the key. */
-export function checkPreferences(
-  list: readonly PreferenceSpec[] = PREFERENCES,
-  retired: readonly string[] = RETIRED_PREFERENCES,
-): string[] {
+export function checkPreferences(list: readonly PreferenceSpec[] = PREFERENCES): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const spec of list) {
@@ -584,7 +549,6 @@ export function checkPreferences(
     }
     if (seen.has(key)) problems.push(`${key}: declared twice`);
     seen.add(key);
-    if (retired.includes(key)) problems.push(`${key}: a retired name`);
     if (spec.default !== null && !fitsShape(spec.shape, spec.default)) {
       problems.push(`${key}: the default does not fit the shape`);
     }

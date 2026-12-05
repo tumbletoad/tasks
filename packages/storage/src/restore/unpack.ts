@@ -143,7 +143,7 @@ export async function unpackBackup(
 }
 
 /** Unpacks the export bundle `bundleFile` (a `.zip`) into `place`. */
-export async function unpackBundle(
+async function unpackBundle(
   checked: CheckedDriver,
   bundleFile: string,
   place: CopyPlace,
@@ -251,7 +251,7 @@ export const SPACE_ROW_MAX_BYTES = 1024 * 1024;
  * The checks every restore makes of an unpacked database before it writes to it, for a backup and
  * a bundle alike (see the header). Returns the revision's step.
  */
-export function acceptRestored(
+function acceptRestored(
   checked: CheckedDriver,
   facts: SnapshotFacts,
   recorded: Recorded,

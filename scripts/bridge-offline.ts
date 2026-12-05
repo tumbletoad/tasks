@@ -5,7 +5,7 @@
 // (packages/service/src/mcp/offline.ts), so the offline tools are the online tools byte for byte.
 import { OFFLINE_FILE } from "../packages/bridge/src/mcp/names.ts";
 
-export const BRIDGE_LIB_DIR = "packages/bridge/lib";
+const BRIDGE_LIB_DIR = "packages/bridge/lib";
 
 /** The generator scripts/generated.ts registers (its `Generator` shape, without importing it). */
 export function bridgeOfflineGenerator(): {

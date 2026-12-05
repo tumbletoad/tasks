@@ -4,7 +4,7 @@
 // change rows show that kind, so a kind added to one writer cannot be forgotten in the other.
 
 /** The changes a person takes back with Undo. */
-export const UNDO_KINDS = [
+const UNDO_KINDS = [
   /** A check-off, a drop or a reopen, with the wrap-up that comes with it. */
   "finish",
   /** A move to the Trash or out of it, with what comes along with the task; a source removed or put back. */
@@ -23,7 +23,7 @@ export const UNDO_KINDS = [
   "dismissal",
 ] as const;
 
-export type UndoKind = (typeof UNDO_KINDS)[number];
+type UndoKind = (typeof UNDO_KINDS)[number];
 
 /** A person's Stop of a run: a queued run straight to cancelled, a working one into cancelling. */
 const STOP =

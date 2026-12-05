@@ -53,7 +53,7 @@ import {
   type UninstallFacts,
 } from "./uninstall-message.ts";
 
-export const UNINSTALL_USAGE = `${CLI_NAME} uninstall [--yes] [--delete-settings | --delete-data]`;
+const UNINSTALL_USAGE = `${CLI_NAME} uninstall [--yes] [--delete-settings | --delete-data]`;
 
 const FROM_SETTINGS = "--from-settings";
 const DELETE_SETTINGS = "--delete-settings";
@@ -66,7 +66,7 @@ export interface UninstallOptions extends ConnectOptions {
 }
 
 /** A step's exit code and what it said, for the uninstall's own message. */
-export interface StepSaid {
+interface StepSaid {
   readonly code: number;
   readonly said: string;
 }

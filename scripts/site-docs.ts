@@ -12,7 +12,7 @@ import { Marked, Parser, type Token, type Tokens } from "marked";
 import { PRODUCT_NAME, RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 
 /** The repository: the docs are read from it by their paths in it. */
-export const REPO = fileURLToPath(new URL("../", import.meta.url));
+const REPO = fileURLToPath(new URL("../", import.meta.url));
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
 const USER_DOCS = "docs/user";
@@ -65,7 +65,7 @@ type Places = ReadonlyMap<string, string>;
  * else stops the build, naming the file and the address: a dead link or a picture from another
  * host never reaches a page.
  */
-export function siteHref(
+function siteHref(
   href: string,
   from: string,
   places: Places,
