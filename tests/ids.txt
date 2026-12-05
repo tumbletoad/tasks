@@ -294,6 +294,7 @@ A2.3.9.cli.open-window
 A2.cli.cwd-removed
 A2.cli.uninstall
 A2.cli.uninstall.delete
+A2.cli.uninstall.mac
 A2.cli.uninstall.message
 A2.cli.uninstall.no-service
 A2.desktop.build

@@ -93,10 +93,13 @@ export interface UninstallSteps {
   ) => Promise<{ removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] }>;
   /** `--delete-settings` or `--delete-data`: what the plan names deleted, up to a first failure. */
   readonly deleteData: (plan: DeletionPlan, layout: Layout) => Promise<Deleted>;
-  /** macOS, for the plan: the app in ~/Applications, whether it is this install's, and the PATH line. */
-  readonly macFacts: () => Promise<MacFacts>;
+  /**
+   * macOS, for the plan: the daily install's app in ~/Applications, whether it is this install's,
+   * and the PATH line; undefined for a separate install, which has neither.
+   */
+  readonly macFacts: () => Promise<MacFacts | undefined>;
   /** macOS: the app removed when it is this install's own, and the PATH line. */
-  readonly macRemove: () => Promise<{ app: "removed" | "absent" | "foreign"; pathLine: boolean }>;
+  readonly macRemove: () => Promise<MacRemoved>;
 }
 
 /** The daily macOS install's own entries, as the uninstall names them. */
@@ -108,6 +111,14 @@ export interface MacFacts {
   readonly present: boolean;
   /** ~/.zprofile holds the install's PATH line. */
   readonly pathLine: boolean;
+}
+
+/** What the uninstall did with the daily macOS install's app and PATH line. */
+export interface MacRemoved {
+  readonly app: "removed" | "absent" | "foreign";
+  readonly pathLine: boolean;
+  /** What could not be removed: the app, or ~/.zprofile for its line. */
+  readonly failed: readonly { readonly path: string; readonly code: string | undefined }[];
 }
 
 /** Why an entry or a block stays, in a few words. */
@@ -256,9 +267,27 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
       }
       return (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, home);
     },
-    macFacts: async () => {
+    macFacts: () => {
       const facts = hostFacts(io.env, io.platform);
-      const home = homeFolder(facts);
+      const layout = resolveLayout(facts);
+      return layout.home === undefined
+        ? macSteps(homeFolder(facts), layout.state).facts()
+        : Promise.resolve(undefined);
+    },
+    macRemove: () => {
+      const facts = hostFacts(io.env, io.platform);
+      return macSteps(homeFolder(facts), resolveLayout(facts).state).remove();
+    },
+  };
+}
+
+/**
+ * The daily macOS install's app in `<home>/Applications` and PATH line in `<home>/.zprofile`, with
+ * the copy's record in `state`: what the plan names, and their removal.
+ */
+export function macSteps(home: string, state: string) {
+  return {
+    facts: async (): Promise<MacFacts> => {
       const mac = await import("@ttasks/service/mac-app");
       const { hasPathLine } = await import("@ttasks/service/zprofile");
       const app = mac.macAppPath(home);
@@ -266,22 +295,29 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
       return {
         app,
         present,
-        own: present && mac.isOwnCopy(resolveLayout(facts).state, app),
+        own: present && mac.isOwnCopy(state, app),
         pathLine: hasPathLine(home),
       };
     },
-    macRemove: async () => {
-      const facts = hostFacts(io.env, io.platform);
-      const home = homeFolder(facts);
+    remove: async (): Promise<MacRemoved> => {
       const mac = await import("@ttasks/service/mac-app");
-      const { removePathLine } = await import("@ttasks/service/zprofile");
-      let app: "removed" | "absent" | "foreign";
+      const { removePathLine, zprofilePath } = await import("@ttasks/service/zprofile");
+      const failed: MacRemoved["failed"][number][] = [];
+      const code = (error: unknown) => (error as NodeJS.ErrnoException).code;
+      const path = mac.macAppPath(home);
+      let app: MacRemoved["app"] = "absent";
       try {
-        app = mac.removeCopy(mac.macAppPath(home), resolveLayout(facts).state);
-      } catch {
-        app = "foreign";
+        app = mac.removeCopy(path, state);
+      } catch (error) {
+        failed.push({ path, code: code(error) });
       }
-      return { app, pathLine: removePathLine(home) };
+      let pathLine = false;
+      try {
+        pathLine = removePathLine(home);
+      } catch (error) {
+        failed.push({ path: zprofilePath(home), code: code(error) });
+      }
+      return { app, pathLine, failed };
     },
   };
 }
@@ -392,9 +428,7 @@ async function uninstall(
   const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
   const style = terminalStyle(io.tty.stdout, io.env);
   const steps = { ...defaultSteps(io, globals, options), ...options.uninstallSteps };
-  // The daily macOS install's app and PATH line; a separate install has neither.
-  const mac =
-    io.platform === "darwin" && layout.home === undefined ? await steps.macFacts() : undefined;
+  const mac = io.platform === "darwin" ? await steps.macFacts() : undefined;
   if (mac !== undefined) facts = { ...facts, mac };
   io.stdout(uninstallPlanMessage(facts, windows ? await steps.elsewhere() : [], style));
   const question =
@@ -460,6 +494,9 @@ async function uninstall(
     // be moved there.
     holding = join(layout.tmp, `${PRODUCT_ID}-uninstall-${randomBytes(6).toString("hex")}`);
   }
+  // Before the deletion, which takes the copy's record with the rest of `state`: without it, the
+  // app would no longer be this install's.
+  const macDone = mac === undefined ? undefined : await steps.macRemove();
   let went: Deleted = { deleted: [] };
   if (deleting !== undefined) {
     went = await steps.deleteData(deleting, layout);
@@ -484,7 +521,6 @@ async function uninstall(
     holding,
   );
   const aside = holding !== undefined && done.aside.length > 0 ? holding : undefined;
-  const macDone = mac === undefined ? undefined : await steps.macRemove();
   const after: Deleted & { readonly later: readonly string[] } =
     deleting !== undefined && done.failed.length === 0
       ? files.deleteBookkeeping(deleting, layout)
@@ -511,14 +547,19 @@ async function uninstall(
         running: ended.running,
         removed: done.removed,
         kept: done.kept,
-        failed: [...done.failed, ...(after.failed === undefined ? [] : [after.failed])],
+        failed: [
+          ...done.failed,
+          ...(macDone?.failed ?? []),
+          ...(after.failed === undefined ? [] : [after.failed]),
+        ],
         deleted: [...went.deleted, ...after.deleted],
         ...(macDone === undefined ? {} : { mac: macDone }),
       },
       style,
     ),
   );
-  const whole = done.failed.length === 0 && entries.failed.length === 0;
+  const whole =
+    done.failed.length === 0 && entries.failed.length === 0 && (macDone?.failed ?? []).length === 0;
   return whole && after.failed === undefined ? 0 : 1;
 }
 

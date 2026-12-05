@@ -186,8 +186,14 @@ export type CopyState =
   /** Not this install's, or changed since: it is left as it is. */
   | "foreign";
 
+/**
+ * `current` needs only the record to name the copy and the build to match, with no digest, so an
+ * open does not read the whole app; an own copy a person changed by hand then still counts as the
+ * install's. Replacing or removing it needs the digest too.
+ */
 export function copyState(copy: string, versionFolder: string, state: string): CopyState {
   if (!present(copy)) return "absent";
+  if (readRecord(state)?.path !== copy) return "foreign";
   const build = appBuild(copy);
   if (build !== undefined && build === folderBuild(versionFolder)) return "current";
   return isOwnCopy(state, copy) ? "stale" : "foreign";

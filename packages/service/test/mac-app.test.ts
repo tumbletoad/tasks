@@ -5,6 +5,7 @@
 // zsh, once, and the uninstall removes exactly that line.
 import {
   chmodSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -163,6 +164,14 @@ describe.skipIf(process.platform === "win32")(
       expect(readFileSync(join(w.copy, "Contents", "mine"), "utf8")).toBe("a person's app\n");
       expect(removeCopy(w.copy, w.state)).toBe("foreign");
       expect(existsSync(join(w.copy, "Contents", "mine"))).toBe(true);
+
+      // One of the very build the version is, that the install did not put there, is not started.
+      const same = world();
+      cpSync(versionApp(v2), same.copy, { recursive: true, verbatimSymlinks: true });
+      expect(refreshCopy(same.copy, v2, same.state, never)).toEqual({
+        state: "foreign",
+        app: versionApp(v2),
+      });
 
       // An own copy changed after it was placed is no longer the install's either.
       const other = world();

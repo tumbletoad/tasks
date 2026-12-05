@@ -3,7 +3,7 @@
 // when that file is absent or an ordinary file: a profile that is a link is someone's own setup,
 // and another shell's profile is left alone. Then the install names the command by its full path.
 // `ttasks uninstall` removes exactly this line.
-import { appendFileSync, lstatSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite } from "@ttasks/files";
@@ -65,21 +65,22 @@ export function hasPathLine(home: string): boolean {
   }
 }
 
-/** Removes the line from an ordinary `~/.zprofile`, its mode kept; true when it was there. */
+/**
+ * Removes every line with TTasks's mark from an ordinary `~/.zprofile`, its mode kept; true when
+ * one was there. A file it cannot read or write throws.
+ */
 export function removePathLine(home: string): boolean {
   const file = zprofilePath(home);
+  let stat;
   try {
-    if (!lstatSync(file).isFile()) return false;
-    const text = readFileSync(file, "utf8");
-    const lines = text.split("\n");
-    if (!lines.includes(PATH_LINE)) return false;
-    atomicWrite(
-      file,
-      lines.filter((line) => line !== PATH_LINE).join("\n"),
-      statSync(file).mode & 0o777,
-    );
-    return true;
-  } catch {
-    return false;
+    stat = lstatSync(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
   }
+  if (!stat.isFile()) return false;
+  const lines = readFileSync(file, "utf8").split("\n");
+  if (!lines.includes(PATH_LINE)) return false;
+  atomicWrite(file, lines.filter((line) => line !== PATH_LINE).join("\n"), stat.mode & 0o777);
+  return true;
 }
