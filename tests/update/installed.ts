@@ -9,7 +9,7 @@
 // Nothing here touches a real install, autostart place, PATH or shell profile, and every process
 // it stops is one it started or one this install's service.json names. Tests only. Nothing is
 // created when this module loads: openInstalled() does it, from a test's beforeAll.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -106,12 +106,16 @@ async function assemble(folders: ReturnType<typeof installsFolder>, options: Ope
   };
 
   /**
-   * Whether a process has ended. On Linux a killed process stays a zombie until its parent reaps
-   * it, and a service the updater child started has that child as its parent, which is blocked at
-   * its armed step: a zombie has ended.
+   * Whether a process has ended. On Linux and macOS a killed process stays a zombie until its parent
+   * reaps it, and a service the updater child started has that child as its parent, which is blocked
+   * at its armed step: a zombie has ended.
    */
   const ended = (pid: number): boolean => {
     if (!processAlive(pid)) return true;
+    if (process.platform === "darwin") {
+      const ps = spawnSync("/bin/ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+      return ps.status !== 0 || ps.stdout.trim().startsWith("Z");
+    }
     if (process.platform !== "linux") return false;
     try {
       const stat = readFileSync(`/proc/${String(pid)}/stat`, "utf8");

@@ -14,12 +14,17 @@
 // - Focus is sacred: a row that holds focus stays in the list until focus leaves
 //   it, even when an update takes it out of the view, and an update keeps the focused row (or else
 //   the first visible row) at its place on screen.
+// - A press lands where it was aimed. While a pointer is pressed on the list, the list holds still
+//   (its rows keep their places, their tasks stay current) until the press has acted, then shows
+//   what came meanwhile in one change. A press that comes so soon after a change from elsewhere
+//   that it was aimed before it, on a spot where another task stood, does nothing once.
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type CSSProperties,
@@ -51,6 +56,7 @@ import {
   type RowItem,
   type SectionItem,
 } from "./items.ts";
+import { DISPLACED_MS, standing, TAP_CLICK_MS, type Landing } from "./press.ts";
 
 const styles = classes(css, [
   "list",
@@ -108,6 +114,13 @@ export interface ListProps {
    * screen. Elsewhere a heading only mentions a project, and opens its window.
    */
   readonly tree?: boolean;
+  /**
+   * Counts the changes made elsewhere (an agent, another tab or device) that reached the view:
+   * the items changing while it stands still are the person's own doing.
+   */
+  readonly elsewhere?: number;
+  /** The time in milliseconds, for how recent a change is. */
+  readonly clock?: () => number;
 }
 
 /**
@@ -122,6 +135,29 @@ const estimate = (item: Item | undefined): number => {
   // 9 + 20 (title) + 9, at least 52; a summary line adds 1 + 18.
   return item.task.brief !== undefined && item.task.brief !== "" ? 57 : 52;
 };
+
+/** A press the list holds still for: what it was given and what it showed when the press began. */
+interface Press {
+  readonly given: Items;
+  readonly items: Items;
+}
+
+/**
+ * The held items with each row's task as it is now: a row keeps its place while a press holds the
+ * list, and what it shows of its task (checked off by an agent, say) stays current.
+ */
+function withTasksOf(items: Items, given: Items): Items {
+  const list = [...items.items];
+  let changed = 0;
+  list.forEach((item, i) => {
+    const at = item.kind === "row" ? given.index.get(item.key) : undefined;
+    const now = at === undefined ? undefined : given.items[at];
+    if (item.kind !== "row" || now?.kind !== "row" || now.task === item.task) return;
+    list[i] = { ...item, task: now.task };
+    changed += 1;
+  });
+  return changed === 0 ? items : { ...items, items: list };
+}
 
 /**
  * The items to show. Nothing moves under focus: while a row holds focus it keeps
@@ -227,13 +263,29 @@ export function List({
   row,
   empty,
   tree = false,
+  elsewhere = 0,
+  clock = defaultClock,
 }: ListProps) {
   const t = useT();
   const { singleKeys } = useMachine();
   const root = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string | undefined>(undefined);
   const shownBefore = useRef<Items | undefined>(undefined);
-  const shown = useMemo(() => withHeld(given, shownBefore.current, focused), [given, focused]);
+  const live = useMemo(() => withHeld(given, shownBefore.current, focused), [given, focused]);
+  const press = useRef<Press | undefined>(undefined);
+  const [, caughtUp] = useReducer((n: number) => n + 1, 0);
+  const held = press.current;
+  const shown = useMemo(
+    () =>
+      held === undefined
+        ? live
+        : held.given === given
+          ? held.items
+          : withTasksOf(held.items, given),
+    [held, live, given],
+  );
+  const latest = useRef({ given, live, shown });
+  latest.current = { given, live, shown };
   // Focus that went with its element (a control that went away under it) has left the list, though Firefox
   // says nothing of it: a row is held only while focus is in the list.
   useEffect(() => {
@@ -247,7 +299,8 @@ export function List({
   // keys move on from it. The view's own current row cannot be it, since the view no longer has it.
   const current =
     focused !== undefined && !given.index.has(focused) && index.has(focused) ? focused : chosen;
-  const virtual = given.rows > VIRTUAL_ABOVE;
+  // What is drawn decides, so a press that holds the list never switches its layout.
+  const virtual = shown.rows > VIRTUAL_ABOVE;
   const [margin, setMargin] = useState(0);
 
   const currentAt = current === undefined ? undefined : index.get(current);
@@ -288,8 +341,16 @@ export function List({
   const anchor = useRef<{ readonly key: string; readonly top: number } | undefined>(undefined);
   const anchored = useRef<Items | undefined>(undefined);
   const moved = useRef<{ readonly before: Places; readonly was: Items } | undefined>(undefined);
+  const landings = useRef<Landing[]>([]);
+  const seen = useRef(elsewhere);
   if (anchored.current !== shown) {
     const was = anchored.current;
+    // A change from elsewhere: where the task rows stood just before it, the screen's own.
+    if (was !== undefined && held === undefined && elsewhere !== seen.current) {
+      const at = clock();
+      landings.current = landings.current.filter((landing) => at - landing.at < DISPLACED_MS);
+      landings.current.push({ at, rows: standing(root.current), scroll: undefined });
+    }
     if (was !== undefined) {
       const mine = movesExpected();
       anchor.current = readAnchor(root.current, mine ? undefined : focused);
@@ -301,6 +362,8 @@ export function List({
     }
     anchored.current = shown;
   }
+  // What came while the list held still counts when it shows.
+  if (held === undefined) seen.current = elsewhere;
   // After it lands: the same row goes back to the same place.
   useLayoutEffect(() => {
     const before = anchor.current;
@@ -319,6 +382,10 @@ export function List({
     }
     if (top !== undefined && Math.abs(top - before.top) > 0.5) window.scrollBy(0, top - before.top);
   }, [shown, index, virtual, virtualizer]);
+  // Once a change from elsewhere is in place, and the list kept its anchor: the scroll it stands at.
+  useLayoutEffect(() => {
+    for (const landing of landings.current) landing.scroll ??= window.scrollY;
+  }, [shown]);
   // The empty line that takes the place of the last row the person took away fades in as the row
   // folds away: one change, not a line under a row.
   const emptied = useCallback((line: HTMLDivElement | null) => {
@@ -354,6 +421,116 @@ export function List({
     },
     [items, onCurrent],
   );
+
+  // The press the list holds still for ends once it has acted: after its click, or at once when it
+  // makes none (cancelled, a context menu, a drag, the window left). A touch's click may come a while
+  // after its release, so a touch that makes none ends when its click no longer can. The press itself moves
+  // focus, so only the window's own blur counts: a listener on the window that is not capturing
+  // hears no element's blur.
+  const ending = useRef<{ readonly end: () => void } | undefined>(undefined);
+  const release = useCallback(() => {
+    ending.current?.end();
+  }, []);
+  useEffect(() => release, [release]);
+  const hold = (pointer: string) => {
+    release();
+    press.current = { given: latest.current.given, items: latest.current.shown };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const after = () => {
+      clearTimeout(timer);
+      timer = setTimeout(end, 0);
+    };
+    const up = () => {
+      if (pointer !== "touch") after();
+      else {
+        clearTimeout(timer);
+        timer = setTimeout(end, TAP_CLICK_MS);
+      }
+    };
+    const end = () => {
+      clearTimeout(timer);
+      ending.current = undefined;
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("click", after, true);
+      for (const name of NO_CLICK) window.removeEventListener(name, end, true);
+      window.removeEventListener("blur", end);
+      const was = press.current;
+      press.current = undefined;
+      if (was !== undefined && was.items !== latest.current.live) caughtUp();
+    };
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("click", after, true);
+    for (const name of NO_CLICK) window.addEventListener(name, end, true);
+    window.addEventListener("blur", end);
+    ending.current = { end };
+  };
+
+  /** The press that did nothing, until its click and the double click it may start are past. */
+  const refused = useRef<{ click: boolean } | undefined>(undefined);
+  /**
+   * Whether a press was aimed at a task that a change from elsewhere moved from under it so lately
+   * that nobody could have aimed again: another task, or none, is there now. Each spot is guarded
+   * once, so a second press there acts.
+   */
+  const displaced = (event: React.PointerEvent<HTMLDivElement>): boolean => {
+    const now = clock();
+    landings.current = landings.current.filter((landing) => now - landing.at < DISPLACED_MS);
+    const there = (event.target as Element).closest<HTMLElement>("li[data-key]")?.dataset["key"];
+    let moved = false;
+    for (const landing of landings.current) {
+      if (landing.scroll === undefined) continue;
+      const y = event.clientY + window.scrollY - landing.scroll;
+      const at = landing.rows.findIndex((row) => row.top <= y && y < row.bottom);
+      if (at < 0 || landing.rows[at]?.key === there) continue;
+      moved = true;
+      landing.rows.splice(at, 1);
+    }
+    return moved;
+  };
+  const onPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (displaced(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      refused.current = { click: true };
+      return;
+    }
+    // A click the refused press never made (it was let go elsewhere) is not this press's.
+    if (refused.current !== undefined) refused.current.click = false;
+    hold(event.pointerType);
+  };
+  const again = useRef<Event | undefined>(undefined);
+  const onClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    const was = refused.current;
+    if (was === undefined || event.nativeEvent === again.current) return;
+    if (was.click || event.detail === 2) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    if (was.click) was.click = false;
+    else if (event.detail === 2) {
+      // The press after a refused one: the browser counts the refused click, and a row takes this
+      // one for a double click's second. It goes again as a first; its double click stays refused.
+      const { clientX, clientY, screenX, screenY, button, buttons } = event;
+      const { ctrlKey, shiftKey, altKey, metaKey } = event;
+      again.current = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+        detail: 1,
+        ...{ clientX, clientY, screenX, screenY, button, buttons },
+        ...{ ctrlKey, shiftKey, altKey, metaKey },
+      });
+      event.target.dispatchEvent(again.current);
+      again.current = undefined;
+    } else if (event.detail <= 1) refused.current = undefined;
+  };
+  const onDoubleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (refused.current === undefined) return;
+    refused.current = undefined;
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -448,6 +625,9 @@ export function List({
       onKeyDown={onKeyDown}
       onFocus={onFocus}
       onBlur={onBlur}
+      onPointerDownCapture={onPointerDownCapture}
+      onClickCapture={onClickCapture}
+      onDoubleClickCapture={onDoubleClickCapture}
     >
       {groups.map((group) => {
         const title = titleOf(group.item);
@@ -578,6 +758,10 @@ export function List({
     </div>
   );
 }
+
+const defaultClock = () => performance.now();
+/** What ends a press that makes no click. */
+const NO_CLICK = ["pointercancel", "contextmenu", "dragstart"] as const;
 
 function elementOf(root: HTMLElement | null, key: string): HTMLElement | undefined {
   return root?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? undefined;

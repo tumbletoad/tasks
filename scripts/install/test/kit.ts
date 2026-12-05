@@ -81,8 +81,9 @@ export const windows = process.platform === "win32";
 export const KIND: InstallerKind = windows ? "ps1" : "sh";
 export const HOME_VAR = `${ENV_PREFIX}HOME`;
 
-/** The installers are Linux's install.sh and Windows' install.ps1: macOS has none yet. */
-export const HAS_INSTALLER = process.platform === "linux" || windows;
+/** The installers: install.sh on Linux and macOS, install.ps1 on Windows. */
+export const HAS_INSTALLER =
+  process.platform === "linux" || process.platform === "darwin" || windows;
 
 /**
  * Whether a test may install and run the installed service here: an installer exists, and the
@@ -94,10 +95,28 @@ export const HAS_INSTALLER = process.platform === "linux" || windows;
 export const installsHere = (): boolean =>
   HAS_INSTALLER && !(windows && windowsElevated() === true);
 
-/** The verifier paths on this system: the OS's ssh-keygen, then the fallback. */
+/** What `openssl version` says, or undefined where the installer finds no openssl program. */
+function readOpensslVersion(): string | undefined {
+  if (windows) return undefined;
+  const ran = spawnSync("openssl", ["version"], { encoding: "utf8", env: testEnv() });
+  return ran.error === undefined ? ran.stdout : undefined;
+}
+const opensslVersion = readOpensslVersion();
+
+/** Whether the installer finds an `openssl` program on this machine at all. */
+export const HAS_OPENSSL = opensslVersion !== undefined;
+
+/**
+ * Whether the `openssl` the installer finds on this machine checks an Ed25519 signature: OpenSSL
+ * 3.0 or later, as install.sh asks it. macOS's own is LibreSSL, which cannot.
+ */
+export const OPENSSL_CAN_VERIFY =
+  opensslVersion !== undefined && /^OpenSSL ([3-9]|[1-9][0-9])\./.test(opensslVersion);
+
+/** The verifier paths on this system: the OS's ssh-keygen, then the fallback where it works. */
 export const VERIFIERS: readonly string[] = windows
   ? ["ssh-keygen", "node"]
-  : ["ssh-keygen", "openssl"];
+  : ["ssh-keygen", ...(OPENSSL_CAN_VERIFY ? ["openssl"] : [])];
 
 function hostPlatformOrThrow(): Platform {
   const platform = hostPlatform();
@@ -708,7 +727,13 @@ export async function holdInstallLock(root: string): Promise<{ release: () => Pr
         ],
         { env: { ...process.env, LOCK_PATH: join(root, ".install.lock") }, windowsHide: true },
       )
-    : spawn("flock", ["-n", root, "sh", "-c", "echo held; exec cat > /dev/null"]);
+    : // The installer's own lock: flock, or lockf on macOS, on the root folder.
+      spawn("sh", [
+        "-c",
+        `exec 9< "$1"; ${process.platform === "darwin" ? "lockf -s -t 0 9" : "flock -n 9"} && echo held && exec cat > /dev/null`,
+        "sh",
+        root,
+      ]);
   const exited = new Promise<void>((done) => {
     child.once("exit", () => {
       done();

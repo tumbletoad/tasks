@@ -216,6 +216,45 @@ export function versionFolderOf(execPath: string, platform: NodeJS.Platform): st
   return folder;
 }
 
+/** The install a packaged window belongs to, and the version folder whose command it runs. */
+export interface OwnInstall {
+  readonly versionFolder: string;
+  /** The install's root; undefined for a window outside any install. */
+  readonly root: string | undefined;
+  /** The daily macOS install's copy of the app, in ~/Applications rather than a version folder. */
+  readonly copy: boolean;
+}
+
+/**
+ * A window in `<root>/versions/<version>/app` belongs to `<root>` and runs that version's command.
+ * On macOS a window anywhere else is the daily install's copy (mac-app.ts in the service): it
+ * belongs to `dailyRoot` and runs the command of the version `current` names, through `current`,
+ * so it never holds on to a version an update replaced.
+ */
+export function ownInstall(
+  execPath: string,
+  platform: NodeJS.Platform,
+  dailyRoot: string,
+): OwnInstall {
+  const { basename, dirname, join } = platform === "win32" ? win32 : posix;
+  const folder = versionFolderOf(execPath, platform);
+  if (basename(dirname(folder)) === "versions") {
+    return { versionFolder: folder, root: dirname(dirname(folder)), copy: false };
+  }
+  if (platform === "darwin") {
+    return { versionFolder: join(dailyRoot, "current"), root: dailyRoot, copy: true };
+  }
+  return { versionFolder: folder, root: undefined, copy: false };
+}
+
+/**
+ * Whether the copy is of another build than the version `current` names (`installed`, from its
+ * manifest): it then starts the installed one through `ttasks open`, which puts the copy in line.
+ * With no version to compare (no install), it is not.
+ */
+export const copyIsStale = (own: Build, installed: Build | undefined): boolean =>
+  installed !== undefined && (installed.version !== own.version || installed.build !== own.build);
+
 /** The space a page path shows, checked, when it shows one. */
 export const spaceOfPath = (path: string | undefined): string | undefined =>
   checkedTarget({ space: /^\/s\/([^/]+)/.exec(path ?? "")?.[1] }).space;

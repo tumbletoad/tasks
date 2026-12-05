@@ -27,6 +27,7 @@ import {
   KIND,
   letUsersChange,
   listing,
+  OPENSSL_CAN_VERIFY,
   present,
   runProgram,
   snapshot,
@@ -46,7 +47,7 @@ import {
   work,
 } from "./test/install-file.ts";
 
-/** The Linux and Windows installers: macOS has none yet. */
+/** The installers: install.sh on Linux and macOS, install.ps1 on Windows. */
 const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("root");
@@ -164,12 +165,18 @@ describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 16
       const ran = install({ root });
       const id = (flag: string) =>
         spawnSync("id", [flag], { encoding: "utf8" }).stdout.replace(/\n$/u, "");
-      if (id("-un") !== "" && id("-un") === id("-gn")) {
+      // A new folder takes its creator's group on Linux, its parent's on macOS (wheel in /tmp).
+      const group = spawnSync(
+        "stat",
+        process.platform === "darwin" ? ["-f", "%Sg", parent] : ["-c", "%G", parent],
+        { encoding: "utf8" },
+      ).stdout.replace(/\n$/u, "");
+      if (id("-un") !== "" && id("-un") === id("-gn") && group === id("-gn")) {
         expectInstalled(root, ran);
       } else {
         expect(ran.status).not.toBe(0);
         expect(ran.stderr).toContain(
-          `The members of the group ${id("-gn")} can change ${parent}, a folder above the install root, not only you, so nothing was installed. To fix it, run: chmod g-w ${pasted(parent)}`,
+          `The members of the group ${group} can change ${parent}, a folder above the install root, not only you, so nothing was installed. To fix it, run: chmod g-w ${pasted(parent)}`,
         );
         expect(present(root)).toBe(false);
       }
@@ -249,7 +256,8 @@ describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 16
       const outside = join(work, "tar-outside");
       const ran = install({
         root,
-        verifier: "openssl",
+        // openssl reads OPENSSL_CONF, where this machine's openssl can check the signature.
+        verifier: OPENSSL_CAN_VERIFY ? "openssl" : "ssh-keygen",
         env: {
           TAR_OPTIONS: `--absolute-names --transform=s|^|${outside}/|`,
           GZIP: "--verbose",

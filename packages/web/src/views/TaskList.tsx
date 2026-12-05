@@ -219,6 +219,13 @@ export function TaskList({
       cancelAnimationFrame(frame);
     };
   }, [toConfirm]);
+  // A row another completed leaves when its hold ends: a change from elsewhere, for the list.
+  const departed = useRef({ holding, count: 0 });
+  if (departed.current.holding !== holding) {
+    const was = departed.current.holding;
+    const gone = [...was].some(([id, entry]) => entry.by !== undefined && !holding.has(id));
+    departed.current = { holding, count: departed.current.count + (gone ? 1 : 0) };
+  }
   const tasks = useMemo(() => {
     let merged: Map<string, TaskRow> | undefined;
     for (const [id, entry] of holding) {
@@ -1201,6 +1208,7 @@ export function TaskList({
         row={row}
         // A project's screen is the only area view: its subprojects' headings lead into them.
         tree={view === "area"}
+        elsewhere={state.elsewhere + departed.current.count}
         // The empty line shows once the rows are live; the list keeps a row that holds focus.
         {...(state.phase === "live" && empty !== undefined
           ? { empty: <p className={styles.line}>{empty}</p> }

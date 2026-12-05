@@ -54,6 +54,7 @@ import { asAppError } from "./verbs.ts";
 import {
   chooseWithoutSandbox,
   hasDisplay,
+  macAppToStart,
   refusalReason,
   runsWithoutSandbox,
   startWindow,
@@ -459,7 +460,7 @@ export async function openCommand(
         );
       }
       const outcome = await (options.startWindow ?? startWindow)(
-        app,
+        io.platform === "darwin" ? await macAppToStart(io, app, options.versionFolder) : app,
         [...windowArgs(space, task), ...(without ? ["--no-sandbox"] : [])],
         io,
       );
