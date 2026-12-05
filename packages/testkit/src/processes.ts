@@ -44,10 +44,3 @@ export const processesWith = (arg: string): number[] =>
   posixProcesses()
     .filter((p) => p.command.split(" ").includes(arg))
     .map((p) => p.pid);
-
-/**
- * Whether a launch's shim can start an agent here. It binds its claim to its own exact start time,
- * which macOS cannot read yet (packages/launch/src/process.ts). Open has no terminal route on macOS
- * either, so there no shim runs outside these tests.
- */
-export const SHIM_RUNS = process.platform !== "darwin";

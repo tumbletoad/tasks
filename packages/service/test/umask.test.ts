@@ -16,7 +16,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
-import { SHIM_RUNS } from "@ttasks/testkit";
 import { ServiceCommandError } from "../src/install/errors.ts";
 import { planInstall } from "../src/install/commands.ts";
 import { umaskRefusal } from "../src/hub/umask.ts";
@@ -35,6 +34,8 @@ interface Entry {
 interface Report {
   readonly entries: Entry[];
   readonly runtime: string | null;
+  /** The folder of the launches: in the runtime folder on Linux, in the state where it has none. */
+  readonly launchRoot: string;
   /** The launch's ID, which names its folder. */
   readonly launch: string;
   readonly space: string;
@@ -122,8 +123,7 @@ function checkModes(report: Report, umask: number): void {
   expect(listed(entries, (e) => e.mode)).toEqual(listed(entries, (e) => planned(e, umask)));
   // The walk saw what the product makes, so the comparison is not empty of meaning.
   const names = report.entries.map((e) => e.path);
-  const runtime = report.runtime ?? "";
-  const launch = `${runtime}/launch/${report.launch}`;
+  const launch = `${report.launchRoot}/${report.launch}`;
   for (const expected of [
     "h",
     "h/config",
@@ -151,8 +151,8 @@ function checkModes(report: Report, umask: number): void {
     // A launch through the shim (M2.08): its work folder, launch folder and files.
     "h/state/workdirs",
     `h/state/workdirs/space-${report.space}`,
-    runtime,
-    `${runtime}/launch`,
+    report.runtime ?? "",
+    report.launchRoot,
     launch,
     `${launch}/launch.json`,
     `${launch}/exit.json`,
@@ -182,7 +182,7 @@ function checkModes(report: Report, umask: number): void {
   expect(report.portAgain).toBe(report.port);
 }
 
-describe.skipIf(process.platform === "win32" || !SHIM_RUNS)(
+describe.skipIf(process.platform === "win32")(
   "[A2.3.2.2.permissions.umask] the product's files and folders whatever the umask",
   () => {
     test("umask 000: every file and folder the product made has exactly its planned mode", () => {

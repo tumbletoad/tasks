@@ -308,6 +308,7 @@ try {
     `${JSON.stringify({
       entries: [...entries.values()],
       runtime: runtime === undefined ? null : relative(root, runtime),
+      launchRoot: relative(root, first.runtime.launch),
       launch: opened.id,
       space: spaceId,
       status: status.state ?? null,

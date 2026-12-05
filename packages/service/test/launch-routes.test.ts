@@ -38,7 +38,7 @@ import {
   type SpawnRequest,
   type SpawnedProcess,
 } from "@ttasks/launch";
-import { FAKE_CLI_AGENT, SHIM_RUNS, testEnv, type CliAgentReport } from "@ttasks/testkit";
+import { FAKE_CLI_AGENT, testEnv, type CliAgentReport } from "@ttasks/testkit";
 import type { OpenDriver, Work } from "@ttasks/runs";
 import type { Logger } from "../src/hub/log.ts";
 import { briefNames, chooseRoute, codexEntryOf, LaunchUnavailable } from "../src/launch/open.ts";
@@ -49,9 +49,6 @@ import { errorOf, classSession } from "./ops-helpers.ts";
 import { shell, written } from "./agents.ts";
 import { LONG_MS, ShimLab } from "./shim-harness.ts";
 import { holdNextWrite } from "./slow-marker.ts";
-
-/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
-const testShim = test.skipIf(!SHIM_RUNS);
 
 vi.mock("@ttasks/files", async () => (await import("./slow-marker.ts")).slowFiles());
 
@@ -377,7 +374,7 @@ function briefFor(
 }
 
 describe("[A4.5.routes.service] Open and Copy through the service: golden argv, and the brief reaches the fake agent byte-identical", () => {
-  testShim(
+  test(
     "Claude Code's terminal route: the fake agent gets the golden argv, each element byte for byte, in the resolved folder, the brief in its prompt box unsent",
     { timeout: 300_000 },
     async () => {
@@ -450,7 +447,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
     },
   );
 
-  testShim(
+  test(
     "a Claude Code too old to hold the brief in its prompt box gets it sent, and the result and the terminal's plan say so",
     { timeout: 300_000 },
     async () => {
@@ -476,7 +473,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
     },
   );
 
-  testShim(
+  test(
     "Codex's terminal route: -C with the resolved folder, --no-daemon, the env_vars override its home lacks, and the reference match finds its thread",
     { timeout: 300_000 },
     async () => {
@@ -868,7 +865,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
 });
 
 describe("[A3.3.7.grant.space] Open says at the click when its agent's home is registered for another space", () => {
-  testShim(
+  test(
     "refused before anything is saved or started, naming the space it works in; a home of no row is not, and registered for the space it opens",
     { timeout: 300_000 },
     async () => {
@@ -1071,7 +1068,7 @@ describe("[A4.5.routes.chosen] Open starts the agent as its instance is set up: 
     expect(listed(["sp_000000000000000000000000000"])).toBe("not_for_space");
   });
 
-  testShim(
+  test(
     "through the service: read-only opens in a terminal in plan mode with the brief in its prompt box; an instance for another space is not offered and opens nothing",
     { timeout: 300_000 },
     async () => {
@@ -1201,7 +1198,7 @@ describe("[A4.5.routes.chosen] Open starts the agent as its instance is set up: 
     },
   );
 
-  testShim(
+  test(
     "through the service: an instance with a home of its own gets no account variable from the person's environment, and its own env wins; the default home keeps the person's",
     { timeout: 300_000 },
     async () => {
@@ -1584,7 +1581,7 @@ const refusedFor = (r: Rig, asked: Record<string, unknown>) =>
   );
 
 describe("[A4.5.routes.continue] Continue opens a background run's own conversation in its app's terminal, as Open starts it", () => {
-  testShim(
+  test(
     "Claude Code opens its run's conversation with --resume in the run's folder and home, and the session writes as itself; a conversation already open is that session, another opens beside it; a working Codex run is stopped first; nothing is stopped for a Continue that cannot open",
     { timeout: 300_000 },
     async () => {

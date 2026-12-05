@@ -2,7 +2,7 @@
 // tests and scripts (the dependency rules). Fixture text only.
 export { digestSpace } from "./digest.ts";
 export { CAN_HOLD_FILES, holdFile } from "./hold.ts";
-export { posixProcesses, processesWith, SHIM_RUNS, type ListedProcess } from "./processes.ts";
+export { posixProcesses, processesWith, type ListedProcess } from "./processes.ts";
 export { testEnv } from "./env.ts";
 export { NO_MONITOR } from "./no-monitor.ts";
 export { layoutTestInstall, type TestInstall } from "./install.ts";
