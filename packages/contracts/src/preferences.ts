@@ -606,10 +606,8 @@ export function checkPreferences(
 }
 
 /**
- * Preference keys this build reads and nobody sets yet: a change of them needs more than its value.
- * A space's statuses: the page's Open and the finished statuses assume `open`, and search tells
+ * Keys no caller changes through prefs.manage: a change of them needs more than its value. A
+ * space's statuses: the page's Open and the finished statuses assume `open`, and search tells
  * statuses apart that differ only in case.
  */
-export const LATER_SETS: readonly { readonly key: string; readonly step: string }[] = [
-  { key: "tasks.statuses", step: "the step that lets a space change its statuses" },
-];
+export const FIXED_PREFERENCES: ReadonlySet<string> = new Set(["tasks.statuses"]);

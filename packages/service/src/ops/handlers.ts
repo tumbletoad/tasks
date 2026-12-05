@@ -34,7 +34,7 @@ import {
   EFFORT_NAME_MAX,
   samePrefValue,
   userOnlyIn,
-  LATER_SETS,
+  FIXED_PREFERENCES,
   LIBRARY_BUDGET,
   mayWrite,
   newerWorkJson,
@@ -6224,17 +6224,13 @@ function unknownPref(path: string, key: string, shown: readonly PreferenceSpec[]
   );
 }
 
-/** The step that lets anyone set a key this build reads, if it is one. */
-const laterSet = (p: PreferenceSpec): string | undefined =>
-  LATER_SETS.find((later) => later.key === p.key)?.step;
-
 /**
  * Whether the caller may set the key here (A1 3.16): a key this build lets be set, by its
  * writers, and only for a caller who may set at all (user-only.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
   userOnlyIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
-  laterSet(p) === undefined &&
+  !FIXED_PREFERENCES.has(p.key) &&
   mayWrite(p, principal.actorKind);
 
 /**
@@ -6314,13 +6310,8 @@ async function prefsSet(call: Call): Promise<unknown> {
     const path = `set.${String(k)}`;
     const p = TOOL_PREFERENCES.find((spec) => spec.key === item.key);
     if (p === undefined) throw unknownPref(`${path}.key`, item.key, TOOL_PREFERENCES);
-    const setStep = laterSet(p);
-    if (setStep !== undefined) {
-      throw invalid(
-        `${path}.key`,
-        "This setting is fixed in this build",
-        `Changing it comes with ${setStep}.`,
-      );
+    if (FIXED_PREFERENCES.has(p.key)) {
+      throw invalid(`${path}.key`, "This setting is fixed in this build");
     }
     if (!prefWritable(p, call.principal)) {
       throw invalid(`${path}.key`, "Not a key this caller changes");
@@ -6445,7 +6436,7 @@ function prefRow(
     ...(action === "get" ? { value, is_default: samePrefValue(value, fallback) } : {}),
     default: fallback,
     writable: prefWritable(p, principal) && read?.state !== "newer",
-    ...(laterSet(p) === undefined ? {} : { fixed: true }),
+    ...(FIXED_PREFERENCES.has(p.key) ? { fixed: true } : {}),
     ...(action === "get" && p.key === EFFORT_SCALE_KEY && held !== undefined ? { held } : {}),
   };
 }
