@@ -44,6 +44,7 @@ import {
   fixtureInstall,
   fixtureRelease,
   keyLine,
+  platformName,
   scratch,
   throwawayKey,
   tree,
@@ -88,36 +89,40 @@ function edit(state: string, change: (r: Record<string, unknown>) => Record<stri
 const listed = (state: string) => readInstallRecord(state)?.["versions"];
 
 describe("[A2.3.12.6.update.retire] an update removes the old version folders it can show are the installer's and no longer needed", () => {
-  test("after updates to 0.2.0 and 0.3.0, 0.1.0 is gone, and --rollback still goes back to 0.2.0", async () => {
-    const made = scratch("flow");
-    cleanups.push(made.remove);
-    const { root, facts } = await fixtureInstall(made.dir, os);
-    const key = throwawayKey();
-    const said: string[] = [];
-    const control = new FakeControl(root, os, true);
-    const options = {
-      facts,
-      keys: [keyLine(key)],
-      control,
-      selfTest: fakeSelfTest(),
-      say: (line: string) => said.push(line),
-    };
-    for (const version of ["0.2.0", "0.3.0"]) {
-      const release = fixtureRelease(join(made.dir, version), version, os, key, {
-        launcher: version,
-      });
-      await updateFromArchive(release.archive, options);
-    }
-    expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
-    expect(said).toContain("Removed old versions: 0.1.0.");
-    const state = join(root, "state");
-    expect(listed(state)).toEqual(["0.2.0", "0.3.0"]);
-    expect(await rollbackUpdate(options)).toMatchObject({ from: "0.3.0", to: "0.2.0" });
-    expect(currentOf(root, os)).toBe("0.2.0");
-    expect(control.version).toBe("0.2.0");
-    // Rolled back, 0.3.0 is the way back, and newer: both versions stay.
-    expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
-  });
+  // The real in-use check, which macOS does not have yet: there every version counts as in use.
+  test.skipIf(os !== "win32" && os !== "linux")(
+    "after updates to 0.2.0 and 0.3.0, 0.1.0 is gone, and --rollback still goes back to 0.2.0",
+    async () => {
+      const made = scratch("flow");
+      cleanups.push(made.remove);
+      const { root, facts } = await fixtureInstall(made.dir, os);
+      const key = throwawayKey();
+      const said: string[] = [];
+      const control = new FakeControl(root, os, true);
+      const options = {
+        facts,
+        keys: [keyLine(key)],
+        control,
+        selfTest: fakeSelfTest(),
+        say: (line: string) => said.push(line),
+      };
+      for (const version of ["0.2.0", "0.3.0"]) {
+        const release = fixtureRelease(join(made.dir, version), version, os, key, {
+          launcher: version,
+        });
+        await updateFromArchive(release.archive, options);
+      }
+      expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
+      expect(said).toContain("Removed old versions: 0.1.0.");
+      const state = join(root, "state");
+      expect(listed(state)).toEqual(["0.2.0", "0.3.0"]);
+      expect(await rollbackUpdate(options)).toMatchObject({ from: "0.3.0", to: "0.2.0" });
+      expect(currentOf(root, os)).toBe("0.2.0");
+      expect(control.version).toBe("0.2.0");
+      // Rolled back, 0.3.0 is the way back, and newer: both versions stay.
+      expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
+    },
+  );
 
   test("current, the way back, a newer version and a pinned one stay; the others go, and install.json follows", async () => {
     const w = await world("keep", ["0.1.0"]);
@@ -420,7 +425,7 @@ describe("[A2.3.12.6.update.retire-probe] a version that a process runs keeps ev
         writeVersionManifest(folder, {
           version: "0.2.0",
           build: "fixture0probe",
-          platform: os === "win32" ? "win-x64" : "linux-x64",
+          platform: platformName(os),
           node: process.versions.node,
           sqlite: process.versions.sqlite ?? "",
           protocol: { min: 1, max: 1 },

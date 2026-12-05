@@ -17,11 +17,13 @@ export function effortSpaces(label: string): {
   next: () => Promise<EffortWorld>;
   cleanup: () => void;
 } {
-  const temp = tempRoot(label);
+  // Made at the first space, not when a test file is loaded: collecting the tests runs no hook.
+  let temp: ReturnType<typeof tempRoot> | undefined;
   let k = 0;
   const open: TreeHost[] = [];
   return {
     next: async () => {
+      temp ??= tempRoot(label);
       const space = await treeHost(join(temp.root, String((k += 1))), Date.now, {
         defaults: false,
       });
@@ -30,7 +32,7 @@ export function effortSpaces(label: string): {
     },
     cleanup: () => {
       for (const space of open.splice(0)) space.close();
-      temp.cleanup();
+      temp?.cleanup();
     },
   };
 }

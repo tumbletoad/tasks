@@ -79,6 +79,8 @@ function setUp(registry = new MemoryRegistry(), commandFolder = bin) {
       return Promise.resolve();
     },
   };
+  // Elsewhere than Windows the shortcut's Windows path is a file name in the working folder.
+  folders.push(shortcutPath(options.places));
   return { registry, options, written, ran };
 }
 

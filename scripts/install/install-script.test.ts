@@ -6,9 +6,17 @@
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe as suite, expect, test } from "vitest";
 import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
-import { HOME_VAR, listing, runProgram, stableCommand, VERIFIERS, windows } from "./test/kit.ts";
+import {
+  HAS_INSTALLER,
+  HOME_VAR,
+  listing,
+  runProgram,
+  stableCommand,
+  VERIFIERS,
+  windows,
+} from "./test/kit.ts";
 import {
   expectInstalled,
   homes,
@@ -17,6 +25,9 @@ import {
   SLOW,
   useInstallFolder,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("script");
 

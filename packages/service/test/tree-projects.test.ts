@@ -14,7 +14,10 @@ import type { Caller } from "../src/ops/index.ts";
 import { AGENT, treeWorld, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
-const work = mkdtempSync(join(tmpdir(), "tree-projects-"));
+let work = "";
+beforeAll(() => {
+  work = mkdtempSync(join(tmpdir(), "tree-projects-"));
+});
 let w: Space;
 beforeAll(async () => {
   world = await treeWorld("tree-projects");

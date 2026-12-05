@@ -26,6 +26,8 @@ import { finishInstall } from "../../packages/service/src/version/install.ts";
 import type { ReleaseSource } from "../../packages/service/src/version/latest.ts";
 import {
   archiveName,
+  hostPlatform,
+  osOf,
   releaseAssets,
   type Platform,
 } from "../../packages/service/src/version/release.ts";
@@ -56,9 +58,12 @@ export function scratch(label: string): { dir: string; remove: () => void } {
 export const throwawayKey = (): KeyObject => generateKeyPairSync("ed25519").privateKey;
 export const keyLine = (key: KeyObject): string => opensshPublicKey(createPublicKey(key));
 
-/** The platform name of a fixture's OS. */
-export const platformName = (os: NodeJS.Platform): Platform =>
-  os === "win32" ? "win-x64" : "linux-x64";
+/** The platform name of a fixture's OS: this machine's own when it runs that OS. */
+export function platformName(os: NodeJS.Platform): Platform {
+  const host = hostPlatform();
+  if (host !== undefined && osOf(host) === os) return host;
+  return os === "win32" ? "win-x64" : os === "darwin" ? "darwin-arm64" : "linux-x64";
+}
 
 /** A fixture version folder's files: launchers that only say which version they are. */
 export function fixtureFiles(

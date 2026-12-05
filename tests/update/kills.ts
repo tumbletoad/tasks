@@ -12,7 +12,7 @@
 // starts from.
 import { describe as suite, expect, test } from "vitest";
 import { readInstallRecord } from "../../packages/service/src/version/switch.ts";
-import { runsElevated } from "../../scripts/install/test/kit.ts";
+import { installsHere } from "../../scripts/install/test/kit.ts";
 import { installedForFile } from "./installed.ts";
 
 const ROUNDS = 2_400_000;
@@ -53,12 +53,12 @@ const RESTART_WAIT_MS = 5_000;
  * every install. An updater killed before 'tested' never reaches it.
  */
 export function killRounds(mode: "updater" | "service", points: readonly Point[]): void {
-  // The installed service refuses an elevated token (exit 64): skipped in an elevated process,
-  // where nothing of the file runs, its install included (kit.ts).
-  const elevated = runsElevated();
-  const install = installedForFile(`kill-${mode}`, { distinctLaunchers: true, skip: elevated });
+  // Skipped where nothing can be installed and run, and there nothing of the file runs, its
+  // install included (kit.ts).
+  const skip = !installsHere();
+  const install = installedForFile(`kill-${mode}`, { distinctLaunchers: true, skip });
   const side = points[0] === "current" ? "from the switch on" : "before the switch";
-  suite.skipIf(elevated)(
+  suite.skipIf(skip)(
     "[A2.3.12.6.update.kill] a kill at each journal step, of the updater or of the service, ends on the complete old or new version after the next start",
     () => {
       test(

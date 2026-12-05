@@ -29,17 +29,17 @@ import {
 } from "../../packages/service/src/version/switch.ts";
 import { createSpace, newId } from "../../packages/storage/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
-import { runProgram, runsElevated, snapshot } from "../../scripts/install/test/kit.ts";
+import { installsHere, runProgram, snapshot } from "../../scripts/install/test/kit.ts";
 import { fixtureFiles, writeFolder } from "./fixture.ts";
 import { installedForFile, SLOW } from "./installed.ts";
 
 /**
- * Every test here runs the installed service, which refuses an elevated token (exit 64): skipped
- * in an elevated process, where nothing of the file runs, its install included (kit.ts).
+ * Every test here runs the installed service: skipped where nothing can be installed and run, and
+ * there nothing of the file runs, its install included (kit.ts).
  */
-const elevated = runsElevated();
-const describe = suite.skipIf(elevated);
-const install = installedForFile("update", { distinctLaunchers: true, skip: elevated });
+const skip = !installsHere();
+const describe = suite.skipIf(skip);
+const install = installedForFile("update", { distinctLaunchers: true, skip });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

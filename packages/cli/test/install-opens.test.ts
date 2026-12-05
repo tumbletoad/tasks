@@ -18,10 +18,10 @@ afterEach(async () => {
   for (const w of worlds.splice(0)) await w.close();
 });
 
-/** A desktop session: a display on Linux, a session that is not SSH's on Windows. */
+/** A desktop session: a display on Linux, a session that is not SSH's on Windows and macOS. */
 const DESKTOP = { DISPLAY: ":99" };
 const NO_DESKTOP =
-  process.platform === "win32" ? { SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22" } : {};
+  process.platform === "linux" ? {} : { SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22" };
 const DESKTOP_VARIABLES = ["DISPLAY", "WAYLAND_DISPLAY", "SSH_CONNECTION", "SSH_CLIENT"];
 
 describe("[A2.3.12.4.install.opens] a first install ends with TTasks open in its window", () => {

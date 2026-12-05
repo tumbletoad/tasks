@@ -33,7 +33,12 @@ import {
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { createSpace } from "@ttasks/storage";
-import { checkedDriver, layoutTestInstall, type TestInstall } from "@ttasks/testkit";
+import {
+  checkedDriver,
+  layoutTestInstall,
+  posixProcesses,
+  type TestInstall,
+} from "@ttasks/testkit";
 import { main, type Io, type MainOptions } from "../src/main.ts";
 
 /** The built version folder the acceptance runs against, from `pnpm accept --installed`. */
@@ -342,15 +347,8 @@ export const WHOLE_RUN_MS = 600_000;
  */
 export async function commandLines(): Promise<string> {
   if (process.platform !== "win32") {
-    return readdirSync("/proc")
-      .filter((entry) => /^\d+$/.test(entry))
-      .map((entry) => {
-        try {
-          return readFileSync(join("/proc", entry, "cmdline"), "utf8");
-        } catch {
-          return "";
-        }
-      })
+    return posixProcesses()
+      .map((p) => p.command)
       .join("\n");
   }
   const child = spawn(
