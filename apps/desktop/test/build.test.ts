@@ -234,11 +234,11 @@ describe("[A2.desktop.mac-bundle] the installed Mac app is TTasks through and th
           [`${framework}/Versions/Current`, "A"],
         ]),
       };
-      const signed = signMacApp(app, join(work, "first"));
+      const signed = signMacApp(app, "Probe.app", join(work, "first"));
       expect([...signed.files.keys()]).toContain("Probe.app/Contents/_CodeSignature/CodeResources");
       expect(signed.links).toEqual(app.links);
       expect(signed.files.get("Probe.app/Contents/MacOS/Probe")?.exec).toBe(true);
-      const again = signMacApp(app, join(work, "second"));
+      const again = signMacApp(app, "Probe.app", join(work, "second"));
       expect([...again.files].map(([p, f]) => [p, f.data.toString("base64")])).toEqual(
         [...signed.files].map(([p, f]) => [p, f.data.toString("base64")]),
       );

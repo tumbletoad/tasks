@@ -221,7 +221,7 @@ export function listFolder(folder: string): FolderListing {
       const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
       if (entry.isSymbolicLink()) {
         try {
-          links[path] = readlinkSync(join(folder, ...path.split("/"))).replaceAll("\\", "/");
+          links[path] = readlinkSync(join(folder, ...path.split("/")));
         } catch {
           problems.push(`not a file: ${path}`);
         }

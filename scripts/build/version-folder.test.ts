@@ -27,6 +27,7 @@ import {
   assembleVersionFolder,
   executables,
   folderEntries,
+  programsOf,
   machinePathNeedles,
   plannedFiles,
   scanForMachinePaths,
@@ -124,10 +125,14 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
         ui: { out: uiOut, files: ["assets/index-abc123.js", "index.html", ...uiRoot] },
         thirdParty: "none\n",
         repoRoot,
-        app: { files: appFiles, links: platform === "darwin-arm64" ? appLinks : new Map() },
+        app: app(platform),
       });
-      return folderEntries(folder, platform);
+      return folderEntries(folder, platform, programsOf(platform, app(platform)));
     };
+    const app = (platform: "darwin-arm64" | "linux-arm64") => ({
+      files: appFiles,
+      links: platform === "darwin-arm64" ? appLinks : new Map<string, string>(),
+    });
     const framework = "TTasks.app/Contents/Frameworks/L.framework";
     const appFiles = new Map([
       ["TTasks.app/Contents/MacOS/TTasks", { data: Buffer.from("app\n"), exec: true }],
@@ -326,7 +331,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
       expect(checkVersionFolder(folder)).toEqual([]);
       expect(readFileSync(join(folder, "manifest.json"), "utf8")).toContain('"protocol": {');
 
-      const entries = folderEntries(folder, host);
+      const entries = folderEntries(folder, host, programsOf(host, undefined));
       const archive =
         host === "win-x64" ? writeZip(entries, { level: 0 }) : writeTarGz(entries, { level: 0 });
       const back = host === "win-x64" ? readZip(archive) : readTarGz(archive);

@@ -23,7 +23,7 @@
 //
 // `native/` (empty unless a fallback SQLite binding is needed) is not made: an archive
 // holds no empty folder, and a build has none yet.
-import { closeSync, existsSync, readFileSync, statSync, symlinkSync, writeSync } from "node:fs";
+import { closeSync, existsSync, readFileSync, symlinkSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
@@ -79,6 +79,18 @@ export function executables(platform: Platform): ReadonlySet<string> {
   return platform === "win-x64"
     ? new Set()
     : new Set([`bin/${PRODUCT_ID}`, `bin/${PRODUCT_ID}-launchd`, "runtime/node"]);
+}
+
+/**
+ * Every program of a version folder, by its path in it: executables(), and the app's files that are
+ * programs. The folder is written with these modes and the archive carries them; neither is read
+ * back from a file system, which on Windows keeps no exec bit.
+ */
+export function programsOf(platform: Platform, app: AppFolder | undefined): ReadonlySet<string> {
+  const programs = new Set(executables(platform));
+  if (platform === "win-x64") return programs;
+  for (const [file, { exec }] of app?.files ?? []) if (exec) programs.add(`app/${file}`);
+  return programs;
 }
 
 /** Where each file comes from: a file on disk, or text the build wrote. */
@@ -167,12 +179,7 @@ function writeNewFile(to: string, bytes: Uint8Array, mode: number): void {
 export function assembleVersionFolder(out: string, input: FolderInput): VersionManifest {
   if (existsSync(out)) throw new Error(`${out} already exists`);
   const sources = folderSources(input);
-  const exec = new Set(executables(input.platform));
-  if (input.platform !== "win-x64") {
-    for (const [file, { exec: program }] of input.app?.files ?? []) {
-      if (program) exec.add(`app/${file}`);
-    }
-  }
+  const exec = programsOf(input.platform, input.app);
   for (const [rel, source] of [...sources].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const to = join(out, ...rel.split("/"));
     // Folders 0755 and files 0644 or 0755, exactly, whatever the umask: the archive sets the same
@@ -213,17 +220,21 @@ export function assembleVersionFolder(out: string, input: FolderInput): VersionM
 }
 
 /**
- * A version folder's files as archive entries, each with the mode the build gave it. Its links
+ * A version folder's files as archive entries, `programs` (programsOf) with the exec bit. Its links
  * stay out: manifest.json lists them, and whoever unpacks the archive makes them.
  */
-export function folderEntries(dir: string, platform: Platform): FileEntry[] {
+export function folderEntries(
+  dir: string,
+  platform: Platform,
+  programs: ReadonlySet<string>,
+): FileEntry[] {
   const listing = listFolder(dir);
   if (listing.problems.length > 0) throw new Error(listing.problems.join("; "));
-  return listing.files.map((rel) => {
-    const path = join(dir, ...rel.split("/"));
-    const program = platform !== "win-x64" && (statSync(path).mode & 0o111) !== 0;
-    return { path: rel, data: readFileSync(path), mode: program ? 0o755 : 0o644 };
-  });
+  return listing.files.map((rel) => ({
+    path: rel,
+    data: readFileSync(join(dir, ...rel.split("/"))),
+    mode: platform !== "win-x64" && programs.has(rel) ? 0o755 : 0o644,
+  }));
 }
 
 /** Files the scan skips: Node's own binary and licence, which the build does not make. */

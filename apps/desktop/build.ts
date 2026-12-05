@@ -416,7 +416,8 @@ export async function macApp(zip: Buffer, own: Build, work: string): Promise<App
   });
   const files = new Map(app.files);
   files.set(`${MAC_APP}/Contents/Resources/${MAC_ICON}`, { data: macIcon(), exec: false });
-  return signMacApp(checked({ files: sorted(files), links: app.links }, MAC_BINARY, true), work);
+  const unsigned = checked({ files: sorted(files), links: app.links }, MAC_BINARY, true);
+  return signMacApp(unsigned, MAC_APP, work);
 }
 
 /** Writes the app folder at `dir`, which is made anew: each file with its mode, then the links. */
@@ -441,25 +442,19 @@ export function layOutApp(app: AppFolder, dir: string): void {
 }
 
 /**
- * The app folder with every `.app` in it signed ad hoc (`codesign --force --deep --sign -`), each
- * nested helper and framework too: laid out in `work`, signed there, and read back with what
- * codesign added. macOS only.
+ * The app folder with its `bundle` signed ad hoc (`codesign --force --deep --sign -`), each nested
+ * helper and framework too: laid out in `work`, signed there, and read back with what codesign
+ * added. macOS only.
  */
-export function signMacApp(app: AppFolder, work: string): AppFolder {
+export function signMacApp(app: AppFolder, bundle: string, work: string): AppFolder {
   if (process.platform !== "darwin") {
     throw new Error("the macOS app is signed with codesign: build darwin-arm64 on macOS");
   }
   layOutApp(app, work);
-  const bundles = new Set(
-    [...app.files.keys()].map((p) => p.split("/")[0] ?? "").filter((p) => p.endsWith(".app")),
-  );
-  for (const bundle of bundles) {
-    const run = spawnSync("codesign", ["--force", "--deep", "--sign", "-", join(work, bundle)], {
-      encoding: "utf8",
-    });
-    if (run.status !== 0)
-      throw new Error(`codesign could not sign ${bundle}: ${run.stderr.trim()}`);
-  }
+  const run = spawnSync("codesign", ["--force", "--deep", "--sign", "-", join(work, bundle)], {
+    encoding: "utf8",
+  });
+  if (run.status !== 0) throw new Error(`codesign could not sign ${bundle}: ${run.stderr.trim()}`);
   const listing = listFolder(work);
   if (listing.problems.length > 0) throw new Error(listing.problems.join("; "));
   const files = new Map<string, AppFile>();
