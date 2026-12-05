@@ -17,8 +17,6 @@ lists only what is built; each section ends with its limits.
   command with the `--request-id` the failed one named.
 - Every change records what changed and who made it: you, an agent or a script. A change by an agent
   or a script is never recorded as yours.
-- Activity lists, as they happen, every change an agent or a routine made and every background run
-  that answered, asked you something or failed. It says that a text changed, not what it says.
 - A task's or a page's reference, such as M-14, is never given to another, also after a delete, a
   restore or a claimed copy.
 - Agents read your effort levels and never change them. Renaming, merging or removing a level moves
@@ -37,22 +35,21 @@ lists only what is built; each section ends with its limits.
 ## Undo, history and the Trash
 
 - Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the Trash,
-  removing a note, the words of any text, moves, setting questions aside, a new project or area, and
+  removing a note, the words of any text, moves, setting questions aside, a new project, and
   archiving. Anything else you change back by doing it again.
 - Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
   are told who changed what, and that step leaves your history.
 - Your undo history survives a restart and is shared by your windows and the command line. In the
   page, Undo reaches only what that tab did since it opened and since your last change Undo does not
   cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
-- Checking off a task is immediate and can be undone. Finishing a task with open subtasks asks
-  whether to finish them too, and one Undo opens them all again.
+- One Undo opens again a task finished with its open subtasks, and all of them.
 - Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
 - Every version of a page and of a description is kept; bringing back an earlier one is a new
   change.
 - Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
-  back as it was, with its subtasks and pages, in its area or the Inbox when its project is gone. A
-  task someone changed since you looked is not moved, and a trashed task's window is read-only.
+  back as it was, with its subtasks and pages, in its project or the Inbox when its project is gone.
+  A task someone changed since you looked is not moved, and a trashed task's window is read-only.
 - Moving a task to the Trash does not stop its agent: a run goes on, with its Stop on the Agents
   page, and an agent in a terminal runs until you stop it.
 - Agents can move tasks to the Trash and back. Their moves are not on your Undo: the Trash lists
@@ -64,7 +61,7 @@ lists only what is built; each section ends with its limits.
   data format.
 - A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
   Undo.
-- A new project or area whose creation you undid is archived, not gone.
+- A new project whose creation you undid is archived, not gone.
 
 ## Routines
 
@@ -75,8 +72,7 @@ lists only what is built; each section ends with its limits.
   only when the agent says it did the work. A time missed while the computer was off runs once when
   it is back, and a run that could not start is tried again every 15 minutes. Only you make, change,
   pause or finish one.
-- Refresh in the top bar is the space's own agent's routine, with words you can read and change on
-  its card. It runs only when you press it, until you put it on its schedule.
+- Refresh runs only when you press it, until you put it on a schedule.
 
 **Limits**
 
@@ -110,8 +106,7 @@ lists only what is built; each section ends with its limits.
 - While a space is open for changes it is backed up once a day, consistently while people and agents
   work. Seven daily and four weekly backups are kept; those you make, and the one before an upgrade,
   stay until you remove them.
-- Backups go to a folder beside the TTasks home (`~/.ttasks-backups`), so removing the home leaves
-  them. `ttasks doctor` says where they are.
+- Backups sit beside the TTasks home, not in it, so removing the home leaves them.
 - A backup called verified has passed a trial restore, as has every backup made with
   `ttasks space backup`. When the daily backup fails or the newest does not restore, `ttasks doctor`
   and the space switcher say so until one succeeds.
@@ -122,10 +117,9 @@ lists only what is built; each section ends with its limits.
 - Making a backup or an export never overwrites an existing file.
 - A restore checks the backup first and never leaves a space half restored. Restoring over a space
   keeps what was there before, and takes only a backup of that space.
-- `ttasks space restore latest` restores this copy's newest backup that restores. When the folder
-  holds none of this copy's, it takes another copy's newest and says which, so name a backup to
-  choose it yourself. When the disk is full or fails, it says so and restores no older one in its
-  place.
+- When the backups folder holds none of this copy's, `ttasks space restore latest` takes another
+  copy's newest and says which, so name a backup to choose it yourself. When the disk is full or
+  fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
@@ -173,9 +167,8 @@ lists only what is built; each section ends with its limits.
 
 ## Projects and folders
 
-- A project has at most one folder on each computer, and a task may have its own. A task without one
-  opens in the nearest folder above it on this computer; when only another computer has one, Open
-  opens nothing and says where.
+- A project has at most one folder on each computer, and a task may have its own. When only another
+  computer has a folder for a task, Open opens nothing and says where.
 - Projects may share a folder: setting it tells you which others have it, and an agent working there
   sees the tasks of all of them.
 - Projects move with everything under them. A move beside a project of the same name, or a rename to
@@ -187,8 +180,8 @@ lists only what is built; each section ends with its limits.
   nothing else moves, and you are told why.
 - TTasks itself never moves your files, and never makes a folder for an agent. It makes one only
   when you ask, and Undo of a new project leaves its folder on disk.
-- Archiving a project or area keeps its tasks open and its folder, and pauses its routines;
-  Unarchive does not resume them, since that may start an agent at once.
+- Archiving a project keeps its folder. Unarchive does not resume its routines, since that may
+  start an agent at once.
 - TTasks leaves a small `.ttasks-marker` folder in each project's and task's folder, ignored by Git
   and holding only which space, projects and tasks it belongs to.
 - The folder chooser shows folder names to you alone, never to an agent, and reads no file in them
@@ -205,8 +198,8 @@ lists only what is built; each section ends with its limits.
 
 - An agent that uses TTasks cannot start other agents, raise its own permissions or change what
   agents may do. Only you write a text or a note for agents.
-- An agent that loads a task is shown what is known above it: the pages of its project, its area and
-  the space. Only your texts and notes for agents are instructions to it; pages, descriptions and
+- An agent that loads a task is shown what is known above it: the pages of the projects above it and
+  of the space. Only your texts and notes for agents are instructions to it; pages, descriptions and
   sources are data.
 - An agent TTasks opened in a terminal, and a background run, works on its own task without naming
   it, also across a restart of TTasks. Every other agent names its task on each change, and is
@@ -269,8 +262,8 @@ lists only what is built; each section ends with its limits.
   instance set for some spaces opens only in those.
 - What doctor and Settings say about a login is what the app's own status command reported; that
   check never opens or shows a sign-in file.
-- Open in T3 Code opens one thread for the task, in exactly its folder, and Open again brings it
-  forward. TTasks never reads T3 Code's tokens.
+- Open in T3 Code opens the task's thread in exactly its folder. TTasks never reads T3 Code's
+  tokens.
 - An uncertain launch is never started a second time by itself.
 - Restarting or updating TTasks does not end an agent it opened, which stays its task's session.
 - TTasks never changes another app's trust or approval settings.
@@ -295,8 +288,7 @@ lists only what is built; each section ends with its limits.
 
 ## Background runs
 
-- Only you start a run (`ttasks run`). It works in the task's folder and may do whatever your agent
-  setup allows, without asking; an instance's `run_permission` narrows that.
+- Only you start a run, yourself or through a routine you made.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
   only the blank lines and spaces around it and invisible characters go. The composer clears only if
   it still holds what you sent.
@@ -313,8 +305,6 @@ lists only what is built; each section ends with its limits.
   left; until then, the task's next run waits.
 - A run is done when its work is: work it left in the background holds it until the agent reported,
   and a server it left running holds it until you stop it.
-- No time limit ends a run unless you set one (`[runs]` in `machine.toml`). A working run shows how
-  long it has been quiet.
 - A Claude Code run gets TTasks's tools in a file in its folder, whose ticket opens your space only
   while the run runs.
 - A run's folder keeps the agent's raw output, which is task text, for 14 days or the newest 200
@@ -379,10 +369,8 @@ lists only what is built; each section ends with its limits.
 
 ## The readable files
 
-- Each space has a folder of readable files in the shape of its tree. They are a view, not where
-  your tasks are stored.
-- A file you edit or add there is never deleted: it stays, or is moved whole to the space's
-  `rescued/`.
+- A file you edit or add among the readable files is never deleted: it stays, or is moved whole to
+  the space's `rescued/`.
 - A renamed project keeps its folder until you refresh the files, which moves your files in it along
   and never overwrites a folder of yours.
 
@@ -417,9 +405,7 @@ lists only what is built; each section ends with its limits.
 
 - Logs hold no task text, and there is no telemetry. Task text leaves TTasks only where you send it:
   what you copy, what an agent reads, and what a paired phone reads.
-- TTasks checks GitHub for a new release every six hours, sending nothing about you or your spaces;
-  GitHub sees your address. `[updates] check = false` in `machine.toml` turns it off. It downloads
-  only when you update.
+- The look for a new release sends nothing about you or your spaces; GitHub sees your address.
 
 ## Installing, updating and uninstalling
 
@@ -466,7 +452,7 @@ lists only what is built; each section ends with its limits.
 - On a Windows account whose programs always run as administrator (User Account Control off, or the
   built-in Administrator), the service refuses to run and `ttasks uninstall` stops at its service
   step: TTasks neither runs nor uninstalls there.
-- A restart of the service ends background runs. Rolling back does not undo a space's upgrade.
+- Rolling back does not undo a space's upgrade.
 - An update's trial does not cover changes made after its copy was taken.
 - `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on a
   phone. Run again after it stopped half-way, it can delete a backups folder you chose inside
