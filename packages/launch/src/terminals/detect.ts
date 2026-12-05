@@ -16,12 +16,14 @@
 // Windows decide" (which means Windows Terminal when it is installed): Windows Terminal through its
 // app execution alias, else a console. Windows Console Host: a console. Another terminal: TTasks has
 // no adapter for it, so Windows Terminal when installed, else a console, and doctor says so.
-// `auto`, macOS: no adapter exists yet, so the chain is empty.
+// `auto`, macOS: macOS has no default terminal. Ghostty when it is installed, then Terminal, which is
+//   part of every Mac: an app is found in `/Applications` or `~/Applications` only.
 //
 // The chain: the chosen terminal, then the configured fallbacks; with none configured, the other
 // installed terminals in the auto order. On Windows the console is always last: its starter,
 // Windows PowerShell, is part of every Windows. Once one terminal counts as Dispatched no other is
-// tried (accept.ts), so a longer chain only matters for errors before activation.
+// tried (accept.ts), so a longer chain only matters for errors before activation. On macOS Terminal
+// is always last, as the console is on Windows.
 import { lstat, open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { basename, posix, win32 } from "node:path";
 import type { TerminalSettings } from "../sections.ts";
@@ -132,6 +134,17 @@ const DESKTOP_IDS: Readonly<Record<string, AdapterApp>> = {
   "konsole.desktop": "konsole",
 };
 
+/** macOS: each adapter's program inside its app's bundle, after the folder the app is in. */
+const MAC_PROGRAMS: Readonly<Partial<Record<AdapterApp, string>>> = {
+  ghostty: "Ghostty.app/Contents/MacOS/ghostty",
+};
+
+/** macOS's Terminal, where every Mac has it. */
+export const APPLE_TERMINAL = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal";
+
+/** macOS: the terminals `auto` tries, in order; Terminal, always there, is last. */
+const MAC_ORDER: readonly AdapterApp[] = ["ghostty", "apple-terminal"];
+
 /** The fixed order of step 4, when no default named a terminal TTasks can open. */
 const LINUX_ORDER: readonly AdapterApp[] = [
   "ghostty",
@@ -185,6 +198,7 @@ function entryFor(
   if (app === "console") return { app, program: host.powershell, source };
   if (app === "wt") return { app, program: configured ?? windowsTerminalAlias(host), source };
   if (app === "custom") return { app, program: configured, source };
+  if (host.platform === "darwin") return { app, program: configured ?? macProgram(host, app), source };
   const name = PROGRAMS[app];
   const program = configured ?? (name === undefined ? undefined : find(host, name));
   if (app === "x-terminal-emulator") {
@@ -197,6 +211,18 @@ function entryFor(
     };
   }
   return { app, program, source };
+}
+
+/** macOS: the adapter's program in the first applications folder that has its app. */
+function macProgram(host: TerminalHost, app: AdapterApp): string | undefined {
+  if (app === "apple-terminal") return host.executable(APPLE_TERMINAL) ? APPLE_TERMINAL : undefined;
+  const inBundle = MAC_PROGRAMS[app];
+  if (inBundle === undefined) return undefined;
+  for (const dir of ["/Applications", posix.join(host.home, "Applications")]) {
+    const file = posix.join(dir, inBundle);
+    if (posix.isAbsolute(file) && host.executable(file)) return file;
+  }
+  return undefined;
 }
 
 /** A colon-separated list of absolute folders (XDG Base Directory: a relative one is ignored). */
@@ -387,6 +413,12 @@ export function autoChoice(host: TerminalHost): TerminalChoice {
     if (unread) return { chain, unread: "windows" };
     return decided === "other" ? { chain, unsupported: "other" } : { chain };
   }
+  if (host.platform === "darwin") {
+    const chain = MAC_ORDER.map((app) => entryFor(host, app, "installed"))
+      .filter((entry) => entry.program !== undefined)
+      .map((entry, i) => (i === 0 ? entry : { ...entry, source: "fallback" as const }));
+    return { chain };
+  }
   if (host.platform !== "linux") return { chain: [] };
   const found: ChainEntry[] = [];
   /** The first default TTasks cannot open, when it came before every one it can. */
@@ -439,7 +471,9 @@ export function installedTerminals(settings: TerminalSettings, host: TerminalHos
       ? ["wt", "console"]
       : host.platform === "linux"
         ? [...LINUX_ORDER, "x-terminal-emulator"]
-        : [];
+        : host.platform === "darwin"
+          ? [...MAC_ORDER]
+          : [];
   const found = apps.filter((app) => entryFor(host, app, "installed").program !== undefined);
   return customReady(settings) ? [...found, "custom"] : found;
 }
@@ -481,6 +515,8 @@ export function terminalChoice(settings: TerminalSettings, host: TerminalHost): 
   const chain = dedupe([...chosen, ...rest]);
   if (host.platform === "win32" && !chain.some((e) => e.app === "console"))
     chain.push({ app: "console", program: host.powershell, source: "fallback" });
+  if (host.platform === "darwin" && !chain.some((e) => e.app === "apple-terminal"))
+    chain.push(entryFor(host, "apple-terminal", "fallback"));
   // A default TTasks cannot open or read matters only when `auto` decided.
   if (settings.app !== "auto") return { chain };
   return {

@@ -5,7 +5,9 @@
 //   before the launch with the check the shim runs there, the ticket's hash and whether its shim
 //   role is spent, and once claimed the attachment credential's hash with the shim's PID and start
 //   time;
-// - `exit.json` (written atomically by the shim when the service cannot be reached).
+// - `exit.json` (written atomically by the shim when the service cannot be reached);
+// - on macOS, `start` (0700): the start file Terminal runs (terminals/commands.ts), which removes
+//   itself when it runs.
 // The folder goes with the launch's end, and nothing of the launch stays. None of this enters a space: a space holds IDs and codes only. The launch root is
 // on Linux `/run/user/<uid>/ttasks-<install>/launch/` (tmpfs, gone at logout, when no shim
 // can be left either), Windows `<state>\launch\`.
@@ -423,6 +425,7 @@ function pause(ms: number): void {
 
 export const LAUNCH_FILE = "launch.json";
 export const EXIT_FILE = "exit.json";
+export const START_FILE = "start";
 
 /**
  * The launch root and each launch folder, and the files in them: set on each

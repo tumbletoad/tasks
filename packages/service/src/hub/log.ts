@@ -647,7 +647,7 @@ export const EVENTS = {
     c: "launch",
     fields: {
       app: TERMINAL_ADAPTERS,
-      kind: ["handoff", "direct", "shim"],
+      kind: ["handoff", "direct", "starter"],
       result: ATTEMPT_RESULTS,
       error: "error_code",
       code: "int",

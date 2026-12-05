@@ -6,15 +6,23 @@
 // - no command (commands.ts refused it) or no program to run: nothing started, try the next;
 // - a spawn error (the process never existed): nothing started, try the next;
 // - a handoff client: Dispatched once spawned, whatever the client's exit;
-// - a direct terminal, or the console's starter on Windows: Dispatched when it still runs after
-//   2 s, exited 0, or the ticket's shim role was spent (a claim). It exited non-zero within 2 s and
-//   before any claim: its window went with it (the starter: the start failed), so the ticket is
-//   revoked first (a late claim from that window is refused) and the next terminal gets a new one.
-//   When the revoke finds the ticket spent, a claim came after all: Dispatched.
+// - a direct terminal, or a starter (Windows' console, macOS's `open`): Dispatched when it still
+//   runs after 2 s, exited 0, or the ticket's shim role was spent (a claim). A starter's 0 means
+//   the start was handed over; whether the agent runs, the claim window decides. It exited
+//   non-zero within 2 s and before any claim: its window went with it (the starter: the start
+//   failed), so the ticket is revoked first (a late claim from that window is refused) and the
+//   next terminal gets a new one. When the revoke finds the ticket spent, a claim came after all:
+//   Dispatched.
+// A start file (macOS's Terminal) is written right before its start, in the launch's own private
+// folder, and removed when its start failed. One that was handed over removes itself when it runs;
+// one that never runs goes with the launch's folder once the unclaimed ticket's window ends.
 // Every other case counts as Dispatched and the full claim window decides. Once one terminal is
 // Dispatched no other is tried: one launch never opens two windows. When no terminal could be
 // started at all the launch is Failed `refused`.
 import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
+import { ENV_PREFIX } from "@ttasks/brand";
+import { atomicWrite } from "@ttasks/files";
 import type { DispatchOutcome } from "../machine.ts";
 import {
   COMMAND_REFUSALS,
@@ -149,17 +157,21 @@ export async function acceptTerminal(
       attempts.push({ app: entry.app, kind: command.kind, result: "no_program" });
       continue;
     }
+    const file = command.file;
     let started: SpawnedProcess;
     try {
+      if (file !== undefined) atomicWrite(file.path, file.text, START_FILE_MODE);
       started = await input.spawn({
         argv: command.argv,
         cwd: input.cwd,
-        env: command.env === undefined ? input.env : { ...input.env, ...command.env },
+        env: envFor(command, input.env),
         detached: command.detached,
         ...(command.hidden === true ? { hidden: true } : {}),
       });
     } catch (error) {
-      // The process never existed: no window can start the shim.
+      // The process never existed (or its start file could not be written): no window can start
+      // the shim.
+      if (file !== undefined) rmSync(file.path, { force: true });
       attempts.push({
         app: entry.app,
         kind: command.kind,
@@ -184,6 +196,7 @@ export async function acceptTerminal(
     }
     // Its window went with it, or the starter could not start the shim, before any claim: the
     // ticket first, then the next terminal.
+    if (file !== undefined) rmSync(file.path, { force: true });
     if (input.tickets.replace() === undefined) {
       attempts.push({ app: entry.app, kind, result: "claimed_meanwhile" });
       return { outcome: { kind: "accepted" }, attempts };
@@ -191,6 +204,25 @@ export async function acceptTerminal(
     attempts.push({ app: entry.app, kind, result: "exited_early", code: early.code });
   }
   return { outcome: { kind: "refused", reason: "refused" }, attempts };
+}
+
+/** A start file: the account's own, and runnable. */
+export const START_FILE_MODE = 0o700;
+
+/**
+ * A command's environment: the terminal's, with the command's own variables on top. A command
+ * with a start file gets none of the product's own variables: the file carries the one the shim
+ * needs.
+ */
+function envFor(
+  command: BuiltCommand,
+  env: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  const base =
+    command.file === undefined
+      ? env
+      : Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith(ENV_PREFIX)));
+  return command.env === undefined ? base : { ...base, ...command.env };
 }
 
 /**
