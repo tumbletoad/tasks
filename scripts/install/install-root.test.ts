@@ -27,6 +27,7 @@ import {
   KIND,
   letUsersChange,
   listing,
+  OPENSSL_CAN_VERIFY,
   present,
   runProgram,
   snapshot,
@@ -255,7 +256,8 @@ describe("[A2.3.12.4.install.root] the install root: named, absolute, at most 16
       const outside = join(work, "tar-outside");
       const ran = install({
         root,
-        verifier: "openssl",
+        // openssl reads OPENSSL_CONF, where this machine's openssl can check the signature.
+        verifier: OPENSSL_CAN_VERIFY ? "openssl" : "ssh-keygen",
         env: {
           TAR_OPTIONS: `--absolute-names --transform=s|^|${outside}/|`,
           GZIP: "--verbose",
