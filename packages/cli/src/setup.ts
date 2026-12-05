@@ -140,7 +140,7 @@ export async function setupCommand(
     else io.stdout(text);
   };
   try {
-    if (app !== "t3") throw new UsageError(`${CLI_NAME} setup has agents and t3`);
+    if (app !== "t3") throw new UsageError(`${CLI_NAME} setup has agents, instances and t3`);
     let status = false;
     let browser = true;
     for (const token of rest) {

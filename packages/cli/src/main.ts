@@ -69,7 +69,7 @@ export const SLOTS: Record<"service" | "mcp", Command | undefined> = {
 };
 
 const MCP_USAGE =
-  "ttasks mcp takes only its own options, after mcp: ttasks mcp [--space <space-id>] [--instance <id>] [--app <name>]";
+  `${CLI_NAME} mcp takes only its own options, after mcp: ${CLI_NAME} mcp [--space <space-id>] [--instance <id>] [--app <name>]`;
 
 function serviceLine(io: Io): string {
   try {
@@ -124,7 +124,7 @@ export async function main(io: Io, options: MainOptions = {}): Promise<number> {
         io.stdout(`${PRODUCT_NAME} ${CLI_BUILD.version} (${CLI_BUILD.build})\n`);
         return 0;
       case "serve": {
-        if (args.length > 0) return printUsage(io, globals.json, "ttasks serve takes no arguments");
+        if (args.length > 0) return printUsage(io, globals.json, `${CLI_NAME} serve takes no arguments`);
         const serve =
           options.serve ?? (async () => (await import("@ttasks/service/hub")).runServe());
         return await serve();

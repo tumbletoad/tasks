@@ -3,6 +3,7 @@
 // database. Only the user runs it, in an interactive terminal.
 //
 //   ttasks view rebuild [<space>]
+import { CLI_NAME } from "@ttasks/brand";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import type { Io } from "./io.ts";
@@ -41,9 +42,9 @@ export async function viewCommand(
     })) as Record<string, unknown>;
   };
   try {
-    if (sub !== "rebuild") throw new UsageError("ttasks view has rebuild");
+    if (sub !== "rebuild") throw new UsageError(`${CLI_NAME} view has rebuild`);
     if (rest.some((token) => token.startsWith("--")) || rest.length > 1) {
-      throw new UsageError("ttasks view rebuild takes at most one <space>");
+      throw new UsageError(`${CLI_NAME} view rebuild takes at most one <space>`);
     }
     const result = await call("view/rebuild", {
       space: await whichSpace(io, globals, rest[0], call),

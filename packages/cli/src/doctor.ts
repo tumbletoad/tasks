@@ -783,7 +783,7 @@ export async function candidateRows(
       {
         id: "candidate",
         status: "skip",
-        detail: "ttasks doctor --self-test runs the candidate checks.",
+        detail: `${CLI_NAME} doctor --self-test runs the candidate checks.`,
       },
     ];
   }
@@ -863,7 +863,7 @@ export async function doctor(
 ): Promise<number> {
   const unknown = args.filter((a) => a !== "--self-test" && a !== "--live");
   if (unknown.length > 0) {
-    return printUsage(io, globals.json, "ttasks doctor takes --self-test, --live and --json only");
+    return printUsage(io, globals.json, `${CLI_NAME} doctor takes --self-test, --live and --json only`);
   }
   // stateDir names a layout that cannot be resolved; past it, the layout is this install's.
   const state = stateDir(io);
