@@ -50,3 +50,10 @@ if (process.platform === "linux") {
   const path = process.env["PATH"] ?? "";
   if (!path.split(delimiter).includes(bin)) process.env["PATH"] = `${bin}${delimiter}${path}`;
 }
+
+if (process.platform === "darwin") {
+  // macOS's own temporary folder (/var/folders/…/T/) is a link of about 60 bytes, which leaves a
+  // test's service too little of the 100 its socket path may hold. /private/tmp is short and
+  // already canonical, as /tmp is on Linux. Every process a test starts inherits it.
+  process.env["TMPDIR"] = "/private/tmp";
+}
