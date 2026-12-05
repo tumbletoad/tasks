@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Install TTasks · TTasks docs</title>
-    <meta name="description" content="TTasks installs for your own account, without administrator rights, with one line in a terminal. It runs on Linux (x64 and Arm, with glibc) and on Windows (x64). macOS is not there yet." />
+    <meta name="description" content="TTasks installs for your own account, without administrator rights, with one line in a terminal. It runs on Linux (x64 and Arm, with glibc), on Windows (x64) and on a Mac with Apple silicon; an Intel Mac is not supported." />
     <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="../brand/icon-192.png" />
     <link rel="stylesheet" href="../theme.css" />
@@ -41,9 +41,10 @@
         <article class="prose">
 <h1 id="install-ttasks">Install TTasks</h1>
 <p>TTasks installs for your own account, without administrator rights, with one line in a
-terminal. It runs on Linux (x64 and Arm, with glibc) and on Windows (x64). macOS is not there yet.</p>
+terminal. It runs on Linux (x64 and Arm, with glibc), on Windows (x64) and on a Mac with Apple
+silicon; an Intel Mac is not supported.</p>
 <h2 id="install">Install</h2>
-<p>On Linux, in a terminal:</p>
+<p>On Linux, or in Terminal on a Mac:</p>
 <pre><code class="language-sh">curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh
 </code></pre>
 <p>On Windows, in PowerShell:</p>
@@ -54,12 +55,13 @@ release&#39;s signature and every file, and what it put where:</p>
 <ul>
 <li>the program in <code>~/.local/share/ttasks</code>, and the <code>ttasks</code> command in <code>~/.local/bin</code> (on Windows
 under <code>%USERPROFILE%</code>, with one entry added to your Path);</li>
-<li>TTasks in your apps, or in the Start menu and under Settings &gt; Apps on Windows;</li>
+<li>TTasks in your apps: on a Mac in <code>~/Applications</code>, and on Windows in the Start menu and under
+Settings &gt; Apps;</li>
 <li>TTasks&#39;s service, which starts each time you sign in;</li>
 <li>your data in <code>~/.ttasks</code>, and its backups in <code>~/.ttasks-backups</code>.</li>
 </ul>
-<p>If a terminal cannot find <code>ttasks</code> yet, use the full path the installer prints. On Windows a new
-terminal finds it; on Linux, on most systems, your next sign-in does.</p>
+<p>If a terminal cannot find <code>ttasks</code> yet, use the full path the installer prints. On Windows and on
+a Mac a new terminal finds it; on Linux, on most systems, your next sign-in does.</p>
 <h2 id="your-first-start">Your first start</h2>
 <p>A first install ends with TTasks open in its window. Later, open it from your apps or the
 Start menu, or run <code>ttasks open</code>. <code>ttasks open --browser</code> opens the same page in your browser
@@ -81,7 +83,7 @@ Sumi is dark.</li>
 <h2 id="later">Later</h2>
 <p>To update TTasks, go back to an earlier version or remove it, see
 <a href="update-and-remove.html">Update or remove TTasks</a>.</p>
-<p>What the install promises, and its limits on Windows, is under
+<p>What the install promises, and its limits on Windows and macOS, is under
 <a href="promises-and-limits.html#installing-updating-and-uninstalling">Installing, updating and uninstalling</a>.</p>
         </article>
         <nav class="pager" aria-label="Previous and next">

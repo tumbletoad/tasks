@@ -83,8 +83,8 @@ export function linksOf(
  * UNSEEN_MS: an agent that just started takes a few seconds to write its session, and while the
  * page is looked at answers come a second apart.
  */
-export const UNSEEN_ANSWERS = 2;
-export const UNSEEN_MS = 10_000;
+const UNSEEN_ANSWERS = 2;
+const UNSEEN_MS = 10_000;
 
 /**
  * Agents in a terminal that TTasks holds as running and TTAM has not seen. An answer that says

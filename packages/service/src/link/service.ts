@@ -51,16 +51,16 @@ import { keepPort, loadOrCreateHome, type LinkHome } from "./home.ts";
 /** A pairing code is valid this long. */
 export const PAIRING_MS = 5 * 60_000;
 /** At most this many codes wait at once. */
-export const PAIRING_MAX = 4;
+const PAIRING_MAX = 4;
 /** The port tried first; when it is taken, the system chooses one, and that one is kept. */
-export const LINK_PORT = 7740;
+const LINK_PORT = 7740;
 
 /** The scopes of a phone's grant: reading and editing are one right, Run is a second. */
 export const EDIT_SCOPES = ["space:read", "space:write"] as const;
 export const RUN_SCOPE = "launch:run";
 
 /** The grants store the link needs: the durable one, with the Run switch. */
-export type LinkGrants = GrantStore & {
+type LinkGrants = GrantStore & {
   setScopes(grantId: string, scopes: readonly string[]): boolean;
   flush(): Promise<void>;
 };

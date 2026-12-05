@@ -23,7 +23,7 @@ export interface Entry {
 }
 
 /** A path of the tree: relative, with `/`, and no part that leaves it. */
-export function isTreePath(path: string): boolean {
+function isTreePath(path: string): boolean {
   if (path === "" || path.startsWith("/") || /[\\:\0]/.test(path)) return false;
   return path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }

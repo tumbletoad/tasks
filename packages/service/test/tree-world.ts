@@ -53,7 +53,7 @@ export interface Space {
  * Sends one of the tree's own commands to a tree space before the service opens it, as the person
  * on this machine or, with `machine`, on another one named so.
  */
-export type Before = (command: string, input: Json, machine?: string) => Json;
+type Before = (command: string, input: Json, machine?: string) => Json;
 
 export interface TreeWorld {
   readonly service: RunningService;

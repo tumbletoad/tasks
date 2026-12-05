@@ -103,7 +103,7 @@ const CHECKED = "checked";
  * The group a finished row belongs to: the checked-off list, or the month it was finished in.
  * Undefined once it is no longer finished (reopened, or deleted): it leaves the list.
  */
-export function completedGroupOf(row: TaskRow, timeZone: string): string | undefined {
+function completedGroupOf(row: TaskRow, timeZone: string): string | undefined {
   if (row.lifecycle === "active" || row.deleted_at !== undefined) return undefined;
   if (row.lifecycle === "completed" && row.wrap_state === "pending") return CHECKED;
   return finishedDayOf(row, timeZone)?.slice(0, 7) ?? "";

@@ -10,7 +10,7 @@ import {
   type EffortTime,
 } from "@ttasks/contracts/preferences";
 
-export interface Move {
+interface Move {
   readonly from: string;
   readonly to: string | null;
 }

@@ -23,7 +23,7 @@
 import { type Change, withTaskRow } from "@ttasks/client/store";
 import type { Changes } from "./store.ts";
 
-export type QueryKind = "completed" | "trash" | "search";
+type QueryKind = "completed" | "trash" | "search";
 
 export interface QueryDef {
   readonly kind: QueryKind;
@@ -97,7 +97,7 @@ export interface QueryState<R> {
   readonly error?: unknown;
 }
 
-export const PAGE_SIZE = 50;
+const PAGE_SIZE = 50;
 
 export interface QueryOptions {
   readonly pageSize?: number;

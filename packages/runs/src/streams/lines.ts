@@ -29,7 +29,7 @@ const strict = new TextDecoder("utf-8", { fatal: true });
 const lenient = new TextDecoder("utf-8");
 
 /** Decodes UTF-8, falling back to replacement characters when the bytes are not valid. */
-export function decodeUtf8(bytes: Uint8Array): { text: string; invalidUtf8: boolean } {
+function decodeUtf8(bytes: Uint8Array): { text: string; invalidUtf8: boolean } {
   try {
     return { text: strict.decode(bytes), invalidUtf8: false };
   } catch {

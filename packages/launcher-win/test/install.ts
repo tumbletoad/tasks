@@ -123,7 +123,7 @@ export function addVersion(root: string, version: string, launchers: Launchers):
  * from it: `<root>\bin` when the root holds home.marker (a TTASKS_HOME install), else the daily
  * install's command folder beside share, `<base>\bin` for the root `<base>\share\ttasks`.
  */
-export function commandFolder(root: string): string {
+function commandFolder(root: string): string {
   if (existsSync(join(root, "home.marker"))) return join(root, "bin");
   if (!/\\share\\ttasks$/i.test(root)) throw new Error(`not a daily install root: ${root}`);
   return join(root, "..", "..", "bin");

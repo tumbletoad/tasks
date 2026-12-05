@@ -4,7 +4,7 @@
 import { posix, win32 } from "node:path";
 import type { DetectHost, Env, FileFacts } from "../src/detect.ts";
 
-export type FakeEntry =
+type FakeEntry =
   | { readonly kind: "dir" }
   | { readonly kind: "file"; readonly executable?: boolean }
   | { readonly kind: "link"; readonly to: string };

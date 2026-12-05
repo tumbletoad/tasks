@@ -17,7 +17,7 @@ export interface ScannedHeader {
   readonly array: boolean;
 }
 
-export interface ScannedKeyValue {
+interface ScannedKeyValue {
   readonly kind: "keyval";
   readonly start: number;
   /** After the last line break of the value's last line (or the end of the text). */
