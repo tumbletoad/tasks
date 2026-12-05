@@ -63,7 +63,7 @@ describe("[A5.3.11.web.edit-queue] the page's own leaving ends a wait behind ano
     let requests = 0;
     const edits = new Edits({
       client: { task: { update } } as unknown as ConstructorParameters<typeof Edits>[0]["client"],
-      write: (send, overlay) => store.write(send, overlay),
+      write: (send, overlay, request) => store.write(send, overlay, request),
       asOf: () => store.asOf,
       failed: () => false,
       onChanges: (listener) => store.onChanges(listener),

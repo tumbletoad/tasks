@@ -42,8 +42,6 @@ async function helpOf(argv: readonly string[]): Promise<string> {
   return io.out;
 }
 
-const CLI_DOCS = readFileSync(new URL("../../../docs/agents/cli.md", import.meta.url), "utf8");
-
 const COMMANDS = [...CLI_SPEC.verbs.map((v) => v.verb), ...LOCAL_COMMANDS.map((c) => c.name)];
 
 describe("[A2.3.10.cli.help] help for every command", () => {
@@ -60,6 +58,14 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     for (const command of COMMANDS) {
       expect(list.match(new RegExp(`^ {2}${command} {2,}`, "gm")), command).toHaveLength(1);
     }
+  });
+
+  test("[A2.3.10.cli.help.lines] each command in the list says what it does in a line of its own, so two that share an operation tell apart", () => {
+    const lines = shortHelp()
+      .split("\n")
+      .flatMap((line) => /^ {2}\S+ {2,}(.+)$/.exec(line)?.[1] ?? []);
+    expect(lines.length).toBe(new Set(COMMANDS).size);
+    expect(new Set(lines).size).toBe(lines.length);
   });
 
   test("every command the router takes is in the table, so none is left without help", () => {
@@ -111,7 +117,7 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     expect(lines.find((line) => line.startsWith("  --reason"))).toMatch(/ \(required\)$/);
   });
 
-  test("no verb, flag or value a later step brings is offered, in the help or in docs/agents/cli.md", async () => {
+  test("no verb, flag or value a later step brings is offered in the help", async () => {
     const rows = LATER.filter((row) => !("field" in row) || row.audience !== "agent");
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
@@ -121,7 +127,6 @@ describe("[A2.3.10.cli.help] help for every command", () => {
         expect(verbs, row.entry).toEqual([]);
         for (const face of faces) {
           expect(shortHelp(), face.verb).not.toMatch(new RegExp(`^ {2}${face.verb} `, "m"));
-          expect(CLI_DOCS, face.verb).not.toContain(`ttasks ${face.verb}\``);
         }
         continue;
       }
@@ -135,7 +140,6 @@ describe("[A2.3.10.cli.help] help for every command", () => {
         expect(help, `${verb.verb} ${row.field}`).not.toContain(row.value ?? `--${row.field}`);
       }
     }
-    expect(CLI_DOCS).not.toContain("propose");
   });
 
   test("ttasks --version prints the version, as ttasks version does", async () => {

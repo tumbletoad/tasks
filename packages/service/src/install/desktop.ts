@@ -17,7 +17,7 @@ export function desktopEntryPath(root: string): string {
 }
 
 /** The icon the entry names: the version's own, through `current`, so it follows each update. */
-export function desktopIconPath(root: string): string {
+function desktopIconPath(root: string): string {
   return join(root, "current", "app", "resources", "app", "icon.svg");
 }
 

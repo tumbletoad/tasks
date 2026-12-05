@@ -45,7 +45,7 @@ export const TaskUpdateInput = z.strictObject({
   set: z
     .strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
-      brief: BriefInput.describe("One line: the next step").optional(),
+      brief: BriefInput.describe("One line: where it stands and the next step").optional(),
       status: safeLine(40).describe("A status of the space").optional(),
       inbox: z
         .boolean()
@@ -165,10 +165,8 @@ export const taskUpdate = defineEntry({
       tool: "update_task",
       title: "Update a task",
       description:
-        "Use to change a task's fields, brief, description, under or sources. Pass base: the " +
-        "as_of of your last get_task that showed those fields, the add_tasks that made it or " +
-        "your update_task that set them; an append needs none, nor is one. Set focus or " +
-        "priority only when the user asks.",
+        "Use to change a task's fields, brief, description, under or sources. Pass base, except " +
+        "for a description append alone. Set focus or priority only when the user asks.",
     },
   },
   budget: { typical: 80, max: 400 },

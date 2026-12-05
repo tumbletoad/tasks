@@ -13,7 +13,7 @@ import { leftOutLine } from "./output.ts";
 import { runVerb } from "./verbs.ts";
 
 /** The OS's clipboard, or a test's in its place. */
-export type Clipboard = (text: string, io: Io) => Promise<CopyResult>;
+type Clipboard = (text: string, io: Io) => Promise<CopyResult>;
 
 export interface BriefOptions extends ConnectOptions {
   /** Default: the OS's clipboard tools. */
@@ -24,7 +24,7 @@ const osClipboard: Clipboard = (text, io) =>
   copyText(text, { platform: io.platform, env: io.env, cwd: helperFolder(io) });
 
 /** Why a copy did not happen, in words a person reads: tool names and codes only. */
-export function copyFailure(result: Exclude<CopyResult, { status: "copied" }>): string {
+function copyFailure(result: Exclude<CopyResult, { status: "copied" }>): string {
   const tool =
     result.tool === undefined
       ? "The clipboard tool"

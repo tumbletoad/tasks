@@ -24,7 +24,7 @@ export interface TextWrites {
   readonly entry: (task: Task, entry: string, words: string, base: string) => Promise<unknown>;
 }
 
-export function textWrites(client: Client, edits: Pick<Edits, "write">): TextWrites {
+function textWrites(client: Client, edits: Pick<Edits, "write">): TextWrites {
   const write = <T extends { as_of?: string; result?: unknown }>(
     send: (request: string, base: string | undefined) => Promise<T>,
     msg: Msg,

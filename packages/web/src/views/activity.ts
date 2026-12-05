@@ -294,7 +294,7 @@ export interface ActivityState {
 }
 
 /** The lines one read brings. */
-export const PAGE = 50;
+const PAGE = 50;
 
 const START: ActivityState = {
   lines: [],

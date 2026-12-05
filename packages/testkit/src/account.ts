@@ -23,11 +23,11 @@ const NSS_WRAPPER = [
 ];
 
 /** Why a test that needs a throwaway account was skipped. */
-export const THROWAWAY_MISSING =
+const THROWAWAY_MISSING =
   "skipped: a throwaway account needs nss_wrapper's libnss_wrapper.so (Debian, Ubuntu: libnss-wrapper)";
 
 /** nss_wrapper's library on this machine, or undefined (and always on Windows and macOS). */
-export function nssWrapper(): string | undefined {
+function nssWrapper(): string | undefined {
   if (process.platform !== "linux") return undefined;
   return NSS_WRAPPER.find((path) => existsSync(path));
 }

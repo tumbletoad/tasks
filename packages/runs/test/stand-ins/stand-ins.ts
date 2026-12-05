@@ -9,7 +9,7 @@ import { processesWith } from "@ttasks/testkit";
 import type { ProcessGroupSpec } from "../../src/process-group/index.ts";
 
 /** The stand-in program. */
-export const STAND_IN = join(import.meta.dirname, "stand-in.ts");
+const STAND_IN = join(import.meta.dirname, "stand-in.ts");
 
 export type StandInMode =
   | "behave"

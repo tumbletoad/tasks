@@ -2,7 +2,7 @@
 // test sees what setup gave and took back and when, and can make the service refuse.
 import { GrantRefused, samePath, type Access, type AgentHome } from "../src/setup/index.ts";
 
-export interface KeptRow {
+interface KeptRow {
   readonly app: string;
   readonly home: string;
   readonly instance: string;

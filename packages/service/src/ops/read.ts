@@ -183,7 +183,7 @@ export interface Removal {
 }
 
 /** The removal of a task row read by `TASK`, or undefined when it is not deleted. */
-export function removalOf(row: Row): Removal | undefined {
+function removalOf(row: Row): Removal | undefined {
   const deletedAt = row["deleted_at"];
   if (typeof deletedAt !== "number") return undefined;
   const change = row["x_removed_change"];
@@ -740,7 +740,7 @@ export interface AgentSessionRow {
 }
 
 /** What a launch or a run started on. */
-export type AnchorKind = "task" | "project" | "space";
+type AnchorKind = "task" | "project" | "space";
 
 /** A launch's or a run's anchor as ANCHOR reads it: its kind, and the words that name it. */
 function anchorOf(row: Row, refPrefix: string): { kind: AnchorKind; ref: string } {
@@ -887,7 +887,7 @@ export async function readT3Threads(
 // Runs
 
 /** How many runs a list reads at most: the newest. */
-export const RUNS_LISTED = 50;
+const RUNS_LISTED = 50;
 
 const RUNS_ALL: Statement = {
   sql:
@@ -1622,7 +1622,7 @@ export type TaskFolder =
   | { readonly kind: "none" };
 
 /** A folder of a level above a task, by the level's title. */
-export interface FolderHint {
+interface FolderHint {
   readonly path: string;
   readonly level: string;
 }
@@ -1793,7 +1793,7 @@ export async function readGroups(
 }
 
 /** One area or project as a name resolves against it (groups.ts). */
-export interface GroupName {
+interface GroupName {
   readonly id: string;
   readonly slug: string;
   readonly title: string;
@@ -1952,7 +1952,7 @@ export async function readBind(
 }
 
 /** A live folder on this machine with its owner, as a move's answer names it. */
-export interface FolderHere {
+interface FolderHere {
   readonly kind: "project" | "task";
   readonly owner: string;
   /** A project's name, or a task's reference. */

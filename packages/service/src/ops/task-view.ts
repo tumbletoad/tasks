@@ -29,7 +29,7 @@ import {
 } from "./read.ts";
 
 /** A3 3.9.6's limits of the digest, per part. The summary has none: it is one line, whole. */
-export const DIGEST_LIMITS = {
+const DIGEST_LIMITS = {
   title: 200,
   /** Notes the user addressed to agents, each whole up to 1,000 characters. */
   instructions: INSTRUCTIONS_SHOWN,

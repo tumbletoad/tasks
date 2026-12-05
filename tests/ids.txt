@@ -138,6 +138,7 @@ A2.3.10.5.copies.words
 A2.3.10.cli.accept
 A2.3.10.cli.exit-codes
 A2.3.10.cli.help
+A2.3.10.cli.help.lines
 A2.3.10.cli.hints
 A2.3.10.cli.key
 A2.3.10.cli.parse
@@ -616,6 +617,7 @@ A5.3.12.web.undo
 A5.3.12.web.undo-late
 A5.3.12.web.undo-levels
 A5.3.12.web.undo-steps
+A5.3.12.web.undo.own
 A5.3.13.e2e.search-address
 A5.3.13.e2e.search-day
 A5.3.13.e2e.search-kinds
@@ -914,7 +916,6 @@ A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
 A7.3.2.brand.names
-A7.3.2.brand.old-names
 A7.3.2.brand.sun
 A7.3.2.brand.terminal
 A7.3.2.brand.wordmark
@@ -923,6 +924,7 @@ A7.3.3.check.browser
 A7.3.3.check.budget
 A7.3.3.check.selection
 A7.3.3.check.wasm-wrappers
+A7.3.3.docs.markdown-map
 A7.3.3.gen.freshness
 A7.3.3.lint.custom-rules
 A7.3.3.lint.known-keys

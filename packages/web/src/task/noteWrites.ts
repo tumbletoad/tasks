@@ -25,7 +25,7 @@ export interface NoteWrites {
   readonly putBack: NoteWrite;
 }
 
-export function noteWrites(client: Client, edits: Pick<Edits, "write">): NoteWrites {
+function noteWrites(client: Client, edits: Pick<Edits, "write">): NoteWrites {
   const write = (input: RemoveInput, msg: Msg, base: string) =>
     edits.write(
       (request, sent) => client.note.remove({ ...input, base: sent ?? base, request_id: request }),

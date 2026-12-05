@@ -5,8 +5,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { repoRoot } from "./run.ts";
 
-export const SKILLS_SOURCE = "skills";
-export const SKILLS_GENERATED = "packages/service/generated";
+const SKILLS_SOURCE = "skills";
+const SKILLS_GENERATED = "packages/service/generated";
 
 /** The generator scripts/generated.ts registers (its `Generator` shape, without importing it). */
 export function skillsGenerator(root: string = repoRoot): {

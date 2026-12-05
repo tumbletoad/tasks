@@ -8,7 +8,7 @@ import { StorageError } from "../src/errors.ts";
 import { encodeRevision, type SchemaStep } from "../src/schema.ts";
 import { TREE_STEP, TREE_USER_VERSION, VERSIONS } from "../src/tree/schema.ts";
 
-export const NODE_LAUNCHES_FORMAT = { major: 1, minor: 1 } as const;
+const NODE_LAUNCHES_FORMAT = { major: 1, minor: 1 } as const;
 
 const launchesTable = (name: string): string => `CREATE TABLE ${name} (
   id TEXT PRIMARY KEY, reference TEXT NOT NULL CHECK (length(reference) = 6 AND reference GLOB 'L*'),

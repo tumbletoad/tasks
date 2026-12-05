@@ -330,21 +330,6 @@ export { readSpacePreference, readSpacePreferences, storedPreference } from "./p
 export { type LaunchDetail, type LaunchRecord } from "./write/launches.ts";
 export {
   decodeRun as decodeRunRow,
-  FINAL_RUN_STATES,
-  OPEN_RUN_STATES,
-  RUN_APP_TOOLS,
-  RUN_CLEANUPS,
-  RUN_EDGES,
-  RUN_EVIDENCE_FIELDS,
-  RUN_EVIDENCE_ID,
-  RUN_LIMIT_BOUNDS,
-  RUN_OUTCOMES,
-  RUN_PERMISSIONS,
-  RUN_REASONS,
-  RUN_REQUEST_MAX_BYTES,
-  RUN_RESULT_TEXT_MAX_BYTES,
-  RUN_STATES,
-  RUN_TEXT_MAX_BYTES,
   RUN_USAGE_KEYS,
   type RunDetail,
   type RunEvidence,
@@ -352,7 +337,6 @@ export {
   type RunResultRow,
   type RunRow,
   type RunSpec,
-  type RunState,
 } from "./write/runs.ts";
 export {
   decodeReceipt,

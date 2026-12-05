@@ -83,7 +83,7 @@ export async function run(
 }
 
 /** How many requests a round sends of its own. */
-export const ROUND_REQUESTS = 19;
+const ROUND_REQUESTS = 19;
 
 /** The ID of request `k` of round `n`. */
 const requestId = (n: number, k: number) => `round-${String(n)}-request-${String(k)}`;

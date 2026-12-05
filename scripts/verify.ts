@@ -71,6 +71,7 @@ const allStages: Named[][] = [
         ...CRUISE_ROOTS,
       ]),
     ],
+    ["unused code", "checks", quiet("knip", "knip", ["--no-progress"])],
     [
       "test IDs",
       "checks",

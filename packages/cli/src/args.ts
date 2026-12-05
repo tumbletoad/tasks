@@ -53,7 +53,7 @@ const FLAG_GLOBALS = new Set([
  * The usage error for an unknown option: it names the option when it is a plain option word, else
  * nothing of what was typed (argv can hold task text).
  */
-export function unknownOption(command: string, token: string, verb?: string): UsageError {
+function unknownOption(command: string, token: string, verb?: string): UsageError {
   const name = token.split("=")[0] ?? "";
   return new UsageError(
     /^--?[A-Za-z][A-Za-z0-9-]{0,40}$/.test(name)
@@ -134,7 +134,7 @@ export function splitGlobals(argv: readonly string[]): { globals: Globals; rest:
 
 type ScalarType = "string" | "integer" | "number" | "boolean";
 
-export interface FlagSpec {
+interface FlagSpec {
   readonly field: string;
   readonly flag: string;
   readonly help: string;
@@ -146,7 +146,7 @@ export interface FlagSpec {
   readonly userOnly?: boolean;
 }
 
-export interface PositionalSpec {
+interface PositionalSpec {
   readonly field: string;
   /** The array field a read action puts it in instead (`ttasks prefs get <key>`). */
   readonly readInto?: string;
@@ -159,7 +159,7 @@ export interface PositionalSpec {
   readonly values?: readonly (string | number | boolean)[];
 }
 
-export interface KeySpec {
+interface KeySpec {
   readonly field: string;
   readonly help: string;
   readonly key: string;

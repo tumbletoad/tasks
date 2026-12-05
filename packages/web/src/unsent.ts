@@ -87,7 +87,7 @@ export function keepDraft(space: string, task: string, text: string): void {
 }
 
 /** Whether the task's composer holds words the person has not sent. */
-export function hasDraft(space: string, task: string): boolean {
+function hasDraft(space: string, task: string): boolean {
   return wordsOf(readDraft(space, task)) !== "";
 }
 
@@ -274,7 +274,7 @@ export type TextPart =
 const PART =
   /^(?:waiting_on|[nl][1-9][0-9]{0,5}|title|brief|body|description|for_agents|words|schedule|reply_ru_[0-9a-z]{26})$/u;
 
-export const isTextPart = (value: string): value is TextPart => PART.test(value);
+const isTextPart = (value: string): value is TextPart => PART.test(value);
 
 export interface TextDraft {
   /** What the person typed. */
@@ -641,7 +641,7 @@ export interface TaskState {
  * an open one, a move to the Trash of one in it, a restore of one out of it. An undo or a redo has
  * no such test: it waits for the person.
  */
-export function alreadyDone(action: KeptAction, task: TaskState): boolean {
+function alreadyDone(action: KeptAction, task: TaskState): boolean {
   switch (action.kind) {
     case "finish":
       return task.lifecycle !== "active";
@@ -657,7 +657,7 @@ export function alreadyDone(action: KeptAction, task: TaskState): boolean {
 }
 
 /** Lets go of the task's kept actions that its state already is. */
-export function settleActions(space: string, task: TaskState): void {
+function settleActions(space: string, task: TaskState): void {
   for (const action of keptActions(space, task.id)) {
     if (alreadyDone(action, task)) letGoAction(space, action.request);
   }

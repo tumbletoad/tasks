@@ -84,7 +84,7 @@ const placed = (
   project === undefined ? draft : { ...draft, under: slugs.get(project) ?? project };
 
 /** Task n's draft. */
-export function bulkTask(n: number): Draft {
+function bulkTask(n: number): Draft {
   const status = ["open", "open", "open", "waiting", "review", "open", "backlog"][n % 7] ?? "open";
   const project = PLACES[n % PLACES.length];
   // Mixed so that no column follows another: each uses another part of n.

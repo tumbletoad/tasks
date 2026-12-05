@@ -241,7 +241,6 @@ export default defineConfig([
     "**/dist/",
     "**/coverage/",
     "packages/contracts/generated/",
-    "docs/agents/",
     "tests/e2e/results/",
     "tests/e2e/report/",
     "apps/phone/android/",

@@ -1,138 +1,17 @@
 // Run records in the space database (A4 3.11, 3.16; A1 3.4): the v1 backend of A4's execution
 // store writes them only through `run.create` and `run.transition`, two operations of the write
 // path, so a run's record, its history and its request's receipt commit together. This module holds
-// what the writer needs beyond its generic machinery: the writer's copy of A4's run rules, the
-// statements, the record's JSON columns and the reads the execution store makes.
+// what the writer needs beyond its generic machinery and A4's run rules (@ttasks/contracts/runs):
+// the statements, the record's JSON columns and the reads the execution store makes.
 //
 // A run is not a child of its task, as a launch is not: its changes carry no task, it moves neither
 // the task's `touched` nor its projection, and it is never on an undo stack (A1 3.6). Its exit never
 // changes its task (A4 3.11.5). It holds task text (the request, the result), so it keeps its
 // task's create from being undone (A1 3.10, history.ts).
-import type { Connection, Row } from "../driver.ts";
+import type { Row } from "../driver.ts";
 import { isId, isNodeId, type Id } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
-import { OPEN_SETS } from "../schema.ts";
-
-/**
- * The writer's copy of A4's run rules (packages/contracts: RUN_STATES, RUN_EDGES, RUN_REASONS,
- * RUN_EVIDENCE_FIELDS and the limits). Every execution store checks them before it writes and the
- * writer checks them again, so no caller of the write path can move a run along another edge. A
- * runs test compares the copies (storage never imports contracts).
- */
-export const RUN_STATES = OPEN_SETS["runs.state"];
-export type RunState = (typeof RUN_STATES)[number];
-
-export const OPEN_RUN_STATES = [
-  "queued",
-  "starting",
-  "running",
-  "waiting_for_input",
-  "cancelling",
-  "reconciling",
-] as const satisfies readonly RunState[];
-
-export const FINAL_RUN_STATES = [
-  "succeeded",
-  "failed",
-  "timed_out",
-  "cancelled",
-  "unknown",
-] as const satisfies readonly RunState[];
-
-export const RUN_EDGES: Readonly<Record<RunState, readonly RunState[]>> = {
-  queued: ["starting", "cancelled", "failed"],
-  starting: ["starting", "running", "failed", "cancelling", "cancelled", "reconciling", "unknown"],
-  running: [
-    "running",
-    "waiting_for_input",
-    "succeeded",
-    "failed",
-    "timed_out",
-    "cancelling",
-    "reconciling",
-  ],
-  waiting_for_input: ["waiting_for_input", "running", "cancelling", "reconciling"],
-  cancelling: ["cancelling", "cancelled", "unknown", "reconciling"],
-  reconciling: ["succeeded", "failed", "timed_out", "cancelled", "unknown"],
-  succeeded: [],
-  failed: [],
-  timed_out: [],
-  cancelled: [],
-  unknown: ["reconciling", "succeeded", "failed", "timed_out", "cancelled"],
-};
-
-export const RUN_REASONS: Readonly<Partial<Record<RunState, readonly string[]>>> = {
-  failed: [
-    "task_closed",
-    "instance_gone",
-    "not_for_space",
-    "folder_gone",
-    "spawn_failed",
-    "start_timed_out",
-    "service_ended",
-    "restored",
-    "agent_error",
-    "interrupted",
-    "max_turns",
-    "max_budget",
-    "exit_status",
-    "no_result",
-    "no_output",
-    "needs_input",
-    "unreachable",
-  ],
-  timed_out: ["wall", "idle"],
-  unknown: ["stop_timed_out"],
-};
-
-export const RUN_EVIDENCE_FIELDS = {
-  pid: "count",
-  pid_started_at: "instant",
-  native_id: "id",
-  home: "id",
-  process_group: "id",
-  folder_id: "id",
-} as const satisfies Record<string, "id" | "instant" | "count">;
-
-/** An ID in a run's evidence or result: plain characters only. */
-export const RUN_EVIDENCE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-
-export const RUN_PERMISSIONS = ["full-access", "auto-edit", "read-only"] as const;
-
-/** The outcome reasons of the stream parsers (A4 3.11.4), which a result records. */
-export const RUN_OUTCOMES = [
-  "success",
-  "agent_error",
-  "interrupted",
-  "max_turns",
-  "max_budget",
-  "exit_status",
-  "no_result",
-  "no_output",
-  "needs_input",
-  "unreachable",
-] as const;
-
-/** How a run's processes ended, which a result records. */
-export const RUN_CLEANUPS = ["confirmed", "ended_leftovers", "ended_found"] as const;
-
-export const RUN_APP_TOOLS = ["connected", "not-connected", "absent"] as const;
-
-/** A run's error, at most this many UTF-8 bytes (A4 3.11.5). */
-export const RUN_TEXT_MAX_BYTES = 8 * 1024;
-
-/** A run's answer (its result's text), at most this many UTF-8 bytes. */
-export const RUN_RESULT_TEXT_MAX_BYTES = 1024 * 1024;
-
-/** The person's instruction for a run, at most this many UTF-8 bytes (a note's size, A1 3.7). */
-export const RUN_REQUEST_MAX_BYTES = 64 * 1024;
-
-export const RUN_LIMIT_BOUNDS = {
-  maxTurns: { min: 1, max: 10_000 },
-  wallMs: { min: 1_000, max: 24 * 60 * 60_000 },
-  idleMs: { min: 1_000, max: 24 * 60 * 60_000 },
-  budgetUsd: { min: 0, max: 100_000 },
-} as const;
+import { RUN_ADAPTERS, RUN_STATES, type RunState } from "@ttasks/contracts/runs";
 
 /** A run's evidence: one of A4's keys to a value of that key's kind. */
 export type RunEvidence = Record<string, string | number | boolean>;
@@ -162,7 +41,7 @@ export interface RunResultRow {
   signal: string | null;
   native_id: string | null;
   text: string | null;
-  /** The answer was cut to RUN_RESULT_TEXT_MAX_BYTES. Absent means false. */
+  /** The answer was cut to ANSWER_CAP_BYTES. Absent means false. */
   text_cut?: boolean;
   /** The agent finished its turn with this answer. Absent means false. */
   text_final?: boolean;
@@ -242,7 +121,7 @@ export interface RunRow {
   version: number;
 }
 
-const ADAPTERS: readonly string[] = OPEN_SETS["runs.adapter"];
+const ADAPTERS: readonly string[] = RUN_ADAPTERS;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -288,11 +167,4 @@ export function decodeRun(row: Row): RunRow {
     ended_at: r.optInt("ended_at", "instant"),
     version: r.int("version", "seq"),
   };
-}
-
-/** The run with this ID, on `conn`, or undefined. */
-export function readRun(conn: Connection, id: string): RunRow | undefined {
-  if (!isId(id, "ru")) return undefined;
-  const row = conn.prepare(RUN_SQL.run).get({ id });
-  return row === undefined ? undefined : decodeRun(row);
 }

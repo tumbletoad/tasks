@@ -205,7 +205,7 @@ export interface TerminalView {
 const REFERENCE_LENGTH_STAND_IN = "L00000";
 
 /** A4 3.6.3: shims are checked by PID and start time every 30 s; the sweep runs with it. */
-export const CHECK_MS = 30_000;
+const CHECK_MS = 30_000;
 
 /**
  * At most this many via_login_shell bases are kept for their claims at once; a launch past it has
@@ -2454,7 +2454,7 @@ interface Continued {
 }
 
 /** What Continue needs of the background runs (RunService). */
-export interface ContinueRuns {
+interface ContinueRuns {
   read(space: string, run: string): Promise<RunRecord | undefined>;
   continuable(run: RunRecord): Promise<Continuable>;
   stopped(space: string, run: string): Promise<RunRecord | undefined>;

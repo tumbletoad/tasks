@@ -122,7 +122,7 @@
         {
           "field": "tasks[].brief",
           "flag": "--brief",
-          "help": "One line: the next step",
+          "help": "One line: where it stands and the next step",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -368,7 +368,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -386,7 +386,7 @@
           "type": "string"
         }
       ],
-      "summary": "Move tasks to the Trash, or restore them. Nothing is deleted for good.",
+      "summary": "Move tasks to the Trash. Nothing is deleted for good: restore brings them back.",
       "verb": "delete"
     },
     {
@@ -441,7 +441,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -587,7 +587,7 @@
           "type": "string"
         }
       ],
-      "summary": "Append to a task's log, or record a note for the user.",
+      "summary": "Record work in a task's log: progress, evidence, a decision, a blocker or a question.",
       "verb": "log"
     },
     {
@@ -638,7 +638,7 @@
           "type": "string"
         }
       ],
-      "summary": "Append to a task's log, or record a note for the user.",
+      "summary": "Leave a note on a task for people and its agents to read, or take one back.",
       "verb": "note"
     },
     {
@@ -676,7 +676,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -800,7 +800,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for set; elsewhere the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field. An agent's shell must give it for set; elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -875,7 +875,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -979,7 +979,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1130,7 +1130,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1191,7 +1191,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1209,7 +1209,7 @@
           "type": "string"
         }
       ],
-      "summary": "Move tasks to the Trash, or restore them. Nothing is deleted for good.",
+      "summary": "Bring tasks back from the Trash as they were, or all that one change moved there.",
       "verb": "restore"
     },
     {
@@ -1265,7 +1265,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of the read that showed what this changes, or of your own write that set it. An agent's shell must give it (a description append needs none); elsewhere the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field. An agent's shell must give it (a description append needs none); elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1305,7 +1305,7 @@
           },
           {
             "field": "set.brief",
-            "help": "One line: the next step",
+            "help": "One line: where it stands and the next step",
             "key": "brief",
             "type": "string"
           },
@@ -1394,7 +1394,7 @@
         {
           "field": "launch",
           "flag": "--launch",
-          "help": "Launch reference from the Brief: load what it was opened on",
+          "help": "The launch reference your first message names: loads what it was opened on",
           "repeat": false,
           "required": false,
           "type": "string"

@@ -46,7 +46,7 @@ export interface DetailNote {
 }
 
 /** A note the person took back: no agent reads it, and the card lists it to put back. */
-export interface RemovedNote extends DetailNote {
+interface RemovedNote extends DetailNote {
   readonly removed: { readonly at: string; readonly by: string };
 }
 

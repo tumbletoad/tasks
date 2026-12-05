@@ -7,7 +7,7 @@ import { newId, osRandom, type Id, type RandomSource } from "../ids.ts";
 import { encodeRevision, type SchemaStep } from "../schema.ts";
 
 /** The tree's format: a build before the tree meets it as a newer revision and refuses to write. */
-export const TREE_FORMAT = { major: 1, minor: 0 } as const;
+const TREE_FORMAT = { major: 1, minor: 0 } as const;
 
 /** Columns a create change leaves out: each follows from the change's seq. */
 export const DERIVED: ReadonlySet<string> = new Set([
@@ -27,7 +27,7 @@ const ONE_LINE = (column: string, max: number): string =>
   `CHECK (length(${column}) <= ${String(max)} AND instr(${column}, char(10)) = 0)`;
 
 /** The statements that make an empty tree space, in order. */
-export const TREE_STATEMENTS: readonly string[] = [
+const TREE_STATEMENTS: readonly string[] = [
   `CREATE TABLE space (
   one INTEGER PRIMARY KEY CHECK (one = 1), space_id TEXT NOT NULL, name TEXT NOT NULL,
   ref_prefix TEXT NOT NULL CHECK (length(ref_prefix) BETWEEN 1 AND 6 AND ref_prefix NOT GLOB '*[^A-Z]*'),

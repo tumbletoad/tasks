@@ -32,13 +32,6 @@ export function beforeMidnight(of: Day): number {
   return day(1, of.start).start - 2 * 60_000;
 }
 
-/** The first moment of the week `of` is in: Monday, as the page counts weeks. */
-export function weekOf(of: Day): number {
-  const monday = new Date(of.start);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return monday.getTime();
-}
-
 /** The local calendar month `at` is in, as Completed groups by it. */
 export function monthOf(at: number): number {
   const date = new Date(at);

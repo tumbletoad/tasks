@@ -33,7 +33,7 @@ import { applySteps } from "./apply.ts";
 import { stepPosition } from "./steps.ts";
 
 /** The space as the judgement read it: its ID and the machine that is its authority. */
-export interface RehearsedSpace {
+interface RehearsedSpace {
   readonly spaceId: string;
   readonly machineId: string;
 }

@@ -11,7 +11,7 @@
 // invariants can be checked after every event. The model's rules are its own: it imports no table
 // of the implementation's.
 import { expect } from "vitest";
-import { ROUTES, type Route } from "@ttasks/contracts/launches";
+import type { Route } from "@ttasks/contracts/launches";
 import { CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../src/timing.ts";
 import {
   LaunchMachine,
@@ -23,7 +23,7 @@ import {
 import type { LaunchStore, LaunchIntent, NewIntent } from "../src/store.ts";
 
 /** The service died. Nothing it does after this reaches the world or the store. */
-export class Crash extends Error {
+class Crash extends Error {
   override readonly name = "Crash";
 }
 
@@ -104,8 +104,6 @@ export type Event =
    * claim with the same claim ID.
    */
   | { kind: "together"; first: LiveEvent; second: LiveEvent; twin: boolean; delay: number };
-
-export { ROUTES };
 
 /** A small seeded generator (mulberry32), so a failing scenario replays the same interleaving. */
 function seeded(seed: number): () => number {
