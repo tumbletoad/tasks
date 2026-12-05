@@ -1,5 +1,5 @@
 // What an entry declares and this build always refuses: one list, read by every side. The MCP tool
-// list, the command line (cli-spec.json, its help) and docs/agents/ leave every row out, and the
+// list and the command line (cli-spec.json, its help) leave every row out, and the
 // request path refuses a call that uses one, naming its step. The step that builds a row deletes
 // it. A row for agents only is built for the person already: the command line offers it, and
 // agents, and the scripts and agent shells that call as agents, are refused it.
@@ -47,29 +47,6 @@ export const LATER_SETS: readonly { readonly key: string; readonly step: string 
 
 /** The autonomy in force: nothing holds an agent's change for the person, it applies at once. */
 export const AUTONOMY_IN_FORCE = "full";
-
-/**
- * Results an entry declares and this build never gives, by output path: the docs leave them out.
- * A path names a field (`proposal`) or, with a value, one value of an enum field.
- */
-export const LATER_RESULTS: readonly {
-  readonly entry: string;
-  readonly path: string;
-  readonly value?: string;
-  readonly step: string;
-}[] = [
-  ...["task.finish", "task.update"].map((entry) => ({ entry, path: "result", value: "review" })),
-  { entry: "task.finish", path: "follow_ups[].result", value: "proposed" },
-  { entry: "task.add", path: "tasks[].result", value: "proposed" },
-  ...["task.finish", "task.update", "task.reopen", "group.manage", "prefs.manage"].map((entry) => ({
-    entry,
-    path: "result",
-    value: "proposed",
-  })),
-  ...["task.add", "task.finish", "task.update", "task.reopen", "group.manage", "prefs.manage"].map(
-    (entry) => ({ entry, path: "proposal" }),
-  ),
-].map((row) => ({ ...row, step: PROPOSALS }));
 
 /** Whether an entry is offered at all: no row takes the whole of it. */
 export function isOffered(entry: string): boolean {
