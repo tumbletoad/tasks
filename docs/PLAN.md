@@ -54,14 +54,6 @@ device is a client of the home.
    and projects get an assignee, and rights are owner, member or viewer per space. Agents run on
    each member's own computer.
 
-What the local design keeps true now, so these stages need no rewrite: one home recorded in each
-space; every change an operation with a request ID, an actor and a commit number; the app
-reaches a space only through the service's API; tables name actors, never "the user";
-references come from the home only; bodies are text in rows, and attachments, when they come,
-are files named by their hash; the space service (read, write, search, the feed) and the device
-service (folders, starting and stopping agents, the agent apps' sign-ins) stay apart in the
-code.
-
 ## Not planned
 
 - No block editor and no live co-editing: Markdown with versions is enough for a library that

@@ -1,15 +1,14 @@
 name: build
 
-# The build and smoke jobs of A2 3.12.8 (A7 3.8 M1.13 and M1.14). The build job: per platform, the
-# version folder and its archive with the official Node downloaded and verified against Node's
-# release keys, SHA256SUMS signed with a throwaway test key made in this run, the runtime gate
-# inside the version folder through its own launcher (with the candidate's checks of M1.14), and a
-# second build compared byte for byte. On Linux, M1.10's acceptance, the space
-# verbs and M2.08's launch shim then run against the built folder through its launcher (pnpm accept
-# build --installed). Windows runners are elevated, and the service refuses to run
-# elevated (A2 3.3.1), so the service-backed acceptance runs on a real Windows machine instead. On
-# macOS the app, unpacked from the archive as the updater unpacks it, passes codesign's strict
-# check and its window starts.
+# The build job: per platform, the version folder and its archive with the official Node downloaded
+# and verified against Node's release keys, SHA256SUMS signed with a throwaway test key made in this
+# run, the runtime gate inside the version folder through its own launcher (with the update
+# candidate's checks), and a second build compared byte for byte. On Linux, the CLI's acceptance,
+# the space verbs and the launch shim then run against the built folder through its launcher (pnpm
+# accept build --installed). Windows runners are elevated, and the service refuses to run elevated,
+# so the service-backed acceptance runs on a real Windows machine instead. On macOS the app,
+# unpacked from the archive as the updater unpacks it, passes codesign's strict check and its
+# window starts.
 #
 # The archives and SHA256SUMS are kept for three days. The test signatures are not uploaded: a
 # release is built, checked and signed by release.yml.
@@ -59,7 +58,7 @@ jobs:
           # The default version counts the commits on HEAD (scripts/build/build.ts).
           fetch-depth: 0
 
-      # pnpm provides Node 26.13.1 for the scripts (A7 3.3). The packaged runtime is
+      # pnpm provides Node for the scripts from devEngines.runtime. The packaged runtime is
       # downloaded and verified by the build, never taken from the runner.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -71,7 +70,7 @@ jobs:
       - name: Build, test-sign, run the runtime gate and check that the build is reproducible
         run: pnpm build --platform ${{ matrix.platform }} --sign test --check-reproducible --work "${{ runner.temp }}/ttasks-build"
 
-      # A2 3.12.4: on macOS the packaged Node must still carry its publisher's Developer ID
+      # On macOS the packaged Node must still carry its publisher's Developer ID
       # signature, so Gatekeeper sees an official binary (the launcher is a script).
       - name: Node's own code signature in the macOS version folder
         if: matrix.platform == 'darwin-arm64'
@@ -154,16 +153,15 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The smoke job of A2 3.12.8 and A7 3.18.4 (M1.14): the real install script on a build of this
+  # The smoke job: the real install script on a build of this
   # runner, test-signed in this job (the build job uploads no signature, and its throwaway key is
   # gone with it). pnpm smoke installs into a temporary TTASKS_HOME through each verifier path of the
   # OS (ssh-keygen and openssl on Linux, ssh-keygen and the Authenticode-checked node.exe on
   # Windows) and refuses the tampered downloads (a look-alike archive, a rewritten, re-signed or
   # edited SHA256SUMS, a missing signature) before anything from them runs. Then, on Linux, the
   # installed acceptance against that install. Windows runners are elevated and the service
-  # refuses to run elevated (A2 3.3.1), so there it runs on a real Windows machine instead, as for
-  # the build job. macOS: the ttasks-launchd wrapper's exit mapping runs in
-  # check.yml.
+  # refuses to run elevated, so there it runs on a real Windows machine instead, as for the build
+  # job. On macOS the installer's tests run in check.yml.
   smoke:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: smoke (${{ matrix.platform }})
