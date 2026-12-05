@@ -699,15 +699,16 @@ test.describe("[S2.tree.e2e.move-lands] a task moved into a project shows at onc
 
     // The press goes down on the first row's check circle, the move lands, and the press comes up.
     await row(page, first).locator('[data-part="check"]').hover();
+    const counted = await status(page).textContent();
     await page.mouse.down();
     // A task added after the move answered: the feed brings it after the move's own change.
     await world.op(tree.id, "task.add", { tasks: [{ title: later, under: tree.essays.id }] });
     const waiting = held;
     held = undefined;
     for (const message of waiting) toPage(message);
-    await expect(row(page, later)).toBeVisible();
-    // A row that moved slides to its place: the press comes up once every row stands still.
-    await still(page);
+    // The project counts it at once; the list holds still under the press until it has acted.
+    await expect(status(page)).not.toHaveText(counted ?? "");
+    await expect(row(page, later)).toHaveCount(0);
     await page.mouse.up();
 
     await expect(toast(page)).toHaveText("Checked off");
