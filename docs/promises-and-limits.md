@@ -362,7 +362,7 @@ lists only what is built; each section ends with its limits.
   missing: those of a task that is gone are listed at the foot of the Trash.
 - A page left open moves to the new day by itself and keeps what you are typing.
 - What you type in the top field, a search included, stays out of the page's address. A paste of
-  more than a title loses no word: the rest becomes the description.
+  more than a title loses no word.
 
 **Limits**
 
