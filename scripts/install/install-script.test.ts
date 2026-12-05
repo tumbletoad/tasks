@@ -4,7 +4,7 @@
 // install root, PATH, a profile, a start-up entry or the registry. The canary stand-ins prove that
 // a refused download ran nothing: each writes a file when it runs, in any way, and the canary
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe as suite, expect, test } from "vitest";
 import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
@@ -14,6 +14,7 @@ import {
   listing,
   runProgram,
   stableCommand,
+  OPENSSL_CAN_VERIFY,
   VERIFIERS,
   windows,
 } from "./test/kit.ts";
@@ -66,6 +67,23 @@ describe("[A2.3.12.4.install.script] install.sh and install.ps1 make a separate 
       }
       // Each install has its own install ID, from its own state folder.
       expect(ids.size).toBe(VERIFIERS.length);
+    },
+    SLOW,
+  );
+
+  test.runIf(process.platform !== "win32")(
+    "an openssl that cannot check the signature (LibreSSL, OpenSSL before 3.0) is named as such, never taken for a bad download",
+    () => {
+      const root = join(homes, "openssl");
+      const ran = install({ env: { [HOME_VAR]: root }, verifier: "openssl" });
+      if (OPENSSL_CAN_VERIFY) {
+        expectInstalled(root, ran);
+        return;
+      }
+      expect(ran.status).toBe(1);
+      expect(ran.stderr + ran.stdout).toContain("--verifier openssl needs OpenSSL 3.0 or later");
+      expect(ran.stderr + ran.stdout).not.toContain("does not verify");
+      expect(existsSync(join(root, "current"))).toBe(false);
     },
     SLOW,
   );

@@ -95,10 +95,20 @@ export const HAS_INSTALLER =
 export const installsHere = (): boolean =>
   HAS_INSTALLER && !(windows && windowsElevated() === true);
 
-/** The verifier paths on this system: the OS's ssh-keygen, then the fallback. */
+/**
+ * Whether the `openssl` the installer finds on this machine checks an Ed25519 signature: OpenSSL
+ * 3.0 or later, as install.sh asks it. macOS's own is LibreSSL, which cannot.
+ */
+export const OPENSSL_CAN_VERIFY =
+  !windows &&
+  /^OpenSSL ([3-9]|[1-9][0-9])\./.test(
+    spawnSync("openssl", ["version"], { encoding: "utf8", env: testEnv() }).stdout,
+  );
+
+/** The verifier paths on this system: the OS's ssh-keygen, then the fallback where it works. */
 export const VERIFIERS: readonly string[] = windows
   ? ["ssh-keygen", "node"]
-  : ["ssh-keygen", "openssl"];
+  : ["ssh-keygen", ...(OPENSSL_CAN_VERIFY ? ["openssl"] : [])];
 
 export function hostPlatformOrThrow(): Platform {
   const platform = hostPlatform();

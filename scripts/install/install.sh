@@ -498,16 +498,27 @@ keygen_can_verify() {
   esac
   return 0
 }
+# OpenSSL 3.0 checks an Ed25519 signature; LibreSSL (macOS's own openssl) and older OpenSSL do not.
+openssl_can_verify() {
+  command -v openssl > /dev/null 2>&1 || return 1
+  case $(openssl version 2> /dev/null) in
+    'OpenSSL '[3-9].* | 'OpenSSL '[1-9][0-9].*) return 0 ;;
+  esac
+  return 1
+}
 if [ -z "$verifier" ]; then
   if keygen_can_verify; then
     verifier=ssh-keygen
-  elif command -v openssl > /dev/null 2>&1; then
+  elif openssl_can_verify; then
     verifier=openssl
   else
-    cannot_verify 'there is no ssh-keygen (OpenSSH 8.1 or later) and no openssl. Install openssh-client, then run the installer again'
+    fail "This installer checks the download's signature with ssh-keygen (OpenSSH 8.1 or later) or OpenSSL 3.0 or later, and finds neither here. Install openssh-client, then run the installer again. Nothing was installed."
   fi
 fi
 need "$verifier"
+if [ "$verifier" = openssl ] && ! openssl_can_verify; then
+  fail "--verifier openssl needs OpenSSL 3.0 or later, and this openssl is $(openssl version 2> /dev/null || echo 'of unknown version'). Run the installer with --verifier ssh-keygen, or without --verifier. Nothing was installed."
+fi
 
 verify_with_ssh_keygen() {
   [ -f "$work/SHA256SUMS.sshsig" ] || cannot_verify 'SHA256SUMS.sshsig is missing'
