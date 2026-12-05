@@ -48,8 +48,8 @@ lists only what is built; each section ends with its limits.
 - Every version of a page and of a description is kept; bringing back an earlier one is a new
   change.
 - Moving a task to the Trash deletes nothing, and nothing empties the Trash: Restore brings the task
-  back as it was, with its subtasks and pages, in its project or the Inbox when its project is gone. A
-  task someone changed since you looked is not moved, and a trashed task's window is read-only.
+  back as it was, with its subtasks and pages, in its project or the Inbox when its project is gone.
+  A task someone changed since you looked is not moved, and a trashed task's window is read-only.
 - Moving a task to the Trash does not stop its agent: a run goes on, with its Stop on the Agents
   page, and an agent in a terminal runs until you stop it.
 - Agents can move tasks to the Trash and back. Their moves are not on your Undo: the Trash lists
@@ -118,8 +118,8 @@ lists only what is built; each section ends with its limits.
 - A restore checks the backup first and never leaves a space half restored. Restoring over a space
   keeps what was there before, and takes only a backup of that space.
 - When the backups folder holds none of this copy's, `ttasks space restore latest` takes another
-  copy's newest and says which, so name a backup to choose it yourself. When the disk is full or fails, it says so and restores no older one in its
-  place.
+  copy's newest and says which, so name a backup to choose it yourself. When the disk is full or
+  fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
   use.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
@@ -262,7 +262,8 @@ lists only what is built; each section ends with its limits.
   instance set for some spaces opens only in those.
 - What doctor and Settings say about a login is what the app's own status command reported; that
   check never opens or shows a sign-in file.
-- Open in T3 Code opens the task's thread in exactly its folder. TTasks never reads T3 Code's tokens.
+- Open in T3 Code opens the task's thread in exactly its folder. TTasks never reads T3 Code's
+  tokens.
 - An uncertain launch is never started a second time by itself.
 - Restarting or updating TTasks does not end an agent it opened, which stays its task's session.
 - TTasks never changes another app's trust or approval settings.
@@ -368,8 +369,8 @@ lists only what is built; each section ends with its limits.
 
 ## The readable files
 
-- A file you edit or add among the readable files is never deleted: it stays, or is moved whole to the space's
-  `rescued/`.
+- A file you edit or add among the readable files is never deleted: it stays, or is moved whole to
+  the space's `rescued/`.
 - A renamed project keeps its folder until you refresh the files, which moves your files in it along
   and never overwrites a folder of yours.
 
