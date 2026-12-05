@@ -6,6 +6,7 @@
 // In CI a failure keeps its trace and screenshot, and the HTML report in tests/e2e/report/ shows
 // them: the workflow uploads both folders when the run fails.
 import { defineConfig, devices } from "@playwright/test";
+import "../../packages/testkit/src/short-temp.ts";
 
 const viewport = { width: 1440, height: 900 };
 const ci = process.env["CI"] === "true";

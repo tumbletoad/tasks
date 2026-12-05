@@ -32,7 +32,10 @@ beforeAll(async () => {
     plates = String(((added["tasks"] as Json[])[0] ?? {})["ref"]);
   });
 }, 120_000);
-const work = mkdtempSync(join(tmpdir(), "tree-naming-"));
+let work = "";
+beforeAll(() => {
+  work = mkdtempSync(join(tmpdir(), "tree-naming-"));
+});
 afterAll(async () => {
   await world.close();
   rmSync(work, { recursive: true, force: true });

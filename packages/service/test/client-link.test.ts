@@ -36,6 +36,8 @@ async function silent() {
   const server = createServer((socket) => {
     held.push(socket);
     counts.accepted += 1;
+    // Read and dropped: a peer's close shows as `close` only once what it sent is read.
+    socket.resume();
     socket.on("close", () => {
       counts.dropped += 1;
       changed();

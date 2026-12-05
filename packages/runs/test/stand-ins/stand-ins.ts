@@ -1,10 +1,11 @@
 // The stand-in agents (stand-in.ts) as a test starts them, and a census of what is still alive,
-// read from the operating system without the process group: on Linux every process's arguments in
-// /proc, on Windows the named pipes each stand-in process listens on.
+// read from the operating system without the process group: on Linux and macOS every process's
+// arguments, on Windows the named pipes each stand-in process listens on.
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { processesWith } from "@ttasks/testkit";
 import type { ProcessGroupSpec } from "../../src/process-group/index.ts";
 
 /** The stand-in program. */
@@ -68,19 +69,7 @@ export function census(token: string): number[] {
       .filter((name) => name.startsWith(prefix))
       .map((name) => Number(name.slice(prefix.length)));
   }
-  const mark = `--token=${token}`;
-  const found: number[] = [];
-  for (const entry of readdirSync("/proc")) {
-    if (!/^\d+$/.test(entry)) continue;
-    let args: string[];
-    try {
-      args = readFileSync(join("/proc", entry, "cmdline"), "latin1").split("\0");
-    } catch {
-      continue;
-    }
-    if (args.includes(mark)) found.push(Number(entry));
-  }
-  return found;
+  return processesWith(`--token=${token}`);
 }
 
 /** Waits until the census of `token` satisfies `ok`, and returns it; throws after `ms`. */

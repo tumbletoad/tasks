@@ -10,18 +10,18 @@
 import { afterAll, beforeAll, describe as suite, expect, test } from "vitest";
 import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { currentVersion } from "../../packages/service/src/version/switch.ts";
-import { runProgram, runsElevated } from "../../scripts/install/test/kit.ts";
+import { installsHere, runProgram } from "../../scripts/install/test/kit.ts";
 import { openInstalled, type Installed } from "./installed.ts";
 
-/** The installed service refuses an elevated token (exit 64): skipped where the test is elevated. */
-const describe = suite.skipIf(runsElevated());
+/** Skipped where nothing can be installed and run (kit.ts). */
+const describe = suite.skipIf(!installsHere());
 /** Builds, two install script runs and service starts: a slow runner gets room. */
 const SLOW = 900_000;
 
 let w: Installed | undefined;
 
 beforeAll(async () => {
-  if (!runsElevated()) w = await openInstalled("restart");
+  if (installsHere()) w = await openInstalled("restart");
 }, SLOW);
 
 afterAll(async () => {

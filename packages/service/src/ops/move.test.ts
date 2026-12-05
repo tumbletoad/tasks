@@ -6,15 +6,19 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FOLDER_MARKER } from "@ttasks/brand";
-import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { hang } from "../../test/hung-fs.ts";
 import { moveOf, storedForm, type Folder, type Move } from "./folders.ts";
 import { FolderMarkers, type MarkerOwner } from "./marker.ts";
 
 vi.mock("node:fs/promises", async () => (await import("../../test/hung-fs.ts")).hungFs());
 
-const base = mkdtempSync(join(tmpdir(), "ttasks-move-"));
-const facts = { home: join(base, "home"), platform: process.platform };
+let base = "";
+let facts = { home: "", platform: process.platform };
+beforeAll(() => {
+  base = mkdtempSync(join(tmpdir(), "ttasks-move-"));
+  facts = { home: join(base, "home"), platform: process.platform };
+});
 afterAll(() => {
   rmSync(base, { recursive: true, force: true });
 });

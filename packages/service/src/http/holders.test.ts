@@ -203,17 +203,20 @@ describe("[A2.3.8.http.holders] who holds a port, and who is on the other end", 
       "f20",
       "n127.0.0.1:7713->127.0.0.1:50000",
     ].join("\n");
-    expect(macPeerIsMine(parseLsof(sample), 50000, 7713, 4242, 501)).toBe(true);
+    expect(macPeerIsMine(parseLsof(sample), 50000, 7713, 501)).toBe(true);
     // The client is another user; the service's own socket, owned by us, must not match.
     const other = sample.replace("p800\nu501", "p800\nu502");
-    expect(macPeerIsMine(parseLsof(other), 50000, 7713, 4242, 501)).toBe(false);
+    expect(macPeerIsMine(parseLsof(other), 50000, 7713, 501)).toBe(false);
     // lsof shows only the service's own socket: no match, so no redemption.
     const own = "p4242\nu501\nf20\nn127.0.0.1:7713->127.0.0.1:50000\n";
-    expect(macPeerIsMine(parseLsof(own), 50000, 7713, 4242, 501)).toBe(false);
+    expect(macPeerIsMine(parseLsof(own), 50000, 7713, 501)).toBe(false);
+    // A client in the service's own process: one record holds both ends, and the client's counts.
+    const self = `${own}f13\nn127.0.0.1:50000->127.0.0.1:7713\n`;
+    expect(macPeerIsMine(parseLsof(self), 50000, 7713, 501)).toBe(true);
     // A PID alone never counts.
-    expect(macPeerIsMine(parseLsof("p800\nu501\n"), 50000, 7713, 4242, 501)).toBe(false);
+    expect(macPeerIsMine(parseLsof("p800\nu501\n"), 50000, 7713, 501)).toBe(false);
     // Two matching records of different users: refused.
     const both = `${sample}\np900\nu502\nf3\nn127.0.0.1:50000->127.0.0.1:7713\n`;
-    expect(macPeerIsMine(parseLsof(both), 50000, 7713, 4242, 501)).toBe(false);
+    expect(macPeerIsMine(parseLsof(both), 50000, 7713, 501)).toBe(false);
   });
 });
