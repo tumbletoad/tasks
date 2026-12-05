@@ -2,7 +2,8 @@ name: check
 
 # pnpm verify and the 5-minute crash run, on Linux and Windows, spread over parallel jobs so a pull
 # request has its answer in about ten minutes: the static checks, the product tests in shards and
-# the crash run. Each job's name is the command that repeats it locally. The job named "check" passes only when all
+# the crash run. macOS on Apple silicon runs verify too, because the product is developed there.
+# Each job's name is the command that repeats it locally. The job named "check" passes only when all
 # of them did: it is the one to read.
 #
 # A draft pull request runs nothing: drafts are pushed to many times a day, and a run on each push
@@ -50,6 +51,11 @@ jobs:
           - { os: windows-2025, run: verify --part product --shard 3/4 }
           - { os: windows-2025, run: verify --part product --shard 4/4 }
           - { os: windows-2025, run: crash --minutes 5 }
+          # The account has fewer macOS runners, so macOS takes as few shards as keep a job under
+          # its limit: its runner's three cores give Vitest two workers.
+          - { os: macos-15, run: verify --part checks }
+          - { os: macos-15, run: verify --part product --shard 1/2 }
+          - { os: macos-15, run: verify --part product --shard 2/2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,7 +123,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/gate.sh
           sparse-checkout-cone-mode: false
-      # 11 is the number of part jobs: one added or removed without changing it fails the gate.
+      # 14 is the number of part jobs: one added or removed without changing it fails the gate.
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/gate.sh check 11
+        run: bash .github/gate.sh check 14
