@@ -48,7 +48,7 @@ Usage: `ttasks add <title> [flags]`
 |---|---|---|---|
 | `<title>` | `tasks[].title` | string | Title |
 | `--mode` | `mode` | "apply" | Always apply in this build |
-| `--brief` | `tasks[].brief` | string | One line: the next step |
+| `--brief` | `tasks[].brief` | string | One line: where it stands and the next step |
 | `--under` | `tasks[].under` | string | Path ("Home/Garden"), ID or task (M-14); only its last level may be new |
 | `--status` | `tasks[].status` | string | A status of the space; default open |
 | `--inbox` | `tasks[].inbox` | boolean | Put it in the Inbox for the user |
@@ -312,7 +312,7 @@ Usage: `ttasks set [<task>] <key>=<value>... [flags]`
 | `--reason` | `reason` | string | Why, shown in history |
 | `--mode` | `mode` | "apply" | Always apply in this build |
 | `title=` | `set.title` | string | Title: read skill writing-tasks first |
-| `brief=` | `set.brief` | string | One line: the next step |
+| `brief=` | `set.brief` | string | One line: where it stands and the next step |
 | `status=` | `set.status` | string | A status of the space |
 | `inbox=` | `set.inbox` | boolean | Flag for the Inbox, left where it is; under "space" moves it out |
 | `priority=` | `set.priority` | integer | 1 highest, 4 none |
@@ -335,7 +335,7 @@ Usage: `ttasks show [<task>] [flags]`
 | Argument | Field | Type | Description |
 |---|---|---|---|
 | `<task>` | `task` | string | Task ref (M-14) or ID; default: this session's task |
-| `--launch` | `launch` | string | Launch reference from the Brief: load what it was opened on |
+| `--launch` | `launch` | string | The launch reference your first message names: loads what it was opened on |
 | `--section` | `sections` | "instructions" \| "description" \| "notes" \| "log" \| "sources" \| "outcome" \| "history" | Return these in full instead of the digest; the pages known above come with both (repeatable) |
 | `--log-limit` | `log_limit` | integer | Log entries per page; default 20 |
 | `--before` | `before` | string | With sections: the before token of the last page |

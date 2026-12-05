@@ -122,7 +122,7 @@
         {
           "field": "tasks[].brief",
           "flag": "--brief",
-          "help": "One line: the next step",
+          "help": "One line: where it stands and the next step",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1305,7 +1305,7 @@
           },
           {
             "field": "set.brief",
-            "help": "One line: the next step",
+            "help": "One line: where it stands and the next step",
             "key": "brief",
             "type": "string"
           },
@@ -1394,7 +1394,7 @@
         {
           "field": "launch",
           "flag": "--launch",
-          "help": "Launch reference from the Brief: load what it was opened on",
+          "help": "The launch reference your first message names: loads what it was opened on",
           "repeat": false,
           "required": false,
           "type": "string"

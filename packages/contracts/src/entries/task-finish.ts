@@ -41,11 +41,10 @@ export const TaskFinishInput = z.strictObject({
     )
     .optional(),
   library: FinishLibrary.optional(),
-  // A session that began before the library still finishes with its lessons.
   learnings: z
     .array(safeText(USER_LIMITS.learning))
     .max(USER_LIMITS.learnings)
-    .describe("Before library: lessons beyond this task; give library instead")
+    .describe("Learnings beyond this task: better a page, named in library")
     .optional(),
   follow_ups: z.array(TaskDraft).max(10).describe("Tasks to create, as for task.add").optional(),
   subtasks: z

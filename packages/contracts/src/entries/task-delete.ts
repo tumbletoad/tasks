@@ -121,8 +121,8 @@ export const taskDelete = defineEntry({
       tool: "delete_tasks",
       title: "Move tasks to the Trash",
       description:
-        "Move tasks to the Trash, where the person can restore them, only for tasks you know are " +
-        "mistakes or duplicates: 'clean up' means organise. For work that will not be done, use " +
+        "Move tasks to the Trash, where the user can restore them, only for tasks you know are " +
+        "mistakes or duplicates: 'clean up' means organize. For work that will not be done, use " +
         "complete_task with dropped. restore: true brings tasks back. Pass base, except with change.",
     },
   },
