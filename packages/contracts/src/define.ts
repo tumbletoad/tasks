@@ -78,7 +78,7 @@ export interface CliFace {
   readonly keyValue?: string;
   /** An array-of-objects field whose single element the verb's arguments fill (`ttasks add`). */
   readonly item?: string;
-  /** Flag names that differ from the field name in kebab case, such as `{ learnings: "learning" }`. */
+  /** Flag names that differ from the field name in kebab case, such as `{ remove_sources: "remove-source" }`. */
   readonly flags?: Readonly<Record<string, string>>;
   /** One-letter flags, such as `{ priority: "p" }` for `-p`. */
   readonly short?: Readonly<Record<string, string>>;

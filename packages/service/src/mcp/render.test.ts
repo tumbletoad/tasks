@@ -559,8 +559,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     ];
     const wrapped = renderError({
       code: "conflict",
-      message:
-        "The task is already wrapped up with another outcome or other learnings, so nothing was changed.",
+      message: "The task is already wrapped up with another outcome, so nothing was changed.",
       data: { reason: "already_wrapped", conflicts: onWrap },
     });
     expect(wrapped.split("\n")[0]).toMatch(/^error conflict \(already_wrapped\): The task is/);
