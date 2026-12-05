@@ -37,17 +37,22 @@ const unescape = (text: string): string =>
 
 /**
  * A heading's anchor as GitHub makes it, so a link to `page.md#section` lands on the same heading
- * here and there: lower case, only letters, digits, spaces, `-` and `_`, spaces as `-`; a second
- * heading with the same anchor gets `-1`, the next `-2`.
+ * here and there: lower case, only letters, digits, spaces, `-` and `_`, spaces as `-`. An anchor
+ * the page already has gets the next free `-1`, `-2` after it, counting every anchor given out.
  */
 export function anchorOf(text: string, taken: Map<string, number>): string {
   const base = text
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
     .replaceAll(" ", "-");
-  const seen = taken.get(base);
-  taken.set(base, (seen ?? -1) + 1);
-  return seen === undefined ? base : `${base}-${String(seen + 1)}`;
+  let anchor = base;
+  while (taken.has(anchor)) {
+    const count = (taken.get(base) ?? 0) + 1;
+    taken.set(base, count);
+    anchor = `${base}-${String(count)}`;
+  }
+  taken.set(anchor, 0);
+  return anchor;
 }
 
 /** Each file the docs' pages may lead to, by its path in the repository, with its path in site/docs/. */
@@ -55,18 +60,32 @@ type Places = ReadonlyMap<string, string>;
 
 /**
  * A link's address on the site, from the address the Markdown file `from` gives: a page or a
- * picture of the docs becomes its file in site/docs/, the anchor kept; an address with a scheme,
- * or only an anchor, stays as it is. A relative link to anything else is an error that names both.
+ * picture of the docs becomes its file in site/docs/, the anchor kept; an anchor, or a link out
+ * over `http`, `https` or `mailto`, stays as it is. A picture is one of the docs' own. Anything
+ * else stops the build, naming the file and the address: a dead link or a picture from another
+ * host never reaches a page.
  */
-export function siteHref(href: string, from: string, places: Places): string {
-  if (/^[a-z][a-z0-9+.-]*:|^\/\/|^#/i.test(href) || href === "") return href;
+export function siteHref(
+  href: string,
+  from: string,
+  places: Places,
+  kind: "link" | "picture" = "link",
+): string {
+  if (kind === "link" && (href === "" || href.startsWith("#") || /^(https?|mailto):/i.test(href))) {
+    return href;
+  }
+  if (/^[a-z][a-z0-9+.-]*:|^[/\\]/i.test(href)) {
+    throw new Error(`${from}: the ${kind} ${href} is not one the site may show`);
+  }
   const cut = href.search(/[?#]/);
   const path = cut === -1 ? href : href.slice(0, cut);
   const rest = cut === -1 ? "" : href.slice(cut);
   const target = posix.normalize(posix.join(posix.dirname(from), path));
   const place = places.get(target);
   if (place === undefined) {
-    throw new Error(`${from}: the link ${href} leads to ${target}, which the site does not have`);
+    throw new Error(
+      `${from}: the ${kind} ${href} leads to ${target}, which the site does not have`,
+    );
   }
   return place + rest;
 }
@@ -120,6 +139,10 @@ function render(
         const id = anchorOf(text, taken);
         return `<h${String(depth)} id="${escape(id)}">${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
       },
+      // The docs are plain Markdown: HTML in them shows as the text it is.
+      html({ text }) {
+        return escape(text);
+      },
       image({ href, title: tip, text }) {
         const data = pictures.get(href);
         const size = data === undefined ? undefined : pngSize(data);
@@ -140,7 +163,7 @@ function render(
   void marked.walkTokens(tokens, (token) => {
     if (token.type === "link" || token.type === "image") {
       const link = token as Tokens.Link | Tokens.Image;
-      link.href = siteHref(link.href, from, places);
+      link.href = siteHref(link.href, from, places, token.type === "image" ? "picture" : "link");
     }
   });
   const first = tokens.find((t): t is Tokens.Paragraph => t.type === "paragraph");

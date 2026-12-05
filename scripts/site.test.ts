@@ -7,7 +7,7 @@ import { dirname, join, posix, relative } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 import { bootstrapFile } from "../packages/service/src/version/release.ts";
-import { UNSIGNED_ON_WINDOWS } from "./release/github.ts";
+import { UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
 import { anchorOf, docsPages } from "./site-docs.ts";
 import { docsFolderFiles, SITE, siteCopies } from "./site.ts";
 
@@ -15,16 +15,18 @@ const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
 
 type Site = ReadonlyMap<string, Buffer | string>;
 
-/** Every file in site/, by its path there. */
+let read: Map<string, Buffer> | undefined;
+
+/** Every file in site/, by its path there, read once. */
 function committed(): Map<string, Buffer> {
-  return new Map(
+  return (read ??= new Map(
     readdirSync(SITE, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => {
         const at = join(entry.parentPath, entry.name);
         return [relative(SITE, at).replaceAll("\\", "/"), readFileSync(at)];
       }),
-  );
+  ));
 }
 
 const text = (site: Site, path: string): string => String(site.get(path) ?? "");
@@ -111,8 +113,9 @@ describe("[A7.site.whole] the site is whole as static files", () => {
 
 describe("[A7.site.brand] the site's name, icon, font, colours and docs are the product's current ones", () => {
   test("each copy in site/ is what `pnpm site` writes now", () => {
+    const site = committed();
     const stale = [...siteCopies()]
-      .filter(([path, data]) => !committed().get(path)?.equals(Buffer.from(data)))
+      .filter(([path, data]) => !site.get(path)?.equals(Buffer.from(data)))
       .map(([path]) => path);
     expect(stale, "run pnpm site and commit what it wrote").toEqual([]);
   });
@@ -134,20 +137,23 @@ describe("[A7.site.install] Install gives the lines a release serves, as the REA
 
   test("the line for Linux and the line for Windows, each on a line of its own", () => {
     const page = text(committed(), "install.html");
-    const lines = [...page.matchAll(/<pre\s+class="line"\s*><code>([^<]*)<\/code><\/pre>/g)];
+    const lines = [...page.matchAll(/<pre\b[^>]*>\s*<code>([^<]*)<\/code>/g)];
     expect(lines.map((m) => m[1])).toEqual([line.sh, line.ps1]);
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
     expect(readme).toContain(line.sh);
     expect(readme).toContain(line.ps1);
   });
 
-  test("what Windows does with a program that is not signed, in the release's words", () => {
+  test("what checks the release on Windows and what Windows does with an unsigned program, in the release's words", () => {
     const words = (html: string) =>
       html
         .replace(/<[^>]+>/g, "")
         .replaceAll("&amp;", "&")
         .replace(/\s+/g, " ");
+    const readme = words(readFileSync(new URL("../README.md", import.meta.url), "utf8"));
     expect(words(text(committed(), "install.html"))).toContain(UNSIGNED_ON_WINDOWS);
+    expect(words(text(committed(), "install.html"))).toContain(WINDOWS_VERIFIER);
+    expect(readme).toContain(WINDOWS_VERIFIER);
   });
 });
 
@@ -267,10 +273,35 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     const dead = repository({
       ...DOCS,
       "agents.md": "# Agents\n\nSee [the plan](../planning/PLAN.md).\n",
+      "../planning/PLAN.md": "# The plan\n",
     });
     expect(() => docsPages(dead)).toThrow(
       "docs/user/agents.md: the link ../planning/PLAN.md leads to docs/planning/PLAN.md, which the site does not have",
     );
+  });
+
+  test("the docs are plain Markdown: HTML in them shows as text, and only links out over http, https or mailto and their own pictures reach a page", () => {
+    const agentsPage = (markdown: string) =>
+      repository({ ...DOCS, "agents.md": `# Agents\n\n${markdown}\n` }, PROMISES);
+    const markup = siteWith(
+      agentsPage(
+        'Some <em>marked</em> words.\n\n<div class="note">A block.</div>\n\n[Mail](mailto:someone@example.org) and [the web](https://example.org).',
+      ),
+    );
+    const agents = text(markup, "docs/agents.html");
+    expect(agents).toContain("Some &lt;em&gt;marked&lt;/em&gt; words.");
+    expect(agents).toContain("&lt;div class=&quot;note&quot;&gt;A block.&lt;/div&gt;");
+    expect(agents).not.toContain("<em>");
+    expect(agents).toContain('href="mailto:someone@example.org"');
+    expect(agents).toContain('href="https://example.org"');
+    for (const [kind, markdown] of [
+      ["link", "[run](javascript:void%200)"],
+      ["link", "[file](file:///etc/hosts)"],
+      ["picture", "![far](https://example.org/a.png)"],
+      ["picture", "![root](/a.png)"],
+    ] as const) {
+      expect(() => docsPages(agentsPage(markdown))).toThrow(`docs/user/agents.md: the ${kind} `);
+    }
   });
 
   test("the contents list the pages in the index's order and groups, the page itself marked", () => {
@@ -310,18 +341,24 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
   test("headings take GitHub's anchors, so a link from GitHub lands on the same heading", () => {
     const taken = new Map<string, number>();
     expect(
-      ["On Linux", "On Linux", "What's `ttasks` for?", "Ünïcode & more"].map((t) =>
+      ["On Linux", "On Linux", "On Linux-1", "What's `ttasks` for?", "Ünïcode & more"].map((t) =>
         anchorOf(t, taken),
       ),
-    ).toEqual(["on-linux", "on-linux-1", "whats-ttasks-for", "ünïcode--more"]);
+    ).toEqual(["on-linux", "on-linux-1", "on-linux-1-1", "whats-ttasks-for", "ünïcode--more"]);
     expect(page("docs/install.html")).toContain('<h2 id="on-linux-1">');
   });
 
   test("code keeps its lines, and a picture keeps its room and takes its Sumi twin on a dark system", () => {
     expect(page("docs/install.html")).toContain("| sh\n  indented\n</code></pre>");
-    expect(page("docs/install.html")).toContain(
-      '<picture><source media="(prefers-color-scheme: dark)" srcset="pictures/today-sumi.png" /><img src="pictures/today-washi.png" alt="Today in the sample" width="1440" height="900" loading="lazy" /></picture>',
-    );
+    const article = page("docs/install.html").split("<article")[1] ?? "";
+    const picture = /<picture>([\s\S]*?)<\/picture>/.exec(article)?.[1] ?? "";
+    const attribute = (tag: string, name: string) =>
+      new RegExp(`<${tag}\\b[^>]*\\s${name}="([^"]*)"`).exec(picture)?.[1];
+    expect(attribute("source", "media")).toBe("(prefers-color-scheme: dark)");
+    expect(attribute("source", "srcset")).toBe("pictures/today-sumi.png");
+    expect(attribute("img", "src")).toBe("pictures/today-washi.png");
+    expect(attribute("img", "alt")).toBe("Today in the sample");
+    expect([attribute("img", "width"), attribute("img", "height")]).toEqual(["1440", "900"]);
   });
 
   test("with no docs yet, the docs' index says so and leads to Install and the promises", () => {

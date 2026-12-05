@@ -14,7 +14,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { docsPages } from "../../scripts/site-docs.ts";
 import { axeFound } from "./page.ts";
 
@@ -86,6 +86,15 @@ test.afterAll(async () => {
 
 const PAGES = ["/", "/install.html", "/docs/", "/docs/install.html", "/no/such/page"];
 
+/** Tabs on from where the focus is until `target` has it: it is reachable by keyboard. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let i = 0; i < 30; i += 1) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+}
+
 /** How far the page reaches past the screen's right edge: nothing, on a page a reader can use. */
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -135,14 +144,24 @@ test("[A7.site.pages] the docs' contents stand beside the page on a wide screen,
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(contents.getByRole("link", { name: "Agents" })).toBeHidden();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to the page" })).toBeFocused();
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
-  await expect(page.getByText("Contents", { exact: true })).toBeFocused();
+  const summary = page.getByText("Contents", { exact: true });
+  await tabTo(page, summary);
   await page.keyboard.press("Enter");
-  await contents.getByRole("link", { name: "Agents" }).click();
+  const agents = contents.getByRole("link", { name: "Agents" });
+  await tabTo(page, agents);
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/docs\/agents\.html$/);
   await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
+});
+
+test("[A7.site.pages] one click on an install line selects all of it, ready to copy", async ({
+  page,
+}) => {
+  await page.goto(`${origin}/install.html`);
+  for (const line of await page.locator("pre code").all()) {
+    await line.click();
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe(await line.textContent());
+  }
 });
 
 test("[A7.site.pages] Skip to the page leads past the navigation, and the next page follows on", async ({
