@@ -10,6 +10,7 @@ import { describe as suite, expect, test } from "vitest";
 import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import {
   HAS_INSTALLER,
+  HAS_OPENSSL,
   HOME_VAR,
   listing,
   runProgram,
@@ -81,7 +82,11 @@ describe("[A2.3.12.4.install.script] install.sh and install.ps1 make a separate 
         return;
       }
       expect(ran.status).toBe(1);
-      expect(ran.stderr + ran.stdout).toContain("--verifier openssl needs OpenSSL 3.0 or later");
+      expect(ran.stderr + ran.stdout).toContain(
+        HAS_OPENSSL
+          ? "--verifier openssl needs OpenSSL 3.0 or later"
+          : "This installer needs openssl, which is not installed",
+      );
       expect(ran.stderr + ran.stdout).not.toContain("does not verify");
       expect(existsSync(join(root, "current"))).toBe(false);
     },
