@@ -125,7 +125,7 @@ function supervisorCheck(state: string, crash: string): Check {
   return {
     id: "supervisor",
     status: "warn",
-    detail: "The supervisor gave up restarting the service. Start it with: ttasks service start",
+    detail: `The supervisor gave up restarting the service. Start it with: ${CLI_NAME} service start`,
   };
 }
 
@@ -267,7 +267,7 @@ function localChecks(io: Io, layout: Layout, now: number): Check[] {
         : {
             id: "install",
             status: "fail",
-            detail: "install.json names another install ID: run ttasks service install again.",
+            detail: `install.json names another install ID: run ${CLI_NAME} service install again.`,
           },
     );
     checks.push(withVersions(updateCheck(state, installFile), layout.root, state, io.platform));
@@ -360,7 +360,7 @@ export function spacesCheck(spaces: NonNullable<Status["spaces"]>, startedMs: nu
     (s) =>
       s.message?.includes("<folder>") === true || s.backup?.message?.includes("<folder>") === true,
   )
-    ? " Run ttasks space list to see each space's folder."
+    ? ` Run ${CLI_NAME} space list to see each space's folder.`
     : "";
   return {
     id: "spaces",
@@ -505,7 +505,7 @@ async function serviceChecks(
           refused !== undefined
             ? `Not running: it refused to start. ${refused}`
             : blocked === undefined
-              ? "Not running. Start it with: ttasks service start"
+              ? `Not running. Start it with: ${CLI_NAME} service start`
               : `Not running. ${blocked}`,
       },
       { id: "endpoint", status: "skip", detail: "No service to reach." },
@@ -662,8 +662,7 @@ function updateCheck(state: string, installFile: string): Check {
     return {
       id: "update",
       status: "warn",
-      detail:
-        "An update is running, or one was cut off: the service finishes it, or ttasks update --repair does.",
+      detail: `An update is running, or one was cut off: the service finishes it, or ${CLI_NAME} update --repair does.`,
     };
   }
   let last: Record<string, unknown> | undefined;
@@ -783,7 +782,7 @@ export async function candidateRows(
       {
         id: "candidate",
         status: "skip",
-        detail: "ttasks doctor --self-test runs the candidate checks.",
+        detail: `${CLI_NAME} doctor --self-test runs the candidate checks.`,
       },
     ];
   }
@@ -863,7 +862,11 @@ export async function doctor(
 ): Promise<number> {
   const unknown = args.filter((a) => a !== "--self-test" && a !== "--live");
   if (unknown.length > 0) {
-    return printUsage(io, globals.json, "ttasks doctor takes --self-test, --live and --json only");
+    return printUsage(
+      io,
+      globals.json,
+      `${CLI_NAME} doctor takes --self-test, --live and --json only`,
+    );
   }
   // stateDir names a layout that cannot be resolved; past it, the layout is this install's.
   const state = stateDir(io);

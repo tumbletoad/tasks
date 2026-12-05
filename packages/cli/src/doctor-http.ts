@@ -131,13 +131,13 @@ export async function httpCheck(
   env: Readonly<Record<string, string | undefined>>,
 ): Promise<Check> {
   if (http === null || http === undefined) {
-    return { id: "http", status: "warn", detail: "The service runs no UI listener." };
+    return { id: "http", status: "warn", detail: "The service serves no page." };
   }
   if (http.blocked !== null && http.blocked !== undefined) {
     return { id: "http", status: "fail", detail: blockedMessage(http.port ?? null) };
   }
   const port = http.port ?? null;
-  if (port === null) return { id: "http", status: "warn", detail: "The UI listener has no port." };
+  if (port === null) return { id: "http", status: "warn", detail: "The page has no port." };
   const notes: string[] = [];
   let status: Check["status"] = "ok";
   if (http.moved === true && typeof http.persisted === "number") {
