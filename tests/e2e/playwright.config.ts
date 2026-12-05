@@ -7,6 +7,7 @@
 // them: the workflow uploads both folders when the run fails.
 import { defineConfig, devices } from "@playwright/test";
 import "../../packages/testkit/src/short-temp.ts";
+import "../../packages/testkit/src/wasm-wrappers.ts";
 
 const viewport = { width: 1440, height: 900 };
 const ci = process.env["CI"] === "true";
