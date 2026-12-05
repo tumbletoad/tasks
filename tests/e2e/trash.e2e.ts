@@ -12,6 +12,8 @@ import { test } from "./fixture.ts";
 import {
   axeFound,
   eachTheme,
+  LINE_END,
+  LINE_START,
   openTask,
   picture,
   showsSpace,
@@ -325,7 +327,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await openTask(third, world, ref);
     await taskWindow(third, ref).locator('[data-part="window-title"]').focus();
     await third.keyboard.press("F2");
-    await third.keyboard.press("End");
+    await third.keyboard.press(LINE_END);
     await third.keyboard.type(" on Monday");
     const typed = `${title} on Monday`;
     await third.goto("about:blank");
@@ -394,7 +396,7 @@ test.describe("[A5.trash.e2e.title] A title being typed stays through a removal,
     await taskWindow(page, ref).locator('[data-part="window-title"]').focus();
     await page.keyboard.press("F2");
     await expect(taskWindow(page, ref).getByRole("textbox", { name: "Title" })).toBeFocused();
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" in May");
     return `${title} in May`;
   }
@@ -862,7 +864,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await titleOf(third).click();
     const composer = taskWindow(page, third).locator('[data-part="composer"]');
     await composer.fill("A note");
-    await composer.press("Home");
+    await composer.press(LINE_START);
     await composer.press("Delete");
     await expect(composer).toHaveValue(" note");
     await taskWindow(page, third).locator('[data-part="window-close"]').click();

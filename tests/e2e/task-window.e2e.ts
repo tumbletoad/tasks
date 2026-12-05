@@ -14,6 +14,7 @@ import {
   drawnNow,
   eachTheme,
   hold,
+  LINE_END,
   openTask,
   picture,
   showsSpace,
@@ -404,7 +405,7 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     const field = dialog.getByRole("textbox", { name: "Title" });
     await expect(field).toBeFocused();
     // Keys typed into the field stay there: j is a letter here, not a move.
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(", just the jump seats");
     // The save is still on its way when the page reloads: it arrives all the same.
     const release = await hold(page, "task.update");
@@ -607,7 +608,7 @@ test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while word
 
     await dialog.locator('[data-part="window-title"]').click();
     const rename = dialog.getByRole("textbox", { name: "Title" });
-    await rename.press("End");
+    await rename.press(LINE_END);
     await rename.pressSequentially(", twice");
     // Leaving the title's field saves it, as anywhere else.
     await outside();

@@ -2,7 +2,16 @@
 // words keep across Close, Back and a reload. Made-up text only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, hold, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import {
+  axeFound,
+  eachTheme,
+  hold,
+  LINE_END,
+  picture,
+  showsSpace,
+  signIn,
+  taskWindow,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const newWindow = (page: Page): Locator =>
@@ -174,7 +183,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await brief.fill("Leaves first");
     const release = await hold(page, "task.add");
     await win.locator('[data-part="new-title"]').press("Enter");
-    await brief.press("End");
+    await brief.press(LINE_END);
     await page.keyboard.type(", then the path");
     await expect(brief).toHaveValue("Leaves first");
     await release();

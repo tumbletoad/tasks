@@ -6,7 +6,7 @@
 // page. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import { LINE_END, picture, showsSpace, signIn, taskWindow } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -211,7 +211,7 @@ test.describe("[A5.3.12.e2e.checkoff-reload] A check-off waiting behind an edit 
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
     await title.focus();
     await page.keyboard.press("F2");
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" today");
     await page.keyboard.press("Enter");
     await row.locator('[data-part="check"]').first().click();

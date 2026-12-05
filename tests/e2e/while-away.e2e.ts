@@ -7,7 +7,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, openTask, picture, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, LINE_END, openTask, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const group = (page: Page, name: string) =>
@@ -238,7 +238,7 @@ test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still bein
     const row = await openTask(page, world, ref);
     const field = row.getByRole("combobox", { name: "Waiting on" });
     await field.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" Reyes");
     await page.reload();
     await expect(field).toHaveValue("Ana Reyes", { timeout: SLOW_MS });
@@ -275,7 +275,7 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     await page.keyboard.press("F2");
     const field = row.getByRole("textbox", { name: "Title" });
     await expect(field).toBeFocused();
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" for March");
     await page.reload();
     await expect(field).toHaveValue(`${before} for March`, { timeout: SLOW_MS });
@@ -314,7 +314,7 @@ test.describe("[A5.while-away.e2e.title-draft] a title still being typed survive
     await open(other, second);
     await page.bringToFront();
     await editor(first).focus();
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" in April");
     const typed = `${before} in April`;
     await other.bringToFront();

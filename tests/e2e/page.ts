@@ -15,6 +15,22 @@ import {
 } from "@playwright/test";
 import { SLOW_MS, type World } from "./world.ts";
 
+/**
+ * The keys that put a text field's caret at the end or the start of its line, as the browser's
+ * own editing binds them on this machine: Firefox on macOS scrolls the page on End and Home.
+ */
+export const LINE_END = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
+export const LINE_START = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
+
+/** The page's Ctrl: Meta where it takes its machine for a Mac (keymap.ts, isMac). */
+export const modOf = (page: Page): Promise<"Control" | "Meta"> =>
+  page.evaluate(() => {
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+        ?.platform ?? navigator.platform;
+    return /mac|iphone|ipad/i.test(platform) ? "Meta" : "Control";
+  });
+
 /** What can make a sign-in link: every world. */
 interface SignsIn {
   signInUrl(to: string): Promise<string>;

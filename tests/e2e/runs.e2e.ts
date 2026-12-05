@@ -17,6 +17,7 @@ import {
   answerOf,
   axeFound,
   eachTheme,
+  modOf,
   openTask,
   picture,
   showsSpace,
@@ -102,7 +103,8 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
       ),
     ).toBe(true);
     await expect(run).toHaveAttribute("aria-description", /work folder/u);
-    await expect(run).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter");
+    const mod = await modOf(page);
+    await expect(run).toHaveAttribute("aria-keyshortcuts", `${mod}+Shift+Enter`);
     await run.click();
     const first = runsOf(page, ref).nth(0);
     await expect(first.locator('[data-part="run-asked"]')).toHaveText(
@@ -119,7 +121,7 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     // With words, from the keyboard: the field clears once the service queued the run.
     const composer = composerOf(page, ref);
     await composer.fill("Compare them with last week's");
-    await composer.press("Control+Shift+Enter");
+    await composer.press(`${mod}+Shift+Enter`);
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
     const second = runsOf(page, ref).nth(1);
     await expect(second.locator('[data-part="run-asked"]')).toHaveText(
@@ -848,7 +850,10 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
       try {
         const shot = await context.newPage();
         await openTask(shot, world, ref);
-        await expect(reopen(shot)).toHaveAttribute("aria-keyshortcuts", "Control+Shift+Enter");
+        await expect(reopen(shot)).toHaveAttribute(
+          "aria-keyshortcuts",
+          `${await modOf(shot)}+Shift+Enter`,
+        );
         await expect(runButton(shot, ref)).toHaveCount(0);
         await taskWindow(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-finished-${theme}-1440.png`);
@@ -864,7 +869,7 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
     });
     const page = await (await browser.newContext()).newPage();
     await openTask(page, world, ref);
-    await composerOf(page, ref).press("Control+Shift+Enter");
+    await composerOf(page, ref).press(`${await modOf(page)}+Shift+Enter`);
     await expect(runButton(page, ref)).toBeVisible({ timeout: SLOW_MS });
     await expect(reopen(page)).toHaveCount(0);
     await expect(runsOf(page, ref)).toHaveCount(0);
