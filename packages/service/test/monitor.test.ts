@@ -492,23 +492,38 @@ describe("[A3.3.14.doctor.monitor] where ttam comes from, and whether it fits", 
     output: () => Promise.resolve(undefined),
   });
 
-  test("the ttam on the PATH; on Windows an executable only, never a script", () => {
-    expect(findMonitor(host("linux", ["/opt/bin/ttam"]), "/home/fixture")).toMatchObject({
+  test("an installed build: the ttam on the PATH; on Windows an executable only, never a script", () => {
+    expect(
+      findMonitor(host("linux", ["/opt/bin/ttam"]), "/home/fixture", undefined, true),
+    ).toMatchObject({
       ok: true,
       file: "/opt/bin/ttam",
     });
-    expect(findMonitor(host("win32", ["C:\\tools\\ttam.exe"]), "C:\\home")).toMatchObject({
+    expect(
+      findMonitor(host("win32", ["C:\\tools\\ttam.exe"]), "C:\\home", undefined, true),
+    ).toMatchObject({
       ok: true,
       file: "C:\\tools\\ttam.exe",
     });
-    expect(findMonitor(host("win32", ["C:\\bin\\ttam.cmd"]), "C:\\home")).toEqual({
+    expect(findMonitor(host("win32", ["C:\\bin\\ttam.cmd"]), "C:\\home", undefined, true)).toEqual({
       ok: false,
       reason: "script",
     });
-    expect(findMonitor(host("linux", []), "/home/fixture")).toEqual({
+    expect(findMonitor(host("linux", []), "/home/fixture", undefined, true)).toEqual({
       ok: false,
       reason: "not_found",
     });
+  });
+
+  test("a service from source never takes the ttam on the PATH: only the one TTASKS_MONITOR names", () => {
+    const files = ["/opt/bin/ttam", "/fixture/fake-ttam"];
+    expect(findMonitor(host("linux", files), "/home/fixture", undefined, false)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    expect(
+      findMonitor(host("linux", files), "/home/fixture", "/fixture/fake-ttam", false),
+    ).toMatchObject({ ok: true, file: "/fixture/fake-ttam" });
   });
 
   /** A monitor that starts no child, and a command for the fake in `mode`, which logs to `log`. */
