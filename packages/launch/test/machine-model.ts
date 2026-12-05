@@ -870,7 +870,7 @@ export class World {
       const intent = await durable.readIntent(id);
       if (intent?.state === "unknown") this.unknownSeen.add(id);
       if (intent?.route === "clipboard") {
-        expect(intent.state, "a clipboard launch is never Unknown (A4 3.9.2)").not.toBe("unknown");
+        expect(intent.state, "a clipboard launch is never Unknown").not.toBe("unknown");
       }
       if (this.unknownSeen.has(id)) {
         expect(["unknown", "confirmed", "failed"], "Unknown never goes back").toContain(

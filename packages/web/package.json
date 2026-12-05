@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The browser UI (A5). M2.13: the skeleton page, served by the service from the version folder's ui/.",
+  "description": "The browser UI, served by the service from the version folder's ui/.",
   "exports": {
     "./build": "./build.ts",
     "./messages": "./src/i18n/en.json"

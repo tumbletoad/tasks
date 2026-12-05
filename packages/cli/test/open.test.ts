@@ -225,7 +225,7 @@ describe("[A2.3.9.cli.open] ttasks open", () => {
   });
 
   test(
-    "another user holds the UI's port: A2's message, no code, exit 6; ttasks service port resolves it",
+    "another user holds the UI's port: the service's message, no code, exit 6; ttasks service port resolves it",
     SLOW,
     async () => {
       const w = await world("od");
