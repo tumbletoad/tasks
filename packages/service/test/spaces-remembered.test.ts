@@ -1,7 +1,7 @@
-// What a person last did to a space holds after a restart (A2 3.1, 3.2.4, 3.10.1): the space verbs
+// What a person last did to a space holds after a restart: the space verbs
 // record it in machine.toml's [[spaces]], keeping the person's own text, and a verb whose record
 // cannot be written is done for this run and says so. Which copy of a space an ID or a name means
-// when copies are served side by side (A2 3.10.5), over the socket and on the page's feed. Services
+// when copies are served side by side, over the socket and on the page's feed. Services
 // run in this process on temporary homes; fixture data only.
 import {
   chmodSync,

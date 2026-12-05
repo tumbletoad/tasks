@@ -1,4 +1,4 @@
-// The machine's default space (A2 3.1, 3.2.4, 3.10.5; A5 3.3; A7 M5.01): Make default over the
+// The machine's default space: Make default over the
 // UI's HTTP route and `space/use` over the socket write `[service] default_space` to machine.toml,
 // and the default decides only what a new tab (a feed subscription that names no space) and an
 // unbound call of the person use. A tab that names its space, and an agent's CLI, never get it.

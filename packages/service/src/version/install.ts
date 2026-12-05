@@ -1,9 +1,9 @@
-// The switch of `ttasks install --finish` (A2 3.12.4 step 4 on Linux, step 5 on Windows): an
+// The switch of `ttasks install --finish`: an
 // install script has verified a version and renamed it into `<root>/versions/<v>/`, and runs this
 // through that version's own launcher. The CLI's `install` command first runs the self-test
 // (doctor's integrity, runtime and candidate rows); only when every row passed does it call
 // finishInstall, which
-//   1. takes `<state>/update.lock` (A2 3.2.3, 3.12.6), so two installs or an update never switch at
+//   1. takes `<state>/update.lock`, so two installs or an update never switch at
 //      once: the second stops with nothing changed,
 //   2. finishes or rolls back an update that was interrupted (repair.ts), so an install never
 //      switches under a journal that would later undo it,
@@ -16,7 +16,7 @@
 //      Linux (install/desktop.ts), on Windows its Start menu entry, PATH entry and Apps entry
 //      (install/windows-entries.ts), and on macOS, once the rest is done, its app in
 //      ~/Applications (install/mac-app.ts) and zsh's PATH line (install/zprofile.ts),
-//   6. writes `<state>/install.json` (A2 3.2.3): the method, the root, the install ID, the versions
+//   6. writes `<state>/install.json`: the method, the root, the install ID, the versions
 //      installed, the version current named before, and what the installer created, so an
 //      uninstall can remove exactly that; then the journal goes, and old versions (retire.ts).
 // Two kinds of install: a separate one, whose root the launcher named in TTASKS_HOME and which
@@ -154,9 +154,9 @@ export function installTarget(versionFolder: string, facts: HostFacts): InstallT
 const STATE_WHY = `Whoever can change it could change what ${PRODUCT_NAME} records and runs, so the install does not finish`;
 
 /**
- * What `install --finish` refuses before its self-test writes anything (A2 3.2.2 rule 5): a umask
+ * What `install --finish` refuses before its self-test writes anything: a umask
  * that takes away the person's own bits, or that cannot be read, and a state folder, or the `tmp`
- * in it where the self-test works, that another user can change (A2 3.2.2 rule 5). The install
+ * in it where the self-test works, that another user can change. The install
  * scripts set their own umask (077) before they hand over, so only a run by other means can meet
  * the first. Throws InstallError (5) with the line a person reads, built in permissions.ts; changes
  * nothing. Windows has no umask, and its folders are doctor's to check.
@@ -327,7 +327,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
     throw error;
   }
   try {
-    // An update that was cut off is finished or rolled back first (A2 3.12.6): switching under its
+    // An update that was cut off is finished or rolled back first: switching under its
     // journal would let a later repair undo this install. One that can be neither (no complete
     // version on either side) is superseded by this complete, verified one: its journal goes once
     // this install has finished.

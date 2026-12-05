@@ -1,12 +1,12 @@
-// The spaces a service hosts (A2 3.1, 3.4) and their start-up sequence (A1 3.18).
+// The spaces a service hosts and their start-up sequence.
 //
 // Each registered space has its own storage worker, which opens the space's writer through
-// openSpaceWriter (A1 3.9, 3.17). Storage takes the space's writer.lock there, writes
+// openSpaceWriter. Storage takes the space's writer.lock there, writes
 // writer.json beside it and holds the lock for the writer's life (storage's writer-lock.ts), so one
-// writer per space holds across processes, services, state folders and OS accounts (A2 3.4). The
+// writer per space holds across processes, services, state folders and OS accounts. The
 // hub passes this start's instance and state folder for writer.json, and watches the lock.
 //
-// STARTUP, per space, in this order (A1 3.18):
+// STARTUP, per space, in this order:
 // 1. finishInterruptedRestore: a restore in place or a recovery that a crash interrupted is
 //    completed before anything opens the space. It acts only on the folder's own swap (the folders
 //    named after it beside it), never on the space inside, so it runs whatever the entry's ID says.
@@ -44,7 +44,7 @@
 //    `not_authority`), so that space is read_only(not_authority) too, never `open`. The reader a
 //    read-only state opens must hold the entry's space too, or the space is unavailable(other_space).
 //
-//    A failed migration is not tried again by itself (A1 3.17). Before the writer, when the
+//    A failed migration is not tried again by itself. Before the writer, when the
 //    space's settings record a failure of THIS build, a reader reads the state of the database:
 //    when it is a recorded state, at an older revision, the space is read_only(migration_failed)
 //    with the recorded code and a message that says so, and nothing is opened for writing,
@@ -62,7 +62,7 @@
 // The highest epoch this machine has seen for a space is recorded when its writer opens as the
 // authority (space-settings.ts), and a claim or a restore in place goes above it.
 //
-// writer.lock is watched (A2 3.4): deleted or replaced (Linux and macOS; Windows refuses both while
+// writer.lock is watched: deleted or replaced (Linux and macOS; Windows refuses both while
 // it is held), another service could lock a new file and open the space while this one's writer,
 // or an open in progress, still runs, and only the end of the process stops a worker for certain.
 // So the manager reports the loss (`onLockLost`) and the service exits 70 at once (service.ts).
@@ -74,7 +74,7 @@
 // the others staying closed(other_copy_open). So a space's ID always names one folder while it is
 // served, and nothing has to choose between copies.
 //
-// One space failing never stops the service (A2 3.1). Every wait but a migration's is bounded. A
+// One space failing never stops the service. Every wait but a migration's is bounded. A
 // close waits for an open in progress only up to its bound; an open still running then releases what it took when it
 // ends, or the process exit does. The lock lives in the space's worker, beside the writer it
 // guards, so a worker that hangs keeps both until the process exits.
@@ -159,12 +159,12 @@ export { readWriterHolder as readHolder, type WriterHolder } from "@ttasks/stora
 export const SPACE_OPEN_TIMEOUT_MS = 30_000;
 /** A space's close gets this long. A close that does not finish keeps the worker, and its lock. */
 export const SPACE_CLOSE_TIMEOUT_MS = 10_000;
-/** How often an open space checks whether its next daily backup is due (A1 3.18: after 03:00). */
+/** How often an open space checks whether its next daily backup is due (after 03:00). */
 export const DAILY_CHECK_MS = 3_600_000;
 /** A space's readable files get this long to end their pass when it closes, then they are stopped. */
 export const PROJECTION_STOP_MS = 5_000;
 
-/** One registered space (A2 3.2.4 `[[spaces]]`): its folder opens only as the space `id` names. */
+/** One registered space (`[[spaces]]`): its folder opens only as the space `id` names. */
 export interface SpaceEntry {
   readonly id: Id<"sp">;
   readonly path: string;
@@ -173,7 +173,7 @@ export interface SpaceEntry {
 }
 
 /**
- * A2 3.1's states, and `read_only`: the space is served, at its revision, but takes no write, for
+ * the states, and `read_only`: the space is served, at its revision, but takes no write, for
  * the reason given (a read-only copy, another machine's space, a failed migration).
  */
 export type SpaceState = "opening" | "open" | "read_only" | "unavailable" | "closing" | "closed";
@@ -200,7 +200,7 @@ export interface SpaceView {
   /** The entry's index in the registered list. */
   readonly entry: number;
   /**
-   * The space the entry names, which its folder opens only as (A2 3.2.4): in described(), for
+   * The space the entry names, which its folder opens only as: in described(), for
    * people and the space verbs, also before the space has been served.
    */
   readonly registered?: Id<"sp">;
@@ -240,7 +240,7 @@ export interface SpaceView {
   readonly backup?: BackupTroubleView;
   /** A restored copy that is not claimed: its own record, whatever its state's reason. */
   readonly restored?: Restored;
-  /** What the folder check found (A1 3.2), when it found a sync client or a network file system. */
+  /** What the folder check found, when it found a sync client or a network file system. */
   readonly folder_check?: {
     readonly verdict: "synced" | "network";
     readonly provider?: string;
@@ -266,7 +266,7 @@ export interface SpaceManagerOptions {
   /** How often each writer.lock's identity is checked besides change notifications. */
   readonly ownershipCheckMs?: number;
   /**
-   * A space's writer.lock was deleted or replaced. The service ends the process with 70 (A2 3.4):
+   * A space's writer.lock was deleted or replaced. The service ends the process with 70:
    * nothing short of that stops a worker that may still write.
    */
   readonly onLockLost: (entry: number, what: OwnershipLoss, via: OwnershipCheck) => void;
@@ -279,7 +279,7 @@ export interface SpaceManagerOptions {
   readonly projection?: boolean;
   readonly now?: () => Date;
   /**
-   * Where the synced-folder check reads its facts (A1 3.2, sync-folders.ts). Default: this machine
+   * Where the synced-folder check reads its facts (sync-folders.ts). Default: this machine
    * (sync-host.ts). Tests pass fixtures.
    */
   readonly syncHost?: SyncHost;
@@ -289,8 +289,8 @@ export interface SpaceManagerOptions {
    */
   readonly recheckDelaysMs?: readonly number[];
   /**
-   * This build, which a failed migration's record names: another build tries the migration again
-   * (A1 3.17). Default: BUILD. Tests pass others.
+   * This build, which a failed migration's record names: another build tries the migration again.
+   * Default: BUILD. Tests pass others.
    */
   readonly build?: BuildIdentity;
   /**
@@ -326,7 +326,7 @@ export interface OpeningSpace {
  */
 export const RECHECK_DELAYS_MS: readonly number[] = [5_000, 20_000, 60_000, 300_000];
 
-/** How a person has a failed migration tried again now (A1 3.17): `space/open`'s option. */
+/** How a person has a failed migration tried again now: `space/open`'s option. */
 export const RETRY_MIGRATION = `${CLI_NAME} space open <folder> --retry-migration`;
 
 /**
@@ -339,7 +339,7 @@ const TRIED_AGAIN: Readonly<Record<Reader, string>> = {
 };
 
 /**
- * A folder's canonical form, the key of a confirmation that it is excluded from sync (A1 3.2): its
+ * A folder's canonical form, the key of a confirmation that it is excluded from sync: its
  * real path, in lower case on Windows and macOS, whose file systems ignore case.
  */
 export function canonicalFolder(
@@ -355,7 +355,7 @@ export function canonicalFolder(
   return platform === "win32" || platform === "darwin" ? real.toLowerCase() : real;
 }
 
-/** Why a synced space whose database fails PRAGMA quick_check is read-only (A1 3.2). */
+/** Why a synced space whose database fails PRAGMA quick_check is read-only. */
 const CHECK_FAILED =
   "This space is in a synced folder and its database does not pass its check. It is never written. Restore the latest verified backup into a new folder.";
 
@@ -373,7 +373,7 @@ const READ_ONLY_REFUSALS: Readonly<Record<string, SpaceReason>> = {
 const OPEN_TIMED_OUT = "ETIMEDOUT";
 
 /**
- * A1 3.17's message for a migration the open's bound stopped (#afterTimeout), once the stopped
+ * the message for a migration the open's bound stopped (#afterTimeout), once the stopped
  * worker has ended and the space is still at an older revision: the revisions, the cause's code
  * and that the data is unchanged. Which barrier backup the stopped open took, if any, is not known
  * here, so it names none. A timeout records no failure: the next open tries again. No path, no
@@ -392,7 +392,7 @@ const revisionText = (userVersion: number): string => {
 };
 
 /**
- * A migration that failed at this open: storage's message (A1 3.17: the revisions, the cause's
+ * A migration that failed at this open: storage's message (the revisions, the cause's
  * code, that the data is unchanged, the barrier backup's name). How it is tried again is added
  * for its reader (Hosted.shown).
  */
@@ -400,7 +400,7 @@ const failedMessage = (storage: string): string => sentence(storage);
 
 /**
  * A migration this build tried on this state of the database before, which failed, and which is
- * not tried again by itself (A1 3.17). No path, no content.
+ * not tried again by itself. No path, no content.
  */
 const notTriedMessage = (failure: FailedMigration): string =>
   `Migration to ${revisionText(failure.to)} failed with this version (${failure.code}) and was ` +
@@ -513,11 +513,11 @@ class Hosted {
   busy: Promise<void> | undefined;
   /** The close, once one has begun. */
   closing: Promise<void> | undefined;
-  /** What the folder check found, when it is not a local folder (A1 3.2). */
+  /** What the folder check found, when it is not a local folder. */
   check: FolderCheck | undefined;
   /**
-   * Why a read-only space is read-only, for people: in A1 3.2's words, or a failed migration's
-   * message (A1 3.17). Never the log.
+   * Why a read-only space is read-only, for people: in the words, or a failed migration's
+   * message. Never the log.
    */
   message: string | undefined;
   /** `message` is a recorded failed migration's: how it is tried again follows it. */
@@ -682,13 +682,13 @@ export class SpaceManager {
     this.#syncHost = options.syncHost ?? realSyncHost();
   }
 
-  /** The synced-folder check of `folder` (A1 3.2), for the space verbs' destinations too. */
+  /** The synced-folder check of `folder`, for the space verbs' destinations too. */
   checkFolder(folder: string): Promise<FolderCheck> {
     return checkFolder(folder, this.#syncHost);
   }
 
   /**
-   * Registers every entry and opens the enabled ones (A2 3.1). Resolves when each is open,
+   * Registers every entry and opens the enabled ones. Resolves when each is open,
    * read-only or unavailable, and never rejects: an open that fails in an unforeseen way leaves its
    * space unavailable(open_failed). An entry the person closed (`enabled = false`) is listed,
    * closed, and opens again on `space open`. Spaces open in parallel; copies of one space (one ID)
@@ -834,8 +834,8 @@ export class SpaceManager {
   /**
    * Serves the space at `path` (`ttasks space open`, `create`, `restore --to`): a folder already
    * registered opens again when it is closed or unavailable, a new one is added. Resolves with its
-   * entry once the open has settled. Like a `[[spaces]]` entry, the entry opens only as one space
-   * (A2 3.2.4): `id` when the caller made the space and knows it, else the space the folder holds
+   * entry once the open has settled. Like a `[[spaces]]` entry, the entry opens only as one space:
+   * `id` when the caller made the space and knows it, else the space the folder holds
    * now, which is the one the person named. The space verbs record the entry in machine.toml
    * (space-records.ts), so it opens again after a restart.
    *
@@ -843,7 +843,7 @@ export class SpaceManager {
    * made a new space in that folder, which was not there before, so the entry names that space
    * from now on. An entry that serves a space is never re-pointed.
    *
-   * `retryMigration` (the person's `--retry-migration`, A1 3.17): a migration that failed
+   * `retryMigration` (the person's `--retry-migration`): a migration that failed
    * before is tried again at this open, behind a new barrier backup, also when this build failed
    * on this very state. A space served read-only for a failed migration closes and opens again.
    *
@@ -895,7 +895,7 @@ export class SpaceManager {
         await this.#retryMigration(known);
       }
       // `space open` of the copy that writes: its record as the writer, which its open may not
-      // have been able to write, is made again (A2 3.1).
+      // have been able to write, is made again.
       if (known.state === "open" && known.id !== undefined) this.#recordWriter(known, known.id);
       return known.index;
     }
@@ -932,7 +932,7 @@ export class SpaceManager {
   /**
    * The space a folder holds now: space.json's ID, else the database's, read-only through a worker
    * of its own (the main thread holds no SQLite connection). The writer's open then checks that
-   * the database holds this space before anything is claimed (A2 3.2.4).
+   * the database holds this space before anything is claimed.
    */
   async #heldBy(folder: string): Promise<Id<"sp">> {
     const named = this.#settingsOf(folder).spaceId;
@@ -951,13 +951,13 @@ export class SpaceManager {
   }
 
   /**
-   * Recovers a space refused with a rollback journal (`ttasks space recover`, A1 3.18): the
+   * Recovers a space refused with a rollback journal (`ttasks space recover`): the
    * space closes, storage plays the journal back on a copy and swaps it in under the space's
    * writer.lock, and the space opens again (#replace).
    */
   async recover(entry: number): Promise<{ readonly replaced: boolean }> {
     const space = this.#space(entry);
-    // Never on a network file system (A1 3.2). In a synced folder a recovery is the only way out
+    // Never on a network file system. In a synced folder a recovery is the only way out
     // of a rollback journal (such a space is not served, so it can be neither backed up nor
     // confirmed), so it runs, and the space opens read-only again afterwards.
     await this.#refuseUnwritableFolder(space, { synced: false });
@@ -1073,7 +1073,7 @@ export class SpaceManager {
   }
 
   /**
-   * Closes every space (A2 3.3.1 draining): maintenance first, then the writers, readers and
+   * Closes every space, draining: maintenance first, then the writers, readers and
    * workers. Resolves within `ms` and a little more: a space that does not close in time keeps its
    * worker, and with it its lock, until the process exits.
    */
@@ -1081,7 +1081,7 @@ export class SpaceManager {
     this.#draining = true;
     await within(this.#options.maintenance?.stop() ?? Promise.resolve(), ms);
     // A restore in place or a claim in progress gets the same bound to end. One that does not is
-    // cut off by the process's exit: a crash window its next start recovers from (A1 3.18).
+    // cut off by the process's exit: a crash window its next start recovers from.
     await Promise.allSettled(
       this.#spaces.map((space) =>
         space.replacing === undefined ? Promise.resolve(true) : within(space.replacing, ms),
@@ -1143,7 +1143,7 @@ export class SpaceManager {
   }
 
   /**
-   * Restores `backupFile` in place of the space (A1 3.18): the space closes first, the
+   * Restores `backupFile` in place of the space: the space closes first, the
    * restore claims the backup with an epoch above every one this machine has seen, under the
    * space's writer.lock in a worker of its own, and the space opens again (#replace). The
    * restore's errors are storage's, content-free.
@@ -1153,7 +1153,7 @@ export class SpaceManager {
     // The folder held another space than the entry names when it last opened: not this entry's to
     // replace.
     if (space.reason === "other_space") throw new UnexpectedSpace();
-    // A1 3.2: a new database goes into the folder only where the space may be written. Elsewhere
+    // A new database goes into the folder only where the space may be written. Elsewhere
     // the restore goes into a new folder (`--to`).
     await this.#refuseUnwritableFolder(space, { synced: true });
     return this.#changed(space, async (worker, settings) => {
@@ -1166,7 +1166,7 @@ export class SpaceManager {
         ...(refFloor === undefined ? {} : { refFloor }),
         holder: this.#holderFacts,
       });
-      // Another database is in place: what failed before is forgotten (A1 3.17). Its state
+      // Another database is in place: what failed before is forgotten. Its state
       // is new anyway (a restore claims a new epoch and incarnation).
       this.#forgetFailures(restored.space.spaceId);
       return {
@@ -1177,7 +1177,7 @@ export class SpaceManager {
   }
 
   /**
-   * Makes the space this machine's where it is (A1 3.18, A6 3.5): a read-only copy, or a space
+   * Makes the space this machine's where it is: a read-only copy, or a space
    * another machine or an earlier install wrote. Behind a proven backup into the space's backups
    * folder, a new epoch above every one this machine has seen and a new incarnation, under the
    * space's writer.lock; then it opens as this machine's, and an older revision is upgraded as
@@ -1225,7 +1225,7 @@ export class SpaceManager {
   }
 
   /**
-   * "It is excluded, open anyway" (A1 3.2): records that the person confirmed this space's folder is
+   * "It is excluded, open anyway": records that the person confirmed this space's folder is
    * excluded from sync, for this machine and this folder, then opens the space again. Only a space
    * that is read-only for its synced folder is confirmed: a network file system never is, and a
    * database that fails its check stays read-only.
@@ -1258,7 +1258,8 @@ export class SpaceManager {
   }
 
   /**
-   * A1 3.2 for a change that writes a new database into the space's folder (a restore in place, a
+   * The folder check for a change that writes a new database into the space's folder (a restore in
+   * place, a
    * recovery): refused, with the words of the read-only state, on a network file system, and with
    * `synced`, in a synced or unchecked folder the person has not confirmed, or for a database that
    * failed its check there. The folder is checked again now.
@@ -1338,7 +1339,7 @@ export class SpaceManager {
 
   /**
    * Starts a space's open and records it as the one a close waits for. `retry`: the person asked
-   * for a failed migration to be tried again (A1 3.17). While another folder holds the space, the
+   * for a failed migration to be tried again. While another folder holds the space, the
    * open does not start: the folder stays closed(other_copy_open).
    */
   #begin(space: Hosted, retry = false): Promise<void> {
@@ -1394,7 +1395,7 @@ export class SpaceManager {
     const settings = this.#settingsFor(space.registered);
     space.backupFolder = backupsFolderOf(settings, this.#options.backups, space.registered);
 
-    // A1 3.2: the folder and every folder above it, at every open. A network file system is never
+    // The folder and every folder above it, at every open. A network file system is never
     // written; a synced folder is read-only until the person confirmed it is excluded from sync,
     // and its database passes PRAGMA quick_check first either way.
     let check: FolderCheck;
@@ -1409,7 +1410,7 @@ export class SpaceManager {
     if (check.verdict !== "local" && (await this.#servedForFolder(space, check, t0))) return;
 
     // STARTUP 2, first: a migration that this build tried on this state of the database, and that
-    // failed, is not tried again by itself (A1 3.17), unless the person asked for it.
+    // failed, is not tried again by itself, unless the person asked for it.
     if (!retry && (await this.#notTriedAgain(space, settings, t0))) return;
     await this.#openWriter(space, settings, t0, false);
   }
@@ -1461,7 +1462,7 @@ export class SpaceManager {
       }
       space.writer = writer;
       if (await this.#stopped(space)) return;
-      // Reads go through a reader of their own, never the writer (A1 3.9, M1.10's request path).
+      // Reads go through a reader of their own, never the writer (the request path).
       const { conn } = await bounded(worker.openSpaceReader(space.folder), this.#openMs);
       space.reader = conn;
       if (await this.#stopped(space)) return;
@@ -1633,7 +1634,7 @@ export class SpaceManager {
   }
 
   /**
-   * A space whose folder is synced or on a network file system (A1 3.2). Its reader opens first: on
+   * A space whose folder is synced or on a network file system. Its reader opens first: on
    * a network file system the space is read_only(network_filesystem); in a synced folder PRAGMA
    * quick_check runs, and the space is read_only(check_failed) when it fails, read_only
    * (synced_folder) while the person has not confirmed this folder is excluded from sync, and
@@ -1646,7 +1647,7 @@ export class SpaceManager {
       if (await this.#stopped(space)) return true;
       const { conn, info } = await bounded(worker.openSpaceReader(space.folder), this.#openMs);
       space.reader = conn;
-      // The entry's space only, as for every open (A2 3.2.4).
+      // The entry's space only, as for every open.
       if (info.spaceId !== space.registered) throw new UnexpectedSpace();
       if (await this.#stopped(space)) return true;
       let reason: SpaceReason | undefined = "network_filesystem";
@@ -1677,7 +1678,7 @@ export class SpaceManager {
   }
 
   /**
-   * STARTUP 2, first (A1 3.17). When the space's settings record a migration that THIS build
+   * STARTUP 2, first. When the space's settings record a migration that THIS build
    * tried and that failed, a reader reads the state of the database, in the space's worker. When
    * that is a recorded state, at an older revision, with this machine as its authority, the space
    * is served read-only with the recorded code and a message that says it was not tried again:
@@ -1737,8 +1738,8 @@ export class SpaceManager {
   }
 
   /**
-   * Records a migration that failed at this open, with the state storage tried it on (A1
-   * 3.17): this build does not try that state again by itself. Returns whether it was recorded. A
+   * Records a migration that failed at this open, with the state storage tried it on:
+   * this build does not try that state again by itself. Returns whether it was recorded. A
    * record that cannot be written leaves the next open to try again, behind a new barrier backup.
    */
   #recordFailure(space: Hosted, error: StorageError): boolean {
@@ -1797,14 +1798,14 @@ export class SpaceManager {
     }
     // A read-only copy of a space this service serves has the original's space ID, which the
     // original's writer holds in this process (SPACE_WRITER_TAKEN): it is served read-only too, and
-    // claimed once the original is closed (M1.10's `ttasks space restore --to`).
+    // claimed once the original is closed (`ttasks space restore --to`).
     const taken = error instanceof StorageError && error.code === "SPACE_WRITER_TAKEN";
     const readOnly = taken
       ? "read_only_copy"
       : error instanceof StorageError
         ? READ_ONLY_REFUSALS[error.code]
         : undefined;
-    // A migration that failed at this open is recorded before anything else (A1 3.17), so
+    // A migration that failed at this open is recorded before anything else, so
     // this build does not try that state again by itself. A timeout is no failed migration.
     const recorded =
       readOnly === "migration_failed" &&
@@ -1853,9 +1854,9 @@ export class SpaceManager {
 
   /**
    * An open that ran past its bound, its writer's open still running in its worker: a migration
-   * perhaps, behind a barrier backup that takes long on a large space (M3.01's review). The worker
+   * perhaps, behind a barrier backup that takes long on a large space (the review). The worker
    * is stopped first (#release), within the close's bound: a migration's transaction that has not
-   * committed by then goes with it, as all its steps are one transaction (A1 3.17), and one that
+   * committed by then goes with it, as all its steps are one transaction, and one that
    * committed before has ended. Only then is the space read again, by a reader in a new worker, so
    * what it reads can no longer change behind it:
    * - `served`: still at an older revision, so not changed: served read-only with a migration's
@@ -1899,7 +1900,7 @@ export class SpaceManager {
 
   /**
    * The space is served read-only for `reason`. `tried`, for a failed migration: whether this open
-   * tried it (A1 3.17). `ms`: how long the open took.
+   * tried it. `ms`: how long the open took.
    */
   #readOnly(
     space: Hosted,
@@ -2140,7 +2141,7 @@ export class SpaceManager {
   /**
    * writer.lock was deleted or replaced: another service could lock a new file and open the space
    * while this one's writer, or an open in progress, still runs. Reported once; the service ends
-   * the process (A2 3.4), which is the one way to stop a worker for certain.
+   * the process, which is the one way to stop a worker for certain.
    */
   #lost(space: Hosted, what: OwnershipLoss, via: OwnershipCheck): void {
     if (space.lost) return;
@@ -2367,7 +2368,7 @@ export class SpaceManager {
 
   /**
    * The highest next task reference among the other copies of `space` this service knows (a
-   * restored copy and its original, A1 3.3): a claim or a restore in place of `space` goes on from
+   * restored copy and its original): a claim or a restore in place of `space` goes on from
    * there, so it never gives a reference one of them gave. Read through a served copy's reader, else
    * through a reader of its own in `worker`. A copy that cannot be read adds nothing.
    */

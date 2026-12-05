@@ -1,4 +1,4 @@
-// The page's launch tile in the service (A5 3.6, 3.9; A4 3.9; A7 3.9 M2.13, M2.10): the tiles are
+// The page's launch tile in the service: the tiles are
 // machine.toml's instances that can open here, a click is `launch.open` over HTTP on the hub's
 // one launch machine per space, its route's terminal runs once after Dispatching is durable, the
 // page reads the receipts of a task and sees launch events on the feed, and Copy gives the

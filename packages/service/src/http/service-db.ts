@@ -1,11 +1,11 @@
-// `<state>/service.sqlite` (A2 3.2.3): the machine-level records. This step brings its first two
-// tables: the `grants` table (A2 3.2.5), so UI tokens survive a restart, and the foreign
-// port-holder observations (A2 3.8.2 step 3). Later steps add their own tables (update state,
-// crash counters, A6's pairing rows) as new schema versions.
+// `<state>/service.sqlite`: the machine-level records. This step brings its first two
+// tables: the `grants` table, so UI tokens survive a restart, and the foreign
+// port-holder observations. Later steps add their own tables (update state,
+// crash counters, pairing rows) as new schema versions.
 //
 // The database lives in a storage worker of its own, like every database of the service: the main
-// thread holds no SQLite connection (A1 3.9, A2 3.1), and only storage imports a SQLite
-// binding (A7 3.2). The service reads the rows once at start and keeps them in memory; every
+// thread holds no SQLite connection, and only storage imports a SQLite
+// binding. The service reads the rows once at start and keeps them in memory; every
 // change is written through the worker (grants.ts).
 import { closeSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -65,7 +65,7 @@ const GONE_TRIES = 3;
 
 /**
  * Opens `<state>/service.sqlite` as the writer. A missing file is created here, exclusively and
- * with exactly 0600 whatever the umask (A2 3.2.2 rule 5), and SQLite opens it without `create`: it
+ * with exactly 0600 whatever the umask, and SQLite opens it without `create`: it
  * would give a file it creates its own default mode masked by the umask. Its -wal and -shm take
  * the database file's mode from SQLite. One that is there keeps its mode. A file removed between
  * the creation and the open is created again.
@@ -85,7 +85,7 @@ async function openCreated(worker: StorageWorker, path: string): Promise<WorkerC
   }
 }
 
-/** One recorded sighting of another OS user on a port (A2 3.8.2 step 3). */
+/** One recorded sighting of another OS user on a port. */
 export interface PortObservation {
   readonly port: number;
   readonly seen_at: string;
@@ -256,7 +256,7 @@ export class ServiceDb {
     );
   }
 
-  /** `ttasks service port`: the user resolved the observations (A2 3.8.2 step 5). */
+  /** `ttasks service port`: the user resolved the observations. */
   async clearObservations(): Promise<void> {
     await this.#conn.run("DELETE FROM port_holders");
   }

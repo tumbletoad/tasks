@@ -1,6 +1,6 @@
-// The compact text of every tool (A3 3.3, 3.4, 3.5, 3.9.6): within each result budget for every
-// example and for worst cases at the field limits (A3 3.2.5's result budget test), with stored
-// text and editable names only inside the data block (A3 3.10, X14).
+// The compact text of every tool: within each result budget for every
+// example and for worst cases at the field limits (the result budget test), with stored
+// text and editable names only inside the data block.
 import {
   findEntry,
   outputJsonSchema,
@@ -86,12 +86,12 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     }
   });
 
-  test("A3's example results: the write results read as A3 shows them", () => {
+  test("the example results: the write results read as the registry shows them", () => {
     expect(renderResult("entry.add", example("entry.add", 0))).toBe("logged l4 on M-14 (evidence)");
     expect(renderResult("task.update", example("task.update", 0))).toBe(
       "updated M-14: brief, description · as_of 1.1047.5n0w8k3q",
     );
-    // A follow-up by its input path: its title is the caller's own and is not echoed (A3 3.2.5).
+    // A follow-up by its input path: its title is the caller's own and is not echoed.
     expect(renderResult("task.finish", example("task.finish", 0))).toBe(
       [
         "completed M-14 · wrapped · library: nothing reusable · as_of 1.1047.5n0w8k3q",
@@ -137,7 +137,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       tasks: Array.from({ length: 8 }, (_, n) => row(n + 100, cjk(200))),
       total: 8,
     }));
-    // get_task's digest v0 as the request path bounds it (A3 3.9.6): every part at its limit, and
+    // get_task's digest v0 as the request path bounds it: every part at its limit, and
     // more of each left out.
     const digest = example("task.get", 0);
     const task = digest["task"] as Json;
@@ -269,7 +269,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       // The list of skills follows the answer, in bytes of its own.
       const room = result["skills"] === undefined ? 0 : SKILL_LIST_BYTES / 1.5;
       expect(resultTokens(text), name).toBeLessThanOrEqual(cap + room);
-      // A write names every item it decided, whole (A3 3.2.5): only the others cut.
+      // A write names every item it decided, whole: only the others cut.
       if (name === "task.finish") {
         for (let n = 0; n < 10; n += 1) {
           expect(text).toContain(`follow_ups.${String(n)}: created M-${String(100 + n)}`);
@@ -354,7 +354,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       more: { instructions: 2, notes: 0, log: 0, sources: 0, learnings: 0 },
     });
     const text = renderResult("task.get", digest);
-    // A3 3.9.6: each whole up to 1,000 characters or not at all, and the digest stops there.
+    // Each whole up to 1,000 characters or not at all, and the digest stops there.
     expect(text).not.toContain("DO NOT DEPLOY");
     expect(text).not.toContain("Keep the export.");
     expect(text).not.toMatch(/chars\)/);
@@ -524,7 +524,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
     }
   });
 
-  test("errors: A3 3.5's text form within the error budget, values cut, the reason named", () => {
+  test("errors: the text form within the error budget, values cut, the reason named", () => {
     const conflict = renderError({
       code: "conflict",
       message: "A field changed after the base: read again.",
@@ -552,7 +552,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       "Changed since your base: M-14 description (v1049), M-14 description (v1049), M-14 description (v1049)",
     );
     expect(conflict).toMatch(/\+\d+ more lines? not shown\. Read the task again for the rest\.$/);
-    // A wrap-up held whatever the base (A3 3.4.8) is not called a change since the base; another
+    // A wrap-up held whatever the base is not called a change since the base; another
     // conflict on wrap alone (a stale base, an undo) is.
     const onWrap = [
       { task: "M-14", field: "wrap", version: 1049, by: "user", at: "2026-11-12T10:00:00Z" },
@@ -683,7 +683,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
       ["task.get", digest],
       ["task.get", sections],
     ];
-    // A follow-up's title is the caller's own words: never echoed (A3 3.2.5).
+    // A follow-up's title is the caller's own words: never echoed.
     expect(entry("task.finish").output.safeParse(finish).success).toBe(true);
     expect(renderResult("task.finish", finish)).not.toContain(INJECTION);
     for (const [name, result] of results) {

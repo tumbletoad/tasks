@@ -1,9 +1,9 @@
-// The response headers of the app shell and the API (A2 3.8.3, A5 3.26). Every response of the
+// The response headers of the app shell and the API. Every response of the
 // listener carries them, errors included, so no response can be framed, sniffed, cached by
 // another origin or run a worker.
 //
 // - The CSP: `script-src 'self'` with no inline script, `style-src 'self'` plus a per-response
-//   nonce on `index.html` only, `worker-src 'none'` (v1 registers no service worker, A2 3.8.6),
+//   nonce on `index.html` only, `worker-src 'none'` (v1 registers no service worker),
 //   and Trusted Types for scripts. Never `'unsafe-inline'`, `'unsafe-eval'` or
 //   `'wasm-unsafe-eval'`.
 // - The nonce: 128 random bits, base64, new for every `index.html` response, repeated in the
@@ -41,7 +41,7 @@ export function contentSecurityPolicy(port: number, nonce?: string): string {
 /** How a response may be cached. Hashed assets are immutable; everything else is never stored. */
 export type CachePolicy = "no-store" | "immutable";
 
-/** The headers of every response (A2 3.8.3). No CORS header is ever among them. */
+/** The headers of every response. No CORS header is ever among them. */
 export function securityHeaders(
   port: number,
   options: { nonce?: string; cache?: CachePolicy } = {},

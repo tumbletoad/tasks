@@ -1,5 +1,6 @@
-// The synced-folder and network check (A1 3.2, A1 5 "Sync detection: fixture trees for every row of
-// the table in 3.2, plus statfs types"). Every fact comes through a fixture host: its file looks
+// The synced-folder and network check: fixture trees for every row of
+// the table, plus statfs
+// types. Every fact comes through a fixture host: its file looks
 // see only the fixture tree (anything outside it is "not there", so this machine's own folders,
 // sync clients and mounts are never read), and the machine's facts (environment, registry, drives,
 // statfs, mount table) are fixture values or samples captured on real machines.
@@ -95,8 +96,8 @@ function field(number: number, bytes: Buffer): Buffer {
 const SYNCED_WORDS =
   "A live database there can be corrupted. Move it, or confirm that this folder is excluded from sync.";
 
-describe("[A1.5.sync.detect] synced folders and network file systems, a fixture tree for every row of A1 3.2", () => {
-  test("Syncthing: .stfolder in an ancestor, with A1's words", async () => {
+describe("[A1.5.sync.detect] synced folders and network file systems, a fixture tree for every row of the table", () => {
+  test("Syncthing: .stfolder in an ancestor, with the read-only state's words", async () => {
     const root = tree();
     dir(join(root, "Sync", ".stfolder"));
     const space = dir(join(root, "Sync", "spaces", "mira"));
@@ -470,7 +471,7 @@ describe("[A1.5.sync.detect] synced folders and network file systems, a fixture 
     ]);
 
     // The field budget ran out in the part of the value that holds no path, and every root in it
-    // was read: the value is read whole (A1 3.2: whole is decided by the bytes). A root in the
+    // was read: the value is read whole (whole is decided by the bytes). A root in the
     // part the budget did not reach is the next test.
     expect(readDriveFs(value.toString("base64")).complete).toBe(true);
 
@@ -492,8 +493,7 @@ describe("[A1.5.sync.detect] synced folders and network file systems, a fixture 
 
   test("a SyncTargets value the walk cuts short leaves the folder unchecked, never local", async () => {
     // A UTF-16 mirror root nested deeper than the walk's 8 levels: the text search reads UTF-8
-    // only, so it is not found, and a folder under it would pass as local (review round 3,
-    // finding 8).
+    // only, so it is not found, and a folder under it would pass as local.
     let deep = field(3, Buffer.from("D:\\deep-mirror", "utf16le"));
     for (let i = 0; i < 10; i += 1) deep = field(1, deep);
     expect(driveFsPaths(deep.toString("base64"))).not.toContain("D:\\deep-mirror");
@@ -1014,7 +1014,7 @@ describe("[A1.5.sync.fails-closed] local only from positive evidence of every st
     expect(check).toMatchObject({ verdict: "network", fs: "smbfs" });
   });
 
-  test("a SyncTargets value is read whole only when every path in its bytes lies in a field read as a whole path (review round 2: roots hidden in a malformed nested message, a drive's root, past the budget)", () => {
+  test("a SyncTargets value is read whole only when every path in its bytes lies in a field read as a whole path: roots hidden in a malformed nested message, a drive's root, past the budget", () => {
     const other = field(1, Buffer.from("D:\\other", "utf8"));
     const mirror = field(3, Buffer.from("Q:\\mirror", "utf16le"));
     // A nested message that does not parse to its end: the walk takes it for a string, and the
@@ -1060,7 +1060,7 @@ describe("[A1.5.sync.fails-closed] local only from positive evidence of every st
     expect(readDriveFs(letter.toString("base64")).complete).toBe(true);
   });
 
-  test("Linux: a folder on a bind mount whose file system is mounted higher up under another name is unchecked (review round 2: a bind of a Dropbox folder)", async () => {
+  test("Linux: a folder on a bind mount whose file system is mounted higher up under another name is unchecked, such as a bind of a Dropbox folder", async () => {
     const root = tree();
     const space = dir(join(root, "Tasks", "mira"));
     const judge = (mounts: string) =>
@@ -1092,7 +1092,7 @@ describe("[A1.5.sync.fails-closed] local only from positive evidence of every st
     expect(nfs).toMatchObject({ verdict: "network", fs: "nfs" });
   });
 
-  test("macOS: of mount points that differ only in case, the one spelled as the path wins, then a network one; Unicode normalization is folded (review round 2)", () => {
+  test("macOS: of mount points that differ only in case, the one spelled as the path wins, then a network one; Unicode normalization is folded", () => {
     const mounts =
       "/dev/disk3s1 on / (apfs, local, journaled)\n//fixture@nas/share on /Volumes/Share (smbfs, nodev, nosuid)\n/dev/disk4s1 on /Volumes/share (apfs, local, journaled)\n";
     expect(macVolume(mounts, "/Volumes/Share/mira")).toEqual({ kind: "network", fs: "smbfs" });
@@ -1111,7 +1111,7 @@ describe("[A1.5.sync.fails-closed] local only from positive evidence of every st
     ).toEqual({ kind: "local" });
   });
 
-  test("a sync client's root that is not there is matched where it leads through its existing folders (review round 2: a stale root through a link)", async () => {
+  test("a sync client's root that is not there is matched where it leads through its existing folders, such as a stale root through a link", async () => {
     const root = tree();
     const parent = dir(join(root, "parent"));
     const alias = join(root, "alias");

@@ -45,7 +45,7 @@ export function configRefusal(problems: readonly ConfigProblem[]): string {
 /**
  * The line a person reads when machine.toml or its folder fails the rule (another user could change
  * it, it is a link, or its owner lacks access): which one, what is wrong, why that matters, and the
- * one command that fixes both (A2 3.2.2 rule 5, permissions.ts). It names paths, so it goes to
+ * one command that fixes both (permissions.ts). It names paths, so it goes to
  * stderr and doctor only, never to the log. `person`: whose rule judged it, this process's by default.
  */
 export function unsafeConfigMessage(found: UnsafeConfig, user?: string, person?: Person): string {

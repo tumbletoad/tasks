@@ -1,5 +1,5 @@
-// The service hub (A2 3.1 to 3.4, 3.13): `ttasks serve`, its folders and install ID, its locks,
-// service.json, exit codes, refusals, log and crash files. The local protocol is `./local` (M1.09)
+// The service hub: `ttasks serve`, its folders and install ID, its locks,
+// service.json, exit codes, refusals, log and crash files. The local protocol is `./local`
 // and plugs in at endpoint.ts, whose handler table is where rpc methods are registered.
 export { EXIT, REFUSALS, ServiceExit, type ExitCode, type Refusal } from "./exit.ts";
 export {

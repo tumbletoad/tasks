@@ -1,4 +1,4 @@
-// What a task's compact row carries of its children (A5 3.6, A7 3.12 M5.06): its first three
+// What a task's compact row carries of its children: its first three
 // sources with their own text and URL, how many more it has, and where it opens on this machine,
 // in the snapshot and in every batch that changes a source, a link or a folder of it or of its
 // project. A real service in this process, real ttasks-local/1 sessions, fixture text and

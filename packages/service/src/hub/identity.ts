@@ -1,10 +1,10 @@
-// Who the service runs as, checked before it writes anything (A2 3.3.1, 3.5; A6 3.16.1 rule 7).
+// Who the service runs as, checked before it writes anything.
 // It refuses to run as root or as an elevated Administrator, because the agents it launches would
 // inherit those rights, and it refuses package identity, because a packaged parent may virtualise
 // its writes and so create a second service.
 //
 // - Package identity: ttasks.exe and ttasksw.exe pass GetCurrentPackageFullName to Node as
-//   TTASKS_PACKAGE (A2 3.5 rule 2). Any non-empty value is a package, but Windows' own Settings app's.
+//   TTASKS_PACKAGE. Any non-empty value is a package, but Windows' own Settings app's.
 // - Root: UID or effective UID 0 on Linux and macOS.
 // - Elevated: Windows has no Node API for the token, so the service reads its own token's
 //   mandatory label with System32's whoami.exe, by SID, which no locale changes. High (12288) and

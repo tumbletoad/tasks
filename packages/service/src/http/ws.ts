@@ -1,5 +1,5 @@
-// The change feed over WebSocket (A2 3.8.4 "WebSocket", A5 3.15). The `ws` package does the
-// protocol (A2 3.8.1: pure JavaScript, no native add-ons, no compression). This module does the
+// The change feed over WebSocket. The `ws` package does the
+// protocol (pure JavaScript, no native add-ons, no compression). This module does the
 // feed: one subscription per socket, to the space the tab's route names; a snapshot, then batches
 // in order, each sent only after the previous one was handed to the socket, so at most one batch
 // waits per peer; a heartbeat and a ping; a peer that reads nothing or answers no ping is closed
@@ -76,9 +76,9 @@ export const WS_CLOSE = { revoked: 4401, shutdown: 1001, badMessage: 1008 } as c
 
 export interface FeedHost {
   spaces(): readonly ServedSpace[];
-  /** The machine's default space (A2 3.1): what a subscription that names none gets. */
+  /** The machine's default space: what a subscription that names none gets. */
   readonly defaultSpace?: () => string | undefined;
-  /** This machine: a task's row shows where it opens here (A5 3.6). None: nothing shown. */
+  /** This machine: a task's row shows where it opens here. None: nothing shown. */
   readonly machine?: { readonly id: string };
   /** The person's home here: what `~` in a folder means. None: a folder under `~` is missing. */
   readonly home?: string;
@@ -100,7 +100,7 @@ export interface FeedOptions {
    */
   readonly live: (grant: string) => boolean;
   /**
-   * The instances a snapshot of a space names for the page's launch tiles (A5 3.15 step 1).
+   * The instances a snapshot of a space names for the page's launch tiles.
    * Default none.
    */
   readonly instances?: (space: string) => readonly UiInstance[];
@@ -348,7 +348,7 @@ class FeedSocket {
         ...(installed === undefined ? {} : { version: installed }),
       }).catch(() => undefined);
     }
-    // A1 3.7: empty batches are the feed's heartbeat. The interval (seq, seq] covers nothing.
+    // Empty batches are the feed's heartbeat. The interval (seq, seq] covers nothing.
     const cursor = this.#cursor;
     if (this.#space !== undefined && cursor !== undefined && !this.#pumping) {
       void this.#send({
@@ -545,7 +545,7 @@ class FeedSocket {
 
   /**
    * The served space a subscription names: an ID or a name; without one, the machine's default
-   * space (A2 3.1: what a new tab opens), else the one space served. A default that is set but not
+   * space (what a new tab opens), else the one space served. A default that is set but not
    * served is never replaced by another space. One folder serves a space at a time (copies.ts).
    */
   #find(ref: string | undefined): ServedSpace | "ambiguous" | "not_served" | undefined {
@@ -563,7 +563,7 @@ class FeedSocket {
   }
 
   /**
-   * Sends a snapshot as the page takes it: with this machine's instances (A5 3.15 step 1) and what
+   * Sends a snapshot as the page takes it: with this machine's instances and what
    * it is of the copy it was read from. Every snapshot goes through here, so none reaches the page
    * without the instances for its tiles, or without its copy.
    */
@@ -775,7 +775,7 @@ class FeedSocket {
       const { head, batch } = read;
       const facts = JSON.stringify(factsOf(space, this.#hub.options.host));
       if (!sameAuthority(cursor, head.cursor) || facts !== this.#facts) {
-        // An epoch or incarnation change always means a fresh snapshot (A1 3.7), and so does
+        // An epoch or incarnation change always means a fresh snapshot, and so does
         // another copy of the space, or another reason it takes no change.
         const snapshot = await readSnapshot(reader, this.#here(), this.#hub.options.now());
         if (generation !== this.#generation) return;

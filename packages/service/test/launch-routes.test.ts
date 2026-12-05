@@ -1,4 +1,4 @@
-// Open and Copy through the service (A4 3.4.2, 3.4.3, 3.4.6, 3.15; A7 3.9 M2.10's Verify line): a
+// Open and Copy through the service: a
 // person's `launch.open` over the socket, the hub's one launch machine per space, a real
 // `ttasks shim` started in the resolved folder, and testkit's fake Claude Code and Codex in place
 // of the real CLIs (machine.toml instances whose `exec` is Node and whose `args_prefix` is the

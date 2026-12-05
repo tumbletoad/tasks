@@ -1,4 +1,4 @@
-// Repair after a killed updater or supervisor (A2 3.12.6): an update journal found by a process
+// Repair after a killed updater or supervisor: an update journal found by a process
 // that holds update.lock belongs to an update whose updater is gone (the updater holds the lock
 // for the whole update, and the OS lets go of a lock on any exit). The first to find it finishes
 // it or rolls it back: any `ttasks update` (also `--repair`), `ttasks install --finish`, and the
@@ -57,7 +57,7 @@ import {
 } from "./switch.ts";
 
 /**
- * The service's repair (A2 3.12.6): at its start (`clean`: also the launchers renamed aside, which
+ * The service's repair: at its start (`clean`: also the launchers renamed aside, which
  * only an update leaves) and every 10 s while a journal is there. It takes update.lock without
  * waiting: a live update holds it, and then there is nothing to repair. Returns undefined when the
  * lock was held, else what it did.
@@ -363,7 +363,7 @@ export function repairLocked(options: RepairOptions): RepairOutcome {
     }
   }
   at("repair:record");
-  // The staged launchers are done with either way (A2 3.12.6 step 14: none is named once the
+  // The staged launchers are done with either way (none is named once the
   // journal goes). Nothing starts a `.new` by name, so a delete is not refused for running.
   for (const launcher of journal.launchers) {
     try {

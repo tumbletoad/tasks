@@ -1,4 +1,4 @@
-// What the creation helpers set a mode on (A2 3.2.2 rule 5): only what this
+// What the creation helpers set a mode on: only what this
 // call created. A folder that was there, or that another process made in between, keeps its mode;
 // a folder replaced before its mode is set is never followed; the log's append never creates a
 // file without its mode. Linux and macOS: Windows keeps the inherited ACL and no mode is set.

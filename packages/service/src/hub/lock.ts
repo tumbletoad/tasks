@@ -1,17 +1,18 @@
-// service.lock (A2 3.4, S9): an empty SQLite file held by an exclusive transaction for the
+// service.lock (S9): an empty SQLite file held by an exclusive transaction for the
 // service's lifetime, and the ownership watch that service.lock and each space's writer.lock get.
 // The OS releases a lock on any exit, SIGKILL and power loss included, so a crashed service never
-// blocks the next one. The technique is T3 Code's ownership lock, and lab row S06 measured it on
-// Windows and Linux (1 ready, 9 exits 73).
+// blocks the next one. The technique is T3 Code's ownership lock; on
+// Windows and Linux ten
+// services started at once gave one ready and nine exits 73.
 //
-// The lock itself is storage's takeFileLock (only storage imports node:sqlite, A7 3.2): busy
+// The lock itself is storage's takeFileLock (only storage imports node:sqlite): busy
 // timeout 0, journal in memory (no `-journal` file after a crash), `BEGIN EXCLUSIVE`, and a busy
 // lock tried again with jitter for 250 ms before it counts as held. The hub holds service.lock in
 // its main thread, on a connection that runs nothing but that transaction and never waits. A
 // space's writer.lock is storage's own (writer-lock.ts there): its storage worker takes it with the
 // writer and holds it for the writer's life, and the hub watches it (spaces.ts).
 //
-// Two rules (A2 3.4):
+// Two rules:
 // - A lock file is opened once per process. On Unix, closing any descriptor of the inode drops
 //   SQLite's POSIX lock, so doctor and tests read service.json instead.
 // - The holder watches the file's identity. If the file is deleted or replaced, another service
@@ -32,10 +33,10 @@ import {
 
 export { LOCK_SETTLE_MS, type FileIdentity };
 
-/** A2 3.2.3: service.lock is 0644, set exactly when it is created. */
+/** Service.lock is 0644, set exactly when it is created. */
 const SERVICE_LOCK_MODE = 0o644;
 
-/** A2 3.4: the hub compares the lock file's identity with the one it holds every 10 s. */
+/** The hub compares the lock file's identity with the one it holds every 10 s. */
 export const OWNERSHIP_CHECK_MS = 10_000;
 
 /** The lock is held by another process (SQLITE_BUSY on a busy timeout of 0). */
@@ -79,7 +80,7 @@ export interface OwnershipWatch {
  * reading the file are left for the next check.
  *
  * Without change notifications (some network and FUSE folders, or Linux out of inotify watches)
- * a loss is found by the timer, up to `intervalMs` later: A2 3.4 and 3.14 set it at 10 s.
+ * a loss is found by the timer, up to `intervalMs` later, 10 s by default.
  */
 export function watchOwnership(
   lock: Pick<HeldLock, "path" | "identity">,

@@ -1,4 +1,4 @@
-// Machine-local configuration (A2 3.2.4): reading machine.toml strictly, editing it without
+// Machine-local configuration: reading machine.toml strictly, editing it without
 // touching other bytes.
 export {
   checkMachineConfig,

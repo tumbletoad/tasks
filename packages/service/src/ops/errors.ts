@@ -1,5 +1,5 @@
-// The request path's errors (A3 3.5): every failure becomes the contract's error body. A1's codes
-// map through contracts' table (A3 3.5). Bodies never quote a value the caller sent: issues
+// The request path's errors: every failure becomes the contract's error body. Storage's codes
+// map through contracts' table. Bodies never quote a value the caller sent: issues
 // name a path and a fixed sentence, and storage's messages are fixed sentences.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
@@ -187,7 +187,7 @@ function unknownFields(
 }
 
 /**
- * A schema failure: `too_large` when every issue is a limit (A3 3.5: over a field, item or
+ * A schema failure: `too_large` when every issue is a limit (over a field, item or
  * request limit), else `invalid_input`, with each issue's path and a fixed sentence: a limit says
  * how much the field takes and how much it got, a format what it looks like. A field the input
  * leaves out is `Missing`, never a wrong type: the caller gave nothing to be wrong. An unknown
@@ -240,7 +240,7 @@ export function schemaFailure(
   });
 }
 
-/** A failure of the storage layer (StorageError) as its body, through A1's table. */
+/** A failure of the storage layer (StorageError) as its body, through the code table. */
 export function storageFailure(error: unknown): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof StorageError) {
@@ -481,7 +481,7 @@ export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
   return body;
 }
 
-/** A conflict's `reason` when complete_task's wrap-up was held (A3 3.4.8). */
+/** A conflict's `reason` when complete_task's wrap-up was held. */
 export const ALREADY_WRAPPED = "already_wrapped";
 const WRAPPED =
   "The task is already wrapped up with another outcome or other learnings, so nothing was changed.";
@@ -496,14 +496,14 @@ function wrappedHint(face: Face, task: string | undefined): string {
 }
 
 /**
- * Who wrote a version, as people read it (A3 3.10): an import, the user, else the actor's label.
+ * Who wrote a version, as people read it: an import, the user, else the actor's label.
  * read.ts labels entries and history rows by the same rule.
  */
 export const byOf = (by: { kind: string; label: string; origin?: string }): string =>
   by.origin === "import" ? "import" : by.kind === "human" ? "user" : by.label;
 
 /**
- * Whether a conflict is complete_task's held wrap-up (A3 3.4.8): every conflict is on `wrap` of
+ * Whether a conflict is complete_task's held wrap-up: every conflict is on `wrap` of
  * the request's `once` wrap-up operation, on a task the writer found wrapped. A base conflict on
  * that operation finds the task not wrapped (else it is held), so the value tells them apart. A
  * replay's receipt holds no value, and is read as held, the case a person meets.
@@ -524,7 +524,7 @@ function heldWrapUp(result: WriteResult, op: number | undefined): boolean {
 }
 
 /**
- * A conflict or a refusal the writer decided, as its body (A3 3.5). `hints` replaces a code's hint
+ * A conflict or a refusal the writer decided, as its body. `hints` replaces a code's hint
  * where one entry's remedy differs, and `conflict` is the hint of a change made since the base to something other than a task. `wrapUp` is the
  * index of complete_task's `once` wrap-up operation, the only one the writer holds whatever the
  * base. `face` is where the caller reads the hint: a command names commands, a tool tools. `own`
@@ -584,7 +584,7 @@ export function resultFailure(
   const conflicts = result.conflicts.map((c) => ({
     ...(c.ref === undefined ? {} : { task: c.ref }),
     // A row other than the task itself, by its table and ID: a link, a page, or a child row that
-    // keeps a create from being undone or a redo from taking a key (A1 3.10). A source belongs to
+    // keeps a create from being undone or a redo from taking a key. A source belongs to
     // no one task, so its ID is all that names it.
     ...(c.id === c.task ? {} : { entity: c.entity, id: c.id }),
     field: c.field,
@@ -649,8 +649,8 @@ export function spaceUnavailable(
 }
 
 /**
- * A write to a space that takes no write on this machine (A3 3.5 `read_only`). `message`, when
- * given, says why in the words people read (A1 3.2: a synced folder, a network file system); it
+ * A write to a space that takes no write on this machine (`read_only`). `message`, when
+ * given, says why in the words people read (a synced folder, a network file system); it
  * never holds a path.
  */
 export function readOnly(reason: string | undefined, message?: string): AppError {

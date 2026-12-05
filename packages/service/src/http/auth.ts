@@ -1,4 +1,4 @@
-// Getting a token into the browser (A2 3.8.4), and the short-lived secrets around it.
+// Getting a token into the browser, and the short-lived secrets around it.
 //
 //   1. `ttasks open` calls `ui/mint_code` over the socket: a code of 32 random bytes, single use,
 //      valid 60 s, kept only as its SHA-256.
@@ -13,11 +13,11 @@
 // presented once. No secret is ever logged, put in an error body or kept in clear.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-/** A2 3.8.4: a code is valid 60 s. */
+/** A code is valid 60 s. */
 export const CODE_MS = 60_000;
-/** A2 3.8.4: a WebSocket ticket is valid 30 s. */
+/** A WebSocket ticket is valid 30 s. */
 export const TICKET_MS = 30_000;
-/** A2 3.8.3: `auth/redeem` 10 per minute per service, `auth/probe` 60 per minute. */
+/** `auth/redeem` 10 per minute per service, `auth/probe` 60 per minute. */
 export const REDEEM_PER_MINUTE = 10;
 export const PROBE_PER_MINUTE = 60;
 
@@ -106,7 +106,7 @@ export class RateLimit {
 /** The nonce a probe may carry: base64url, 16 to 128 characters. */
 export const PROBE_NONCE = /^[A-Za-z0-9_-]{16,128}$/;
 
-/** The listener's proof for `ttasks open` (A2 3.8.4 step 2), base64url. */
+/** The listener's proof for `ttasks open`, base64url. */
 export function probeProof(key: Uint8Array, instance: string, port: number, nonce: string): string {
   return createHmac("sha256", key)
     .update(`ttasks-http-probe\n${instance}\n${String(port)}\n${nonce}`, "utf8")

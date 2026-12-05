@@ -1,4 +1,4 @@
-// The version folder's manifest.json (A2 3.12.2): one format that the build writes and doctor,
+// The version folder's manifest.json: one format that the build writes and doctor,
 // install and update check. Fixture files only, in a temporary folder.
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -184,7 +184,7 @@ describe("[A2.3.12.2.build.version-manifest] manifest.json lists every file of a
   });
 
   test("the daily install's stable launchers are in the command folder beside share", () => {
-    // ~/.local/share/ttasks with its command folder ~/.local/bin (A2 3.2.1).
+    // ~/.local/share/ttasks with its command folder ~/.local/bin.
     const local = join(work, "home", ".local");
     const root = join(local, "share", "ttasks");
     const v1 = join(root, "versions", "0.1.0");
@@ -238,7 +238,7 @@ describe("[A2.3.12.2.build.version-manifest] manifest.json lists every file of a
     },
   );
 
-  test("a version name is what the launchers accept in current (A2 3.12.3)", () => {
+  test("a version name is what the launchers accept in current", () => {
     for (const ok of ["0.1.0", "0.1.0-dev.12", "0.3.0-beta.1+build.7", "a".repeat(64)]) {
       expect(isVersionName(ok), ok).toBe(true);
     }

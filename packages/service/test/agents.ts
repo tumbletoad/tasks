@@ -26,7 +26,7 @@ export interface Refusal {
   readonly reason: string | undefined;
   /** What the agent read: a bridge's tool text, a shell's message. */
   readonly text: string;
-  /** The whole A3 error body: a shell's. A bridge reads text only. */
+  /** The whole registry error body: a shell's. A bridge reads text only. */
   readonly body: ErrorBody | undefined;
 }
 

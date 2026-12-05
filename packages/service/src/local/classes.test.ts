@@ -1,5 +1,6 @@
-// Connection classes (A2 3.6.5, A2 5 "Connection classes from client.tty and markers. A shim
-// connection may call only A4's methods, each with its own credential").
+// Connection classes from client.tty and markers. A shim
+// connection may call only the launch
+// methods, each with its own credential.
 import {
   AGENT_MARKERS,
   RPC_ERROR,
@@ -114,7 +115,7 @@ describe("[A2.3.6.local.classes] classification", () => {
     });
   });
 
-  test("a shim may call only A4's methods, and no other class may call them", () => {
+  test("a shim may call only the launch methods, and no other class may call them", () => {
     for (const method of Object.keys(RPC_METHODS) as RpcMethod[]) {
       const a4 = A4_METHODS.includes(method);
       expect(mayCall("shim", method), method).toBe(a4);

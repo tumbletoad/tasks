@@ -1,4 +1,4 @@
-// The MCP endpoint (A3 3.3): one SDK server per mcp mode connection, from one factory, the era
+// The MCP endpoint: one SDK server per mcp mode connection, from one factory, the era
 // picked by the connection's opening exchange (the SDK's stdio entry over our transport). A tool
 // call goes to the request path (`opCall`) with the connection's principal and space, and its
 // result or error comes back as one compact text within its budget (render.ts).

@@ -1,4 +1,4 @@
-// Edits to machine.toml (A2 3.2.4): every byte outside an edit survives (comments, order, spacing,
+// Edits to machine.toml: every byte outside an edit survives (comments, order, spacing,
 // CRLF, a byte order mark), each edit is verified by parsing the result, layouts an edit cannot
 // place are refused untouched, and a file the person saved meanwhile is never overwritten.
 import {
@@ -374,7 +374,7 @@ describe("[A2.3.2.4.config.edit] edits to machine.toml keep every other byte", (
   });
 
   test("a machine.toml that is a link is never written through: the edit is refused, the link and its target stay", (context) => {
-    // Configuration is never read or written through a link (A2 3.2.4), so no edit can reach a
+    // Configuration is never read or written through a link, so no edit can reach a
     // file elsewhere.
     const dir = tempDir();
     const real = join(dir, "real");

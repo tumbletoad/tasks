@@ -233,7 +233,7 @@ describe("[A2.3.3.5.service-install.commands] ttasks service install, uninstall,
     expect(registry.writes).toEqual([]);
   });
 
-  test("status shows the UI's listener: its address, a moved port's line, a blocked port's message (A2 3.8.2)", async () => {
+  test("status shows the UI's listener: its address, a moved port's line, a blocked port's message", async () => {
     expect(await run("install", { yes: true }, captureIO())).toBe(0);
     const statusOf = async (http: typeof fake.service.http) => {
       fake.service.http = http;

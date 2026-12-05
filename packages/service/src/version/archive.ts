@@ -1,4 +1,4 @@
-// Reading a release archive (A2 3.12.4): a gzipped ustar for Linux and macOS, a zip
+// Reading a release archive: a gzipped ustar for Linux and macOS, a zip
 // for Windows, on Node built-ins only. The build reads back what it wrote and Node's own archives
 // with these readers (scripts/build/archive.ts, which also holds the writers); the updater reads a
 // release with them, once its signature and hash are verified, and checks every entry before
@@ -189,7 +189,7 @@ export function readZip(zip: Buffer): ReadEntry[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The entry check (A2 3.12.4 step 6, the install scripts' rule)
+// The entry check (the install scripts' rule)
 
 /** A Windows device name, alone or before a dot, in any case. */
 const DEVICE = /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)/i;

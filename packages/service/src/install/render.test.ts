@@ -77,7 +77,7 @@ function install(platform: ServicePlatform, separate: boolean) {
 }
 
 describe("[A2.3.3.service-install.golden] the OS entries per install ID, against golden files", () => {
-  test("Linux: the systemd user unit of A2 3.3.3, plain for the daily install, ttasks-<id> for a test install", () => {
+  test("Linux: the systemd user unit, plain for the daily install, ttasks-<id> for a test install", () => {
     const daily = install("linux", false);
     expect(daily.id).toBe("7yj6swwdz7");
     expect(daily.names.unit).toBe("ttasks.service");
@@ -91,7 +91,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     );
   });
 
-  test("Windows: the HKCU Run value of A2 3.3.2 and the StartupApproved key beside it", () => {
+  test("Windows: the HKCU Run value and the StartupApproved key beside it", () => {
     const values = JSON.parse(golden("run-values.json")) as Record<string, unknown>;
     expect(runKeys(REGISTRY_ROOT)).toEqual({
       run: values["run_key"],
@@ -106,7 +106,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     }
   });
 
-  test("macOS: the LaunchAgent of A2 3.3.4 with the launchd wrapper bin/launchd/TTasks, local.ttasks.service[.<id>]", () => {
+  test("macOS: the LaunchAgent with the launchd wrapper bin/launchd/TTasks, local.ttasks.service[.<id>]", () => {
     const daily = install("darwin", false);
     expect(daily.names.label).toBe("local.ttasks.service");
     expect(
@@ -451,7 +451,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     expect(startupApproved(new Uint8Array(0))).toBe("not_set");
   });
 
-  test("the launchd wrapper is A2 3.3.4's script with its three additions", () => {
+  test("the launchd wrapper is the plain script with its three additions", () => {
     const lines = LAUNCHD_WRAPPER.split("\n");
     expect(lines[0]).toBe("#!/bin/sh");
     expect(LAUNCHD_WRAPPER).toContain("ttasks=${0%/*}/../ttasks");

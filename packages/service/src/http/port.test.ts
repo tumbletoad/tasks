@@ -1,4 +1,4 @@
-// A2 3.8.2's port rule over injected facts: who holds each port is an injected identity, so the
+// the port rule over injected facts: who holds each port is an injected identity, so the
 // other-user cases run on every machine without a second account. A fallback port only when this
 // user's own process holds the port; another user's sighting, now or recorded, means no UI.
 import { describe, expect, test } from "vitest";

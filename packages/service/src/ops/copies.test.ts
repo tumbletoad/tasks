@@ -1,4 +1,4 @@
-// Which space an ID, a name or a folder means (A2 3.10.5), with one folder serving a space at a
+// Which space an ID, a name or a folder means, with one folder serving a space at a
 // time: the lookup every caller uses. Fixture folders only.
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";

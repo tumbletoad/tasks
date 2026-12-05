@@ -1,4 +1,4 @@
-// The runtime gate (A2 3.12.1, A7 row R01 promoted): the Node that runs these tests is the pinned
+// The runtime gate: the Node that runs these tests is the pinned
 // official 26.13.1 that pnpm downloaded, so the gate passes on it with the pins, and fails when a
 // pin, the launcher flag or a SQLite capability is wrong. The build runs the same gate inside each
 // version folder through its launcher (scripts/build/gate.ts).

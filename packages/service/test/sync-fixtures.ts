@@ -1,4 +1,4 @@
-// A fixture host for the synced-folder check (A1 3.2): its file looks see only one fixture tree
+// A fixture host for the synced-folder check: its file looks see only one fixture tree
 // (anything outside it is "not there"), so a test never reads this machine's own folders, sync
 // clients or mounts; the machine's facts (environment, registry, drives, volumes, statfs, mount
 // table) are fixture values or captured samples. Tests only.
@@ -48,7 +48,7 @@ export const NO_WINDOWS: WindowsSyncFacts = {
 /**
  * The facts with the fixture tree's own drive among the drives, when the tree is on a drive letter
  * they do not list: a local fixed drive, as a temporary folder's is. A folder on a drive the facts
- * do not list is unchecked (A1 3.2), and the tree is on a real drive of this machine.
+ * do not list is unchecked, and the tree is on a real drive of this machine.
  */
 function withTreeDrive(facts: WindowsSyncFacts, root: string): WindowsSyncFacts {
   const letter = /^([A-Za-z]):/.exec(root)?.[1]?.toUpperCase();

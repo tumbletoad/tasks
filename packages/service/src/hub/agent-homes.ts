@@ -1,4 +1,4 @@
-// `ttasks setup agents` (A3 3.13.1, A3 3.7.4, A2 3.2.5; M2.14): the agent-home rows of the
+// `ttasks setup agents`: the agent-home rows of the
 // grants table, as rpc methods registered in the handler table (endpoint.ts), like `t3/*`.
 //
 //   setup/homes         the live agent-home rows                      (every CLI class)
@@ -6,16 +6,16 @@
 //   setup/home_revoke   revokes agent-home rows by ID, or a home's    (the user only)
 //   setup/seen          the instances whose MCP calls this start saw  (every CLI class)
 //
-// A row is A3's registration grant: the instance, the app, the home's path, the account label, the
-// other apps that read the home (the Codex app, T3: A3 3.13.6 step 3, so attribution can say "via
+// A row is a registration grant: the instance, the app, the home's path, the account label, the
+// other apps that read the home (the Codex app, T3, so attribution can say "via
 // T3") and the space the home's entry names (`--space`, `--instance`). It has no secret and no
 // expiry; setup asks for it once the home's entry is in place, and revokes it before it takes the
 // entry out. The CLI changes the home's file itself, in
 // the person's session with the person's environment (setup/agents.ts); the service keeps the row,
 // so the one holder of service.lock is the one writer of the grants table.
 //
-// `setup/seen` is what `ttasks doctor --live` asks after its headless call through an agent app
-// (A3 3.14): the time this start last carried out a tool call from each instance (the entry's
+// `setup/seen` is what `ttasks doctor --live` asks after its headless call through an agent app:
+// the time this start last carried out a tool call from each instance (the entry's
 // `--instance`), and its `--app`; and, when the caller names the working folder of its own run,
 // the last such call from a bridge in that folder, so another session of the same home cannot
 // stand in for the run. Instance IDs, app words and times only; never a call's content, and a
@@ -56,7 +56,7 @@ interface Seen {
 }
 
 /**
- * The last tool call this start carried out for each instance (an A4 instance ID, the entry's
+ * The last tool call this start carried out for each instance (a launch instance ID, the entry's
  * `--instance`), with the entry's `--app`, and the last call from each of the instance's latest
  * working folders. In memory only: a restart forgets it, and `--live` compares with the time it
  * started its own call.
@@ -147,7 +147,7 @@ function userOnly(cls: ConnectionClass): void {
   }
 }
 
-/** A grant ID: `gr_` and A1's ID alphabet. */
+/** A grant ID: `gr_` and the ID alphabet. */
 const GRANT_ID = /^gr_[0-9a-z]{20,32}$/u;
 
 const attr = (grant: Grant, key: string): string => {
@@ -227,7 +227,7 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
       const home = text(params, "home", 4096);
       const instance = text(params, "instance", 40);
       if (!INSTANCE_ID.test(instance)) throw invalid("instance", "Expected an instance ID");
-      // A3 3.7.4: `manual` is the hand-made entry's, which has no row (ops/grant.ts).
+      // `manual` is the hand-made entry's, which has no row (ops/grant.ts).
       if (instance === MANUAL_INSTANCE) {
         throw invalid("instance", "manual is kept for an entry without --instance");
       }
@@ -253,7 +253,7 @@ export function agentHomeVerbs(host: AgentHomesHost): Readonly<Record<string, Ve
       // One home per instance: a connection shows only its instance, so the grant gate could not
       // tell two homes of one instance apart (hub/home-gate.ts). The person frees the instance by
       // removing the other home, or gives this one its own instance in machine.toml.
-      // Named as such (`reason`), so setup can say which refusal it was (A3 3.7.8).
+      // Named as such (`reason`), so setup can say which refusal it was.
       if (live().some((grant) => !ofHome.includes(grant) && attr(grant, "instance") === instance)) {
         throw new AppError({
           code: "invalid_input",

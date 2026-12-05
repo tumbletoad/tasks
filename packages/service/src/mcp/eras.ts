@@ -1,9 +1,9 @@
-// The two MCP protocol eras (A3 3.3): 2025-11-25, negotiated at `initialize` and held for the
+// The two MCP protocol eras: 2025-11-25, negotiated at `initialize` and held for the
 // connection, and 2026-07-28, where every request carries its version and is validated on its own.
 //
 // Everything this endpoint knows about the 2026-07-28 envelope is in this module, because that
-// revision was not final when the plan was written (A3 3.3, checked 2026-11-12) and the SDK's
-// support for it is new (the lab qualified SDK 2.4.0, M0 row A07). What is relied on, and verified
+// revision was not final when the plan was written (checked 2026-11-12) and the SDK's
+// support for it is new (SDK 2.4.0 was the first one tried). What is relied on, and verified
 // only against SDK 2.4.0's own client, not against a published specification text:
 // - a request is 2026-07-28 when it is `server/discover`, or when its `params._meta` carries
 //   `io.modelcontextprotocol/protocolVersion` (the "envelope claim");
@@ -52,7 +52,7 @@ export function openingEra(method: string, params: unknown): Era {
 
 /**
  * The refusal of a 2026-07-28 request without its version: JSON-RPC -32602, as the bridge's
- * offline answer gives it (A2 3.7.4).
+ * offline answer gives it.
  */
 export function missingVersion(): { code: number; message: string; data: unknown } {
   return {
@@ -63,7 +63,7 @@ export function missingVersion(): { code: number; message: string; data: unknown
 }
 
 /**
- * The era of one connection, request by request (A3 3.3). The first request opens it: `initialize`
+ * The era of one connection, request by request. The first request opens it: `initialize`
  * or a request without a claim in 2025-11-25, `server/discover` or a claim in 2026-07-28. From
  * then on every 2026-07-28 request must carry its version; SDK 2.4.0 answers some that do not, so
  * this check comes first. The bridge's offline responder applies the same rule.
@@ -114,7 +114,7 @@ export function malformedClaim(params: unknown): boolean {
 
 /**
  * A claimed version as the refusal echoes it to its sender: up to 64 printable ASCII characters,
- * as the bridge's offline answer keeps it (A2 3.7.4), else a fixed word.
+ * as the bridge's offline answer keeps it, else a fixed word.
  */
 const quotable = (version: unknown): string =>
   typeof version === "string" && /^[\x20-\x7e]{1,64}$/.test(version) ? version : "unknown";

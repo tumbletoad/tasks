@@ -1,13 +1,13 @@
-// The offline file (A2 3.7.3, format 1): what the bridge answers while it cannot
-// reach the service. A3 owns its content and this step fills it: the server instructions, the
+// The offline file (format 1): what the bridge answers while it cannot
+// reach the service. It holds the server instructions, the
 // SDK's own `initialize`, `server/discover` and `tools/list` results for both eras, the fields
-// every 2026-07-28 result carries, and the seven texts of A3 3.5's transport reasons.
+// every 2026-07-28 result carries, and the seven texts of the transport reasons.
 //
 // The results are not written by hand: they are what this build's endpoint answers, captured by
 // running the same factory over the same transport in memory. So the offline list and the live
 // list cannot drift, and a test holds them byte-identical. `pnpm gen` writes the file into the
-// bridge's `lib/` (scripts/bridge-offline.ts), the build copies it into each version folder
-// (M1.13), and the service rewrites `<cache>/mcp-offline.json` at every start.
+// bridge's `lib/` (scripts/bridge-offline.ts), the build copies it into each version folder,
+// and the service rewrites `<cache>/mcp-offline.json` at every start.
 import { join } from "node:path";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 // The bridge's names only: the bridge itself is its own bundle (lib/bridge.mjs), never the service's.
@@ -93,7 +93,7 @@ async function exchange(requests: readonly Json[]): Promise<Json[]> {
 const fail = (reason: string, sentence: string): string =>
   `error service_unavailable (${reason}): ${sentence}`;
 
-/** The texts a tool call gets offline, one per transport reason (A2 3.7.3, A3 3.5). */
+/** The texts a tool call gets offline, one per transport reason. */
 export function offlineTexts(): Record<string, string> {
   const name = PRODUCT_NAME;
   const cli = CLI_NAME;
@@ -188,7 +188,7 @@ export async function offlineFileText(): Promise<string> {
 }
 
 /**
- * Writes `<cache>/mcp-offline.json` (0600) for this build (A2 3.7.3: at every start), so a bridge
+ * Writes `<cache>/mcp-offline.json` (0600) for this build (at every start), so a bridge
  * of this build answers offline with this endpoint's answers. A cache folder another user can
  * change is left alone: its file could put words in an agent's instructions.
  */

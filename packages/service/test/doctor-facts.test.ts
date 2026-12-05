@@ -1,5 +1,5 @@
-// What the service answers for `ttasks doctor`'s launch rows and sessions row (A3 3.14; A4 3.4.1,
-// 3.7, 3.8; A7 3.11 M4.05b): `doctor/launch` asks the very scope probe a terminal launch uses, once
+// What the service answers for `ttasks doctor`'s launch rows and sessions row:
+// `doctor/launch` asks the very scope probe a terminal launch uses, once
 // per start, and the environment's own check; `t3/status` says when the token runs out;
 // `doctor/sessions` counts the open connections and the sessions among them.
 // Fakes only: a fake spawner for the probe, a fake environment, an in-memory T3 state, fake slots.

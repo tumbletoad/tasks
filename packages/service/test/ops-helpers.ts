@@ -20,7 +20,7 @@ export type CliClass = "cli-interactive" | "cli-script" | "cli-agent";
 
 /**
  * A session of class `cls`: the class comes from `client.tty` and the agent markers in the bind
- * context, as the service decides it (A2 3.6.5). `cli-agent` needs a marker in `env`.
+ * context, as the service decides it. `cli-agent` needs a marker in `env`.
  */
 export function classSession(
   home: string,
@@ -48,7 +48,7 @@ export function classSession(
   );
 }
 
-/** The A3 error body an rpc call failed with. */
+/** The registry error body an rpc call failed with. */
 export function errorOf(error: unknown): ErrorBody {
   if (!(error instanceof RpcError)) throw new Error(`expected an rpc error, got ${String(error)}`);
   return error.data as ErrorBody;
@@ -74,7 +74,7 @@ export const agentHomeOf = (home: string, instance: string): { app: string; home
 
 /**
  * Registers an agent home for a space as `ttasks setup agents --apply` does, through the user's
- * `setup/home_grant` (A3 3.7.4): one live agent-home row of the instance naming the space, so its
+ * `setup/home_grant`: one live agent-home row of the instance naming the space, so its
  * MCP connections pass the grant gate. The home is the instance's (`agentHomeOf`), so granting the
  * instance again replaces its row. Returns the row's ID.
  */

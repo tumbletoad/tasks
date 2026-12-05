@@ -1,10 +1,10 @@
-// `ttasks shim` from a build (A4 3.6.3): with `pnpm accept build --installed <folder>`
+// `ttasks shim` from a build: with `pnpm accept build --installed <folder>`
 // the lab's home is a test install of the built version folder (testkit's layoutTestInstall), the
 // terminal starts `<home>/bin/ttasks shim <ticket>` through the stable launcher, which runs the
 // folder's lib/ttasks.mjs and its lib/shim.mjs on the folder's own Node, and the service is the
 // folder's own bundled hub (lib/chunks/hub-<hash>.mjs, the chunk `ttasks serve` loads), started in
-// this process because a launch is opened and dispatched in-process until M2.13 adds the verbs for
-// it. Without --installed it is skipped: from source it would be launch-shim.test.ts again (the
+// this process because a launch is opened and dispatched in-process: no verb does it
+// yet. Without --installed it is skipped: from source it would be launch-shim.test.ts again (the
 // claim, the folder by identity, the exit through the attachment). Fixture data and temporary
 // folders only.
 import { readdirSync, readFileSync, statSync } from "node:fs";

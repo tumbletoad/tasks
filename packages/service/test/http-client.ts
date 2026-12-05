@@ -1,5 +1,5 @@
 // Node clients that send exactly what a browser sends to the UI listener, and requests a browser
-// would never send (A7 3.9 M2.12: a real browser belongs to the lab and to M2.13's e2e). Tests only.
+// would never send (a real browser belongs to the lab and to the e2e). Tests only.
 import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { connect, type Socket } from "node:net";
 

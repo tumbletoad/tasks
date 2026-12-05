@@ -1,6 +1,6 @@
-// A2 5: "Token lifecycle: mint, redeem once, expiry 7 days after last use and 30 days after
-// creation, revoke, hash-only storage in grants", and the grants table kept in service.sqlite
-// (A2 3.2.5): rows survive a restart, a revocation survives it too, and no raw secret is stored.
+// Token lifecycle: mint, redeem once, expiry 7 days after last use and 30 days after
+// creation, revoke, hash-only storage in grants, and the grants table kept in service.sqlite:
+// rows survive a restart, a revocation survives it too, and no raw secret is stored.
 // Codes and tickets are single use with their own expiry (auth.ts).
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

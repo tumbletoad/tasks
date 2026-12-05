@@ -22,7 +22,7 @@ const facts = (
   uid?: number,
 ): HostFacts => ({ platform, env, accountHome, uid });
 
-// Every XDG variable set to somewhere else: none may change a path (A2 3.2.2 rule 2).
+// Every XDG variable set to somewhere else: none may change a path.
 const XDG = {
   XDG_CONFIG_HOME: "/elsewhere/config",
   XDG_STATE_HOME: "/elsewhere/state",
@@ -146,7 +146,7 @@ describe("[A2.3.2.hub.paths] state folders per OS", () => {
 });
 
 describe("[A2.3.2.hub.install-id] the install ID", () => {
-  test("uses A1's ID alphabet, the same as storage's", () => {
+  test("uses the ID alphabet, the same as storage's", () => {
     expect(PATHS_ALPHABET).toBe(ID_ALPHABET);
   });
   const made: string[] = [];
@@ -154,12 +154,12 @@ describe("[A2.3.2.hub.install-id] the install ID", () => {
     for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  test("10 characters of A1's alphabet, fixed for a given path", () => {
+  test("10 characters of the ID alphabet, fixed for a given path", () => {
     const id = installId("/home/mira/.ttasks/state");
     expect(id).toHaveLength(10);
     expect(id).toMatch(new RegExp(`^[${ID_ALPHABET}]+$`));
     expect(isInstallId(id)).toBe(true);
-    // Golden: M1.12 names units, Run values and labels with it, so it never drifts. The first
+    // Golden: the install names units, Run values and labels with it, so it never drifts. The first
     // 50 bits of SHA-256("ttasks-install\n/home/mira/.ttasks/state"), 5 bits per character.
     expect(id).toBe("7yj6swwdz7");
   });

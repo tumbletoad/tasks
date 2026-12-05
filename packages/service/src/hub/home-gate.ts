@@ -1,4 +1,4 @@
-// The grant gate's answer from the grants table (ops/grant.ts, A3 3.7.4, 3.7.8): an agent home may
+// The grant gate's answer from the grants table (ops/grant.ts): an agent home may
 // use a space when the live agent-home row of its instance names it. Setup keeps one live row per
 // home (hub/agent-homes.ts) and one home per instance: a row revoked by `ttasks setup agents
 // --remove`, or replaced by another answer, names nothing from that moment, so the next call of
@@ -10,7 +10,7 @@
 // live row holds; an instance two live rows hold all the same (registered before that rule) is
 // refused here until setup is run again, rather than given the union of both.
 //
-// A3 3.7.4's hand-made entry, one without `--instance` (`agent:manual`), has no row: it acts in the
+// the hand-made entry, one without `--instance` (`agent:manual`), has no row: it acts in the
 // machine's default space only, the space the request path gives an unbound call of the person
 // (`service.default_space`, else the one space served). The configured default counts whether or
 // not it is served now, so a call on it hears `space_unavailable` (or `ambiguous`) from the request
@@ -37,7 +37,7 @@ export interface HomeGateHost {
 function machineDefault(host: HomeGateHost): string | undefined {
   const configured = host.defaultSpace();
   if (configured !== undefined) return configured;
-  // Copies of one space share its ID (A2 3.10.5): they are one space here, a copy not served yet
+  // Copies of one space share its ID: they are one space here, a copy not served yet
   // (unavailable) by the ID its entry names.
   const live = new Set(
     host.spaces().flatMap((s) => (s.state === "closed" ? [] : [s.id ?? s.registered])),

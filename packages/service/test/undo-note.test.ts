@@ -1,4 +1,4 @@
-// An undo whose optional note cannot be read (A3 3.7.4): the undo has applied, so its answer says
+// An undo whose optional note cannot be read: the undo has applied, so its answer says
 // so, without the note, and a second plain undo is never needed to learn that. The note's read
 // fails through a stand-in for read.ts's readScriptChange. A service in this process, fixture
 // text and temporary folders only.

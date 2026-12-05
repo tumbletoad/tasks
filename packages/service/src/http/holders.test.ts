@@ -1,4 +1,4 @@
-// A2 5: "/proc/net/tcp parser against captured samples (IPv4, IPv6, many rows, missing entry).
+// "/proc/net/tcp parser against captured samples (IPv4, IPv6, many rows, missing entry).
 // Foreign-holder detection from captured samples for all three OSes, including a port in use whose
 // owner lsof cannot see. macOS lsof -F parser ... the service's own accepted socket ... must never
 // match." Samples have the OS's exact layout; the identities in them are injected, never real.

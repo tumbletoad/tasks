@@ -66,7 +66,7 @@ export async function world(label: string): Promise<{
   };
 }
 
-/** A bind context as the bridge sends it (A2 3.6.4), with `extra` over it. */
+/** A bind context as the bridge sends it, with `extra` over it. */
 export const bridgeContext = (extra: JsonObject = {}): JsonObject => ({
   space: null,
   instance: "test-agent",

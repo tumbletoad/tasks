@@ -82,7 +82,7 @@ async function scopeOf(agent: Agent<unknown>): Promise<string> {
   return receipts[0]?.scope ?? "";
 }
 
-/** The log entries of a task, newest first, with their authors (A1's history). */
+/** The log entries of a task, newest first, with their authors. */
 async function logOf(task: string): Promise<Json[]> {
   const read = await user("task.get", { task, sections: ["log"] });
   return ((read["sections"] as Json)["log"] as Json[] | undefined) ?? [];

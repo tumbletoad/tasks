@@ -1,5 +1,5 @@
 // The space admin worker's entry (space-admin.ts): one job, off the main thread. Storage's
-// functions as the space verbs use them (A1 3.18): createSpace, provenBackup of kind `manual`,
+// functions as the space verbs use them: createSpace, provenBackup of kind `manual`,
 // exportBundle, and restoreBackup into a new folder, which leaves a read-only copy until a person
 // claims it.
 import { dirname } from "node:path";
@@ -28,7 +28,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
   switch (job.kind) {
     case "create": {
       // The folder for spaces, such as ~/.ttasks/spaces, on the first create: user-only, like the
-      // spaces in it (A6 3.16.6), whatever the umask. One that is already there keeps its mode.
+      // spaces in it, whatever the umask. One that is already there keeps its mode.
       makeDir(dirname(job.folder), 0o700);
       const created = createSpace(checked, job.folder, {
         name: job.name,

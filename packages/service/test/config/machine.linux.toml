@@ -1,4 +1,4 @@
-# The fixture user's laptop (A2 3.2.4, A4 3.2). Fixture paths only.
+# The fixture user's laptop. Fixture paths only.
 [service]
 default_space = "sp_3z8sm956jp8dajmtsar5kx026c"   # new tabs and unbound CLI calls only
 

@@ -1,8 +1,8 @@
-// One HTTP listener on 127.0.0.1 (A2 3.8.1): Node's `http` over a `net` server that pauses each
+// One HTTP listener on 127.0.0.1: Node's `http` over a `net` server that pauses each
 // connection until it is admitted, so nothing is read from a connection the service refuses.
 //
 // Admission, before any byte is read: the peer check (Linux: the client's socket must belong to
-// this user, A2 3.8.4), then the caps (A2 3.8.1: 64 connections that have not authenticated, all
+// this user), then the caps (64 connections that have not authenticated, all
 // connections). Then the bounds while it lives: its headers within 10 s of acceptance (the `idle`
 // timer, then Node's headers deadline), a whole request within 30 s, 5 s of keep-alive, 16 KiB of
 // headers. `::1` is never bound: `ttasks open` uses the 127.0.0.1 origin only.
@@ -27,7 +27,7 @@ export interface HttpListener {
   readonly deadlines: { headersMs: number; requestMs: number; keepAliveMs: number };
 }
 
-/** Whether a listen error means "someone has this port" (A2 3.8.2 step 7: EACCES counts). */
+/** Whether a listen error means "someone has this port" (EACCES counts). */
 export function isTaken(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   return code === "EADDRINUSE" || code === "EACCES";

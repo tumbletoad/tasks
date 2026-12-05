@@ -1,4 +1,4 @@
-// One writer per space across processes and state folders (A2 3.4): writer.lock and writer.json.
+// One writer per space across processes and state folders: writer.lock and writer.json.
 import {
   copyFileSync,
   existsSync,
@@ -175,7 +175,7 @@ describe("[A2.3.4.hub.writer-lock] one writer per space across services", () => 
       runtimeDirs.push(ja);
       await waitFor(event(a, "space.open"), READY_MS, "A opens the space");
       // Storage's own writable open, as a tool or an offline CLI would use it: writer.lock is
-      // storage's now, so it refuses (review round one, finding 1).
+      // storage's now, so it refuses.
       const worker = await StorageWorker.start({ driver: DEFAULT_DRIVER });
       try {
         const info = { id: machine, name: "fixture-machine", os: "linux" } as const;

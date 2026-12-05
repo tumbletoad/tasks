@@ -1,6 +1,6 @@
 // ttasks-local/1 end to end over a real socket (Linux, macOS) or named pipe (Windows): the
-// handshake of A2 3.6.3 and the version negotiation of A2 3.6.6, with A2 5's handshake tests and
-// M1.09's Verify line: a client with a wrong key receives no byte after its hello, and a tampered
+// handshake and the version negotiation: a client with a wrong key receives no byte after its
+// hello, and a tampered
 // bind fails its proof.
 import { timingSafeEqual } from "node:crypto";
 import { LocalError, connect, openLines, openRpc, type JsonObject } from "@ttasks/bridge/protocol";
@@ -146,7 +146,7 @@ describe("[A2.3.6.local.handshake] handshake over a socket or pipe", () => {
       raw.socket.write(hello.line);
       const received = await raw.received;
       expect(received.toString("utf8")).toBe(`${raw.challengeLine}\n`);
-      // The service closes after a fixed delay (A2 3.6.3: 200 ms), not at its 5 s deadline: the
+      // The service closes after a fixed delay (200 ms), not at its 5 s deadline: the
       // refusal's own timer closed the connection, and the deadline was stopped, not fired.
       const delay = (await raw.closedAt) - sentAt;
       expect(delay).toBeGreaterThanOrEqual(150);
@@ -367,7 +367,7 @@ describe("[A2.3.6.local.handshake] handshake over a socket or pipe", () => {
 
 describe("[A2.3.6.local.versions] version negotiation", () => {
   // Protocol numbers in [current - 2, current + 1] around a current of 5, for both sides. A
-  // service accepts [its current - 1, its current] (A2 3.6.6). A client names its current.
+  // service accepts [its current - 1, its current]. A client names its current.
   const CURRENT = 5;
   const RANGE = [CURRENT - 2, CURRENT - 1, CURRENT, CURRENT + 1];
 

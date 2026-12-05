@@ -1,8 +1,8 @@
-// Machine preferences (A1 3.16): the registry's keys with `scope: "machine"`, which live in this
+// Machine preferences: the registry's keys with `scope: "machine"`, which live in this
 // machine's machine.toml under `[preferences]` and never travel. Reading is machine-toml.ts's;
 // this module gives every machine key its value as readers see it, and sets or resets one.
 //
-// Who may set: a machine preference is the user's (A2 3.2.4: every edit of machine.toml is a
+// Who may set: a machine preference is the user's (every edit of machine.toml is a
 // user-only operation). The caller, the UI session or an interactive CLI, checks that.
 import {
   fitsShape,

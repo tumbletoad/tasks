@@ -1,4 +1,4 @@
-// The service log, `<state>/logs/service.log` (A2 3.13): JSON lines, rotated at 5 MB, 5 files kept.
+// The service log, `<state>/logs/service.log`: JSON lines, rotated at 5 MB, 5 files kept.
 //
 // Content-free by construction. A caller names an event from the fixed catalogue below and passes
 // fields that the catalogue declares, and every field value must be a number, a boolean, a word
@@ -59,11 +59,11 @@ import { appendPrivate, makeDir } from "./files.ts";
 import { isInstallId } from "./paths.ts";
 
 export const LOG_FILE = "service.log";
-/** A2 3.13: rotated at 5 MB. */
+/** Rotated at 5 MB. */
 export const LOG_MAX_BYTES = 5 * 1024 * 1024;
-/** A2 3.13: 5 files kept, the live one included. */
+/** 5 files kept, the live one included. */
 export const LOG_FILES_KEPT = 5;
-/** A2 3.13: a crash file holds the last 200 log lines. */
+/** A crash file holds the last 200 log lines. */
 export const RECENT_LINES = 200;
 
 export type Level = "debug" | "info" | "warn" | "error";
@@ -73,9 +73,9 @@ const LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
 export type FieldKind =
   | "int"
   | "bool"
-  /** A space ID, `sp_` and 26 characters of A1's alphabet. */
+  /** A space ID, `sp_` and 26 characters of the ID alphabet. */
   | "space"
-  /** A launch ID, `la_` and 26 characters of A1's alphabet. */
+  /** A launch ID, `la_` and 26 characters of the ID alphabet. */
   | "launch"
   /** A service instance ID: 32 lowercase hex characters. */
   | "instance"
@@ -97,13 +97,13 @@ interface Spec {
   readonly fields: Readonly<Record<string, FieldKind>>;
 }
 
-/** ttasks-local/1's words (M1.09): each a closed list of the library's. */
+/** ttasks-local/1's words: each a closed list of the library's. */
 const RPC_METHOD_NAMES: readonly string[] = Object.keys(RPC_METHODS);
 
 export const MANAGERS = ["systemd", "launchd", "ttasksw", "manual"] as const;
 export type Manager = (typeof MANAGERS)[number];
 
-/** Why a space is unavailable or read-only (A2 3.1, and A1 3.18's read-only states). */
+/** Why a space is unavailable or read-only (and the read-only states). */
 export const SPACE_REASONS = [
   "missing",
   "locked_elsewhere",
@@ -117,11 +117,11 @@ export const SPACE_REASONS = [
   "needs_recovery",
   "read_only_copy",
   "migration_failed",
-  /** The folder holds another space than its `[[spaces]]` entry's ID names (review R2-5). */
+  /** The folder holds another space than its `[[spaces]]` entry's ID names. */
   "other_space",
-  /** In a synced folder the person has not confirmed is excluded from sync (A1 3.2). */
+  /** In a synced folder the person has not confirmed is excluded from sync. */
   "synced_folder",
-  /** A sync signal was found and PRAGMA quick_check failed: never written (A1 3.2). */
+  /** A sync signal was found and PRAGMA quick_check failed: never written. */
   "check_failed",
   /** Another folder on this machine serves the same space: one copy is served at a time. */
   "other_copy_open",
@@ -236,7 +236,7 @@ export const EVENTS = {
     c: "hub",
     fields: { type: "error_type", code: "error_code" },
   },
-  // An interrupted update finished or rolled back by the service (A2 3.12.6, M6.12): versions only.
+  // An interrupted update finished or rolled back by the service: versions only.
   "update.repaired": {
     lvl: "warn",
     c: "hub",
@@ -265,7 +265,7 @@ export const EVENTS = {
     c: "hub",
     fields: { version: "version", why: ["version", "supervisor"] },
   },
-  // machine.toml (A2 3.2.4): sections and codes only, never a key's text or a value.
+  // machine.toml: sections and codes only, never a key's text or a value.
   "config.problem": {
     lvl: "warn",
     c: "hub",
@@ -282,9 +282,9 @@ export const EVENTS = {
   },
   // `ttasks setup instances`: [[instance]] entries written or taken out. Counts only, never an ID.
   "config.instances_changed": { lvl: "info", c: "hub", fields: { added: "int", removed: "int" } },
-  // Make default or `ttasks space use` (M5.01): the machine's default space changed. No ID.
+  // Make default or `ttasks space use`: the machine's default space changed. No ID.
   "config.default_space_set": { lvl: "info", c: "hub", fields: { source: ["ui", "cli"] } },
-  // Settings (M5.11): a machine preference or Open's terminal changed. The key or adapter word only.
+  // Settings: a machine preference or Open's terminal changed. The key or adapter word only.
   "config.preference_set": {
     lvl: "info",
     c: "hub",
@@ -316,10 +316,10 @@ export const EVENTS = {
       code: "error_code",
     },
   },
-  // `ttasks setup t3` (M2.11): a pairing kept, or why it was not. Never a token, URL or ID.
+  // `ttasks setup t3`: a pairing kept, or why it was not. Never a token, URL or ID.
   "setup.paired": { lvl: "info", c: "hub", fields: { replaced: "bool" } },
   "setup.pair_failed": { lvl: "warn", c: "hub", fields: { reason: T3_PAIR_FAILURES } },
-  // `ttasks setup agents` (M2.14): an agent-home row made (replacing an earlier one of the home) or
+  // `ttasks setup agents`: an agent-home row made (replacing an earlier one of the home) or
   // rows revoked. Never a path, an instance or an account.
   "setup.home_granted": { lvl: "info", c: "hub", fields: { app: AGENT_APPS, replaced: "bool" } },
   "setup.home_revoked": { lvl: "info", c: "hub", fields: { count: "int" } },
@@ -341,7 +341,7 @@ export const EVENTS = {
     lvl: "warn",
     c: "space",
     // `tried`, for migration_failed: whether this open tried the migration, or a failure this
-    // build recorded on this state held it back (A1 3.17).
+    // build recorded on this state held it back.
     fields: {
       entry: "int",
       space: "space",
@@ -475,7 +475,7 @@ export const EVENTS = {
     c: "space",
     fields: { entry: "int", space: "space", code: "error_code" },
   },
-  // ttasks-local/1's events (A2 3.13), as the library reports them.
+  // ttasks-local/1's events, as the library reports them.
   "local.handshake_failed": {
     lvl: "info",
     c: "local",
@@ -503,7 +503,7 @@ export const EVENTS = {
   },
   "local.revoked": { lvl: "info", c: "local", fields: { conn: "int" } },
   "local.listen_error": { lvl: "error", c: "local", fields: { code: "error_code" } },
-  // The UI's HTTP listener (A2 3.8.3 "Logging": method, route, status, duration, connection class;
+  // The UI's HTTP listener: method, route, status, duration, connection class;
   // never a path, query, header, body, token or code). Every word comes from http/events.ts.
   "http.request": {
     lvl: "info",
@@ -576,7 +576,7 @@ export const EVENTS = {
     },
   },
   "http.link_paired": { lvl: "info", c: "http", fields: {} },
-  // The MCP endpoint's events (M2.02): a connection, a tool of the generated list, fixed words.
+  // The MCP endpoint's events: a connection, a tool of the generated list, fixed words.
   // Never a message, an argument or a result.
   "mcp.closed": { lvl: "warn", c: "mcp", fields: { conn: "int", reason: CLOSE_REASONS } },
   "mcp.refused": { lvl: "debug", c: "mcp", fields: { conn: "int", reason: REFUSE_REASONS } },
@@ -596,7 +596,7 @@ export const EVENTS = {
   // Never a ticket, a preset, a session, a task or a folder.
   "binding.bound": { lvl: "info", c: "mcp", fields: { how: BOUND_BY } },
   "binding.unbound": { lvl: "info", c: "mcp", fields: { reason: UNBOUND_REASONS } },
-  // The launch shim's calls (A4 3.6.3): words and counts only, never a ticket, a credential, a
+  // The launch shim's calls: words and counts only, never a ticket, a credential, a
   // PID, a folder or anything of a plan.
   "launch.claimed": { lvl: "info", c: "launch", fields: {} },
   // A launch's file still could not be read after the waits as the service started: it is left
@@ -618,7 +618,7 @@ export const EVENTS = {
     fields: { space: "space", open: "int", ms: "int" },
   },
   // A launch's folder did not resolve at the click or right before the launch, or failed the
-  // shim's check in it (A4 3.3): the reason word only, never a root, a path or a remote.
+  // shim's check in it: the reason word only, never a root, a path or a remote.
   "launch.folder_refused": {
     lvl: "warn",
     c: "launch",
@@ -640,7 +640,7 @@ export const EVENTS = {
       code: "error_code",
     },
   },
-  // Each terminal a launch tried (A4 3.6.2): the adapter, its kind and how it went, never its
+  // Each terminal a launch tried: the adapter, its kind and how it went, never its
   // argv, its program's path or the folder. The one Dispatched names why it was chosen.
   "launch.terminal": {
     lvl: "info",
@@ -655,7 +655,7 @@ export const EVENTS = {
       source: TERMINAL_SOURCES,
     },
   },
-  // The login-shell snapshot (A4 3.8): how it ended and how many names it found, never a name
+  // The login-shell snapshot: how it ended and how many names it found, never a name
   // or a value. `in_folder`: a via_login_shell launch's own snapshot, taken in its folder.
   "launch.env_snapshot": {
     lvl: "info",
@@ -673,14 +673,14 @@ export const EVENTS = {
     c: "launch",
     fields: { result: ["done", "timeout", "too_large", "failed"], ms: "int" },
   },
-  // A click that no route of its instance could take (A4 3.3 step 5, 3.15.3): the reason word,
+  // A click that no route of its instance could take: the reason word,
   // never the instance's command, the task or its folder.
   "launch.unavailable": {
     lvl: "info",
     c: "launch",
     fields: { reason: UNAVAILABLE_REASONS },
   },
-  // A link route's opener (A4 3.6.5): which opener and how it went, never the URL.
+  // A link route's opener: which opener and how it went, never the URL.
   "launch.opener": {
     lvl: "info",
     c: "launch",
@@ -689,14 +689,14 @@ export const EVENTS = {
       result: OPEN_RESULTS,
     },
   },
-  // A best-effort app's binding (A4 3.4.4, 3.4.5): whether the bridge's folder was the launch's,
+  // A best-effort app's binding: whether the bridge's folder was the launch's,
   // never either folder.
   "launch.folder_check": {
     lvl: "info",
     c: "launch",
     fields: { result: ["same", "other", "unknown"] },
   },
-  // Codex's reference match (A4 3.4.3): whether a native ID was found, never the ID or a path.
+  // Codex's reference match: whether a native ID was found, never the ID or a path.
   "launch.native_id": {
     lvl: "info",
     c: "launch",

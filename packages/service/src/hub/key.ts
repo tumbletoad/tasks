@@ -1,12 +1,12 @@
-// `<state>/ipc.key` (A2 3.2.3): 32 random bytes as base64url, the shared secret of the local
-// handshake (A2 3.6.3) and the HTTP probe. Mode 0600, written atomically.
+// `<state>/ipc.key`: 32 random bytes as base64url, the shared secret of the local
+// handshake and the HTTP probe. Mode 0600, written atomically.
 //
 // Clients read the key for every connection, so a new key needs no other step. That makes
 // replacing a bad key safe: the service writes a new one when the file is missing, does not hold
 // exactly 32 bytes in canonical base64url, or (on Linux and macOS) is not a regular file of this
 // user that only this user can read, because another user may then have read it.
 //
-// The key is read the way every client reads it: ttasks-local/1's parseKey (M1.09), so the service
+// The key is read the way every client reads it: ttasks-local/1's parseKey, so the service
 // and its clients agree on which texts are a key.
 import { randomBytes } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";

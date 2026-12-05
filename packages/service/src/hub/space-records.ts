@@ -1,4 +1,4 @@
-// What a person last did to a space holds after a restart (A2 3.1, 3.2.4, 3.10.1): the space verbs
+// What a person last did to a space holds after a restart: the space verbs
 // record it in machine.toml's `[[spaces]]`, which the service opens at its next start.
 //
 //   create, open, restore --to, restore latest     the folder's entry: added with `enabled = true`,
@@ -29,7 +29,7 @@
 // mark), and written atomically with the file's own mode, only if the file is still what was read
 // just before the rename. A file saved meanwhile is read again and the edit made on it, up to three
 // times. What is not covered is the instant between that last check and the rename: an editor's
-// save landing exactly then is replaced (A2 3.1). No write when the file already says it.
+// save landing exactly then is replaced. No write when the file already says it.
 //
 // A record that cannot be written (a syntax error from a hand edit, a layout the editor cannot
 // place, a file or folder that fails the permission rule, a write the OS refuses) does not undo or
@@ -37,7 +37,7 @@
 // answer says in a plain line that a restart will not keep it, why, and the command that records it
 // once the file is fixed: `ttasks space open <folder>` or `ttasks space close <folder>`, which do
 // nothing more to a space already open or closed, so the verb itself (a create, a claim) is never
-// repeated (A2 3.10.1). The service's own view is its space manager, which the verb changed; the
+// repeated. The service's own view is its space manager, which the verb changed; the
 // next start reads the file.
 import { resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";

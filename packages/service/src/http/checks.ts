@@ -1,10 +1,10 @@
-// The request checks of A2 3.8.3, as one pure function over a request's facts, so the whole check
-// matrix (A2 5: "every combination of Host, Origin, Sec-Fetch-Site, method, content type and token
+// The request checks, as one pure function over a request's facts, so the whole check
+// matrix ("every combination of Host, Origin, Sec-Fetch-Site, method, content type and token
 // presence, with the expected status") is a table test, and the server cannot skip a step.
 //
 // They run before anything else, in this order, and the first that fails decides the status:
 //
-//   0. The request's form: HTTP/1.1 only (A2 3.8.1), else 505; and each header the checks read
+//   0. The request's form: HTTP/1.1 only, else 505; and each header the checks read
 //      (Host, Origin, Sec-Fetch-Site, Content-Type, Authorization and the like) at most once,
 //      else 400. Node keeps the first of a repeated Host or Authorization and drops the rest, so a
 //      repeat is refused rather than read one way here and another way by anything else.
@@ -100,7 +100,7 @@ export const HEALTHZ_PATH = "/healthz";
 export const WELL_KNOWN_PATH = "/.well-known/ttasks";
 export const ASSET_PREFIX = "/assets/";
 /**
- * The page's own routes (A5 3.3: `/s/:space/…`), which a reload or a link asks for: the shell. At
+ * The page's own routes (`/s/:space/…`), which a reload or a link asks for: the shell. At
  * most five plain segments after the space (`area/<id>/project/<id>/library`), so the shape alone
  * decides and no other path becomes the shell.
  */
@@ -225,7 +225,7 @@ const refuse = (route: Route, status: number, reason: Refusal): Verdict => ({
   reason,
 });
 
-/** A2 3.8.3's checks, in order. The first that fails decides. */
+/** the checks, in order. The first that fails decides. */
 export function checkRequest(port: number, facts: RequestFacts, table: RouteTable): Verdict {
   const route = routeOf(facts.path, table);
   // 0. The form: HTTP/1.1, and no header the checks read sent twice.

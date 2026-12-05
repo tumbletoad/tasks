@@ -1,4 +1,4 @@
-// Whether a service restarts itself after it finished an interrupted update (A2 3.12.6): at its
+// Whether a service restarts itself after it finished an interrupted update: at its
 // start, when current names another version; while it runs, only when the person agreed to the
 // restart in the update that was cut off, never for an install's journal or an unreadable one.
 import { mkdtempSync, rmSync } from "node:fs";

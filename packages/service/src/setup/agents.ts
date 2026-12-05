@@ -1,4 +1,4 @@
-// `ttasks setup agents` (A3 3.13; M2.14, M4.05): TTasks's MCP server entry in each agent home of this
+// `ttasks setup agents`: TTasks's MCP server entry in each agent home of this
 // machine, which setup writes itself, one entry spliced into the app's file, and takes back
 // exactly. Never through the app's own `mcp add` or `mcp remove`: Codex's rewrites every other
 // server's table (losing comments, unknown keys and servers another program added meanwhile), and
@@ -7,26 +7,26 @@
 //
 // The agent-home table (APPS below) has one row per app: its catalogue target, its file's format,
 // the servers' table, the file's bound, and whether the app's own lock guards the file:
-// - Claude Code (A3 3.13.2): `mcpServers.<key>` in `.claude.json` (entry.ts, json-edit.ts). Claude
+// - Claude Code: `mcpServers.<key>` in `.claude.json` (entry.ts, json-edit.ts). Claude
 //   Code rewrites that file while a session runs, under a lock of its own, which setup takes for
 //   the last step of its write (app-lock.ts).
-// - Codex (A3 3.13.4): one `[mcp_servers.<key>]` table in `config.toml` with the ticket's variable
+// - Codex: one `[mcp_servers.<key>]` table in `config.toml` with the ticket's variable
 //   and the cold-start allowance, through machine.toml's format-keeping editor (config/edit.ts).
-// - Claude Desktop (A3 3.13.3): `mcpServers.<key>` in `claude_desktop_config.json`. Setup never
+// - Claude Desktop: `mcpServers.<key>` in `claude_desktop_config.json`. Setup never
 //   creates that file: the app makes it the first time its developer settings are opened.
 // Every write is a new file written and flushed beside the old one, then the file read again and
 // compared just before the new one is renamed over it, with its mode; a file that changed
 // meanwhile is left alone, and one that was not there is linked into place exclusively. The Codex
-// app and T3 Code have no entry of their own (A3 3.13.5, 3.13.6): they read the homes of the CLIs,
+// app and T3 Code have no entry of their own: they read the homes of the CLIs,
 // so they are hosts of those homes (hosts.ts). T3's settings are read, never written.
 //
 // What setup changes, and only that: the entry named after the product (brand's MCP_SERVER_KEY).
 // Never a trust or approval setting, a permission, a hook, another server's entry, a managed file
-// or a key setup did not write; never a sign-in file or a token (A3 3.13.1).
+// or a key setup did not write; never a sign-in file or a token.
 //
 // - Before anything is written, the home's record is written ("applying"): the app, the home, the
 //   entry exactly as setup intends it and what the write makes beside it. It holds no copy of the
-//   file and no other key's value (A3 3.13.1: these files hold other servers' secrets). `--remove`
+//   file and no other key's value (these files hold other servers' secrets). `--remove`
 //   takes back only an entry that is still exactly that one; one the person changed is theirs.
 // - A home gets its access (its agent-home row, Access) only once its entry is in place, and only
 //   from the apply the person asked for. Turning it off asks for the revoke first, before anything
@@ -113,7 +113,7 @@ export { CODEX_STARTUP_TIMEOUT_SEC } from "./entry.ts";
 
 /** One row of the agent-home table: how setup reads and writes an app's entry. */
 interface AppRow {
-  /** The app's catalogue target (A4 3.2): its label, its home folders and their variable. */
+  /** The app's catalogue target: its label, its home folders and their variable. */
   readonly target: BuiltInTargetId;
   readonly format: EntryFormat;
   /** The servers' table in the app's file. */
@@ -156,11 +156,11 @@ const CLAUDE_FILE = ".claude.json";
 const CODEX_FILE = "config.toml";
 /** The label of each app, from the catalogue. */
 export const appLabel = (app: AgentApp): string => targetDef(APPS[app].target).label;
-/** Other apps that read a home's entry (A3 3.13.5, 3.13.6): attribution can say "via T3". */
+/** Other apps that read a home's entry: attribution can say "via T3". */
 export const HOSTS = ["codex-app", "t3"] as const;
 export type Host = (typeof HOSTS)[number];
 
-/** One agent home: where an app reads its MCP servers (A3 "agent home"). */
+/** One agent home: where an app reads its MCP servers. */
 export interface AgentHome {
   readonly app: AgentApp;
   /** The home folder: `~/.claude`, `~/.codex`, `~/.codex-work`, one a variable names, or the folder of Claude Desktop's file. */
@@ -171,11 +171,11 @@ export interface AgentHome {
   readonly isDefault: boolean;
   /** The variable that selects a home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`), from the catalogue. */
   readonly variable: string;
-  /** The A4 instance the entry names (`--instance`). */
+  /** The launch instance the entry names (`--instance`). */
   readonly instance: string;
   /**
    * The instance is setup's proposal (detection's, T3's or Claude Desktop's), not one machine.toml
-   * names: setup may give the home a free one instead (A3 3.7.8, `survey`).
+   * names: setup may give the home a free one instead (`survey`).
    */
   readonly proposed?: boolean;
   readonly account: string;
@@ -186,7 +186,7 @@ export interface AgentHome {
    * never homes of their own, so Codex run in one of them reads this entry.
    */
   readonly shadows?: readonly string[];
-  /** A3 3.12 rules 3 and 4: machine.toml lists the file, or another git repository tracks it. */
+  /** Machine.toml lists the file, or another git repository tracks it. */
   readonly managed: boolean;
   /**
    * The space of the home's access: its live row's, else the one its `applied` records name. Every
@@ -248,7 +248,7 @@ export type OutcomeReason =
   | "busy"
   /** The service did not give the home its agent-home row, so its entry was taken out again. */
   | "grant_failed"
-  /** The service refused the row: another home's live row holds this instance (A3 3.7.8). */
+  /** The service refused the row: another home's live row holds this instance. */
   | "instance_taken"
   /** No service said whether the home's access is live, so nothing that needs it was done. */
   | "access_unknown"
@@ -331,14 +331,14 @@ export interface SetupInput {
   readonly envKind?: BaseKind;
   /** `<state>`: setup's record lives in `<state>/setup/`. */
   readonly stateDir: string;
-  /** TTasks's stable command, which every entry runs (A2 3.12; never a moving version). */
+  /** TTasks's stable command, which every entry runs (never a moving version). */
   readonly tasks: string;
   readonly detection: Detection;
-  /** machine.toml's instances: a home they name gets their ID (A4 3.2). */
+  /** machine.toml's instances: a home they name gets their ID. */
   readonly instances: readonly Instance[];
   /**
    * The service's live agent-home rows, when the caller asked for them (`setup/homes`): a home
-   * setup proposes an instance for gets one that no other home's row holds (A3 3.7.8).
+   * setup proposes an instance for gets one that no other home's row holds.
    */
   readonly rows?: readonly {
     readonly app: string;
@@ -352,9 +352,9 @@ export interface SetupInput {
   }[];
   /** The spaces the service serves, when the caller asked: access for another is not offered. */
   readonly served?: readonly string[];
-  /** machine.toml's `[setup.managed] paths` (A3 3.12 rule 4). Default: none. */
+  /** machine.toml's `[setup.managed] paths`. Default: none. */
   readonly managedPaths?: readonly string[];
-  /** git's command for A3 3.12 rule 3, as an argv prefix. Default: `git` on `env`'s PATH. */
+  /** git's command for the managed check, as an argv prefix. Default: `git` on `env`'s PATH. */
   readonly git?: readonly string[];
   /** macOS: the system's Applications folder (the Codex app's engine). Default: /Applications. */
   readonly systemApplications?: string;
@@ -425,8 +425,8 @@ export function homeDigest(platform: NodeJS.Platform, home: string): string {
 // The homes
 
 /**
- * The home an instance runs, and whether it is the app's default: launch's rule (A4 3.2,
- * `instanceHome` in @ttasks/launch), so setup registers the entry in the home the agent uses.
+ * The home an instance runs, and whether it is the app's default: launch's rule
+ * (`instanceHome` in @ttasks/launch), so setup registers the entry in the home the agent uses.
  */
 function homeOf(
   instance: Instance,
@@ -498,7 +498,7 @@ function sameFile(a: string, b: string): boolean {
 }
 
 /**
- * Rules 3 and 4 of A3 3.12, judged once per home and run. Rule 3 asks git (managed.ts). The
+ * The managed-file rules, judged once per home and run. Rule 3 asks git (managed.ts). The
  * instruction block judges its file with the same function (block.ts).
  */
 export async function managedFile(input: SetupInput, file: string, home: string): Promise<boolean> {
@@ -568,7 +568,7 @@ function hostsOf(
 }
 
 /**
- * Every agent home: the homes detection found (A4 3.2: `.claude`, `.claude-<suffix>` or
+ * Every agent home: the homes detection found (`.claude`, `.claude-<suffix>` or
  * `.claude_<suffix>`, the same for `.codex`, and the home a variable names), the homes of
  * machine.toml's instances that are folders, the homes T3's enabled provider instances use, and
  * Claude Desktop's configuration folders. A home an instance names takes the instance's ID and
@@ -618,7 +618,7 @@ export async function agentHomes(
         (app === "claude-desktop" ||
           samePath(platform, homeOf(i, app, userHome, platform).path, path)),
     );
-    // The instance's own selection wins (A4 3.2): one that names the default folder by its variable
+    // The instance's own selection wins: one that names the default folder by its variable
     // runs Claude Code with `.claude.json` inside that folder, so that is the file of its entry.
     const isDefault =
       owner === undefined || app === "claude-desktop"
@@ -658,7 +658,7 @@ export async function agentHomes(
     if (!p.isAbsolute(path) || !input.isFolder(path)) continue;
     await add(app, path, isDefault, instance.id, instance.account);
   }
-  // T3's homes (A3 3.13.6 step 2): the same homes as the CLIs on most machines, so usually only
+  // T3's homes: the same homes as the CLIs on most machines, so usually only
   // their host changes; a home only T3 uses is offered like any other.
   for (const t3 of found.t3) {
     if (!input.isFolder(t3.home)) continue;
@@ -687,7 +687,7 @@ export function commandOf(detection: Detection, app: AgentApp): readonly string[
 
 /**
  * The app's command that reads a home, which doctor asks (`mcp get`): the app's own as detection
- * found it, else, for the home the Codex app reads, the app's bundled engine (A3 3.13.5).
+ * found it, else, for the home the Codex app reads, the app's bundled engine.
  * Undefined for Claude Desktop, which has none.
  */
 export function commandFor(input: SetupInput, home: AgentHome): readonly string[] | undefined {
@@ -843,7 +843,7 @@ function readJson(
 }
 
 function readToml(text: string): { parent: boolean; entry: unknown } | Refusal {
-  // A file another tool generates: a comment near its top says so (A3 3.12 rule 2).
+  // A file another tool generates: a comment near its top says so.
   if (markedAsGenerated(text, "toml")) return "managed";
   const parsed = parseToml(text);
   if (!parsed.ok) return "invalid_file";
@@ -899,7 +899,7 @@ const digestOf = (home: AgentHome, read: FileRead): string | null =>
       : null;
 
 /**
- * T3's settings, read-only through the same reader (A3 3.13.6 step 1): the provider instances of
+ * T3's settings, read-only through the same reader: the provider instances of
  * a driver TTasks knows, with their homes, or undefined when T3 is not on this machine. A file that
  * is not there, or that setup does not accept, leaves T3's default instances (`file` says which).
  *
@@ -1153,13 +1153,13 @@ async function unrecorded(input: SetupInput): Promise<HomeView[]> {
 }
 
 /**
- * A3 3.7.8 "one home per instance": each home whose instance setup proposes (no record, no
+ * Each home whose instance setup proposes (no record, no
  * machine.toml instance) keeps its proposal when no one else holds it, else gets the first free
  * `<proposal>-2`, `-3`, … An ID is held by `manual` (the hand-made entry's), by any instance
  * machine.toml names, by a home setup registered (its record), by a home a machine.toml instance
  * names, by another home's live row in the service (`input.rows`), and by a home earlier in the
- * survey. Claude Desktop's folders do not hold one against each other: the app uses one of them
- * (A3 3.13.3). The order is the survey's, so the preview and its apply propose the same IDs.
+ * survey. Claude Desktop's folders do not hold one against each other: the app uses one of them.
+ * The order is the survey's, so the preview and its apply propose the same IDs.
  */
 function freeInstances(
   input: SetupInput,
@@ -1212,7 +1212,7 @@ function freeInstances(
 
 /**
  * The `--instance` an entry's arguments name, read with the bridge's own parser: the ID, null for
- * an entry without one (a hand-made entry, A3 3.7.4), or undefined for arguments the bridge would
+ * an entry without one (a hand-made entry), or undefined for arguments the bridge would
  * refuse or an entry that is not `<command> mcp …`.
  */
 export function entryInstance(entry: unknown): string | null | undefined {
@@ -1233,7 +1233,7 @@ function entryArgs(
 }
 
 /**
- * What a person takes out of a home's file by hand to remove an entry of TTasks's name (A3 3.7.8):
+ * What a person takes out of a home's file by hand to remove an entry of TTasks's name:
  * the one table or member, in the home's own file. Never a command: a pasted command runs in
  * whatever shell and account it is pasted into, which can be another home's.
  */
@@ -1280,7 +1280,7 @@ function tomlText(value: unknown): string {
   }
 }
 
-/** The homes T3's enabled provider instances use (A3 3.13.6), for doctor's `t3.homes`. */
+/** The homes T3's enabled provider instances use, for doctor's `t3.homes`. */
 export function t3HomesOf(input: HostsInput): readonly T3Home[] {
   const settings = t3SettingsOf(input);
   return settings === undefined ? [] : t3Homes(settings);
@@ -1289,7 +1289,7 @@ export function t3HomesOf(input: HostsInput): readonly T3Home[] {
 // ---------------------------------------------------------------------------------------------
 // The change
 
-/** The environment of the app's command for a home (A4 3.8's rule for the home variables). */
+/** The environment of the app's command for a home (the rule for the home variables). */
 export function commandEnv(
   input: Pick<SetupInput, "env" | "platform">,
   home: AgentHome,
@@ -1312,7 +1312,7 @@ export function commandEnv(
   return { env: { ...env, ...set }, set, unset: unset.sort() };
 }
 
-/** The entry's argv: TTasks's command with the bridge's arguments (A3 3.13.2-3.13.4). */
+/** The entry's argv: TTasks's command with the bridge's arguments. */
 export function entryArgv(tasks: string, home: AgentHome, space: string): string[] {
   return [tasks, "mcp", "--space", space, "--instance", home.instance, "--app", home.app];
 }
@@ -1498,7 +1498,7 @@ function fileThere(path: string): boolean {
 /**
  * The plan of a preview: each selected home's change, for the space new entries name. Claude
  * Desktop has one configuration file in use: when the selection holds several, none is changed
- * until `--home` names one (A3 3.13.3: "setup shows them and asks"). Every file there counts, one
+ * until `--home` names one ("setup shows them and asks"). Every file there counts, one
  * setup refuses to read too: the app may be using it.
  */
 export function planOf(input: SetupInput, views: readonly HomeView[], space: string): PlanItem[] {
@@ -1519,7 +1519,7 @@ export function planOf(input: SetupInput, views: readonly HomeView[], space: str
 }
 
 /**
- * The plan's token (A3 3.13.1): a digest of what apply would do in the selected homes, which the
+ * The plan's token: a digest of what apply would do in the selected homes, which the
  * preview prints and `--apply --plan` checks again under the lock, so apply does exactly what the
  * preview showed or refuses. It covers the space, each settings file with its home, instance,
  * account, hosts, space and access (everything the home's row names, and whether apply gives it),

@@ -1,10 +1,10 @@
-// This machine's identity, `<state>/machine.json` (A6 3.4, A2 3.2.3). A space's writer needs it:
+// This machine's identity, `<state>/machine.json`. A space's writer needs it:
 // the writer registers the machine on a space's first open and writes only where this machine is
-// the space's authority (A1 3.6).
+// the space's authority.
 //
-// M1.08 keeps the minimum the writer needs: `machine_id` (A1's ID scheme, never derived from the
+// The file keeps the minimum the writer needs: `machine_id` (the ID scheme, never derived from the
 // host name), the display name and the creation time. The host fingerprint, the machine keys and
-// the copy detection that compares them arrive with A6's steps, which add their fields to this
+// the copy detection that compares them arrive later, and add their fields to this
 // file. A file that exists is never rewritten here, so their fields survive.
 import { readFileSync } from "node:fs";
 import { hostname } from "node:os";

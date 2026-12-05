@@ -1,21 +1,21 @@
-// What this machine keeps about each space, outside every space folder (A1 3.1 "Machine-local
-// state"): `<state>/spaces/<space_id>.json`. These entries matter to the service now:
+// What this machine keeps about each space, outside every space folder:
+// `<state>/spaces/<space_id>.json`. These entries matter to the service now:
 //
-// - `backup.dir`: the machine-local backup folder (A1 3.18). The service only reads it: no command
+// - `backup.dir`: the machine-local backup folder. The service only reads it: no command
 //   writes it. Default: `<backups>/<space ID>`, beside the TTasks home (backupsFolderOf).
-// - `seen`: A6 3.5's `spaces_seen` entry, `{epoch, incarnation}`: the highest epoch this machine
-//   has seen for the space. A claim and a restore in place go above it (A1 3.18,
-//   `knownEpochs`). The service records it when a writer opens the space as its authority and
-//   after a claim or a restore. A6's stale-restore detection adds `last_seq` with its step.
-// - `synced_folder_confirmed`: the folder the person confirmed is excluded from sync (A1 3.2, "It
+// - `seen`: the `spaces_seen` entry, `{epoch, incarnation}`: the highest epoch this machine
+//   has seen for the space. A claim and a restore in place go above it
+//   (`knownEpochs`). The service records it when a writer opens the space as its authority and
+//   after a claim or a restore. A stale-restore detection would add `last_seq`.
+// - `synced_folder_confirmed`: the folder the person confirmed is excluded from sync ("It
 //   is excluded, open anyway"), by its canonical real path, and when. Per machine and per path: a
 //   space in another folder (renamed, or restored there) asks again.
 // - `writer_folder`: the folder of the copy that last opened as this machine's writer, by its
-//   canonical real path, and when (A2 3.1). Copies of one space (a restored copy, claimed) share
+//   canonical real path, and when. Copies of one space (a restored copy, claimed) share
 //   this file, and at a start the copy in this folder opens first, so the copy the person last
 //   wrote to keeps the writer when another copy could take it. Written at every writer open and by
 //   `space open` of the copy that writes; when its folder is not listed, `seen` decides (spaces.ts).
-// - `failed_migrations`: the migrations that failed on this machine (A1 3.17), each with the
+// - `failed_migrations`: the migrations that failed on this machine, each with the
 //   product build that tried, the revision it was to reach, the state of the database it was tried
 //   on (its revision, epoch, incarnation and last_seq), its code, its barrier backup's name and
 //   when. No path and no text of the person. A later open by the same build on the same state does
@@ -64,7 +64,7 @@ export interface BuildIdentity {
 }
 
 /**
- * A migration that failed on this machine (A1 3.17): the build that tried it, and the state
+ * A migration that failed on this machine: the build that tried it, and the state
  * of the database it was tried on as the migration runner reported it (MigrationAttempt).
  * Revisions are user_version values.
  */
@@ -93,9 +93,9 @@ export interface SpaceSettings {
   /** The machine-local backup folder, when one is set and is an absolute path. */
   readonly backupDir?: string;
   readonly seen?: Seen;
-  /** The canonical folder the person confirmed is excluded from sync (A1 3.2). */
+  /** The canonical folder the person confirmed is excluded from sync. */
   readonly syncedFolderConfirmed?: string;
-  /** The canonical folder of the copy that last opened as this machine's writer (A2 3.1). */
+  /** The canonical folder of the copy that last opened as this machine's writer. */
   readonly writerFolder?: string;
   /** The migrations that failed here and read back whole, oldest first. */
   readonly failedMigrations?: readonly FailedMigration[];
@@ -189,7 +189,7 @@ const isCount = (value: unknown): value is number =>
 
 /** A build's version or label: short and plain (scripts/build checks the real ones). */
 const BUILD_WORD = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
-/** A revision as A1 writes it, `major.minor` (schema.ts encodes it as major × 1000 + minor). */
+/** A revision, `major.minor` (schema.ts encodes it as major × 1000 + minor). */
 const REVISION = /^(0|[1-9][0-9]{0,6})\.(0|[1-9][0-9]{0,2})$/;
 /** A barrier backup's name (storage's backup names), never a path. */
 const BACKUP_NAME = /^pre-migrate-[0-9A-Za-z.-]{1,100}$/;
@@ -446,7 +446,7 @@ export const failedOn = (failure: FailedMigration, build: BuildIdentity, on: Tri
 
 /**
  * Records that `build` tried to migrate the space on the state `attempt` names and that it failed
- * with `code` (A1 3.17). The entries of other builds go, an entry for the same state is
+ * with `code`. The entries of other builds go, an entry for the same state is
  * replaced, and the newest MAX_FAILED_MIGRATIONS stay. Other fields are kept.
  */
 export function recordFailedMigration(
@@ -487,8 +487,8 @@ export function recordFailedMigration(
 }
 
 /**
- * Forgets the space's failed migrations: after a successful migration or a restore in place
- * (A1 3.17). Writes only when the file names some; other fields are kept. Returns whether
+ * Forgets the space's failed migrations: after a successful migration or a restore in place.
+ * Writes only when the file names some; other fields are kept. Returns whether
  * the file changed.
  */
 export function clearFailedMigrations(state: string, spaceId: Id<"sp">): boolean {

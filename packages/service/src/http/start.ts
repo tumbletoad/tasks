@@ -1,4 +1,4 @@
-// The browser's way into the service, as one running part of the hub (A2 3.8): the grants table in
+// The browser's way into the service, as one running part of the hub: the grants table in
 // service.sqlite, the port decision, the listener, the retry of a busy persisted port, and the
 // block when another user holds or held the port. The hub starts it after the local endpoint is
 // bound and before `ready`, reports `status()` in service.json and `service/status`, and stops it
@@ -46,12 +46,12 @@ import {
 import { ServiceDb } from "./service-db.ts";
 import { nodeHttpTimers, type StartHttpTimer } from "./timers.ts";
 
-/** What service.json's `http` and `service/status` say (A2 3.2.3). */
+/** What service.json's `http` and `service/status` say. */
 export interface HttpStatus {
   readonly host: "127.0.0.1";
   /** The port the UI is served on now; when blocked, the persisted port it is not served on. */
   readonly port: number | null;
-  /** machine.toml's `[http] port` (A2 3.8.2), when one is persisted. */
+  /** machine.toml's `[http] port`, when one is persisted. */
   readonly persisted: number | null;
   /** The persisted port was busy with this user's own process: a port for this run only. */
   readonly moved: boolean;
@@ -61,7 +61,7 @@ export interface HttpStatus {
 
 /** How the hub starts the listener. Every field has the product's default. Tests pass others. */
 export interface HttpStart {
-  /** A first start's candidates (A2 3.8.2: 7713 to 7733). Tests pass ports they own, or [0]. */
+  /** A first start's candidates (7713 to 7733). Tests pass ports they own, or [0]. */
   readonly ports?: readonly number[];
   /** Write the chosen port to machine.toml (default true). */
   readonly persist?: boolean;
@@ -73,7 +73,7 @@ export interface HttpStart {
   readonly now?: () => number;
   /** A steady clock in ms, for the Agent Monitor's pace and ages. Default: performance.now(). */
   readonly steady?: () => number;
-  /** A built UI folder (packages/web, M2.13), or a bundle. Default: page.ts's minimal shell. */
+  /** A built UI folder (packages/web), or a bundle. Default: page.ts's minimal shell. */
   readonly ui?: string | UiBundle;
   /** Which commits a feed subscriber sees (v1: all). */
   readonly visible?: Visibility;
@@ -135,7 +135,7 @@ export interface RunningHttp {
   status(): HttpStatus;
   /** `ui/mint_code`: a code and the port to use it on, or the reason there is none. */
   mintCode(): { code: string; port: number; persisted: number | null; moved: boolean };
-  /** `ttasks service port <n> [--reuse]` (A2 3.8.2 step 5): machine.toml and the observations. */
+  /** `ttasks service port <n> [--reuse]`: machine.toml and the observations. */
   setPort(port: number, reuse: boolean): Promise<void>;
   close(): Promise<void>;
 }
@@ -165,7 +165,7 @@ const OS_WORD: Readonly<Partial<Record<NodeJS.Platform, "linux" | "windows" | "m
   darwin: "macos",
 };
 
-/** Starts the listener (A2 3.8.1, 3.8.2). Resolves with it bound, moved or blocked. */
+/** Starts the listener. Resolves with it bound, moved or blocked. */
 export async function startHttp(options: HttpOptions): Promise<RunningHttp> {
   const limits: HttpLimits = { ...DEFAULT_HTTP_LIMITS, ...options.limits };
   const now = options.now ?? Date.now;
@@ -292,7 +292,7 @@ export async function startHttp(options: HttpOptions): Promise<RunningHttp> {
     moved,
   });
 
-  // A2 3.8.2 step 6: while moved, the persisted port is tried again every 60 s.
+  // While moved, the persisted port is tried again every 60 s.
   const scheduleRetry = (target: number) => {
     let busy = false;
     const timer = timers({ kind: "port_retry", conn: undefined, ms: PORT_RETRY_MS }, () => {

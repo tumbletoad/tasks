@@ -1,4 +1,4 @@
-// The launch shim end to end (A7 3.9 M2.08, A4 3.6.3, 3.9.3, A4 5.1 "Shim re-attachment"): a real
+// The launch shim end to end: a real
 // service in this process, `ttasks shim <ticket>` as a real child process started the way a
 // terminal would, and a fake agent as the shim's child. Fixture data and temporary folders only.
 import { spawn } from "node:child_process";

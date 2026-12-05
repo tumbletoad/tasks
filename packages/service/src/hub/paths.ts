@@ -1,6 +1,6 @@
-// Machine-local locations (A2 3.2.1, 3.2.2) and the install ID that namespaces them (A2 S30).
+// Machine-local locations and the install ID that namespaces them.
 //
-// Three places per machine, the same on every OS (A2 3.2.1):
+// Three places per machine, the same on every OS:
 // - the person's data and configuration in `~/.ttasks/` (`%USERPROFILE%\.ttasks\`): `config/`,
 //   `state/`, `cache/` and `spaces/`. Removing or updating the program never touches it.
 // - the spaces' backups beside it, in `~/.ttasks-backups/<space ID>/`, so that removing the data
@@ -25,12 +25,12 @@ import { posix, win32 } from "node:path";
 import { MAX_SOCKET_PATH_BYTES } from "@ttasks/bridge/protocol";
 import { DATA_FOLDER, envVar, PRODUCT_ID, SKILLS_FOLDER, SPACES_FOLDER } from "@ttasks/brand";
 /**
- * A1's ID alphabet (Crockford's base32, lower case): storage's ID_ALPHABET, which paths.test.ts
+ * the ID alphabet (Crockford's base32, lower case): storage's ID_ALPHABET, which paths.test.ts
  * holds this equal to. Kept here so the CLI finds the service without loading storage.
  */
 export const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 
-/** The service's files in `<state>` that clients read (A2 3.2.3, 3.6.1). */
+/** The service's files in `<state>` that clients read. */
 export const SERVICE_JSON = "service.json";
 export const IPC_KEY = "ipc.key";
 
@@ -58,10 +58,10 @@ export function hostFacts(
   return { platform, env, accountHome, uid: process.getuid?.() };
 }
 
-/** The folders of one install (A2 3.2.1). All absolute. */
+/** The folders of one install. All absolute. */
 export interface Layout {
   readonly platform: NodeJS.Platform;
-  /** `<root>`: the program's install root, with `versions/` and `current` (A2 3.12.2). */
+  /** `<root>`: the program's install root, with `versions/` and `current`. */
   readonly root: string;
   /** The folder of the command: `ttasks` (a link) on Linux and macOS, the stable launchers on Windows. */
   readonly bin: string;
@@ -73,7 +73,7 @@ export interface Layout {
   readonly logs: string;
   readonly crash: string;
   readonly tmp: string;
-  /** A4's TTasks-owned work folders. */
+  /** The launches' TTasks-owned work folders. */
   readonly workdirs: string;
   /** The folder a new space goes into by default: `<data>/spaces/<slug>`. */
   readonly spaces: string;
@@ -85,7 +85,7 @@ export interface Layout {
   readonly home: string | undefined;
 }
 
-/** The file in a TTASKS_HOME install's root that makes the launchers set TTASKS_HOME (A2 3.12.3). */
+/** The file in a TTASKS_HOME install's root that makes the launchers set TTASKS_HOME. */
 export const HOME_MARKER = "home.marker";
 
 /** A layout that cannot be resolved: no home folder, or a TTASKS_HOME that is not absolute. */
@@ -103,7 +103,7 @@ const envText = (facts: HostFacts, name: string): string | undefined => {
   return value === undefined || value === "" ? undefined : value;
 };
 
-/** The user's home folder by A2 3.2.2 rule 1. */
+/** The user's home folder. */
 export function homeFolder(facts: HostFacts): string {
   const path = pathFor(facts.platform);
   const candidates =
@@ -116,7 +116,7 @@ export function homeFolder(facts: HostFacts): string {
 }
 
 /**
- * The folders of this install (A2 3.2.1, 3.2.2 rule 3): the program in
+ * The folders of this install: the program in
  * `~/.local/share/ttasks`, the command in `~/.local/bin`, the data in `~/.ttasks`, on every OS. A
  * TTASKS_HOME install keeps all three in its one root: `<root>/bin` and the data folders beside
  * `versions/` and `current`.
@@ -175,7 +175,7 @@ export function defaultSpaceFolder(
 }
 
 // ---------------------------------------------------------------------------------------------
-// The install ID (A2 3.2.1, S30)
+// The install ID (S30)
 
 /** Characters in an install ID: 10 base32 characters, 50 bits of the hash. */
 export const INSTALL_ID_LENGTH = 10;
@@ -201,8 +201,8 @@ export function canonicalStatePath(resolved: string, platform: NodeJS.Platform):
 
 /**
  * The install ID: the first 10 characters of the lowercase, unpadded base32 of SHA-256 over
- * "ttasks-install\n" and the canonical state path. The alphabet is A1's ID alphabet (Crockford's,
- * lowercase), which A2's example `q7mw2c4k9x` uses, so an install ID reads like TTasks's other IDs.
+ * "ttasks-install\n" and the canonical state path. The alphabet is the ID alphabet (Crockford's,
+ * lowercase), as in `q7mw2c4k9x`, so an install ID reads like TTasks's other IDs.
  */
 export function installId(canonicalState: string): string {
   const digest = createHash("sha256").update(`${PRODUCT_ID}-install\n${canonicalState}`).digest();
@@ -242,17 +242,17 @@ export type PipeEndpointPlan = {
 
 export interface RuntimeNames {
   readonly endpoint: UnixEndpointPlan | PipeEndpointPlan;
-  /** A4's launch folders. */
+  /** The launch folders. */
   readonly launch: string;
   /** Linux: `/run/user/<uid>/ttasks-<install-id>/` when the per-user runtime folder is usable. */
   readonly runtimeDir: string | undefined;
 }
 
-/** The per-user runtime folders: `/run/user` (A2 3.2.1). Tests pass another. */
+/** The per-user runtime folders: `/run/user`. Tests pass another. */
 export const RUN_USER_BASE = "/run/user";
 
 /**
- * The runtime names of one install (A2 3.2.1, 3.4). On Linux the per-user runtime folder is
+ * The runtime names of one install. On Linux the per-user runtime folder is
  * `<base>/<uid>`, never XDG_RUNTIME_DIR, and it is used only when `usable` says it is a private
  * folder of this user. Otherwise the socket and the launch folders go under `<state>`.
  */
@@ -296,6 +296,6 @@ export function runtimeNames(
   };
 }
 
-/** The pipe name for one start: the install ID, then the instance ID (A2 3.2.3). */
+/** The pipe name for one start: the install ID, then the instance ID. */
 export const pipeName = (plan: PipeEndpointPlan, instance: string): string =>
   `${plan.prefix}${instance}`;

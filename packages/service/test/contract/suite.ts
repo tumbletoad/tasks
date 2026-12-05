@@ -1,7 +1,7 @@
-// The contract suite of the request path (A3 3.2.1: every entry's examples are "used by tests and
-// docs"; A7 3.8 M1.10, 3.9 M2.03). It is written against a transport, so every face runs the same
+// The contract suite of the request path: every entry's examples are used by tests and docs. It is
+// written against a transport, so every face runs the same
 // suite: the request path in-process, ttasks-local/1's op/call, the CLI's --json, MCP in both eras
-// and HTTP (M2.12). Import it from `@ttasks/service/test/contract` and pass a transport over a
+// and HTTP. Import it from `@ttasks/service/test/contract` and pass a transport over a
 // `contractWorld`.
 //
 // It builds the examples' world through the transport itself (only registry operations), as far
@@ -48,7 +48,7 @@ const requestIdOf = (n: number): string =>
 /** Who calls: the example's actor. The transport maps it to a connection class of its face. */
 export type Actor = "agent" | "user";
 
-/** A transport's failure with A3's error body (A3 3.5). */
+/** A transport's failure with the registry's error body. */
 export class ContractError extends Error {
   readonly body: ErrorBody;
   constructor(body: ErrorBody) {
@@ -457,7 +457,7 @@ export async function contractWorld(
   };
 }
 
-/** What one example gives in M1 when its feature is a later step's. */
+/** What one example gives when its feature is not built yet. */
 interface Later {
   readonly owner: string;
   readonly why: string;
@@ -1008,9 +1008,9 @@ async function partsNow(t: ContractTransport, entry: string, answer: Value): Pro
 }
 
 // ---------------------------------------------------------------------------------------------
-// The grant gate on every face that carries an agent home's call (A3 3.7.8)
+// The grant gate on every face that carries an agent home's call
 
-/** A3 3.5's body for a space the agent home is not granted: one body, whatever the face. */
+/** the body for a space the agent home is not granted: one body, whatever the face. */
 export const GRANT_BODY: ErrorBody = {
   code: "forbidden",
   message: "This agent is not registered for this space.",
@@ -1107,8 +1107,9 @@ const GRANT_CALLS: readonly [string, (n: number) => Record<string, unknown>][] =
 ];
 
 /**
- * `forbidden` with rule `grant` through one face (A3 3.7.8, 3.5): every agent tool's call from an
- * agent home that is not granted the world's space gives A3's body, or its text form where the
+ * `forbidden` with rule `grant` through one face: every agent tool's call from an
+ * agent home that is not granted the world's space gives the registry's body, or its text form
+ * where the
  * face has only text, and changes nothing.
  */
 export function grantSuite(name: string, open: () => Promise<GrantTransport>): void {
@@ -1252,7 +1253,7 @@ export function contractSuite(name: string, open: () => Promise<ContractTranspor
                 meaning(entry.name, example.output as Value),
               );
             }
-            // The same write sent again, as after a lost answer, gets what the write did (A3 3.4.1),
+            // The same write sent again, as after a lost answer, gets what the write did,
             // its as_of included, whatever was written in between: here, a change to everything the
             // answer names. Its names and lists are the space's now, read again before anything else
             // is.

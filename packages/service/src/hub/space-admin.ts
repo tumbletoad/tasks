@@ -1,8 +1,8 @@
 // The space verbs' storage work that needs a SQLite connection of its own and no writer of a live
-// space (A1 3.18, A2 3.10.1): create a space folder, take a manual backup, export a bundle,
+// space: create a space folder, take a manual backup, export a bundle,
 // restore a backup or a bundle into a new folder. Each job runs in a worker thread of its own
 // (space-admin-entry.ts), as the maintenance worker does: the main thread holds no SQLite
-// connection (A1 3.9). Content-free replies: an error crosses as its code only, never a message
+// connection. Content-free replies: an error crosses as its code only, never a message
 // that could name a path.
 import { Worker } from "node:worker_threads";
 import type { BackupHistory, Id } from "@ttasks/storage";
@@ -15,7 +15,7 @@ export type AdminJob =
       readonly refPrefix?: string;
       readonly takenPrefixes: readonly string[];
       readonly machineId: Id<"m">;
-      /** The label of the space's human, the `user` of A3 3.7.4. */
+      /** The label of the space's human, `user`. */
       readonly ownerLabel: string;
     }
   | { readonly kind: "backup"; readonly folder: string; readonly backupDir: string }
@@ -24,7 +24,7 @@ export type AdminJob =
       readonly folder: string;
       readonly mode: "backup" | "fork";
       readonly withJsonl: boolean;
-      /** Folders no file of the bundle may come from: the secrets folder (A6 3.16.4). */
+      /** Folders no file of the bundle may come from: the secrets folder. */
       readonly secretFolders: readonly string[];
     }
   | {
@@ -35,7 +35,7 @@ export type AdminJob =
       readonly spaceId?: Id<"sp">;
     }
   | {
-      /** The newest backup of the space that verifies, into a new folder (A1 3.2). */
+      /** The newest backup of the space that verifies, into a new folder. */
       readonly kind: "restore-latest";
       readonly backupDir: string;
       readonly spaceId: Id<"sp">;
@@ -43,7 +43,7 @@ export type AdminJob =
       /** The incarnation of the copy this machine serves, when known: its history is taken first. */
       readonly incarnation?: Id<"ai">;
     }
-  /** The rows that can still be read, into `exchange/rescued/` (A1 3.2). */
+  /** The rows that can still be read, into `exchange/rescued/`. */
   | {
       readonly kind: "rescue";
       readonly folder: string;
@@ -132,7 +132,7 @@ export type AdminReply =
   | { readonly ok: true; readonly result: AdminResult }
   | { readonly ok: false; readonly code?: string; readonly backup?: string };
 
-/** A job that failed: its storage code, which maps to an error body (A3 3.5). */
+/** A job that failed: its storage code, which maps to an error body. */
 export class AdminFailed extends Error {
   override readonly name = "AdminFailed";
   readonly code: string | undefined;

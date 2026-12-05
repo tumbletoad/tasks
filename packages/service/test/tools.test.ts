@@ -1,5 +1,5 @@
-// The five tools through the request path (A3 3.4.2, 3.4.4, 3.4.6 to 3.4.8, 3.5, 3.9.6; A7 3.9
-// M2.03): status's `here`, session and skills; get_task's digest v0 with its bounds, its folder and
+// The five tools through the request path: status's `here`, session and skills; get_task's digest
+// v0 with its bounds, its folder and
 // the paging of a sections read; update_task's folder clear and description append; add_entry's links;
 // `unbound` with candidates; and the fields a later step brings, each refused with that step. A
 // service in this process, fixture text and temporary folders only.
@@ -65,7 +65,7 @@ async function add(...titles: string[]): Promise<string[]> {
 }
 /**
  * The service's host with every write sent as the user applying an import: the same human author,
- * the commit's origin `import` (A1's exchange import), which no face can send yet.
+ * the commit's origin `import` (the exchange import), which no face can send yet.
  */
 function importing(): OpsHost {
   return {
@@ -597,7 +597,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
     expect(await digestOf(ref)).toEqual({ path: stored(mine), of: "task" });
     expect(await digestOf(alone ?? "")).toBeUndefined();
     // In the text, the folder's own words are someone's data: only fixed words stand in the
-    // header (A3 3.10).
+    // header.
     const mcp = toolCaller({
       ops: w.service.ops,
       context: { space: null },
@@ -663,7 +663,7 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
       path: expect.stringMatching(/api$/u) as unknown,
       of: "task",
     });
-    // A folder is text someone gave: in the text it stands inside the data block (A3 3.10).
+    // A folder is text someone gave: in the text it stands inside the data block.
     const mcp = toolCaller({
       ops: w.service.ops,
       context: { space: null },
@@ -673,11 +673,11 @@ describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidate
     const text = (await mcp("get_task", { task: ref })).content[0].text;
     expect(text.search(/Folder: .*api\n/u)).toBeGreaterThan(text.indexOf("<<ttasks-data "));
   });
-  test("a note for agents that came through an import is data, labelled import (A3 3.10)", async () => {
+  test("a note for agents that came through an import is data, labelled import", async () => {
     const [task] = await add("Fixture imported note task");
     const ref = task ?? "";
     // The user's own note for agents, then one the user applied through an import: the same
-    // human author, with the commit's origin `import` (A1's exchange import).
+    // human author, with the commit's origin `import` (the exchange import).
     await call(
       "entry.add",
       { task: ref, kind: "note", text: "Fixture rule.", for_agents: true, request_id: rid() },

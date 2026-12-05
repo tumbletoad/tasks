@@ -1,5 +1,5 @@
 // The listener's own timers, started through one function so tests can observe and fire them
-// (the pattern of the local server, A7 3.18.1). Node's HTTP parser keeps its own deadlines
+// (the pattern of the local server). Node's HTTP parser keeps its own deadlines
 // (headers, request, keep-alive), which the listener configures and tests read back.
 import type { ServerTimer } from "../local/index.ts";
 

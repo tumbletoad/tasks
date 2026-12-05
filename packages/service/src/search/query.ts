@@ -1,4 +1,4 @@
-// The query language (A3 3.9.2): one language for `search`, `ttasks find` and the page's search box.
+// The query language: one language for `search`, `ttasks find` and the page's search box.
 //
 //   timezone "time zone" OR dst status:open,waiting area:client-work p<=2 due<7d -is:inbox
 //
@@ -18,9 +18,9 @@
 // takes, the fixed values, numbers, dates and relative times. The space's own values (statuses,
 // effort keys, areas, projects, machines) are checked when the query is planned (plan.ts).
 // `printQuery` writes the canonical form, the result's `parsed`, and parsing it again gives the
-// same query (A3 5: "Parsing, printing parsed: and parsing again gives the same query").
+// same query ("Parsing, printing parsed: and parsing again gives the same query").
 //
-// Errors are `invalid_input` with fixed sentences: no word of the query reaches a message (A3 3.5).
+// Errors are `invalid_input` with fixed sentences: no word of the query reaches a message.
 // A suggestion from this module's own vocabulary goes into the hint.
 import {
   AppError,
@@ -301,7 +301,7 @@ function tokens(text: string): Token[] {
   return out;
 }
 
-/** Reads a query. An empty query (no terms) lists by the order without text (A3 3.9.3). */
+/** Reads a query. An empty query (no terms) lists by the order without text. */
 export function parseQuery(given: string): Query {
   const text = normaliseLine(given);
   if (Array.from(text).length > QUERY_LIMITS.length) {
@@ -351,8 +351,9 @@ export function parseQuery(given: string): Query {
   if (sorts.length > 1 || groups.some((g) => g.length > 1 && sorts.some((s) => g.includes(s)))) {
     throw queryProblem("A query sorts once, outside any OR", "Use one sort:effort on its own.");
   }
-  // A word or phrase made only of characters the index's tokenizer surely drops (A1 3.12's
-  // unicode61) could match nothing and would empty the whole AND: it is left out, and `parsed` shows
+  // A word or phrase made only of characters the index's tokenizer surely drops
+  // (unicode61) could match nothing and would empty the whole AND: it is left out, and `parsed`
+  // shows
   // that. Anything else goes to the index as written, since only SQLite's own tables say for sure
   // which other characters it keeps (it keeps 🧪, and drops 😀).
   const kept = groups
@@ -428,7 +429,7 @@ export function sortOf(query: Query): Sort | undefined {
 
 /**
  * Whether the query asks for completed or archived tasks itself: then a call without a scope
- * searches every lifecycle (A3 3.9.2), so `ttasks find is:completed` finds them.
+ * searches every lifecycle, so `ttasks find is:completed` finds them.
  */
 export function namesLifecycle(query: Query): boolean {
   return termsOf(query).some(

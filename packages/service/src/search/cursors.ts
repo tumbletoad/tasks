@@ -1,4 +1,4 @@
-// Search cursors bound to a snapshot (A3 3.9.5). A search's first page freezes the ordered list of
+// Search cursors bound to a snapshot. A search's first page freezes the ordered list of
 // its matching IDs (at most SEARCH_IDS) at as_of S, and every later page reads its slice of that list,
 // so no row is skipped or repeated and the order is never computed again.
 //
@@ -6,7 +6,7 @@
 // (`c_` and 16 base32 characters, 80 random bits) for the page after it: asking with the same
 // cursor again gives the same page, so a retry after a lost answer skips nothing. A cursor belongs
 // to its space and to the caller's binding (the writer scope the call acts in: the bound session's,
-// else the connection's, A3 3.7.9), and it expires after 15 minutes unused. Each binding keeps at
+// else the connection's), and it expires after 15 minutes unused. Each binding keeps at
 // most 32; the least recently used goes first. The page read checks the space's epoch and
 // incarnation against the list's (search.ts), so a claim, transfer or restore expires it too.
 import { randomBytes } from "node:crypto";
@@ -86,7 +86,7 @@ function newCursor(): string {
   return out;
 }
 
-/** `cursor_expired` with its reason (A3 3.5), and the way on: search again. */
+/** `cursor_expired` with its reason, and the way on: search again. */
 export function cursorExpired(reason: ExpiredReason): AppError {
   return new AppError({
     code: "cursor_expired",

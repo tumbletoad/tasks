@@ -1,17 +1,17 @@
-// The local endpoint: the hub's adapter over `ttasks-local/1` (M1.09, `@ttasks/service/local`).
+// The local endpoint: the hub's adapter over `ttasks-local/1` (`@ttasks/service/local`).
 //
-// The hub owns the endpoint's name and its protection (A2 3.2.1, 3.4): it picks the socket path in
+// The hub owns the endpoint's name and its protection: it picks the socket path in
 // a user-only folder or the pipe name with this start's instance ID, removes a stale socket file,
 // and retries a pipe name that is taken (service.ts). It owns `ipc.key`, the instance ID and the
-// grants table too. The protocol library takes all of them as parameters (A2 3.6).
+// grants table too. The protocol library takes all of them as parameters.
 //
 // The rpc methods the service answers are registered in one place, `handlerTable` below. The hub
-// owns two itself (A2 3.6.4): `service/status` and `service/shutdown`, which is how a stop reaches
-// the service on Windows (A2 3.3.5). M1.10 registers `op/call` and `op/list` (the request path for
-// operations, ops/) and the `space/*` verbs (space-verbs.ts, with M3.10's `view/rebuild`),
-// M2.11 the `t3/*` verbs of `ttasks setup t3` (t3.ts), M2.14 the `setup/*` verbs of `ttasks setup
-// agents` (agent-homes.ts), `ttasks setup instances` its `instances/*` (instances.ts); later steps
-// add theirs the same way.
+// owns two itself: `service/status` and `service/shutdown`, which is how a stop reaches
+// the service on Windows. The hub registers `op/call` and `op/list` (the request path for
+// operations, ops/), the `space/*` verbs (space-verbs.ts), the `t3/*` verbs of `ttasks setup t3`
+// (t3.ts), the `setup/*` verbs of `ttasks setup
+// agents` (agent-homes.ts) and the `instances/*` of
+// `ttasks setup instances` (instances.ts); others add theirs the same way.
 //
 // The library's events go into the hub's log catalogue (`local.*` in log.ts), every word of them
 // from a closed list, so the log stays content-free by construction.
@@ -39,7 +39,7 @@ import { instanceVerbs, type InstancesHost } from "./instances.ts";
 import type { RunBlocker, RunsStatus } from "../runs/service.ts";
 import { runVerbs, type RunVerbsHost } from "../runs/verbs.ts";
 
-/** The protocols this build speaks (A2 3.6.6): the library's, listed in service.json too. */
+/** The protocols this build speaks: the library's, listed in service.json too. */
 export const PROTOCOLS = { min: PROTOCOL, max: PROTOCOL } as const;
 
 /** What a running service reports (`service/status`, `ttasks service status --json`). */
@@ -55,7 +55,7 @@ export interface ServiceStatus {
   readonly protocol: { readonly min: number; readonly max: number };
   readonly endpoint: { readonly kind: "unix" | "pipe"; readonly path: string } | null;
   readonly spaces: readonly SpaceSummary[];
-  /** The UI's listener (M2.12): its port, whether it moved, and whether it is blocked. */
+  /** The UI's listener: its port, whether it moved, and whether it is blocked. */
   readonly http?: HttpStatus | null;
   /** Whether background runs can be grouped here, and why not; null before the probe answered. */
   readonly runs?: RunsStatus;
@@ -116,13 +116,13 @@ export interface EndpointHub {
   readonly ops?: OpsHost;
   /** `ttasks space` (`space/*`). */
   readonly spaces?: SpaceVerbsHost;
-  /** The UI's HTTP listener (M2.12), once it runs. */
+  /** The UI's HTTP listener, once it runs. */
   ui?: EndpointUi | undefined;
   /** The machine's default space: `ttasks space use` (`space/use`). */
   readonly defaults?: Pick<DefaultSpace, "make">;
   /**
-   * The launch shim's methods (A4 3.6.3, `launch.*`, shim class only): launch/ (M2.08). `doctor`
-   * answers `doctor/launch` (A3 3.14), the monitor row with it; undefined while there is no launch
+   * The launch shim's methods (`launch.*`, shim class only): launch/. `doctor`
+   * answers `doctor/launch`, the monitor row with it; undefined while there is no launch
    * service to ask.
    */
   readonly launches?: {
@@ -153,7 +153,7 @@ export interface EndpointOptions {
   readonly service: { readonly version: string; readonly build: string };
   readonly protocols: { readonly min: number; readonly max: number };
   readonly hub: EndpointHub;
-  /** The grants table (A2 3.2.5). In memory until M2.12 keeps it in service.sqlite. */
+  /** The grants table. */
   readonly grants?: GrantStore;
 }
 
@@ -176,7 +176,7 @@ const REASON_WORD = /^[a-z][a-z_]{0,39}$/;
 
 /**
  * The rpc methods this service answers: the one place they are registered. The library refuses a
- * method a connection's class may not call (A2 3.6.4, 3.6.5), and answers one without a handler
+ * method a connection's class may not call, and answers one without a handler
  * with "method not found".
  */
 export function handlerTable(hub: EndpointHub): RpcHandlers {
@@ -221,9 +221,9 @@ export function handlerTable(hub: EndpointHub): RpcHandlers {
         return handler === undefined ? [] : [[name, handler]];
       }),
     ),
-    // A4 3.6.3: the shim's claim, attach and reports. Each checks its own credential.
+    // The shim's claim, attach and reports. Each checks its own credential.
     ...hub.launches?.handlers(),
-    // `ttasks doctor` (A3 3.14): the launch rows' facts (`take`: `--live` takes the login shell's
+    // `ttasks doctor`: the launch rows' facts (`take`: `--live` takes the login shell's
     // snapshot now), and the sessions row's.
     "doctor/launch": async (params) =>
       (await hub.launches?.doctor?.(params["take"] === true)) ?? {
@@ -233,7 +233,7 @@ export function handlerTable(hub: EndpointHub): RpcHandlers {
       },
     "doctor/sessions": () => (hub.bridges === undefined ? null : sessionFacts(hub.bridges)),
     "service/status": () => hub.status(),
-    // A2 3.8.4 step 1: a one-time code for `ttasks open`, and the port to use it on.
+    // A one-time code for `ttasks open`, and the port to use it on.
     "ui/mint_code": () => {
       if (hub.ui === undefined) {
         throw new AppError({
@@ -245,7 +245,7 @@ export function handlerTable(hub: EndpointHub): RpcHandlers {
       }
       return hub.ui.mintCode();
     },
-    // A2 3.8.2 step 5: a new persisted port, the observations cleared, then a restart (75).
+    // A new persisted port, the observations cleared, then a restart (75).
     "service/port": async (params) => {
       const { port, reuse } = params;
       if (typeof port !== "number" || (reuse !== undefined && typeof reuse !== "boolean")) {
@@ -397,7 +397,7 @@ export const listenEndpoint: ListenEndpoint = async (options) => {
     service: options.service,
     protocols: options.protocols,
     handlers: handlerTable(hub),
-    // mcp mode (A3 3.3, M2.02): one MCP server per bridge connection on the request path.
+    // mcp mode: one MCP server per bridge connection on the request path.
     ...(ops === undefined
       ? {}
       : {

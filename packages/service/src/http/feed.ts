@@ -1,4 +1,4 @@
-// The change feed (A1 3.7 "Change feed (X8)", A5 3.15), read from a space's reader connection: a
+// The change feed, read from a space's reader connection: a
 // `snapshot` of the open working set with its cursor, then `batch`es of compact events, each with
 // its coverage interval `(from, through]` and the cursor `(epoch, incarnation, seq)` it brings the
 // subscriber to. Every read is one deferred transaction on the reader, so a snapshot and each batch
@@ -16,8 +16,8 @@
 //   of a note, no context, outcome or other long text is in the feed, and of a log entry only the
 //   start of an agent's question that waits for the person, on its task's row.
 // - Each event carries its commit's time (`at`), which only moves forward.
-// - A task's compact row (ops/task-rows.ts) also carries what its row shows of its children
-//   (A5 3.6): its first three sources with their own text and URL (`sources`), how many more it
+// - A task's compact row (ops/task-rows.ts) also carries what its row shows of its children:
+//  its first three sources with their own text and URL (`sources`), how many more it
 //   has (`sources_more`), where it opens on this machine (`place`), from its own folder or the
 //   nearest one above it, whether its newest background run works or needs the person (`run`),
 //   the agents it was last opened in and ran with (`last`), and the questions agents asked that
@@ -51,7 +51,7 @@ import { compactRoutine, LIVE_ROUTINES, ROUTINE_ROWS } from "../ops/routines.ts"
 
 export type { FeedHere } from "../ops/task-rows.ts";
 
-/** The applied-through cursor (A1 3.7). */
+/** The applied-through cursor. */
 export interface Cursor {
   readonly epoch: number;
   readonly incarnation: string;
@@ -127,7 +127,7 @@ export interface SnapshotMessage {
   readonly pages: readonly Record<string, unknown>[];
   /**
    * Every space preference and flag the registry declares, with its value as readers take it and
-   * its state (A1 3.16, A5 3.15 step 1). A batch names a changed preference as an entity of type
+   * its state. A batch names a changed preference as an entity of type
    * `preference` without a row: the page takes a snapshot for its new value.
    */
   /**
@@ -161,15 +161,15 @@ export interface CommitFacts {
 }
 
 /**
- * Which commits a subscriber may see. v1: every one (A1 3.7, "unfiltered in v1"). It filters
+ * Which commits a subscriber may see. v1: every one ("unfiltered in v1"). It filters
  * commits, and with them the rows a hidden commit in a batch touched. It does not filter state: a
  * snapshot, and a row that an earlier hidden commit shaped, show the space as it is. The audience
- * filter that M3.12 tests needs a row-level rule as well, applied to snapshots and rows.
+ * filter needs a row-level rule as well, applied to snapshots and rows.
  */
 export type Visibility = (commit: CommitFacts) => boolean;
 export const ALL_VISIBLE: Visibility = () => true;
 
-/** A2's batch bound: at most this many commits in one batch. */
+/** The batch bound: at most this many commits in one batch. */
 export const BATCH_COMMITS = 100;
 
 const SPACE_SQL =
@@ -256,7 +256,7 @@ const ACTORS = `SELECT id, kind, label FROM actors WHERE id IN (SELECT principal
 const LATER = `SELECT DISTINCT type, entity_id, task_id FROM (${named("c.seq > $upto")})`;
 const touched = (table: string) => changedOf(`c.entity = '${table}'`);
 /**
- * The entities whose rows a task's compact row shows (A5 3.6), its waiting question among them: a
+ * The entities whose rows a task's compact row shows, its waiting question among them: a
  * change to one carries the row.
  */
 const ROW_CHILDREN = ["source", "link", "folder", "note", "log"] as const;
@@ -367,7 +367,7 @@ export async function readHead(reader: WorkerConnection): Promise<SpaceHead> {
 }
 
 /**
- * The open working set (A5 3.15 step 1) with its cursor, and the tasks agents changed lately, in
+ * The open working set with its cursor, and the tasks agents changed lately, in
  * one snapshot. With `here`, each task's row carries its place's state on that machine.
  */
 export async function readSnapshot(

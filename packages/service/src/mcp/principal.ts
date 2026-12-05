@@ -1,5 +1,5 @@
 // Who an MCP connection is when it is no session: its calls carry the actor `agent:<instance>`
-// from the bind context's `instance` (the entry's `--instance`, an A4 instance ID), or
+// from the bind context's `instance` (the entry's `--instance`, a launch instance ID), or
 // `agent:manual` for an entry without one (a hand-made entry). A session acts as itself instead
 // (ops/caller.ts `sessionPrincipal`).
 //
@@ -15,8 +15,8 @@ import { INSTANCE_ID, MANUAL_INSTANCE } from "@ttasks/launch";
 import type { Principal } from "../ops/index.ts";
 
 /**
- * The instance a connection's calls name, which is also its agent home for the grant gate: its A4
- * instance ID, or `manual`.
+ * The instance a connection's calls name, which is also its agent home for the grant gate: its
+ * launch instance ID, or `manual`.
  */
 export function instanceOf(context: JsonObject): string {
   const value = context["instance"];
@@ -37,7 +37,7 @@ export function bridgePrincipal(context: JsonObject, machine: string): Principal
 
 /**
  * What a connection's entry says about its agent app, for `status`'s session line: the instance
- * when it is an A4 instance ID, and the `--app` word. Shown only; the request path checks both
+ * when it is a launch instance ID, and the `--app` word. Shown only; the request path checks both
  * are words.
  */
 export function clientOf(context: JsonObject): { instance?: string; app?: string } {

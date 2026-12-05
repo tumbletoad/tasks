@@ -161,7 +161,7 @@ export function matchOf(row: Row, here: Here): Match | undefined {
   return typeof project === "string" ? here.projects.get(project) : undefined;
 }
 
-/** At most this many tasks in `here`, as in each of status's sections (A3 3.4.2). */
+/** At most this many tasks in `here`, as in each of status's sections. */
 export const HERE_ROWS = 8;
 
 const RANK: Readonly<Record<Match, number>> = { exact: 0, inside: 1, below: 2 };

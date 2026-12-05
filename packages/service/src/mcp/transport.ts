@@ -1,9 +1,9 @@
-// The SDK transport over one mcp mode connection (A3 3.3 "Implementation": a custom stream
-// transport over the bridge connection; A2 3.6.4's McpChannel). The SDK's stdio entry
+// The SDK transport over one mcp mode connection (a custom stream
+// transport over the bridge connection, McpChannel). The SDK's stdio entry
 // (`serveStdio`) owns the era decision and pins one server per connection; this transport gives it
 // the connection's lines and writes its messages, and adds what the SDK does not:
 //
-// - Back-pressure (A2 3.6.2): one line at a time to the channel; when `send` says the output
+// - Back-pressure: one line at a time to the channel; when `send` says the output
 //   is backed up, the next waits for `drained()`. While output waits, the local server reads
 //   nothing more from the bridge. What waits here is bounded in bytes: past the bound the peer is
 //   not reading, and the connection closes.
@@ -24,7 +24,7 @@
 //   when that is long or spans lines (a schema report, which names what the client sent).
 // - Every 2026-07-28 request's version is checked before the SDK sees it: an unsupported one and
 //   a missing one are refused here (eras.ts).
-// - `mcp_init` (A2 3.7.4): when the bridge answered the client's `initialize` or
+// - `mcp_init`: when the bridge answered the client's `initialize` or
 //   `server/discover` itself while the service was away, the bind context carries that request.
 //   It is handed to the SDK first, so the connection starts in the client's era, and its answer is
 //   dropped: the client already has one. Lines that arrive meanwhile wait, in order and bounded.
@@ -38,7 +38,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { EraTracker, malformedClaim, missingVersion, unsupportedVersion } from "./eras.ts";
 
-/** What the transport needs of a connection: A2 3.6.4's McpChannel. */
+/** What the transport needs of a connection: McpChannel. */
 export interface LineChannel {
   onLine: ((line: string) => void) | undefined;
   onClose: (() => void) | undefined;

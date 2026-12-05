@@ -1,4 +1,4 @@
-// The listener's requests (A2 3.8.3, 3.8.4): every request passes checks.ts first, then its route.
+// The listener's requests: every request passes checks.ts first, then its route.
 // No route, file or error is served without those checks, and every response carries the security
 // headers (csp.ts). Tokens, codes, tickets, bodies and paths never reach the log or an error body.
 //
@@ -12,7 +12,7 @@
 //   POST /api/v1/ws-ticket      a 30 s single-use ticket for the feed
 //   GET  /api/v1/ws?ticket=…    the change feed (ws.ts)
 //   POST /api/v1/op/<entry>     one registry entry with a UI face, on the request path of the CLI
-//                               (Open and Copy are `launch.open`, A4 3.4, 3.15)
+//                               (Open and Copy are `launch.open`)
 //   POST /api/v1/launch/…       the agent apps busy here, a task's launch receipts, Run, a
 //                               task's runs and Stop, and its folder shown in this computer's
 //                               file manager, and T3 Code's Start, Pair and Open in T3 (launches.ts)
@@ -84,12 +84,12 @@ import type { AgentsThread } from "@ttasks/contracts/monitor";
 import { MonitorPace, type HeldSession, type Monitor } from "../monitor/index.ts";
 import { FeedHub, WS_CLOSE } from "./ws.ts";
 
-/** The protocol `/.well-known/ttasks` names (A2 3.8.5). */
+/** The protocol `/.well-known/ttasks` names. */
 export const WELL_KNOWN = { app: PRODUCT_ID, protocol: 1 } as const;
 
-/** The header that names the tab's space on an API call (A5: every call names its space). */
+/** The header that names the tab's space on an API call: every call names its space. */
 export const SPACE_HEADER = httpHeader("space");
-/** The header that names the UI's build (A2 3.8.3 "Build check"). */
+/** The header that names the UI's build, for the build check. */
 export const BUILD_HEADER = httpHeader("build");
 /**
  * The header that names the copy of its space a tab loaded (the feed's `space.copy`): a call is
@@ -215,13 +215,13 @@ export interface UiMachine {
   onChange(listener: () => void): () => void;
 }
 
-/** The machine's default space, as Make default reads and changes it (A2 3.1). */
+/** The machine's default space, as Make default reads and changes it. */
 export interface UiDefaultSpace {
   get(): string | undefined;
   make(wanted: unknown, source: "ui"): Promise<{ default: string }>;
 }
 
-/** A fixed refusal: its status, A3 code and sentence. No value of the request is in it. */
+/** A fixed refusal: its status, registry code and sentence. No value of the request is in it. */
 const REFUSAL_BODY: Readonly<Record<Refusal, { code: ErrorCode; message: string; hint?: string }>> =
   {
     host: { code: "forbidden", message: `This address is not ${PRODUCT_NAME}'s.` },
@@ -267,7 +267,7 @@ const WS_KEY = /^[+/0-9A-Za-z]{22}==$/;
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** A short label for a session's browser (A2 3.2.5 attrs: a user-agent label, never the header). */
+/** A short label for a session's browser: a user-agent label, never the header. */
 export function agentLabel(userAgent: string | undefined): string {
   const ua = userAgent ?? "";
   if (/Edg\//.test(ua)) return "Edge";
@@ -454,14 +454,14 @@ export class HttpApp {
     return this.#sockets.size;
   }
 
-  /** `ttasks open` (A2 3.8.4 step 1): a new single-use code. */
+  /** `ttasks open`: a new single-use code. */
   mintCode(): string {
     if (this.#blocked) throw new Error("The UI is blocked");
     return this.#codes.mint(true, this.options.now());
   }
 
   /**
-   * Another user holds or held the port (A2 3.8.2 step 4): no UI from now on. Every `ui` row is
+   * Another user holds or held the port: no UI from now on. Every `ui` row is
    * revoked (which closes its connections), every code and ticket forgotten, every other
    * connection closed. Returns how many rows were revoked.
    */

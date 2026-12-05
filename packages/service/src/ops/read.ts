@@ -1,10 +1,10 @@
-// The request path's reads (A3 3.4.2, 3.4.4): through a space's reader connection, never its
-// writer (A1 3.9). Every read is one deferred transaction of constant statements on the reader, so
+// The request path's reads: through a space's reader connection, never its
+// writer. Every read is one deferred transaction of constant statements on the reader, so
 // it sees one snapshot, and its `as_of` is that snapshot's. Values are bound as parameters.
 //
 // What a read returns is plain rows; task-view.ts makes the digest v0 and the pages of a sections
 // read from them, and the handlers the registry's results. A task's notes the user addressed to
-// agents are read apart from its other notes (A3 3.10: only those are instructions), each list
+// agents are read apart from its other notes (only those are instructions), each list
 // newest first from an ordinal down, so a page can start where the last one ended.
 import {
   decideLaunchFolder,
@@ -144,7 +144,7 @@ export async function readSpace(reader: WorkerConnection): Promise<SpaceFacts> {
 // ---------------------------------------------------------------------------------------------
 // Tasks
 
-/** A task reference as A1 3.3 resolves it for a read: an ID, a reference, or a legacy alias. */
+/** A task reference as it resolves for a read: an ID, a reference, or a legacy alias. */
 interface TaskKey {
   readonly id: string | null;
   readonly ref: number | null;
@@ -214,13 +214,13 @@ const TASK: Statement = {
 };
 /**
  * Whether the commit that created entry `e` (a note or a log entry) brought it in through an
- * import (A3 3.10: "Text that arrived through a file import is labelled [import] although the
- * user applied it"). Commit rows always stay (A1 3.11.5).
+ * import ("Text that arrived through a file import is labelled [import] although the
+ * user applied it"). Commit rows always stay.
  */
 const imported = (e: string): string =>
   `EXISTS (SELECT 1 FROM main.commits k WHERE k.seq = ${e}.created_seq AND k.origin = 'import')`;
 /**
- * A note the user addressed to agents: the only stored text presented as instructions (A3 3.10).
+ * A note the user addressed to agents: the only stored text presented as instructions.
  * Written by the space's human directly, never through an import; a note for agents by anyone
  * else, or imported, is a note like the others.
  */
@@ -276,7 +276,7 @@ export function present<K extends string>(key: K, value: unknown): Partial<Recor
   return typeof value === "string" && value !== "" ? ({ [key]: value } as Record<K, string>) : {};
 }
 
-/** A3 3.4.2's task row. */
+/** the task row. */
 export function taskRow(row: Row, prefix: string): Record<string, unknown> {
   const dueAt = row["due_at"];
   const due =
@@ -540,7 +540,7 @@ export async function readReviewedMark(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Launches and the bound task (A3 3.7.3, 3.4.2)
+// Launches and the bound task
 
 /** A launch by its reference: the newest with it; launches 90 days apart may share one. */
 const LAUNCH_BY_REF: Statement = {
@@ -1009,11 +1009,11 @@ const INBOX: Statement = {
 };
 const ROW_SQL = `SELECT ${TASK_ROW}, ${UNDER} FROM ${TASKS} WHERE n.deleted_at IS NULL AND `;
 
-/** Rows per section (A3 3.4.2). */
+/** Rows per section. */
 const SECTION_ROWS = 8;
 
 /**
- * The sections `include` asks for (A3 3.4.2). A task appears once, in its first section, so each
+ * The sections `include` asks for. A task appears once, in its first section, so each
  * statement reads enough rows to fill its section after the earlier sections took theirs: at most
  * 8 rows for each of the 5 other sections, plus its own 8. One row more says whether there are
  * more than it counts.
@@ -1219,12 +1219,12 @@ export async function readHereTasks(
   return { space: spaceFacts(space), rows: rows as Row[] };
 }
 
-/** A preference's row as a read returned it, for the registry (A1 3.16). */
+/** A preference's row as a read returned it, for the registry. */
 const storedOf = (row: unknown) => storedPreference(isPlain(row) ? row : undefined);
 
 /**
  * The keys of `tasks.statuses` or `tasks.effort_scale` from its row (`value`, `schema_ver`), as the
- * registry reads them (A1 3.16).
+ * registry reads them.
  */
 export function keysOf(key: "tasks.statuses" | "tasks.effort_scale", row: unknown): string[] {
   const { value } = readPreference(key, storedOf(row));
@@ -1277,7 +1277,7 @@ export async function readEffortHeld(
     .sort((a, b) => rank(a.effort) - rank(b.effort));
 }
 
-/** space.status for a connection that is not bound (A3 3.4.2). */
+/** space.status for a connection that is not bound. */
 export async function readStatus(
   reader: WorkerConnection,
   options: {
@@ -1350,7 +1350,7 @@ export async function readStatus(
   );
   const keys = keysOf("tasks.statuses", order);
   for (const key of byStatus.keys()) if (!keys.includes(key)) keys.push(key);
-  // A task appears once, in its first section (A3 3.4.2).
+  // A task appears once, in its first section.
   const shown = new Set<unknown>();
   const sections = include.map((name) => {
     // Today and the week are read whole; the other sections up to their statement's limit.
@@ -1390,7 +1390,7 @@ export async function readStatus(
 // ---------------------------------------------------------------------------------------------
 // What a commit changed
 
-/** A1 3.4: a task's references come from its row; the first 50 a commit changed, in its order. */
+/** A task's references come from its row; the first 50 a commit changed, in its order. */
 /** The changes of a commit that belong to a task, as `c`, its task as `task_id`. */
 const TASK_CHANGES =
   `(SELECT c.*, ${TASK_OF} AS task_id FROM main.changes c WHERE ${COUNTED} ` +
@@ -1474,8 +1474,8 @@ const SCRIPT_CHANGE: Statement = {
 };
 
 /**
- * A change a script of the same person made after the change an undo took back was last applied
- * (A3 3.7.4): the newest under the script's writer scope between then and the undo's own commit,
+ * A change a script of the same person made after the change an undo took back was last applied:
+ * the newest under the script's writer scope between then and the undo's own commit,
  * so a replay of the undo answers the same. Undefined when there is none.
  */
 export async function readScriptChange(
@@ -1494,7 +1494,7 @@ export async function readScriptChange(
 }
 
 // ---------------------------------------------------------------------------------------------
-// A task to launch (A4 3.3, 3.15; `launch.open`)
+// A task to launch (`launch.open`)
 
 /** The task's own live folders, newest first: the task named as `MATCH` names it. */
 const OWN_FOLDERS_OF_MATCH: Statement = {
@@ -1752,7 +1752,7 @@ async function routineLaunch(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Areas and projects (A3 3.4.5, 3.4.10)
+// Areas and projects
 
 /**
  * Active tasks of a group, its projects' included for an area: those whose area or project
@@ -1827,7 +1827,7 @@ const nameOf = (row: Row): GroupName => ({
   ...(row["lifecycle"] === "active" ? {} : { archived: true }),
 });
 
-/** The names a draft's area and project resolve against (A3 3.4.5), in one snapshot. */
+/** The names a draft's area and project resolve against, in one snapshot. */
 export async function readGroupNames(reader: WorkerConnection): Promise<GroupNames> {
   const [areas, projects] = await snapshot(reader, [AREA_NAMES, PROJECT_NAMES]);
   return { areas: (areas as Row[]).map(nameOf), projects: (projects as Row[]).map(nameOf) };
@@ -2039,7 +2039,7 @@ export interface Sibling {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Preferences (A1 3.16, A3 3.4.11)
+// Preferences
 
 /** Every preferences row: unknown keys are skipped by the readers, never dropped from the table. */
 export const PREFERENCE_ROWS = "SELECT key, value, schema_ver FROM preferences";
@@ -2072,7 +2072,7 @@ export async function readSpacePreferences(
 
 /**
  * A request's receipt in a writer scope: `receipt.get`, a read like any other, so through the
- * reader (A1 3.9). It works on a read-only space too, whose receipts came with it from its backup.
+ * reader. It works on a read-only space too, whose receipts came with it from its backup.
  * The writer's own lookup (receipts.ts) is the same query.
  */
 export async function readReceipt(

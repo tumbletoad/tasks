@@ -1,7 +1,8 @@
 // A peer that sends garbage, stalls or closes at any byte must not crash or hang the service,
-// leak a socket, or learn anything beyond the challenge before its proof verifies (A2 3.6.2,
-// 3.6.3, M1.09). The caps on unauthenticated and total connections hold, and a name in use is
-// refused so the hub can pick another (A2 3.4).
+// leak a socket, or learn anything beyond the challenge before its proof verifies. The caps on
+// unauthenticated and total connections hold, and a name in use is
+// refused so the hub can pick
+// another.
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { openLines, openRpc } from "@ttasks/bridge/protocol";

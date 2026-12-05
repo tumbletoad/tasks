@@ -1,4 +1,4 @@
-// The grant gate (A3 3.7.4, 3.7.8, 3.7.9) on a service in this process with two spaces, Mira and
+// The grant gate on a service in this process with two spaces, Mira and
 // Life. Agent homes are registered and revoked as `ttasks setup agents` does, through the user's
 // `setup/home_grant` and `setup/home_revoke`. Every agent connection is made as a bridge or a shell
 // makes one, through the local endpoint (agents.ts). The negative cases are proved as carefully as
@@ -29,7 +29,7 @@ import { classSession, errorOf, grantHome, revokeHome } from "./ops-helpers.ts";
 type Json = Record<string, unknown>;
 const LONG = 180_000;
 
-/** A3 3.5's body for a space the agent home is not granted (A3 3.7.8). */
+/** the body for a space the agent home is not granted. */
 const GRANT: ErrorBody = {
   code: "forbidden",
   message: "This agent is not registered for this space.",
@@ -88,7 +88,7 @@ afterAll(async () => {
   await w.close();
 }, LONG);
 
-/** A3 3.5's grant refusal as a bridge's agent reads it. */
+/** the grant refusal as a bridge's agent reads it. */
 const GRANT_TEXT = renderError(GRANT);
 
 /**
@@ -195,7 +195,7 @@ describe("[A3.3.7.grant.space] a home granted one space reaches no other", () =>
     "its own space works; the other, named by ID or by name, is forbidden with rule grant before its reader or writer is touched",
     { timeout: LONG },
     async () => {
-      // The service's own refusal is A3's body.
+      // The service's own refusal is the registry's body.
       expect(grantRefused().toBody()).toEqual(GRANT);
       await grant("home-life", life);
 
@@ -491,7 +491,7 @@ describe("[A3.3.7.grant.unregistered] a home with no row, and an entry without -
       expect(refusal.text).toContain(`${CLI_NAME} setup agents`);
       await stranger.close();
 
-      // A3 3.7.4: an entry without --instance is `agent:manual`, in the machine's default space.
+      // An entry without --instance is `agent:manual`, in the machine's default space.
       // Two spaces and no default yet: neither is the machine's default.
       const manual = await connect({ instance: null, space: w.space });
       expect(await refusedText(manual, "space.status")).toBe(GRANT_TEXT);

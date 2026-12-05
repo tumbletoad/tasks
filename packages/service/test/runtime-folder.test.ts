@@ -1,5 +1,5 @@
-// The per-user runtime folder on Linux (A2 3.2.1: `/run/user/<uid>/ttasks-<install>/`, which holds
-// the socket and A4's launch folders), with a runtime base of the test's own standing in for
+// The per-user runtime folder on Linux (`/run/user/<uid>/ttasks-<install>/`, which holds
+// the socket and the launch folders), with a runtime base of the test's own standing in for
 // `/run/user`, so the run-user path is exercised in WSL and on CI too. What the product leaves
 // there at a clean stop, and what a service test's cleanup leaves there. Fixture data and temporary
 // folders only.

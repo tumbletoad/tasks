@@ -1,4 +1,4 @@
-// The hub as a process (A2 3.3, 3.4; A7 3.8 M1.08's Verify line). Every service here is a real
+// The hub as a process. Every service here is a real
 // child process on a temporary TTASKS_HOME. Each test records the PIDs it starts and stops exactly
 // those, and removes its folders by their full names.
 import {

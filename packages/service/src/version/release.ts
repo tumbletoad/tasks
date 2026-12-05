@@ -1,4 +1,4 @@
-// A release's files as the updater reads them (A2 3.12.4, 3.12.5): the archive, named after its
+// A release's files as the updater reads them: the archive, named after its
 // version and platform, and beside it `SHA256SUMS` with its raw Ed25519 signature
 // `SHA256SUMS.sig`. The build writes them (scripts/build/: platforms.ts, signing.ts and archive.ts
 // take their names, the key format and the check of a signature from here), and the updater of an
@@ -12,7 +12,7 @@ import { PRODUCT_ID } from "@ttasks/brand";
 import { ED25519_KEY_LINE, RELEASE_KEY_PLACEHOLDER } from "./release-keys.ts";
 
 // ---------------------------------------------------------------------------------------------
-// Platforms and archive names (A2 3.12.1, 3.12.4)
+// Platforms and archive names
 
 export const PLATFORMS = ["linux-x64", "linux-arm64", "win-x64", "darwin-arm64"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -35,7 +35,7 @@ export function hostPlatform(
   return isPlatform(name) ? name : undefined;
 }
 
-/** `ttasks-<version>-<platform>.tar.gz`, or `.zip` for Windows (A2 3.12.4). */
+/** `ttasks-<version>-<platform>.tar.gz`, or `.zip` for Windows. */
 export function archiveName(version: string, platform: Platform): string {
   return `${PRODUCT_ID}-${version}-${platform}.${platform === "win-x64" ? "zip" : "tar.gz"}`;
 }
@@ -149,7 +149,7 @@ export function sumsDigest(sums: Buffer, name: string): string | undefined {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The updater's check of a release (A2 3.12.4 "signatures before code", 3.12.5)
+// The updater's check of a release (3.12.5)
 
 /** Why a release was refused. Nothing of its archive was unpacked or run. */
 export type ReleaseRefusal =

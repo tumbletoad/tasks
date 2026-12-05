@@ -1,4 +1,4 @@
-// What makes a version the install's one (A2 3.12.2, 3.12.4, 3.12.6), shared by the install
+// What makes a version the install's one, shared by the install
 // scripts' hand-over (install.ts, `ttasks install --finish`), the updater (update.ts) and the
 // repair of an interrupted update (repair.ts), so all three switch the same way:
 //   - `current`: a symbolic link to `versions/<v>` renamed over the old one (Linux, macOS), a text
@@ -10,9 +10,9 @@
 //     one is replaced by one rename where Windows allows it (the launcher is not running, and the
 //     one it replaces can be found again in a version folder), so the stable path never goes
 //     missing; a running one is renamed aside to `.old-<n>` first, which Windows allows, and the
-//     new one renamed in (A2 3.12.6). An update stages each new launcher as `<name>.new`
-//     before current changes (A2 3.12.6 step 8);
-//   - `<state>/install.json`, the install receipt (A2 3.2.3).
+//     new one renamed in. An update stages each new launcher as `<name>.new`
+//     before current changes;
+//   - `<state>/install.json`, the install receipt.
 // Every path of an install is computed here or in hub/paths.ts, so the rename step changes it once.
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -53,7 +53,7 @@ export const UPDATE_LOCK = "update.lock";
 export const INSTALL_FORMAT = 1;
 export const VERSIONS = "versions";
 
-/** A refusal or failure of an install or update, with the exit code the CLI gives it (A2 3.10.3). */
+/** A refusal or failure of an install or update, with the exit code the CLI gives it. */
 export class InstallError extends Error {
   override readonly name = "InstallError";
   readonly exitCode: number;
@@ -168,10 +168,10 @@ export interface StableStep {
   readonly copyOf?: string;
 }
 
-/** The stable launchers' names on Windows: `ttasks.exe` first, then `ttasksw.exe` (A2 3.12.6). */
+/** The stable launchers' names on Windows: `ttasks.exe` first, then `ttasksw.exe`. */
 export const WINDOWS_LAUNCHERS = [`${PRODUCT_ID}.exe`, `${PRODUCT_ID}w.exe`] as const;
 
-/** The stable command's files and what each must be (A2 3.12.2). */
+/** The stable command's files and what each must be. */
 export function stablePlan(
   root: string,
   versionFolder: string,
@@ -226,7 +226,7 @@ export interface Undo {
   readonly run: () => void;
 }
 
-/** The next free `<path>.old-<n>`: where a launcher is renamed aside (A2 3.12.6). */
+/** The next free `<path>.old-<n>`: where a launcher is renamed aside. */
 export function asideName(path: string): string {
   let n = 1;
   while (exists(`${path}.old-${String(n)}`)) n += 1;
@@ -247,7 +247,7 @@ export function removePlaced(path: string): void {
   }
 }
 
-/** Where an update stages a stable launcher before the switch: `bin\<name>.new` (A2 3.12.6 step 8). */
+/** Where an update stages a stable launcher before the switch: `bin\<name>.new`. */
 export const stagedPath = (path: string): string => `${path}.new`;
 
 /** Whether `source` is `path`'s own staged copy or one of its aside copies: a file in bin. */
@@ -297,7 +297,7 @@ function checkedCopy(source: string, near: string, digest: string): string | und
 }
 
 /**
- * Stages a stable launcher for an update (A2 3.12.6 step 8): a checked, flushed copy of `source`
+ * Stages a stable launcher for an update: a checked, flushed copy of `source`
  * at `<path>.new`, before current changes. One already there with `digest` is kept.
  */
 export function stageLauncher(path: string, source: string, digest: string): void {
@@ -330,7 +330,7 @@ export interface PlaceOptions {
   readonly at?: (point: SwapPoint) => void;
 }
 
-/** A refusal Windows gives to replacing or deleting a running program (A2 3.12.6). */
+/** A refusal Windows gives to replacing or deleting a running program. */
 const isBusy = (error: unknown): boolean => {
   const code = (error as NodeJS.ErrnoException | null)?.code;
   return code === "EPERM" || code === "EACCES" || code === "EBUSY";
@@ -342,7 +342,7 @@ const isBusy = (error: unknown): boolean => {
  * place, anything else is copied beside it first (checked and flushed). Then:
  *   - no launcher at `path`: the new one is renamed in;
  *   - one that `keptIn` holds and Windows lets go (it is not running): one rename replaces it, so
- *     the stable path is never missing (A2 3.12.6 step 10, where the OS allows it);
+ *     the stable path is never missing (where the OS allows it);
  *   - otherwise (it runs, or nothing else holds it): it is renamed aside to `.old-<n>`, which
  *     Windows allows while it runs, and the new one renamed in. Only between these two renames is
  *     the path empty; a launcher's sibling repair or the next repair fills it.
@@ -386,7 +386,7 @@ export function placeLauncher(
     throw error;
   };
   if (old === want) {
-    // Already in place (A2 3.12.6: a launcher with the wanted hash counts as swapped).
+    // Already in place (a launcher with the wanted hash counts as swapped).
     drop();
     options.at?.("placed");
     return undefined;
@@ -406,7 +406,7 @@ export function placeLauncher(
       options.at?.("placed");
       return undefined;
     } catch (error) {
-      // Running: Windows refuses to replace it (A2 3.12.6). Two renames below.
+      // Running: Windows refuses to replace it. Two renames below.
       if (!isBusy(error)) {
         drop();
         throw error;
@@ -559,7 +559,7 @@ export function digestOf(path: string): string | null {
 /**
  * Brings one stable launcher to `digest` from the first of `sources` that holds exactly it: does
  * nothing when it already does (a launcher already in place with the wanted hash counts as
- * swapped, A2 3.12.6), else places it (placeLauncher). Returns false when no source holds it.
+ * swapped), else places it (placeLauncher). Returns false when no source holds it.
  */
 export function ensureLauncher(
   path: string,
@@ -593,7 +593,7 @@ export function asideCopies(path: string): string[] {
 }
 
 /**
- * Deletes what a launcher swap leaves in bin once it is over (A2 3.12.6 step 14):
+ * Deletes what a launcher swap leaves in bin once it is over:
  * the launchers renamed aside (`<name>.old-<n>`), staged copies (`<name>.new`) and the temporary
  * copies of a swap or of a launcher's sibling repair that a kill left (`.<name>.….tmp`), for the
  * stable launchers' names only. Call it only with update.lock held and no journal, so none of them
@@ -631,7 +631,7 @@ export function cleanLaunchers(root: string): number {
 // install.json
 
 /**
- * The last update's outcome, for doctor (A2 3.12.6 step 13): an update from an archive or a
+ * The last update's outcome, for doctor: an update from an archive or a
  * `--rollback`, which either completed (current names `to`) or was reverted to `from`.
  */
 export interface LastUpdate {
@@ -644,7 +644,7 @@ export interface LastUpdate {
   readonly reason?: string;
 }
 
-/** `<state>/install.json`, the install receipt (A2 3.2.3). Paths in `created` are root-relative. */
+/** `<state>/install.json`, the install receipt. Paths in `created` are root-relative. */
 export interface InstallRecord {
   readonly format: typeof INSTALL_FORMAT;
   readonly method: "script";

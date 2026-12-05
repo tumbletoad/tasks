@@ -1,6 +1,6 @@
-// Test helpers for the launch shim (A4 3.6.3): a service in this process with one space, one task
+// Test helpers for the launch shim: a service in this process with one space, one task
 // and one root, a terminal that starts `ttasks shim <ticket>` directly as a real child process in
-// the folder the service resolved (the seam M2.09's terminal adapters replace), a fake agent's
+// the folder the service resolved (the seam the terminal adapters replace), a fake agent's
 // spawn plan, and every process a test started, shims and agents, recorded by PID and stopped by
 // that test. On Linux the service's per-user runtime folder is under a runtime base of the lab's
 // own (harness.ts testRuntimeBase), and the lab's cleanup fails its test if anything is left there
@@ -139,7 +139,7 @@ export interface LabOptions {
    */
   readonly installed?: { readonly versionFolder: string; readonly start: typeof startService };
   /**
-   * The service's own terminal adapters (M2.09) with their seams (a fake spawner that records the
+   * The service's own terminal adapters with their seams (a fake spawner that records the
    * argv and runs testkit's fake terminals), in place of the lab's direct start of the shim.
    */
   readonly adapters?: TerminalSeams;
@@ -170,7 +170,7 @@ export class ShimLab {
   readonly folder: string;
   /** The test install, when the lab runs a built version folder. */
   readonly install: TestInstall | undefined;
-  /** Linux's runtime base of the lab's own, standing in for /run/user (A2 3.2.1). */
+  /** Linux's runtime base of the lab's own, standing in for /run/user. */
   readonly runtime: ReturnType<typeof testRuntimeBase>;
   readonly shims: Child[] = [];
   readonly tickets = new Map<string, string>();
@@ -292,7 +292,7 @@ export class ShimLab {
                 this.tickets.set(intent.id, ticket);
                 this.folders.set(intent.id, folder);
                 this.#options.beforeShim?.(folder);
-                // A terminal starts the shim in the folder the service resolved (A4 3.3):
+                // A terminal starts the shim in the folder the service resolved:
                 // the shim enters that very directory, checks it and starts the agent there.
                 const [file, args] = this.#shimCommand(ticket);
                 const child = spawn(file, args, {

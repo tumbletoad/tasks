@@ -154,7 +154,7 @@ import { keepClaimedFolders } from "./claimed-folders.ts";
 import { pageSpaceVerbs } from "./page-spaces.ts";
 import { within } from "./wait.ts";
 
-/** A2 3.12.6: while it runs, the service looks for an interrupted update every 10 s. */
+/** While it runs, the service looks for an interrupted update every 10 s. */
 export const UPDATE_CHECK_MS = 10_000;
 
 /**
@@ -203,16 +203,16 @@ export function afterRepair(
 export const SERVICE_FILE = "service.json";
 export const SERVICE_LOCK = "service.lock";
 export const SERVICE_FORMAT = 1;
-/** A2 3.3.1: in-flight work gets up to 5 s when the service drains. */
+/** In-flight work gets up to 5 s when the service drains. */
 export const DRAIN_MS = 5_000;
 /** After the drain's grace, the connections still open are destroyed: this long at most. */
 const ENDPOINT_CLOSE_MS = 2_000;
-/** A2 3.4: a taken pipe name gets a new instance ID, three tries in all, then exit 70. */
+/** A taken pipe name gets a new instance ID, three tries in all, then exit 70. */
 export const ENDPOINT_TRIES = 3;
 /**
  * After lost ownership of service.lock the spaces get this long to close (their writer.lock files
- * are still theirs), so the exit 70 comes within the Verify line's 10 s of the loss (A7 3.8
- * M1.08) when change notifications report it. A space that does not close keeps its writer.lock
+ * are still theirs), so the exit 70 comes within 10 s of the loss when change notifications report
+ * it. A space that does not close keeps its writer.lock
  * until the exit releases it. A lost writer.lock ends the process at once instead (spaces.ts).
  */
 export const LOST_SPACE_CLOSE_MS = 2_000;
@@ -242,10 +242,10 @@ export interface StartOptions {
   >;
   /**
    * False: no backup upkeep and no projection for the spaces (tests that look at a space folder's
-   * files). Both are A1 3.9's maintenance worker's.
+   * files). Both are the maintenance worker's.
    */
   readonly maintenance?: boolean;
-  /** The local endpoint. The default is the M1.09 seam in endpoint.ts. */
+  /** The local endpoint. The default is the seam in endpoint.ts. */
   readonly listen?: ListenEndpoint;
   /** Linux's per-user runtime folders. Tests pass another. */
   readonly runUserBase?: string;
@@ -256,10 +256,10 @@ export interface StartOptions {
   readonly say?: (line: string) => void;
   /** Called once the log exists, so a crash while starting can write its crash file. */
   readonly attach?: (context: { readonly log: Logger; readonly crashDir: string }) => void;
-  /** Launching (launch/): clocks, the process probe and the terminal's start, for tests and M2.09. */
+  /** Launching (launch/): clocks, the process probe and the terminal's start, for tests. */
   readonly launch?: LaunchOptions;
   /**
-   * The UI's HTTP listener (A2 3.8, M2.12), with the grants table in service.sqlite. `runServe()`
+   * The UI's HTTP listener, with the grants table in service.sqlite. `runServe()`
    * passes the product's settings; without it the service runs no listener and keeps its grants
    * in memory, so a test that does not ask for HTTP never binds a port of 7713 to 7733.
    */
@@ -295,21 +295,21 @@ export interface RunningService {
   readonly endpoint: { readonly kind: "unix" | "pipe"; readonly path: string };
   readonly runtime: RuntimeNames;
   readonly log: Logger;
-  /** machine.toml as this start read it (A2 3.2.4). Reloading on change is a later step's. */
+  /** machine.toml as this start read it. Reloading on change is a later step's. */
   readonly config: MachineConfig;
   status(): ServiceStatus;
   spaces(): SpaceView[];
   /**
-   * The registered spaces' manager: close one, restore one in place, claim a read-only copy
-   * (A1 3.18). M1.10's handlers call these through the handler table.
+   * The registered spaces' manager: close one, restore one in place, claim a read-only copy.
+   * The handlers call these through the handler table.
    */
   readonly spaceManager: Pick<SpaceManager, "open" | "close" | "restoreInPlace" | "claim">;
   /**
    * The request path's host (ops/): this machine and the spaces it serves. The local endpoint's
-   * `op/call` uses it; so do MCP (M2.02) and HTTP (M2.12), and the contract suite in-process.
+   * `op/call` uses it; so do MCP and HTTP, and the contract suite in-process.
    */
   readonly ops: OpsHost;
-  /** Launching (A4 3.6.3, 3.9): each open space's launch machine and the shim's methods. */
+  /** Launching: each open space's launch machine and the shim's methods. */
   readonly launches: LaunchService;
   /** The bridge connections and their bindings. */
   readonly bridges: Bridges;
@@ -317,7 +317,7 @@ export interface RunningService {
   readonly runs: RunService;
   /** Resolves when the registered spaces have each opened or become unavailable. */
   readonly spacesSettled: Promise<void>;
-  /** The UI's HTTP listener (M2.12) when the service runs one. */
+  /** The UI's HTTP listener when the service runs one. */
   readonly http: RunningHttp | undefined;
   /** The Agent Monitor's child, started by the first ask, ended with the service. */
   readonly monitor: Monitor;
@@ -451,7 +451,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
   // The folders of its own in `<state>` that hold what the service acts on, when they are there:
   // each space's settings (its backup folder), the pairing with T3, and the temporary folder. Each
   // is made when it is first needed, so here it is only judged, with the three above and in the
-  // same line (A2 3.2.2 rule 5).
+  // same line.
   for (const [dir, name] of [
     [layout.tmp, "temporary folder"],
     [join(layout.state, SPACES_FOLDER), "folder of space settings"],
@@ -502,7 +502,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     );
   }
 
-  // --- the service lock (A2 3.4)
+  // --- the service lock
   const lock = await acquireLock(join(layout.state, SERVICE_LOCK)).catch((error: unknown) => {
     if (error instanceof LockBusy) {
       const pid = serviceJsonField(layout.state, "pid");
@@ -523,13 +523,13 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
   let endpointServer: EndpointServer | undefined;
   let httpRunning: RunningHttp | undefined;
   let grantsDb: { db: ServiceDb; grants: DurableGrants } | undefined;
-  // The grants table the endpoint and `setup/*` use: service.sqlite's when the UI listener runs
-  // (M2.12), else one in memory for this start.
+  // The grants table the endpoint and `setup/*` use: service.sqlite's when the UI listener runs,
+  // else one in memory for this start.
   let grantStore: GrantStore | undefined;
   const grantsOf = (): GrantStore => (grantStore ??= grantsDb?.grants ?? new MemoryGrants());
   let ownRuntime: RuntimeNames | undefined;
   try {
-    // machine.toml (A2 3.2.4): each problem is logged by section and code; one in the file itself
+    // machine.toml: each problem is logged by section and code; one in the file itself
     // or in [[spaces]] refuses the start (64), naming the key and code but never a value.
     for (const problem of machineToml.problems.slice(0, MAX_LOGGED_PROBLEMS)) {
       log.log("config.problem", {
@@ -551,7 +551,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       problems: machineToml.problems.length,
     });
 
-    // An update that was cut off (A2 3.12.6): finished or rolled back before the service binds,
+    // An update that was cut off: finished or rolled back before the service binds,
     // unless an updater still holds update.lock. The launchers an update renamed aside go too.
     // When current then names another version than this one, the service exits 75 so its manager
     // starts the one current names.
@@ -572,7 +572,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       MACHINE_FILE,
       MARKS_FILE,
     ]);
-    // T3's machine state (M2.11) is written the same way, in its own folder.
+    // T3's machine state is written the same way, in its own folder.
     const t3Temps = removeStaleTemps(join(layout.state, T3_STATE_DIR), t3FileNames());
     if (temps + t3Temps > 0) {
       log.log("service.stale_removed", { what: "temp_file", count: temps + t3Temps });
@@ -707,7 +707,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         build: BUILD.build,
         protocol: PROTOCOLS,
         endpoint,
-        // The UI's HTTP listener (A2 3.2.3): host, port, persisted port, moved, blocked.
+        // The UI's HTTP listener: host, port, persisted port, moved, blocked.
         http: httpRunning?.status() ?? null,
         manager,
         package: null,
@@ -716,7 +716,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     };
     writeServiceJson();
 
-    // --- binding. M6.13: reconcile an unfinished update journal (A2 3.12.6) before listening.
+    // --- binding. Reconcile an unfinished update journal before listening.
     let stopEarly: { restart: boolean } | undefined;
     let onStopRequest = (o: { restart: boolean }): void => {
       stopEarly = o;
@@ -730,7 +730,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     };
     // The instances Open uses: machine.toml's at start, then what `ttasks setup instances` writes.
     let instances: readonly Instance[] = config.instances;
-    // The machine's default space (A2 3.1): machine.toml's at start, then what Make default and
+    // The machine's default space: machine.toml's at start, then what Make default and
     // `ttasks space use` write (default-space.ts).
     const defaults = new DefaultSpace({
       configDir: layout.config,
@@ -741,7 +741,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     // Made before the endpoint listens (its handler table takes the shim's methods), once the
     // socket folder, which holds the launch folders on Linux, has been checked below.
     const launching: { service?: LaunchService } = {};
-    // T3's route over `<state>/t3` (M2.11): it opens its thread links through the launch service's
+    // T3's route over `<state>/t3`: it opens its thread links through the launch service's
     // opener.
     const t3 = t3Host({
       log,
@@ -871,7 +871,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         resultMismatch: (entry: string) => {
           log.log("service.result_mismatch", { entry });
         },
-        // `launch.open` (A4 3.4, 3.15): the one launch machine per space this service keeps.
+        // `launch.open`: the one launch machine per space this service keeps.
         launches: {
           openTask: (request: OpenTaskRequest) => {
             const service = launching.service;
@@ -920,7 +920,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       },
       launches: {
         handlers: () => launching.service?.handlers() ?? {},
-        // `doctor/launch` (A3 3.14): the launch service's own scope probe and environment check,
+        // `doctor/launch`: the launch service's own scope probe and environment check,
         // and the monitor row, found in the environment that check read: TTAM's hello only.
         doctor: async (take: boolean) => {
           const service = launching.service;
@@ -929,9 +929,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           return { ...facts, monitor: await monitor.probe(await monitorIn(found)) };
         },
       },
-      // `ttasks setup t3` (M2.11): T3's routes over `<state>/t3`; Open uses the same paired one.
+      // `ttasks setup t3`: T3's routes over `<state>/t3`; Open uses the same paired one.
       t3,
-      // `ttasks setup agents` (M2.14): the agent-home rows of the grants table.
+      // `ttasks setup agents`: the agent-home rows of the grants table.
       agentHomes: {
         log,
         platform,
@@ -989,8 +989,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       // keeps other users from the socket is this folder, which lets no one else in: one this
       // start made is exactly 0700 (makeDir), and one that was already there must be too (the
       // `private_folder` rule, judged whole so that its one command makes the next start pass).
-      // So no mode is ever set on the socket by its path, which could follow a link
-      // (A2 3.2.2 rule 5).
+      // So no mode is ever set on the socket by its path, which could follow a link.
       let judged: Judged | undefined;
       try {
         judged = privateDir(plan.dir, platform, say, "socket folder", "private_folder");
@@ -1010,7 +1009,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         );
       }
     }
-    // The grants table in service.sqlite (A2 3.2.5), before the endpoint, which uses it too.
+    // The grants table in service.sqlite, before the endpoint, which uses it too.
     const httpLog = (event: Parameters<typeof logHttp>[1]) => {
       logHttp(log, event);
     };
@@ -1029,8 +1028,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       }
     }
 
-    // The launch folders hold each launch's plan, the command a shim starts (A4 3.6.3): their root
-    // is judged before anything is read from it or made in it (A2 3.2.2 rule 5). On Linux it is in
+    // The launch folders hold each launch's plan, the command a shim starts: their root
+    // is judged before anything is read from it or made in it. On Linux it is in
     // the socket folder judged above; elsewhere it is in `<state>`.
     const launchRoot = judgePath(runtime.launch, "folder", { followLink: true });
     if (launchRoot !== undefined) {
@@ -1045,7 +1044,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       );
     }
 
-    // Launching (A4 3.6.3): this install's launch folders, read once; the machines come with the
+    // Launching: this install's launch folders, read once; the machines come with the
     // spaces.
     let accountHome: string | undefined;
     try {
@@ -1094,7 +1093,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       log,
       blocking: () => runs.blocking(),
     });
-    // Settings for this machine (M5.11): the page's theme and keys, and Open's terminal.
+    // Settings for this machine: the page's theme and keys, and Open's terminal.
     const machineSettings = new MachineSettings({
       configDir: layout.config,
       platform,
@@ -1148,7 +1147,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         const code = (error as NodeJS.ErrnoException).code;
         if (code !== "EADDRINUSE" || attempt >= ENDPOINT_TRIES) throw error;
         log.log("service.endpoint_retry", { attempt, code });
-        // A taken pipe name: a new instance ID makes a new name (A2 3.4).
+        // A taken pipe name: a new instance ID makes a new name.
         if (plan.kind === "pipe") instance = randomBytes(16).toString("hex");
       }
     }
@@ -1164,7 +1163,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       settingsDir: layout.state,
       backups: layout.backups,
       log,
-      // The maintenance worker's work (A1 3.9): the backups, and each open space's projection.
+      // The maintenance worker's work: the backups, and each open space's projection.
       ...(options.maintenance === false
         ? {}
         : { maintenance: new Maintenance(), projection: true }),
@@ -1196,9 +1195,9 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     });
     made.spaces = hosted;
 
-    // --- binding, the UI's HTTP listener (A2 3.3.1: "endpoint + HTTP bound" before ready). A
+    // --- binding, the UI's HTTP listener ("endpoint + HTTP bound" before ready). A
     // port that another user holds or held leaves it blocked: no UI, every UI token revoked, and
-    // the socket or pipe goes on serving agents and the CLI (A2 3.8.2).
+    // the socket or pipe goes on serving agents and the CLI.
     if (options.http !== undefined && grantsDb !== undefined) {
       // The page's New space, Open folder and agent apps: the sign-in is the person (`ui`).
       const pageSpaces = pageSpaceVerbs({
@@ -1322,7 +1321,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     state = "ready";
     writeServiceJson();
     log.log("service.ready", { ms: Math.round(performance.now() - t0), install, instance });
-    // The bridge's offline answers for this build (A2 3.7.3: at every start). A failure leaves the
+    // The bridge's offline answers for this build (at every start). A failure leaves the
     // build's own lib/mcp-offline.json in use, which holds the same answers.
     const o0 = performance.now();
     await writeOfflineCache(layout.cache).then(
@@ -1346,7 +1345,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     // The update check's timer (below), cleared by the drain.
     const update: { timer?: NodeJS.Timeout } = {};
 
-    // --- ownership of service.lock (A2 3.4). A loss is latched: once service.lock is not the file
+    // --- ownership of service.lock. A loss is latched: once service.lock is not the file
     // this start locked, another start may own the install, and nothing of the install's shared
     // paths is touched again. The watch runs until the lock is released, through the drain.
     let ownershipLost = false;
@@ -1383,7 +1382,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       return false;
     };
 
-    /** Whether the socket file at our path is still the one this start bound (A2 3.4). */
+    /** Whether the socket file at our path is still the one this start bound. */
     const socketStillOurs = (): boolean => {
       if (socketIdentity === undefined) return true;
       try {
@@ -1459,7 +1458,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             ENDPOINT_CLOSE_MS,
           ).catch(() => undefined);
         }
-        // A clean stop leaves nothing of its own in the per-user runtime folder (A2 3.2.1). Once
+        // A clean stop leaves nothing of its own in the per-user runtime folder. Once
         // ownership is lost the folder may be another start's, made and not yet bound: left alone.
         // Asked here, right before, and nothing is awaited in between.
         if (stillOwned()) {
@@ -1490,7 +1489,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       void drain(o.restart ? EXIT.restart : EXIT.ok, "request");
     };
 
-    // A space's writer.lock was deleted or replaced (A2 3.4). Its writer, or an open in progress,
+    // A space's writer.lock was deleted or replaced. Its writer, or an open in progress,
     // may still write while another service locks a new file, and only the end of the process
     // stops a worker for certain. So the exit is 70 at once, with nothing closed first: the OS
     // releases every lock, and the next start recovers what a crash leaves. In this process (tests)
@@ -1505,8 +1504,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       resolveExited(EXIT.crashed);
     };
 
-    // --- STARTUP: the start-up sequence for spaces, after ready (A2 3.3.1 step 3), each space in
-    // parallel, in the order of spaces.ts (A2 3.1): finish an interrupted restore in place or
+    // --- STARTUP: the start-up sequence for spaces, after ready, each space in
+    // parallel, in the order of spaces.ts: finish an interrupted restore in place or
     // recovery; open the writer, which migrates an older revision under the space's writer.lock
     // and claim, with the machine-local backup folder; a refusal that leaves the space readable is
     // read_only with its reason; then, for a space open as this machine's, remove backup leftovers
@@ -1528,7 +1527,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     spacesHanded.done = true;
 
     // Once the registered spaces have settled, each open one gets its launch machine and its
-    // recovery (A4 3.9.3), and the sweep and the PID check run every 30 s, and so do the runs'
+    // recovery, and the sweep and the PID check run every 30 s, and so do the runs'
     // rounds. A migration has no bound, so the other spaces wait at most an open's bound for it:
     // a space that opens later joins at the next round.
     const upkeepAfter = new Promise<void>((resolve) => {
@@ -1569,7 +1568,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     void retireOld();
 
     // While it runs, an update journal whose updater is gone is finished or rolled back within
-    // 10 s (A2 3.12.6). A live updater holds update.lock, and then nothing is done. An update
+    // 10 s. A live updater holds update.lock, and then nothing is done. An update
     // that cannot be repaired (stuck) or a repair that fails is logged once, not every 10 s. The
     // service restarts itself after it only on the person's agreement (afterRepair).
     let repairing = false;

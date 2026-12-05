@@ -1,11 +1,11 @@
-// A person's terminal that runs `ttasks service start` on Linux (A2 3.3.3), for
+// A person's terminal that runs `ttasks service start` on Linux, for
 // install-manual.test.ts: the real startService over the real service, with a user manager played
 // by the recorder (install-fakes.ts) and no unit of this install in the test's unit folder. It
 // prints the outcome as one JSON line and then waits to be ended, as a terminal's shell does, so
 // the test can hang up its whole process group. Tests only.
 //
 // Usage: start-entry.ts <TTASKS_HOME> <program> <unit folder> <home folder>
-// First, as in the product's entries: this script ends through process.exit (A2 3.12.1).
+// First, as in the product's entries: this script ends through process.exit.
 import "@ttasks/bridge/safe-exit";
 import { testEnv } from "@ttasks/testkit";
 import { startService } from "../src/install/commands.ts";

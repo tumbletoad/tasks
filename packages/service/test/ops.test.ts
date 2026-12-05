@@ -1,4 +1,4 @@
-// The request path for operations (A2 3.6.4 op/call and op/list; A3 3.4, 3.5, 3.7.9; M1.10)
+// The request path for operations (op/call and op/list)
 // through a real service in this process and real ttasks-local/1 sessions of each CLI class.
 // Fixture text only.
 import { mkdirSync } from "node:fs";
@@ -244,7 +244,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     );
     expect(unbound.code).toBe("unbound");
 
-    // An agent may not address a note to agents (A3 3.2.1): forbidden, rule user_only.
+    // An agent may not address a note to agents: forbidden, rule user_only.
     const forAgents = errorOf(
       await call(s, "entry.add", {
         task: "M-1",
@@ -256,7 +256,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     );
     expect(forAgents).toMatchObject({ code: "forbidden", data: { rule: "user_only" } });
 
-    // An agent's CLI gets no default space (A2 3.10.5).
+    // An agent's CLI gets no default space.
     const agent = await session("cli-agent", { CODEX_THREAD_ID: "fixture" });
     const noSpace = errorOf(await call(agent, "space.status", {}).catch((e: unknown) => e));
     expect(noSpace.code).toBe("invalid_input");
@@ -276,7 +276,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     const ref = added.tasks[0]?.ref ?? "";
     const read = TaskGetResult.parse(await call(s, "task.get", { task: ref }));
 
-    // Setting a field to its current value is no change (A3 3.4.6): only summary changed.
+    // Setting a field to its current value is no change: only summary changed.
     const updateId = rid();
     const update = {
       task: ref,
@@ -323,7 +323,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     });
   });
 
-  test("update changes an active task only: wrong_tool, decided again when sent again (A3 3.4.6)", async () => {
+  test("update changes an active task only: wrong_tool, decided again when sent again", async () => {
     const s = await session("cli-script");
     const added = TaskAddResult.parse(
       await call(s, "task.add", { tasks: [{ title: "Fixture finished task" }], request_id: rid() }),
@@ -417,7 +417,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
       ...updated,
       replayed: true,
     });
-    // A draft names its own source path. Its key matches the task (A1 3.6), and add_sources
+    // A draft names its own source path. Its key matches the task, and add_sources
     // links its sources there: the source exists, so the reply names what differs.
     const second = TaskAddResult.parse(
       await call(s, "task.add", {
@@ -448,7 +448,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
     expect(again).toEqual({ ...first, replayed: true });
   });
 
-  test("status lists a task once, in its first section (A3 3.4.2)", async () => {
+  test("status lists a task once, in its first section", async () => {
     const s = await session("cli-interactive");
     const added = TaskAddResult.parse(
       await call(s, "task.add", {
@@ -537,7 +537,7 @@ describe("[A2.3.6.ops.request-path] op/call and op/list", () => {
   }, 120_000);
 });
 
-describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)", () => {
+describe("[A3.3.4.add.upsert] task.add upserts by source key", () => {
   test("exists with how it matched, the log added to an active match, add_sources, create_new, an ambiguous match, follow-ups and the receipt", async () => {
     // The tests above add spaces: name the fixture's.
     const mira = { space: "Mira" };
@@ -613,7 +613,7 @@ describe("[A3.3.4.add.upsert] task.add upserts by source key (A3 3.4.5, A1 3.6)"
     ]);
 
     // A follow-up upserts too: it matches the other task. One with a key of the task the call
-    // completes is new work after it: it is created, and later drafts find it (A3 3.4.8).
+    // completes is new work after it: it is created, and later drafts find it.
     const before = TaskGetResult.parse(await call(s, "task.get", { task: ref }, mira));
     const finished = TaskFinishResult.parse(
       await call(
@@ -745,8 +745,8 @@ function recordingHost(sent: WriteRequest[]): OpsHost {
 
 const isR7 = (kind: string): boolean => opSpec(kind)?.r7 === true;
 
-describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path (R7)", () => {
-  test("every operation op/call sends is one its entry declares and none is R7's, and each class writes as its own actor", async () => {
+describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path", () => {
+  test("every operation op/call sends is one its entry declares and none is the user's alone, and each class writes as its own actor", async () => {
     const sent: WriteRequest[] = [];
     const host = recordingHost(sent);
     for (const [cls, kind] of [
@@ -758,7 +758,7 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
       const op = (entry: string, input: Record<string, unknown>) =>
         opCall(host, caller, { op: entry, input, space: "Mira" });
       const from = sent.length;
-      // Every write entry of M1, with each part a draft can carry: a log entry, a source, a folder.
+      // Every early write entry, with each part a draft can carry: a log entry, a source, a folder.
       const draft = (title: string) => ({
         title,
         log: "Fixture log.",
@@ -812,7 +812,7 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
           "task.folder_set",
           "task.patch",
           "task.complete",
-          // complete_task's outcome is the task's wrap-up (A3 3.4.8).
+          // complete_task's outcome is the task's wrap-up.
           "task.wrap_up",
           "task.reopen",
         ]),
@@ -823,7 +823,7 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
           expect(entry?.ops, `${String(request.intent?.entry)} sends ${kind}`).toContain(kind);
           expect(isR7(kind)).toBe(false);
         }
-        // The class's own actor (A3 3.7.4): the human for the user, the agent actor otherwise.
+        // The class's own actor: the human for the user, the agent actor otherwise.
         expect(request.actor.actor_kind).toBe(kind);
         // Every request here carries the registry intent, which a launch request may not hold.
         expect(request.intent).toBeDefined();
@@ -831,7 +831,7 @@ describe("[A2.3.6.ops.launch-rule] launches stay the user's on the request path 
     }
   });
 
-  test("an entry that declares one of R7's operations is the user's, and op/call's gate refuses the script and agent classes", () => {
+  test("an entry that declares one of the user's own operations is the user's, and op/call's gate refuses the script and agent classes", () => {
     for (const entry of registry) {
       if (entry.ops.some(isR7)) expect(entry.actors, entry.name).toBe("user");
     }

@@ -1,4 +1,4 @@
-// The registry, through System32's reg.exe (A2 3.3.2). Node has no registry API, and reg.exe is
+// The registry, through System32's reg.exe. Node has no registry API, and reg.exe is
 // part of every Windows, starts in milliseconds and needs no execution policy or profile.
 //
 // - Writes pass the name and data as arguments, which Windows hands to reg.exe as UTF-16, exactly.

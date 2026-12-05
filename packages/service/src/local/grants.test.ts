@@ -1,5 +1,6 @@
-// The grants table (A2 3.2.5, A6 3.3, A2 5 "grants table: one row per kind, revocation closes
-// live connections, no raw secret stored"), in its in-memory form.
+// The grants table: one row per kind, revocation closes
+// live connections, no raw secret stored,
+// in its in-memory form.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { connect, openLines, openRpc } from "@ttasks/bridge/protocol";
 import { clientInfo, endpointRoot, until } from "@ttasks/bridge/test/endpoint";

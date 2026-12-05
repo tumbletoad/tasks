@@ -64,8 +64,8 @@ export type ConfigRead =
  * size are checked on the descriptor before any byte is read, and at most MAX_CONFIG_BYTES + 1
  * bytes are ever read. On Linux and macOS it is opened non-blocking, so a FIFO in its place cannot
  * hold the caller. A link in its place is never followed (O_NOFOLLOW; on Windows, which has no such
- * flag, the path is looked at first): configuration is read only from a real file
- * (A2 3.2.4). The descriptor's facts come back for the caller's checks.
+ * flag, the path is looked at first): configuration is read only from a real file.
+ * The descriptor's facts come back for the caller's checks.
  * `maxBytes` is another file's bound (an agent app's configuration, setup/agents.ts).
  */
 export function readConfigFile(path: string, maxBytes: number = MAX_CONFIG_BYTES): ConfigRead {

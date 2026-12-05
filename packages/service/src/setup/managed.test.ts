@@ -1,4 +1,4 @@
-// Managed targets, rules 3 and 4 (A3 3.12; M4.05): a file another git repository tracks, or one
+// Managed targets, rules 3 and 4: a file another git repository tracks, or one
 // machine.toml lists, is left to its source. Rule 3 asks git itself, so each case checks setup's
 // answer against a repository git made in this file's temporary folder: the layouts git finds
 // through a `.git` file, linked metadata, a linked folder above the file, a linked worktree and a

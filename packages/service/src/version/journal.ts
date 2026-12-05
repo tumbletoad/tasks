@@ -1,4 +1,4 @@
-// The update journal, `<state>/update.json` (A2 3.2.3, 3.12.6): present only while an update or a
+// The update journal, `<state>/update.json`: present only while an update or a
 // rollback runs, written with an atomic replace (a new file flushed, then renamed over the old)
 // before each step that needs it to be undone or finished, and removed once the install is the
 // complete new version or, after a rollback, the complete old one. A journal found by a process

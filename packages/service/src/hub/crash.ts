@@ -1,4 +1,4 @@
-// Crash files (A2 3.13): an uncaught exception or an unhandled rejection in the hub writes
+// Crash files: an uncaught exception or an unhandled rejection in the hub writes
 // `<state>/crash/<time>-<pid>.json` and the service exits 70. Nothing is uploaded.
 //
 // A crash file is content-free by construction, like the log. An error's message can hold anything
@@ -10,7 +10,7 @@
 // the log's own, which are already content-free.
 //
 // Node's fatal-error reports (out of memory, a native abort) go to the same folder with the
-// environment excluded (A2 3.13).
+// environment excluded.
 import { join } from "node:path";
 import type { Refusal } from "./exit.ts";
 import { atomicWrite, makeDir } from "./files.ts";
@@ -122,7 +122,7 @@ export function crashRecord(
 
 /**
  * The record of a refusal (exit 64), so the reason is in `<state>/crash/` for a service manager
- * that only sees the exit code (A2 3.3.1, the macOS wrapper turns 64 into 0).
+ * that only sees the exit code (the macOS wrapper turns 64 into 0).
  */
 export function refusalRecord(
   reason: Refusal,
@@ -145,7 +145,7 @@ export function writeCrashFile(dir: string, record: Record<string, unknown>, now
 }
 
 /**
- * Sends Node's fatal-error reports to the crash folder without the environment (A2 3.13). Only fatal
+ * Sends Node's fatal-error reports to the crash folder without the environment. Only fatal
  * errors: an uncaught exception's report would quote the error's message.
  */
 export function routeNodeReports(dir: string): void {

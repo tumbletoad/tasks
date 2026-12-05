@@ -79,7 +79,7 @@ describe("[A3.3.6.mcp.instructions] the server instructions", () => {
     ].map((m) => m[1] ?? "");
     expect(named.length).toBeGreaterThan(8);
     for (const tool of named) expect(tools.has(tool), tool).toBe(true);
-    // Claude Code loads only the tool names and these instructions at start (A3 3.3): every one of
+    // Claude Code loads only the tool names and these instructions at start: every one of
     // the registry's tools is named, so a session finds each without a tool search.
     for (const tool of tools) expect(INSTRUCTIONS, tool).toMatch(new RegExp(`\\b${tool}\\b`));
   });
@@ -101,7 +101,7 @@ describe("[A3.3.6.mcp.instructions] the server instructions", () => {
     }
   });
 
-  test("search and add_tasks carry A3 3.6's lines for working and for small calls", () => {
+  test("search and add_tasks carry the lines for working and for small calls", () => {
     expect(INSTRUCTIONS).toContain('search scope "library" finds more.');
     expect(INSTRUCTIONS).toMatch(/Work left for later becomes a task \(add_tasks\b/);
     expect(INSTRUCTIONS).toContain("not a TODO in a file.");

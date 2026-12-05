@@ -1,4 +1,4 @@
-// `ttasks service start` through Explorer for real (A2 3.3.5, 3.5 rule 5):
+// `ttasks service start` through Explorer for real:
 // a test install in a temporary folder, with the release launchers built from this checkout, Node
 // as its runtime and the product's own `ttasks serve` as its entry. The start goes through the
 // shell's Explorer, as the Run value does at sign-in: the supervisor's parent is Explorer, it is
@@ -195,7 +195,7 @@ function testInstall(msvc: Msvc): { root: string; ctx: ServiceContext } {
   writeFileSync(join(version, "manifest.json"), `${JSON.stringify({ version: VERSION })}\n`);
   writeFileSync(join(root, "current"), VERSION);
   writeFileSync(join(root, "home.marker"), "");
-  // A person's terminal: no agent marker, so the stop is the operator's (A2 3.6.5).
+  // A person's terminal: no agent marker, so the stop is the operator's.
   const real = defaultServiceContext({ env: testEnv({ TTASKS_HOME: root }) });
   const ctx: ServiceContext = {
     ...real,
@@ -243,7 +243,7 @@ describe.skipIf(!windows)(
       expect(shell?.pid).not.toBe(process.pid);
       // Explorer puts what it starts in a job of its own. That job must not end the service or
       // its supervisor when it closes. The service shares the supervisor's job: ttasksw.exe makes
-      // none (A2 3.3.2), and jobinfo.exe shares the service's.
+      // none, and jobinfo.exe shares the service's.
       const jobFile = join(root, "job.json");
       await until(() => existsSync(jobFile), 30_000);
       const job = JSON.parse(readFileSync(jobFile, "utf8")) as {
@@ -271,7 +271,7 @@ describe.skipIf(!windows)(
       expect(stop).toEqual({ outcome: "stopped", via: "shutdown" });
       // stop returns once the service's process has ended, not only its endpoint.
       expect(alive(start.status.pid)).toBe(false);
-      // The service exited 0, so the supervisor stops too (A2 3.3.1).
+      // The service exited 0, so the supervisor stops too.
       await until(() => ttasksw === undefined || !alive(ttasksw.pid), 15_000);
       expect(ttasksw !== undefined && alive(ttasksw.pid)).toBe(false);
       started = undefined;

@@ -2,7 +2,7 @@
 // the switch of `ttasks install --finish` (finishInstall) and ends at once at the step `cut` names,
 // as a closed terminal or a power cut ends an install there: `switch` once current and the
 // stable command changed, or a number, after that many launchers were put in place. Tests only.
-// First, as in the product's entries: this script ends through process.exit (A2 3.12.1).
+// First, as in the product's entries: this script ends through process.exit.
 import "@ttasks/bridge/safe-exit";
 import type { HostFacts } from "../src/hub/paths.ts";
 import { finishInstall } from "../src/version/install.ts";

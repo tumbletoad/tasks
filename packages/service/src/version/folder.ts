@@ -1,5 +1,5 @@
-// A version folder and its manifest.json (A2 3.12.2): the build writes them (M1.13), and doctor's
-// integrity check (A2 3.13), install and update (M1.14, M6) check them. This module owns the format,
+// A version folder and its manifest.json: the build writes them, and doctor's
+// integrity check, install and update check them. This module owns the format,
 // so the writer and every checker agree on it.
 //
 // manifest.json names the build (version, build, platform, the Node and SQLite it ships, the
@@ -39,12 +39,12 @@ export interface VersionManifest {
   readonly name: string;
   readonly version: string;
   readonly build: string;
-  /** `linux-x64`, `linux-arm64`, `win-x64` or `darwin-arm64` (A2 3.12.1). */
+  /** `linux-x64`, `linux-arm64`, `win-x64` or `darwin-arm64`. */
   readonly platform: string;
-  /** The Node and SQLite versions the runtime gate expects (A2 3.12.1). */
+  /** The Node and SQLite versions the runtime gate expects. */
   readonly node: string;
   readonly sqlite: string;
-  /** ttasks-local/1's protocol range of this build's service (A2 3.6.6). */
+  /** ttasks-local/1's protocol range of this build's service. */
   readonly protocol: { readonly min: number; readonly max: number };
   /** Every other file of the folder: relative path to lowercase hex SHA-256. */
   readonly files: Readonly<Record<string, string>>;
@@ -341,8 +341,8 @@ export function placeLinks(folder: string, manifest: VersionManifest): void {
 }
 
 /**
- * A2 3.12.3's rule for a version name in `current`: 1 to 64 characters from `[0-9A-Za-z.+-]`,
- * starting and ending with a letter or digit, no `..`, no Windows device name (A2 3.12.3).
+ * the rule for a version name in `current`: 1 to 64 characters from `[0-9A-Za-z.+-]`,
+ * starting and ending with a letter or digit, no `..`, no Windows device name.
  */
 export function isVersionName(value: string): boolean {
   if (!/^[0-9A-Za-z](?:[0-9A-Za-z.+-]{0,62}[0-9A-Za-z])?$/.test(value)) return false;
@@ -368,11 +368,11 @@ export function commandFolder(root: string): string {
 }
 
 /**
- * The install around a version folder, checked as doctor's integrity row asks (A2 3.13): when the
+ * The install around a version folder, checked as doctor's integrity row asks: when the
  * folder sits in `<root>/versions/`, `current` (if there is one) must name an installed version,
  * and on Windows, once the command folder exists, both stable launchers must be in it: `<root>\bin`
  * of a TTASKS_HOME install (it holds home.marker), else `~\.local\bin` beside `share` when the root
- * is `share\ttasks`. An update journal is doctor's `update` row (M6.12): during an update the
+ * is `share\ttasks`. An update journal is doctor's `update` row: during an update the
  * candidate's own self-test runs beside it. Returns one message per problem. `launchers: false`
  * leaves the stable launchers out: `install --finish` puts them in place itself, after its check.
  */
@@ -422,6 +422,6 @@ export function checkInstallAround(
   return problems;
 }
 
-/** The version-local launcher of a version folder (A2 3.12.3). */
+/** The version-local launcher of a version folder. */
 export const versionLauncher = (folder: string, platform: NodeJS.Platform): string =>
   join(folder, "bin", platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID);

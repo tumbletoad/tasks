@@ -1,9 +1,9 @@
-// Files of `<state>` (A2 3.2.2 rule 5, 3.2.3): files and folders created with exactly the mode the
+// Files of `<state>`: files and folders created with exactly the mode the
 // plan names, atomic replacement, and the leftovers a crash can leave, which the next start removes.
 //
 // Creation itself is @ttasks/files, the one implementation every package creates through: the mode
 // is set on the new object by descriptor, which follows no link and ignores the umask, and a file
-// or folder that was already there keeps its mode (A2 3.2.2 rule 5). This module adds the service's
+// or folder that was already there keeps its mode. This module adds the service's
 // rule for who else may change a folder it writes in (permissions.ts).
 import { makeDir } from "@ttasks/files";
 import { isPrivateDir, judgePath, type Judged } from "./permissions.ts";
@@ -32,7 +32,7 @@ const errnoError = (code: string, message: string): NodeJS.ErrnoException =>
  * the rule for `need`: a folder of this UID that no other user can write (`folder`), or that no
  * other user can enter at all (`private_folder`), which this user can read, change and enter.
  * Returns what fails, or undefined when it is safe. Windows: folders under %USERPROFILE% inherit
- * the profile's ACL, which doctor checks (A2 3.2.2 rule 5), so only creation happens there.
+ * the profile's ACL, which doctor checks, so only creation happens there.
  */
 export function ensurePrivateDir(
   dir: string,

@@ -1,4 +1,4 @@
-// Where the other agent apps keep what setup reads (A3 3.13.3, 3.13.5, 3.13.6; M4.05). Every path
+// Where the other agent apps keep what setup reads. Every path
 // comes from the injected input (the person's environment and home folder), so tests run on
 // scratch folders; nothing here writes, and nothing here opens a sign-in file.
 //
@@ -12,7 +12,7 @@
 //   engine is a second reader of that home's entry (doctor's `codex.engines`), and the command
 //   setup runs there when no Codex CLI is installed.
 // - T3 Code: its provider instances, read-only from `<T3CODE_HOME or ~/.t3>/userdata/settings.json`,
-//   in the shape T3 writes them (t3ProviderInstances below, A3 3.13.6).
+//   in the shape T3 writes them (t3ProviderInstances below).
 // - A Codex shadow home: a folder whose `config.toml` is a link to the `config.toml` of another
 //   Codex home (T3's `shadowHomePath`, or one a person made the same way). Codex run there reads
 //   the shared file, so the shared home is the one with the entry (codexSharedHome).
@@ -109,11 +109,11 @@ export function codexAppEngines(input: HostsInput): string[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// T3 Code's provider instances (A3 3.13.6)
+// T3 Code's provider instances
 //
 // The facts come from T3 Code's own source (MIT; `packages/contracts/src/providerInstance.ts` and
-// `settings.ts`, `apps/server/src/serverSettings.ts`, the Codex and Claude drivers; the commit is
-// named in A3 3.13.6). Only facts are taken, no code:
+// `settings.ts`, `apps/server/src/serverSettings.ts`, the Codex and Claude drivers). Only facts are
+// taken, no code:
 // - `providerInstances` is a record keyed by instance ID (`^[a-zA-Z][a-zA-Z0-9_-]*$`, at most 64).
 //   Each value is `{driver, displayName?, accentColor?, environment?: [{name, value, sensitive,
 //   secret?}], enabled?, config?}`; `config` is the driver's own settings.
@@ -213,7 +213,7 @@ export function t3Folder(input: HostsInput): string {
 export const t3SettingsFile = (input: HostsInput): string =>
   pathOf(input.platform).join(t3Folder(input), "userdata", "settings.json");
 
-/** Whether T3 Code is on this machine: its folder is there (detection's rule, A4 3.2). */
+/** Whether T3 Code is on this machine: its folder is there (detection's rule). */
 export const hasT3 = (input: HostsInput): boolean => {
   try {
     return lstatSync(t3Folder(input)).isDirectory();
@@ -443,7 +443,7 @@ export function t3Homes(settings: T3Settings): T3Home[] {
  * links, as T3 makes a shadow home: its `config.toml` and its `sessions` are symbolic links to the
  * `config.toml` file and the `sessions` folder of one other folder (each target as the link names
  * it: T3 writes the shared home's path, so the spelling matches the home's own). A `config.toml`
- * linked alone (a dotfiles setup) is no shadow: setup refuses that link as a managed file (A3 3.12),
+ * linked alone (a dotfiles setup) is no shadow: setup refuses that link as a managed file,
  * since a write would land in the link's target. Only the links are read; nothing is followed to
  * write.
  */

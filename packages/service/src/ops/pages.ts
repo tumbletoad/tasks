@@ -1,4 +1,4 @@
-// Pages of a sections read (A3 3.4.4, 3.2.5): `get_task` with `sections` returns the sections in
+// Pages of a sections read: `get_task` with `sections` returns the sections in
 // full, a page at a time, and a `before` token reads on. The request path decides the page, so
 // every face (RPC, the CLI's --json, HTTP, MCP) gets the same page, and MCP's text of a page
 // always fits its result budget whole: nothing a reader asked for in full is ever cut.

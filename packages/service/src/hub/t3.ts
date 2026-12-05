@@ -1,4 +1,4 @@
-// `ttasks setup t3` (A4 3.4.1 "Pairing", A2 3.10; M2.11): the service's side, as rpc methods
+// `ttasks setup t3`, pairing: the service's side, as rpc methods
 // registered in the handler table (endpoint.ts), like `roots/*`.
 //
 //   t3/status      whether T3 can be used: paired, running, "Reconnect T3"   (every CLI class)
@@ -13,7 +13,7 @@
 // change is refused before a token is written into it.
 //
 // T3's home is T3's own: `T3CODE_HOME` when the service's environment names an absolute one, else
-// `~/.t3` (A4 3.4.1). TTasks reads only `userdata/server-runtime.json` there, for T3's origin.
+// `~/.t3`. TTasks reads only `userdata/server-runtime.json` there, for T3's origin.
 import { randomBytes } from "node:crypto";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { posix, win32 } from "node:path";
@@ -42,7 +42,7 @@ import { unsafeMessage } from "./permissions.ts";
 /** The folder of T3's machine state in `<state>`. */
 export const T3_STATE_DIR = "t3";
 
-/** T3's own variable for its home folder (assumed from the `.cmd` shim, A4 3.4.1). */
+/** T3's own variable for its home folder (assumed from the `.cmd` shim). */
 export const T3_HOME_VARIABLE = "T3CODE_HOME";
 
 /** The files of T3's state, by name. */
@@ -236,7 +236,7 @@ export function t3Verbs(host: T3Host): Readonly<Record<string, Verb>> {
             },
       );
       const running = await host.route.running();
-      // The token's expiry, for doctor's warning before it runs out (A4 3.4.1), whether or not T3
+      // The token's expiry, for doctor's warning before it runs out, whether or not T3
       // runs now.
       const pairing = host.route.pairing();
       const token = pairing === undefined || pairing.reconnect ? {} : iso(pairing.expiresAt);

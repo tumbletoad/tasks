@@ -1,4 +1,4 @@
-// The switch of `ttasks install --finish` (A2 3.12.4, 3.12.6; A7 3.8 M1.14) on fixture version
+// The switch of `ttasks install --finish` on fixture version
 // folders in temporary install roots: it belongs to a separate install the launcher named, takes
 // update.lock, points current at the version, puts the stable command in place and writes
 // install.json with what the installer created. Refusals change nothing.
@@ -284,7 +284,7 @@ describe("[A2.3.12.6.install.finish] ttasks install --finish switches current on
 
     // A first install that fails there leaves no current and no stable command.
     const fresh = install();
-    // The state folder 0700, as the product makes it, whatever the umask (A2 3.2.2 rule 5).
+    // The state folder 0700, as the product makes it, whatever the umask.
     mkdirSync(join(fresh.root, "state", "install.json", "taken"), { recursive: true, mode: 0o700 });
     const first = await refusal(
       finishInstall({ versionFolder: fresh.folder, facts: facts(fresh.root) }),

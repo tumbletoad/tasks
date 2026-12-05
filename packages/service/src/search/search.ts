@@ -1,11 +1,11 @@
-// `task.search` (A3 3.4.3, 3.9): a query through the space's reader, a page at a time.
+// `task.search`: a query through the space's reader, a page at a time.
 //
 // A first page reads the space's vocabulary, plans the query (plan.ts) and runs it in one read
 // transaction at as_of S, which freezes the ordered IDs (at most SEARCH_IDS) under a cursor
 // (cursors.ts). Then every page, the first included, reads its slice of that list fresh in one
-// read transaction through A1's `rows_by_ids`: the header's `as_of` is that read's, the base for
+// read transaction through `rows_by_ids`: the header's `as_of` is that read's, the base for
 // writes based on the page. A row changed after S is marked `changed`; one deleted or redacted
-// since keeps its place as a placeholder with its reference and no content (A3 3.9.5). A snippet
+// since keeps its place as a placeholder with its reference and no content. A snippet
 // is always FTS5's `snippet()` over the document's current text, else the current summary, so a
 // page never shows text the space no longer holds.
 import { AppError, CURSOR_PATTERN, SEARCH_IDS, type SEARCH_SCOPES } from "@ttasks/contracts";
@@ -53,7 +53,7 @@ export interface SearchReader {
   transaction(mode: TransactionMode, queries: SqlQuery[]): Promise<QueryResult[]>;
 }
 
-/** A3 3.9.4's cuts. */
+/** the cuts. */
 export const ROW_CUTS = { title: 90, snippet: 100, learning: 200 } as const;
 
 export const DEFAULT_LIMIT = 15;
@@ -382,7 +382,7 @@ async function page(
   }
   const [spaceRow, found, snippetRows] = await reader.transaction("deferred", queries);
   const space = decodeSpaceRow(spaceRow as Row);
-  // Never rows from a different history (A3 3.9.5).
+  // Never rows from a different history.
   const reason =
     space.spaceId !== search.space
       ? "binding"
@@ -443,7 +443,7 @@ async function page(
 /** A cursor as long as every cursor is, to measure a page before its cursor is issued. */
 const SAMPLE_CURSOR = `c_${"0".repeat(16)}`;
 
-/** A page's row for one frozen entry (A3 3.9.4). */
+/** A page's row for one frozen entry. */
 function rowOf(
   entry: FrozenEntry,
   item: FrozenItem,

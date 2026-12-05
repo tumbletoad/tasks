@@ -1,18 +1,18 @@
-// Every bound of the listener in one place (A2 3.8.1, 3.8.3). Tests pass other ones.
+// Every bound of the listener in one place. Tests pass other ones.
 import { REDEEM_PER_MINUTE } from "./auth.ts";
 
 export interface HttpLimits {
-  /** A2 3.8.1: a request's headers within 10 s (Node's parser, and the `idle` timer before them). */
+  /** A request's headers within 10 s (Node's parser, and the `idle` timer before them). */
   readonly headersMs: number;
-  /** A2 3.8.1: a whole request, its body included, within 30 s. */
+  /** A whole request, its body included, within 30 s. */
   readonly requestMs: number;
-  /** A2 3.8.1: an idle keep-alive connection is closed after 5 s. */
+  /** An idle keep-alive connection is closed after 5 s. */
   readonly keepAliveMs: number;
   /** All request headers together, in bytes. */
   readonly maxHeaderBytes: number;
-  /** A2 3.8.3: a request body is 1 MiB at most. */
+  /** A request body is 1 MiB at most. */
   readonly maxBodyBytes: number;
-  /** A2 3.8.1: at most 64 connections that have not authenticated. More are closed at once. */
+  /** At most 64 connections that have not authenticated. More are closed at once. */
   readonly maxUnauthenticated: number;
   /** All connections at once, authenticated or not, WebSockets included. */
   readonly maxConnections: number;
