@@ -13,6 +13,10 @@
     "win32-x64": {
       "file": "electron-v44.10.1-win32-x64.zip",
       "sha256": "5099bdc11c6a78edff35851491c1f8228a1c2e844e1b376eee219402c42c6011"
+    },
+    "darwin-arm64": {
+      "file": "electron-v44.10.1-darwin-arm64.zip",
+      "sha256": "687f922034f1e991ab34ed7f47c4cb4e5c5e85e974b0ce155c22ce6d6f699aa3"
     }
   }
 }

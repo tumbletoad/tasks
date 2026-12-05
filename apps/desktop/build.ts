@@ -17,8 +17,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import * as ResEdit from "resedit";
-import { PRODUCT_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
-import { ICON_SVG, iconPng } from "@ttasks/brand/icons";
+import { DESKTOP_APP_ID, PRODUCT_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
+import { ICON_SVG, iconPng, type IconSize } from "@ttasks/brand/icons";
 import { readZip } from "../../packages/service/src/version/archive.ts";
 import { download, type Fetch } from "../../scripts/build/download.ts";
 import type { Build } from "./src/rules.ts";
@@ -26,7 +26,7 @@ import type { Build } from "./src/rules.ts";
 export const DESKTOP_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(DESKTOP_DIR, "..", "..");
 
-export type ElectronPlatform = "linux-x64" | "linux-arm64" | "win32-x64";
+export type ElectronPlatform = "linux-x64" | "linux-arm64" | "win32-x64" | "darwin-arm64";
 
 interface ElectronPin {
   readonly version: string;
@@ -247,4 +247,66 @@ export function windowsExecutable(data: Buffer, own: Build): Buffer {
  */
 export function windowsApp(zip: Buffer, own: Build): Promise<Map<string, Buffer>> {
   return electronApp(zip, own, "electron.exe", APP_EXE, (data) => windowsExecutable(data, own));
+}
+
+/** The Mac app's folder: its name in Finder, and Electron's `Electron.app` renamed. */
+export const MAC_APP = `${PRODUCT_NAME}.app`;
+
+/** The icon file in the Mac app's Contents/Resources, which its Info.plist names. */
+export const MAC_ICON = "icon.icns";
+
+/**
+ * Electron's Info.plist as TTasks's: the name the menu bar, the Dock and the About window show, the
+ * identifier, the icon, the version and the category. Electron signs its macOS app ad hoc with the
+ * Info.plist unbound, so the file changes without breaking the signature.
+ */
+export function macInfoPlist(xml: string, own: Build): string {
+  const values: Record<string, string> = {
+    CFBundleName: PRODUCT_NAME,
+    CFBundleDisplayName: PRODUCT_NAME,
+    CFBundleIdentifier: DESKTOP_APP_ID,
+    CFBundleIconFile: MAC_ICON,
+    CFBundleShortVersionString: own.version,
+    CFBundleVersion: own.version,
+    LSApplicationCategoryType: "public.app-category.productivity",
+  };
+  let out = xml;
+  for (const [key, value] of Object.entries(values)) {
+    const at = new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*(</string>)`);
+    if (!at.test(out)) throw new Error(`Electron's Info.plist has no ${key}`);
+    out = out.replace(at, `$1${value}$2`);
+  }
+  return out;
+}
+
+/** The images of a Mac icon: each type of the .icns and the size of the PNG it holds. */
+const ICNS_IMAGES: readonly (readonly [type: string, size: IconSize])[] = [
+  ["icp4", 16],
+  ["icp5", 32],
+  ["ic07", 128],
+  ["ic08", 256],
+  ["ic09", 512],
+  ["ic10", 1024],
+  ["ic11", 32],
+  ["ic12", 64],
+  ["ic13", 256],
+  ["ic14", 512],
+];
+
+/**
+ * TTasks's icon as an .icns, the brand's PNGs at each size Finder, the Dock and the About window
+ * ask for, at 1x and 2x. macOS draws the tile in its own rounded shape.
+ */
+export function macIcon(): Buffer {
+  const images = ICNS_IMAGES.map(([type, size]) => {
+    const png = readFileSync(iconPng(size));
+    const head = Buffer.alloc(8);
+    head.write(type, 0, "ascii");
+    head.writeUInt32BE(8 + png.length, 4);
+    return Buffer.concat([head, png]);
+  });
+  const head = Buffer.alloc(8);
+  head.write("icns", 0, "ascii");
+  head.writeUInt32BE(8 + images.reduce((sum, image) => sum + image.length, 0), 4);
+  return Buffer.concat([head, ...images]);
 }

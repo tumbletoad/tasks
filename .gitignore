@@ -1,6 +1,9 @@
 # Local only, never committed: this checkout's private setup and workflow notes.
 /local/
 
+# What Finder leaves in every folder it shows.
+.DS_Store
+
 # Dependencies and build output.
 node_modules/
 dist/
