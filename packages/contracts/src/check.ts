@@ -153,7 +153,7 @@ function checkMetadata(entry: AnyEntry, say: Say): void {
   const mixed = entry.actions !== undefined;
   if (mixed) checkActions(entry, say);
   if (entry.kind === "write") {
-    if (entry.ops.length === 0) say("a write entry names the A1 operations it may emit");
+    if (entry.ops.length === 0) say("a write entry names the operations it may emit");
     if (READ_SCOPES.has(entry.scope))
       say(`a write entry needs a write scope, not "${entry.scope}"`);
     if (entry.remote === "read") say('a write entry cannot have remote class "read"');
@@ -173,7 +173,7 @@ function checkMetadata(entry: AnyEntry, say: Say): void {
       say("a write entry lists the error request_id_conflict");
     }
   } else {
-    if (entry.ops.length > 0) say("a read entry emits no A1 operations");
+    if (entry.ops.length > 0) say("a read entry emits no operations");
     if (entry.remote !== "never" && entry.remote !== "read") {
       say('a read entry has remote class "never" or "read"');
     }
@@ -185,10 +185,10 @@ function checkMetadata(entry: AnyEntry, say: Say): void {
 
   if (isAgentAllowed(entry)) {
     if (entry.remote === "execute") {
-      say('an agent-allowed entry cannot have remote class "execute" (R7)');
+      say('an agent-allowed entry cannot have remote class "execute": launching is the user\'s');
     }
     if (AGENT_FORBIDDEN_SCOPES.has(entry.scope)) {
-      say(`an agent-allowed entry cannot need scope "${entry.scope}" (R7)`);
+      say(`an agent-allowed entry cannot need scope "${entry.scope}": launching is the user's`);
     }
     const budget = entry.budget;
     if (budget === undefined) say("an agent-allowed entry declares a budget");
@@ -241,7 +241,7 @@ function checkOps(entry: AnyEntry, say: Say): void {
     }
     if (isAgentAllowed(entry) && spec.r7 === true) {
       say(
-        `an agent-allowed entry cannot emit "${op}" (R7: launches, runs and routines are the user's)`,
+        `an agent-allowed entry cannot emit "${op}" (launches, runs and routines are the user's)`,
       );
     } else if (isAgentAllowed(entry) && spec.class === "user") {
       say(`an agent-allowed entry cannot emit the user-only "${op}"`);

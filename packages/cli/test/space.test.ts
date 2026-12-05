@@ -375,7 +375,10 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
     const transfer = await user(["space", "export", folder, "--mode", "transfer", "--json"]);
     expect(transfer.code, transfer.stdout).toBe(2);
     expect(parsed(transfer.stdout)).toMatchObject({
-      error: { code: "invalid_input", hint: "It arrives with M3.08." },
+      error: {
+        code: "invalid_input",
+        hint: "Use backup or fork: a later version moves a space to another machine.",
+      },
     });
     expect((await world.tasks(["space", "export", folder, "--json"])).code).toBe(5);
     expect((await user(["space", "close", folder, "--json"])).code).toBe(0);

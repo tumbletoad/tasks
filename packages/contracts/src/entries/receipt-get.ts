@@ -169,7 +169,7 @@ export const ReceiptGetResult = z.union([
       .optional(),
     error: z
       .strictObject({
-        cause: z.string().max(40).describe("A1's error code"),
+        cause: z.string().max(40).describe("The upper-case error code of the write"),
         message: z.string().describe("What was refused, in one sentence"),
         op: OpIndex.optional(),
         field: z.string().max(80).describe("The input path or field").optional(),

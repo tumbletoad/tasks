@@ -19,6 +19,8 @@ describe("[A7.3.3.no-plan-citations] no citation of the plan outside it", () => 
     ["a lab row", "# It read a byte order mark (lab row R09).", "lab row"],
     ["a review round", "// Review round 2: the cleanup reset it.", "Review round"],
     ["a plan row", "// The reason (DA-18), and MIL-02.", "DA-18"],
+    ["a row in parentheses", "// Launching is the user's (R7).", "(R7)"],
+    ["a row before its reason", "// No heading (U3: the tab names it).", "(U3:"],
   ])("finds %s", (_kind, text, citation) => {
     expect(found(text)).toContain(citation);
   });
@@ -32,6 +34,7 @@ describe("[A7.3.3.no-plan-citations] no citation of the plan outside it", () => 
           "No R8 in the release build; X11 and Wayland; an A4 sheet.",
           '<path d="M1.5 2.5L3 4M12.5 8 10 9"/>',
           "Node 26.13.1, version 1.2.3, fixture M14.",
+          "read.may(S1), a control character (C0, DEL), rename (F2), none (P4).",
         ].join("\n"),
       ),
     ).toEqual([]);

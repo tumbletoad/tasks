@@ -507,7 +507,7 @@ function mcpContract(era: "legacy" | "modern"): () => Promise<ContractTransport>
         const text = textOf(result);
         if (result.isError === true) {
           const code = ERROR_TEXT.exec(text)?.[1];
-          if (code === undefined) throw new Error("a tool error without A3's text form");
+          if (code === undefined) throw new Error("a tool error without the registry's text form");
           throw new ContractError({ code: code as never, message: text });
         }
         // The structured result is that request again: the tool's own answer is a replay when the

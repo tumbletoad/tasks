@@ -57,7 +57,7 @@ export function writeSystemCommit(
 ): { seq: number; id: Id<"op">; at: number } {
   if (!conn.inTransaction) throw misuse("A system commit is written inside a write transaction");
   if (!REQUEST_ID.test(commit.request)) {
-    throw misuse("A system commit's request ID breaks A1 3.8's pattern");
+    throw misuse("A system commit's request ID breaks the request ID pattern");
   }
   const space = decodeSpaceRow(conn.prepare(SQL.space).get());
   const system = conn.prepare(SQL.systemActor).get()?.["id"];

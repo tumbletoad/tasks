@@ -817,7 +817,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         throw new AppError({
           code: "invalid_input",
           message: "This service does not support that field yet.",
-          hint: "It arrives with M3.08.",
+          hint: "Use backup or fork: a later version moves a space to another machine.",
           data: { issues: [{ path: "mode", message: "Not supported by this service yet" }] },
         });
       }

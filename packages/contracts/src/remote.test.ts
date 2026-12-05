@@ -1,5 +1,5 @@
 // The remote command envelope: types in the registry's type
-// package, exposed by no transport until linked machines arrive (L1).
+// package, exposed by no transport until linked machines arrive.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import { registry } from "./registry.ts";

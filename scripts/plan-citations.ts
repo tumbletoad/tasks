@@ -20,6 +20,8 @@ const CITATION = new RegExp(
     String.raw`§ ?\d`,
     String.raw`\b[Ll]ab rows?\b|\b[Rr]eview rounds?\b`,
     String.raw`\b(?:MIL|DA)-\d+\b`,
+    // A plan row in parentheses, "(R7)" or "(U3: …)"; not a call such as `may(S1)` or a key (F2).
+    String.raw`(?<![\w$.])\([ADLRSUX]\d{1,2}[:)]`,
   ].join("|"),
   "gu",
 );

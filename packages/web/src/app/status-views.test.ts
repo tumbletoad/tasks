@@ -64,7 +64,7 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     expect(shape(groups)).toEqual([
       ["flat", undefined, [[undefined, ["Captured third", "Captured second", "Captured first"]]]],
     ]);
-    // A flat list has rows only: no heading names the view (U3).
+    // A flat list has rows only: no heading names the view.
     const items = itemsOf(groups, new Map(), new Map());
     expect(items.items.map((i) => i.kind)).toEqual(["row", "row", "row"]);
     expect(VIEW_LIST.inbox.group).toBe(flatGroups);
@@ -320,7 +320,7 @@ describe("[A5.3.5.web.counts-add-up] property: the counts add up across disjoint
             listed.set(row.id, view);
             expect(countedViewOf(row)).toBe(view);
           }
-          // No group heading names the view (U3).
+          // No group heading names the view.
           expect(groups.map((g) => g.title)).not.toContain(VIEW_LABEL[view]);
           total += counts[view];
         }

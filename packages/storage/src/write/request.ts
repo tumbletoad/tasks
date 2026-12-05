@@ -546,6 +546,11 @@ export const LAUNCH_EVIDENCE_FIELDS = {
   resumes: "id",
 } as const satisfies Record<string, "id" | "instant" | "count" | "flag">;
 
+/** What a launch's evidence may hold, named in its refusal. */
+const LAUNCH_EVIDENCE_EXPECTED = `Expected evidence with only these keys, each with its value: ${Object.keys(
+  LAUNCH_EVIDENCE_FIELDS,
+).join(", ")}`;
+
 /** An ID in evidence: a native session or thread ID, a grant, a claim, a file identity. */
 export const LAUNCH_EVIDENCE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -1112,6 +1117,11 @@ const BRIEF = { chars: WRITE_LIMITS.brief, line: true, empty: true } as const;
 /** A page's body, a description, a text for agents: Markdown, which may be empty. */
 const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
 
+/** What a run's evidence may hold, named in its refusal. */
+const RUN_EVIDENCE_EXPECTED = `Expected evidence with only these keys, each with its value: ${Object.keys(
+  RUN_EVIDENCE_FIELDS,
+).join(", ")}`;
+
 /**
  * A run's evidence (A4 3.16): A4's keys only, each with a value of its kind, refused under the
  * object's name as a launch's is.
@@ -1119,13 +1129,13 @@ const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
 function runEvidence(f: Fields, key: string): RunEvidence {
   const value = f.raw(key);
   if (!isRecord(value)) {
-    return f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+    return f.fail("VALIDATION_FAILED", RUN_EVIDENCE_EXPECTED, key);
   }
   const evidence: RunEvidence = {};
   for (const [name, item] of Object.entries(value)) {
     if (item === undefined) continue;
     if (!Object.hasOwn(RUN_EVIDENCE_FIELDS, name)) {
-      f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+      f.fail("VALIDATION_FAILED", RUN_EVIDENCE_EXPECTED, key);
     }
     const kind = RUN_EVIDENCE_FIELDS[name as keyof typeof RUN_EVIDENCE_FIELDS];
     const fits =
@@ -1302,13 +1312,13 @@ const CODE = /^[a-z][a-z0-9_]{0,39}$/;
 function launchEvidence(f: Fields, key: string): LaunchEvidence {
   const value = f.raw(key);
   if (!isRecord(value)) {
-    return f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+    return f.fail("VALIDATION_FAILED", LAUNCH_EVIDENCE_EXPECTED, key);
   }
   const evidence: LaunchEvidence = {};
   for (const [name, item] of Object.entries(value)) {
     if (item === undefined) continue;
     if (!Object.hasOwn(LAUNCH_EVIDENCE_FIELDS, name)) {
-      f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+      f.fail("VALIDATION_FAILED", LAUNCH_EVIDENCE_EXPECTED, key);
     }
     const kind = LAUNCH_EVIDENCE_FIELDS[name as keyof typeof LAUNCH_EVIDENCE_FIELDS];
     const fits =

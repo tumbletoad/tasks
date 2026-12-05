@@ -2,10 +2,10 @@
 // the counts are unit tests. Today's numbers are `dayNumbersOf`, its sections `todayOf`; each status
 // view's grouping is `VIEW_LIST`.
 //
-// - Status views are disjoint (U5): Inbox holds the tasks with the inbox flag, and Open, Waiting,
+// - Status views are disjoint: Inbox holds the tasks with the inbox flag, and Open, Waiting,
 //   Review and Backlog hold the other active tasks by status (Open also a status with no view of
 //   its own). So the counts add up, and every open task is in one view.
-// - Counts appear on Inbox, Open, Waiting, Review and Backlog only (U2), and only in the sidebar.
+// - Counts appear on Inbox, Open, Waiting, Review and Backlog only, and only in the sidebar.
 // - Every view is always in the sidebar, in its fixed place, whatever it holds.
 // - Completed, Agents, Activity and the Trash read data the live store does not hold (completed and
 //   removed tasks are never in it): Completed and the Trash are paged queries, Agents the tab's

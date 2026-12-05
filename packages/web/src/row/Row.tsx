@@ -445,7 +445,7 @@ function RowView({
           )}
         </span>
         <span className={styles.check} data-tip={completedTip}>
-          {/* Check-off is final at once (D12): the row holds, the toast offers Undo. A task
+          {/* Check-off is final at once: the row holds, the toast offers Undo. A task
               in the Trash has no box: Restore is its one action. */}
           {trashed ? null : (
             <input
