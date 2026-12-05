@@ -1166,7 +1166,6 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
       result: "completed",
       task: "M-1",
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(11),
     });
@@ -1186,7 +1185,6 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
       result: "completed",
       task: "M-2",
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(12),
     }));
@@ -1313,7 +1311,6 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
       result: "completed",
       task: "M-1",
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(11),
     }));
@@ -1486,7 +1483,6 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       result: "completed",
       task: `M-${String(n)}`,
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(seq),
     }));
@@ -1513,7 +1509,6 @@ describe("[A5.3.12.web.undo-steps] Undo for the steps worth it, and Redo beside 
       result: "completed",
       task: "M-1",
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(11),
     }));
@@ -1762,7 +1757,6 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
       result: "completed",
       task: `M-${String(n)}`,
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(seq),
     }));
@@ -1936,7 +1930,6 @@ describe("[A5.3.12.web.undo-late] Undo and Redo when answers come late, or not a
       result: "completed",
       task: "M-3",
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: w.asOf(15),
     }));
@@ -2762,7 +2755,6 @@ describe("[A5.3.11.web.kept-actions] a check-off, a reopen or an undo waiting be
       result: "completed",
       task: "M-1",
       lifecycle: "completed",
-      learnings: 0,
       follow_ups: [],
       as_of: next.asOf(12),
     }));

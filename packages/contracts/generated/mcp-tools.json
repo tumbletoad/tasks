@@ -284,7 +284,7 @@
         "additionalProperties": false,
         "properties": {
           "base": {
-            "description": "The as_of of a read that showed the field, or of the write that set it",
+            "description": "as_of of a read showing the field, the add that made it, or your write of it",
             "maxLength": 40,
             "type": "string"
           },
@@ -447,15 +447,6 @@
             "maxItems": 10,
             "type": "array"
           },
-          "learnings": {
-            "description": "Learnings beyond this task: better a page, named in library",
-            "items": {
-              "maxLength": 300,
-              "type": "string"
-            },
-            "maxItems": 8,
-            "type": "array"
-          },
           "library": {
             "anyOf": [
               {
@@ -532,7 +523,7 @@
         "additionalProperties": false,
         "properties": {
           "base": {
-            "description": "The as_of of a read that showed the field, or of the write that set it",
+            "description": "as_of of a read showing the field, the add that made it, or your write of it",
             "maxLength": 40,
             "type": "string"
           },
@@ -832,7 +823,7 @@
         "additionalProperties": false,
         "properties": {
           "base": {
-            "description": "The as_of of a read that showed the field, or of the write that set it",
+            "description": "as_of of a read showing the field, the add that made it, or your write of it",
             "maxLength": 40,
             "type": "string"
           },
@@ -1038,7 +1029,7 @@
             "type": "array"
           },
           "base": {
-            "description": "The as_of of a read that showed the field, or of the write that set it",
+            "description": "as_of of a read showing the field, the add that made it, or your write of it",
             "maxLength": 40,
             "type": "string"
           },
@@ -1225,7 +1216,7 @@
             "type": "string"
           },
           "base": {
-            "description": "The as_of of a read that showed the field, or of the write that set it",
+            "description": "as_of of a read showing the field, the add that made it, or your write of it",
             "maxLength": 40,
             "type": "string"
           },

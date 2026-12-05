@@ -483,8 +483,7 @@ export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
 
 /** A conflict's `reason` when complete_task's wrap-up was held (A3 3.4.8). */
 export const ALREADY_WRAPPED = "already_wrapped";
-const WRAPPED =
-  "The task is already wrapped up with another outcome or other learnings, so nothing was changed.";
+const WRAPPED = "The task is already wrapped up with another outcome, so nothing was changed.";
 
 /** What to do about a task wrapped up already: log on it, or reopen it and finish it again. */
 function wrappedHint(face: Face, task: string | undefined): string {
@@ -541,7 +540,7 @@ export function resultFailure(
 ): AppError {
   const problem = result.error;
   const op = problem?.op === undefined ? undefined : own(problem.op);
-  // complete_task on a task wrapped up already with another outcome or other learnings: the
+  // complete_task on a task wrapped up already with another outcome: the
   // writer holds the wrap-up whatever the base, so a fresh read changes nothing. The message says
   // what happened, `reason` names it for a script, and the hint says what the person can do.
   const wrapped = heldWrapUp(result, wrapUp);

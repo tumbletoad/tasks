@@ -311,7 +311,7 @@ Correct the words of a note or a log entry. The words before stay in the history
 | `on` | string, max 250 | no | A project by path or ID, "space", or a page (M-180), in place of task |
 | `entry` | string, max 7 | yes | The entry: n2 for a note, l3 for a log entry |
 | `text` | string, max 65536 | yes | Its new words, in Markdown |
-| `base` | string, max 40 | yes | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | yes | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -376,7 +376,7 @@ Give a project or a task its folder on this machine, or make a project for a fol
 | `task` | string, max 40 | no | set, clear: the task, such as M-14 |
 | `under` | string, max 250 | no | add_project: the project it goes in, by path or ID; absent: at the top |
 | `folder` | string, 1 to 4096 | no | add_project, set: an absolute folder on this machine, or one under ~ |
-| `base` | string, max 40 | no | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | no | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -871,7 +871,7 @@ Set the user's text for agents on the space or a project.
 |---|---|---|---|
 | `target` | string, max 250 | yes | A project by path or ID, or "space" |
 | `text` | string, max 65536 | yes | The instruction, whole; empty takes it away |
-| `base` | string, max 40 | yes | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | yes | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -931,7 +931,7 @@ Take back a note, or put a removed one back. Nothing is deleted for good.
 | `on` | string, max 250 | no | A project by path or ID, "space", or a page (M-180), in place of task |
 | `remove` | string, max 7 | no | Take back this note: its number, such as 3 or n3 |
 | `put_back` | string, max 7 | no | Put back this removed note |
-| `base` | string, max 40 | yes | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | yes | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -1616,7 +1616,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | A1 operations | `page.create`, `page.edit`, `page.append`, `page.set`, `page.move`, `page.trash`, `page.restore`, `source.add`, `source.move`, `source.remove`, `source.put_back`, `link.add`, `link.remove`, `node.set`, `area.patch`, `project.patch` |
 | Faces | MCP `write_page`, CLI `ttasks page`, UI |
 | Errors | `invalid_input`, `not_found`, `ambiguous`, `unbound`, `conflict`, `forbidden`, `too_large`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 1474, reported |
+| Definition, estimated tokens | 1477, reported |
 | Result budget, estimated tokens | typical 150, max 1500 |
 
 ### Input
@@ -1643,7 +1643,7 @@ MCP tool `write_page`, "Write a page": Library: create a page (on empty: the tas
 | `text` | string, max 4000 | no | append: Markdown added at the end |
 | `from_seq` | integer, 1 to 9007199254740991 | no, user only | set: write back the version this change made |
 | `why` | string, max 1000; agents: string, max 200 | agents only | One line: what changed and why |
-| `base` | string, max 40 | no | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | no | as_of of a read showing the field, the add that made it, or your write of it |
 | `task` | string, max 40 | no | Task ref (M-14) or ID; default: this session's task |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
@@ -1937,7 +1937,7 @@ MCP tool `preferences`, "Read settings": Use when the user asks about a setting:
 | `set[].moves[].from` | string, max 20 | yes | A level, or a size tasks hold |
 | `set[].moves[].to` | string, max 20 \| null | yes | A level of the new list, or null for no size |
 | `dry_run` | boolean | no, user only | Decide a set as it would be written, and write nothing |
-| `base` | string, max 40 | no | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | no | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | no | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -2419,7 +2419,7 @@ Make, change, pause, check off, skip or finish a routine: a task that comes back
 | `agent` | string, max 64 | no | make, change: the agent instance that does it, such as codex-work; empty: you |
 | `words` | string, max 65536 | no | make, change: what the agent does each time; an agent's routine only |
 | `role` | "refresh" | no | make: the space's Refresh, an agent's routine; at most one per space |
-| `base` | string, max 40 | no | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | no | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -2995,7 +2995,7 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | A1 operations | `task.delete`, `task.restore` |
 | Faces | MCP `delete_tasks`, CLI `ttasks delete`, `ttasks restore`, UI |
 | Errors | `invalid_input`, `not_found`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 636, reported |
+| Definition, estimated tokens | 639, reported |
 | Result budget, estimated tokens | typical 40, max 1500 |
 
 ### Input
@@ -3006,7 +3006,7 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | `restore` | boolean | no | Bring the tasks back from the Trash |
 | `change` | string, max 40 | no | With restore: bring back what this change moved to the Trash and is still there |
 | `reason` | string, max 200 | no | Why, for the history |
-| `base` | string, max 40 | no | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | no | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -3119,7 +3119,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | A1 operations | `task.complete`, `task.archive`, `task.wrap_up`, `task.create`, `log.add`, `source.add`, `task.folder_set`, `project.create`, `routine.done` |
 | Faces | MCP `complete_task`, CLI `ttasks done`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 2267, reported |
+| Definition, estimated tokens | 2190, reported |
 | Result budget, estimated tokens | typical 100, max 1500 |
 
 ### Input
@@ -3130,7 +3130,6 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `status` | "done" \| "dropped" | no, default `"done"` | dropped: abandoned |
 | `outcome` | string, max 4096; agents: string, max 600 | agents only | What changed and the evidence; agents must give it, in at most 600 characters |
 | `library` | (string, max 20)[], 1 to 10 items \| "nothing reusable" | no | The pages you updated, or "nothing reusable" |
-| `learnings` | (string, max 1024)[], max 20 items; agents: (string, max 300)[], max 8 items | no | Learnings beyond this task: better a page, named in library |
 | `follow_ups` | object[], max 10 items | no | Tasks to create, as for task.add |
 | `follow_ups[].title` | string, max 300; agents: string, max 200 | yes | Title |
 | `follow_ups[].brief` | string, max 400; agents: string, max 240 | no | One line: where it stands and the next step |
@@ -3156,7 +3155,7 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `follow_ups[].on_existing` | "return" \| "add_sources" \| "create_new" | no | When a source key matches; default return |
 | `subtasks` | "only" \| "all" | no | Open subtasks: only leaves them open; all finishes them, wrapped up with it |
 | `finished` | string, max 40 | no | When it was done, only for work done before it was recorded: ISO date or instant |
-| `base` | string, max 40 | yes | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | yes | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 | `cwd` | string, max 4096 | no | Your working folder, as an absolute path |
 
@@ -3168,7 +3167,6 @@ MCP tool `complete_task`, "Complete a task": Use when a task is done or dropped:
 | `task` | string | yes | Task reference |
 | `lifecycle` | "active" \| "completed" \| "archived" | yes | Lifecycle |
 | `wrap_state` | "pending" \| "wrapped" | no | Wrap-up state |
-| `learnings` | integer, 0 to 20 | yes | Learnings recorded |
 | `library` | (string, max 20)[], 1 to 10 items \| "nothing reusable" | no | The pages it says it updated, as kept below the outcome |
 | `follow_ups` | object[] | yes | One row per follow-up draft |
 | `follow_ups[].result` | "created" \| "exists" | yes | What happened to the draft |
@@ -3217,7 +3215,6 @@ Result:
   "task": "M-14",
   "lifecycle": "completed",
   "wrap_state": "wrapped",
-  "learnings": 0,
   "library": "nothing reusable",
   "follow_ups": [
     {
@@ -3251,7 +3248,6 @@ Result:
   "task": "M-15",
   "lifecycle": "completed",
   "wrap_state": "pending",
-  "learnings": 0,
   "follow_ups": [],
   "as_of": "1.1047.5n0w8k3q"
 }
@@ -4533,7 +4529,7 @@ MCP tool `reopen_task`, "Reopen a finished task": Use when a completed or archiv
 | A1 operations | `task.reopen` |
 | Faces | MCP `reopen_task`, CLI `ttasks reopen`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `request_id_conflict`, `applied_earlier` |
-| Definition, estimated tokens | 517, reported |
+| Definition, estimated tokens | 520, reported |
 | Result budget, estimated tokens | typical 40, max 150 |
 
 ### Input
@@ -4542,7 +4538,7 @@ MCP tool `reopen_task`, "Reopen a finished task": Use when a completed or archiv
 |---|---|---|---|
 | `task` | string, max 40 | no | Task ref (M-14) or ID; default: this session's task |
 | `reason` | string, max 200 | agents only | Why it is open again |
-| `base` | string, max 40 | yes | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | yes | as_of of a read showing the field, the add that made it, or your write of it |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 
 ### Output
@@ -4943,7 +4939,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, brief, d
 | A1 operations | `task.patch`, `task.context_append`, `task.move`, `source.add`, `source.unlink`, `source.relink`, `task.folder_set`, `task.folder_clear`, `routine.set`, `routine.pause` |
 | Faces | MCP `update_task`, CLI `ttasks set`, UI |
 | Errors | `invalid_input`, `not_found`, `unbound`, `conflict`, `forbidden`, `wrong_tool`, `request_id_conflict`, `applied_earlier`, `ambiguous` |
-| Definition, estimated tokens | 1969, reported |
+| Definition, estimated tokens | 1972, reported |
 | Result budget, estimated tokens | typical 80, max 400 |
 
 ### Input
@@ -4978,7 +4974,7 @@ MCP tool `update_task`, "Update a task": Use to change a task's fields, brief, d
 | `remove_sources` | (string, max 2048)[], max 10 items | no | Sources to detach (ID, key or URL): captures stop finding this task |
 | `put_back_sources` | (string, max 2048)[], max 10 items | no | Detached sources to link again; refused on an active task if another has the key |
 | `repeat` | string, max 120 | no | A routine you do: "every saturday" makes or changes one; "" pauses it |
-| `base` | string, max 40 | no | The as_of of a read that showed the field, or of the write that set it |
+| `base` | string, max 40 | no | as_of of a read showing the field, the add that made it, or your write of it |
 | `reason` | string, max 200 | no | Why, shown in history |
 | `request_id` | string, max 64 | yes | New per intended change; reuse it only to retry that call |
 | `cwd` | string, max 4096 | no | Your working folder, as an absolute path |

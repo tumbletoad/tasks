@@ -13,14 +13,14 @@
       "tokens": 1717
     },
     {
-      "bytes": 4533,
+      "bytes": 4379,
       "name": "complete_task",
-      "tokens": 2267
+      "tokens": 2190
     },
     {
-      "bytes": 1271,
+      "bytes": 1277,
       "name": "delete_tasks",
-      "tokens": 636
+      "tokens": 639
     },
     {
       "bytes": 1342,
@@ -48,9 +48,9 @@
       "tokens": 425
     },
     {
-      "bytes": 1033,
+      "bytes": 1039,
       "name": "reopen_task",
-      "tokens": 517
+      "tokens": 520
     },
     {
       "bytes": 1127,
@@ -63,19 +63,19 @@
       "tokens": 619
     },
     {
-      "bytes": 3938,
+      "bytes": 3944,
       "name": "update_task",
-      "tokens": 1969
+      "tokens": 1972
     },
     {
-      "bytes": 2948,
+      "bytes": 2954,
       "name": "write_page",
-      "tokens": 1474
+      "tokens": 1477
     }
   ],
   "total": {
-    "bytes": 26680,
-    "tokens": 13344,
+    "bytes": 26550,
+    "tokens": 13279,
     "tools": 14
   }
 }

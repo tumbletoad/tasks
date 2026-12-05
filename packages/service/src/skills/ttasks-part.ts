@@ -7,6 +7,7 @@
 import { CLI_NAME } from "@ttasks/brand";
 import {
   AGENT_LIMITS,
+  BASE_FROM,
   CLEARABLE,
   effortTimeText,
   findEntry,
@@ -157,7 +158,7 @@ const commands = (surface: CliSurface, list?: Taught[]): Say => {
   // The tools say this in the base field's description; a shell has none.
   const base = surface.person
     ? "The command reads the base itself."
-    : `<as_of> is the as_of of your last ${cli("show <task>")} that showed the field, of the ${cli("add <title>")} that created the task, or of your own change that set it: a change of another field is no read of this one.`;
+    : `<as_of> is the ${BASE_FROM}: a change of another field is no read of this one.`;
   const onStdin = (words: string, stdin: string) => `${cli(words, stdin)} with ${stdin} on stdin`;
   return {
     status: cli("status"),

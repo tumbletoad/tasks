@@ -346,8 +346,6 @@ export interface OpResult {
   status_key?: string;
   /** `task.complete` and `task.archive`: the task's wrap-up state after the request, if it has one. */
   wrap_state?: "pending" | "wrapped";
-  /** `task.wrap_up`: how many learnings it recorded. */
-  learnings?: number;
   /**
    * `task.patch`, `task.context_append` and `task.move`: the task's logical fields it changed, a
    * move's as `area` and `project`.

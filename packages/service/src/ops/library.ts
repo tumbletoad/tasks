@@ -965,10 +965,10 @@ function sourceSearch(
 }
 
 /**
- * `search` in scope `library`: pages and lessons together, those on the bound task's trail first,
+ * `search` in scope `library`: pages and learnings together, those on the bound task's trail first,
  * then the best match, or with no words the changed last; one page of rows. Those that hold every
  * word, when any does; else those that hold some, more of them first. Every filter applies
- * before the limit. A page shows what holds it by name; a lesson its task.
+ * before the limit. A page shows what holds it by name; a learning its task.
  */
 export async function searchLibrary(
   reader: WorkerConnection,

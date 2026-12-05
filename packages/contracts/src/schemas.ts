@@ -26,8 +26,6 @@ export const AGENT_LIMITS = {
   /** A log entry or note through `add_entry`, and a draft's log entry. */
   entry: 2_000,
   outcome: 600,
-  learning: 300,
-  learnings: 8,
   sourceTitle: 200,
 } as const;
 
@@ -78,10 +76,10 @@ export const RequestId = z
  * The `base` schemas, which the registry check requires on writes that change fields: a task's,
  * and a group's, whose base comes from another answer.
  */
-export const Base = z
-  .string()
-  .max(40)
-  .describe("The as_of of a read that showed the field, or of the write that set it");
+/** Where a base comes from, said in these words wherever an agent is told. */
+export const BASE_FROM =
+  "as_of of a read showing the field, the add that made it, or your write of it";
+export const Base = z.string().max(40).describe(BASE_FROM);
 export const GroupBase = z
   .string()
   .max(40)
