@@ -119,7 +119,6 @@ export const GroupManageResult = z.strictObject({
       "folder_set",
       "folder_cleared",
       "no_change",
-      "proposed",
     ])
     .describe("A write: what happened; exists: from an earlier build only")
     .optional(),

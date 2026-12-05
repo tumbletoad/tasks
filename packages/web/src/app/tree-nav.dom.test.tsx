@@ -419,7 +419,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(archive?.textContent).toBe("Archive");
     await click(archive);
     expect(manage).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "archive", path: PORTAL, mode: "apply" }),
+      expect.objectContaining({ action: "archive", path: PORTAL }),
     );
 
     // Archived, the screen offers the way back in Archive's place, and still the completed ones.

@@ -2841,7 +2841,7 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
  */
 async function moveUnder(call: Call, place: unknown): Promise<Record<string, unknown>> {
   const { input } = call;
-  const alone = ["task", "set", "base", "request_id", "reason", "mode", "cwd"];
+  const alone = ["task", "set", "base", "request_id", "reason", "cwd"];
   const set = isRecord(input["set"]) ? input["set"] : {};
   const other = [
     ...Object.keys(input).filter((key) => !alone.includes(key)),
@@ -2876,7 +2876,6 @@ const MOVE_KEYS: ReadonlySet<string> = new Set([
   "base",
   "request_id",
   "reason",
-  "mode",
   "cwd",
 ]);
 

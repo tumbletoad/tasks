@@ -101,9 +101,7 @@ export const TaskUpdateInput = z.strictObject({
 });
 
 export const TaskUpdateResult = z.strictObject({
-  result: z
-    .enum(["updated", "no_change", "review", "proposed"])
-    .describe("updated, or nothing changed"),
+  result: z.enum(["updated", "no_change", "review"]).describe("updated, or nothing changed"),
   task: TaskRef,
   fields: z.array(z.string()).describe("The fields the call changed"),
   description: z

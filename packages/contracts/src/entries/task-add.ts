@@ -41,7 +41,7 @@ export const TaskAddResult = z.strictObject({
     .array(
       z.strictObject({
         result: z
-          .enum(["created", "exists", "proposed", "inbox"])
+          .enum(["created", "exists", "inbox"])
           .describe("created, matched an existing task, or created in the Inbox"),
         id: TaskId.optional(),
         ref: TaskRef.optional(),

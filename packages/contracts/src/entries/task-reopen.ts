@@ -22,7 +22,7 @@ export const TaskReopenInput = z.strictObject({
 });
 
 export const TaskReopenResult = z.strictObject({
-  result: z.enum(["reopened", "no_change", "proposed"]).describe("reopened, or already active"),
+  result: z.enum(["reopened", "no_change"]).describe("reopened, or already active"),
   task: TaskRef,
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),

@@ -164,7 +164,7 @@ export const PrefsManageResult = z.strictObject({
     .array(PrefRow)
     .describe("The keys asked for, sorted; absent on a set when they could not be read")
     .optional(),
-  result: z.enum(["updated", "no_change", "proposed"]).describe("What a change did").optional(),
+  result: z.enum(["updated", "no_change"]).describe("What a change did").optional(),
   changed: z
     .array(
       z.strictObject({

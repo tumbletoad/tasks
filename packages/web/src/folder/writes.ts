@@ -126,7 +126,6 @@ export function folderWrites(
               action: "create",
               path,
               ...(folder === undefined ? {} : { folder }),
-              mode: "apply",
               request_id: request,
             }),
           (result: GroupResult) =>

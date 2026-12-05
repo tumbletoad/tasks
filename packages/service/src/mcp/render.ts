@@ -1867,9 +1867,7 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
   // One task added says so first, plainly; a batch counts its drafts and gives each its line.
   const [only] = result.tasks;
   const one =
-    result.tasks.length === 1 &&
-    (only?.result === "created" || only?.result === "inbox") &&
-    result.proposal === undefined
+    result.tasks.length === 1 && (only?.result === "created" || only?.result === "inbox")
       ? only
       : undefined;
   const head =
@@ -1878,11 +1876,7 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
           `added ${one.ref}${one.result === "inbox" ? " to the Inbox" : ""}${inSpace(surface)}`,
           heldCount(one.held),
         )
-      : join(
-          `${String(created)} created`,
-          `${String(result.tasks.length - created)} existing`,
-          result.proposal !== undefined && `proposal ${result.proposal}`,
-        );
+      : join(`${String(created)} created`, `${String(result.tasks.length - created)} existing`);
   return {
     parts: [
       fixed(
@@ -1955,11 +1949,7 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
   const done =
     result.result === undefined
       ? undefined
-      : join(
-          result.result,
-          result.project !== undefined && `project ${result.project.id}`,
-          result.proposal !== undefined && `proposal ${result.proposal}`,
-        );
+      : join(result.result, result.project !== undefined && `project ${result.project.id}`);
   // The request path sizes a page to show whole (Caller.shows); a project a unit all the same.
   return {
     parts: [
@@ -2058,7 +2048,6 @@ function prefsRendered(result: Prefs): Rendered {
       fixed(
         `${join(
           result.result,
-          result.proposal !== undefined && `proposal ${result.proposal}`,
           result.prefs === undefined
             ? "keys not read"
             : `${String(prefs.length)} key${prefs.length === 1 ? "" : "s"}`,
@@ -2758,9 +2747,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         ? `updated ${result.task}${fields}`
         : result.result === "no_change"
           ? `no change ${result.task}`
-          : result.result === "review"
-            ? `review ${result.task}${fields} (applied, marked for the user's review)`
-            : `proposed ${result.task}${fields}${result.proposal === undefined ? "" : ` · proposal ${result.proposal}`}`;
+          : `review ${result.task}${fields} (applied, marked for the user's review)`;
     // An append is no base: an answer that only appended offers none. A replace is a set, and is.
     const contextOnly =
       result.description === "appended" && result.fields.every((f) => f === "description");
@@ -2803,12 +2790,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
           )
         : result.result === "no_change"
           ? `no change ${result.task} (already ${done(result.lifecycle)})`
-          : result.result === "review"
-            ? `review ${result.task} · waiting for the user's check-off`
-            : join(
-                `proposed ${result.task}`,
-                result.proposal !== undefined && `proposal ${result.proposal}`,
-              );
+          : `review ${result.task} · waiting for the user's check-off`;
     // Every follow-up by its input path, never cut, without the caller's own title (A3 3.2.5).
     return {
       parts: [
@@ -2832,12 +2814,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const head =
       result.result === "reopened"
         ? `reopened ${result.task}`
-        : result.result === "no_change"
-          ? `no change ${result.task} (already ${result.lifecycle})`
-          : join(
-              `proposed ${result.task}`,
-              result.proposal !== undefined && `proposal ${result.proposal}`,
-            );
+        : `no change ${result.task} (already ${result.lifecycle})`;
     return {
       parts: [
         fixed(`${head} · as_of ${result.as_of}${replayed(result)}`),

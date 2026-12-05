@@ -76,7 +76,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
     { timeout: LONG },
     async () => {
       const rows = LATER.flatMap((row) => ("field" in row ? [row] : []));
-      expect(rows.length).toBeGreaterThan(5);
+      expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
         const before = await asOf();
         const make = CALLS[row.entry];

@@ -1020,18 +1020,7 @@ describe("[A3.3.4.tools.five] update_task, add_entry and complete_task", () => {
     }
   });
 
-  test("each field a later step brings is refused with that step", async () => {
-    const cases: [string, Json, string, string][] = [
-      ["prefs.manage", { action: "set", request_id: rid() }, "action", "M3.11"],
-    ];
-    for (const [op, input, path, step] of cases) {
-      const body = await refusal(op, input);
-      expect(body, `${op} ${path}`).toMatchObject({
-        code: "invalid_input",
-        data: { issues: [{ path }] },
-      });
-      expect(body.hint, `${op} ${path}`).toContain(step);
-    }
+  test("a launch reference no launch holds is refused as unknown", async () => {
     expect(await refusal("task.get", { launch: "L7KQ21" })).toMatchObject({
       code: "launch_unknown",
     });

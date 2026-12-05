@@ -130,7 +130,6 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         count: 999_999,
       })),
       inbox: 999_999,
-      proposals: 999_999,
     };
     status["sections"] = ["today", "week", "review", "waiting", "inbox", "changes"].map((name) => ({
       name,
@@ -618,7 +617,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
   test("every editable name and stored text, in every tool's result and in errors", () => {
     const status = example("space.status", 0);
     status["space"] = { ...(status["space"] as Json), name: INJECTION };
-    status["counts"] = { statuses: [{ status: INJECTION, count: 1 }], inbox: 0, proposals: 0 };
+    status["counts"] = { statuses: [{ status: INJECTION, count: 1 }], inbox: 0 };
     status["here"] = [
       {
         ...row(14, INJECTION),

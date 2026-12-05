@@ -115,7 +115,6 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     });
     const parsed = parseInput(taskFinish, "user", { base: "1.1046.5n0w8k3q", request_id });
     expect(parsed.data?.status).toBe("done");
-    expect(parsed.data?.mode).toBe("apply");
     // A handler's input type has each top-level default filled (checked by tsc).
     expectTypeOf<ParsedInputOf<"task.finish">["status"]>().toEqualTypeOf<"done" | "dropped">();
     expectTypeOf<ParsedInputOf<"task.finish">["outcome"]>().toEqualTypeOf<string | undefined>();
@@ -168,7 +167,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
         // @ts-expect-error under() takes pairs, not a record.
         () => under("items[]", table),
         // @ts-expect-error Defaults are pairs too.
-        (): Defaults => ({ mode: "apply" }),
+        (): Defaults => ({ status: "done" }),
       ];
       expect(misuses).toHaveLength(5);
       expectTypeOf<NonNullable<AgentRules["max"]>>().toEqualTypeOf<

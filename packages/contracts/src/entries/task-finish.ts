@@ -59,9 +59,7 @@ export const TaskFinishInput = z.strictObject({
 });
 
 export const TaskFinishResult = z.strictObject({
-  result: z
-    .enum(["completed", "no_change", "review", "proposed"])
-    .describe("completed, or already so"),
+  result: z.enum(["completed", "no_change", "review"]).describe("completed, or already so"),
   task: TaskRef,
   lifecycle: Lifecycle,
   wrap_state: WrapState.optional(),
@@ -72,7 +70,7 @@ export const TaskFinishResult = z.strictObject({
   follow_ups: z
     .array(
       z.strictObject({
-        result: z.enum(["created", "exists", "proposed"]).describe("What happened to the draft"),
+        result: z.enum(["created", "exists"]).describe("What happened to the draft"),
         ref: TaskRef.optional(),
         title: z.string().describe("Its title now; absent when it could not be read").optional(),
         under: UnderOutput.optional(),
