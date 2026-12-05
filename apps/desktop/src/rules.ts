@@ -214,6 +214,19 @@ export const restartArgs = (space: string | undefined): string[] => [
   ...(space === undefined ? [] : ["--space", space]),
 ];
 
+/** The page's themes (the root element's `data-theme`) as the theme of the window's own parts. */
+const THEME_SOURCES = { system: "system", washi: "light", sumi: "dark" } as const;
+
+/**
+ * The theme the title bar, the menus and the window's dialogs take from the page's: Sumi dark,
+ * Washi light, or the system's; undefined for anything else.
+ */
+export function themeSourceOf(value: unknown): "system" | "light" | "dark" | undefined {
+  return typeof value === "string" && Object.hasOwn(THEME_SOURCES, value)
+    ? THEME_SOURCES[value as keyof typeof THEME_SOURCES]
+    : undefined;
+}
+
 /** Whether `url` is on `origin` (scheme, host and port), the one place the window may show. */
 export function onOrigin(url: string, origin: string | undefined): boolean {
   if (origin === undefined || !URL.canParse(url)) return false;

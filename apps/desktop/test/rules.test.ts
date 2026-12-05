@@ -15,6 +15,7 @@ import {
   signInArgs,
   spaceOfPath,
   targetOf,
+  themeSourceOf,
 } from "../src/rules.ts";
 import { say, WINDOW_WORDS } from "../src/words.ts";
 import catalogue from "@ttasks/web/messages" with { type: "json" };
@@ -244,5 +245,19 @@ describe("[A2.desktop.build] the page learns the window's own build", () => {
     expect(buildOf(["electron", "--type=renderer"])).toBeNull();
     expect(buildOf(["--ttasks-build=0.4.0"])).toBeNull();
     expect(buildOf(["--ttasks-build=0.4.0 abc extra"])).toBeNull();
+  });
+});
+
+describe("[A2.desktop.theme] the title bar takes the page's theme", () => {
+  test("Sumi makes it dark, Washi light, and the system's theme the system's", () => {
+    expect(themeSourceOf("sumi")).toBe("dark");
+    expect(themeSourceOf("washi")).toBe("light");
+    expect(themeSourceOf("system")).toBe("system");
+  });
+
+  test("anything else changes nothing", () => {
+    for (const value of [undefined, "", "dark", "constructor", "__proto__", 1, null]) {
+      expect(themeSourceOf(value)).toBeUndefined();
+    }
   });
 });
