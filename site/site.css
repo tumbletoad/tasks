@@ -292,11 +292,6 @@ figcaption {
   margin: 4px 0 0;
 }
 
-.prose :not(pre) > code {
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-
 /* Code and tables wrap rather than scroll: a region that scrolls needs a keyboard stop of its own,
    and what is copied from wrapped code is still its own lines. */
 .prose pre {
@@ -549,6 +544,42 @@ footer {
 
   .prose h1 {
     font-size: 1.625rem;
+  }
+
+  /* A command at the head of a table's row may be longer than the line here, so it wraps rather
+     than run past the page. Code inside a sentence stays whole. */
+  .prose td:first-child > code {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  /* Two columns do not fit a command and its text side by side here, so a row's cells stack:
+     each keeps the full width. The header row stays for screen readers. */
+  .prose :is(table, tbody, tr, td) {
+    display: block;
+  }
+
+  .prose thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .prose tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--k-line);
+  }
+
+  .prose td {
+    padding: 0;
+    border: 0;
+  }
+
+  .prose td + td {
+    margin-top: 4px;
+    color: var(--k-text-2);
   }
 
   .pager {

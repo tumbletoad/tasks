@@ -1,0 +1,70 @@
+# Keys
+
+`?` shows every key in TTasks. A single letter never acts while you type in a field.
+
+## Anywhere
+
+| Key | Does |
+|---|---|
+| `n` | New task |
+| `/` or Ctrl+K | Search |
+| `?` | Every key |
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z or Ctrl+Y | Redo |
+| F6 | Go to the action of the message at the foot of the page, such as Undo |
+| Esc | Close what is open: an editor, the task, the chosen day, the search |
+
+## Go to a view
+
+Press `g`, then:
+
+| Key | View |
+|---|---|
+| `t` | Today |
+| `i` | Inbox |
+| `o` | Open |
+| `w` | Waiting |
+| `r` | Review |
+| `b` | Backlog |
+| `u` | Routines |
+| `c` | Completed |
+| `a` | Agents |
+| `v` | Activity |
+| `l` | Library |
+| `x` | Trash |
+| `p` | The side menu's projects: ↑ and ↓ move between them, Enter opens one |
+
+## On a task in a list
+
+| Key | Does |
+|---|---|
+| `j` or ↓, `k` or ↑ | Next task, previous task |
+| Home, End | First task, last task |
+| `]`, `[` | Next group, previous group |
+| Enter or Space | Open or close the task |
+| F2 | Rename the task |
+| Delete or Ctrl+Backspace | Move the task to the Trash |
+
+## In the New task field
+
+| Key | Does |
+|---|---|
+| Enter | Add the task; take the project marked in the suggestions; while you search, go to the results |
+| Ctrl+Enter | Write the new task in its window, with what the field holds |
+| ↓ | Go to the search's results |
+| Tab | Take the suggestion |
+
+## In a task's note or request
+
+| Key | Does |
+|---|---|
+| Enter | Save what you typed as a note |
+| Shift+Enter | A new line |
+| Ctrl+Enter | Open in the agent the Open button names, with what you typed |
+| Ctrl+Shift+Enter | Run with the agent the Run button names, with what you typed |
+
+## Single-letter keys off
+
+If you use a screen reader or voice control, turn **Single-letter keys** off in Settings >
+Keyboard. Then `n`, `/`, `?`, `g`, `j`, `k`, `[` and `]` do nothing. Ctrl+K still searches, and the
+arrows, Enter, Delete, F2, F6 and the keys with Ctrl still work.

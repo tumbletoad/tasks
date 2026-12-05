@@ -20,10 +20,16 @@ turn a task you already have into a routine: open its Due date and choose **Repe
 
 Schedules TTasks understands include:
 
-- `every saturday`, `every 2 weeks on monday`, `weekdays at 7`, `every day at 8:30`
-- `every month on the 1st`, `the first monday of every month`,
-  `the last working day of every month`
-- `every year on 14 march`
+```text
+every saturday
+every 2 weeks on monday
+weekdays at 7
+every day at 8:30
+every month on the 1st
+the first monday of every month
+the last working day of every month
+every year on 14 march
+```
 
 ## Each time
 

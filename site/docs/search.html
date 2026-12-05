@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search · TTasks docs</title>
+    <meta name="description" content="Press / or Ctrl+K, or the + at the start of the New task field, and type. The field searches the whole space as you type: projects, open tasks, finished ones, and the pages and sources of the Library. A task whose notes hold the words says In its notes." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="search.html" aria-current="page">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="search">Search</h1>
+<p>Press <code>/</code> or Ctrl+K, or the <strong>+</strong> at the start of the New task field, and type. The field
+searches the whole space as you type: projects, open tasks, finished ones, and the pages and
+sources of the Library. A task whose notes hold the words says <strong>In its notes</strong>.</p>
+<p>Press ↓ to go into the results, and Esc to close the search. <strong>Add &quot;…&quot; as a task</strong>, above the
+results, puts what you typed in New task, unless a draft is there already: press Enter there to add
+it.</p>
+<h2 id="words">Words</h2>
+<p>Every word must be in the task, its notes or its log, in any order. The last word, when it has two
+letters or more and no quotes, also finds longer words that start with it.</p>
+<ul>
+<li><code>&quot;time zones&quot;</code> finds those words side by side.</li>
+<li><code>fence OR gate</code> finds either.</li>
+<li><code>-fence</code> leaves out what holds the word.</li>
+</ul>
+<h2 id="filters">Filters</h2>
+<p>A filter narrows the search. Put it beside words or alone.</p>
+<table>
+<thead>
+<tr>
+<th>Filter</th>
+<th>Finds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>status:waiting</code></td>
+<td>Tasks with that status: <code>open</code>, <code>waiting</code>, <code>review</code>, <code>backlog</code>.</td>
+</tr>
+<tr>
+<td><code>project:garden</code></td>
+<td>Tasks in that project and every project inside it. <code>project:home/garden</code> names a path.</td>
+</tr>
+<tr>
+<td><code>p:1</code>, <code>p&lt;=2</code></td>
+<td>That priority, or higher.</td>
+</tr>
+<tr>
+<td><code>due&lt;7d</code>, <code>due:today</code>, <code>due:none</code></td>
+<td>Due within seven days (late ones too), today, or without a date.</td>
+</tr>
+<tr>
+<td><code>is:overdue</code>, <code>is:inbox</code>, <code>is:completed</code></td>
+<td>Late tasks, tasks in the Inbox, finished tasks.</td>
+</tr>
+<tr>
+<td><code>has:questions</code>, <code>has:notes</code></td>
+<td>Tasks with a question in their log, answered or not, or with notes. The questions that still wait for you are in the Agents view.</td>
+</tr>
+<tr>
+<td><code>effort:s</code></td>
+<td>That effort level.</td>
+</tr>
+<tr>
+<td><code>sort:effort</code></td>
+<td>The smallest work first. <code>sort:-effort</code> puts the largest first.</td>
+</tr>
+</tbody></table>
+<p>A filter takes <code>-</code> too: <code>status:waiting -p:1</code>. A misspelt filter, such as <code>stauts:open</code>, is not
+read as words: TTasks names the filter you meant.</p>
+<p>A project&#39;s screen links to <strong>Completed in this project</strong>, a search you can change.</p>
+<p>From a terminal, <code>ttasks find &quot;fence OR gate&quot;</code> takes the same words and filters, in quotes as one
+argument.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="tasks.html"><span>Previous</span> Work on a task</a>
+          <a rel="next" href="projects.html"><span>Next</span> Projects</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>

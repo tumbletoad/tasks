@@ -12,8 +12,7 @@ others and what you finished this week; each number links to its list. Below it:
 - **Needs you**: questions agents asked you, until you answer. A task's question also has
   **Dismiss**.
 - **Focus**: what is starred, late, due today or planned for today or earlier, and the routines
-  due today.
-  Late work comes first.
+  due today. Late work comes first.
 - **This week**: what is due or planned in the six days after today.
 - **Next**: the first few other tasks in Open, by priority and then due date.
 - **Changes**: up to five open tasks an agent changed in the last seven days, that no section
@@ -39,9 +38,10 @@ the task is sorted. A task's window changes its status at any time.
 
 - **Routines**: tasks that come back on a schedule. See [Routines](./routines.md).
 - **Completed**: finished tasks, newest first. **Back to open** reopens one.
-- **Agents**: what agents did lately, and the background runs.
+- **Agents**: what agents work on now, and what needs you:
+  [See what agents do](./agents-at-work.md).
 - **Activity**: what agents and routines did, one line per change, newest first.
-- **Library**: the pages that hold what was learned, across the space.
+- **Library**: what was learned, for the whole space. See [The Library](./library.md).
 - **Trash**: tasks moved there. **Restore** brings one back.
 
 A project in the side menu opens its own screen with every open task under it. See
@@ -51,4 +51,5 @@ A project in the side menu opens its own screen with every open task under it. S
 
 Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `w` Waiting, `r` Review, `b`
 Backlog, `u` Routines, `c` Completed, `a` Agents, `v` Activity, `l` Library, `x` Trash. `g` then
-`p` moves into the projects. `j` and `k` move through a list. `?` shows every key.
+`p` moves into the projects. `j` and `k` move through a list. `?` shows every key, and so does
+[Keys](./keys.md).

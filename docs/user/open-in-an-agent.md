@@ -46,10 +46,9 @@ for the whole space.
 
 ## Let it work in the background
 
-With Claude Code or Codex set up, **Run with Claude Code** (or Ctrl+Shift+Enter) starts the agent
-on the task in the background, with what you typed. You can close the page: the run shows in the
-task's notes and log, with its answer, or the question it stopped on. **Stop** ends it, and
-**Continue in Claude Code** opens its conversation in a terminal.
+With Claude Code or Codex set up, **Run** beside Open lets the agent work on the
+task in the background while you do something else. See
+[Let an agent work in the background](./background-runs.md).
 
 What Open and a run do, and never do, is under
 [Opening a task in an agent app](../promises-and-limits.md#opening-a-task-in-an-agent-app)

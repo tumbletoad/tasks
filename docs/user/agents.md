@@ -23,7 +23,11 @@ reopen.
 From a terminal, `ttasks setup agents` shows what it would change, and `ttasks setup instances`
 shows the apps Open can start; each prints the command that applies it. `ttasks setup t3` pairs
 TTasks with T3 Code. For another app that speaks MCP, such as Cursor, Gemini CLI, OpenCode, Zed or
-VS Code, `ttasks setup agents print --app <name>` prints the entry to add by hand.
+VS Code, this prints the entry to add by hand:
+
+```sh
+ttasks setup agents print --app <name>
+```
 
 ## What an agent can do with the tools
 
@@ -40,9 +44,9 @@ What an agent may not do, and what counts as an instruction to it, is under
 
 ## See what agents did
 
-Activity lists every change an agent made, one line each, with the agent that made it. Today's
-Changes shows a few of the tasks they changed this week. A task's notes and log show what an agent
-wrote on it.
+Activity lists every change an agent made, one line each, with the agent that made it, and the
+Agents view shows what they work on now. A task's notes and log show what an agent wrote on it.
+More is in [See what agents do](./agents-at-work.md).
 
 ## How agents work your tasks
 

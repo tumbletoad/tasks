@@ -1,8 +1,7 @@
 # What TTasks promises, and what it does not
 
 What you can count on when you trust TTasks with your work, and where the protection stops. It
-lists only what is built; each section ends with its limits. Change a line here in the same pull
-request as the behaviour it describes.
+lists only what is built; each section ends with its limits.
 
 ## Your work is saved
 

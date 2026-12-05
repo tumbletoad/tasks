@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>See what agents do · TTasks docs</title>
+    <meta name="description" content="Two views in the side menu follow your agents: Agents shows what they are doing now, and Activity what they did." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html" aria-current="page">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="see-what-agents-do">See what agents do</h1>
+<p>Two views in the side menu follow your agents: <strong>Agents</strong> shows what they are doing now, and
+<strong>Activity</strong> what they did.</p>
+<h2 id="agents">Agents</h2>
+<p>The Agents view lists the tasks agents work on, in groups:</p>
+<ul>
+<li><strong>Needs you</strong>: a run that stopped to ask you something, an agent in a terminal that waits for
+you, and every question an agent asked on a task. Reply to a run under its question, and to an
+agent in a terminal in that terminal. A question on a task you answer in the task, or press
+<strong>Dismiss</strong>.</li>
+<li><strong>Working</strong>: the tasks a background run or an agent works on now.</li>
+<li><strong>With an agent</strong>: tasks whose agents are in any other state.</li>
+<li><strong>Recent</strong>: what agents and routines changed, or what their runs ended with, in the last seven
+days, by day. A run that changed nothing still says what came of it.</li>
+</ul>
+<p>Each row is an ordinary task: open it to see its notes and log, with its runs, <strong>Stop</strong> and what
+changed.</p>
+<p>When the Agent Monitor (TTAM) is installed on this computer, the view also shows <strong>On this
+computer</strong>, the other agents running here, and <strong>Plan usage</strong>: how much of each account&#39;s limits is
+used, and when each resets.
+What the monitor reads, and what it never passes on, is under
+<a href="promises-and-limits.html#the-agent-monitor">The Agent Monitor</a>.</p>
+<h2 id="activity">Activity</h2>
+<p>Activity lists every change an agent or a routine made in the space, one line each, newest first:
+when, which agent, what it touched, and what it did, such as &quot;added to Garden&quot;, &quot;logged progress&quot;
+or &quot;run finished&quot;. Most things named are links to them. A line says that a text changed, not what it
+says now: open the task to read it.</p>
+<p>New lines arrive as agents work, without moving the line you are reading. Older ones load as you
+scroll down.</p>
+<p>Today&#39;s <strong>Changes</strong> shows a few of the tasks agents changed this week. See
+<a href="views.html">Today and the other views</a>.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="background-runs.html"><span>Previous</span> Let an agent work in the background</a>
+          <a rel="next" href="your-data.html"><span>Next</span> Where your data is</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>

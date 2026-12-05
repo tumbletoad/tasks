@@ -31,9 +31,10 @@
         <nav aria-label="Docs">
           <a class="top" href="index.html">TTasks docs</a>
           <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
-          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html" aria-current="page">Routines</a></li></ul>
-          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li></ul>
-          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html" aria-current="page">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
         </nav>
       </details>
       <main id="page">
@@ -51,12 +52,15 @@ at its next time.</p>
 <p>The Routines view has <strong>New routine</strong>, which takes the schedule in its own field. You can also
 turn a task you already have into a routine: open its Due date and choose <strong>Repeat…</strong>.</p>
 <p>Schedules TTasks understands include:</p>
-<ul>
-<li><code>every saturday</code>, <code>every 2 weeks on monday</code>, <code>weekdays at 7</code>, <code>every day at 8:30</code></li>
-<li><code>every month on the 1st</code>, <code>the first monday of every month</code>,
-<code>the last working day of every month</code></li>
-<li><code>every year on 14 march</code></li>
-</ul>
+<pre><code class="language-text">every saturday
+every 2 weeks on monday
+weekdays at 7
+every day at 8:30
+every month on the 1st
+the first monday of every month
+the last working day of every month
+every year on 14 march
+</code></pre>
 <h2 id="each-time">Each time</h2>
 <p>A routine you do shows on Today on its day, and in This week before it; an agent&#39;s routine shows
 there only when it needs you. Check it off, or press <strong>Skip</strong> to let this time pass.</p>
@@ -76,7 +80,7 @@ off, is under
         </article>
         <nav class="pager" aria-label="Previous and next">
           <a rel="prev" href="projects.html"><span>Previous</span> Projects</a>
-          <a rel="next" href="agents.html"><span>Next</span> Connect your agent apps</a>
+          <a rel="next" href="library.html"><span>Next</span> The Library</a>
         </nav>
       </main>
     </div>
