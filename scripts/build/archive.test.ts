@@ -1,6 +1,6 @@
 // The release archives: a gzipped ustar and a zip, deterministic and
 // read back unchanged. Fixture bytes only.
-import { gunzipSync } from "node:zlib";
+import { crc32, gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { readTarGz, readZip, writeTar, writeTarGz, writeZip, type FileEntry } from "./archive.ts";
 
@@ -68,5 +68,60 @@ describe("[A2.3.12.4.build.archives] the tar.gz and zip writers", () => {
     const twice = [entries[0], entries[0]].filter((e) => e !== undefined);
     expect(() => writeTar(twice)).toThrow(/duplicate/);
     expect(() => writeZip([{ path: "a", data: Buffer.alloc(0), mode: 0o777 }])).toThrow(/mode/);
+  });
+});
+
+/** A stored zip whose entries were made on Unix, as Electron's macOS zip is: `mode` holds the type. */
+function unixZip(files: readonly { path: string; mode: number; data: Buffer }[]): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.path);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt32LE(crc32(file.data), 14);
+    local.writeUInt32LE(file.data.length, 18);
+    local.writeUInt32LE(file.data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt8(3, 5);
+    central.writeUInt32LE(crc32(file.data), 16);
+    central.writeUInt32LE(file.data.length, 20);
+    central.writeUInt32LE(file.data.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE((file.mode << 16) >>> 0, 38);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, name, file.data);
+    centrals.push(central, name);
+    offset += 30 + name.length + file.data.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+describe("[A2.desktop.mac-zip] a zip made on Unix reads back with its modes and links", () => {
+  test("an executable keeps its mode, and a link is a link with its target", () => {
+    const back = readZip(
+      unixZip([
+        { path: "A.app/Contents/MacOS/A", mode: 0o100755, data: Buffer.from("binary") },
+        { path: "A.app/Contents/Info.plist", mode: 0o100644, data: Buffer.from("<plist/>") },
+        { path: "A.framework/Versions/Current", mode: 0o120755, data: Buffer.from("A") },
+      ]),
+    );
+    expect(
+      back.map((e) => `${e.type}:${e.path}:${e.mode.toString(8)}:${e.data.toString()}`),
+    ).toEqual([
+      "file:A.app/Contents/MacOS/A:755:binary",
+      "file:A.app/Contents/Info.plist:644:<plist/>",
+      "symlink:A.framework/Versions/Current:755:A",
+    ]);
   });
 });
