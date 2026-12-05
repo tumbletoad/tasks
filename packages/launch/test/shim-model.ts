@@ -7,7 +7,7 @@
 // and machine state write of a dead service fails before it takes effect, and its replies never
 // reach a shim. The model's rules are its own; it counts what started and checks after each event.
 import { expect } from "vitest";
-import { CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../src/intents.ts";
+import { CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../src/timing.ts";
 import { LaunchMachine, type DispatchOutcome } from "../src/machine.ts";
 import type { ProcessProbe } from "../src/process.ts";
 import { ShimHost, type Attachment } from "../src/shim/host.ts";

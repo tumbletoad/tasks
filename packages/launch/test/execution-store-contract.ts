@@ -7,7 +7,7 @@
 // ID, a compare-and-set that moves nothing when it loses, only the machine's edges, evidence that only grows,
 // a timestamp per state, openWork per machine after a restart, and records without free text.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { EDGES, INTENT_STATES, isLaunchRef, type IntentState } from "../src/intents.ts";
+import { EDGES, INTENT_STATES, isLaunchRef, type IntentState } from "@ttasks/contracts/launches";
 import {
   ExecutionRefused,
   LAUNCH_ID,

@@ -17,7 +17,7 @@
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { join } from "node:path";
 import { briefReference } from "../brief/render.ts";
-import { EVIDENCE_ID } from "../intents.ts";
+import { EVIDENCE_ID } from "@ttasks/contracts/launches";
 
 /** At most the first 64 KB of a file is read. */
 export const ROLLOUT_READ_BYTES = 64 * 1024;

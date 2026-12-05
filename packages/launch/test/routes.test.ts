@@ -19,7 +19,7 @@ import {
   withFolder,
 } from "../src/routes/index.ts";
 import { instanceHome } from "../src/detect.ts";
-import { launchRefCheck } from "../src/intents.ts";
+import { launchRefCheck } from "@ttasks/contracts/launches";
 import type { Instance } from "../src/sections.ts";
 
 const REF = `L7KQ2${launchRefCheck("7KQ2") ?? ""}`;
