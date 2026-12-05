@@ -154,7 +154,7 @@ describe("[A2.3.12.2.build.version-manifest] manifest.json lists every file of a
   });
 
   test("the writer refuses a path the manifest cannot list", () => {
-    expect(() => writeVersionManifest(folder({ "what?.txt": "x" }), FIELDS)).toThrow(ManifestError);
+    expect(() => writeVersionManifest(folder({ "a,b.txt": "x" }), FIELDS)).toThrow(ManifestError);
   });
 
   test("current must name an installed version, and Windows needs both stable launchers", () => {

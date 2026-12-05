@@ -208,7 +208,7 @@ describe("[A2.3.12.6.update.verify] the installed version verifies the release w
     const hostile: { name: string; extra: Crafted }[] = [
       { name: "dot-dot", extra: { path: "../escape.txt", data: Buffer.from("x") } },
       { name: "absolute", extra: { path: "/abs.txt", data: Buffer.from("x") } },
-      { name: "odd name", extra: { path: "lib/a?b.mjs", data: Buffer.from("x") } },
+      { name: "odd name", extra: { path: "lib/a,b.mjs", data: Buffer.from("x") } },
       { name: "link", extra: { path: "lib/link.mjs", link: "../../outside.mjs" } },
       ...(windows
         ? [
