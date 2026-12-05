@@ -11,7 +11,7 @@ import { useT } from "../i18n/intl.tsx";
 import { classes } from "./css.ts";
 import { useFailure } from "./failure.ts";
 import { useFocusOnOpen } from "./focus.ts";
-import { anyFound, FoundSpaces, useFoundSpaces } from "./FoundSpaces.tsx";
+import { anyFound, FoundSpaces } from "./FoundSpaces.tsx";
 import { useMachineApi } from "./session.tsx";
 import css from "./Setup.module.css";
 
@@ -53,11 +53,8 @@ export function SpaceForm({
   readonly onMade: (space: MadeSpace) => void;
   /** Absent: the first opening, which heads the form itself. */
   readonly dialog?: InDialog;
-  /**
-   * The spaces found, when the form's place asked for them: null until they come. Absent, Open
-   * folder asks itself.
-   */
-  readonly found?: Found | null;
+  /** The spaces found, which Open folder offers: its place asks, and shows the form once known. */
+  readonly found?: Found | undefined;
 }) {
   return mode === "new" ? (
     <NewSpace onMade={onMade} dialog={dialog} />
@@ -316,17 +313,15 @@ function NewSpace({
 function OpenFolder({
   onMade,
   dialog,
-  found: given,
+  found,
 }: {
   readonly onMade: (space: MadeSpace) => void;
   readonly dialog: InDialog | undefined;
-  readonly found: Found | null | undefined;
+  readonly found: Found | undefined;
 }) {
   const t = useT();
   const api = useMachineApi();
   const failure = useFailure();
-  const own = useFoundSpaces(api, given === undefined);
-  const found = given === undefined ? own : (given ?? undefined);
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();

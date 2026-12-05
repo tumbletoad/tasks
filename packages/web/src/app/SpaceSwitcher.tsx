@@ -13,7 +13,9 @@
 //
 // New space and Open folder open the same form as the first start, over the page; the space it
 // makes or opens is where the tab goes next. A folder whose space is open from another folder is
-// refused there with the service's words: what is open, what the folder is, what to do.
+// refused there with the service's words: what is open, what the folder is, what to do. Open
+// folder opens once the spaces found are known: arriving after it, they would move its field and
+// buttons from under a press.
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
@@ -24,6 +26,7 @@ import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { useAuth, useMachineApi } from "./session.tsx";
 import { NotOpenNotes } from "./NotOpen.tsx";
 import { openedFor } from "./opened.ts";
+import { useFoundSpaces } from "./FoundSpaces.tsx";
 import { SpaceForm, type SpaceFormMode } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
 import {
@@ -82,6 +85,7 @@ export function SpaceSwitcher({
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
+  const found = useFoundSpaces(api, adding !== undefined);
   const navigate = useNavigate();
 
   const failed = useCallback(
@@ -285,7 +289,7 @@ export function SpaceSwitcher({
       <ModalOverlay
         ref={dimMotion}
         className={sheet.overlay}
-        isOpen={adding !== undefined}
+        isOpen={adding === "new" || (adding === "open" && found !== undefined)}
         onOpenChange={(open) => {
           if (!open) setAdding(undefined);
         }}
@@ -299,6 +303,7 @@ export function SpaceSwitcher({
             <SpaceForm
               mode={adding ?? "new"}
               dialog={{ onMode: setAdding, headingLevel: 2 }}
+              found={found}
               onMade={(made) => {
                 setAdding(undefined);
                 if (made.notRemembered !== undefined) say(made.notRemembered);
