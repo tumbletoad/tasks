@@ -3,8 +3,7 @@
 // to the other pages, in order, are the contents and the reading order, and its `## ` headings
 // group them. Links between pages are relative `.md` links, so the same files read well on GitHub;
 // a relative link to a file the site does not render stops the build, so no page ships a dead link.
-// Also the pages every host shows for an address it does not have (404.html) and for docs not yet
-// written, which share the docs' frame.
+// Also the page every host shows for an address it does not have (404.html), in the docs' frame.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -296,28 +295,6 @@ ${page.body.trimEnd()}
   });
 }
 
-/** The docs' index while docs/user holds none: what is there already is the pages rendered beside. */
-const noDocs = (others: readonly Page[]): string =>
-  frame({
-    root: "../",
-    title: `Docs · ${PRODUCT_NAME}`,
-    description: "",
-    current: "docs",
-    body: `    <main id="page" class="column prose">
-      <h1>Docs</h1>
-      <p>
-        The docs are being written, and appear here as they are done. Until then,
-        <a href="../install.html">Install</a> says how to install ${PRODUCT_NAME}, and
-        <a href="${REPOSITORY}">the repository</a> how it is built.
-      </p>${others
-        .map(
-          (page) => `
-      <p><a href="${page.file}">${escape(page.title)}</a></p>`,
-        )
-        .join("")}
-    </main>`,
-  });
-
 /** What every host shows for an address the site does not have: from any depth, so from the root. */
 const NOT_FOUND = frame({
   root: "/",
@@ -376,19 +353,16 @@ export function docsPages(root: string = REPO): Map<string, Buffer | string> {
   );
   const out = new Map<string, Buffer | string>([["404.html", NOT_FOUND]]);
   const index = pages.find((page) => page.file === "index.html");
-  const groups =
-    index === undefined
-      ? []
-      : contents(
-          readFileSync(join(root, USER_DOCS, "README.md"), "utf8"),
-          places,
-          new Set(pages.map((page) => page.file)),
-        );
+  if (index === undefined) throw new Error(`${USER_DOCS}/README.md, the docs' index, is missing`);
+  const groups = contents(
+    readFileSync(join(root, USER_DOCS, "README.md"), "utf8"),
+    places,
+    new Set(pages.map((page) => page.file)),
+  );
   const titles = new Map(pages.map((page) => [page.file, page.title]));
   for (const page of pages) {
-    out.set(`docs/${page.file}`, docsPage(page, index?.title ?? "Docs", groups, titles));
+    out.set(`docs/${page.file}`, docsPage(page, index.title, groups, titles));
   }
-  if (index === undefined) out.set("docs/index.html", noDocs(pages));
   for (const [path, data] of pictures) out.set(`docs/${path}`, data);
   return out;
 }

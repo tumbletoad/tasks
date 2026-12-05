@@ -6,9 +6,9 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { CLI_NAME, MCP_SERVER_KEY } from "../packages/brand/src/index.ts";
+import { OFFLINE_FILE } from "../packages/bridge/src/mcp/names.ts";
 import { contractsGenerators } from "../packages/contracts/src/gen/index.ts";
-import { bridgeOfflineGenerator } from "./bridge-offline.ts";
-import { skillsGenerator } from "./skills.ts";
+import { repoRoot } from "./run.ts";
 
 export interface Generator {
   /** Shown in messages. */
@@ -20,15 +20,44 @@ export interface Generator {
 }
 
 export const generators: readonly Generator[] = [
-  // packages/service/generated/skills.json: the default skills, which the service and the bridge's
-  // offline answers below read.
-  skillsGenerator(),
+  {
+    // The repository's default skills, `skills/<name>/SKILL.md`, which the service and the
+    // bridge's offline answers below read. A bundle cannot read a file beside it, so they are
+    // compiled in as the tool list is.
+    name: "default skills",
+    dir: "packages/service/generated",
+    render: async () => {
+      const source = join(repoRoot, "skills");
+      const names = (await readdir(source, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+      const skills = await Promise.all(
+        names.map(async (name) => ({
+          name,
+          file: (await readFile(join(source, name, "SKILL.md"), "utf8")).replaceAll("\r\n", "\n"),
+        })),
+      );
+      return new Map([["skills.json", `${JSON.stringify({ skills }, null, 2)}\n`]]);
+    },
+  },
   // packages/contracts/generated/ and docs/agents/. The names come from the brand, so
   // contracts depend on nothing in the repository.
   ...contractsGenerators({ cli: CLI_NAME, mcpServerKey: MCP_SERVER_KEY }),
-  // packages/bridge/lib/mcp-offline.json: the bridge's offline answers, captured from
-  // the service's MCP endpoint, whose tool list is contracts' generated one.
-  bridgeOfflineGenerator(),
+  {
+    // The answers the bridge gives while it cannot reach the service. The build puts the file into
+    // each version folder's `lib/`, and the service writes it to `<cache>` at every start. They are
+    // the service's MCP endpoint's own answers, captured from the same factory, so the offline
+    // tools are the online tools byte for byte.
+    name: "bridge offline answers",
+    dir: "packages/bridge/lib",
+    render: async () => {
+      // Loaded on first use: the endpoint reads contracts' generated tool list when it loads,
+      // and `pnpm gen` writes that list (the generator before this one) first.
+      const { offlineFileText } = await import("../packages/service/src/mcp/offline.ts");
+      return new Map([[OFFLINE_FILE, await offlineFileText()]]);
+    },
+  },
 ];
 
 async function listFiles(dir: string): Promise<string[]> {

@@ -363,18 +363,4 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     expect(attribute("img", "alt")).toBe("Today in the sample");
     expect([attribute("img", "width"), attribute("img", "height")]).toEqual(["1440", "900"]);
   });
-
-  test("with no docs yet, the docs' index says so and leads to Install and the promises", () => {
-    const empty = siteWith(repository({}, PROMISES));
-    expect(
-      pages(empty)
-        .filter((path) => path.startsWith("docs/"))
-        .sort(),
-    ).toEqual(["docs/index.html", "docs/promises-and-limits.html"]);
-    expect(text(empty, "docs/index.html")).toContain("The docs are being written");
-    expect(text(empty, "docs/index.html")).toContain(
-      '<a href="promises-and-limits.html">What it promises</a>',
-    );
-    expect(broken(empty)).toEqual([]);
-  });
 });

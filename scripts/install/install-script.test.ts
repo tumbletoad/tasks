@@ -120,7 +120,7 @@ describe("[A2.3.12.4.install.script] install.sh and install.ps1 make a separate 
   );
 
   test.runIf(windows)(
-    "from PowerShell 7, and from Windows PowerShell 5.1 with PowerShell 7's module path through the node verifier (A2 3.12.4)",
+    "from PowerShell 7, and from Windows PowerShell 5.1 with PowerShell 7's module path through the node verifier",
     () => {
       const seven = join(homes, "pwsh");
       expectInstalled(seven, install({ root: seven, powershell: "7" }));
