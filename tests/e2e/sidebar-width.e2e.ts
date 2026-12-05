@@ -58,11 +58,11 @@ test.describe("[A5.3.3.e2e.sidebar-width] the side menu's width is dragged at it
 
     await drag(page, -400);
     await widthIs(page, LEAST);
-    // Let go outside the window, the drag ends at the bound, at the latest when the pointer is back.
+    // Let go outside the window, the drag is over: the pointer back past where it started leaves the
+    // width where it was let go.
     await drag(page, 600, { x: 1500, y: 300 });
-    await page.mouse.move(800, 300);
+    await page.mouse.move(100, 300);
     await widthIs(page, MOST);
-    await expect(page.locator("[data-resizing]")).toHaveCount(0);
 
     await page.reload();
     await showsSpace(page, world.mira.name);
@@ -76,7 +76,7 @@ test.describe("[A5.3.3.e2e.sidebar-width] the side menu's width is dragged at it
     expect(await violations(page)).toEqual([]);
   });
 
-  test("the keys move the edge in steps and Home and End go to the bounds; a narrower window gives the list its room and the kept width comes back", async ({
+  test("the keys move the edge in steps and Home and End go to the bounds; a narrower window gives the list its room, and the kept width comes back, also after a click on the handle", async ({
     page,
     world,
   }) => {
@@ -99,8 +99,14 @@ test.describe("[A5.3.3.e2e.sidebar-width] the side menu's width is dragged at it
     await page.setViewportSize({ width: 1024, height: 900 });
     await widthIs(page, 1024 - 640);
     await expect(handle).toHaveAttribute("aria-valuemax", String(1024 - 640));
+    // A click that does not move the edge keeps nothing, and leaves the handle to the keys.
+    await page.getByRole("textbox", { name: "New task" }).focus();
+    await handle.click();
+    await expect(handle).toBeFocused();
     await page.setViewportSize({ width: 1440, height: 900 });
     await widthIs(page, MOST);
+    await page.keyboard.press("ArrowLeft");
+    await widthIs(page, MOST - 16);
   });
 
   test("where the menu is a drawer there is no handle, and the drawer keeps its own width", async ({

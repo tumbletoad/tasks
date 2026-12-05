@@ -92,7 +92,9 @@ export function SidebarEdge({
   const t = useT();
   const { width, most, set, reset } = sidebar;
   // Where the drag started: the width moves by what the pointer moved, so it never jumps to it.
-  const drag = useRef<{ readonly x: number; readonly from: number; to: number } | undefined>(
+  // `to` is there once the pointer moved: a press that did not move keeps nothing, so the person's
+  // width outlives a click while the window holds the menu narrower.
+  const drag = useRef<{ readonly x: number; readonly from: number; to?: number } | undefined>(
     undefined,
   );
 
@@ -103,7 +105,7 @@ export function SidebarEdge({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    set(held.to, true);
+    if (held.to !== undefined) set(held.to, true);
     onDragging(false);
   };
 
@@ -135,10 +137,12 @@ export function SidebarEdge({
       tabIndex={0}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
-        // No text is selected while the pointer is held.
+        // No text is selected while the pointer is held; the handle takes the focus the browser
+        // then does not give it, so the arrow keys move it next.
         event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { x: event.clientX, from: width, to: width };
+        drag.current = { x: event.clientX, from: width };
         onDragging(true);
       }}
       onPointerMove={(event) => {
