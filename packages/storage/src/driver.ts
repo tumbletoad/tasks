@@ -118,7 +118,7 @@ export type Params = Record<string, SqlValue>;
 export type Row = Record<string, unknown>;
 
 /* eslint-disable @typescript-eslint/no-unnecessary-type-parameters --
-   A1 3.19's interface: the row type is the caller's statement about its own SQL. */
+   the row type is the caller's statement about its own SQL. */
 export interface Statement {
   run(params?: Params): RunResult;
   get<T = Row>(params?: Params): T | undefined;

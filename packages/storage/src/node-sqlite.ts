@@ -160,7 +160,7 @@ class NodeStatement implements Statement {
   }
 
   /* eslint-disable @typescript-eslint/no-unnecessary-type-parameters --
-     The generic methods of A1 3.19's Statement interface. */
+     The generic methods of the driver's Statement interface. */
   get<T = Row>(params?: Params): T | undefined {
     const bound = this.#bind(params);
     this.#execution += 1;

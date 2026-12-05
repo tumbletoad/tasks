@@ -568,7 +568,7 @@ export function driverContract(subject: DriverUnderTest): void {
       test("an earlier iteration can neither advance nor reset a later use of its statement", () => {
         const conn = writer();
         conn.exec(SCHEMA);
-        // Review round 2: an earlier iteration's cleanup reset the execution that had replaced
+        // An earlier iteration's cleanup reset the execution that had replaced
         // it, and that one then ran its INSERT a second time.
         const insert = conn.prepare(
           "INSERT INTO tasks (ref, title) VALUES ($ref, $title) RETURNING id",
@@ -957,7 +957,7 @@ export function driverContract(subject: DriverUnderTest): void {
         );
         conn.prepare(INSERT).run({ ref: "M-1", title: TITLE });
         conn.exec("UPDATE tasks SET done = 1");
-        // Review round 2: a literal in a trigger and a bound value look the same to the driver,
+        // A literal in a trigger and a bound value look the same to the driver,
         // so a rule on the message's form let SYNTHETIC_SECRET_42 through. Neither passes now.
         const raised = [
           expectCode(() => {
