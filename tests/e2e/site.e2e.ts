@@ -1,0 +1,159 @@
+// The site (site/) as a reader meets it on a host: the start page, Install, the docs and the page
+// for an address the site lacks, on a wide and a phone-sized screen, by keyboard, and as axe reads
+// them in Washi and Sumi. The docs are a small sample rendered as `pnpm site` renders docs/user/.
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+import { docsPages } from "../../scripts/site-docs.ts";
+import { axeFound } from "./page.ts";
+
+const SITE = fileURLToPath(new URL("../../site/", import.meta.url));
+
+const DOCS: Record<string, string> = {
+  "README.md":
+    "# The docs\n\nHow it works.\n\n## Start\n\n- [Install it](./install.md)\n- [Agents](./agents.md)\n",
+  "install.md":
+    "# Install it\n\nOne line, then [agents](./agents.md#setting-up).\n\n```sh\ncurl -fsSL https://example.org/a/very/long/address/that/is/wider/than/a/phone/install.sh | sh\n```\n\n| System | Line |\n| --- | --- |\n| Linux | `curl` |\n\n![Today in the sample](pictures/today-washi.png)\n",
+  "agents.md": "# Agents\n\n## Setting up\n\nRun `ttasks setup agents`.\n",
+};
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+};
+
+let folder = "";
+let server: Server;
+let origin = "";
+
+/** The site with the sample docs, served as a static host serves it: 404.html for what it lacks. */
+test.beforeAll(async () => {
+  folder = mkdtempSync(join(tmpdir(), "ttasks-site-"));
+  const docs = join(folder, "docs-source");
+  const root = join(folder, "site");
+  mkdirSync(join(docs, "pictures"), { recursive: true });
+  for (const [name, text] of Object.entries(DOCS)) writeFileSync(join(docs, name), text);
+  for (const theme of ["washi", "sumi"]) {
+    copyFileSync(
+      join(SITE, `pictures/today-${theme}.png`),
+      join(docs, `pictures/today-${theme}.png`),
+    );
+  }
+  cpSync(SITE, root, { recursive: true });
+  rmSync(join(root, "docs"), { recursive: true, force: true });
+  for (const [path, data] of docsPages(docs)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), data);
+  }
+  server = createServer((request, response) => {
+    const path = new URL(request.url ?? "/", "http://site").pathname;
+    const file = normalize(join(root, path.endsWith("/") ? `${path}index.html` : path));
+    try {
+      const data = readFileSync(file);
+      response.writeHead(200, {
+        "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+      });
+      response.end(data);
+    } catch {
+      response.writeHead(404, { "content-type": TYPES[".html"] });
+      response.end(readFileSync(join(root, "404.html")));
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  origin = `http://127.0.0.1:${String(typeof address === "object" && address !== null ? address.port : 0)}`;
+});
+
+test.afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(folder, { recursive: true, force: true });
+});
+
+const PAGES = ["/", "/install.html", "/docs/", "/docs/install.html", "/no/such/page"];
+
+/** How far the page reaches past the screen's right edge: nothing, on a page a reader can use. */
+const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("[A7.site.pages] every page fits a phone's screen and loads all it shows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const failed: string[] = [];
+  page.on("response", (response) => {
+    if (!response.ok() && !response.url().endsWith("/no/such/page")) failed.push(response.url());
+  });
+  for (const path of PAGES) {
+    await page.goto(`${origin}${path}`);
+    expect(await overflow(page), path).toBe(0);
+  }
+  expect(failed).toEqual([]);
+  await expect(page.getByRole("heading", { level: 1, name: "Not here" })).toBeVisible();
+});
+
+test("[A7.site.pages] axe finds nothing on any page, in Washi and in Sumi, wide and narrow", async ({
+  page,
+}) => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of PAGES) {
+        await page.goto(`${origin}${path}`);
+        expect(await axeFound(page), `${path} at ${String(width)} px, ${colorScheme}`).toEqual([]);
+      }
+    }
+  }
+});
+
+test("[A7.site.pages] the docs' contents stand beside the page on a wide screen, and open from one button on a narrow one", async ({
+  page,
+}) => {
+  const contents = page.getByRole("navigation", { name: "Docs" });
+  await page.goto(`${origin}/docs/install.html`);
+  await expect(contents.getByRole("link", { name: "Agents" })).toBeVisible();
+  await expect(contents.getByRole("link", { name: "Install it" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByText("Contents", { exact: true })).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(contents.getByRole("link", { name: "Agents" })).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to the page" })).toBeFocused();
+  for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
+  await expect(page.getByText("Contents", { exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await contents.getByRole("link", { name: "Agents" }).click();
+  await expect(page).toHaveURL(/\/docs\/agents\.html$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
+});
+
+test("[A7.site.pages] Skip to the page leads past the navigation, and the next page follows on", async ({
+  page,
+}) => {
+  await page.goto(`${origin}/docs/`);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#page$/);
+  await page
+    .getByRole("navigation", { name: "Previous and next" })
+    .getByRole("link", { name: /Next/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Install it" })).toBeVisible();
+});

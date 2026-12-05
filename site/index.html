@@ -14,6 +14,11 @@
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
+    <nav class="bar plain" aria-label="Site">
+      <a href="install.html">Install</a>
+      <a href="docs/index.html">Docs</a>
+      <a href="https://github.com/tumbletoad/tasks">Source</a>
+    </nav>
     <header class="column">
       <h1>
         <picture>
@@ -101,31 +106,11 @@
 
       <section class="column" aria-labelledby="get">
         <h2 id="get">Get it</h2>
-        <p class="release">
-          There is no release yet. Until the first one, TTasks is built and run from its source:
-          <a href="https://github.com/tumbletoad/tasks">the repository</a> says how.
-        </p>
         <p>
-          TTasks runs on Linux and on Windows, and installs for your account without administrator
-          rights.
+          TTasks runs on Linux and on Windows, and installs in one line, for your account alone and
+          without administrator rights. <a href="install.html">Install</a> gives the line for your
+          system and says how it is trusted.
         </p>
-        <dl>
-          <dt>Linux</dt>
-          <dd>
-            One line from the release page. It runs the release's short bootstrap as GitHub serves
-            it, which takes the installer only by the SHA-256 it names; the installer checks the
-            release's signature and the archive before anything from the archive runs.
-          </dd>
-          <dt>Windows</dt>
-          <dd>
-            One line in PowerShell from the release page, or the installer from the release's files.
-            The line trusts the same way, and the installer checks the same signature before
-            anything from the archive runs; it adds a Start menu entry and one entry on your Path.
-            TTasks's programs for Windows are not signed: Microsoft Defender scans them as any
-            program, and where Smart App Control is on (Windows Security, App &amp; browser
-            control), Windows can refuse to start them and says so in its own notice.
-          </dd>
-        </dl>
         <p>
           Once installed, <code>ttasks update</code> keeps it current and can go back.
           <code>ttasks uninstall</code> removes only what the installer placed: your work stays.

@@ -1,0 +1,322 @@
+// The user docs (docs/user/, plain GitHub Markdown) as pages of the site, in its look: the docs'
+// contents beside each page, the previous and next page below it. README.md is the index: its links
+// to the other pages, in order, are the contents and the reading order, and its `## ` headings
+// group them. Links between pages are relative `.md` links, so the same files read well on GitHub.
+// Also the pages every host shows for an address it does not have (404.html) and for docs not yet
+// written, which share the docs' frame.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Marked, Parser, type Token, type Tokens } from "marked";
+import { PRODUCT_NAME, RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
+
+export const DOCS = fileURLToPath(new URL("../docs/user/", import.meta.url));
+
+const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
+/** Where docs/user sits in the repository: a link that leaves it leads to the file on GitHub. */
+const DOCS_IN_REPOSITORY = "docs/user";
+const PICTURES = "pictures";
+
+const escape = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const unescape = (text: string): string =>
+  text
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&amp;", "&");
+
+/** A page's address in the site from its Markdown file's name: README.md is the index. */
+const htmlName = (md: string): string =>
+  md === "README.md" ? "index.html" : `${md.slice(0, -".md".length)}.html`;
+
+/**
+ * A heading's anchor as GitHub makes it, so a link to `page.md#section` lands on the same heading
+ * here and there: lower case, only letters, digits, spaces, `-` and `_`, spaces as `-`; a second
+ * heading with the same anchor gets `-1`, the next `-2`.
+ */
+export function anchorOf(text: string, taken: Map<string, number>): string {
+  const base = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replaceAll(" ", "-");
+  const seen = taken.get(base);
+  taken.set(base, (seen ?? -1) + 1);
+  return seen === undefined ? base : `${base}-${String(seen + 1)}`;
+}
+
+/**
+ * A link's address on the site, from the address the Markdown gives: a page of the docs becomes
+ * its HTML file, a file elsewhere in the repository its page on GitHub; any other address, an
+ * anchor, a picture beside the pages, stays as it is.
+ */
+export function siteHref(href: string): string {
+  if (/^[a-z][a-z0-9+.-]*:|^\/\/|^#/i.test(href) || href === "") return href;
+  const cut = href.search(/[?#]/);
+  const path = cut === -1 ? href : href.slice(0, cut);
+  const rest = cut === -1 ? "" : href.slice(cut);
+  const inRepository = posix.normalize(posix.join(DOCS_IN_REPOSITORY, path));
+  if (inRepository.startsWith("../")) return href;
+  if (!inRepository.startsWith(`${DOCS_IN_REPOSITORY}/`)) {
+    return `${REPOSITORY}/blob/main/${inRepository}${rest}`;
+  }
+  const inDocs = inRepository.slice(DOCS_IN_REPOSITORY.length + 1);
+  return !inDocs.includes("/") && inDocs.endsWith(".md") ? htmlName(inDocs) + rest : href;
+}
+
+/** A PNG's width and height from its header, for the page to keep the picture's room. */
+function pngSize(data: Buffer): { width: number; height: number } | undefined {
+  const png = data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  return png && data.length >= 24
+    ? { width: data.readUInt32BE(16), height: data.readUInt32BE(20) }
+    : undefined;
+}
+
+interface Page {
+  /** The page's file in site/docs/. */
+  readonly file: string;
+  readonly title: string;
+  readonly description: string;
+  readonly body: string;
+}
+
+interface Group {
+  readonly title: string | undefined;
+  readonly files: string[];
+}
+
+/** The plain text of inline tokens, as a reader sees it. */
+function textOf(tokens: Token[]): string {
+  const parser = new Parser();
+  return unescape(parser.parseInline(tokens, parser.textRenderer));
+}
+
+/** One Markdown file as the body of its page, with its title and the words a search shows. */
+function render(file: string, markdown: string, pictures: Map<string, Buffer>): Page {
+  const marked = new Marked({ gfm: true });
+  const taken = new Map<string, number>();
+  let title: string | undefined;
+  marked.use({
+    renderer: {
+      heading({ tokens, depth }) {
+        const text = unescape(this.parser.parseInline(tokens, this.parser.textRenderer));
+        if (depth === 1) title ??= text;
+        const id = anchorOf(text, taken);
+        return `<h${String(depth)} id="${escape(id)}">${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
+      },
+      image({ href, title: tip, text }) {
+        const data = pictures.get(
+          href.startsWith(`${PICTURES}/`) ? href.slice(PICTURES.length + 1) : "",
+        );
+        const size = data === undefined ? undefined : pngSize(data);
+        const img =
+          `<img src="${escape(href)}" alt="${escape(text)}"` +
+          (tip ? ` title="${escape(tip)}"` : "") +
+          (size ? ` width="${String(size.width)}" height="${String(size.height)}"` : "") +
+          ` loading="lazy" />`;
+        // A picture of the product in Washi takes its Sumi twin where the reader's system is dark.
+        const dark = href.replace(/-washi\.png$/, "-sumi.png");
+        return dark !== href && pictures.has(dark.slice(PICTURES.length + 1))
+          ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${escape(dark)}" />${img}</picture>`
+          : img;
+      },
+    },
+  });
+  const tokens = marked.lexer(markdown);
+  marked.walkTokens(tokens, (token) => {
+    if (token.type === "link" || token.type === "image") token.href = siteHref(token.href);
+  });
+  const first = tokens.find((t): t is Tokens.Paragraph => t.type === "paragraph");
+  const body = marked.parser(tokens);
+  const description = first === undefined ? "" : textOf(first.tokens).replace(/\s+/g, " ");
+  return { file, title: title ?? file.replace(/\.html$/, ""), description, body };
+}
+
+/**
+ * The contents, from the index's links to other pages in the order it gives them, grouped under
+ * the index's `## ` headings. A page linked twice keeps its first place.
+ */
+function contents(index: string, pages: ReadonlySet<string>): Group[] {
+  const marked = new Marked({ gfm: true });
+  const groups: Group[] = [{ title: undefined, files: [] }];
+  const listed = new Set<string>();
+  marked.walkTokens(marked.lexer(index), (token) => {
+    if (token.type === "heading" && token.depth >= 2) {
+      groups.push({ title: textOf(token.tokens), files: [] });
+    } else if (token.type === "link") {
+      const file = siteHref(token.href).replace(/#.*$/, "");
+      if (file === "index.html" || !pages.has(file) || listed.has(file)) return;
+      listed.add(file);
+      groups.at(-1)?.files.push(file);
+    }
+  });
+  return groups.filter((group) => group.files.length > 0);
+}
+
+interface Frame {
+  /** The way from the page to the site's root: `../` from a page of the docs, `/` for 404.html. */
+  readonly root: string;
+  readonly title: string;
+  readonly description: string;
+  /** The place of the site's own navigation the page belongs to. */
+  readonly current?: "install" | "docs";
+  readonly body: string;
+  readonly bodyClass?: string;
+}
+
+/** A page of the site around its body: the site's head, its navigation and its footer. */
+function frame({ root, title, description, current, body, bodyClass }: Frame): string {
+  const here = (place: Frame["current"]) => (place === current ? ' aria-current="page"' : "");
+  const docsIndex = root === "/" ? "/docs/index.html" : "index.html";
+  return `<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escape(title)}</title>${description === "" ? "" : `\n    <meta name="description" content="${escape(description)}" />`}
+    <link rel="icon" href="${root}brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="${root}brand/icon-192.png" />
+    <link rel="stylesheet" href="${root}theme.css" />
+    <link rel="stylesheet" href="${root}site.css" />
+  </head>
+  <body${bodyClass === undefined ? "" : ` class="${bodyClass}"`}>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="${root}index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="${root}brand/wordmark-paper.svg" />
+          <img src="${root}brand/wordmark-ink.svg" alt="${PRODUCT_NAME}" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="${root}install.html"${here("install")}>Install</a>
+        <a href="${docsIndex}"${here("docs")}>Docs</a>
+        <a href="${REPOSITORY}">Source</a>
+      </nav>
+    </header>
+${body}
+    <footer class="wide">
+      <p>
+        ${PRODUCT_NAME} is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="${REPOSITORY}/blob/main/LICENSE">The licence</a> ·
+        <a href="${REPOSITORY}">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>
+`;
+}
+
+/** A page of the docs in its frame: the contents, the page, the previous and the next. */
+function docsPage(page: Page, index: Page, groups: readonly Group[], titles: Map<string, string>) {
+  const order = ["index.html", ...groups.flatMap((group) => group.files)];
+  const at = order.indexOf(page.file);
+  const near = (file: string | undefined, rel: "prev" | "next") =>
+    file === undefined || at === -1
+      ? ""
+      : `\n          <a rel="${rel}" href="${file}"><span>${rel === "prev" ? "Previous" : "Next"}</span> ${escape(titles.get(file) ?? file)}</a>`;
+  const item = (file: string) =>
+    `<li><a href="${file}"${file === page.file ? ' aria-current="page"' : ""}>${escape(titles.get(file) ?? file)}</a></li>`;
+  const lists = groups
+    .map((group) =>
+      [
+        group.title === undefined ? "" : `<p class="group">${escape(group.title)}</p>`,
+        `<ul>${group.files.map(item).join("")}</ul>`,
+      ].join(""),
+    )
+    .join("\n          ");
+  const pager = `${near(order[at - 1], "prev")}${near(order[at + 1], "next")}`;
+  const body = `    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html"${page.file === "index.html" ? ' aria-current="page"' : ""}>${escape(index.title)}</a>
+          ${lists}
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+${page.body.trimEnd()}
+        </article>${pager === "" ? "" : `\n        <nav class="pager" aria-label="Previous and next">${pager}\n        </nav>`}
+      </main>
+    </div>`;
+  return frame({
+    root: "../",
+    title: page.file === "index.html" ? page.title : `${page.title} · ${PRODUCT_NAME} docs`,
+    description: page.description,
+    current: "docs",
+    body,
+  });
+}
+
+/** The docs' index while docs/user holds none. */
+const NO_DOCS = frame({
+  root: "../",
+  title: `Docs · ${PRODUCT_NAME}`,
+  description: "",
+  current: "docs",
+  body: `    <main id="page" class="column prose">
+      <h1>Docs</h1>
+      <p>
+        The docs are being written, and appear here as they are done. Until then,
+        <a href="../install.html">Install</a> says how to install ${PRODUCT_NAME}, and
+        <a href="${REPOSITORY}">the repository</a> how it is built.
+      </p>
+    </main>`,
+});
+
+/** What every host shows for an address the site does not have: from any depth, so from the root. */
+const NOT_FOUND = frame({
+  root: "/",
+  title: `Not here · ${PRODUCT_NAME}`,
+  description: "",
+  body: `    <main id="page" class="column prose">
+      <h1>Not here</h1>
+      <p>
+        There is no page at this address. It may have moved:
+        <a href="/index.html">the start page</a>, <a href="/install.html">Install</a> and
+        <a href="/docs/index.html">the docs</a> lead to everything on this site.
+      </p>
+    </main>`,
+});
+
+/**
+ * The site's generated files from the docs in `source`, by their paths in site/: a page for each
+ * Markdown file, the pictures beside them, the docs' index (also when there are no docs yet) and
+ * 404.html.
+ */
+export function docsPages(source: string = DOCS): Map<string, Buffer | string> {
+  const out = new Map<string, Buffer | string>([["404.html", NOT_FOUND]]);
+  const files = existsSync(source) ? readdirSync(source, { withFileTypes: true }) : [];
+  const pictureDir = join(source, PICTURES);
+  const pictures = new Map<string, Buffer>(
+    existsSync(pictureDir)
+      ? readdirSync(pictureDir, { withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => [entry.name, readFileSync(join(pictureDir, entry.name))])
+      : [],
+  );
+  const pages = files
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) =>
+      render(htmlName(entry.name), readFileSync(join(source, entry.name), "utf8"), pictures),
+    );
+  const index = pages.find((page) => page.file === "index.html");
+  if (index === undefined) {
+    out.set("docs/index.html", NO_DOCS);
+    return out;
+  }
+  const readme = readFileSync(join(source, "README.md"), "utf8");
+  const groups = contents(readme, new Set(pages.map((page) => page.file)));
+  const titles = new Map(pages.map((page) => [page.file, page.title]));
+  for (const page of pages) out.set(`docs/${page.file}`, docsPage(page, index, groups, titles));
+  for (const [name, data] of pictures) out.set(`docs/${PICTURES}/${name}`, data);
+  return out;
+}

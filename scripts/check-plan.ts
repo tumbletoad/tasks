@@ -111,6 +111,9 @@ export const READS: readonly { changed: string; tests: readonly string[] }[] = [
   { changed: ".dependency-cruiser.cjs", tests: ["scripts/dependency-rules.test.ts"] },
   { changed: "packages/launcher-win/src/**", tests: ["packages/launcher-win/test/*.test.ts"] },
   { changed: "scripts/install/**", tests: ["scripts/install/*.test.ts"] },
+  // The site's test renders docs/user into pages and reads every file of site/.
+  { changed: "docs/user/**", tests: ["scripts/site.test.ts"] },
+  { changed: "site/**", tests: ["scripts/site.test.ts"] },
   // The run's shared builds: vitest.config.ts names the setup as a string, and every file that
   // takes a build reaches it only through a kit.
   {

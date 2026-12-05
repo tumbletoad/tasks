@@ -923,6 +923,9 @@ A7.keys.reach-list.e2e
 A7.keys.views.e2e
 A7.keys.waiting
 A7.site.brand
+A7.site.docs
+A7.site.install
+A7.site.pages
 A7.site.pictures
 A7.site.whole
 A7.testkit.clean-env

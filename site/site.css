@@ -1,5 +1,5 @@
 /* The site's own sheet. Its colours are the product's tokens (theme.css, which `pnpm site` writes):
-   Washi by a light system, Sumi by a dark one. */
+   Washi by a light system, Sumi by a dark one. Moss marks where the reader is, indigo what waits. */
 
 @font-face {
   font-family: "Inter Variable";
@@ -67,6 +67,74 @@ code {
 .column {
   max-width: 40rem;
   margin-inline: auto;
+}
+
+.wide {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+
+.skip:focus {
+  left: 16px;
+  top: 12px;
+  z-index: 1;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--k-raised);
+}
+
+/* The site's navigation, at the top of every page. */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--k-line);
+}
+
+.bar.plain {
+  justify-content: flex-end;
+  border-bottom: 0;
+}
+
+.home {
+  line-height: 0;
+}
+
+.home img {
+  height: 28px;
+  width: auto;
+}
+
+.bar nav {
+  display: flex;
+  gap: 24px;
+}
+
+.bar nav a {
+  padding: 4px 0;
+  color: var(--k-text-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.bar nav a:hover {
+  color: var(--k-text);
+}
+
+.bar nav a[aria-current="page"] {
+  color: var(--k-text);
+  box-shadow: inset 0 -2px var(--k-accent);
 }
 
 header {
@@ -176,6 +244,263 @@ figcaption {
   color: var(--k-muted);
 }
 
+/* A page of words: Install, the docs, and the pages a host shows. */
+.prose {
+  min-width: 0;
+  padding-top: 48px;
+}
+
+.prose h1 {
+  margin: 0 0 20px;
+  font-size: 2rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.prose h2 {
+  margin: 40px 0 12px;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+.prose h3 {
+  margin: 28px 0 8px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.prose h4 {
+  margin: 20px 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.prose :is(h2, h3, h4) {
+  scroll-margin-top: 24px;
+}
+
+.prose :is(ul, ol) {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+}
+
+.prose li {
+  margin: 4px 0;
+}
+
+.prose li > :is(ul, ol) {
+  margin: 4px 0 0;
+}
+
+.prose :not(pre) > code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Code and tables wrap rather than scroll: a region that scrolls needs a keyboard stop of its own,
+   and what is copied from wrapped code is still its own lines. */
+.prose pre {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--k-line);
+  border-radius: 8px;
+  background: var(--k-sunken);
+  line-height: 1.5;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+  color: var(--k-text);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose blockquote {
+  margin: 0 0 16px;
+  padding: 2px 16px;
+  border-left: 3px solid var(--k-line-strong);
+  color: var(--k-text-2);
+}
+
+.prose table {
+  max-width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.prose :is(th, td) {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--k-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.prose th {
+  font-weight: 600;
+}
+
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--k-line);
+  border-radius: 10px;
+}
+
+.prose hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--k-line);
+}
+
+/* A line to paste: one click selects all of it. */
+.prose pre.line code {
+  user-select: all;
+}
+
+/* On a wide screen a line reaches past the text on both sides, so it stays one line. */
+@media (min-width: 901px) {
+  .prose pre.line {
+    margin-inline: -3.5rem;
+  }
+}
+
+.prose .lead {
+  margin-bottom: 24px;
+}
+
+.prose dl {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.prose dd {
+  margin-bottom: 12px;
+}
+
+/* The docs: their contents beside the page, the page, then the previous and the next. */
+.docs {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 56px;
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.docs main {
+  max-width: 42rem;
+}
+
+.contents nav {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 48px 0 24px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.contents a {
+  display: block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--k-text-2);
+  text-decoration: none;
+}
+
+.contents a:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.contents a[aria-current="page"] {
+  background: var(--k-selected);
+  color: var(--k-text);
+  font-weight: 600;
+}
+
+.contents .top {
+  color: var(--k-text);
+  font-weight: 600;
+}
+
+.contents .group {
+  margin: 20px 0 4px;
+  padding: 0 10px;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents > summary {
+  padding: 10px 14px;
+  border: 1px solid var(--k-line);
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* On a wide screen the contents are always open, and their summary, the narrow screen's way to
+   open them, is not shown. */
+@media (min-width: 901px) {
+  @supports selector(::details-content) {
+    .contents > summary {
+      display: none;
+    }
+
+    .contents::details-content {
+      content-visibility: visible;
+    }
+  }
+}
+
+.pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--k-line);
+}
+
+.pager a {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--k-line);
+  border-radius: 8px;
+  color: var(--k-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.pager a:hover {
+  border-color: var(--k-line-strong);
+  background: var(--k-hover);
+}
+
+.pager span {
+  display: block;
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.pager [rel="next"] {
+  grid-column: 2;
+  text-align: right;
+}
+
 footer {
   margin-top: 72px;
   padding: 24px 0 64px;
@@ -184,9 +509,54 @@ footer {
   color: var(--k-muted);
 }
 
+@media (max-width: 900px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .contents {
+    margin-top: 16px;
+  }
+
+  .contents nav {
+    position: static;
+    max-height: none;
+    padding: 8px 0 0;
+  }
+}
+
 @media (max-width: 760px) {
   body {
     padding: 0 16px;
+  }
+
+  .bar {
+    padding: 14px 0;
+  }
+
+  .home img {
+    height: 24px;
+  }
+
+  .bar nav {
+    gap: 18px;
+  }
+
+  .prose {
+    padding-top: 32px;
+  }
+
+  .prose h1 {
+    font-size: 1.625rem;
+  }
+
+  .pager {
+    grid-template-columns: 1fr;
+  }
+
+  .pager [rel="next"] {
+    grid-column: 1;
   }
 
   header {

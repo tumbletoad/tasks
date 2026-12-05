@@ -1,63 +1,312 @@
-// The site (site/) is static files that open from the file system and from any host as they are:
-// whole, leading nowhere but to the repository and its licence, running no script, and showing the
-// product's current name, icon, font and colours.
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { describe, expect, test } from "vitest";
+// The site (site/) is static files that open from any host as they are: whole, loading nothing from
+// another host, running no script, and showing the product's current name, icon, font and colours,
+// the install lines a release serves, and the user docs (docs/user/) as pages.
+import { mkdtempSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, posix, relative } from "node:path";
+import { afterAll, describe, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
-import { SITE, siteCopies } from "./site.ts";
+import { bootstrapFile } from "../packages/service/src/version/release.ts";
+import { UNSIGNED_ON_WINDOWS } from "./release/github.ts";
+import { anchorOf, docsPages } from "./site-docs.ts";
+import { docsFolderFiles, SITE, siteCopies } from "./site.ts";
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
-const OUTSIDE = new Set([REPOSITORY, `${REPOSITORY}/blob/main/LICENSE`]);
 
-const read = (path: string): string => readFileSync(join(SITE, path), "utf8");
+type Site = ReadonlyMap<string, Buffer | string>;
 
-/** Every address in an HTML file's attributes or a stylesheet's url(), with the file it is in. */
-function addresses(path: string): { from: string; to: string }[] {
-  const text = read(path);
-  const found = path.endsWith(".css")
-    ? [...text.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((m) => m[1] ?? "")
-    : [...text.matchAll(/\s(?:href|src|srcset)="([^"]+)"/g)].flatMap((m) =>
-        (m[1] ?? "").split(",").map((part) => part.trim().split(/\s+/)[0] ?? ""),
-      );
-  return found.map((to) => ({ from: path, to }));
+/** Every file in site/, by its path there. */
+function committed(): Map<string, Buffer> {
+  return new Map(
+    readdirSync(SITE, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const at = join(entry.parentPath, entry.name);
+        return [relative(SITE, at).replaceAll("\\", "/"), readFileSync(at)];
+      }),
+  );
 }
 
-/** The page and the stylesheets it links, and every address in them. */
-function referenced(): { from: string; to: string }[] {
-  const page = addresses("index.html");
-  const sheets = page.filter(({ to }) => to.endsWith(".css")).map(({ to }) => to);
-  return [...page, ...sheets.flatMap((sheet) => addresses(sheet))];
+const text = (site: Site, path: string): string => String(site.get(path) ?? "");
+
+/** The addresses a file names: what the browser loads with it, and where its links lead. */
+function addresses(site: Site, path: string): { loads: string[]; links: string[] } {
+  const body = text(site, path);
+  if (path.endsWith(".css")) {
+    return {
+      loads: [...body.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((m) => m[1] ?? ""),
+      links: [],
+    };
+  }
+  const loads: string[] = [];
+  const links: string[] = [];
+  for (const [tag, name = ""] of body.matchAll(/<([a-z]+)\b[^>]*>/gi)) {
+    for (const [, attribute = "", value = ""] of tag.matchAll(/\s(href|src|srcset)="([^"]*)"/g)) {
+      const values =
+        attribute === "srcset"
+          ? value.split(",").map((part) => part.trim().split(/\s+/)[0] ?? "")
+          : [value];
+      (name.toLowerCase() === "a" ? links : loads).push(...values);
+    }
+  }
+  return { loads, links };
 }
+
+/** An address within the site as the path of its file there, or undefined for one that leaves. */
+function inSite(from: string, address: string): string | undefined {
+  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(address)) return undefined;
+  const path = address.replace(/[?#].*$/, "");
+  return path.startsWith("/")
+    ? path.slice(1)
+    : posix.normalize(posix.join(posix.dirname(from), path));
+}
+
+/**
+ * What in the site's pages and stylesheets leads nowhere: a file loaded from another host or not in
+ * the site, a link to a file the site lacks or to a heading its page lacks, a link out that is not
+ * HTTPS.
+ */
+function broken(site: Site): string[] {
+  const found: string[] = [];
+  for (const path of site.keys()) {
+    if (!/\.(html|css)$/.test(path)) continue;
+    const { loads, links } = addresses(site, path);
+    for (const address of loads) {
+      const file = inSite(path, address);
+      if (file === undefined || !site.has(file)) found.push(`${path} loads ${address}`);
+    }
+    for (const address of links) {
+      const file = inSite(path, address);
+      const anchor = /#(.+)$/.exec(address)?.[1];
+      if (file === undefined) {
+        if (!address.startsWith("https://")) found.push(`${path} leads to ${address}`);
+      } else if (address.startsWith("#")) {
+        if (!text(site, path).includes(`id="${anchor ?? ""}"`))
+          found.push(`${path} leads to ${address}`);
+      } else if (!site.has(file)) {
+        found.push(`${path} leads to ${address}`);
+      } else if (anchor !== undefined && !text(site, file).includes(`id="${anchor}"`)) {
+        found.push(`${path} leads to ${address}`);
+      }
+    }
+  }
+  return found;
+}
+
+const pages = (site: Site) => [...site.keys()].filter((path) => path.endsWith(".html"));
 
 describe("[A7.site.whole] the site is whole as static files", () => {
-  test("every file the page and its stylesheets refer to is in site/", () => {
-    const missing = referenced()
-      .filter(({ to }) => !OUTSIDE.has(to))
-      .filter(({ from, to }) => !existsSync(join(SITE, dirname(from), to)));
-    expect(missing).toEqual([]);
-  });
-
-  test("no address leads out of the site but the repository and its licence", () => {
-    const leaving = referenced().filter(({ to }) => /^[a-z][a-z0-9+.-]*:|^\/\//i.test(to));
-    expect(leaving.filter(({ to }) => !OUTSIDE.has(to))).toEqual([]);
-    expect(new Set(leaving.map(({ to }) => to))).toEqual(OUTSIDE);
+  test("every file a page or a stylesheet loads is in site/, and every link leads to a page or out over HTTPS", () => {
+    expect(broken(committed())).toEqual([]);
   });
 
   test("it runs no script", () => {
-    const page = read("index.html");
-    expect(page).not.toMatch(/<script|<iframe|<object|<embed|<form|\son[a-z]+=|javascript:/i);
+    const site = committed();
+    const running = pages(site).filter((path) =>
+      /<script|<iframe|<object|<embed|<form|\son[a-z]+=|javascript:/i.test(text(site, path)),
+    );
+    expect(running).toEqual([]);
   });
 });
 
-describe("[A7.site.brand] the site's name, icon, font and colours are the product's current ones", () => {
+describe("[A7.site.brand] the site's name, icon, font, colours and docs are the product's current ones", () => {
   test("each copy in site/ is what `pnpm site` writes now", () => {
     const stale = [...siteCopies()]
-      .filter(([path, data]) => {
-        const at = join(SITE, path);
-        return !existsSync(at) || !readFileSync(at).equals(Buffer.from(data));
-      })
+      .filter(([path, data]) => !committed().get(path)?.equals(Buffer.from(data)))
       .map(([path]) => path);
     expect(stale, "run pnpm site and commit what it wrote").toEqual([]);
+  });
+
+  test("site/docs/ holds only what `pnpm site` writes", () => {
+    const copies = siteCopies();
+    expect(
+      docsFolderFiles().filter((path) => !copies.has(path)),
+      "run pnpm site",
+    ).toEqual([]);
+  });
+});
+
+describe("[A7.site.install] Install gives the lines a release serves, as the README does", () => {
+  const line = {
+    sh: `curl -fsSL ${REPOSITORY}/releases/latest/download/${bootstrapFile("sh")} | sh`,
+    ps1: `irm ${REPOSITORY}/releases/latest/download/${bootstrapFile("ps1")} | iex`,
+  };
+
+  test("the line for Linux and the line for Windows, each on a line of its own", () => {
+    const page = text(committed(), "install.html");
+    const lines = [...page.matchAll(/<pre\s+class="line"\s*><code>([^<]*)<\/code><\/pre>/g)];
+    expect(lines.map((m) => m[1])).toEqual([line.sh, line.ps1]);
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    expect(readme).toContain(line.sh);
+    expect(readme).toContain(line.ps1);
+  });
+
+  test("what Windows does with a program that is not signed, in the release's words", () => {
+    const words = (html: string) =>
+      html
+        .replace(/<[^>]+>/g, "")
+        .replaceAll("&amp;", "&")
+        .replace(/\s+/g, " ");
+    expect(words(text(committed(), "install.html"))).toContain(UNSIGNED_ON_WINDOWS);
+  });
+});
+
+const made: string[] = [];
+afterAll(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A docs folder holding `files`, by their paths in it. */
+function docsFolder(files: Record<string, string | Buffer>): string {
+  const dir = mkdtempSync(join(tmpdir(), "site-docs-"));
+  made.push(dir);
+  for (const [path, data] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), data);
+  }
+  return dir;
+}
+
+/** A PNG file's first bytes, enough for its size: a signature and the header's width and height. */
+function png(width: number, height: number): Buffer {
+  const data = Buffer.alloc(33);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(data);
+  data.writeUInt32BE(13, 8);
+  data.write("IHDR", 12);
+  data.writeUInt32BE(width, 16);
+  data.writeUInt32BE(height, 20);
+  return data;
+}
+
+const README = `# The docs
+
+How it works, in order.
+
+## Start
+
+- [Install it](./install.md)
+- [A first space](./first-space.md): where to begin.
+
+## With agents
+
+- [Agents & their tools](./agents.md#setting-up)
+- [Install it again](./install.md)
+`;
+
+const DOCS = {
+  "README.md": README,
+  "install.md": `# Install it
+
+One line installs it; [agents](./agents.md#open-a-task) come after, and [the promises](../promises-and-limits.md#installing) say what holds.
+
+## On Linux
+
+\`\`\`sh
+curl -fsSL https://example.org/install.sh | sh
+  indented
+\`\`\`
+
+![Today in the sample](pictures/today-washi.png)
+
+## On Linux
+`,
+  "first-space.md": "# A first space\n\nA space is one tree. Back to [the start](./README.md).\n",
+  "agents.md": "# Agents & their tools\n\n## Setting up\n\nText.\n\n## Open a task\n\nMore.\n",
+  "pictures/today-washi.png": png(1440, 900),
+  "pictures/today-sumi.png": png(1440, 900),
+};
+
+/** The site as `pnpm site` would write it from `docs`: its files, with these docs' pages. */
+function siteWith(docs: string): Map<string, Buffer | string> {
+  const site = new Map<string, Buffer | string>(committed());
+  for (const path of site.keys()) if (path.startsWith("docs/")) site.delete(path);
+  for (const [path, data] of docsPages(docs)) site.set(path, data);
+  return site;
+}
+
+describe("[A7.site.docs] the user docs are pages of the site, in the order the index gives", () => {
+  const site = siteWith(docsFolder(DOCS));
+  const page = (path: string) => text(site, path);
+
+  test("each Markdown file is a page: README.md the index, the first heading its title", () => {
+    expect(
+      pages(site)
+        .filter((path) => path.startsWith("docs/"))
+        .sort(),
+    ).toEqual([
+      "docs/agents.html",
+      "docs/first-space.html",
+      "docs/index.html",
+      "docs/install.html",
+    ]);
+    expect(page("docs/install.html")).toContain("<title>Install it · TTasks docs</title>");
+    expect(page("docs/install.html")).toContain('<h1 id="install-it">Install it</h1>');
+    expect(page("docs/index.html")).toContain("<title>The docs</title>");
+    expect(page("docs/install.html")).toMatch(
+      /<meta name="description" content="One line installs it; agents come after/,
+    );
+  });
+
+  test("links between pages, to their headings and to the pictures lead within the site; others to the file on GitHub", () => {
+    expect(broken(site)).toEqual([]);
+    expect(page("docs/install.html")).toContain('href="agents.html#open-a-task"');
+    expect(page("docs/first-space.html")).toContain('href="index.html"');
+    expect(page("docs/install.html")).toContain(
+      `href="${REPOSITORY}/blob/main/docs/promises-and-limits.md#installing"`,
+    );
+  });
+
+  test("the contents list the pages in the index's order and groups, the page itself marked", () => {
+    const contents =
+      /<nav aria-label="Docs">([\s\S]*?)<\/nav>/.exec(page("docs/first-space.html"))?.[1] ?? "";
+    const entries = [
+      ...contents.matchAll(/<(p) class="group">([^<]+)<|<a [^>]*href="([^"]+)"([^>]*)>([^<]+)</g),
+    ].map((m) =>
+      m[1] === "p"
+        ? `[${m[2] ?? ""}]`
+        : `${m[5] ?? ""}${(m[4] ?? "").includes("aria-current") ? " (here)" : ""}`,
+    );
+    expect(entries).toEqual([
+      "The docs",
+      "[Start]",
+      "Install it",
+      "A first space (here)",
+      "[With agents]",
+      "Agents &amp; their tools",
+    ]);
+  });
+
+  test("each page leads to the previous and the next in that order", () => {
+    const pager = (path: string) =>
+      [...page(path).matchAll(/<a rel="(prev|next)" href="([^"]+)">/g)].map(
+        (m) => `${m[1] ?? ""} ${m[2] ?? ""}`,
+      );
+    expect(pager("docs/index.html")).toEqual(["next install.html"]);
+    expect(pager("docs/first-space.html")).toEqual(["prev install.html", "next agents.html"]);
+    expect(pager("docs/agents.html")).toEqual(["prev first-space.html"]);
+  });
+
+  test("headings take GitHub's anchors, so a link from GitHub lands on the same heading", () => {
+    const taken = new Map<string, number>();
+    expect(
+      ["On Linux", "On Linux", "What's `ttasks` for?", "Ünïcode & more"].map((t) =>
+        anchorOf(t, taken),
+      ),
+    ).toEqual(["on-linux", "on-linux-1", "whats-ttasks-for", "ünïcode--more"]);
+    expect(page("docs/install.html")).toContain('<h2 id="on-linux-1">');
+  });
+
+  test("code keeps its lines, and a picture keeps its room and takes its Sumi twin on a dark system", () => {
+    expect(page("docs/install.html")).toContain("| sh\n  indented\n</code></pre>");
+    expect(page("docs/install.html")).toContain(
+      '<picture><source media="(prefers-color-scheme: dark)" srcset="pictures/today-sumi.png" /><img src="pictures/today-washi.png" alt="Today in the sample" width="1440" height="900" loading="lazy" /></picture>',
+    );
+  });
+
+  test("with no docs yet, the docs' index says so and leads to Install", () => {
+    const empty = siteWith(docsFolder({}));
+    expect(pages(empty).filter((path) => path.startsWith("docs/"))).toEqual(["docs/index.html"]);
+    expect(text(empty, "docs/index.html")).toContain("The docs are being written");
+    expect(broken(empty)).toEqual([]);
   });
 });

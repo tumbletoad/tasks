@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Install TTasks</title>
+    <meta
+      name="description"
+      content="Install TTasks on Linux or Windows in one line, for your account alone and without administrator rights."
+    />
+    <link rel="icon" href="brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="brand/icon-192.png" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-paper.svg" />
+          <img src="brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="install.html" aria-current="page">Install</a>
+        <a href="docs/index.html">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+
+    <main id="page" class="column prose">
+      <h1>Install TTasks</h1>
+      <p class="lead">
+        TTasks runs on Linux and on Windows. It installs in one line, for your account alone and
+        without administrator rights.
+      </p>
+      <p class="release">
+        There is no release yet, so the lines below lead nowhere. Until the first one, TTasks is
+        built and run from its source:
+        <a href="https://github.com/tumbletoad/tasks">the repository</a>
+        says how.
+      </p>
+
+      <h2 id="linux">Linux</h2>
+      <p>In a terminal:</p>
+      <pre
+        class="line"
+      ><code>curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh</code></pre>
+      <p>
+        It puts TTasks in your app grid and the command <code>ttasks</code> in
+        <code>~/.local/bin</code>, starts its service when you sign in, and opens TTasks when it is
+        done. For x64 and Arm computers; it needs <code>curl</code> or <code>wget</code>.
+      </p>
+
+      <h2 id="windows">Windows</h2>
+      <p>In PowerShell:</p>
+      <pre
+        class="line"
+      ><code>irm https://github.com/tumbletoad/tasks/releases/latest/download/install.ps1 | iex</code></pre>
+      <p>
+        It adds TTasks to the Start menu and to Settings &gt; Apps, the command <code>ttasks</code>
+        with one entry on your Path, and opens TTasks when it is done. For 64-bit Windows.
+      </p>
+      <p>
+        Or put the files of
+        <a href="https://github.com/tumbletoad/tasks/releases/latest">the newest release</a> in one
+        folder and run its installer from PowerShell in that folder, with the command the release
+        page gives.
+      </p>
+      <p>
+        TTasks's programs for Windows are not signed. Microsoft Defender scans them as it scans any
+        program. Where Smart App Control is on (Windows Security, App &amp; browser control),
+        Windows refuses programs that are neither signed nor known to Microsoft, so it can stop
+        TTasks from starting, and says so in its own notice.
+      </p>
+
+      <h2 id="macos">macOS</h2>
+      <p>Not yet. There is no build for macOS.</p>
+
+      <h2 id="phone">Your phone</h2>
+      <p>
+        Not yet. An app for Android is in development: it reaches TTasks on your computer, where
+        your work stays.
+      </p>
+
+      <h2 id="trust">How the line is trusted</h2>
+      <p>
+        The line runs the release's short bootstrap as GitHub serves it. The bootstrap takes the
+        installer only when its SHA-256 is the one it names, and the installer checks the release's
+        signature and the archive before anything from the archive runs, changing nothing when a
+        check fails.
+      </p>
+      <p>
+        So the line trusts GitHub's release page for the bootstrap it runs. To see what it will run
+        first, open the address in the line, or take the files from
+        <a href="https://github.com/tumbletoad/tasks/releases">the release page</a>.
+      </p>
+
+      <h2 id="after">Once it is installed</h2>
+      <dl>
+        <dt><code>ttasks update</code></dt>
+        <dd>
+          Keeps it current. <code>ttasks update --rollback</code> goes back to the version before.
+        </dd>
+        <dt><code>ttasks setup agents</code></dt>
+        <dd>Gives Claude Code and Codex the TTasks tools.</dd>
+        <dt><code>ttasks uninstall</code></dt>
+        <dd>
+          Removes only what the installer placed. Your work, in <code>~/.ttasks</code>, stays.
+        </dd>
+      </dl>
+      <p><a href="docs/index.html">The docs</a> say how the rest works.</p>
+    </main>
+
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>
