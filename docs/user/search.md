@@ -1,0 +1,39 @@
+# Search
+
+Press `/` or Ctrl+K, or the **+** at the start of the New task field, and type. The field
+searches the whole space as you type: projects, open tasks, finished ones, and the pages and
+sources of the Library. A task whose notes hold the words says **In its notes**.
+
+Press ↓ to go into the results, and Esc to close the search. **Add "…" as a task**, above the
+results, adds what you typed as a task instead.
+
+## Words
+
+Every word must be in the task, its notes or its log, in any order. The last word also finds
+longer words that start with it.
+
+- `"time zones"` finds those words side by side.
+- `fence OR gate` finds either.
+- `-fence` leaves out what holds the word.
+
+## Filters
+
+A filter narrows the search. Put it beside words or alone.
+
+| Filter | Finds |
+|---|---|
+| `status:waiting` | Tasks with that status: `open`, `waiting`, `review`, `backlog`. |
+| `project:garden` | Tasks in that project and every project inside it. `project:home/garden` names a path. |
+| `p:1`, `p<=2` | That priority, or higher. |
+| `due<7d`, `due:today`, `due:none` | Due within seven days (late ones too), today, or without a date. |
+| `is:overdue`, `is:inbox`, `is:completed` | Late tasks, tasks in the Inbox, finished tasks. |
+| `has:questions`, `has:notes` | Tasks with a question that waits, or with notes. |
+| `effort:s` | That effort level. |
+| `sort:effort` | The smallest work first. `sort:-effort` puts the largest first. |
+
+A filter takes `-` too: `status:waiting -p:1`. A misspelt filter, such as `stauts:open`, is not
+read as words: TTasks names the filter you meant.
+
+A project's screen links to **Completed in this project**, a search you can change.
+
+From a terminal, `ttasks find` takes the same words and filters.

@@ -61,5 +61,5 @@ The page says why, and what to do. When nothing else works,
 `ttasks space rescue` writes every row it can still read into the space's `exchange/rescued/`
 folder.
 
-What is kept and for how long, and where the protection of a backup stops, is under [Backups,
-exports, restore and upgrades](../promises-and-limits.md#backups-exports-restore-and-upgrades).
+What is kept and for how long, and where the protection of a backup stops, is under
+[Backups, exports, restore and upgrades](../promises-and-limits.md#backups-exports-restore-and-upgrades).

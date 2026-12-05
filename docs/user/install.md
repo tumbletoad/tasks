@@ -50,15 +50,10 @@ The first opening takes four short steps:
 
 Then you are in your Inbox, ready for a first task. [Add a task](./add-tasks.md) shows how.
 
-## Update and remove
+## Later
 
-TTasks looks for a new release every six hours and installs nothing by itself. When one is out, a
-button **Update to** *version* appears in Settings > About. From a terminal, `ttasks update` does
-the same, and `ttasks update --check` only looks.
+To update TTasks, go back to an earlier version or remove it, see
+[Update or remove TTasks](./update-and-remove.md).
 
-`ttasks uninstall` removes the program and its entries, and keeps your spaces and backups. It
-names what it removes before it changes anything.
-
-What the install, an update and the uninstall promise, and their limits on Windows, are under
-[Installing, updating and
-uninstalling](../promises-and-limits.md#installing-updating-and-uninstalling).
+What the install promises, and its limits on Windows, is under
+[Installing, updating and uninstalling](../promises-and-limits.md#installing-updating-and-uninstalling).

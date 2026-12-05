@@ -14,8 +14,7 @@ a schedule to Routines. A short message at the foot of the page says where it we
 Words in the text can set the task's details as you type. Each one shows as a chip under the
 field, and the title is what is left:
 
-![The New task field with chips for a due date, a priority, a project and a
-person](./pictures/new-task-shortcuts.png)
+![The New task field with chips for a due date, a priority, a project and a person](./pictures/new-task-shortcuts.png)
 
 | Type | And the task gets |
 |---|---|
