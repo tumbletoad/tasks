@@ -7,8 +7,8 @@ import { CLI_NAME } from "@ttasks/brand";
 import { say } from "./words.ts";
 
 /** A space's ID and a task's reference, as the page's routes take them (packages/web route.ts). */
-export const SPACE_ID = /^sp_[0-9a-z]{26}$/;
-export const TASK_REF = /^[A-Za-z0-9_-]{1,64}$/;
+const SPACE_ID = /^sp_[0-9a-z]{26}$/;
+const TASK_REF = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** What a start asks the window to show: only checked IDs, never text a person wrote. */
 export interface Target {
@@ -17,8 +17,8 @@ export interface Target {
 }
 
 /** The arguments `ttasks open` passes the window, read from any argv; anything else is ignored. */
-export const SPACE_ARG = "--ttasks-space=";
-export const TASK_ARG = "--ttasks-task=";
+const SPACE_ARG = "--ttasks-space=";
+const TASK_ARG = "--ttasks-task=";
 
 /** The argument of a start that only closes the open window (`ttasks uninstall`). */
 export const QUIT_ARG = "--ttasks-quit";
@@ -184,7 +184,7 @@ export function readSignIn(
  * the old one and starts again through the install; when the window is it, the service is the old
  * one and restarts. Without an install to judge by, both are named.
  */
-export function otherBuild(service: Build, own: Build, installed: string | undefined): SignInError {
+function otherBuild(service: Build, own: Build, installed: string | undefined): SignInError {
   if (installed !== undefined && service.version !== own.version) {
     if (installed === service.version) return { message: say("app.windowUpdated"), restart: true };
     if (installed === own.version) {

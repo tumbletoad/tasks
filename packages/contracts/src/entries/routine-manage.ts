@@ -24,7 +24,7 @@ import {
 import { RUN_REQUEST_MAX_BYTES } from "../runs.ts";
 import { requestId } from "./fixture.ts";
 
-export const ROUTINE_ACTIONS = [
+const ROUTINE_ACTIONS = [
   "make",
   "change",
   "pause",
@@ -40,7 +40,7 @@ const IsoDate = z.string().max(10).regex(patterns.isoDate);
 const Instant = z.string().regex(patterns.instant);
 
 /** A time of a routine: its local date, and its instant in UTC when it has a time of day. */
-export const RoutineTime = z.strictObject({
+const RoutineTime = z.strictObject({
   date: IsoDate.describe("Its date, on the routine's calendar"),
   at: Instant.describe("Its time, in UTC, when it has a time of day").optional(),
 });
@@ -78,7 +78,7 @@ export const Routine = z
   })
   .describe("The routine");
 
-export const RoutineManageInput = z.strictObject({
+const RoutineManageInput = z.strictObject({
   action: z.enum(ROUTINE_ACTIONS).describe("What to do"),
   routine: TaskRefInput.describe("Every action but make: the routine, such as M-21").optional(),
   from_task: TaskRefInput.describe("make: the open task that becomes the routine").optional(),
@@ -112,7 +112,7 @@ export const RoutineManageInput = z.strictObject({
   request_id: RequestId,
 });
 
-export const RoutineManageResult = z.strictObject({
+const RoutineManageResult = z.strictObject({
   action: z.enum(ROUTINE_ACTIONS).describe("The action"),
   result: z.enum(["applied", "no_change"]).describe("Applied, or nothing changed"),
   routine: Routine,

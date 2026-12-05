@@ -30,7 +30,7 @@ function link(text: ReactNode, url: string, key: string): ReactNode {
 }
 
 /** The inline content of one line of text. */
-export function inline(text: string, key = "i", depth = 0): ReactNode[] {
+function inline(text: string, key = "i", depth = 0): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;
   let n = 0;
@@ -95,7 +95,7 @@ function headingOf(line: string): string | undefined {
  * The blocks of a Markdown text, as React elements. With `headings`, a `#` line is a heading one
  * level below the screen's own (a page's title is its h1); otherwise a strong line, as in a task.
  */
-export function markdown(text: string, headings = false): ReactNode[] {
+function markdown(text: string, headings = false): ReactNode[] {
   const all = text.replace(/\r\n?/gu, "\n").split("\n");
   const out: ReactNode[] = [];
   let i = 0;

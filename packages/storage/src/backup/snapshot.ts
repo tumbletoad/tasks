@@ -88,13 +88,13 @@ function rowBytes(row: Record<string, unknown> | undefined): number {
 }
 
 /** SQLite's literal reserved prefix: what SQLite names so is its own. */
-export const SQLITE_RESERVED_PREFIX = "sqlite_";
+const SQLITE_RESERVED_PREFIX = "sqlite_";
 
 const isReserved = (name: unknown): boolean =>
   typeof name === "string" && name.startsWith(SQLITE_RESERVED_PREFIX);
 
 /** SQLite's statistics tables, which ANALYZE makes: dropped, never compared (see the header). */
-export const STATISTICS_TABLES: readonly string[] = ["sqlite_stat1", "sqlite_stat4"];
+const STATISTICS_TABLES: readonly string[] = ["sqlite_stat1", "sqlite_stat4"];
 
 /**
  * Whether a main-schema object is one the exact-schema rule leaves out because a restore drops it
@@ -244,7 +244,7 @@ function reference(
 }
 
 /** The schema objects a space has at `userVersion` (schemaObjects), or undefined: never reached. */
-export function referenceSchema(
+function referenceSchema(
   checked: CheckedDriver,
   steps: readonly SchemaStep[],
   userVersion: number,
@@ -330,7 +330,7 @@ export function tableCounts(conn: Connection): Record<string, number> {
 }
 
 /** Reads the facts of a space database in one read transaction on `conn`. */
-export function readSnapshotFacts(conn: Connection): SnapshotFacts {
+function readSnapshotFacts(conn: Connection): SnapshotFacts {
   return conn.transaction("deferred", () => {
     if (conn.pragma("integrity_check") !== "ok") {
       throw new StorageError("STORAGE_CORRUPT", "The copy fails its integrity check");

@@ -53,7 +53,7 @@ export const TrashRow = CompactTaskRow.extend({
 });
 
 /** A routine in the Trash: what it is, where it was, and the change that moved it there. */
-export const TrashRoutine = z.strictObject({
+const TrashRoutine = z.strictObject({
   id: TaskId,
   ref: TaskRef,
   title: z.string().describe("Title"),
