@@ -207,7 +207,6 @@ describe("[A7.3.18.6.manifest-check] the test-ID check", () => {
       "node_modules/x/h.spec.ts": "",
       "a/node_modules/x/h.test.js": "",
       "a/dist/h.test.js": "",
-      "coverage/h.spec.ts": "",
       "local/notes/h.spec.ts": "",
       ".claude/worktrees/x/h.spec.ts": "",
     });

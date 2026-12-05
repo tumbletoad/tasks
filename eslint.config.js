@@ -236,7 +236,6 @@ export default defineConfig([
     "local/",
     ".claude/",
     "**/dist/",
-    "**/coverage/",
     "packages/contracts/generated/",
     "tests/e2e/results/",
     "tests/e2e/report/",

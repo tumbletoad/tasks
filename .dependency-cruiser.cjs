@@ -200,7 +200,7 @@ module.exports = {
     // but their own imports are not followed. Excluding node_modules, or a dist/ folder inside it
     // (where most packages resolve), would hide those edges and silence the npm rules.
     doNotFollow: { path: "(^|/)node_modules/" },
-    exclude: { path: "^(?!.*node_modules/).*(^|/)(dist|coverage)/" },
+    exclude: { path: "^(?!.*node_modules/).*(^|/)dist/" },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],
