@@ -22,8 +22,8 @@ export type { CliSurface, Surface } from "./caller.ts";
 
 /**
  * Refuses a call that uses what a later step builds (contracts' later.ts), naming the step, on
- * every face. The same list keeps it out of the MCP tool list and docs/agents/tools.md; the
- * command line's help still offers it. What the person has already and agents do not yet is
+ * every face. The same list keeps it out of the MCP tool list; the command line's help still
+ * offers it. What the person has already and agents do not yet is
  * refused to an agent as anything else only the user may do.
  */
 export function refuseLater(
