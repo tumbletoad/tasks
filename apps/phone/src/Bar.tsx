@@ -7,7 +7,7 @@ import type { Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 export type Tab = keyof typeof WORDS.tab;
-export const TABS: readonly Tab[] = ["today", "inbox", "search", "browse"];
+const TABS: readonly Tab[] = ["today", "inbox", "search", "browse"];
 
 /** The bar's height above the system's own bar. */
 const BAR = 60;

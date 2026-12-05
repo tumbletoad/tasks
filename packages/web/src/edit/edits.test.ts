@@ -1219,6 +1219,54 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
     expect(w.row("t_00002")?.lifecycle).toBe("active");
   });
 
+  test("[A5.3.12.web.undo.own] the person's Undo and Redo coming back are this tab's own: the list does not take them for a change from elsewhere", async () => {
+    const w = new World([task(1), task(2)]);
+    w.answer("task.finish", () => ({
+      result: "completed",
+      task: "M-1",
+      lifecycle: "completed",
+      learnings: 0,
+      follow_ups: [],
+      as_of: w.asOf(11),
+    }));
+    w.edits.checkOff(task(1));
+    await flush();
+    w.feed(
+      [task(1, { lifecycle: "completed", version: 2 })],
+      String(w.calls[0]?.input["request_id"]),
+      ["lifecycle"],
+    );
+    const before = w.store.getState().elsewhere;
+    const checked = `op_${"11".padStart(26, "0")}`;
+    w.answer("history.undo", () => ({
+      result: "undone",
+      commit: checked,
+      tasks: ["M-1"],
+      lifecycles: ["M-1"],
+      task_count: 1,
+      as_of: w.asOf(12),
+    }));
+    await w.edits.undo(checked);
+    w.feed([task(1, { version: 3 })], String(w.calls.at(-1)?.input["request_id"]), ["lifecycle"]);
+    w.answer("history.redo", () => ({
+      result: "redone",
+      commit: checked,
+      tasks: ["M-1"],
+      lifecycles: ["M-1"],
+      task_count: 1,
+      as_of: w.asOf(13),
+    }));
+    await w.edits.redo(checked);
+    w.feed(
+      [task(1, { lifecycle: "completed", version: 4 })],
+      String(w.calls.at(-1)?.input["request_id"]),
+      ["lifecycle"],
+    );
+    expect(w.store.getState().elsewhere).toBe(before);
+    w.feed([task(2, { priority: 1, version: 2 })], "an-agent", ["priority"], "agent");
+    expect(w.store.getState().elsewhere).toBe(before + 1);
+  });
+
   test("Reopen brings a finished task back with a base, and its toast's Undo finishes it again by its commit", async () => {
     const w = new World([]);
     const done = task(7, { lifecycle: "completed", completed_at: Date.UTC(2026, 10, 3) });

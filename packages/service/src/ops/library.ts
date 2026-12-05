@@ -45,9 +45,9 @@ import { queryProblem, type FilterTerm, type Query, type TextTerm } from "../sea
 /** The rows of one list in one answer; a longer one goes on with the cursor. */
 export const LIST = 25;
 /** Characters of a body or a description in one answer; the cursor reads on. */
-export const TEXT_CHARS = 4_000;
+const TEXT_CHARS = 4_000;
 
-export type NodeKind = "space" | "project";
+type NodeKind = "space" | "project";
 export interface Node {
   readonly kind: NodeKind;
   readonly id: string;
@@ -313,51 +313,13 @@ export async function ownerOf(
 }
 
 /** One page in a list. */
-export const pageRow = (prefix: string, row: Row) => ({
+const pageRow = (prefix: string, row: Row) => ({
   ref: formatTaskRef(prefix, Number(row["ref"])),
   title: text(row["title"]),
   brief: text(row["brief"]),
   by: lastOf(row).by,
   at: lastOf(row).at,
 });
-
-/** A node as a level: what it is, its texts, and its first pages, nearest first in a trail. */
-export async function levelOf(
-  reader: WorkerConnection,
-  space: SpaceFacts,
-  node: Node,
-  limit = LIST,
-): Promise<Record<string, unknown>> {
-  const id = node.kind === "space" ? space.id : node.id;
-  const own =
-    node.kind === "space"
-      ? undefined
-      : {
-          sql: SQL.project,
-          mode: "get" as const,
-          params: { id },
-        };
-  const [texts, pages, count, row] = await reader.transaction("deferred", [
-    { sql: SQL.texts, mode: "get", params: { id } },
-    { sql: SQL.ownPages, mode: "all", params: { id, limit, offset: 0 } },
-    { sql: SQL.ownCount, mode: "get", params: { id } },
-    own ?? { sql: SQL.space, mode: "get" },
-  ]);
-  const t = (texts as Row | null) ?? undefined;
-  const r = (row as Row | null) ?? {};
-  const forAgents = text(t?.["for_agents"]);
-  return {
-    kind: node.kind,
-    id,
-    title: node.kind === "space" ? space.name : text(r["title"]),
-    brief: node.kind === "space" ? text(t?.["brief"]) : text(r["brief"]),
-    read: node.kind === "space" ? "space" : id,
-    has_description: text(t?.["description"]) !== "",
-    ...(forAgents === "" ? {} : { for_agents: { text: forAgents, at: iso(t?.["instructed_at"]) } }),
-    pages: (pages as Row[]).map((p) => pageRow(space.refPrefix, p)),
-    count: Number((count as Row | null)?.["n"] ?? 0),
-  };
-}
 
 /** What a read of a project on a tree says of where it stands, in the read's own snapshot. */
 const PLACED = {
@@ -1146,7 +1108,7 @@ const TREE_LEVELS = {
  * instructions there. A task above a step is not a level. `addresses`: the source's and the link's
  * address too, for the person, whose page opens them; an agent reads the level for them.
  */
-export async function treeLevelsAbove(
+async function treeLevelsAbove(
   reader: WorkerConnection,
   space: SpaceFacts,
   id: string,

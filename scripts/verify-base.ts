@@ -7,7 +7,7 @@ import { repoRoot } from "./run.ts";
  * A slice of verify, so CI can spread it over several machines: the static checks or the product
  * tests. Together the parts are every step.
  */
-export const VERIFY_PARTS = ["checks", "product"] as const;
+const VERIFY_PARTS = ["checks", "product"] as const;
 export type VerifyPart = (typeof VERIFY_PARTS)[number];
 
 export interface VerifyOptions {

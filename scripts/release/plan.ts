@@ -15,7 +15,7 @@ const RUNNERS: Readonly<Record<string, string>> = {
 
 export type Mode = "rehearsal" | "release";
 
-export interface Build {
+interface Build {
   /** `current` is the release (or the rehearsal's own build), `previous` what it upgrades from. */
   readonly which: "current" | "previous";
   readonly commit: string;

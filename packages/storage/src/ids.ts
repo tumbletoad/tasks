@@ -9,10 +9,10 @@ import { misuse } from "./errors.ts";
 export const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 
 /** The random bytes behind every ID: 128 bits. */
-export const ID_BYTES = 16;
+const ID_BYTES = 16;
 
 /** Characters in an ID body. */
-export const ID_BODY_LENGTH = 26;
+const ID_BODY_LENGTH = 26;
 
 /** A1 3.3's prefixes, by entity. */
 export const ID_PREFIXES = {

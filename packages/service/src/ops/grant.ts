@@ -57,7 +57,7 @@ export const grantRefused = (): AppError =>
   });
 
 /** The agent registrations could not be read: never read as a refusal or as a grant. */
-export const grantsUnread = (): AppError =>
+const grantsUnread = (): AppError =>
   new AppError({
     code: "service_unavailable",
     message: "The service could not read its agent registrations now.",

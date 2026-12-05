@@ -7,6 +7,9 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { bounded, deepestProject, expanded, lookPatience, storedForm } from "./folders.ts";
 
+/** Node's timers keep whole milliseconds, so one can fire up to 1 ms early by performance.now(). */
+const TIMER_SLACK_MS = 1;
+
 describe("[A1.3.15.folders.stored-form] a folder as the space stores it, the home written as ~", () => {
   test("Linux and macOS: ~ in and out, separators made plain, case kept on Linux", () => {
     const home = "/home/mira";
@@ -98,7 +101,7 @@ describe("[A1.3.15.folders.bounded] a look at the disk is timed by the time this
   test("a look that never answers is given up after its limit of time this process ran, a stall counting little", async () => {
     let started = performance.now();
     expect(await bounded(() => new Promise<never>(() => undefined), 60)).toBe("not_answering");
-    expect(performance.now() - started).toBeGreaterThanOrEqual(60);
+    expect(performance.now() - started).toBeGreaterThanOrEqual(60 - TIMER_SLACK_MS);
 
     started = performance.now();
     const look = bounded(() => {
@@ -107,7 +110,7 @@ describe("[A1.3.15.folders.bounded] a look at the disk is timed by the time this
     }, 60);
     expect(await look).toBe("not_answering");
     // The stall counts as one short tick: the look still had most of its limit after it.
-    expect(performance.now() - started).toBeGreaterThanOrEqual(300 + 50);
+    expect(performance.now() - started).toBeGreaterThanOrEqual(300 + 50 - TIMER_SLACK_MS);
   });
 
   test("a process that gives its looks more time gives each that many times its limit", async () => {
@@ -115,7 +118,7 @@ describe("[A1.3.15.folders.bounded] a look at the disk is timed by the time this
     try {
       const started = performance.now();
       expect(await bounded(() => new Promise<never>(() => undefined), 40)).toBe("not_answering");
-      expect(performance.now() - started).toBeGreaterThanOrEqual(100);
+      expect(performance.now() - started).toBeGreaterThanOrEqual(100 - TIMER_SLACK_MS);
     } finally {
       lookPatience(1);
     }

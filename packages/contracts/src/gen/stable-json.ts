@@ -1,7 +1,7 @@
 // JSON that is byte-identical on every OS: keys sorted by code unit, two-space indent, LF, one
 // trailing newline.
 
-export function sortKeys(value: unknown): unknown {
+function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (value !== null && typeof value === "object") {
     const record = value as Record<string, unknown>;

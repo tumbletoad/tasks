@@ -30,7 +30,7 @@ import {
   type SqliteDriver,
 } from "@ttasks/storage";
 
-export { LOCK_SETTLE_MS, type FileIdentity };
+export { type FileIdentity };
 
 /** A2 3.2.3: service.lock is 0644, set exactly when it is created. */
 const SERVICE_LOCK_MODE = 0o644;

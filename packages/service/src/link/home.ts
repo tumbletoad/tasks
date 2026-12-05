@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { atomicWrite } from "@ttasks/files";
 import { makeIdentity, pinOf, type LinkIdentity } from "./cert.ts";
 
-export const LINK_FILE = "link.json";
+const LINK_FILE = "link.json";
 
 export interface LinkHome extends LinkIdentity {
   /** The pin of the computer's key: what a phone checks before it sends anything. */

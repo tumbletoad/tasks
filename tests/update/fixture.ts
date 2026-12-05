@@ -113,7 +113,7 @@ export function writeFolder(
   return readFileSync(join(folder, "manifest.json"));
 }
 
-export const factsFor = (root: string, os: NodeJS.Platform, home: string): HostFacts => ({
+const factsFor = (root: string, os: NodeJS.Platform, home: string): HostFacts => ({
   platform: os,
   env: { TTASKS_HOME: root },
   accountHome: home,
@@ -148,7 +148,7 @@ export interface FixtureRelease {
 }
 
 /** The archive of `files` as a build writes it for `os`. */
-export function packFiles(files: readonly FileEntry[], os: NodeJS.Platform, manifest: Buffer) {
+function packFiles(files: readonly FileEntry[], os: NodeJS.Platform, manifest: Buffer) {
   const entries = [...files, { path: "manifest.json", data: manifest, mode: 0o644 }];
   return os === "win32" ? writeZip(entries, { level: 0 }) : writeTarGz(entries, { level: 0 });
 }
@@ -181,12 +181,6 @@ export function fixtureRelease(
 /** What `current` names in a fixture install. */
 export const currentOf = (root: string, os: NodeJS.Platform): string | undefined =>
   currentVersion(root, os);
-
-/** The raw content of `current` (a link's target, or the text file's). */
-export const currentRaw = (root: string, os: NodeJS.Platform): string =>
-  os === "win32"
-    ? readFileSync(join(root, "current"), "utf8")
-    : readlinkSync(join(root, "current"));
 
 /** A stand-in for the service, which follows current when it is restarted. */
 export class FakeControl implements ServiceControl {

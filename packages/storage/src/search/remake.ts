@@ -60,7 +60,7 @@ function dropSearchObjects(conn: Connection): void {
  * its index against its text, and one text for each document and no other. A check that fails to
  * run counts as damage too. It changes nothing.
  */
-export function searchIndexSound(conn: Connection): boolean {
+function searchIndexSound(conn: Connection): boolean {
   try {
     conn.exec(`INSERT INTO ${SEARCH_FTS}(${SEARCH_FTS}) VALUES ('integrity-check')`);
     const row = conn

@@ -1,6 +1,7 @@
 # Keys
 
-`?` shows every key in TTasks. A single letter never acts while you type in a field.
+`?` shows every key in TTasks. A single letter never acts while you type in a field. On a Mac,
+Cmd stands where these pages say Ctrl.
 
 ## Anywhere
 

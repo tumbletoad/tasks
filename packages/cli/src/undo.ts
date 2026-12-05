@@ -38,7 +38,7 @@ export interface UndoOptions extends ConnectOptions {
 }
 
 /** The question: the person's change an undo takes back, and the script's newer one. */
-export function undoQuestion(data: Readonly<Record<string, unknown>>): string {
+function undoQuestion(data: Readonly<Record<string, unknown>>): string {
   const tasks = (Array.isArray(data["tasks"]) ? data["tasks"] : []).map(str);
   const count = typeof data["task_count"] === "number" ? data["task_count"] : tasks.length;
   const more = count > tasks.length ? ` and ${String(count - tasks.length)} more` : "";

@@ -4,7 +4,7 @@
 import type { FrameClock } from "./frame.ts";
 
 /** The longest a queued message waits when the tab gets no animation frame. */
-export const FRAME_FALLBACK_MS = 1_000;
+const FRAME_FALLBACK_MS = 1_000;
 
 /** The browser's frames, with a timer for a tab that is hidden. */
 export function browserFrames(fallbackMs = FRAME_FALLBACK_MS): FrameClock {

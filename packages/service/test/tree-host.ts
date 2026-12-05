@@ -33,7 +33,7 @@ export const TREE_MACHINE = FIXTURE_MACHINE;
 export type FixtureOp = TreeCommand | NewTask | NewSource;
 
 /** A new task as a fixture writes it: its fields in the tree's names, `under` its project. */
-export interface NewTask {
+interface NewTask {
   readonly kind: "task.create";
   readonly title: string;
   readonly id?: string;
@@ -49,7 +49,7 @@ export interface NewTask {
 }
 
 /** A source a fixture links to a task, or to a new task of the same request. */
-export interface NewSource {
+interface NewSource {
   readonly kind: "source.add";
   readonly task: string;
   readonly source: Record<string, unknown>;
@@ -263,7 +263,7 @@ const ENTRY_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /** The tree's note command an entry goes as, as the service sends it. */
-export function entryCommand(op: EntryOp): TreeCommand {
+function entryCommand(op: EntryOp): TreeCommand {
   switch (op.kind) {
     case "log.add":
       return {

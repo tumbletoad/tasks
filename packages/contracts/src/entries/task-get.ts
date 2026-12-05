@@ -51,7 +51,7 @@ const SECTIONS = [
 ] as const;
 
 /** The most notes one read names: the requests of the sessions a task's thread shows. */
-export const NAMED_NOTES = 64;
+const NAMED_NOTES = 64;
 
 export const TaskGetInput = z.strictObject({
   task: SessionTask,

@@ -482,7 +482,7 @@ export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
 }
 
 /** A conflict's `reason` when complete_task's wrap-up was held (A3 3.4.8). */
-export const ALREADY_WRAPPED = "already_wrapped";
+const ALREADY_WRAPPED = "already_wrapped";
 const WRAPPED = "The task is already wrapped up with another outcome, so nothing was changed.";
 
 /** What to do about a task wrapped up already: log on it, or reopen it and finish it again. */

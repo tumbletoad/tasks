@@ -56,7 +56,7 @@ export const TOKENS = [
 export type Token = (typeof TOKENS)[number];
 
 /** The themes v1 ships. `system` follows the browser's colour scheme between the two. */
-export const THEME_NAMES = ["sumi", "washi"] as const;
+const THEME_NAMES = ["sumi", "washi"] as const;
 export type ThemeName = (typeof THEME_NAMES)[number];
 
 export interface Theme {
@@ -67,7 +67,7 @@ export interface Theme {
 }
 
 /** The five surfaces text sits on. */
-export const SURFACES = ["bg", "raised", "hover", "selected", "sunken"] as const;
+const SURFACES = ["bg", "raised", "hover", "selected", "sunken"] as const;
 
 /** AA thresholds (WCAG 2.x): text, and non-text such as controls, focus rings and marks. */
 export const TEXT_MIN = 4.5;
@@ -168,7 +168,7 @@ export function validateTheme(data: unknown): { theme?: Theme; problems: string[
 }
 
 /** WCAG 2.x relative luminance of `#rrggbb`. */
-export function luminance(hex: string): number {
+function luminance(hex: string): number {
   const channel = (offset: number): number => {
     const c = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
