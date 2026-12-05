@@ -40,9 +40,6 @@ export const macAppPath = (home: string): string => join(home, "Applications", M
 /** A version folder's own app. */
 export const versionApp = (versionFolder: string): string => join(versionFolder, "app", MAC_APP);
 
-/** The program inside an app, which `ps` names while it runs. */
-export const appProgram = (app: string): string => join(app, "Contents", "MacOS", PRODUCT_NAME);
-
 const RECORD = "mac-app.json";
 
 interface MacAppRecord {
@@ -227,7 +224,8 @@ export function refreshCopy(
     placeCopy(own, copy, state);
     return { state: "placed", app: copy };
   } catch {
-    return { state: found, app: found === "stale" ? copy : own };
+    // Never the stale copy: it would hand over to `ttasks open` again.
+    return { state: found, app: own };
   }
 }
 

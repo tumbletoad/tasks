@@ -132,6 +132,24 @@ describe.skipIf(process.platform === "win32")(
       expect(readdirNames(join(w.home, "Applications"))).toEqual(["TTasks.app"]);
     });
 
+    test("a stale copy that cannot be replaced is not started: the version's own app is", () => {
+      const w = world();
+      const v1 = versionFolder(w.dir, "1.0.0");
+      const v2 = versionFolder(w.dir, "2.0.0");
+      placeCopy(versionApp(v1), w.copy, w.state);
+      const folder = join(w.home, "Applications");
+      chmodSync(folder, 0o500);
+      try {
+        expect(refreshCopy(w.copy, v2, w.state, never)).toEqual({
+          state: "stale",
+          app: versionApp(v2),
+        });
+      } finally {
+        chmodSync(folder, 0o700);
+      }
+      expect(isOwnCopy(w.state, w.copy)).toBe(true);
+    });
+
     test("an app the install did not put there, or that changed, is left as it is and the version's own starts", () => {
       const w = world();
       const v1 = versionFolder(w.dir, "1.0.0");

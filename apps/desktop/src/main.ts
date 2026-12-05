@@ -189,9 +189,9 @@ function currentBuild(): Build | undefined {
  * window's own executable would only start this version again. Electron starts the command once this
  * process has ended, so the new window is the only one. What a person typed is kept by the page.
  */
-function restart(at?: string): void {
+function restart(): void {
   const stable = stableCommand();
-  const space = at ?? spaceOfPath(currentPath()) ?? started.space;
+  const space = spaceOfPath(currentPath()) ?? started.space;
   app.relaunch(stable === undefined ? undefined : { execPath: stable, args: restartArgs(space) });
   if (win !== undefined) savePlace(win);
   app.exit(0);
@@ -565,18 +565,16 @@ const started = targetOf(process.argv);
 // `ttasks uninstall` closes the window: a start with QUIT_ARG hands it over and the open window
 // quits; with none open there is nothing to close.
 const toQuit = process.argv.includes(QUIT_ARG);
-if (
-  OWN_INSTALL.copy &&
-  !toQuit &&
-  copyIsStale(OWN, currentBuild()) &&
-  stableCommand() !== undefined
-) {
-  restart(started.space);
-} else if (!app.requestSingleInstanceLock(toQuit ? { quit: true } : started)) {
+if (!app.requestSingleInstanceLock(toQuit ? { quit: true } : started)) {
   announce("handed");
   app.quit();
 } else if (toQuit) {
   app.quit();
+} else if (OWN_INSTALL.copy && copyIsStale(OWN, currentBuild()) && stableCommand() !== undefined) {
+  // A macOS copy of an older build, with no window open: `ttasks open` puts the current one in
+  // ~/Applications and starts it. An open window takes the request above instead, so this never
+  // starts itself again.
+  restart();
 } else {
   app.on("second-instance", (_event, _argv, _cwd, data) => {
     if (asksToQuit(data)) {
