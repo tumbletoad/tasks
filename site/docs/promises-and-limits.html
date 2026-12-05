@@ -390,6 +390,9 @@ you a change made since first.</li>
 again, and nothing is sent until you choose.</li>
 <li>A button on a task&#39;s row changes the task as the row shows it: if someone changed it since,
 nothing is overwritten.</li>
+<li>A press in a list of tasks acts on the task you aimed at, or on none: the rows hold still while
+you press, and a press that comes just after an agent&#39;s change put another task under it does
+nothing, once.</li>
 <li>Pressing Note or Run again after its answer was lost makes one note or one run, in that browser
 (for Run, within a day).</li>
 <li>A title you are typing comes back after a reload or a crash of the tab, and is saved only when you
@@ -406,6 +409,8 @@ more than a title loses no word: the rest becomes the description.</li>
 whose storage is blocked or full keeps it only until a reload.</li>
 <li>The page counts days on the browser&#39;s calendar; agents and the command line count them on the
 service machine&#39;s.</li>
+<li>Rows outside a view&#39;s list of tasks, such as a project&#39;s routines, the steps in a task&#39;s window
+and the side menu, can still move under a press when an agent changes them.</li>
 <li>After <code>ttasks open --no-sandbox</code>, until <code>ttasks open --sandbox</code>, a fault in the page could reach
 your files.</li>
 <li>On a computer that several people sign in to, another person could serve a page at TTasks&#39;s

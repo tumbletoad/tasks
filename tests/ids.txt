@@ -605,6 +605,7 @@ A5.3.11.web.write-late
 A5.3.12.e2e.checkoff-leaves
 A5.3.12.e2e.checkoff-pending
 A5.3.12.e2e.checkoff-reload
+A5.3.12.e2e.press-displaced
 A5.3.12.e2e.redo-passed-over
 A5.3.12.toast.reading-time
 A5.3.12.web.undo
@@ -626,6 +627,7 @@ A5.3.15.web.installed
 A5.3.15.web.live
 A5.3.15.web.overlay-clear
 A5.3.15.web.store.copy
+A5.3.15.web.store.elsewhere
 A5.3.15.web.store.frames
 A5.3.15.web.store.interleavings
 A5.3.15.web.store.own-writes
@@ -636,6 +638,7 @@ A5.3.19.web.contrast
 A5.3.19.web.styles
 A5.3.19.web.theme-data
 A5.3.22.web.list-keys
+A5.3.22.web.press-lands
 A5.3.23.lint.literal-strings
 A5.3.23.lint.ui-prose
 A5.3.23.web.catalogue

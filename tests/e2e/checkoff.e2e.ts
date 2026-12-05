@@ -6,7 +6,7 @@
 // page. Fixture data only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { LINE_END, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import { LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -244,5 +244,69 @@ test.describe("[A5.3.12.e2e.checkoff-reload] A check-off waiting behind an edit 
     await expect.poll(async () => (await read()).lifecycle).toBe("completed");
     await expect(kept).toHaveCount(0);
     expect(finishes).toBe(1);
+  });
+});
+
+test.describe("[A5.3.12.e2e.press-displaced] A press lands on the task it was aimed at, or on none, while an agent adds tasks", () => {
+  test("an agent's task arrives at the top of the Inbox where the person aims: the press does nothing, a second press there checks it off, and a press 250 ms after the next one acts", async ({
+    page,
+    world,
+  }) => {
+    const add = async (title: string, as: "user" | "agent") => {
+      const added = (await world.op(
+        world.mira.id,
+        "task.add",
+        { tasks: [{ title, inbox: true }] },
+        as,
+      )) as { tasks: { ref: string }[] };
+      const ref = added.tasks[0]?.ref;
+      if (ref === undefined) throw new Error("the task was not added");
+      return ref;
+    };
+    const check = (ref: string) => rowOf(page, ref).locator('[data-part="check"]');
+    const aimed = await add("Sort the seed packets", "user");
+    // The page's own clock, stopped once the page is in: a change is as recent as the test makes it,
+    // whatever the machine's speed.
+    await page.clock.install();
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await expect(rowOf(page, aimed)).toBeVisible({ timeout: SLOW_MS });
+    await stopClock(page);
+    const box = await check(aimed).boundingBox();
+    if (box === null) throw new Error("the check circle is not drawn");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    /** An agent's task comes, newest first: at the top, where the person aims. */
+    const arrives = async (title: string) => {
+      const ref = await add(title, "agent");
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(20);
+          return rowOf(page, ref).count();
+        })
+        .toBe(1);
+      expect(await check(ref).boundingBox()).toEqual(box);
+      return ref;
+    };
+    const press = async () => {
+      await page.mouse.click(x, y);
+      // The list lets go in the task after the click.
+      await page.clock.runFor(1);
+    };
+
+    const first = await arrives("Label the seedlings");
+    await press();
+    await expect(check(first)).not.toBeChecked();
+    await expect(check(aimed)).not.toBeChecked();
+    await press();
+    await expect(check(first)).toBeChecked();
+    await expect(check(aimed)).not.toBeChecked();
+
+    // Once the hold of that check-off has passed, a quarter second after the next one arrives.
+    await page.clock.runFor(1_000);
+    const second = await arrives("Water the cuttings");
+    await page.clock.runFor(250);
+    await press();
+    await expect(check(second)).toBeChecked();
+    await expect(check(aimed)).not.toBeChecked();
   });
 });
