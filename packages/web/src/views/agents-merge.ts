@@ -16,7 +16,7 @@ import type {
 import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 
 /** What an agent of a task does, in the page's order: what asks most of the person first. */
-export const AGENT_STATES = [
+const AGENT_STATES = [
   "waiting",
   "working",
   "idle",
@@ -40,7 +40,7 @@ export interface TaskAgent {
 }
 
 /** A task with agents: where it is placed, and its agents. */
-export interface Placed {
+interface Placed {
   /** The state of the agent that asks most of the person. */
   readonly state: AgentState;
   /** That state is TTasks' own, from a background run's record or T3 Code, not the monitor's. */

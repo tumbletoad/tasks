@@ -18,7 +18,7 @@ import {
 import { EntryOn, EntryOnAnswer } from "../pages.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
-export const EntryEditInput = z.strictObject({
+const EntryEditInput = z.strictObject({
   task: SessionTask,
   on: EntryOn.optional(),
   entry: z
@@ -31,7 +31,7 @@ export const EntryEditInput = z.strictObject({
   request_id: RequestId,
 });
 
-export const EntryEditResult = z.strictObject({
+const EntryEditResult = z.strictObject({
   result: z.enum(["edited", "no_change"]).describe("edited, or the words were these already"),
   task: TaskRef.optional(),
   on: EntryOnAnswer.optional(),

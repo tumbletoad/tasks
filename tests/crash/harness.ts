@@ -68,7 +68,7 @@ export interface CrashOptions {
   child?: URL;
 }
 
-export interface CrashFailure {
+interface CrashFailure {
   round: number;
   kill: string;
   violations: Violation[];
@@ -91,7 +91,7 @@ export interface CrashReport {
 }
 
 /** The text of a kill, for reports. */
-export function killText(kill: Kill): string {
+function killText(kill: Kill): string {
   if (kill.kind === "point") {
     const { where, point, nth, outcome } = kill.arm;
     return `${where}:${point} #${String(nth)}${outcome === undefined ? "" : ` (${outcome})`}`;

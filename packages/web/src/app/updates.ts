@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { Refused, StaleBuild, type Api } from "../api.ts";
 
-export type Attempt =
+type Attempt =
   | { readonly id: string; readonly state: "downloading" | "updating"; readonly to: string }
   | {
       readonly id: string;
@@ -24,7 +24,7 @@ export type Attempt =
     };
 
 /** The last check: when, and whether it worked; null before the first. */
-export type Checked =
+type Checked =
   | { readonly at: number; readonly ok: true }
   | { readonly at: number; readonly ok: false; readonly message: string };
 
@@ -43,7 +43,7 @@ export interface UpdateView {
 }
 
 /** What the last press or call answered, when it was not a status: runs at work, or a refusal. */
-export type Answer =
+type Answer =
   | { readonly kind: "runs"; readonly tasks: readonly string[]; readonly count: number }
   | {
       readonly kind: "refused";

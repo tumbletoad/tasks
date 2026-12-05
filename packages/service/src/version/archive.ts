@@ -47,7 +47,7 @@ function paxPath(data: Buffer): string | undefined {
 }
 
 /** Reads a tar stream: ustar, pax path records and GNU long names. */
-export function readTar(tar: Buffer): ReadEntry[] {
+function readTar(tar: Buffer): ReadEntry[] {
   const entries: ReadEntry[] = [];
   let offset = 0;
   let nextPath: string | undefined;

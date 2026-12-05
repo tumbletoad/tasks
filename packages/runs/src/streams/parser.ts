@@ -254,7 +254,7 @@ export function createParser(kind: StreamKind, reader: CliReader): StreamParser 
 }
 
 /** The longest key kept as it is. A longer one is kept as its SHA-256, so no key holds more. */
-export const KEY_CAP_CHARS = 128;
+const KEY_CAP_CHARS = 128;
 
 /**
  * Remembers recent keys (tool-use and item IDs) so a label is given once per call, in bounded

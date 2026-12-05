@@ -16,8 +16,8 @@ export interface ContractsGenerator {
   render(): Promise<ReadonlyMap<string, string>>;
 }
 
-export const CONTRACTS_DIR = "packages/contracts/generated";
-export const DOCS_DIR = "docs/agents";
+const CONTRACTS_DIR = "packages/contracts/generated";
+const DOCS_DIR = "docs/agents";
 
 export function contractsGenerators(
   names: GeneratorNames,

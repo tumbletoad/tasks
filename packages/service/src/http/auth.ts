@@ -22,7 +22,7 @@ export const REDEEM_PER_MINUTE = 10;
 export const PROBE_PER_MINUTE = 60;
 
 /** A secret's text: 32 random bytes as base64url. */
-export const SECRET = /^[A-Za-z0-9_-]{43}$/;
+const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
 const hashOf = (secret: string): string =>
   createHash("sha256").update(secret, "utf8").digest("hex");

@@ -33,7 +33,7 @@ import { openCommand, type OpenOptions } from "./open.ts";
 import { printUsage } from "./output.ts";
 import { windowApp } from "./window.ts";
 
-export const INSTALL_USAGE = `${CLI_NAME} install --finish [--created <path>]...: the install scripts run it, through the new version's own launcher.`;
+const INSTALL_USAGE = `${CLI_NAME} install --finish [--created <path>]...: the install scripts run it, through the new version's own launcher.`;
 
 function parse(args: readonly string[]): { created: string[] } | undefined {
   const created: string[] = [];
@@ -296,7 +296,7 @@ export interface InstalledService {
   readonly install: () => Promise<ServiceSetUp>;
 }
 
-export type ServiceSetUp =
+type ServiceSetUp =
   | { readonly ok: true; readonly installed: ServiceInstalled }
   | { readonly ok: false; readonly said: string };
 

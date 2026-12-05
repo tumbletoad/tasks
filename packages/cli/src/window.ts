@@ -21,7 +21,7 @@ import type { Io } from "./io.ts";
  * fails usually ends at once; this bounds one that hangs, and leaves room for a first start on a
  * slow or busy machine, which can pass 20 s.
  */
-export const WINDOW_WAIT_MS = 60_000;
+const WINDOW_WAIT_MS = 60_000;
 /** The most of Chromium's output kept for a person who started from a terminal. */
 const OUTPUT_MAX = 4096;
 

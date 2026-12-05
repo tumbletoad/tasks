@@ -30,11 +30,11 @@ import { MIRA, TITLES } from "../../packages/testkit/src/mira.ts";
 
 export type Json = Record<string, unknown>;
 
-export const AREA = "Lumen";
-export const PROJECT = "Trial";
+const AREA = "Lumen";
+const PROJECT = "Trial";
 
 /** The pages the world starts with: the space's, the area's (its date rule) and the project's. */
-export const PAGES = {
+const PAGES = {
   writing: {
     on: "space",
     title: "Writing",
@@ -66,9 +66,9 @@ export const PAGES = {
   },
 } as const;
 
-export type PageName = keyof typeof PAGES;
+type PageName = keyof typeof PAGES;
 
-export const SIBLING = {
+const SIBLING = {
   title: "Agree invoice rounding with the clinic",
   decision:
     "Decided with the clinic on 14 Nov 2026: invoice amounts are rounded to whole euros, half up, " +

@@ -13,9 +13,9 @@ import {
   type World,
 } from "./world.ts";
 
-export type Count = "a" | "b" | "c" | "d" | "e" | "f";
+type Count = "a" | "b" | "c" | "d" | "e" | "f";
 
-export interface Facts {
+interface Facts {
   readonly world: World;
   readonly task: { readonly id: string; readonly ref: string };
   /** The calls made while the run ran. */
@@ -24,7 +24,7 @@ export interface Facts {
   readonly files: readonly string[];
 }
 
-export interface Script {
+interface Script {
   readonly world: World;
   readonly task: { readonly id: string; readonly ref: string };
   /** The space's as_of before the run: a scripted finish's base. */

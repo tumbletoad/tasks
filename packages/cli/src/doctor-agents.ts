@@ -98,7 +98,7 @@ export interface Check {
 }
 
 /** A `status` round trip through the bridge must take less than this. */
-export const BRIDGE_ROUND_TRIP_MS = 2_000;
+const BRIDGE_ROUND_TRIP_MS = 2_000;
 /** How long one bridge probe may take in all, its start included. */
 const BRIDGE_PROBE_MS = 20_000;
 /** How long a headless run may take (`--live`): a model answers in this time or the row fails. */

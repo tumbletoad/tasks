@@ -38,7 +38,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** A short type for a field, such as `string, max 200` or `"apply" | "propose"`. */
-export function typeText(json: JsonSchema): string {
+function typeText(json: JsonSchema): string {
   if (Array.isArray(json["enum"])) return json["enum"].map((v) => JSON.stringify(v)).join(" | ");
   if (json["const"] !== undefined) return JSON.stringify(json["const"]);
   const options = json["anyOf"] ?? json["oneOf"];
@@ -219,7 +219,7 @@ function entrySection(entry: AnyEntry, names: DocNames): string[] {
 }
 
 /** `docs/agents/tools.md`: every entry offered, its metadata, fields and examples. */
-export function toolsMd(entries: readonly AnyEntry[], names: DocNames): string {
+function toolsMd(entries: readonly AnyEntry[], names: DocNames): string {
   const sorted = entries.filter((e) => isOffered(e.name)).sort(byName);
   const lines = [
     "# Operations and agent tools",
@@ -252,7 +252,7 @@ export function toolsMd(entries: readonly AnyEntry[], names: DocNames): string {
 }
 
 /** `docs/agents/cli.md`: the operation verbs of the CLI. */
-export function cliMd(entries: readonly AnyEntry[], names: DocNames): string {
+function cliMd(entries: readonly AnyEntry[], names: DocNames): string {
   const verbs = offeredVerbs(entries);
   const lines = [
     "# CLI verbs",

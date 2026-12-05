@@ -50,7 +50,7 @@ export const SPACES_FOLDER = "spaces";
 const MAX_BYTES = 64 * 1024;
 const MAX_PATH = 4096;
 /** The failed migrations kept for a space: the newest, all of one build. */
-export const MAX_FAILED_MIGRATIONS = 8;
+const MAX_FAILED_MIGRATIONS = 8;
 
 export interface Seen {
   readonly epoch: number;
@@ -82,7 +82,7 @@ export interface FailedMigration {
 }
 
 /** The codes of a failed migration: the writer's refusals the hub serves as migration_failed. */
-export const FAILED_MIGRATION_CODES: readonly string[] = [
+const FAILED_MIGRATION_CODES: readonly string[] = [
   "BACKUP_FAILED",
   "BUNDLE_LIMIT_EXCEEDED",
   "MIGRATION_FAILED",
@@ -157,7 +157,7 @@ const fileOf = (state: string, spaceId: Id<"sp">): string =>
  * path, compared as the service compares folders (without case on Windows and macOS). No path is
  * stored, so the state folder never holds one.
  */
-export function folderKey(folder: string, platform: NodeJS.Platform = process.platform): string {
+function folderKey(folder: string, platform: NodeJS.Platform = process.platform): string {
   const full = resolve(folder);
   const text = platform === "win32" || platform === "darwin" ? full.toLowerCase() : full;
   return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 16);

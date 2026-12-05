@@ -62,7 +62,7 @@ export interface Turn {
 }
 
 /** A turn with nothing to wait for. */
-export const KNOWN: Turn = { wait: () => Promise.resolve(true) };
+const KNOWN: Turn = { wait: () => Promise.resolve(true) };
 
 /** Every turn known: false as soon as one of them is not. */
 export const allOf = (turns: readonly Turn[]): Turn =>

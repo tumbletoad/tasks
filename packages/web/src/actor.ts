@@ -18,7 +18,7 @@ export interface ActorWords {
 }
 
 /** As a name: "You", "Import", "Agent". */
-export const AS_NAME: ActorWords = {
+const AS_NAME: ActorWords = {
   user: "thread.you",
   import: "thread.import",
   agent: "thread.agent",

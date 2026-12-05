@@ -98,9 +98,9 @@ export function sharedLooks(fs: ListFs): ListFs {
 }
 
 /** At most this many entries are read from one folder; the rest is left for a narrower prefix. */
-export const SCAN_MAX = 20_000;
+const SCAN_MAX = 20_000;
 /** At most this many folders are shown from one folder. */
-export const SHOW_MAX = 200;
+const SHOW_MAX = 200;
 
 /** Why a folder cannot be listed: a bind's reasons, and a server named without its share. */
 export type ListReason = FolderReason | "share_needed";
@@ -129,14 +129,14 @@ export interface ListFacts {
 }
 
 /** One folder in a listing. */
-export interface Listed {
+interface Listed {
   readonly name: string;
   /** A link (a junction on Windows) to a folder: opening it lists the folder it points to. */
   readonly link?: true;
 }
 
 /** The folder a person's text names exactly, when it is one. */
-export interface Exact {
+interface Exact {
   /** As the space would store it: the home as `~`. */
   readonly folder: string;
   /** The name a project made from it gets: none for a drive or a root. */
@@ -187,7 +187,7 @@ export type Listing =
 const sepOf = (platform: NodeJS.Platform): string => (platform === "win32" ? "\\" : "/");
 
 /** The folder `text` names to list, with the prefix typed after it, or the reason it names none. */
-export function splitTyped(
+function splitTyped(
   text: string,
   platform: NodeJS.Platform,
 ): { folder: string; prefix: string } | ListReason {
@@ -230,7 +230,7 @@ function projectsOf(
 }
 
 /** Where a person may begin: the home, the folders holding the projects' folders, the roots. */
-export async function startOf(facts: ListFacts): Promise<Listing> {
+async function startOf(facts: ListFacts): Promise<Listing> {
   const { platform } = facts;
   const sep = sepOf(platform);
   const os = osOf(platform);

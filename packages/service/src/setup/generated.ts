@@ -27,7 +27,7 @@ import { parseToml } from "../config/toml.ts";
 import { ScanError, tomlComments } from "../config/scan.ts";
 
 /** How many lines a notice may start in. */
-export const NOTICE_LINES = 20;
+const NOTICE_LINES = 20;
 /** How much of each line, and of each comment, is read: a notice is short and stands first. */
 export const NOTICE_CHARS = 1000;
 

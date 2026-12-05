@@ -4,7 +4,7 @@
 import { normaliseStored, WRITE_LIMITS } from "./request.ts";
 
 /** The characters of a page an unapplied edit answers with: the rest is read with its cursor. */
-export const EXCERPT_CHARS = 1_200;
+const EXCERPT_CHARS = 1_200;
 
 /**
  * Whether page row `p` is shown: what holds it lives. A page on a task or a routine in the Trash
