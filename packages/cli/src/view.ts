@@ -12,7 +12,7 @@ import { whichSpace } from "./space.ts";
 import { asAppError } from "./verbs.ts";
 
 /** `ttasks view --help` and `ttasks help view`. */
-export const VIEW_HELP = `Usage: ttasks view <command> [arguments] [--json]
+export const VIEW_HELP = `Usage: ${CLI_NAME} view <command> [arguments] [--json]
 
   rebuild [<space>]    Refresh the space's readable files in view/: every project's folder gets
                        the name the project has now, and every file is rendered again

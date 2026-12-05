@@ -168,7 +168,7 @@ describe("[A3.3.14.doctor.agents] ttasks doctor's agent checks against fakes", (
       }
       const revoked = await doctor();
       expect(row(revoked, "grants")?.status).toBe("fail");
-      expect(row(revoked, "mcp.codex")?.detail).toContain("no grant row");
+      expect(row(revoked, "mcp.codex")?.detail).toContain("no access");
       await applyAll();
       expect(row(await doctor(), "grants")?.status).toBe("ok");
 

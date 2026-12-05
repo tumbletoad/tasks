@@ -622,7 +622,7 @@ async function mcpCheck(
     return {
       id,
       status: "fail",
-      detail: `${name(view)}: the entry has no grant row in the service. Run: ${CLI_NAME} setup agents, then the apply it prints (it renews the row)`,
+      detail: `${name(view)}: the service gives this entry no access. Run: ${CLI_NAME} setup agents, then the apply it prints (it gives the access again)`,
     };
   }
   if (
@@ -633,13 +633,13 @@ async function mcpCheck(
     return {
       id,
       status: "fail",
-      detail: `${name(view)}: the entry's --space or --instance does not match its grant row. Run: ${fix}`,
+      detail: `${name(view)}: the entry's --space or --instance does not match the access the service gives it. Run: ${fix}`,
     };
   }
   return {
     id,
     status: "ok",
-    detail: `${name(view)}: ${PRODUCT_NAME}'s entry is in place and runs this install's command${row === undefined ? "" : ", as its grant row says"}.`,
+    detail: `${name(view)}: ${PRODUCT_NAME}'s entry is in place and runs this install's command${row === undefined ? "" : ", with its access in the service"}.`,
   };
 }
 
@@ -740,20 +740,20 @@ function grantsCheck(
     return {
       id: "grants",
       status: "fail",
-      detail: `${without.map(name).join(", ")} ${without.length === 1 ? "has" : "have"} no grant row in the service. Run: ${CLI_NAME} setup agents, then the apply it prints (it renews the rows)`,
+      detail: `${without.map(name).join(", ")} ${without.length === 1 ? "has" : "have"} no access in the service. Run: ${CLI_NAME} setup agents, then the apply it prints (it renews the rows)`,
     };
   }
   if (orphans.length > 0) {
     return {
       id: "grants",
       status: "warn",
-      detail: `${String(orphans.length)} grant row${orphans.length === 1 ? " has" : "s have"} no entry of setup's. Run: ${CLI_NAME} setup agents --remove (it revokes rows without entries)`,
+      detail: `The service gives access to ${String(orphans.length)} home${orphans.length === 1 ? "" : "s"} without an entry of setup's. Run: ${CLI_NAME} setup agents --remove (it takes that access back)`,
     };
   }
   return {
     id: "grants",
     status: "ok",
-    detail: "Every registered home has its grant row, and every row its entry.",
+    detail: "Every registered home has its access, and every access its entry.",
   };
 }
 

@@ -39,7 +39,7 @@ import { bodyOf, printError, printUsage, str } from "./output.ts";
 import { asAppError } from "./verbs.ts";
 
 /** `ttasks space --help` and `ttasks help space`. */
-export const SPACE_HELP = `Usage: ttasks space <command> [arguments] [--json]
+export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--json]
 
   list                                     The spaces of the service, with their state and folder
   create <name> [--path <folder>] [--prefix <P>]
@@ -67,16 +67,16 @@ export const SPACE_HELP = `Usage: ttasks space <command> [arguments] [--json]
   claim [<space>]                          Make a restored copy, or a space another computer
                                            used last, this machine's where it is, behind a
                                            backup
-  recover [<space>]                        Play back a space's rollback journal (also: ttasks recover)
+  recover [<space>]                        Play back a space's rollback journal (also: ${CLI_NAME} recover)
   use <space>                              Make it the default: what a new tab and a command
                                            without --space open
 
 <space> is an ID, a name or a folder. Without one: --space, TTASKS_SPACE, the default space
-(ttasks space use), else the one space the service serves; recover takes the space that needs it
-and claim the restored copy or the space another computer used last. One copy of a space is open at a time: an ID or a name means the
-folder that serves it, and a closed copy is named by its folder. <backup> is a file, or a name
-ttasks space backups prints. A space
-stays open or closed as you left it, also after a restart: the service records it in machine.toml.
+(${CLI_NAME} space use), else the one space the service serves; recover takes the space that
+needs it, and claim the restored copy or the space another computer used last. One copy of a
+space is open at a time: an ID or a name means the folder that serves it, and a closed copy is
+named by its folder. <backup> is a file, or a name ${CLI_NAME} space backups prints. A space stays
+open or closed as you left it, also after a restart: the service records it in machine.toml.
 Only the user can run these, from a terminal; list and backups work everywhere.
 `;
 
@@ -368,7 +368,7 @@ export async function whichSpace(
   throw new UsageError(
     unnamed.useDefault === false
       ? "Name the space: an ID, a name or a folder. This command does not take the default space, since it replaces the space's contents"
-      : "Name the space: an ID, a name or a folder, or make one the default: ttasks space use <space>",
+      : `Name the space: an ID, a name or a folder, or make one the default: ${CLI_NAME} space use <space>`,
   );
 }
 
@@ -403,7 +403,7 @@ export async function spaceCommand(
         out(result, () => {
           const spaces = result["spaces"] as SpaceRow[];
           if (spaces.length === 0)
-            io.stdout("No spaces. Create one with: ttasks space create <name>\n");
+            io.stdout(`No spaces. Create one with: ${CLI_NAME} space create <name>\n`);
           for (const row of spaces) {
             printSpace(io, row, "", row.id !== undefined && row.id === result["default"]);
             for (const left of row.leftovers ?? []) io.stdout(`  leftover ${left}\n`);

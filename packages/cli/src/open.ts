@@ -502,7 +502,7 @@ export async function openCommand(
       return printError(io, globals.json, {
         code: "service_unavailable",
         message: `${PRODUCT_NAME}'s key cannot be read.`,
-        hint: "Run: ttasks doctor",
+        hint: `Run: ${CLI_NAME} doctor`,
         data: { reason: "unreachable", retryable: false },
       });
     }
@@ -510,7 +510,7 @@ export async function openCommand(
       return printError(io, globals.json, {
         code: "service_unavailable",
         message: `Something other than ${PRODUCT_NAME}'s service answers on port ${String(minted.port)}. No sign-in code was sent to it.`,
-        hint: "Run: ttasks doctor",
+        hint: `Run: ${CLI_NAME} doctor`,
         data: { reason: "untrusted_endpoint", retryable: false },
       });
     }

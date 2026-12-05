@@ -34,7 +34,7 @@ export const SETUP_HELP = `Usage: ${CLI_NAME} setup <app> [options] [--json]
                       Carry out that preview: register ${PRODUCT_NAME}'s MCP server in each home that
                       has no entry yet, or change nothing when the homes changed since
   agents --remove     Take out every entry setup wrote that is still exactly as it wrote it
-  agents --status     Each home: registered or not, and its grant row
+  agents --status     Each home: registered or not, and its access in the service
     [--app claude-code,codex,claude-desktop,codex-app,t3] [--instance <id>] [--home <folder>]
     [--parts mcp,approve-tools,block] [--space <id or name>]
   agents print --app <name>

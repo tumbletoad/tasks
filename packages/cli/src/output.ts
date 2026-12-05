@@ -103,7 +103,7 @@ export function bodyOf(error: unknown): ErrorBody {
       };
     }
   }
-  return { code: "internal", message: "Something went wrong.", hint: "Run: ttasks doctor" };
+  return { code: "internal", message: "Something went wrong.", hint: `Run: ${CLI_NAME} doctor` };
 }
 
 /** The class of an error body: `service_unavailable` for a version is class `version`. */
@@ -185,8 +185,8 @@ export function printUsage(io: Io, json: boolean, message: string, verb?: string
     message,
     hint:
       verb === undefined
-        ? "Run ttasks help for the commands."
-        : `Run ttasks help ${verb} for what it takes.`,
+        ? `Run ${CLI_NAME} help for the commands.`
+        : `Run ${CLI_NAME} help ${verb} for what it takes.`,
   });
 }
 
@@ -314,7 +314,7 @@ function trashLines(result: Result, space: string): string[] {
     );
   }
   const cursor = result["cursor"];
-  if (typeof cursor === "string") lines.push(`More: ttasks trash --cursor ${cursor}`);
+  if (typeof cursor === "string") lines.push(`More: ${CLI_NAME} trash --cursor ${cursor}`);
   return lines;
 }
 

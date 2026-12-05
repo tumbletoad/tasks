@@ -169,7 +169,7 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   },
   {
     name: "recover",
-    summary: "Play back a space's rollback journal: the same as ttasks space recover",
+    summary: `Play back a space's rollback journal: the same as ${CLI_NAME} space recover`,
     help: RECOVER_HELP,
   },
   {
@@ -212,7 +212,7 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   },
   {
     name: "install",
-    summary: "Finish an install: the install scripts run ttasks install --finish",
+    summary: `Finish an install: the install scripts run ${CLI_NAME} install --finish`,
     help: INSTALL_HELP,
   },
   {
