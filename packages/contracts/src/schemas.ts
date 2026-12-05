@@ -78,7 +78,7 @@ export const RequestId = z
  */
 /** Where a base comes from, said in these words wherever an agent is told. */
 export const BASE_FROM =
-  "as_of of a read showing the field, the add that made it, or your write of it";
+  "as_of of a read showing the field, its add, or your own write of that field";
 export const Base = z.string().max(40).describe(BASE_FROM);
 export const GroupBase = z
   .string()

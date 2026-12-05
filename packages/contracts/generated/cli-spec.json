@@ -368,7 +368,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -441,7 +441,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -676,7 +676,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -800,7 +800,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it. An agent's shell must give it for set; elsewhere the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field. An agent's shell must give it for set; elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -875,7 +875,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -979,7 +979,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field. An agent's shell must give it for rename, set_folder, clear_folder; elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1130,7 +1130,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1191,7 +1191,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it; else the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field; else the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1265,7 +1265,7 @@
         {
           "field": "base",
           "flag": "--base",
-          "help": "The as_of of a read showing the field, the add that made it, or your write of it. An agent's shell must give it (a description append needs none); elsewhere the command reads one",
+          "help": "The as_of of a read showing the field, its add, or your own write of that field. An agent's shell must give it (a description append needs none); elsewhere the command reads one",
           "repeat": false,
           "required": false,
           "type": "string"

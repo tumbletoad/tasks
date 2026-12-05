@@ -284,7 +284,7 @@
         "additionalProperties": false,
         "properties": {
           "base": {
-            "description": "as_of of a read showing the field, the add that made it, or your write of it",
+            "description": "as_of of a read showing the field, its add, or your own write of that field",
             "maxLength": 40,
             "type": "string"
           },
@@ -523,7 +523,7 @@
         "additionalProperties": false,
         "properties": {
           "base": {
-            "description": "as_of of a read showing the field, the add that made it, or your write of it",
+            "description": "as_of of a read showing the field, its add, or your own write of that field",
             "maxLength": 40,
             "type": "string"
           },
@@ -823,7 +823,7 @@
         "additionalProperties": false,
         "properties": {
           "base": {
-            "description": "as_of of a read showing the field, the add that made it, or your write of it",
+            "description": "as_of of a read showing the field, its add, or your own write of that field",
             "maxLength": 40,
             "type": "string"
           },
@@ -1029,7 +1029,7 @@
             "type": "array"
           },
           "base": {
-            "description": "as_of of a read showing the field, the add that made it, or your write of it",
+            "description": "as_of of a read showing the field, its add, or your own write of that field",
             "maxLength": 40,
             "type": "string"
           },
@@ -1216,7 +1216,7 @@
             "type": "string"
           },
           "base": {
-            "description": "as_of of a read showing the field, the add that made it, or your write of it",
+            "description": "as_of of a read showing the field, its add, or your own write of that field",
             "maxLength": 40,
             "type": "string"
           },
