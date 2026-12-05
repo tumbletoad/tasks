@@ -77,7 +77,7 @@ function offered(entry: AnyEntry, info: FieldInfo): FieldInfo | undefined {
 }
 
 /** The operation verbs the command line offers: none of an entry a later step brings. */
-export function offeredVerbs(entries: readonly AnyEntry[]) {
+function offeredVerbs(entries: readonly AnyEntry[]) {
   return entries
     .filter((entry) => isOffered(entry.name))
     .flatMap((entry) => cliFaces(entry).map((face) => verbSpec(entry, face)))

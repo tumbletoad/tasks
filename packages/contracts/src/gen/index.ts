@@ -1,13 +1,9 @@
-// The contracts generators that scripts/generated.ts registers for `pnpm gen` and the freshness
-// step of `pnpm verify`. Both refuse to render a registry that fails the registry check.
+// The contracts generator that scripts/generated.ts registers for `pnpm gen` and the freshness
+// step of `pnpm verify`. It refuses to render a registry that fails the registry check.
 import { checkRegistry } from "../check.ts";
 import type { AnyEntry } from "../define.ts";
 import { registry } from "../registry.ts";
 import { renderArtefacts } from "./artefacts.ts";
-import { renderDocs, type DocNames } from "./docs.ts";
-
-/** The names the generators take: the CLI's and the MCP server key, which starts no tool name. */
-export type GeneratorNames = DocNames;
 
 /** The shape scripts/generated.ts expects. Contracts depend on nothing in the repository. */
 export interface ContractsGenerator {
@@ -17,34 +13,23 @@ export interface ContractsGenerator {
 }
 
 const CONTRACTS_DIR = "packages/contracts/generated";
-const DOCS_DIR = "docs/agents";
 
-export function contractsGenerators(
-  names: GeneratorNames,
+/** `mcpServerKey` is the MCP server key, which starts no tool name. */
+export function contractsGenerator(
+  mcpServerKey: string,
   entries: readonly AnyEntry[] = registry,
-): ContractsGenerator[] {
-  const valid = () => {
-    const problems = checkRegistry(entries, { serverKey: names.mcpServerKey });
-    if (problems.length > 0) {
-      throw new Error(`the registry check failed:\n  ${problems.join("\n  ")}`);
-    }
+): ContractsGenerator {
+  return {
+    name: "contracts",
+    dir: CONTRACTS_DIR,
+    // A throw inside the executor becomes a rejection, which `pnpm verify` reports as a failed step.
+    render: () =>
+      new Promise<ReadonlyMap<string, string>>((resolve) => {
+        const problems = checkRegistry(entries, { serverKey: mcpServerKey });
+        if (problems.length > 0) {
+          throw new Error(`the registry check failed:\n  ${problems.join("\n  ")}`);
+        }
+        resolve(renderArtefacts(entries));
+      }),
   };
-  // A throw inside the executor becomes a rejection, which `pnpm verify` reports as a failed step.
-  const checked = (render: () => Map<string, string>) => () =>
-    new Promise<ReadonlyMap<string, string>>((resolve) => {
-      valid();
-      resolve(render());
-    });
-  return [
-    {
-      name: "contracts",
-      dir: CONTRACTS_DIR,
-      render: checked(() => renderArtefacts(entries)),
-    },
-    {
-      name: "agent docs",
-      dir: DOCS_DIR,
-      render: checked(() => renderDocs(entries, names)),
-    },
-  ];
 }
