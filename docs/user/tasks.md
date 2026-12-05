@@ -37,7 +37,7 @@ Finished tasks are in Completed. **Reopen** in a finished task's window brings i
 
 Ctrl+Z undoes, and Ctrl+Shift+Z or Ctrl+Y redoes; the message after a change has **Undo** too.
 Which changes Undo reaches is under
-[Undo, history and the Trash](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#undo-history-and-the-trash).
+[Undo, history and the Trash](../promises-and-limits.md#undo-history-and-the-trash).
 
 ## The Trash
 

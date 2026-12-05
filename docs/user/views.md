@@ -9,12 +9,15 @@ beside each is how many it holds.
 TTasks opens on Today. Its line of numbers counts what is late, what is due today, what waits on
 others and what you finished this week; each number links to its list. Below it:
 
-- **Needs you**: questions an agent asked you, until you answer or press **Dismiss**.
-- **Focus**: what is starred, late, or due or planned for today, and the routines due today.
+- **Needs you**: questions agents asked you, until you answer. A task's question also has
+  **Dismiss**.
+- **Focus**: what is starred, late, due today or planned for today or earlier, and the routines
+  due today.
   Late work comes first.
 - **This week**: what is due or planned in the six days after today.
-- **Next**: the first few other open tasks, by priority and then due date.
-- **Changes**: tasks an agent changed in the last seven days that no section above shows.
+- **Next**: the first few other tasks in Open, by priority and then due date.
+- **Changes**: up to five open tasks an agent changed in the last seven days, that no section
+  above shows.
 
 A section with nothing in it is left out. An empty day is simply empty.
 
@@ -26,11 +29,11 @@ A section with nothing in it is left out. An empty day is simply empty.
 | Open | Tasks you mean to do. |
 | Waiting | Tasks that wait on someone else. The row names who. |
 | Review | Tasks that wait for you to look them over. |
-| Backlog | Work put aside. Only a star brings a backlog task into Today. |
+| Backlog | Work put aside. Only a star brings a backlog task into Focus. |
 
-A task you add without a project lands in the Inbox. Its row there has a **Move to Open** button
-(or Waiting, Review or Backlog, as its status is): press it when the task is sorted. A task's
-window changes its status at any time.
+A task you add without a project lands in the Inbox, unless it waits on someone or repeats. Its row
+there has a **Move to Open** button (or Waiting, Review or Backlog, as its status is): press it when
+the task is sorted. A task's window changes its status at any time.
 
 ## The other views
 

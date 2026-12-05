@@ -11,7 +11,7 @@ A space is one folder. You chose it when you made the space; unless you changed 
 Inside it, `space.db` holds your tasks, projects, pages, notes and the history of every change.
 Leave the folder where it is while TTasks runs, and keep it out of a folder that a sync service
 such as OneDrive or Dropbox copies. Why, and how TTasks treats such a folder, is under
-[Your spaces on this computer](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#your-spaces-on-this-computer).
+[Your spaces on this computer](../promises-and-limits.md#your-spaces-on-this-computer).
 
 The name at the top of the side menu switches between your spaces. Its menu has **New space**,
 **Open folder** for a space folder you already have, and **Make default** for the space a new
@@ -35,16 +35,16 @@ Change your tasks in TTasks, or through an agent with the tools. Settings > Read
 - `config/machine.toml`: this computer's settings, such as your agent apps and the folder of
   each space;
 - `skills/`: your own versions of the skills agents follow, once you make one;
-- `spaces/`: your spaces, unless you put them elsewhere;
-- `state/` and `cache/`: TTasks's working files and logs.
+- `spaces/`: your spaces, unless you put them elsewhere.
 
 Backups sit beside it, in `~/.ttasks-backups`. See [Backups and restore](./backups.md).
 
 ## A space from another computer
 
-Copy the space folder to this computer, then choose **Open folder** in the space menu, or
-**I already have a space** on a first start. TTasks says the space was used last on another
-computer and offers **Use it on this computer**.
+On the old computer, close the space first with `ttasks space close <space>`: a copy of an open
+space can miss its latest changes. Copy the whole folder to this computer, then choose **Open
+folder** in the space menu, or **I already have a space** on a first start. TTasks says the space
+was used last on another computer and offers **Use it on this computer**.
 
 What leaves your computer, and when, is under
-[Privacy](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#privacy).
+[Privacy](../promises-and-limits.md#privacy).

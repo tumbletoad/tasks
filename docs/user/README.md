@@ -12,8 +12,8 @@ Each page answers one question and reads in a few minutes. Read them in order th
 
 ## Every day
 
-- [Today and the other views](./views.md): where each task shows, and why.
 - [Add a task](./add-tasks.md): the New task field and its shortcuts.
+- [Today and the other views](./views.md): where each task shows, and why.
 - [Work on a task](./tasks.md): its window, notes, checking off, Undo and the Trash.
 - [Projects](./projects.md): projects inside projects, and a folder for each.
 - [Routines](./routines.md): tasks that come back on a schedule.
@@ -30,4 +30,4 @@ Each page answers one question and reads in a few minutes. Read them in order th
 - [Backups and restore](./backups.md): the daily backup, making one yourself, and going back.
 
 What TTasks promises about your work, and where that protection stops, is in
-[What TTasks promises, and what it does not](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md).
+[What TTasks promises, and what it does not](../promises-and-limits.md).

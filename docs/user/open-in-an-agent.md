@@ -6,8 +6,8 @@ pointed at the task, and the agent reads what is known about it through TTasks.
 ## Open a task
 
 1. Open the task's window.
-2. Type what you want in **Add a note or ask an agent**, or leave it empty to have the agent
-   work on the task as it stands.
+2. Type what you want the agent to do in **Add a note or ask an agent**. Left empty, the agent
+   reads the task and waits for you to tell it in the app.
 3. Press **Open in Claude Code** (or the app you set up), or Ctrl+Enter.
 
 What you typed is saved on the task as your request. The app opens with a short prompt that names
@@ -15,8 +15,8 @@ the task; most apps hold it in their prompt box for you to send. Claude Code and
 terminal: Settings > Terminal chooses which one. In T3 Code, each task has one thread, and Open
 again brings it forward.
 
-A task's row has the same button, without the request. **Open with another agent** chooses a
-different app.
+A task's row has the same button, without the request. To choose another app, use **Open with
+another agent** in the task's window.
 
 ## What the agent is given
 
@@ -29,7 +29,7 @@ The app starts in the task's folder. A task without a folder of its own uses the
 above it, and with none at all, the space's TTasks work folder. See [Projects](./projects.md).
 
 While the agent works, its session shows in the task's notes and log, and what it changes shows
-on Today and in Activity.
+in Activity.
 
 ## Without the tools: Copy
 
@@ -52,5 +52,5 @@ task's notes and log, with its answer, or the question it stopped on. **Stop** e
 **Continue in Claude Code** opens its conversation in a terminal.
 
 What Open and a run do, and never do, is under
-[Opening a task in an agent app](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#opening-a-task-in-an-agent-app)
-and [Background runs](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#background-runs).
+[Opening a task in an agent app](../promises-and-limits.md#opening-a-task-in-an-agent-app)
+and [Background runs](../promises-and-limits.md#background-runs).

@@ -27,8 +27,8 @@ Schedules TTasks understands include:
 
 ## Each time
 
-A routine shows on Today on its day, and in This week before it. Check it off, or press
-**Skip** to let this time pass.
+A routine you do shows on Today on its day, and in This week before it; an agent's routine shows
+there only when it needs you. Check it off, or press **Skip** to let this time pass.
 
 The Routines view lists every routine: **Due**, **Coming**, **Paused**, and those finished for
 good. A routine's window has **Pause** and **Resume**, and **Finish routine…** to stop it coming
@@ -46,4 +46,4 @@ window shows the words the agent gets, and you can change them.
 
 When a routine's time counts as done, and what happens to times missed while the computer was
 off, is under
-[Routines](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#routines).
+[Routines](../promises-and-limits.md#routines).

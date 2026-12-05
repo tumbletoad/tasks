@@ -1,7 +1,7 @@
 # Backups and restore
 
-TTasks backs up each open space once a day by itself. You do not have to do anything for that. This
-page is for the day you want a backup of your own, or want to go back.
+TTasks backs up each space that is open for changes once a day, by itself. This page is for the
+day you want a backup of your own, or want to go back.
 
 Backups and restores run from a terminal, in your own session: an agent cannot run them.
 
@@ -32,9 +32,19 @@ ttasks space restore latest --to restored-space
 ```
 
 This restores the newest backup that restores well into a new folder, `restored-space` in the
-folder you are in. TTasks lists it beside your space as a read-only copy, to look inside; your
-space is not touched. Give a backup's name from `ttasks space backups` instead of `latest` to
-choose an older one.
+folder you are in, as a read-only copy; your space is not touched. Give a backup's name from
+`ttasks space backups` instead of `latest` to choose an older one.
+
+Only one copy of a space is open at a time, so the copy stays closed while your space is open.
+To look inside it, run the two commands the restore prints: the first closes your space, the
+second opens the copy. To go back, close the copy and open your space's folder again:
+
+```sh
+ttasks space close ./restored-space
+ttasks space open <your space's folder>
+```
+
+`ttasks space list` shows your space's folder.
 
 ## Go back to a backup
 
@@ -47,9 +57,9 @@ folder.
 
 ## When a space does not open
 
-The page says why, and offers the one button that gets it out. When nothing else works,
+The page says why, and what to do. When nothing else works,
 `ttasks space rescue` writes every row it can still read into the space's `exchange/rescued/`
 folder.
 
-What is kept and for how long, and where the protection of a backup stops, is under
-[Backups, exports, restore and upgrades](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#backups-exports-restore-and-upgrades).
+What is kept and for how long, and where the protection of a backup stops, is under [Backups,
+exports, restore and upgrades](../promises-and-limits.md#backups-exports-restore-and-upgrades).

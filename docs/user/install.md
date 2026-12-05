@@ -17,8 +17,8 @@ On Windows, in PowerShell:
 irm https://github.com/tumbletoad/tasks/releases/latest/download/install.ps1 | iex
 ```
 
-The installer checks the release's signature and every file before anything runs, and changes
-nothing when a check fails. When it is done, it says what it did:
+The installer changes nothing when a check fails. When it is done, it names what it checked, the
+release's signature and every file, and what it put where:
 
 - the program in `~/.local/share/ttasks`, and the `ttasks` command in `~/.local/bin` (on Windows
   under `%USERPROFILE%`, with one entry added to your Path);
@@ -26,8 +26,8 @@ nothing when a check fails. When it is done, it says what it did:
 - TTasks's service, which starts each time you sign in;
 - your data in `~/.ttasks`, and its backups in `~/.ttasks-backups`.
 
-A new terminal finds the `ttasks` command. In the terminal you installed from, the installer
-prints its full path.
+If a terminal cannot find `ttasks` yet, use the full path the installer prints. On Windows a new
+terminal finds it; on Linux, on most systems, your next sign-in does.
 
 ## Your first start
 
@@ -52,12 +52,13 @@ Then you are in your Inbox, ready for a first task. [Add a task](./add-tasks.md)
 
 ## Update and remove
 
-TTasks looks for a new release every six hours and installs nothing by itself. When one is out,
-**Update** appears in Settings > About. From a terminal, `ttasks update` does the same, and
-`ttasks update --check` only looks.
+TTasks looks for a new release every six hours and installs nothing by itself. When one is out, a
+button **Update to** *version* appears in Settings > About. From a terminal, `ttasks update` does
+the same, and `ttasks update --check` only looks.
 
 `ttasks uninstall` removes the program and its entries, and keeps your spaces and backups. It
 names what it removes before it changes anything.
 
 What the install, an update and the uninstall promise, and their limits on Windows, are under
-[Installing, updating and uninstalling](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#installing-updating-and-uninstalling).
+[Installing, updating and
+uninstalling](../promises-and-limits.md#installing-updating-and-uninstalling).

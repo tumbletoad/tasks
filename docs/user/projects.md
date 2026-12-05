@@ -38,6 +38,5 @@ The folder is where an agent starts when you hand it a task. A task without a fo
 uses the nearest folder above it, so one folder on a project serves every task in it. A task
 that needs another folder gets one in its window, under Folder.
 
-TTasks never moves or deletes your files. It leaves a small `.ttasks-marker` folder in each
-folder you set, to recognise it later. More on folders, and their limits, is under
-[Projects and folders](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#projects-and-folders).
+TTasks never moves or deletes your files. More on folders, and their limits, is under
+[Projects and folders](../promises-and-limits.md#projects-and-folders).

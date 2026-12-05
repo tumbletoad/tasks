@@ -36,12 +36,13 @@ An agent with the tools works in the space it was given and can:
 - make and arrange projects, and move a duplicate task to the Trash.
 
 What an agent may not do, and what counts as an instruction to it, is under
-[What agents see and may do](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#what-agents-see-and-may-do).
+[What agents see and may do](../promises-and-limits.md#what-agents-see-and-may-do).
 
 ## See what agents did
 
-Today's Changes shows the tasks agents changed this week. Activity lists each change with the
-agent that made it, one line at a time. A task's notes and log show what an agent wrote on it.
+Activity lists every change an agent made, one line each, with the agent that made it. Today's
+Changes shows a few of the tasks they changed this week. A task's notes and log show what an agent
+wrote on it.
 
 ## How agents work your tasks
 

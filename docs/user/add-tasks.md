@@ -1,20 +1,21 @@
 # Add a task
 
 Type in **New task** at the top of every view and press Enter. A few words are enough: you can
-sort the task out later, or let an agent do it. Press `n` to reach the field from anywhere.
+sort the task out later, or let an agent do it. Press `n` to reach the field.
 
 ## Where it lands
 
 A task you add on a project's screen goes into that project. Anywhere else it goes to the Inbox,
-unless you name a project in the text. A short message at the foot of the page says where it
-went.
+unless you name a project in the text. A task that waits on someone goes to Waiting, and one with
+a schedule to Routines. A short message at the foot of the page says where it went.
 
 ## Shortcuts in the text
 
 Words in the text can set the task's details as you type. Each one shows as a chip under the
 field, and the title is what is left:
 
-![The New task field with chips for a due date, a priority, a project and a person](./pictures/new-task-shortcuts.png)
+![The New task field with chips for a due date, a priority, a project and a
+person](./pictures/new-task-shortcuts.png)
 
 | Type | And the task gets |
 |---|---|
@@ -40,5 +41,5 @@ the task's description, unless you choose **Leave the rest of the paste out**.
 
 ## Search instead
 
-The **+** at the start of the field turns it into a search, and `/` or Ctrl+K does the same from
-anywhere. While you search it shows a magnifier: press it to add tasks again.
+The **+** at the start of the field turns it into a search, and `/` or Ctrl+K does the same. While
+you search it shows a magnifier: press it to add tasks again.
