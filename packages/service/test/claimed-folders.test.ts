@@ -214,9 +214,12 @@ describe("[A2.3.1.hub.claimed-folders] a claim brings the former owner's folders
       // The passes here show the space as it is now: each file of the former owner's is replaced
       // as one of ours, the folder that is not here is shown as none, and only the edit is rescued.
       const last = await lastSeq(folder);
+      // A pass places the README last, so between passes there may be none.
+      const readme = join(view, "README.md");
       await waitFor(
         () =>
-          readFileSync(join(view, "README.md"), "utf8").includes(`As of commit ${String(last)},`)
+          existsSync(readme) &&
+          readFileSync(readme, "utf8").includes(`As of commit ${String(last)},`)
             ? true
             : undefined,
         30_000,

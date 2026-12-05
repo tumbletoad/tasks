@@ -4,17 +4,21 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Journal } from "../version/journal.ts";
 import type { RepairOutcome } from "../version/repair.ts";
 import { Logger } from "./log.ts";
 import { afterRepair } from "./service.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "after-repair-"));
+let dir = "";
+let log: Logger;
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "after-repair-"));
+  log = new Logger({ dir, stderr: false });
+});
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
-const log = new Logger({ dir, stderr: false });
 const BUILT = { version: "0.1.0", build: "fixture" };
 
 const forward = (service: boolean): RepairOutcome => {

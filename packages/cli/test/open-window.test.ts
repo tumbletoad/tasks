@@ -180,7 +180,7 @@ describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the brows
     },
   );
 
-  test("a display is needed on Linux, and a session that is not SSH's on Windows; the refusal's reason comes from the AppArmor switch", () => {
+  test("a display is needed on Linux, and a session that is not SSH's on Windows and macOS; the refusal's reason comes from the AppArmor switch", () => {
     const io = (platform: NodeJS.Platform, env: Record<string, string>) =>
       ({ platform, env }) as unknown as Io;
     expect(hasDisplay(io("linux", {}))).toBe(false);
@@ -188,6 +188,8 @@ describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the brows
     expect(hasDisplay(io("linux", { DISPLAY: ":0" }))).toBe(true);
     expect(hasDisplay(io("win32", {}))).toBe(true);
     expect(hasDisplay(io("win32", { SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22" }))).toBe(false);
+    expect(hasDisplay(io("darwin", {}))).toBe(true);
+    expect(hasDisplay(io("darwin", { SSH_CLIENT: "10.0.0.2 50000 22" }))).toBe(false);
     expect(refusalReason(() => "1\n")).toBe("apparmor");
     expect(refusalReason(() => "0\n")).toBe("failed");
     expect(

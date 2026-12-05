@@ -20,6 +20,7 @@ import fc from "fast-check";
 import { beforeEach } from "vitest";
 import { envVar } from "@ttasks/brand";
 import { NO_MONITOR } from "./no-monitor.ts";
+import "./short-temp.ts";
 
 process.env[envVar("MONITOR")] = NO_MONITOR;
 

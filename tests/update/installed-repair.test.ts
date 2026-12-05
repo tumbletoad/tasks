@@ -10,14 +10,14 @@ import { join } from "node:path";
 import { describe as suite, expect, test } from "vitest";
 import { readServiceRecord } from "../../packages/service/src/install/context.ts";
 import { currentVersion } from "../../packages/service/src/version/switch.ts";
-import { runsElevated } from "../../scripts/install/test/kit.ts";
+import { installsHere } from "../../scripts/install/test/kit.ts";
 import { installedForFile, SLOW } from "./installed.ts";
 
-// The installed service refuses an elevated token (exit 64): skipped in an elevated process.
-const elevated = runsElevated();
-const install = installedForFile("repair", { distinctLaunchers: true, skip: elevated });
+// Skipped where nothing can be installed and run (kit.ts).
+const skip = !installsHere();
+const install = installedForFile("repair", { distinctLaunchers: true, skip });
 
-suite.skipIf(elevated)(
+suite.skipIf(skip)(
   "[A2.3.12.6.update.kill] a kill at each journal step, of the updater or of the service, ends on the complete old or new version after the next start",
   () => {
     test(

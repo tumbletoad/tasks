@@ -81,14 +81,18 @@ export const windows = process.platform === "win32";
 export const KIND: InstallerKind = windows ? "ps1" : "sh";
 export const HOME_VAR = `${ENV_PREFIX}HOME`;
 
+/** The installers are Linux's install.sh and Windows' install.ps1: macOS has none yet. */
+export const HAS_INSTALLER = process.platform === "linux" || windows;
+
 /**
- * Whether this process runs elevated on Windows, by the service's own check (identity.ts). An
- * installed service started from an elevated process inherits the token and refuses to run (exit
- * 64), so a test that runs one is skipped there and runs on a Windows machine that is not
- * elevated. An elevation the check cannot read is not skipped: the test then fails
- * with the service's own refusal.
+ * Whether a test may install and run the installed service here: an installer exists, and the
+ * process is not elevated on Windows, by the service's own check (identity.ts). An installed
+ * service started from an elevated process inherits the token and refuses to run (exit 64). An
+ * elevation the check cannot read is not skipped: the test then fails with the service's own
+ * refusal.
  */
-export const runsElevated = (): boolean => windows && windowsElevated() === true;
+export const installsHere = (): boolean =>
+  HAS_INSTALLER && !(windows && windowsElevated() === true);
 
 /** The verifier paths on this system: the OS's ssh-keygen, then the fallback. */
 export const VERIFIERS: readonly string[] = windows

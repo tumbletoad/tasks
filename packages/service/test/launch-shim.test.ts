@@ -17,6 +17,7 @@ import { RpcError } from "@ttasks/bridge/protocol";
 import { CLAIM_WINDOW_MS, REFUSED, startTimes, type PlanFolder } from "@ttasks/launch";
 import type { FakeAgentReport } from "@ttasks/runs/fake-agents";
 import { failingAgentArgv } from "../../testkit/src/failing-agent.ts";
+import { SHIM_RUNS } from "../../testkit/src/processes.ts";
 import { readLog, stateOf, waitFor } from "./harness.ts";
 import {
   CLI_BIN,
@@ -27,6 +28,9 @@ import {
   track,
   type LabOptions,
 } from "./shim-harness.ts";
+
+/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
+const testShim = test.skipIf(!SHIM_RUNS);
 
 const labs: ShimLab[] = [];
 afterEach(async () => {
@@ -69,7 +73,7 @@ async function refusedWith(call: Promise<unknown>): Promise<string> {
 }
 
 describe("[A4.5.shim.reattach] restart after both ticket windows: reattach, exit report, no second claim", () => {
-  test(
+  testShim(
     "the shim reattaches, reports its exit, and cannot obtain a second claim",
     { timeout: 300_000 },
     async () => {
@@ -148,7 +152,7 @@ describe("[A4.5.shim.reattach] restart after both ticket windows: reattach, exit
 });
 
 describe("[A4.5.shim.claim] what the service cannot decide yet is no refusal", () => {
-  test(
+  testShim(
     "while the process table cannot be read the claim is answered as retryable, the ticket stays unspent, and the real shim claims once it can",
     { timeout: 300_000 },
     async () => {
@@ -180,7 +184,7 @@ describe("[A4.5.shim.claim] what the service cannot decide yet is no refusal", (
 });
 
 describe("[A4.5.shim.environment] the agent sees exactly the expected environment", () => {
-  test(
+  testShim(
     "an allow-list of the base, the instance's env and A4's additions, plus the terminal's own TERM; never the shim's or the service's other variables",
     { timeout: 300_000 },
     async () => {
@@ -255,7 +259,7 @@ const reportOf = (path: string): FakeAgentReport =>
   JSON.parse(readFileSync(path, "utf8")) as FakeAgentReport;
 
 describe("[A4.5.shim.folder] the folder: resolved right before the launch, checked by the shim inside it", () => {
-  test(
+  testShim(
     "an unchanged folder starts the agent in exactly that directory, which the terminal started in",
     { timeout: 300_000 },
     async () => {
@@ -278,7 +282,7 @@ describe("[A4.5.shim.folder] the folder: resolved right before the launch, check
     },
   );
 
-  test(
+  testShim(
     "a folder swapped for another directory between the resolve and the shim's start is refused with the reason, and no agent starts",
     { timeout: 300_000 },
     async () => {
@@ -367,7 +371,7 @@ describe("[A4.5.shim.folder] the folder: resolved right before the launch, check
     },
   );
 
-  test(
+  testShim(
     "a task with no folder works in the space's work folder, made user-only on first use and checked",
     { timeout: 300_000 },
     async () => {
@@ -440,7 +444,7 @@ describe("[A4.5.launch.open-replay] a repeated Open request returns its intent, 
 });
 
 describe("[A4.5.shim.client] the shim's own steps", () => {
-  test(
+  testShim(
     "an executable that is not there fails verify: no agent, launch.failed, one line, exit 1",
     { timeout: 300_000 },
     async () => {
@@ -464,7 +468,7 @@ describe("[A4.5.shim.client] the shim's own steps", () => {
     },
   );
 
-  test(
+  testShim(
     "an agent that ends at once fails its launch, and the shim exits with the agent's code",
     { timeout: 300_000 },
     async () => {
@@ -479,7 +483,7 @@ describe("[A4.5.shim.client] the shim's own steps", () => {
     },
   );
 
-  test(
+  testShim(
     "with the service down at the agent's end, the shim writes exit.json, which the service settles when it is back",
     { timeout: 300_000 },
     async () => {
@@ -512,7 +516,7 @@ describe("[A4.5.shim.client] the shim's own steps", () => {
     },
   );
 
-  test(
+  testShim(
     "a ticket nobody issued is refused with one line; a bad argument exits 2 and is never repeated",
     { timeout: 300_000 },
     async () => {

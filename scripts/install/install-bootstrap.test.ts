@@ -9,11 +9,11 @@ import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe as suite, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../../packages/brand/src/index.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { bootstrapName, installerName, renderBootstrap, TEST_RELEASE_VARIABLE } from "./render.ts";
-import { HOME_VAR, powershell51, refuseRealAccount, windows } from "./test/kit.ts";
+import { HAS_INSTALLER, HOME_VAR, powershell51, refuseRealAccount, windows } from "./test/kit.ts";
 import {
   expectInstalled,
   homes,
@@ -22,6 +22,9 @@ import {
   useInstallFolder,
   work,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("bootstrap");
 

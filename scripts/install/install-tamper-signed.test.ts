@@ -7,8 +7,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe as suite, expect, test } from "vitest";
 import {
+  HAS_INSTALLER,
   craftTarGz,
   craftZip,
   entriesOf,
@@ -33,6 +34,9 @@ import {
   useInstallFolder,
   work,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("tamper-signed");
 

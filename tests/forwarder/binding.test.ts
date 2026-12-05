@@ -9,7 +9,11 @@ import { afterEach, describe, expect, test } from "vitest";
 import { grantHome } from "../../packages/service/test/ops-helpers.ts";
 import { ShimLab } from "../../packages/service/test/shim-harness.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
+import { SHIM_RUNS } from "../../packages/testkit/src/processes.ts";
 import { Bridge, Procs, forwarderCommand, textOf } from "./harness.ts";
+
+/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
+const testShim = test.skipIf(!SHIM_RUNS);
 
 const procs = new Procs();
 const labs: ShimLab[] = [];
@@ -22,7 +26,7 @@ const reply = async (bridge: Bridge, name: string, args: Record<string, unknown>
   textOf(await bridge.call(name, args)) ?? "";
 
 describe("[A3.3.7.binding.bridge-process] a launched agent's bridge is its session by the ticket in its environment", () => {
-  test(
+  testShim(
     "its session from the bind frame, its write the session's; after a service restart the same session, and a retry replays",
     { timeout: 300_000 },
     async () => {

@@ -12,19 +12,12 @@
 // doctor-agents-live.test.ts.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { MCP_SERVER_KEY } from "@ttasks/brand";
+import { processesWith } from "@ttasks/testkit";
 import {
   SLOW,
   agentRows,
@@ -64,18 +57,7 @@ function marked(mark: string): number[] {
       .filter((n) => n !== "")
       .map(Number);
   }
-  return readdirSync("/proc")
-    .filter((entry) => /^\d+$/.test(entry))
-    .filter((entry) => {
-      try {
-        return readFileSync(join("/proc", entry, "cmdline"), "utf8")
-          .split("\0")
-          .includes(mark);
-      } catch {
-        return false;
-      }
-    })
-    .map(Number);
+  return processesWith(mark);
 }
 
 useDoctorWorld();

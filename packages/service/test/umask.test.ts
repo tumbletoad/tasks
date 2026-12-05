@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
+import { SHIM_RUNS } from "@ttasks/testkit";
 import { ServiceCommandError } from "../src/install/errors.ts";
 import { planInstall } from "../src/install/commands.ts";
 import { umaskRefusal } from "../src/hub/umask.ts";
@@ -181,7 +182,7 @@ function checkModes(report: Report, umask: number): void {
   expect(report.portAgain).toBe(report.port);
 }
 
-describe.skipIf(process.platform === "win32")(
+describe.skipIf(process.platform === "win32" || !SHIM_RUNS)(
   "[A2.3.2.2.permissions.umask] the product's files and folders whatever the umask",
   () => {
     test("umask 000: every file and folder the product made has exactly its planned mode", () => {
