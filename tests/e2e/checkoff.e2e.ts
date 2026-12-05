@@ -4,12 +4,19 @@
 // answer comes; a check-off waiting behind a rename when the page reloads is made by the next
 // page. The page's answer is held with a route; each frame's state of the row is recorded in the
 // page. Fixture data only.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { LINE_END, picture, showsSpace, signIn, taskWindow } from "./page.ts";
+import { LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
+
+/** Whether the point lies inside what `at` draws. */
+async function under(at: Locator, x: number, y: number): Promise<boolean> {
+  const box = await at.boundingBox();
+  if (box === null) return false;
+  return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+}
 
 /** Adds `count` fixture tasks to Home, in requests the service takes. */
 async function addMany(world: World, count: number, tag: string): Promise<string[]> {
@@ -157,7 +164,8 @@ async function checkOffAndTrash(page: Page, world: World): Promise<void> {
     })
     .toBe("completed");
   await expect(rowOf(page, done)).toHaveCount(0);
-  expect(await doneSeen()).toEqual(["open", "checked", "gone"]);
+  // Its last state is recorded with the next frame the page draws.
+  await expect.poll(doneSeen).toEqual(["open", "checked", "gone"]);
 
   // Move to Trash by its key: gone while its answer is held, and gone after.
   const moved = await hold(page, "task.delete");
@@ -175,7 +183,7 @@ async function checkOffAndTrash(page: Page, world: World): Promise<void> {
     })
     .toBe(true);
   await expect(rowOf(page, trashed)).toHaveCount(0);
-  expect(await trashSeen()).toEqual(["open", "gone"]);
+  await expect.poll(trashSeen).toEqual(["open", "gone"]);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 }
 
@@ -245,4 +253,122 @@ test.describe("[A5.3.12.e2e.checkoff-reload] A check-off waiting behind an edit 
     await expect(kept).toHaveCount(0);
     expect(finishes).toBe(1);
   });
+});
+
+test.describe("[A5.3.12.e2e.press-displaced] A press lands on the task it was aimed at, or on none, while an agent adds tasks", () => {
+  test("an agent's task arrives at the top of the Inbox where the person aims: the press does nothing, a second press there checks it off, and a press 250 ms after the next one acts", async ({
+    page,
+    world,
+  }) => {
+    const add = async (title: string, as: "user" | "agent") => {
+      const added = (await world.op(
+        world.mira.id,
+        "task.add",
+        { tasks: [{ title, inbox: true }] },
+        as,
+      )) as { tasks: { ref: string }[] };
+      const ref = added.tasks[0]?.ref;
+      if (ref === undefined) throw new Error("the task was not added");
+      return ref;
+    };
+    const check = (ref: string) => rowOf(page, ref).locator('[data-part="check"]');
+    const aimed = await add("Sort the seed packets", "user");
+    // The page's own clock, stopped once the page is in: a change is as recent as the test makes it,
+    // whatever the machine's speed.
+    await page.clock.install();
+    await signIn(page, world, `/s/${world.mira.id}/inbox`);
+    await showsSpace(page, world.mira.name);
+    await expect(rowOf(page, aimed)).toBeVisible({ timeout: SLOW_MS });
+    await stopClock(page);
+    const box = await check(aimed).boundingBox();
+    if (box === null) throw new Error("the check circle is not drawn");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    /** An agent's task comes, newest first: at the top, where the person aims. */
+    const arrives = async (title: string) => {
+      const ref = await add(title, "agent");
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(20);
+          return rowOf(page, ref).count();
+        })
+        .toBe(1);
+      expect(await under(check(ref), x, y)).toBe(true);
+      return ref;
+    };
+    const press = async () => {
+      await page.mouse.click(x, y);
+      // The list lets go in the task after the click.
+      await page.clock.runFor(1);
+    };
+
+    const first = await arrives("Label the seedlings");
+    await press();
+    await expect(check(first)).not.toBeChecked();
+    await expect(check(aimed)).not.toBeChecked();
+    await press();
+    await expect(check(first)).toBeChecked();
+    await expect(check(aimed)).not.toBeChecked();
+
+    // Once the hold of that check-off has passed, a quarter second after the next one arrives.
+    await page.clock.runFor(1_000);
+    const second = await arrives("Water the cuttings");
+    await page.clock.runFor(250);
+    await press();
+    await expect(check(second)).toBeChecked();
+    await expect(check(aimed)).not.toBeChecked();
+  });
+});
+
+test.describe("[A5.3.12.e2e.press-held] A press holds the list still until it has acted, wherever focus was", () => {
+  for (const where of ["the new task field", "another task's row"]) {
+    test(`with focus in ${where}, an agent's task that arrives during a press shows once the press has checked off the task it was aimed at`, async ({
+      page,
+      world,
+    }) => {
+      const add = async (title: string, as: "user" | "agent") => {
+        const added = (await world.op(
+          world.mira.id,
+          "task.add",
+          { tasks: [{ title, inbox: true }] },
+          as,
+        )) as { tasks: { ref: string }[] };
+        const ref = added.tasks[0]?.ref;
+        if (ref === undefined) throw new Error("the task was not added");
+        return ref;
+      };
+      const check = (ref: string) => rowOf(page, ref).locator('[data-part="check"]');
+      const other = await add(`Repot the fern (${where})`, "user");
+      const aimed = await add(`Sweep the porch (${where})`, "user");
+      await signIn(page, world, `/s/${world.mira.id}/inbox`);
+      await showsSpace(page, world.mira.name);
+      await expect(rowOf(page, aimed)).toBeVisible({ timeout: SLOW_MS });
+      await expect(rowOf(page, other)).toBeVisible();
+      if (where === "the new task field") {
+        await page.getByRole("textbox", { name: "New task" }).focus();
+      } else {
+        await rowOf(page, other).locator('[data-part="title"]').focus();
+      }
+      const inbox = page
+        .getByRole("navigation", { name: "Views and projects" })
+        .getByRole("link", { name: /^Inbox, / });
+      const counted = await inbox.textContent();
+      const box = await check(aimed).boundingBox();
+      if (box === null) throw new Error("the check circle is not drawn");
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+      // The press takes focus from where it was; an agent's task comes at the top meanwhile.
+      await check(aimed).hover();
+      await page.mouse.down();
+      const later = await add(`Oil the gate hinge (${where})`, "agent");
+      await expect(inbox).not.toHaveText(counted ?? "");
+      await expect(rowOf(page, later)).toHaveCount(0);
+      expect(await under(check(aimed), x, y)).toBe(true);
+      await page.mouse.up();
+
+      await expect(check(aimed)).toBeChecked();
+      await expect(rowOf(page, later)).toBeVisible();
+      await expect(check(later)).not.toBeChecked();
+      await expect(check(other)).not.toBeChecked();
+    });
+  }
 });

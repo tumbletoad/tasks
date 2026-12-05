@@ -351,6 +351,9 @@ lists only what is built; each section ends with its limits.
   again, and nothing is sent until you choose.
 - A button on a task's row changes the task as the row shows it: if someone changed it since,
   nothing is overwritten.
+- A press in a list of tasks acts on the task you aimed at, or on none: the rows hold still while
+  you press, and a press that comes just after an agent's change put another task under it does
+  nothing, once.
 - Pressing Note or Run again after its answer was lost makes one note or one run, in that browser
   (for Run, within a day).
 - A title you are typing comes back after a reload or a crash of the tab, and is saved only when you
@@ -367,6 +370,8 @@ lists only what is built; each section ends with its limits.
   whose storage is blocked or full keeps it only until a reload.
 - The page counts days on the browser's calendar; agents and the command line count them on the
   service machine's.
+- Rows outside a view's list of tasks, such as a project's routines, the steps in a task's window
+  and the side menu, can still move under a press when an agent changes them.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's
