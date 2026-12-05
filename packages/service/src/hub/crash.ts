@@ -16,9 +16,9 @@ import type { Refusal } from "./exit.ts";
 import { atomicWrite, makeDir } from "./files.ts";
 import { fieldAllowed } from "./log.ts";
 
-export const CRASH_FORMAT = 1;
+const CRASH_FORMAT = 1;
 /** The most stack frames a crash file keeps. */
-export const MAX_FRAMES = 40;
+const MAX_FRAMES = 40;
 
 const FRAME = /^\s*at\s+(.*)$/;
 const FILE_NAME = /^[\w.-]{1,100}$/;

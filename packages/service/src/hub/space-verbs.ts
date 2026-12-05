@@ -268,7 +268,7 @@ function latestFailure(error: unknown): AppError {
  * folder. Listed for the person, never removed here: a staging, work or scratch folder may belong
  * to a create, restore, export or rescue still running.
  */
-export function leftoversOf(folder: string): string[] {
+function leftoversOf(folder: string): string[] {
   const slug = basename(folder);
   const found: string[] = [];
   const names = (dir: string): string[] => {

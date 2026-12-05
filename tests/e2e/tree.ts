@@ -13,7 +13,7 @@ export interface TreeProject {
 }
 
 /** A task of the tree: its ID, reference and title. */
-export interface TreeTask {
+interface TreeTask {
   readonly id: string;
   readonly ref: string;
   readonly title: string;

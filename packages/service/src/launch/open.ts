@@ -143,7 +143,7 @@ export class LaunchUnavailable extends Error {
 }
 
 /** What a launch reads about its task (the request path reads it, in one snapshot). */
-export interface LaunchTask {
+interface LaunchTask {
   /** `t_` ID. */
   readonly id: string;
   /** Its reference, such as `M-14`. */

@@ -25,11 +25,11 @@ export class MachineFileInvalid extends Error {
   }
 }
 
-export const machineOs = (platform: NodeJS.Platform): MachineOs =>
+const machineOs = (platform: NodeJS.Platform): MachineOs =>
   platform === "win32" ? "windows" : platform === "darwin" ? "macos" : "linux";
 
 /** A display name from the host name: one line of at most 100 characters. */
-export function displayName(host: string): string {
+function displayName(host: string): string {
   // eslint-disable-next-line no-control-regex -- the C0 controls and DEL are what is removed
   const controls = /[\u0000-\u001f\u007f]+/g;
   const line = host.replace(controls, " ").trim().slice(0, NAME_MAX);

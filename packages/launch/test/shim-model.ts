@@ -40,7 +40,7 @@ const FOLDER = {
 const DEADLINES = { store: 15_000, step: 30_000 } as const;
 
 /** The service died: nothing it does after this reaches the store, the machine state or a shim. */
-export class Dead extends Error {
+class Dead extends Error {
   override readonly name = "Dead";
 }
 

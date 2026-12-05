@@ -181,7 +181,7 @@ export interface VerifiedRelease {
 }
 
 /** A release archive is at most this large: a version folder is about 100 MB unpacked. */
-export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_SUMS_BYTES = 1024 * 1024;
 
 /** Reads a whole file through one descriptor, refusing one over `limit` bytes. */

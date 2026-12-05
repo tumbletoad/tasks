@@ -166,7 +166,7 @@ export interface UiUpdates {
   update(wait: unknown): Promise<unknown>;
 }
 
-export interface UiPhones {
+interface UiPhones {
   view(input: Record<string, unknown>): unknown;
   pair(input: Record<string, unknown>): Promise<unknown>;
   rights(input: Record<string, unknown>): Promise<unknown>;

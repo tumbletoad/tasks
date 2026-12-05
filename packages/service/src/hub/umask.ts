@@ -74,7 +74,7 @@ export function readUmask(
 }
 
 /** The umask as a person types it: `0400`. */
-export const umaskText = (mask: number): string => mask.toString(8).padStart(4, "0");
+const umaskText = (mask: number): string => mask.toString(8).padStart(4, "0");
 
 /**
  * The line a person reads when the umask takes away one of their own bits, or cannot be read; or

@@ -24,7 +24,7 @@ export const HTTP_TIMER_KINDS = [
 ] as const;
 export type HttpTimerKind = (typeof HTTP_TIMER_KINDS)[number];
 
-export interface HttpTimerSpec {
+interface HttpTimerSpec {
   readonly kind: HttpTimerKind;
   /** The connection's number, or undefined for the listener's own timers. */
   readonly conn: number | undefined;

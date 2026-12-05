@@ -7,7 +7,7 @@
 // once the runtime folder the lab caused is removed. Fixture data and temporary folders only.
 // Tests only.
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openRpc, type RpcSession } from "@ttasks/bridge/protocol";
@@ -29,7 +29,6 @@ import {
   serviceEnv,
   tempRoot,
   testRuntimeBase,
-  waitFor,
   within,
   type Exit,
 } from "./harness.ts";
@@ -89,7 +88,7 @@ export function track(child: ChildProcess): Child {
 }
 
 /** Ends a process the test started, by its PID, if it still runs. */
-export function stopPid(pid: number): void {
+function stopPid(pid: number): void {
   try {
     process.kill(pid, "SIGKILL");
   } catch {
@@ -480,10 +479,4 @@ export class ShimLab {
       throw new Error(`a service test left ${left.join(", ")} under its runtime base`);
     }
   }
-}
-export { waitFor };
-
-/** Removes a folder by its full name. */
-export function removeFolder(path: string): void {
-  rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

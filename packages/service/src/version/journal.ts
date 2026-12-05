@@ -23,8 +23,8 @@ export const UPDATE_JOURNAL = "update.json";
 export const JOURNAL_FORMAT = 1;
 
 const KINDS = ["update", "rollback", "install"] as const;
-export type JournalKind = (typeof KINDS)[number];
-export const PHASES = [
+type JournalKind = (typeof KINDS)[number];
+const PHASES = [
   "prepare",
   "staged",
   "switched",
@@ -32,7 +32,7 @@ export const PHASES = [
   "restarted",
   "rolling_back",
 ] as const;
-export type Phase = (typeof PHASES)[number];
+type Phase = (typeof PHASES)[number];
 
 /** A stable launcher the switch changes (Windows): its old SHA-256 (null: none) and its new one. */
 export interface LauncherChange {
@@ -73,9 +73,6 @@ export type UpdateJournal = Journal & { readonly kind: "update" | "rollback" };
 
 const STAGING = /^\.staging-[0-9a-f]{16}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
-
-/** A staging folder's name: `.staging-` and 16 hex digits. */
-export const isStagingName = (name: string): boolean => STAGING.test(name);
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);

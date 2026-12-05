@@ -62,7 +62,7 @@ export interface ServiceStatus {
 }
 
 /** Background runs as an update reaches them (`runs/hold`, `runs/stop_held`). */
-export interface EndpointRuns {
+interface EndpointRuns {
   hold(): { release(): void };
   blocking(): Promise<RunBlocker[]>;
   stopAll(): Promise<RunBlocker[]>;

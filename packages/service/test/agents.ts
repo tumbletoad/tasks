@@ -47,7 +47,7 @@ export class Refused extends Error {
 export type HostPatch = (own: OpsHost) => Partial<OpsHost>;
 
 /** How a test makes one call. */
-export interface CallOptions {
+interface CallOptions {
   /** Only a shell can name a space: no tool takes one. */
   readonly space?: string;
   readonly host?: HostPatch;
@@ -115,7 +115,7 @@ async function openBridges(world: Served): Promise<number | undefined> {
 const ending = new WeakMap<RunningService, Set<Promise<void>>>();
 
 /** Resolves once the service saw every closed bridge connection end, as an app's next start does. */
-export async function ended(world: Served): Promise<void> {
+async function ended(world: Served): Promise<void> {
   await Promise.all([...(ending.get(world.service) ?? [])]);
 }
 

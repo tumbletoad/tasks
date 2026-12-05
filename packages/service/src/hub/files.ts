@@ -15,10 +15,8 @@ export {
   makeDir,
   removeStaleTemps,
   renameWhenFree,
-  setModeOf,
   stageFile,
   writeAll,
-  type MakeDirOptions,
   type StagedFile,
 } from "@ttasks/files";
 export { isPrivateDir, judgePath, type Judged };

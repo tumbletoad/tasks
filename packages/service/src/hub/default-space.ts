@@ -17,7 +17,7 @@ import { isUserClass } from "../ops/index.ts";
 import type { Logger } from "./log.ts";
 
 /** A space the service knows, as the default's check reads it. */
-export interface KnownSpace {
+interface KnownSpace {
   readonly id?: string | undefined;
   readonly state: string;
 }

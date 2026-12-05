@@ -113,7 +113,7 @@ export async function checkLatest(
   };
 }
 
-export async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
+async function askLatest(source: ReleaseSource): Promise<LatestRelease> {
   try {
     return await findLatest(source);
   } catch (error) {

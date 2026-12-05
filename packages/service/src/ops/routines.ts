@@ -93,7 +93,7 @@ const time = (date: unknown, at: unknown): { date: string; at?: string } => ({
 });
 
 /** A routine's schedule in words, from its stored rule. */
-export function wordsOf(rule: unknown): string {
+function wordsOf(rule: unknown): string {
   const parsed = parseRule(String(rule));
   return parsed === undefined ? String(rule) : repeatWords(parsed);
 }
@@ -157,7 +157,7 @@ function byOf(e: Row): string {
 }
 
 /** A routine's newest entries, newest first (contracts' RoutineEntry). */
-export async function entriesOf(
+async function entriesOf(
   reader: WorkerConnection,
   id: string,
   n = ENTRIES,

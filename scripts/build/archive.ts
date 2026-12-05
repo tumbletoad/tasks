@@ -10,12 +10,7 @@
 // archives and to read back what it wrote. No zip64 when writing.
 import { crc32, deflateRawSync, gzipSync } from "node:zlib";
 
-export {
-  readTar,
-  readTarGz,
-  readZip,
-  type ReadEntry,
-} from "../../packages/service/src/version/archive.ts";
+export { readTarGz, readZip } from "../../packages/service/src/version/archive.ts";
 
 export interface FileEntry {
   /** Forward-slash path relative to the archive root, without a leading slash. */
@@ -33,7 +28,7 @@ export interface WriteOptions {
 }
 
 /** 2026-01-01T00:00:00Z: the timestamp of every entry, so archives are reproducible. */
-export const FIXED_MTIME = 1_767_225_600;
+const FIXED_MTIME = 1_767_225_600;
 
 /** gzip's OS byte for Unix (RFC 1952 2.3.1). */
 const GZIP_OS_UNIX = 3;
@@ -88,7 +83,7 @@ function octal(value: number, width: number): string {
  * A path as ustar's name and prefix: whole when it fits the 100 bytes of the name, else split at
  * the first `/` that leaves the rest in the name and the start in the 155 bytes of the prefix.
  */
-export function ustarName(path: string): { readonly name: string; readonly prefix: string } {
+function ustarName(path: string): { readonly name: string; readonly prefix: string } {
   if (Buffer.byteLength(path) <= 100) return { name: path, prefix: "" };
   for (let at = path.indexOf("/"); at !== -1; at = path.indexOf("/", at + 1)) {
     const prefix = path.slice(0, at);

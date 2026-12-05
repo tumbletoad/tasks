@@ -43,7 +43,7 @@ import { unsafeMessage } from "./permissions.ts";
 export const T3_STATE_DIR = "t3";
 
 /** T3's own variable for its home folder (assumed from the `.cmd` shim). */
-export const T3_HOME_VARIABLE = "T3CODE_HOME";
+const T3_HOME_VARIABLE = "T3CODE_HOME";
 
 /** The files of T3's state, by name. */
 export const t3FileNames = (): string[] => T3_FILES.map((name) => `${name}.json`);

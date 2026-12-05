@@ -100,7 +100,7 @@ export const ENTRY_NAMES: readonly string[] = registry.map((entry) => entry.name
 
 /** How the listener's port was chosen. */
 export const PORT_OUTCOMES = ["persisted", "first", "moved", "blocked", "none"] as const;
-export type PortOutcome = (typeof PORT_OUTCOMES)[number];
+type PortOutcome = (typeof PORT_OUTCOMES)[number];
 
 /** Why a WebSocket closed from the service's side. */
 export const WS_CLOSES = [

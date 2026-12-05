@@ -54,9 +54,9 @@ export interface SearchReader {
 }
 
 /** The cuts. */
-export const ROW_CUTS = { title: 90, snippet: 100, learning: 200 } as const;
+const ROW_CUTS = { title: 90, snippet: 100, learning: 200 } as const;
 
-export const DEFAULT_LIMIT = 15;
+const DEFAULT_LIMIT = 15;
 
 export interface SearchInput {
   readonly q?: string;
@@ -187,7 +187,7 @@ const str = (value: unknown): string => (typeof value === "string" ? value : "")
 const rows = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
 
 /** One line, cut at `max` code points with an ellipsis. */
-export function cut(text: string, max: number): string {
+function cut(text: string, max: number): string {
   const line = text.replace(/\s+/gu, " ").trim();
   const chars = Array.from(line);
   return chars.length <= max ? line : `${chars.slice(0, max - 1).join("")}…`;

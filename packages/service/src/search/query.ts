@@ -34,11 +34,11 @@ import {
 
 export const QUERY_LIMITS = { length: 500, terms: 20 } as const;
 
-export const KEYS = QUERY_KEYS;
-export type Key = QueryKey;
+const KEYS = QUERY_KEYS;
+type Key = QueryKey;
 
-export const OPS = [":", "<", "<=", ">", ">="] as const satisfies readonly QueryOp[];
-export type Op = QueryOp;
+const OPS = [":", "<", "<=", ">", ">="] as const satisfies readonly QueryOp[];
+type Op = QueryOp;
 
 const COMPARISONS: readonly Op[] = OPS;
 const EQUALS: readonly Op[] = [":"];
@@ -64,10 +64,10 @@ const KEY_OPS: Readonly<Record<Key, readonly Op[]>> = {
 };
 
 /** What `sort:` takes: the effort scale's order, smallest first, or with `-` largest first. */
-export const SORT_VALUES = ["effort", "-effort"] as const;
+const SORT_VALUES = ["effort", "-effort"] as const;
 export type Sort = (typeof SORT_VALUES)[number];
 
-export const IS_VALUES = [
+const IS_VALUES = [
   "inbox",
   "focus",
   "overdue",
@@ -76,10 +76,8 @@ export const IS_VALUES = [
   "archived",
   "unwrapped",
 ] as const;
-export type IsValue = (typeof IS_VALUES)[number];
 
-export const HAS_VALUES = ["folder", "sources", "learnings", "notes", "questions"] as const;
-export type HasValue = (typeof HAS_VALUES)[number];
+const HAS_VALUES = ["folder", "sources", "learnings", "notes", "questions"] as const;
 
 /** `due:` words beside dates and relative days. */
 const DUE_WORDS = ["today", "none", "overdue"] as const;

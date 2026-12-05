@@ -116,7 +116,7 @@ export interface ServiceRecord {
  * a drain is bounded by its own timeouts), so a record older than this in either state is what a
  * crash left, and its PID may by now belong to another process.
  */
-export const STALE_STATE_MS = 60_000;
+const STALE_STATE_MS = 60_000;
 
 /**
  * Whether a service.json names a service that still runs: its PID exists, and it is not a
@@ -505,7 +505,7 @@ const heldRuns = (value: unknown): HeldRun[] =>
  * How long the service may take to say what blocks an update. Its hold is in force from the
  * request on; a service that says nothing for this long is not one an update should restart.
  */
-export const HOLD_ANSWER_MS = 120_000;
+const HOLD_ANSWER_MS = 120_000;
 /** How long stopping the runs may take: their grace, confirmation and drain, and some. */
 const STOP_HELD_MS = 120_000;
 

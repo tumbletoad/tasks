@@ -3,7 +3,7 @@
 // name's length from it, so "Client wrok" is a typo of "Client work", while "UX" is none of "QA".
 
 /** An unknown name this close to an existing one is a typo, not a new group. */
-export const TYPO_DISTANCE = 2;
+const TYPO_DISTANCE = 2;
 
 /** Whether `wanted` is a typo of `name`: within TYPO_DISTANCE, and under half of `name`'s length. */
 export function typoOf(name: string, wanted: string): boolean {

@@ -32,7 +32,7 @@ import {
 } from "./holders.ts";
 import type { UiLaunchPort, UiRunPort } from "./launches.ts";
 import { DEFAULT_HTTP_LIMITS, type HttpLimits } from "./limits.ts";
-import { isTaken, listenHttp, type HttpListener } from "./listener.ts";
+import { isTaken, listenHttp } from "./listener.ts";
 import { blockedMessage } from "./messages.ts";
 import { builtinUi, loadUiFolder, type UiBundle } from "./page.ts";
 import {
@@ -402,5 +402,3 @@ export async function startHttp(options: HttpOptions): Promise<RunningHttp> {
     },
   };
 }
-
-export type { HttpListener };

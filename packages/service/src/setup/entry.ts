@@ -63,7 +63,7 @@ function plain(value: unknown): unknown {
 }
 
 /** Whether an entry is exactly `wanted`: the same keys, in any order, and values. */
-export function sameEntry(entry: unknown, wanted: unknown): boolean {
+function sameEntry(entry: unknown, wanted: unknown): boolean {
   try {
     return entry !== undefined && isDeepStrictEqual(plain(entry), wanted);
   } catch (error) {

@@ -9,7 +9,7 @@
 
 /** The environment whose secrets sign a release, and the tags it gives them to. */
 export const RELEASE_ENVIRONMENT = "release";
-export const TAG_PATTERN = "v*";
+const TAG_PATTERN = "v*";
 
 export interface EnvironmentSettings {
   readonly deployment_branch_policy: {

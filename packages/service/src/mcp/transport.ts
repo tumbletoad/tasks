@@ -83,9 +83,9 @@ export const TRANSPORT_REASONS = [
 export type TransportReason = (typeof TRANSPORT_REASONS)[number];
 
 /** A JSON-RPC server error: what a refused request gets, as the bridge's own busy answer. */
-export const BUSY_CODE = -32000;
-export const INVALID_REQUEST = -32600;
-export const PARSE_ERROR = -32700;
+const BUSY_CODE = -32000;
+const INVALID_REQUEST = -32600;
+const PARSE_ERROR = -32700;
 
 /** The message an SDK error goes out with when its own is long or spans lines. */
 const ERROR_MESSAGES: Readonly<Record<number, string>> = {

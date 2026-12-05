@@ -152,7 +152,7 @@ export async function hereOf(
 }
 
 /** How a task of `here` matches: by its own folder here, else by its project's. */
-export function matchOf(row: Row, here: Here): Match | undefined {
+function matchOf(row: Row, here: Here): Match | undefined {
   const id = String(row["id"]);
   const own = here.tasks.get(id);
   if (own !== undefined) return own;

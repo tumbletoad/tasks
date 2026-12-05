@@ -15,7 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 const HARNESS = join(import.meta.dirname, "harness.ts");
 
 /** The opt-in that says this machine's systemd user manager is CI's own. */
-export const USER_UNITS_VARIABLE = "TTASKS_TEST_USER_UNITS";
+const USER_UNITS_VARIABLE = "TTASKS_TEST_USER_UNITS";
 export const UNIT_PREFIX = "ttasks-test-group-";
 
 /** Where a real process group can be made, or why not. */
@@ -60,7 +60,7 @@ export function userUnits(): Where {
 }
 
 /** Runs `systemctl --user <args>` and returns its trimmed stdout. */
-export function systemctl(...args: string[]): string {
+function systemctl(...args: string[]): string {
   const result = spawnSync(found(SYSTEMCTL) ?? "systemctl", ["--user", ...args], {
     env: managerEnv(),
     encoding: "utf8",

@@ -132,7 +132,7 @@ export type SpaceReason = (typeof SPACE_REASONS)[number];
 const TERMINAL_ADAPTERS: readonly string[] = TERMINAL_APPS.filter((app) => app !== "auto");
 
 /** Why a pairing with T3 did not finish (ttasks setup t3, hub/t3.ts): a closed list. */
-export const T3_PAIR_FAILURES = [
+const T3_PAIR_FAILURES = [
   "t3_not_running",
   "denied",
   "timed_out",
@@ -776,7 +776,7 @@ const PATTERNS: Readonly<Record<string, RegExp>> = {
  * The error classes a diagnostic may name: JavaScript's own and TTasks's. Another class is named by
  * the nearest of these it extends (crash.ts errorType).
  */
-export const ERROR_TYPES: readonly string[] = [
+const ERROR_TYPES: readonly string[] = [
   "Error",
   "TypeError",
   "RangeError",
@@ -803,7 +803,7 @@ export const ERROR_TYPES: readonly string[] = [
  * The Node codes a diagnostic may name: the ones the hub's work can meet (files, sockets and
  * pipes, worker threads, node:sqlite, child processes, memory). Another `ERR_` code is dropped.
  */
-export const NODE_ERROR_CODES: readonly string[] = [
+const NODE_ERROR_CODES: readonly string[] = [
   "ERR_ACCESS_DENIED",
   "ERR_ASSERTION",
   "ERR_BUFFER_TOO_LARGE",

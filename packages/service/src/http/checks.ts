@@ -32,7 +32,7 @@ import { httpHeader } from "@ttasks/brand";
 import type { Refusal, Route } from "./events.ts";
 
 /** The API's own prefix. Every path under it is checked as an API path. */
-export const API_PREFIX = "/api/";
+const API_PREFIX = "/api/";
 export const PROBE_PATH = "/api/v1/auth/probe";
 export const REDEEM_PATH = "/api/v1/auth/redeem";
 export const WS_TICKET_PATH = "/api/v1/ws-ticket";
@@ -43,7 +43,7 @@ export const OP_PREFIX = "/api/v1/op/";
  * and Open in T3 (launches.ts). Open is the registry's `launch.open`.
  */
 export const LAUNCH_PREFIX = "/api/v1/launch/";
-export const LAUNCH_ACTIONS: readonly string[] = [
+const LAUNCH_ACTIONS: readonly string[] = [
   "busy",
   "list",
   "run",
@@ -59,7 +59,7 @@ export const LAUNCH_ACTIONS: readonly string[] = [
  * proposal, then the space) and Open folder. Settings: a space's readable files and their refresh.
  */
 export const SPACE_PREFIX = "/api/v1/space/";
-export const SPACE_ACTIONS: readonly string[] = [
+const SPACE_ACTIONS: readonly string[] = [
   "list",
   "default",
   "propose",
@@ -78,7 +78,7 @@ export const SPACE_ACTIONS: readonly string[] = [
  * the update from inside the app (its status, Check again, the switch, Update).
  */
 export const MACHINE_PREFIX = "/api/v1/machine/";
-export const MACHINE_ACTIONS: readonly string[] = [
+const MACHINE_ACTIONS: readonly string[] = [
   "pref",
   "terminal",
   "apps",
@@ -96,15 +96,15 @@ export const MACHINE_ACTIONS: readonly string[] = [
   "updates_switch",
   "update",
 ];
-export const HEALTHZ_PATH = "/healthz";
-export const WELL_KNOWN_PATH = "/.well-known/ttasks";
-export const ASSET_PREFIX = "/assets/";
+const HEALTHZ_PATH = "/healthz";
+const WELL_KNOWN_PATH = "/.well-known/ttasks";
+const ASSET_PREFIX = "/assets/";
 /**
  * The page's own routes (`/s/:space/…`), which a reload or a link asks for: the shell. At
  * most five plain segments after the space (`area/<id>/project/<id>/library`), so the shape alone
  * decides and no other path becomes the shell.
  */
-export const APP_ROUTE = /^\/s\/[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_-]{1,64}){0,5}\/?$/;
+const APP_ROUTE = /^\/s\/[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_-]{1,64}){0,5}\/?$/;
 
 /** What a request presents, before any byte of its body is read. */
 export interface RequestFacts {
@@ -126,7 +126,7 @@ export interface RequestFacts {
 }
 
 /** The headers a request may carry once at most: the ones the checks and the routes read. */
-export const SINGLE_HEADERS: ReadonlySet<string> = new Set([
+const SINGLE_HEADERS: ReadonlySet<string> = new Set([
   "host",
   "origin",
   "sec-fetch-site",
@@ -172,7 +172,7 @@ export type Verdict =
     };
 
 /** The route a path names, by its shape alone. */
-export function routeOf(path: string, files: Pick<RouteTable, "hasFile">): Route {
+function routeOf(path: string, files: Pick<RouteTable, "hasFile">): Route {
   if (path === PROBE_PATH) return "probe";
   if (path === REDEEM_PATH) return "redeem";
   if (path === WS_TICKET_PATH) return "ws_ticket";

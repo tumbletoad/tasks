@@ -105,9 +105,9 @@ export interface AgentAppsHost {
  * `file_unreadable` (setup cannot read the file as it is now), `other_space`, `several` (one of
  * several Claude Desktop files: the person picks), or one of setup's other refusals.
  */
-export type Why = string;
+type Why = string;
 
-export interface Part {
+interface Part {
   /** On now. */
   readonly on: boolean;
   /** What turning it over does; null when the page cannot turn it over. */
@@ -144,13 +144,13 @@ export interface Part {
 }
 
 /** One settings file of a home that needs something (setup/answer.ts `FileNeed`). */
-export interface FilePart {
+interface FilePart {
   readonly file: string;
   readonly why?: Why;
   readonly on?: "add" | "grant" | "repair";
 }
 
-export interface AppRow {
+interface AppRow {
   readonly key: string;
   readonly app: AgentApp | "t3";
   readonly label: string;
@@ -180,14 +180,14 @@ export interface AppsView {
   readonly record?: string;
 }
 
-export interface AppsChange {
+interface AppsChange {
   readonly key: string;
   readonly part: "open" | "tools";
   readonly on: boolean;
   readonly plan: string;
 }
 
-export interface AppsOutcome {
+interface AppsOutcome {
   readonly key: string;
   readonly part: "open" | "tools";
   readonly result: "done" | "failed";

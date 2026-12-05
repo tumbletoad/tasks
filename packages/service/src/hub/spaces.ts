@@ -158,11 +158,11 @@ export { readWriterHolder as readHolder, type WriterHolder } from "@ttasks/stora
 /** A space's open, its writer and a migration included, gets this long. */
 export const SPACE_OPEN_TIMEOUT_MS = 30_000;
 /** A space's close gets this long. A close that does not finish keeps the worker, and its lock. */
-export const SPACE_CLOSE_TIMEOUT_MS = 10_000;
+const SPACE_CLOSE_TIMEOUT_MS = 10_000;
 /** How often an open space checks whether its next daily backup is due (after 03:00). */
-export const DAILY_CHECK_MS = 3_600_000;
+const DAILY_CHECK_MS = 3_600_000;
 /** A space's readable files get this long to end their pass when it closes, then they are stopped. */
-export const PROJECTION_STOP_MS = 5_000;
+const PROJECTION_STOP_MS = 5_000;
 
 /** One registered space (`[[spaces]]`): its folder opens only as the space `id` names. */
 export interface SpaceEntry {
@@ -176,7 +176,7 @@ export interface SpaceEntry {
  * The states, and `read_only`: the space is served, at its revision, but takes no write, for
  * the reason given (a read-only copy, another machine's space, a failed migration).
  */
-export type SpaceState = "opening" | "open" | "read_only" | "unavailable" | "closing" | "closed";
+type SpaceState = "opening" | "open" | "read_only" | "unavailable" | "closing" | "closed";
 
 /**
  * Names the copy a space is served from: its folder, its authority and its restore mark. It stays
@@ -324,7 +324,7 @@ export interface OpeningSpace {
  * tried again by itself after these delays, so a local folder does not stay read-only until the
  * person acts.
  */
-export const RECHECK_DELAYS_MS: readonly number[] = [5_000, 20_000, 60_000, 300_000];
+const RECHECK_DELAYS_MS: readonly number[] = [5_000, 20_000, 60_000, 300_000];
 
 /** How a person has a failed migration tried again now: `space/open`'s option. */
 export const RETRY_MIGRATION = `${CLI_NAME} space open <folder> --retry-migration`;
