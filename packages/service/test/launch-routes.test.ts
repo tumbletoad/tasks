@@ -546,7 +546,7 @@ describe("[A4.5.routes.service] Open and Copy through the service: golden argv, 
                 "--",
                 ...gio,
               ]
-            : gio,
+            : ["/usr/bin/open", url],
       );
       const query = new URL(url).searchParams;
       expect(url.startsWith("claude-cli://open?cwd=")).toBe(true);
