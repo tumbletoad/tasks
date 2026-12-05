@@ -631,3 +631,86 @@ test.describe("[S3.files.settings] Settings refreshes a tree space's readable fi
     });
   });
 });
+
+test.describe("[S2.tree.e2e.move-lands] a task moved into a project shows at once where the move puts it, so the rows there stay under a press when the move lands", () => {
+  test("a press on a row's check circle, held while the move of another task into its project lands, checks that row's task off", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const [first, second, moved, later] = [
+      "Outline the essay on bridges",
+      "Find a title for the bridges essay",
+      "Collect the bridge photographs",
+      "Ask the editor about the deadline",
+    ];
+    // The feed's messages wait while `held` is set, and then come in their order.
+    let held: string[] | undefined;
+    let toPage: (message: string) => void = () => undefined;
+    await page.routeWebSocket(/\/api\/v1\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      toPage = (message) => {
+        ws.send(message);
+      };
+      server.onMessage((message) => {
+        if (held === undefined) ws.send(message);
+        else held.push(String(message));
+      });
+    });
+    const still = (p: Page) =>
+      p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => a))));
+    const capture = async (p: Page, title: string, where: string) => {
+      await adding(p).fill(title);
+      await adding(p).press("Enter");
+      await expect(toast(p)).toHaveText(`Added to ${where}`);
+    };
+    await open(page, world, at(tree, tree.essays).slice(`/s/${tree.id}`.length));
+    await capture(page, first, "Essays");
+    await capture(page, second, "Essays");
+    // The first task of Writing itself: its place there sorts before every task in Essays.
+    await goTo(page, tree.writing);
+    await capture(page, moved, "Writing");
+    const ref = await row(page, moved).getAttribute("data-task");
+    if (ref === null) throw new Error("the captured task's row names no task");
+
+    // The service makes the move into Essays and answers; its change in the feed is still on its
+    // way while the person goes there.
+    const card = await openRow(page, ref);
+    held = [];
+    const answered = page.waitForResponse("**/api/v1/op/task.update");
+    await card.getByRole("button", { name: "Project, Writing" }).click();
+    await page.keyboard.type("Essays");
+    await expect(page.getByRole("option").first()).toHaveText("Writing › Essays");
+    await page.keyboard.press("Enter");
+    expect((await answered).status()).toBe(200);
+    await card.locator('[data-part="window-close"]').click();
+    await expect(card).toHaveCount(0);
+    await goTo(page, tree.essays);
+    const titles = main(page).locator('li[data-task] [data-part="title"]');
+    const bridges = titles.filter({ hasText: /bridge|editor/ });
+    // At once where the service puts it: after every task already there.
+    await expect(bridges).toHaveText([first, second, moved]);
+    await still(page);
+    await picture(page, "tree-move-lands-1440.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await still(page);
+    await picture(page, "tree-move-lands-390.png");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // The press goes down on the first row's check circle, the move lands, and the press comes up.
+    await row(page, first).locator('[data-part="check"]').hover();
+    await page.mouse.down();
+    // A task added after the move answered: the feed brings it after the move's own change.
+    await world.op(tree.id, "task.add", { tasks: [{ title: later, under: tree.essays.id }] });
+    const waiting = held;
+    held = undefined;
+    for (const message of waiting) toPage(message);
+    await expect(row(page, later)).toBeVisible();
+    // A row that moved slides to its place: the press comes up once every row stands still.
+    await still(page);
+    await page.mouse.up();
+
+    await expect(toast(page)).toHaveText("Checked off");
+    await expect(bridges).toHaveText([second, moved, later]);
+  });
+});
