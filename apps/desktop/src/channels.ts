@@ -12,7 +12,7 @@ export const SCALE = "ttasks:scale";
 export const SCALED = "ttasks:scaled";
 export const THEME = "ttasks:theme";
 export const SETTINGS = "ttasks:settings";
-export const BUILD_ARGUMENT = "--ttasks-build=";
+const BUILD_ARGUMENT = "--ttasks-build=";
 
 /** The argument that carries `build`: its version and its build label, apart by a space. */
 export const buildArgument = (build: { readonly version: string; readonly build: string }) =>

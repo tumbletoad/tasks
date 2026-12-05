@@ -45,7 +45,7 @@ export const PAGE_BYTES = 4_000;
 /** The prefix of an item's line: reference, author's label aside, date, kind and range. */
 export const ITEM_BYTES = 96;
 /** Each line of a text: its indent and its newline. */
-export const LINE_BYTES = 3;
+const LINE_BYTES = 3;
 /** Each section's title line. */
 export const SECTION_BYTES = 64;
 /** The least of a text a page takes when it starts a part of it there. */
@@ -126,7 +126,7 @@ const utf8 = (text: string): number => Buffer.byteLength(text, "utf8");
 export const textCost = (text: string): number => utf8(text) + LINE_BYTES * text.split("\n").length;
 
 /** The part of a text a page holds: code points `from` up to `to` of `of`. */
-export interface Slice {
+interface Slice {
   readonly from: number;
   readonly to: number;
   readonly of: number;

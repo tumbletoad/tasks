@@ -138,7 +138,7 @@ export function bootstrapName(build: BuildKind, kind: InstallerKind): string {
   return build === "test" ? `install-test.${kind}` : bootstrapFile(kind);
 }
 
-export const BOOTSTRAP_TEMPLATES: Readonly<Record<InstallerKind, string>> = {
+const BOOTSTRAP_TEMPLATES: Readonly<Record<InstallerKind, string>> = {
   sh: fileURLToPath(new URL("./bootstrap.sh", import.meta.url)),
   ps1: fileURLToPath(new URL("./bootstrap.ps1", import.meta.url)),
 };

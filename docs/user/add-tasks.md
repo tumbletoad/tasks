@@ -32,7 +32,7 @@ Press × on a chip to keep its words as text. `?` lists the shortcuts with every
 ## More than a title
 
 Press the **+** beside the field, or Ctrl+Enter in it, to write the new task in its own window,
-with a brief (one line on what done looks like) and a description. What you typed comes along.
+with a brief and a description. What you typed comes along.
 The window keeps your draft if you leave it, until you press **Add task** or **Discard**.
 
 When you paste more than a line into the field, the first line becomes the title and the rest

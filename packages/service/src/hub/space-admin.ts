@@ -53,7 +53,7 @@ export type AdminJob =
       readonly served: boolean;
     };
 
-export interface AdminBackup {
+interface AdminBackup {
   readonly name: string;
   readonly kind: string;
   readonly created_at: string;
@@ -85,7 +85,7 @@ export const historyView = (history: BackupHistory): AdminHistory => ({
 });
 
 /** A published export bundle, as the CLI shows it. */
-export interface AdminExport {
+interface AdminExport {
   readonly name: string;
   readonly file: string;
   readonly mode: string;

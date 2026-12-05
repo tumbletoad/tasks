@@ -12,18 +12,8 @@ export {
   type UsableSpace,
 } from "./handlers.ts";
 export { principalOf, isUserClass, type Caller, type Principal } from "./caller.ts";
-export { dueDate, localTimeZone } from "./dates.ts";
+export { readAgentSessions, readT3Threads, type T3ThreadRow } from "./read.ts";
 export {
-  readAgentSessions,
-  readSpace,
-  readT3Threads,
-  type AgentSessionRow,
-  type SpaceFacts,
-  type T3ThreadRow,
-} from "./read.ts";
-export {
-  BOUND_BY,
-  UNBOUND_REASONS,
   type Binding,
   type BoundBy,
   type Decision,

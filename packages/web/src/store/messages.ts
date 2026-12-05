@@ -12,13 +12,13 @@ export interface MachinePreference {
 }
 
 /** This machine's settings of the page, after `hello` and again on each change. */
-export interface MachineMessage {
+interface MachineMessage {
   readonly type: "machine";
   readonly preferences: readonly MachinePreference[];
 }
 
 /** The Agent Monitor's view for an Agents page (store/agents.ts). */
-export interface AgentsMessage {
+interface AgentsMessage {
   readonly type: "agents";
   readonly view: AgentsView;
 }

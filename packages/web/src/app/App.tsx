@@ -59,7 +59,7 @@ export function App({
 }
 
 /** The page a browser without a token sees. The desktop window signs in again by itself. */
-export function SignedOutPage() {
+function SignedOutPage() {
   const t = useT();
   useEffect(() => {
     desktop?.signIn();

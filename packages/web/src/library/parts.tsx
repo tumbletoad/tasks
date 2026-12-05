@@ -26,7 +26,7 @@ const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
 ];
 
 /** "2 days ago", "yesterday", "now": how long ago `at` was, in the largest whole unit. */
-export function ago(at: number, now: number, intl: IntlShape): string {
+function ago(at: number, now: number, intl: IntlShape): string {
   const past = Math.max(0, now - at);
   for (const [unit, ms] of UNITS) {
     if (past >= ms)

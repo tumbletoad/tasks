@@ -58,7 +58,7 @@ export interface SpaceInfo {
   readonly name: string;
 }
 
-export interface FixtureTask {
+interface FixtureTask {
   readonly id: string;
   readonly ref: string;
   readonly title: string;

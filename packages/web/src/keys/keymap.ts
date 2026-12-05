@@ -185,7 +185,7 @@ export interface KeyPress {
 }
 
 /** Whether `press` is `binding`. */
-export function matches(press: KeyPress, binding: Binding): boolean {
+function matches(press: KeyPress, binding: Binding): boolean {
   // AltGr reports Ctrl and Alt on Windows: it types characters, it is not a command.
   const altGr = press.getModifierState?.("AltGraph") === true;
   const mod = !altGr && (press.ctrlKey || press.metaKey);
@@ -206,7 +206,7 @@ const OWN_KEYS =
   '[role="combobox"], [role="spinbutton"], [role="slider"], [role="textbox"]';
 
 /** Whether focus is where a person types: a text field, or a widget that takes characters. */
-export function inField(target: EventTarget | null | undefined): boolean {
+function inField(target: EventTarget | null | undefined): boolean {
   if (typeof Element === "undefined" || !(target instanceof Element)) return false;
   if (target instanceof HTMLElement && target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;

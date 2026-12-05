@@ -18,9 +18,9 @@ import css from "./Shell.module.css";
 const styles = classes(css, ["edge"]);
 
 /** In CSS pixels: the narrowest that still reads, the usual, and the widest at any window size. */
-export const SIDEBAR_LEAST = 208;
-export const SIDEBAR_USUAL = 260;
-export const SIDEBAR_MOST = 440;
+const SIDEBAR_LEAST = 208;
+const SIDEBAR_USUAL = 260;
+const SIDEBAR_MOST = 440;
 /** The room the list keeps beside the menu, its gutters included. */
 const LIST_LEAST = 640;
 /** An arrow key's step. */
@@ -29,14 +29,14 @@ const STEP = 16;
 const NAME = "sidebar.width";
 
 /** The widest the menu may be in a window `viewport` wide. */
-export const widestIn = (viewport: number): number =>
+const widestIn = (viewport: number): number =>
   Math.max(SIDEBAR_LEAST, Math.min(SIDEBAR_MOST, Math.floor(viewport) - LIST_LEAST));
 
 const within = (width: number, most: number): number =>
   Math.round(Math.min(most, Math.max(SIDEBAR_LEAST, width)));
 
 /** The kept width, or the usual one: anything read back that is not a width in bounds is dropped. */
-export function readSidebarWidth(kept: Kept = browserKept): number {
+function readSidebarWidth(kept: Kept = browserKept): number {
   const value = Number(kept.read(NAME));
   return Number.isFinite(value) ? within(value, SIDEBAR_MOST) : SIDEBAR_USUAL;
 }

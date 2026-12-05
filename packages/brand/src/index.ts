@@ -33,8 +33,8 @@ export const ANDROID_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
 export const DESKTOP_APP_ID = `com.tumbletoad.${PRODUCT_ID}`;
 
 /**
- * The public repository whose GitHub Releases ship the builds: the one-line install fetches from
- * its release page by the release's exact tag.
+ * The public repository, `owner/name` on GitHub. Its releases ship the builds and updates, and
+ * every link to the source, the licence or a release is made from it.
  */
 export const RELEASE_REPOSITORY = "tumbletoad/tasks";
 

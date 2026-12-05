@@ -38,44 +38,19 @@ The Linux `success-tool-call` and `resume` fixtures are **not a recorded pair**:
 
 No recorded run ended inside a line: both CLIs wrote whole lines, also when killed. The truncated fixtures are therefore cut by the sanitiser, to give parsers a kill in mid-write (`final_line: "cut-by-sanitiser"` in the index). A real partial line would be kept as `partial-from-run`.
 
-## How the sanitiser made them
+## How they were made
 
-The lab's sanitiser wrote every value by the fixture schema `tests/stream-schema.ts`, which stays with the content check. The schema is an explicit allow-list of fields per CLI and event type, and each allowed field has exactly one treatment with a fixed output: a known field never lets an observed value through.
+The lab's sanitiser wrote every value by the fixture schema `tests/stream-schema.ts`: an
+allow-list of fields per CLI and event type, each with one treatment and a fixed output, so no
+observed value passes through. The event order, the number of lines, the field names, their
+order and JSON types are the run's own; the CLI version strings stay, so a parser knows which
+version a shape came from. Every fixture's session or thread ID is `…000000000001`, the first ID
+of its stream.
 
-| Treatment | Fields (examples) | Input it takes | Output |
-|---|---|---|---|
-| enum | `stop_reason`, `terminal_reason`, `result` `subtype`, `permissionMode`, `role`, MCP `status` and `source`, item `status`, the probe's tool and server names, `error` | a string from an explicit vocabulary | the value, else `unknown-value` (any other value or type) |
-| bool | `is_error`, `is_api_error_message`, `completed` | a boolean | the value, else `null` |
-| int | `exit_code`, `api_error_status` (100 to 599), `num_turns`, subagent counts | an integer in range | the value, else `null` |
-| null | `container`, `stop_details`, `diagnostics`, `fallback_credit`, `structured_content` | only ever seen as null | `null` |
-| const | settings (`output_style`, `fast_mode_state`, `view_mode`, `thinking_display`, the boolean flags of `init`), `apiKeySource`, `provider`, `costBasis`, inference metadata (`service_tier`, `inference_geo`, `speed`), rate-limit account state | anything | one fixed value (`fixture-setting`, `false`, `fixture-provider`, `fixture-inference`, `fixture_state`, …) |
-| name | `model`, `canonicalModel`, `rateLimitType` | anything | `fixture-model`, `fixture-model-2`, …, `fixture_window`, consistent within a stream (`<synthetic>` stays) |
-| path | `cwd`, `original_cwd`, every other path | anything | `C:\fixture\work`, `C:\fixture\path-<n>` (Windows) or `/fixture/…` (Linux), consistent within a stream |
-| version | `claude_code_version`, the probe's `serverInfo.version` | a strict `major.minor.patch[-tag]` string | the value, else `0.0.0` |
-| id | session, event, thread, message, tool-use, request and item IDs | anything | a synthetic ID by the field's meaning (`00000000-0000-4000-8000-<n>`, `msg_fixture<n>`, `toolu_fixture<n>`, `req_fixture<n>`, `item_<n>`), consistent within a stream, never any part of the input |
-| time | `timestamp`, `credential_expires_at`, `resetsAt` | anything | the fixed series from `2026-01-01T00:00:00.000Z` (+1 s) or epoch `1767225600` (+1 h) |
-| text, error, signature | every model- or tool-written text, error messages, thinking signatures | anything | `Fixture text.`, `Fixture error message (<class>).` with a class from a fixed list, `fixture-signature` (an empty string stays empty) |
-| number | token counts, request counts, durations, costs, limits, ratios | anything | one fixture number per kind (`100` tokens, `1000` ms, `0.001` USD, …): the type stays, the measurement goes |
-| list | `tools`, `matches`, `capabilities`, `skills`, `agents`, `plugins`, slash commands, `additional_directories` | a list | rebuilt from a fixture vocabulary: a few invented entries plus the probe's own tools the input named; never the observed list (an empty list stays empty) |
-
-Containers: an object keeps only its allowed fields; a map whose keys are data (`modelUsage`, `memory_paths`, `unifiedWindows`, `wire_tool_inputs`, `by_type`) gets synthetic keys; `mcp_servers` keeps the probe server `ttasks` only; a content block or item of an unknown type keeps only `{"type":"unknown-value"}`; an event type the schema does not know becomes `{"type":"unknown-event"}`.
-
-The inventory (`fields-<os>.json`) records, per event key and field path, the JSON types seen and what was really done (`kept`, `placeholder`, `fixture-value`, `synthetic-id`, `rebuilt-list`, `dropped`, …). A field name that is not on the allow-list is never written: it shows as `<unknown-<n>>` with its JSON type, and map keys show as `<map-key>`. In these recordings nothing was dropped.
-
-The event order, the number of lines, the field names, their order and JSON types are the run's own. The session or thread ID is the first ID of each stream, so every fixture's session or thread ID is `…000000000001`.
-
-The CLI version strings stay, so a parser knows which version a shape came from.
-
-## Content check
-
-`tests/stream-content.test.ts` runs in CI on every machine. Two layers:
-
-1. **A scan** of each fixture line, parsed: every key and every string value, decoded, is checked separately for a home path (`/home/<name>`, `/Users/<name>`, `/root`, `C:\Users`), an e-mail address, a token or key shape, an IPv4 or IPv6 address, or the user name, host name or home folder of the machine it runs on (a deny-list built at run time and never written down). A cut final line is scanned raw and with its JSON escapes decoded. The inventories and indexes get the same scan.
-2. **Structural assertions** (`tests/stream-schema.ts`): every value in a fixture event must be one its treatment can produce (an ID of the fixture pattern, a time of the fixed series, a fixture text, a vocabulary value, a fixture number, a rebuilt list); every field must be on the allow-list; every inventory path must be a schema path or a placeholder; every index field must be a known kind of value. A truncated fixture must be its source stream with the last line cut.
-
-The scan cannot recognise an arbitrary private name (a person, a customer, a project) in a field whose values the structure does not constrain: it knows shapes and this machine's names only. The structural assertions are the guarantee: in the stream fixtures no string field is free. The index's `case` and `note` texts were written by the lab's own code.
-
-The lab ran both layers before it published anything: every output was built and checked in the run's scratch folder, and only when all passed were they copied here. Raw streams never left their scratch folder, and the Linux recordings were sanitised on the machine that made them.
+`tests/stream-content.test.ts` scans every fixture for home paths, addresses, tokens and this
+machine's names, and checks every value against the schema. The scan cannot recognise an
+arbitrary private name; the schema is the guarantee, because no string field in the stream
+fixtures is free.
 
 ## Regenerating
 

@@ -26,7 +26,7 @@ import {
 } from "../src/index.ts";
 
 /** The service died here. Thrown by every call of a dead service. */
-export class Crash extends Error {
+class Crash extends Error {
   override readonly name = "Crash";
 }
 
@@ -588,7 +588,7 @@ export class World {
 }
 
 /** Lets every promise, stream and immediate the last step started run. */
-export async function flush(): Promise<void> {
+async function flush(): Promise<void> {
   for (let i = 0; i < 8; i += 1) {
     await new Promise<void>((resolve) => setImmediate(resolve));
   }

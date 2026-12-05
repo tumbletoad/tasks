@@ -76,7 +76,7 @@ export function treePlaces(
 }
 
 /** What a typed path reads as in the list's names: "a/b" as "a › b". */
-export function asPath(input: string, t: Translate): string {
+function asPath(input: string, t: Translate): string {
   const parts = input
     .split("/")
     .map((part) => part.trim())
