@@ -7,8 +7,9 @@ name: build
 # second build compared byte for byte. On Linux, M1.10's acceptance, the space
 # verbs and M2.08's launch shim then run against the built folder through its launcher (pnpm accept
 # build --installed). Windows runners are elevated, and the service refuses to run
-# elevated (A2 3.3.1), so the service-backed acceptance runs on a real Windows machine instead; macOS is build
-# only (A7 3.8).
+# elevated (A2 3.3.1), so the service-backed acceptance runs on a real Windows machine instead. On
+# macOS the app, unpacked from the archive as the updater unpacks it, passes codesign's strict
+# check and its window starts.
 #
 # The archives and SHA256SUMS are kept for three days. The test signatures are not uploaded: a
 # release is built, checked and signed by release.yml.
@@ -80,6 +81,14 @@ jobs:
             codesign -dv --verbose=2 "$node" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
             grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/codesign.txt"
           done
+
+      # TTasks.app unpacked from the archive with its frameworks' links made from manifest.json, as a
+      # person's install makes them: its ad hoc signature passes `codesign --verify --deep --strict`,
+      # the window says `ready`, a second start is handed to it, and --ttasks-quit closes it
+      # (tests/desktop/smoke-mac.ts).
+      - name: The unpacked Mac app verifies, its window says ready, and a second start is handed to it
+        if: matrix.platform == 'darwin-arm64'
+        run: pnpm desktop-smoke-mac dist
 
       - name: The CLI's acceptance, the space verbs and the launch shim against the built version folder
         if: matrix.accept

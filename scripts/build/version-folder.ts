@@ -12,9 +12,10 @@
 //   lib/mcp-offline.json          its offline answers, stamped with this build
 //   ui/index.html, ui/assets/*    the page (packages/web), which the service serves
 //   ui/manifest.webmanifest, ui/icon*  its web app manifest and icons
-//   app/                          Linux and Windows: the desktop window, Electron with our
-//                                 resources/app (apps/desktop/build.ts), its binary
-//                                 app/ttasks-app (app/ttasks-app.exe on Windows)
+//   app/                          the desktop window, Electron with our resources/app
+//                                 (apps/desktop/build.ts): its binary app/ttasks-app
+//                                 (app/ttasks-app.exe on Windows), or on macOS app/TTasks.app,
+//                                 signed ad hoc, whose frameworks' links manifest.json lists
 //   licenses/node.txt             Node's licence, from its archive
 //   LICENSE, NOTICE               TTasks's
 //   THIRD_PARTY.txt               the npm packages in lib/ and ui/, with their licences
@@ -22,7 +23,7 @@
 //
 // `native/` (empty unless a fallback SQLite binding is needed) is not made: an archive
 // holds no empty folder, and a build has none yet.
-import { closeSync, existsSync, readFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, readFileSync, statSync, symlinkSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
@@ -35,7 +36,7 @@ import {
 import { createFile, makeDir } from "../../packages/files/src/index.ts";
 import type { FileEntry } from "./archive.ts";
 import { osOf, type Platform } from "./platforms.ts";
-import { APP_EXECUTABLES } from "../../apps/desktop/build.ts";
+import type { AppFolder } from "../../apps/desktop/build.ts";
 
 /** Folders whose file names the bundlers pick (content hashes): checked as a whole, not by name. */
 const BUNDLED_FOLDERS = ["lib/chunks/", "ui/assets/", "app/"] as const;
@@ -70,16 +71,14 @@ export function plannedFiles(platform: Platform): string[] {
   ].sort();
 }
 
-/** The files that carry the exec bit in a POSIX archive. Windows needs none. */
+/**
+ * The files outside `app/` that carry the exec bit in a POSIX archive (the app's own say which of
+ * theirs do). Windows needs none.
+ */
 export function executables(platform: Platform): ReadonlySet<string> {
   return platform === "win-x64"
     ? new Set()
-    : new Set([
-        `bin/${PRODUCT_ID}`,
-        `bin/${PRODUCT_ID}-launchd`,
-        "runtime/node",
-        ...APP_EXECUTABLES.map((file) => `app/${file}`),
-      ]);
+    : new Set([`bin/${PRODUCT_ID}`, `bin/${PRODUCT_ID}-launchd`, "runtime/node"]);
 }
 
 /** Where each file comes from: a file on disk, or text the build wrote. */
@@ -109,8 +108,8 @@ export interface FolderInput {
   readonly ui: { readonly out: string; readonly files: readonly string[] };
   readonly thirdParty: string;
   readonly repoRoot: string;
-  /** The desktop window's files, relative to `app/` (Linux and Windows; apps/desktop/build.ts). */
-  readonly app?: ReadonlyMap<string, Buffer>;
+  /** The desktop window's files and links, relative to `app/` (apps/desktop/build.ts). */
+  readonly app?: AppFolder;
 }
 
 /** Every file of the folder but manifest.json, with its source. */
@@ -138,7 +137,7 @@ export function folderSources(input: FolderInput): Map<string, Source> {
   sources.set("LICENSE", { file: join(input.repoRoot, "LICENSE") });
   sources.set("NOTICE", { file: join(input.repoRoot, "NOTICE") });
   sources.set("THIRD_PARTY.txt", { text: input.thirdParty });
-  for (const [file, data] of input.app ?? []) sources.set(`app/${file}`, { data });
+  for (const [file, { data }] of input.app?.files ?? []) sources.set(`app/${file}`, { data });
   return sources;
 }
 
@@ -168,7 +167,12 @@ function writeNewFile(to: string, bytes: Uint8Array, mode: number): void {
 export function assembleVersionFolder(out: string, input: FolderInput): VersionManifest {
   if (existsSync(out)) throw new Error(`${out} already exists`);
   const sources = folderSources(input);
-  const exec = executables(input.platform);
+  const exec = new Set(executables(input.platform));
+  if (input.platform !== "win-x64") {
+    for (const [file, { exec: program }] of input.app?.files ?? []) {
+      if (program) exec.add(`app/${file}`);
+    }
+  }
   for (const [rel, source] of [...sources].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const to = join(out, ...rel.split("/"));
     // Folders 0755 and files 0644 or 0755, exactly, whatever the umask: the archive sets the same
@@ -181,6 +185,11 @@ export function assembleVersionFolder(out: string, input: FolderInput): VersionM
           ? source.data
           : Buffer.from(source.text, "utf8");
     writeNewFile(to, bytes, exec.has(rel) ? 0o755 : 0o644);
+  }
+  for (const [path, target] of input.app?.links ?? []) {
+    const at = join(out, "app", ...path.split("/"));
+    makeDir(dirname(at), 0o755);
+    symlinkSync(target, at);
   }
   const planned = plannedFiles(input.platform);
   const present = listFolder(out).files;
@@ -203,16 +212,18 @@ export function assembleVersionFolder(out: string, input: FolderInput): VersionM
   });
 }
 
-/** A version folder's files as archive entries, with the exec bits of the POSIX executables. */
+/**
+ * A version folder's files as archive entries, each with the mode the build gave it. Its links
+ * stay out: manifest.json lists them, and whoever unpacks the archive makes them.
+ */
 export function folderEntries(dir: string, platform: Platform): FileEntry[] {
   const listing = listFolder(dir);
   if (listing.problems.length > 0) throw new Error(listing.problems.join("; "));
-  const exec = executables(platform);
-  return listing.files.map((rel) => ({
-    path: rel,
-    data: readFileSync(join(dir, ...rel.split("/"))),
-    mode: exec.has(rel) ? 0o755 : 0o644,
-  }));
+  return listing.files.map((rel) => {
+    const path = join(dir, ...rel.split("/"));
+    const program = platform !== "win-x64" && (statSync(path).mode & 0o111) !== 0;
+    return { path: rel, data: readFileSync(path), mode: program ? 0o755 : 0o644 };
+  });
 }
 
 /** Files the scan skips: Node's own binary and licence, which the build does not make. */

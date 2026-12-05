@@ -85,6 +85,7 @@ import {
   commandFolder,
   isVersionName,
   MANIFEST_FILE,
+  placeLinks,
   readVersionManifest,
   versionLauncher,
 } from "./folder.ts";
@@ -786,9 +787,14 @@ function othersCanChange(folder: string): boolean {
 
 /**
  * Unpacks checked entries into the new folder `dir`, creating every folder and file exclusively
- * with exactly its mode, whatever the umask (@ttasks/files, A2 3.2.2 rule 5).
+ * with exactly its mode, whatever the umask (@ttasks/files, A2 3.2.2 rule 5). The links its
+ * manifest.json lists come after, from placeLinks.
  */
-function unpack(entries: readonly ReadEntry[], dir: string, platform: NodeJS.Platform): void {
+export function unpack(
+  entries: readonly ReadEntry[],
+  dir: string,
+  platform: NodeJS.Platform,
+): void {
   makeDir(dir, 0o755, { recursive: false, platform });
   for (const entry of entries) {
     const path = join(dir, ...entry.path.split("/"));
@@ -1623,6 +1629,7 @@ async function installArchive(
           5,
         );
       }
+      placeLinks(staging, manifest);
       const unpacked = checkVersionFolder(staging);
       if (unpacked.length > 0) {
         throw new InstallError(

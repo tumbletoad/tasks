@@ -6,8 +6,10 @@
 // protocol range, whether its service notes that it was seen working) and the SHA-256 of every
 // other file in the folder. Its `files` map holds one entry
 // per line, `    "<path>": "<hex>",`, sorted, so the POSIX install script can read it with sed.
-// A path holds only `[A-Za-z0-9._-]` segments joined by `/`: no `.` or `..` segment, no leading
-// slash, nothing an install script would have to quote.
+// A path holds segments of `[A-Za-z0-9._()-]` words with one space between them, joined by `/`: no
+// `.` or `..` segment, no leading slash. The spaces and parentheses are the names Electron gives its
+// macOS helpers and framework. The macOS app's links are its `links` map, path to target, so that
+// no archive holds a link: the reader of an archive makes them after its files.
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -18,11 +20,12 @@ import {
   readFileSync,
   readlinkSync,
   readSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { PRODUCT_ID } from "@ttasks/brand";
-import { createFile } from "../hub/files.ts";
+import { createFile, makeDir } from "../hub/files.ts";
 import { HOME_MARKER } from "../hub/paths.ts";
 
 export const MANIFEST_FILE = "manifest.json";
@@ -45,6 +48,12 @@ export interface VersionManifest {
   readonly protocol: { readonly min: number; readonly max: number };
   /** Every other file of the folder: relative path to lowercase hex SHA-256. */
   readonly files: Readonly<Record<string, string>>;
+  /**
+   * The folder's links (the macOS app's frameworks): relative path to the target, read from the
+   * link's own folder. Both follow MANIFEST_PATH, so a target only goes down and stays inside the
+   * folder. Absent when the folder has none.
+   */
+  readonly links?: Readonly<Record<string, string>>;
 }
 
 export class ManifestError extends Error {
@@ -52,7 +61,8 @@ export class ManifestError extends Error {
 }
 
 /** A path the manifest may list. */
-export const MANIFEST_PATH = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+export const MANIFEST_PATH =
+  /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9._()-]+(?: [A-Za-z0-9._()-]+)*(?:\/[A-Za-z0-9._()-]+(?: [A-Za-z0-9._()-]+)*)*$/;
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const LABEL = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
@@ -81,6 +91,12 @@ export function serializeManifest(manifest: VersionManifest): string {
     protocol: { min: manifest.protocol.min, max: manifest.protocol.max },
     files,
   };
+  const links = Object.keys(manifest.links ?? {}).sort();
+  if (links.length > 0) {
+    const sorted = fileMap();
+    for (const path of links) sorted[path] = manifest.links?.[path] ?? "";
+    return `${JSON.stringify({ ...ordered, links: sorted }, null, 2)}\n`;
+  }
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 
@@ -93,7 +109,7 @@ export function parseManifest(text: string): VersionManifest {
     throw new ManifestError("manifest.json is not JSON");
   }
   if (!isRecord(json)) throw new ManifestError("manifest.json is not an object");
-  const { format, name, version, build, platform, node, sqlite, protocol, files } = json;
+  const { format, name, version, build, platform, node, sqlite, protocol, files, links } = json;
   if (format !== MANIFEST_FORMAT) throw new ManifestError("manifest.json has an unknown format");
   if (name !== PRODUCT_ID) throw new ManifestError("manifest.json names another product");
   for (const [field, value] of Object.entries({ version, build, platform, node, sqlite })) {
@@ -119,6 +135,28 @@ export function parseManifest(text: string): VersionManifest {
     }
     listed[path] = digest;
   }
+  const linked = fileMap();
+  if (links !== undefined) {
+    if (!isRecord(links)) throw new ManifestError("manifest.json has no valid link list");
+    for (const [path, target] of Object.entries(links)) {
+      if (!MANIFEST_PATH.test(path) || path === MANIFEST_FILE || Object.hasOwn(listed, path)) {
+        throw new ManifestError("manifest.json lists a link it may not list");
+      }
+      if (typeof target !== "string" || !MANIFEST_PATH.test(target)) {
+        throw new ManifestError("manifest.json lists a link that leads out of its folder");
+      }
+      linked[path] = target;
+    }
+    // Every path is made where it is written: none may lie inside a link.
+    for (const path of [...Object.keys(listed), ...Object.keys(linked)]) {
+      const parts = path.split("/");
+      for (let i = 1; i < parts.length; i += 1) {
+        if (Object.hasOwn(linked, parts.slice(0, i).join("/"))) {
+          throw new ManifestError("manifest.json lists a path inside a link");
+        }
+      }
+    }
+  }
   return {
     format: MANIFEST_FORMAT,
     name: PRODUCT_ID,
@@ -129,6 +167,7 @@ export function parseManifest(text: string): VersionManifest {
     sqlite: sqlite as string,
     protocol: { min: protocol["min"] as number, max: protocol["max"] as number },
     files: listed,
+    ...(Object.keys(linked).length > 0 ? { links: linked } : {}),
   };
 }
 
@@ -163,13 +202,16 @@ export function sha256File(path: string): string {
 export interface FolderListing {
   /** Every regular file, as a sorted forward-slash path relative to the folder. */
   readonly files: string[];
-  /** One message per entry that is no plain file or folder: a link, a junction, a device. */
+  /** Every link, by its path relative to the folder, with its target as written. */
+  readonly links: Readonly<Record<string, string>>;
+  /** One message per entry that is no plain file, folder or link: a junction, a device. */
   readonly problems: string[];
 }
 
-/** Lists a folder without following links: a link anywhere below it is a problem, never a file. */
+/** Lists a folder without following links: a link is listed with its target, never walked. */
 export function listFolder(folder: string): FolderListing {
   const files: string[] = [];
+  const links = fileMap();
   const problems: string[] = [];
   const walk = (rel: string): void => {
     const entries = readdirSync(rel === "" ? folder : join(folder, ...rel.split("/")), {
@@ -177,8 +219,13 @@ export function listFolder(folder: string): FolderListing {
     });
     for (const entry of entries) {
       const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isSymbolicLink()) problems.push(`linked: ${path}`);
-      else if (entry.isDirectory()) walk(path);
+      if (entry.isSymbolicLink()) {
+        try {
+          links[path] = readlinkSync(join(folder, ...path.split("/"))).replaceAll("\\", "/");
+        } catch {
+          problems.push(`not a file: ${path}`);
+        }
+      } else if (entry.isDirectory()) walk(path);
       else if (entry.isFile()) files.push(path);
       else problems.push(`not a file: ${path}`);
     }
@@ -186,15 +233,15 @@ export function listFolder(folder: string): FolderListing {
   walk("");
   files.sort();
   problems.sort();
-  return { files, problems };
+  return { files, links, problems };
 }
 
 /** What a build says of itself; the writer adds the rest. */
 export type ManifestFields = Omit<VersionManifest, "format" | "name" | "files">;
 
 /**
- * Hashes every file of `folder` and writes its manifest.json. The folder must hold no link and no
- * path the manifest cannot list. Returns the manifest written.
+ * Hashes every file of `folder`, reads its links, and writes its manifest.json. Every path and link
+ * target must be one the manifest can list. Returns the manifest written.
  */
 export function writeVersionManifest(folder: string, fields: ManifestFields): VersionManifest {
   const listing = listFolder(folder);
@@ -206,12 +253,18 @@ export function writeVersionManifest(folder: string, fields: ManifestFields): Ve
       throw new ManifestError(`a path the manifest cannot list: ${path}`);
     files[path] = sha256File(join(folder, ...path.split("/")));
   }
+  for (const [path, target] of Object.entries(listing.links)) {
+    if (!MANIFEST_PATH.test(path) || !MANIFEST_PATH.test(target)) {
+      throw new ManifestError(`a link the manifest cannot list: ${path} -> ${target}`);
+    }
+  }
   const manifest: VersionManifest = {
     format: MANIFEST_FORMAT,
     name: PRODUCT_ID,
     ...fields,
     protocol: { min: fields.protocol.min, max: fields.protocol.max },
     files,
+    ...(Object.keys(listing.links).length > 0 ? { links: listing.links } : {}),
   };
   // Checked by the same parser every reader uses, so the build never writes what they refuse.
   const text = serializeManifest(manifest);
@@ -229,7 +282,8 @@ export function writeVersionManifest(folder: string, fields: ManifestFields): Ve
 
 /**
  * Checks a version folder against its manifest.json: every listed file present and unchanged,
- * nothing else in the folder, no link anywhere. Returns one message per problem, sorted.
+ * every listed link there with its target, nothing else in the folder. Links are read, never
+ * followed. Returns one message per problem, sorted.
  */
 export function checkVersionFolder(folder: string): string[] {
   let manifest: VersionManifest;
@@ -252,7 +306,38 @@ export function checkVersionFolder(folder: string): string[] {
       problems.push(`changed: ${path}`);
     }
   }
+  problems.push(...linkProblems(listing.links, manifest.links));
   return problems.sort();
+}
+
+/** How the links found differ from those listed: one message per link. */
+export function linkProblems(
+  found: Readonly<Record<string, string>>,
+  listed: Readonly<Record<string, string>> = {},
+): string[] {
+  const problems: string[] = [];
+  for (const [path, target] of Object.entries(found)) {
+    if (!Object.hasOwn(listed, path)) problems.push(`linked: ${path}`);
+    else if (listed[path] !== target) problems.push(`changed: ${path}`);
+  }
+  for (const path of Object.keys(listed)) {
+    if (!Object.hasOwn(found, path)) problems.push(`missing: ${path}`);
+  }
+  return problems;
+}
+
+/**
+ * Makes the links `manifest` lists in `folder`, once its files are there, with the folders they sit
+ * in. A path that is already taken stops it: a staged folder holds nothing else.
+ */
+export function placeLinks(folder: string, manifest: VersionManifest): void {
+  for (const [path, target] of Object.entries(manifest.links ?? {}).sort(([a], [b]) =>
+    a < b ? -1 : 1,
+  )) {
+    const at = join(folder, ...path.split("/"));
+    makeDir(dirname(at), 0o755);
+    symlinkSync(target, at);
+  }
 }
 
 /**

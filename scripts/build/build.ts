@@ -2,7 +2,8 @@
 // with SHA256SUMS. Steps, each of which stops the build when it fails:
 //   1. the official Node for the platform, downloaded and verified (node-runtime.ts),
 //   2. the page (packages/web's buildWeb), the bundles (bundle.ts), the launchers
-//      (launchers.ts) and, on Linux, the desktop window on the pinned Electron (apps/desktop),
+//      (launchers.ts) and the desktop window on the pinned Electron (apps/desktop), on macOS
+//      signed ad hoc,
 //   3. the version folder with manifest.json (version-folder.ts), checked against its manifest,
 //   4. no path of the build machine in any file the build made,
 //   5. the archive, read back and compared with the folder, and SHA256SUMS,
@@ -27,6 +28,7 @@ import { buildWeb } from "../../packages/web/build.ts";
 import {
   fetchElectron,
   linuxApp,
+  macApp,
   windowsApp,
   type ElectronPlatform,
 } from "../../apps/desktop/build.ts";
@@ -200,7 +202,13 @@ async function makeVersionFolder(
               identity,
             ),
           }
-        : {}),
+        : {
+            app: await macApp(
+              await fetchElectron("darwin-arm64", join(options.work, "cache")),
+              identity,
+              join(work, "mac-app"),
+            ),
+          }),
   });
   const problems = checkVersionFolder(out);
   if (problems.length > 0)
@@ -265,6 +273,9 @@ export function compareFolders(a: string, b: string): string[] {
   const left = listFolder(a);
   const right = listFolder(b);
   const problems = [...left.problems, ...right.problems];
+  for (const link of new Set([...Object.keys(left.links), ...Object.keys(right.links)])) {
+    if (left.links[link] !== right.links[link]) problems.push(`differs: ${link}`);
+  }
   const names = new Set([...left.files, ...right.files]);
   for (const name of [...names].sort()) {
     const inLeft = left.files.includes(name);
@@ -286,6 +297,9 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
   if (problems.length > 0) throw new Error(problems.join("; "));
   if (platform === "win-x64" && process.platform !== "win32") {
     throw new Error("win-x64 builds on Windows only: its launchers are compiled with MSVC");
+  }
+  if (platform === "darwin-arm64" && process.platform !== "darwin") {
+    throw new Error("darwin-arm64 builds on macOS only: its app is signed with codesign");
   }
   mkdirSync(work, { recursive: true });
   mkdirSync(dist, { recursive: true });

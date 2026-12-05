@@ -2,11 +2,29 @@
 // Electron's executable, and our icon in the launchers. On Windows, a copy of Node's own executable
 // stands in for Electron's: it has an icon group and a version resource too. And the Mac app's
 // Info.plist and icon.
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DESKTOP_APP_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
 import * as ResEdit from "resedit";
-import { describe, expect, test } from "vitest";
-import { APP_EXE, MAC_ICON, macIcon, macInfoPlist, windowsExecutable, withIcon } from "../build.ts";
+import { afterAll, describe, expect, test } from "vitest";
+import {
+  APP_EXE,
+  layOutApp,
+  MAC_BINARY,
+  MAC_ICON,
+  macAppPlist,
+  macHelperPlist,
+  macIcon,
+  macInfoPlist,
+  macPlace,
+  signMacApp,
+  windowsExecutable,
+  withIcon,
+  type AppFile,
+  type AppFolder,
+} from "../build.ts";
 
 const iconGroups = (data: Buffer) =>
   ResEdit.Resource.IconGroupEntry.fromEntries(
@@ -125,4 +143,116 @@ describe("[A2.desktop.mac-app] the Mac app is TTasks in the menu bar, the Dock a
     }
     expect([...new Set(sizes)].sort((a, b) => a - b)).toEqual([16, 32, 64, 128, 256, 512, 1024]);
   });
+});
+
+describe("[A2.desktop.mac-bundle] the installed Mac app is TTasks through and through, signed ad hoc", () => {
+  test("Electron's executable and helpers take TTasks's name; the default app, its icon and all locales but English stay out", () => {
+    expect(macPlace("Electron.app/Contents/MacOS/Electron")).toBe(MAC_BINARY);
+    expect(
+      macPlace(
+        "Electron.app/Contents/Frameworks/Electron Helper (GPU).app/Contents/MacOS/Electron Helper (GPU)",
+      ),
+    ).toBe(
+      `${PRODUCT_NAME}.app/Contents/Frameworks/${PRODUCT_NAME} Helper (GPU).app/Contents/MacOS/${PRODUCT_NAME} Helper (GPU)`,
+    );
+    expect(
+      macPlace(
+        "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework",
+      ),
+    ).toBe(
+      `${PRODUCT_NAME}.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework`,
+    );
+    const resources =
+      "Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources";
+    expect(macPlace(`${resources}/en.lproj/locale.pak`)).toBeDefined();
+    for (const out of [
+      `${resources}/de.lproj/locale.pak`,
+      `${resources}/en_GB.lproj/locale.pak`,
+      "Electron.app/Contents/Resources/default_app.asar",
+      "Electron.app/Contents/Resources/electron.icns",
+    ]) {
+      expect(macPlace(out), out).toBeUndefined();
+    }
+    expect(macPlace("LICENSES.chromium.html")).toBe("LICENSES.chromium.html");
+  });
+
+  test("the app's Info.plist names TTasks as its executable and drops the default app's integrity", () => {
+    const xml = ELECTRON_PLIST.replace(
+      "</dict>\n</plist>",
+      "\t<key>ElectronAsarIntegrity</key>\n\t<dict>\n\t\t<key>Resources/default_app.asar</key>\n\t\t<dict>\n\t\t\t<key>algorithm</key>\n\t\t\t<string>SHA256</string>\n\t\t</dict>\n\t</dict>\n</dict>\n</plist>",
+    );
+    const made = macAppPlist(xml, { version: "0.4.0", build: "abc" });
+    expect(plistStrings(made)["CFBundleExecutable"]).toBe(PRODUCT_NAME);
+    expect(made).not.toContain("ElectronAsarIntegrity");
+    expect(made).not.toContain("default_app");
+  });
+
+  test("a helper's Info.plist names it TTasks's helper, which is also its executable's name", () => {
+    const helper = `<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.github.Electron.helper</string>
+	<key>CFBundleName</key>
+	<string>Electron Helper (Renderer)</string>
+</dict>
+</plist>
+`;
+    expect(plistStrings(macHelperPlist(helper))).toEqual({
+      CFBundleIdentifier: `${DESKTOP_APP_ID}.helper`,
+      CFBundleName: `${PRODUCT_NAME} Helper (Renderer)`,
+    });
+    expect(() => macHelperPlist(ELECTRON_PLIST)).toThrow(/not an Electron helper/);
+  });
+
+  const work = realpathSync.native(mkdtempSync(join(tmpdir(), "ttasks-mac-sign-")));
+  afterAll(() => {
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  test.runIf(process.platform === "darwin")(
+    "codesign signs the app with its framework's links, twice the same bytes, and a copy made from them passes the strict check",
+    () => {
+      const file = (data: Buffer | string, exec = false): AppFile => ({
+        data: Buffer.isBuffer(data) ? data : Buffer.from(data),
+        exec,
+      });
+      const program = readFileSync("/usr/bin/true");
+      const plist = (name: string) =>
+        `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t<key>CFBundleExecutable</key>\n\t<string>${name}</string>\n\t<key>CFBundleIdentifier</key>\n\t<string>test.ttasks.${name}</string>\n\t<key>CFBundlePackageType</key>\n\t<string>APPL</string>\n</dict>\n</plist>\n`;
+      const framework = "Probe.app/Contents/Frameworks/Lib.framework";
+      const app: AppFolder = {
+        files: new Map([
+          ["LICENSE", file("licence\n")],
+          ["Probe.app/Contents/Info.plist", file(plist("Probe"))],
+          ["Probe.app/Contents/MacOS/Probe", file(program, true)],
+          [`${framework}/Versions/A/Lib`, file(program, true)],
+          [`${framework}/Versions/A/Resources/Info.plist`, file(plist("Lib"))],
+        ]),
+        links: new Map([
+          [`${framework}/Lib`, "Versions/Current/Lib"],
+          [`${framework}/Resources`, "Versions/Current/Resources"],
+          [`${framework}/Versions/Current`, "A"],
+        ]),
+      };
+      const signed = signMacApp(app, join(work, "first"));
+      expect([...signed.files.keys()]).toContain("Probe.app/Contents/_CodeSignature/CodeResources");
+      expect(signed.links).toEqual(app.links);
+      expect(signed.files.get("Probe.app/Contents/MacOS/Probe")?.exec).toBe(true);
+      const again = signMacApp(app, join(work, "second"));
+      expect([...again.files].map(([p, f]) => [p, f.data.toString("base64")])).toEqual(
+        [...signed.files].map(([p, f]) => [p, f.data.toString("base64")]),
+      );
+
+      // What the archive and the manifest carry, laid out again elsewhere, still verifies.
+      const copy = join(work, "copy");
+      layOutApp(signed, copy);
+      const verified = spawnSync(
+        "codesign",
+        ["--verify", "--deep", "--strict", join(copy, "Probe.app")],
+        { encoding: "utf8" },
+      );
+      expect(verified.stderr).toBe("");
+      expect(verified.status).toBe(0);
+    },
+  );
 });
