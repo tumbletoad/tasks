@@ -270,11 +270,14 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
   });
 
   test("a relative link to a file the site does not render stops the build, naming the file and the link", () => {
-    const dead = repository({
-      ...DOCS,
-      "agents.md": "# Agents\n\nSee [the plan](../planning/PLAN.md).\n",
-      "../planning/PLAN.md": "# The plan\n",
-    });
+    const dead = repository(
+      {
+        ...DOCS,
+        "agents.md": "# Agents\n\nSee [the plan](../planning/PLAN.md).\n",
+        "../planning/PLAN.md": "# The plan\n",
+      },
+      PROMISES,
+    );
     expect(() => docsPages(dead)).toThrow(
       "docs/user/agents.md: the link ../planning/PLAN.md leads to docs/planning/PLAN.md, which the site does not have",
     );

@@ -333,12 +333,17 @@ const NOT_FOUND = frame({
     </main>`,
 });
 
-/** A folder's files, by name, or none when there is no such folder. */
+/**
+ * A folder's files, by name in code-point order, or none when there is no such folder. The order
+ * is fixed so a build with several faults names the same one first on every system: a directory's
+ * own listing is alphabetical on Windows and in no set order on Linux.
+ */
 const filesIn = (dir: string): string[] =>
   existsSync(dir)
     ? readdirSync(dir, { withFileTypes: true })
         .filter((entry) => entry.isFile())
         .map((entry) => entry.name)
+        .sort()
     : [];
 
 /**
