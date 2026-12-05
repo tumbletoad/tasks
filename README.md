@@ -24,6 +24,14 @@ pnpm install
 pnpm verify
 ```
 
+To see TTasks from source, build the page and run the service, then open it from a second terminal: a browser tab on `127.0.0.1` opens, already signed in.
+
+```sh
+pnpm build:web
+pnpm ttasks serve
+pnpm ttasks open --browser
+```
+
 The other commands are in `package.json`.
 
 ## More to read
