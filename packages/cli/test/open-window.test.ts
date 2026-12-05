@@ -41,7 +41,8 @@ function recorder(outcome: WindowOutcome) {
   return { starts, startWindow };
 }
 
-const DISPLAY = { DISPLAY: ":99" };
+/** A desktop session whatever shell runs the tests: a display on Linux, no SSH session elsewhere. */
+const DISPLAY = { DISPLAY: ":99", SSH_CONNECTION: "", SSH_CLIENT: "" };
 
 describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the browser", () => {
   test(
