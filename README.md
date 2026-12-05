@@ -64,7 +64,6 @@ pnpm verify
 - [`docs/planning/PLAN.md`](docs/planning/PLAN.md): what the product becomes and the steps there.
 - [`docs/planning/STATUS.md`](docs/planning/STATUS.md): the state of each step.
 - [`docs/promises-and-limits.md`](docs/promises-and-limits.md): what a person can count on, and where the protection stops.
-- [`docs/agents/`](docs/agents/): the agent tools and the command line's verbs, generated from `packages/contracts`.
 - [`docs/protocol/ttasks-local-1.md`](docs/protocol/ttasks-local-1.md): the local protocol between the service and its clients.
 - [`skills/`](skills/): the skills TTasks gives agents.
 - [`AGENTS.md`](AGENTS.md): how to work on the code, for people and coding agents alike.
