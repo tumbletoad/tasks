@@ -114,8 +114,19 @@ export const taskDelete = defineEntry({
   faces: {
     ui: true,
     cli: [
-      { verb: "delete", positional: ["tasks"], exclude: ["restore", "change"] },
-      { verb: "restore", positional: ["tasks"], fixed: { restore: true } },
+      {
+        verb: "delete",
+        summary: "Move tasks to the Trash. Nothing is deleted for good: restore brings them back.",
+        positional: ["tasks"],
+        exclude: ["restore", "change"],
+      },
+      {
+        verb: "restore",
+        summary:
+          "Bring tasks back from the Trash as they were, or all that one change moved there.",
+        positional: ["tasks"],
+        fixed: { restore: true },
+      },
     ],
     mcp: {
       tool: "delete_tasks",

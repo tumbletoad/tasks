@@ -155,7 +155,7 @@ function verbSpec(entry: AnyEntry, face: CliFace) {
     verb: face.verb,
     ...(when.length === 0 ? {} : { when }),
     entry: entry.name,
-    summary: entry.summary,
+    summary: face.summary ?? entry.summary,
     kind: entry.kind,
     actors: entry.actors,
     positionals: positional.map((name) => {

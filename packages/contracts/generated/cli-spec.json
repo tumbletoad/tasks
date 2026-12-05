@@ -386,7 +386,7 @@
           "type": "string"
         }
       ],
-      "summary": "Move tasks to the Trash, or restore them. Nothing is deleted for good.",
+      "summary": "Move tasks to the Trash. Nothing is deleted for good: restore brings them back.",
       "verb": "delete"
     },
     {
@@ -587,7 +587,7 @@
           "type": "string"
         }
       ],
-      "summary": "Append to a task's log, or record a note for the user.",
+      "summary": "Record work in a task's log: progress, evidence, a decision, a blocker or a question.",
       "verb": "log"
     },
     {
@@ -638,7 +638,7 @@
           "type": "string"
         }
       ],
-      "summary": "Append to a task's log, or record a note for the user.",
+      "summary": "Leave a note on a task for people and its agents to read, or take one back.",
       "verb": "note"
     },
     {
@@ -1209,7 +1209,7 @@
           "type": "string"
         }
       ],
-      "summary": "Move tasks to the Trash, or restore them. Nothing is deleted for good.",
+      "summary": "Bring tasks back from the Trash as they were, or all that one change moved there.",
       "verb": "restore"
     },
     {
