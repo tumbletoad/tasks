@@ -1,6 +1,5 @@
-// The compact text of each tool's result and of every error (A3 3.3 "Results", 3.4's examples,
-// 3.5's text form, 3.9.6's digest, 3.10's framing). The text is the entry's rendering of the
-// structured result that `op/call` returns, so every face reports the same outcome: the MCP
+// The compact text of each tool's result and of every error. The text is the entry's rendering
+// of the structured result that `op/call` returns, so every face reports the same outcome: the MCP
 // contract suite holds the two equal. text.ts frames stored text and fits the budget.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
@@ -107,7 +106,7 @@ const replayed = (result: { readonly replayed?: boolean | undefined }): string =
   result.replayed === true ? " (replayed)" : "";
 
 // ---------------------------------------------------------------------------------------------
-// space.status (A3 3.4.2)
+// space.status
 
 function sessionLine(session: Status["session"]): string {
   const on = session.on === "space" ? "the space" : session.on;
@@ -251,7 +250,7 @@ const statusMore = (surface: Surface): string =>
     : `Run ${CLI_NAME} status from a deeper folder, or with fewer --include sections.`;
 
 // ---------------------------------------------------------------------------------------------
-// task.get (A3 3.4.4, 3.9.6)
+// task.get
 
 type Slice = { readonly from: number; readonly to: number; readonly of: number };
 type Note = {
@@ -291,10 +290,10 @@ type Source = {
 
 const day = (at: string): string => at.slice(0, 10);
 
-/** A note the user addressed to agents: the only stored text presented as instructions (A3 3.10). */
+/** A note the user addressed to agents: the only stored text presented as instructions. */
 const isInstruction = (note: Note): boolean => note.for_agents && note.author === "user";
 
-/** What the digest left out of a text, said where the text ends (A3 3.9.6). */
+/** What the digest left out of a text, said where the text ends. */
 const withCut = (text: string, cut: number | undefined): string =>
   cut === undefined ? text : `${text}... (+${String(cut)} chars)`;
 
@@ -306,7 +305,7 @@ const rangeOf = (slice: Slice | undefined): string =>
 
 /**
  * The digest's notes the user addressed to agents, outside the data block, each whole: the request
- * path took them whole or not at all (A3 3.9.6), and the budget leaves out whole notes only, behind
+ * path took them whole or not at all, and the budget leaves out whole notes only, behind
  * the overflow line, which counts every note the digest does not show.
  */
 function instructionsPart(notes: readonly Note[], total: number, calls: Calls, ref: string): Part {
@@ -500,7 +499,7 @@ function folderLine(task: DigestTask): string | undefined {
 
 /**
  * The folder's path and the project it comes from, or the machine it is on, and the folders above
- * it: text someone wrote, so it stands inside the data block (A3 3.10).
+ * it: text someone wrote, so it stands inside the data block.
  */
 const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string[][] => [
   ...(folder === undefined
@@ -1429,7 +1428,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   const forAgents = aboveInstructions(result, calls);
   let byOthers: Note[] = [];
   if (sections.instructions !== undefined) {
-    // Only what the user wrote stands outside the data block as instructions (A3 3.10).
+    // Only what the user wrote stands outside the data block as instructions.
     const mine = sections.instructions.filter(isInstruction);
     byOthers = sections.instructions.filter((note) => !isInstruction(note));
     // "None" only when no instruction is on screen: under those from above it would read as
@@ -1448,7 +1447,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   }
   // The task's own first, then the levels above it, nearest first, as the digest has them.
   if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
-  // The title only names the task: A3 3.9.6's 200 characters, the rest said.
+  // The title only names the task: 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
   parts.push(...subtaskOfPart(result.subtask_of, calls));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
@@ -1576,7 +1575,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
 }
 
 // ---------------------------------------------------------------------------------------------
-// task.search (A3 3.4.3, 3.9.4)
+// task.search
 
 type Search = OutputOf<"task.search">;
 
@@ -1584,10 +1583,10 @@ type Search = OutputOf<"task.search">;
 const BESIDE_SHOWN = 5;
 type SearchRow = Search["rows"][number];
 
-/** A3 3.9.4: a title is cut at 90 characters, a snippet at 100, a learning at 200. */
+/** A title is cut at 90 characters, a snippet at 100, a learning at 200. */
 const SEARCH_CUTS = { title: 90, snippet: 100, learning: 200 } as const;
 
-/** One search row (A3 3.9.4): a task, a learning, or a placeholder for what went since. */
+/** One search row: a task, a learning, or a placeholder for what went since. */
 function searchLine(row: SearchRow): string {
   const changed = "changed" in row && row.changed === true ? " *" : "";
   switch (row.kind) {
@@ -1776,7 +1775,7 @@ function searchRendered(
 }
 
 // ---------------------------------------------------------------------------------------------
-// task.add (A3 3.4.5), task.reopen (A3 3.4.9)
+// task.add, task.reopen
 
 type Added = OutputOf<"task.add">["tasks"][number] | OutputOf<"task.finish">["follow_ups"][number];
 
@@ -1784,7 +1783,7 @@ type Added = OutputOf<"task.add">["tasks"][number] | OutputOf<"task.finish">["fo
 const AMBIGUOUS_SHOWN = 3;
 
 /**
- * What became of the draft at `path` (A3 3.2.5, 3.4.5): created, or matched by its source key,
+ * What became of the draft at `path`: created, or matched by its source key,
  * with its reference or the references it matched, and whether its log entry was added. Only the
  * product's words and references, so the line is never cut and needs no data block; the draft's
  * title is the caller's own and is not echoed.
@@ -1858,7 +1857,7 @@ function heldLines(rows: readonly { held?: Held }[], at: string): string[][] {
 }
 
 /**
- * `add_tasks`' text (A3 3.4.5): the counts and every draft's line, never cut, then the warnings,
+ * `add_tasks`' text: the counts and every draft's line, never cut, then the warnings,
  * then which task holds each key a draft's source was linked without. A cut takes from the end, so
  * the held lines go first: each draft's own line already says how many of its sources were held,
  * and the warnings (one line for every group the call made) say what nothing else does. A cut says
@@ -1907,7 +1906,7 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
 }
 
 // ---------------------------------------------------------------------------------------------
-// group.manage (A3 3.4.10): names are data, counts are not
+// group.manage: names are data, counts are not
 
 type Groups = OutputOf<"group.manage">;
 
@@ -2028,7 +2027,7 @@ function groupsNext(result: Groups, organize: string, surface: Surface, cursor: 
 }
 
 // ---------------------------------------------------------------------------------------------
-// prefs.manage (A3 3.4.11): keys are the product's words, values are data
+// prefs.manage: keys are the product's words, values are data
 
 type Prefs = OutputOf<"prefs.manage">;
 
@@ -2812,7 +2811,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
                 `proposed ${result.task}`,
                 result.proposal !== undefined && `proposal ${result.proposal}`,
               );
-    // Every follow-up by its input path, never cut, without the caller's own title (A3 3.2.5).
+    // Every follow-up by its input path, never cut, without the caller's own title.
     return {
       parts: [
         fixed(
@@ -2844,7 +2843,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     return {
       parts: [
         fixed(`${head} · as_of ${result.as_of}${replayed(result)}`),
-        // A status is a key of the space's own list (A1 3.16), which a person or an agent wrote.
+        // A status is a key of the space's own list, which a person or an agent wrote.
         ...(result.result === "reopened"
           ? [{ data: true, fixed: true, units: [[`Status: ${result.status}`]] }]
           : []),
@@ -2891,7 +2890,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
 /** Whether `entryName` has a compact rendering. Every MCP tool has one (render.test.ts). */
 export const hasRenderer = (entryName: string): boolean => Object.hasOwn(RENDERERS, entryName);
 
-/** An entry's result as its compact text, within the entry's result budget (A3 3.2.5). */
+/** An entry's result as its compact text, within the entry's result budget. */
 export function renderResult(
   entryName: string,
   result: unknown,
@@ -2951,7 +2950,7 @@ function rendered(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Errors (A3 3.5): `error <code> (<reason>): <one sentence>. <hint>`, then the issues, then the
+// Errors: `error <code> (<reason>): <one sentence>. <hint>`, then the issues, then the
 // current values of a conflict and any candidate rows inside a data block.
 
 const WORD = /^[a-z][a-z_]{0,39}$/;
@@ -3001,7 +3000,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
         ),
       conflicts.length === 0
         ? undefined
-        : // A wrap-up or a key held whatever the base did not change since it (A3 3.4.8).
+        : // A wrap-up or a key held whatever the base did not change since it.
           `${CONFLICT_LEADS.get(data["reason"]) ?? "Changed since your base"}: ${conflicts
             .slice(0, 5)
             .map((c) => `${where(c)} (v${asText(c.version)})`)
@@ -3026,7 +3025,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
       units: candidates.slice(0, 3).map((row) => [`- ${join(rowLine(row), row.under)}`]),
     });
   }
-  // Close names from the space (A3 3.5: stored values only in data.suggestions), as data.
+  // Close names from the space (stored values only in data.suggestions), as data.
   const suggestions = Array.isArray(data["suggestions"])
     ? (data["suggestions"] as unknown[]).filter((s): s is string => typeof s === "string")
     : [];
