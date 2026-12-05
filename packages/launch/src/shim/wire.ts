@@ -44,12 +44,12 @@ export const TICKET = /^[0-9A-HJKMNP-TV-Z]{24}$/;
 export const CREDENTIAL = /^[A-Za-z0-9_-]{21}[AQgw]$/;
 
 /**
- * A process's start time exactly as its OS records it (`process.ts`): Linux's start time in clock
- * ticks since boot with the boot's ID, Windows's creation time as a FILETIME (100 ns since 1601).
- * Opaque: only compared for equality.
+ * A process's start time as its OS records it (`process.ts`): Linux's start time in clock ticks
+ * since boot with the boot's ID, Windows's creation time as a FILETIME (100 ns since 1601),
+ * macOS's in whole seconds since 1970. Opaque: only compared for equality.
  */
 export const START_TIME =
-  /^(linux:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:\d{1,20}|windows:\d{1,20})$/;
+  /^(linux:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:\d{1,20}|windows:\d{1,20}|darwin:\d{1,20})$/;
 
 /** A PID a claim or a report may name: a positive count. */
 export const isPid = (value: unknown): value is number =>
