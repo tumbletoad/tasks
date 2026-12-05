@@ -93,6 +93,11 @@ export interface LiveState {
   readonly instances: readonly Instance[];
   /** The space's statuses and effort scale. */
   readonly scales: Scales;
+  /**
+   * How many frames brought a change made elsewhere: by an agent, another tab or device, or a fresh
+   * snapshot. This tab's own writes coming back do not count.
+   */
+  readonly elsewhere: number;
 }
 
 /**
@@ -195,6 +200,7 @@ export class LiveStore {
     routines: new Map(),
     instances: [],
     scales: DEFAULT_SCALES,
+    elsewhere: 0,
   };
 
   constructor(options: StoreOptions) {
@@ -385,6 +391,8 @@ export class LiveStore {
     let phase: Phase | undefined;
     let ended: Gone | undefined;
     const before = this.#core.space;
+    // Whether a change in this frame was made elsewhere: read before the feed settles own writes.
+    let elsewhere = false;
     for (const item of items) {
       if (item.type === "error") {
         // A tab that showed its space, or was opened for one copy of it, is told it was closed or
@@ -411,6 +419,7 @@ export class LiveStore {
           phase = "live";
           break;
         case "applied":
+          elsewhere ||= outcome.changes.some((change) => !this.#pending.has(change.request_id));
           changes.push(...outcome.changes);
           requests.push(...outcome.requests);
           for (const [request, commit] of outcome.commits) {
@@ -449,6 +458,7 @@ export class LiveStore {
         routines: held.routines,
         instances: held.instances,
         scales: this.#pending.scales(held.scales),
+        elsewhere: this.#state.elsewhere + (reset || elsewhere ? 1 : 0),
       };
     }
     this.#emit();
