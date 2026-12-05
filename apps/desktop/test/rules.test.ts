@@ -16,6 +16,7 @@ import {
   spaceOfPath,
   targetOf,
   themeSourceOf,
+  versionFolderOf,
 } from "../src/rules.ts";
 import { say, WINDOW_WORDS } from "../src/words.ts";
 import catalogue from "@ttasks/web/messages" with { type: "json" };
@@ -259,5 +260,17 @@ describe("[A2.desktop.theme] the title bar takes the page's theme", () => {
     for (const value of [undefined, "", "dark", "constructor", "__proto__", 1, null]) {
       expect(themeSourceOf(value)).toBeUndefined();
     }
+  });
+});
+
+describe("[A2.desktop.own-install] the window finds its version folder from its own executable", () => {
+  test("Linux and Windows keep it in app/, macOS inside TTasks.app", () => {
+    expect(versionFolderOf("/r/versions/1.0.0/app/ttasks-app", "linux")).toBe("/r/versions/1.0.0");
+    expect(versionFolderOf("C:\\r\\versions\\1.0.0\\app\\ttasks-app.exe", "win32")).toBe(
+      "C:\\r\\versions\\1.0.0",
+    );
+    expect(
+      versionFolderOf("/r/versions/1.0.0/app/TTasks.app/Contents/MacOS/TTasks", "darwin"),
+    ).toBe("/r/versions/1.0.0");
   });
 });

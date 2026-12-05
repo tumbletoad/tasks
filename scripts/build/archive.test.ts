@@ -3,7 +3,7 @@
 import { crc32, gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { readTarGz, readZip, writeTar, writeTarGz, writeZip, type FileEntry } from "./archive.ts";
-import { staysInside } from "../../packages/service/src/version/archive.ts";
+import { checkEntries, staysInside } from "../../packages/service/src/version/archive.ts";
 
 const entries: FileEntry[] = [
   { path: "runtime/node", data: Buffer.from("fixture runtime\n"), mode: 0o755 },
@@ -61,7 +61,7 @@ describe("[A2.3.12.4.build.archives] the tar.gz and zip writers", () => {
   });
 
   test("unsafe paths, duplicates and odd modes are refused", () => {
-    for (const path of ["../x", "/abs", "a/../b", "a//b", "a/", "sp ace", "back\\slash", "./a"]) {
+    for (const path of ["../x", "/abs", "a/../b", "a//b", "a/", "what?", "back\\slash", "./a"]) {
       const bad = [{ path, data: Buffer.alloc(0), mode: 0o644 }];
       expect(() => writeTar(bad), path).toThrow(/unsafe archive path/);
       expect(() => writeZip(bad), path).toThrow(/unsafe archive path/);
@@ -69,6 +69,20 @@ describe("[A2.3.12.4.build.archives] the tar.gz and zip writers", () => {
     const twice = [entries[0], entries[0]].filter((e) => e !== undefined);
     expect(() => writeTar(twice)).toThrow(/duplicate/);
     expect(() => writeZip([{ path: "a", data: Buffer.alloc(0), mode: 0o777 }])).toThrow(/mode/);
+  });
+
+  test("the Mac app's long names with spaces and parentheses read back whole, and pass the updater", () => {
+    const helper =
+      "app/TTasks.app/Contents/Frameworks/TTasks Helper (Renderer).app/Contents/MacOS/TTasks Helper (Renderer)";
+    expect(Buffer.byteLength(helper)).toBeGreaterThan(100);
+    const mac = [{ path: helper, data: Buffer.from("helper"), mode: 0o755 }, ...entries];
+    for (const back of [readTarGz(writeTarGz(mac)), readZip(writeZip(mac))]) {
+      expect(back.find((e) => e.path === helper)?.data.toString()).toBe("helper");
+      expect(checkEntries(back, false)).toEqual([]);
+    }
+    expect(() =>
+      writeTar([{ path: `${"a".repeat(160)}/b`, data: Buffer.alloc(0), mode: 0o644 }]),
+    ).toThrow(/longer than ustar holds/);
   });
 });
 

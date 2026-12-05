@@ -68,6 +68,7 @@ import {
   spaceOfPath,
   targetOf,
   themeSourceOf,
+  versionFolderOf,
   type Build,
   type Place,
   type SignIn,
@@ -90,12 +91,13 @@ const statusPage = join(__dirname, "status.html");
 const STATUS_URL = pathToFileURL(statusPage).href;
 /** This window's build, from its package.json (apps/desktop/build.ts writes both fields). */
 const OWN = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")) as Build;
-/** The install this window is part of, when it runs from `<root>/versions/<version>/app`. */
-const ROOT = (() => {
-  if (!app.isPackaged) return undefined;
-  const versions = dirname(dirname(dirname(process.execPath)));
-  return basename(versions) === "versions" ? dirname(versions) : undefined;
-})();
+/** The version folder this window is part of, and its own command line's. */
+const VERSION_FOLDER = versionFolderOf(process.execPath, process.platform);
+/** The install this window is part of, when it runs from `<root>/versions/<version>`. */
+const ROOT =
+  app.isPackaged && basename(dirname(VERSION_FOLDER)) === "versions"
+    ? dirname(dirname(VERSION_FOLDER))
+    : undefined;
 
 let win: BrowserWindow | undefined;
 /** The service's origin while the window shows its page; undefined on the status page. */
@@ -130,7 +132,7 @@ function command(): { file: string; args: string[] } {
     }
   }
   const exe = process.platform === "win32" ? `${PRODUCT_ID}.exe` : PRODUCT_ID;
-  return { file: join(dirname(process.execPath), "..", "bin", exe), args: [] };
+  return { file: join(VERSION_FOLDER, "bin", exe), args: [] };
 }
 
 const MISSING: SignIn = {

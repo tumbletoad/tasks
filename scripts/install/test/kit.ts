@@ -72,7 +72,7 @@ import {
   verifyRawSignature,
   writeSums,
 } from "../../build/signing.ts";
-import { assembleVersionFolder, folderEntries } from "../../build/version-folder.ts";
+import { assembleVersionFolder, executables, folderEntries } from "../../build/version-folder.ts";
 import { repoRoot } from "../../run.ts";
 import { builtOnce } from "../../../tests/run-builds.ts";
 import { installerName, renderTestInstaller, type InstallerKind } from "../render.ts";
@@ -278,7 +278,7 @@ export function rewriteManifest(
 
 /** The archive of a version folder, as its build writes it (stored, so tests stay quick). */
 export function packFolder(folder: string, platform: Platform): Buffer {
-  const entries = folderEntries(folder, platform);
+  const entries = folderEntries(folder, platform, executables(platform));
   return platform === "win-x64"
     ? writeZip(entries, { level: 0 })
     : writeTarGz(entries, { level: 0 });
@@ -1115,7 +1115,7 @@ export function entriesOf(
   platform: Platform,
   extra: readonly FileEntry[] = [],
 ): FileEntry[] {
-  return [...folderEntries(folder, platform), ...extra];
+  return [...folderEntries(folder, platform, executables(platform)), ...extra];
 }
 
 // ---------------------------------------------------------------------------------------------

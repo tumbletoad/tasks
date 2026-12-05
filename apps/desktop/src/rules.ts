@@ -2,6 +2,7 @@
 // line's sign-in answer must look like, which navigations stay in the window, and where the window
 // is put back. main.ts applies them; test/rules.test.ts holds them.
 
+import { posix, win32 } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { say } from "./words.ts";
 
@@ -202,6 +203,17 @@ export function otherBuild(service: Build, own: Build, installed: string | undef
 export function currentOf(value: string, platform: NodeJS.Platform): string | undefined {
   const name = platform === "win32" ? value : /^versions\/(.*)$/.exec(value)?.[1];
   return name !== undefined && LABEL.test(name) && !name.includes("..") ? name : undefined;
+}
+
+/**
+ * The version folder a packaged window's executable sits in: `<folder>/app/ttasks-app` on Linux and
+ * Windows, `<folder>/app/TTasks.app/Contents/MacOS/TTasks` on macOS.
+ */
+export function versionFolderOf(execPath: string, platform: NodeJS.Platform): string {
+  const { dirname } = platform === "win32" ? win32 : posix;
+  let folder = dirname(dirname(execPath));
+  if (platform === "darwin") folder = dirname(dirname(dirname(folder)));
+  return folder;
 }
 
 /** The space a page path shows, checked, when it shows one. */

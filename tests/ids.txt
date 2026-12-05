@@ -153,6 +153,7 @@ A2.3.12.1.runtime.safe-exit
 A2.3.12.2.build.bundle
 A2.3.12.2.build.download
 A2.3.12.2.build.version-folder
+A2.3.12.2.build.version-links
 A2.3.12.2.build.version-manifest
 A2.3.12.3.build.posix-launcher
 A2.3.12.3.launcher-win.argv
@@ -297,7 +298,9 @@ A2.cli.uninstall.message
 A2.cli.uninstall.no-service
 A2.desktop.build
 A2.desktop.mac-app
+A2.desktop.mac-bundle
 A2.desktop.mac-zip
+A2.desktop.own-install
 A2.desktop.scale
 A2.desktop.theme
 A2.desktop.window-rules

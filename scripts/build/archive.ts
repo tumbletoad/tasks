@@ -38,7 +38,8 @@ export const FIXED_MTIME = 1_767_225_600;
 /** gzip's OS byte for Unix (RFC 1952 2.3.1). */
 const GZIP_OS_UNIX = 3;
 
-const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._/+-]+$/;
+/** The names a version folder holds: the macOS app's helpers have spaces and parentheses. */
+const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._/+() -]+$/;
 
 function checkPath(path: string): void {
   if (!SAFE_PATH.test(path) || path.endsWith("/") || path.includes("//")) {
@@ -83,10 +84,26 @@ function octal(value: number, width: number): string {
   return `${text.padStart(width - 1, "0")}\0`;
 }
 
-function tarHeader(name: string, type: "0" | "5", mode: number, size: number, mtime: number) {
-  if (Buffer.byteLength(name) > 100) throw new Error(`tar name longer than 100 bytes: ${name}`);
+/**
+ * A path as ustar's name and prefix: whole when it fits the 100 bytes of the name, else split at
+ * the first `/` that leaves the rest in the name and the start in the 155 bytes of the prefix.
+ */
+export function ustarName(path: string): { readonly name: string; readonly prefix: string } {
+  if (Buffer.byteLength(path) <= 100) return { name: path, prefix: "" };
+  for (let at = path.indexOf("/"); at !== -1; at = path.indexOf("/", at + 1)) {
+    const prefix = path.slice(0, at);
+    const name = path.slice(at + 1);
+    if (Buffer.byteLength(prefix) > 155) break;
+    if (name !== "" && Buffer.byteLength(name) <= 100) return { name, prefix };
+  }
+  throw new Error(`tar name longer than ustar holds: ${path}`);
+}
+
+function tarHeader(path: string, type: "0" | "5", mode: number, size: number, mtime: number) {
+  const { name, prefix } = ustarName(path);
   const h = Buffer.alloc(512);
   h.write(name, 0, 100, "utf8");
+  h.write(prefix, 345, 155, "utf8");
   h.write(octal(mode, 8), 100, "ascii");
   h.write(octal(0, 8), 108, "ascii");
   h.write(octal(0, 8), 116, "ascii");

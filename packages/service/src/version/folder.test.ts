@@ -10,6 +10,7 @@ import {
   isVersionName,
   ManifestError,
   parseManifest,
+  placeLinks,
   readVersionManifest,
   serializeManifest,
   sha256File,
@@ -137,7 +138,9 @@ describe("[A2.3.12.2.build.version-manifest] manifest.json lists every file of a
       { ...good, files: { "../escape": "0".repeat(64) } },
       { ...good, files: { "a/./b": "0".repeat(64) } },
       { ...good, files: { "/abs": "0".repeat(64) } },
-      { ...good, files: { "sp ace": "0".repeat(64) } },
+      { ...good, files: { "two  spaces": "0".repeat(64) } },
+      { ...good, files: { " leading": "0".repeat(64) } },
+      { ...good, files: { "what?": "0".repeat(64) } },
       { ...good, files: { "manifest.json": "0".repeat(64) } },
       { ...good, files: { ok: "not a digest" } },
     ];
@@ -151,9 +154,7 @@ describe("[A2.3.12.2.build.version-manifest] manifest.json lists every file of a
   });
 
   test("the writer refuses a path the manifest cannot list", () => {
-    expect(() => writeVersionManifest(folder({ "has space.txt": "x" }), FIELDS)).toThrow(
-      ManifestError,
-    );
+    expect(() => writeVersionManifest(folder({ "a,b.txt": "x" }), FIELDS)).toThrow(ManifestError);
   });
 
   test("current must name an installed version, and Windows needs both stable launchers", () => {
@@ -258,3 +259,97 @@ describe("[A2.3.12.2.build.version-manifest] manifest.json lists every file of a
     }
   });
 });
+
+/** The Mac app's names, and a framework laid out as Electron's are. */
+const APP = "app/TTasks.app/Contents/Frameworks";
+const MAC_FILES = {
+  ...FILES,
+  [`${APP}/TTasks Helper (GPU).app/Contents/MacOS/TTasks Helper (GPU)`]: "helper\n",
+  [`${APP}/X.framework/Versions/A/X`]: "framework\n",
+  [`${APP}/X.framework/Versions/A/Resources/Info.plist`]: "plist\n",
+};
+const MAC_LINKS = {
+  [`${APP}/X.framework/Resources`]: "Versions/Current/Resources",
+  [`${APP}/X.framework/Versions/Current`]: "A",
+  [`${APP}/X.framework/X`]: "Versions/Current/X",
+};
+
+/** A Mac version folder: its files, then its links. */
+function macFolder(): string {
+  const dir = folder(MAC_FILES);
+  for (const [path, target] of Object.entries(MAC_LINKS))
+    symlinkSync(target, join(dir, ...path.split("/")));
+  return dir;
+}
+
+describe.skipIf(process.platform === "win32")(
+  "[A2.3.12.2.build.version-links] manifest.json lists the Mac app's names and its frameworks' links",
+  () => {
+    test("the writer lists each link with its target, the checker reads them back without following them", () => {
+      const dir = macFolder();
+      const manifest = writeVersionManifest(dir, { ...FIELDS, platform: "darwin-arm64" });
+      expect(manifest.links).toEqual(MAC_LINKS);
+      expect(Object.keys(manifest.files)).toContain(
+        `${APP}/TTasks Helper (GPU).app/Contents/MacOS/TTasks Helper (GPU)`,
+      );
+      // The install script's sed reads only the files' lines: a link's line is not one of them.
+      const text = serializeManifest(manifest);
+      const lines = text.split("\n").filter((l) => /^ {4}".*": "[0-9a-f]{64}",?$/.test(l));
+      expect(lines).toHaveLength(Object.keys(manifest.files).length);
+      expect(readVersionManifest(dir)).toEqual(manifest);
+      expect(checkVersionFolder(dir)).toEqual([]);
+
+      rmSync(join(dir, ...`${APP}/X.framework/X`.split("/")));
+      symlinkSync("Versions/A/Resources", join(dir, ...`${APP}/X.framework/X`.split("/")));
+      rmSync(join(dir, ...`${APP}/X.framework/Resources`.split("/")));
+      symlinkSync("Versions/A", join(dir, ...`${APP}/X.framework/Y`.split("/")));
+      expect(checkVersionFolder(dir)).toEqual([
+        `changed: ${APP}/X.framework/X`,
+        `linked: ${APP}/X.framework/Y`,
+        `missing: ${APP}/X.framework/Resources`,
+      ]);
+    });
+
+    test("a folder of the archive's files gets its links from the manifest, and then checks out", () => {
+      const source = macFolder();
+      const manifest = writeVersionManifest(source, { ...FIELDS, platform: "darwin-arm64" });
+      const dir = folder(MAC_FILES);
+      writeFileSync(join(dir, "manifest.json"), serializeManifest(manifest));
+      expect(checkVersionFolder(dir)).toHaveLength(Object.keys(MAC_LINKS).length);
+      placeLinks(dir, manifest);
+      expect(checkVersionFolder(dir)).toEqual([]);
+    });
+
+    test("a link that leads out of the folder, or a path inside a link, is refused", () => {
+      const dir = folder(FILES);
+      symlinkSync("../../elsewhere", join(dir, "lib", "out"));
+      expect(() => writeVersionManifest(dir, FIELDS)).toThrow(ManifestError);
+      const good = JSON.parse(
+        serializeManifest({
+          format: 1,
+          name: "ttasks",
+          ...FIELDS,
+          files: { "a/b": "0".repeat(64) },
+        }),
+      ) as Record<string, unknown>;
+      expect(parseManifest(JSON.stringify({ ...good, links: { c: "a/b" } })).links).toEqual({
+        c: "a/b",
+      });
+      for (const links of [
+        { c: "../a" },
+        { c: "/etc" },
+        { c: "a/../../b" },
+        { c: 7 },
+        { a: "x" },
+        { "a/b": "x" },
+        { "manifest.json": "a" },
+        [],
+      ]) {
+        expect(
+          () => parseManifest(JSON.stringify({ ...good, links })),
+          JSON.stringify(links),
+        ).toThrow(ManifestError);
+      }
+    });
+  },
+);
