@@ -299,12 +299,7 @@ describe("[A4.5.terminal.command-lines] every terminal runs the product's shim a
           expect(existsSync(file)).toBe(false);
           return readFileSync(out, "utf8").split("\n").slice(0, -1);
         };
-        expect(run(`${root}/home it's`)).toEqual([
-          entry,
-          "shim",
-          TICKET,
-          `home=${root}/home it's`,
-        ]);
+        expect(run(`${root}/home it's`)).toEqual([entry, "shim", TICKET, `home=${root}/home it's`]);
         // No home of its own: the one Terminal may have is not used.
         expect(run(undefined)).toEqual([entry, "shim", TICKET, "home=unset"]);
       } finally {
@@ -1786,7 +1781,10 @@ describe("[A4.5.terminal.acceptance] acceptance per adapter: Dispatched, or the 
           return { result, r, t };
         };
         // Ghostty did not start: nothing started, so Terminal gets the same ticket, in its file.
-        const handed = await run("auto", { [MAC_GHOSTTY]: "missing", "/usr/bin/open": { exit: 0 } });
+        const handed = await run("auto", {
+          [MAC_GHOSTTY]: "missing",
+          "/usr/bin/open": { exit: 0 },
+        });
         expect(handed.result.outcome.kind).toBe("accepted");
         expect(handed.result.terminal).toEqual({ app: "apple-terminal", source: "fallback" });
         expect(handed.r.requests.map((q) => [q.argv[0], q.detached])).toEqual([

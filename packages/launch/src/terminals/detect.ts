@@ -198,7 +198,8 @@ function entryFor(
   if (app === "console") return { app, program: host.powershell, source };
   if (app === "wt") return { app, program: configured ?? windowsTerminalAlias(host), source };
   if (app === "custom") return { app, program: configured, source };
-  if (host.platform === "darwin") return { app, program: configured ?? macProgram(host, app), source };
+  if (host.platform === "darwin")
+    return { app, program: configured ?? macProgram(host, app), source };
   const name = PROGRAMS[app];
   const program = configured ?? (name === undefined ? undefined : find(host, name));
   if (app === "x-terminal-emulator") {

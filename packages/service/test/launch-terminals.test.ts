@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { ENV_PREFIX, PRODUCT_ID } from "@ttasks/brand";
+import { envVar, PRODUCT_ID } from "@ttasks/brand";
 import { RpcError } from "@ttasks/bridge/protocol";
 import { defaultShimCommand, LaunchFolderUnavailable } from "../src/launch/service.ts";
 import {
@@ -452,7 +452,11 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
       const report = join(lab.work, "agent-report.json");
       const release = join(lab.work, "release");
       const intent = await lab.launch(agentPlan(lab, report, { release }));
-      const confirmed = await lab.waitIntent(intent.id, (i) => i.state === "confirmed", "Confirmed");
+      const confirmed = await lab.waitIntent(
+        intent.id,
+        (i) => i.state === "confirmed",
+        "Confirmed",
+      );
       r.spawner.trackLogs([r.terminalLog]);
       expect(confirmed.evidence).toMatchObject({
         terminal: "apple-terminal",
@@ -469,11 +473,12 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
       // The ticket is in the file only, and the file went as it ran.
       expect(opened.some((element) => TICKET.test(element))).toBe(false);
       expect(existsSync(opened[3] ?? "")).toBe(false);
-      // open got none of the product's variables: the shim found the service by the file.
+      // open got no product home: the shim found the service by the one the start file sets.
       const client = (
         readJsonLines(r.terminalLog) as { mode: string; event: string; envNames?: string[] }[]
       ).find((e) => e.mode === "open" && e.event === "start");
-      expect(client?.envNames?.some((name) => name.startsWith(ENV_PREFIX))).toBe(false);
+      expect(client?.envNames).toBeDefined();
+      expect(client?.envNames).not.toContain(envVar("HOME"));
       // The agent works in its folder, though Terminal's shell started elsewhere.
       expect(realpathSync((await reportOf(report)).cwd)).toBe(realpathSync(lab.labFolder().path));
       const events = readLog(lab.home).filter((e) => e["ev"] === "launch.terminal");
@@ -498,9 +503,16 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
       const report = join(lab.work, "agent-report.json");
       const release = join(lab.work, "release");
       const intent = await lab.launch(agentPlan(lab, report, { release }));
-      const confirmed = await lab.waitIntent(intent.id, (i) => i.state === "confirmed", "Confirmed");
+      const confirmed = await lab.waitIntent(
+        intent.id,
+        (i) => i.state === "confirmed",
+        "Confirmed",
+      );
       r.spawner.trackLogs([r.terminalLog]);
-      expect(confirmed.evidence).toMatchObject({ terminal: "ghostty", terminal_source: "installed" });
+      expect(confirmed.evidence).toMatchObject({
+        terminal: "ghostty",
+        terminal_source: "installed",
+      });
       const started = terminalsStarted(r);
       expect(started).toHaveLength(1);
       expect(started[0]?.argv).toEqual([
