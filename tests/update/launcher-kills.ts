@@ -33,7 +33,7 @@ import { describe, expect, test } from "vitest";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { readJournal } from "../../packages/service/src/version/journal.ts";
 import { currentVersion } from "../../packages/service/src/version/switch.ts";
-import { runProgram, runsElevated } from "../../scripts/install/test/kit.ts";
+import { installsHere, runProgram } from "../../scripts/install/test/kit.ts";
 import { installedForFile, windows, type Installed } from "./installed.ts";
 
 const ROUNDS = 2_400_000;
@@ -46,8 +46,8 @@ const ENTRIES = ["stable command", "supervisor"] as const;
 
 /** The rounds of the stable launcher `name`, as one test of a file of their own. */
 export function launcherRounds(name: (typeof LAUNCHERS)[number]): void {
-  // Its service refuses an elevated token (exit 64): skipped in an elevated process (kit.ts).
-  const runs = windows && !runsElevated();
+  // Skipped where nothing can be installed and run (kit.ts).
+  const runs = windows && installsHere();
   const install = installedForFile("launchers", { distinctLaunchers: true, skip: !runs });
   describe.runIf(runs)(
     "[A2.3.12.6.update.launchers] an updater killed between the renames and the copy of each stable launcher: the next start repairs to a complete version",

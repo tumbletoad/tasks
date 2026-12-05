@@ -24,14 +24,14 @@ import {
   mcpExchange,
   runInstaller,
   runProgram,
-  runsElevated,
+  installsHere,
   runVersion,
   stableCommand,
 } from "./test/kit.ts";
 
 const SLOW = 900_000;
-/** Both installs' services refuse an elevated token (exit 64): skipped there, builds included. */
-const describe = suite.skipIf(runsElevated());
+/** Skipped where nothing can be installed and run, builds included (kit.ts). */
+const describe = suite.skipIf(!installsHere());
 
 let folders: ReturnType<typeof installsFolder>;
 let work: string;
