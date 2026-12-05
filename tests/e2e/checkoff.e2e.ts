@@ -6,7 +6,7 @@
 // page. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
+import { caughtUp, LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -274,9 +274,7 @@ test.describe("[A5.3.12.e2e.press-displaced] A press lands on the task it was ai
     const check = (ref: string) => rowOf(page, ref).locator('[data-part="check"]');
     const aimed = await add("Sort the seed packets", "user");
     // The page's own clock, stopped once the page is in: a change is as recent as the test makes it,
-    // whatever the machine's speed. The page's motion plays on real time, which that clock does
-    // not stop: a row still growing in or sliding is not where it stands, so nothing moves here.
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    // whatever the machine's speed.
     await page.clock.install();
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
@@ -288,12 +286,7 @@ test.describe("[A5.3.12.e2e.press-displaced] A press lands on the task it was ai
     /** An agent's task comes, newest first: at the top, where the person aims. */
     const arrives = async (title: string) => {
       const ref = await add(title, "agent");
-      await expect
-        .poll(async () => {
-          await page.clock.runFor(20);
-          return rowOf(page, ref).count();
-        })
-        .toBe(1);
+      await caughtUp(page, world, world.mira.id);
       expect(await under(check(ref), x, y)).toBe(true);
       return ref;
     };

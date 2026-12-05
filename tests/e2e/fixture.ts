@@ -1,7 +1,7 @@
 // The e2e tests' `test`: Playwright's, with worlds (world.ts) around the real service and the page
 // built once per run (global-setup.ts). A world belongs to one test file: the file's tests share
 // it, and no test meets what another file's tests added, finished, trashed or archived.
-import { test as base, type TestInfo } from "@playwright/test";
+import { test as base, type BrowserContext, type Clock, type TestInfo } from "@playwright/test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +28,39 @@ export const BULK_TASKS = 5_000;
 
 /** The finished world's Mira: thousands finished in one month, some checked off, some dropped. */
 export const FINISHED_TASKS = { done: 3_000, pending: 30, dropped: 5 } as const;
+
+/** The page clocks a test paused: a page there draws only as the test moves its clock. */
+const paused = new WeakSet<Clock>();
+
+/** Whether the page's clock stands still until the test moves it. */
+export const clockPaused = (clock: Clock): boolean => paused.has(clock);
+
+/**
+ * A test that installs the page's clock moves the page's time itself. The page's motion plays on
+ * real time, which that clock does not hold, so a row still growing in or sliding is not where
+ * it stands: pages under an installed clock run with reduced motion.
+ */
+function stillOnTheClock(context: BrowserContext): void {
+  const { clock } = context;
+  const install = clock.install.bind(clock);
+  const pauseAt = clock.pauseAt.bind(clock);
+  const resume = clock.resume.bind(clock);
+  const still = (page: { emulateMedia: (options: { reducedMotion: "reduce" }) => Promise<void> }) =>
+    page.emulateMedia({ reducedMotion: "reduce" });
+  clock.install = async (options) => {
+    await Promise.all(context.pages().map(still));
+    context.on("page", (page) => void still(page));
+    await install(options);
+  };
+  clock.pauseAt = async (time) => {
+    await pauseAt(time);
+    paused.add(clock);
+  };
+  clock.resume = async () => {
+    await resume();
+    paused.delete(clock);
+  };
+}
 
 export function built(): string {
   const ui = process.env["E2E_UI_BUILD"];
@@ -208,6 +241,7 @@ export const test = base.extend<
   // A test's routes end with the test. One that still passes a request on when its test ends (the
   // page asks again on a timer) is rejected then, and that failed whichever test ran next.
   context: async ({ context }, use, info) => {
+    stillOnTheClock(context);
     const timeline = await PageTimeline.watch(context);
     await use(context);
     // A file's tests share its worlds: a write the page sent and the test did not wait for is
