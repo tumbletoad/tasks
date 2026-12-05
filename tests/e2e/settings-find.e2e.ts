@@ -178,8 +178,6 @@ test.describe("[A7.3.12.settings.e2e.restore] Restore puts a changed page back, 
     page,
     world,
   }) => {
-    // Open has no terminal on macOS yet (TerminalLauncher.ready): Settings offers none there.
-    test.skip(process.platform === "darwin", "no terminal for Open on macOS");
     await open(page, world, "terminal");
     await expect(restore(page)).toHaveCount(0);
     try {

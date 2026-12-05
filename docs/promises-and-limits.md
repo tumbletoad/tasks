@@ -283,6 +283,13 @@ lists only what is built; each section ends with its limits.
   a federation profile shared by all homes can outrank a home's own sign-in.
 - On Linux an agent outlives a restart only where systemd gives it a scope of its own;
   `ttasks doctor` warns where it cannot.
+- On macOS, Open finds Terminal, and Ghostty in `/Applications` or `~/Applications`. A Ghostty
+  kept elsewhere is reached with its program as `path` under `[terminal]` in `machine.toml`;
+  another terminal app needs `app = "custom"` there, with a `custom` command that takes `{shim}`
+  as separate arguments.
+- On macOS, Open in a folder in Documents, Desktop or Downloads may make macOS ask whether your
+  terminal or TTasks may use that folder; the agent starts once you allow it. When Open said the
+  folder did not answer in time while you were deciding, press Open again.
 - A thread made in T3 Code itself is not the task's.
 - A folder TTasks cannot write to gets no marker, and opens without that check.
 

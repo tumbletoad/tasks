@@ -15,7 +15,10 @@
 //   window failed to open;
 // - `console`: Windows PowerShell's console starter (commands.ts): hands off as `handoff` does,
 //   and the server starts the program its `…_CONSOLE_PROGRAM` variable names with the command
-//   line in `…_CONSOLE_ARGUMENTS`, passed on verbatim as ShellExecute passes it to CreateProcess.
+//   line in `…_CONSOLE_ARGUMENTS`, passed on verbatim as ShellExecute passes it to CreateProcess;
+// - `open`: macOS's `open -a <app> <start file>`: hands off as `handoff` does, and the server runs
+//   the start file (its last argument) with `/bin/sh` in `/`, as Terminal runs it in a login shell
+//   of its own that starts in the home folder, not the launch's.
 // The command's stdout and stderr go to files beside the log, so a test can read the shim's lines.
 // No fake outlives its test: it ends its command and itself after FAKE_TERMINAL_MAX_MS.
 import { spawn } from "node:child_process";
@@ -142,8 +145,16 @@ function whenReleased(then: () => void): void {
   }, 20);
 }
 
+/** macOS's Terminal, faked: runs the start file it was handed. */
+function runStartFile(): void {
+  const file = args.at(-1);
+  if (file === undefined) process.exit(1);
+  process.chdir("/");
+  run("/bin/sh", [file]);
+}
+
 if (role === "server") {
-  whenReleased(mode === "console" ? runConsole : runCommand);
+  whenReleased(mode === "console" ? runConsole : mode === "open" ? runStartFile : runCommand);
 } else if (mode === "exit") {
   process.exit(exitCode);
 } else if (mode === "console") {
@@ -151,7 +162,7 @@ if (role === "server") {
   record({ event: "console", program, arguments: line });
   if (program === undefined || line === undefined) process.exit(1);
   handOff();
-} else if (mode === "handoff") {
+} else if (mode === "handoff" || mode === "open") {
   handOff();
 } else {
   runCommand();
