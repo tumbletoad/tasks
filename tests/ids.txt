@@ -628,6 +628,7 @@ A5.3.15.web.gone-sends-nothing
 A5.3.15.web.installed
 A5.3.15.web.live
 A5.3.15.web.overlay-clear
+A5.3.15.web.overlay-move
 A5.3.15.web.store.copy
 A5.3.15.web.store.frames
 A5.3.15.web.store.interleavings
@@ -1007,6 +1008,7 @@ S2.tree.core
 S2.tree.crash
 S2.tree.drafts
 S2.tree.e2e
+S2.tree.e2e.move-lands
 S2.tree.folders
 S2.tree.folders.generated
 S2.tree.keys

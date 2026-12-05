@@ -83,6 +83,54 @@ interface Entry {
 
 export type Settled = "confirmed" | "refused";
 
+/**
+ * The row as a change leaves it. A move goes as the service makes it: without a place, after every
+ * task directly under its new parent, so the row shows where it stays and the rows around it do not
+ * shift when the feed brings the move; and a step moved to a project is a task of its own there.
+ * The position is the page's own, just after the last; the feed's replaces it.
+ */
+function changed(
+  rows: ReadonlyMap<string, TaskRow>,
+  row: TaskRow,
+  change: { readonly set: Partial<Omit<TaskRow, "id">>; readonly clear?: readonly TaskField[] },
+): TaskRow {
+  let set = change.set;
+  const cleared = new Set<string>(change.clear ?? []);
+  const to = set.parent;
+  if (to !== undefined && to !== row.parent) {
+    if (set.position === undefined) {
+      let last: string | undefined;
+      for (const other of rows.values()) {
+        if (other.parent !== to || other.above !== undefined || other.id === row.id) continue;
+        if (last === undefined || other.position > last) last = other.position;
+      }
+      // A fraction digit after a position sorts just after it, and before every position above it.
+      if (last !== undefined) set = { ...set, position: `${last}V` };
+    }
+    if (set.above === undefined) cleared.add("above");
+  }
+  const next = Object.entries({ ...row, ...set }).filter(([f]) => !cleared.has(f));
+  return Object.fromEntries(next) as unknown as TaskRow;
+}
+
+/**
+ * The steps under a moved task, at any depth, go with it: a step's `parent` names the nearest
+ * project above it, and it keeps its place under its task.
+ */
+function carry(rows: Map<string, TaskRow>, id: string, parent: string): void {
+  const steps = new Map<string, string[]>();
+  for (const row of rows.values()) {
+    if (row.above === undefined) continue;
+    steps.set(row.above, [...(steps.get(row.above) ?? []), row.id]);
+  }
+  const todo = [...(steps.get(id) ?? [])];
+  for (let step = todo.pop(); step !== undefined; step = todo.pop()) {
+    const row = rows.get(step);
+    if (row !== undefined && row.parent !== parent) rows.set(step, { ...row, parent });
+    todo.push(...(steps.get(step) ?? []));
+  }
+}
+
 /** The writes on their way, in the order they were made. */
 export class Pending {
   readonly #entries = new Map<string, Entry>();
@@ -198,9 +246,9 @@ export class Pending {
         // A change to a row the set no longer holds shows nothing: the feed decides.
         const row = out.get(change.id);
         if (row === undefined) continue;
-        const cleared = new Set<string>(change.clear ?? []);
-        const next = Object.entries({ ...row, ...change.set }).filter(([f]) => !cleared.has(f));
-        out.set(change.id, Object.fromEntries(next) as unknown as TaskRow);
+        const next = changed(out, row, change);
+        out.set(change.id, next);
+        if (next.parent !== row.parent) carry(out, change.id, next.parent);
       }
     }
     return out;
