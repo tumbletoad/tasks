@@ -92,6 +92,8 @@ test.describe("[A7.3.12.m5-11.e2e.theme] The theme is this machine's: every tab 
 });
 
 test.describe("[A7.3.12.m5-11.e2e.terminal] Open's terminal: which one and why, another one found here, and back to the default", () => {
+  // Open has no terminal on macOS yet (TerminalLauncher.ready): Settings offers none there.
+  test.skip(process.platform === "darwin", "no terminal for Open on macOS");
   test("Settings says which terminal Open uses and why, takes another found here, and goes back to the default", async ({
     page,
     world,
@@ -601,12 +603,12 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
     expect(box?.width).toBe(390);
     await expect(sections(page)).toHaveCount(8);
     await expect(heading(page)).toBeHidden();
-    await sections(page).filter({ hasText: "Terminal" }).click();
-    await expect(terminal(page)).toBeVisible();
+    await sections(page).filter({ hasText: "Keyboard" }).click();
+    await expect(keysSwitch(page)).toBeVisible();
     await expect(sections(page).first()).toBeHidden();
     await settings(page).getByRole("button", { name: "Settings" }).click();
     await expect(sections(page).first()).toBeVisible();
-    await expect(terminal(page)).toHaveCount(0);
+    await expect(keysSwitch(page)).toHaveCount(0);
     await settings(page).getByRole("button", { name: "Close" }).click();
     await expect(settings(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/inbox$/u);
