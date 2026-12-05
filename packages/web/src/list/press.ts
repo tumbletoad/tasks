@@ -7,6 +7,12 @@
  */
 export const DISPLACED_MS = 250;
 
+/**
+ * How long after a touch's release its click may still come: a browser that waits to see whether a
+ * second tap makes a double-tap zoom holds the click back about 300 ms (350 ms on iOS).
+ */
+export const TAP_CLICK_MS = 500;
+
 /** Where a task's row stood on screen when a change from elsewhere came. */
 export interface Stood {
   readonly key: string;

@@ -606,6 +606,7 @@ A5.3.12.e2e.checkoff-leaves
 A5.3.12.e2e.checkoff-pending
 A5.3.12.e2e.checkoff-reload
 A5.3.12.e2e.press-displaced
+A5.3.12.e2e.press-held
 A5.3.12.e2e.redo-passed-over
 A5.3.12.toast.reading-time
 A5.3.12.web.undo

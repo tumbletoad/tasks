@@ -56,7 +56,7 @@ import {
   type RowItem,
   type SectionItem,
 } from "./items.ts";
-import { DISPLACED_MS, standing, type Landing } from "./press.ts";
+import { DISPLACED_MS, standing, TAP_CLICK_MS, type Landing } from "./press.ts";
 
 const styles = classes(css, [
   "list",
@@ -347,7 +347,9 @@ export function List({
     const was = anchored.current;
     // A change from elsewhere: where the task rows stood just before it, the screen's own.
     if (was !== undefined && held === undefined && elsewhere !== seen.current) {
-      landings.current.push({ at: clock(), rows: standing(root.current), scroll: undefined });
+      const at = clock();
+      landings.current = landings.current.filter((landing) => at - landing.at < DISPLACED_MS);
+      landings.current.push({ at, rows: standing(root.current), scroll: undefined });
     }
     if (was !== undefined) {
       const mine = movesExpected();
@@ -421,8 +423,10 @@ export function List({
   );
 
   // The press the list holds still for ends once it has acted: after its click, or at once when it
-  // makes none (cancelled, a context menu, the window left). A touch's click may come a task after
-  // its release, so only a mouse or a pen ends with the release itself.
+  // makes none (cancelled, a context menu, a drag, the window left). A touch's click may come a while
+  // after its release, so a touch that makes none ends when its click no longer can. The press itself moves
+  // focus, so only the window's own blur counts: a listener on the window that is not capturing
+  // hears no element's blur.
   const ending = useRef<{ readonly end: () => void } | undefined>(undefined);
   const release = useCallback(() => {
     ending.current?.end();
@@ -438,24 +442,26 @@ export function List({
     };
     const up = () => {
       if (pointer !== "touch") after();
+      else {
+        clearTimeout(timer);
+        timer = setTimeout(end, TAP_CLICK_MS);
+      }
     };
     const end = () => {
       clearTimeout(timer);
       ending.current = undefined;
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("click", after, true);
-      for (const name of ["pointercancel", "contextmenu", "blur"]) {
-        window.removeEventListener(name, end, true);
-      }
+      for (const name of NO_CLICK) window.removeEventListener(name, end, true);
+      window.removeEventListener("blur", end);
       const was = press.current;
       press.current = undefined;
       if (was !== undefined && was.items !== latest.current.live) caughtUp();
     };
     window.addEventListener("pointerup", up, true);
     window.addEventListener("click", after, true);
-    for (const name of ["pointercancel", "contextmenu", "blur"]) {
-      window.addEventListener(name, end, true);
-    }
+    for (const name of NO_CLICK) window.addEventListener(name, end, true);
+    window.addEventListener("blur", end);
     ending.current = { end };
   };
 
@@ -492,13 +498,32 @@ export function List({
     if (refused.current !== undefined) refused.current.click = false;
     hold(event.pointerType);
   };
+  const again = useRef<Event | undefined>(undefined);
   const onClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
     const was = refused.current;
-    if (was?.click === true) {
-      was.click = false;
+    if (was === undefined || event.nativeEvent === again.current) return;
+    if (was.click || event.detail === 2) {
       event.preventDefault();
       event.stopPropagation();
-    } else if (was !== undefined && event.detail <= 1) refused.current = undefined;
+    }
+    if (was.click) was.click = false;
+    else if (event.detail === 2) {
+      // The press after a refused one: the browser counts the refused click, and a row takes this
+      // one for a double click's second. It goes again as a first; its double click stays refused.
+      const { clientX, clientY, screenX, screenY, button, buttons } = event;
+      const { ctrlKey, shiftKey, altKey, metaKey } = event;
+      again.current = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+        detail: 1,
+        ...{ clientX, clientY, screenX, screenY, button, buttons },
+        ...{ ctrlKey, shiftKey, altKey, metaKey },
+      });
+      event.target.dispatchEvent(again.current);
+      again.current = undefined;
+    } else if (event.detail <= 1) refused.current = undefined;
   };
   const onDoubleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
     if (refused.current === undefined) return;
@@ -735,6 +760,8 @@ export function List({
 }
 
 const defaultClock = () => performance.now();
+/** What ends a press that makes no click. */
+const NO_CLICK = ["pointercancel", "contextmenu", "dragstart"] as const;
 
 function elementOf(root: HTMLElement | null, key: string): HTMLElement | undefined {
   return root?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? undefined;
