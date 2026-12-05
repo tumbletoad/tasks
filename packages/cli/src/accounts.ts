@@ -16,7 +16,7 @@ import { win32 } from "node:path";
 import { helperOutput } from "@ttasks/launch/helpers";
 
 /** Groups that agent apps manage for their own sandbox accounts. */
-export const SANDBOX_GROUPS = ["CodexSandboxUsers"] as const;
+const SANDBOX_GROUPS = ["CodexSandboxUsers"] as const;
 
 export interface AccountFacts {
   /** This user's ID (UID, SID). */

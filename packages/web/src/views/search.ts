@@ -21,7 +21,7 @@ type SearchInput = Parameters<Client["task"]["search"]>[0];
 export type Search = (input: SearchInput) => Promise<SearchResult>;
 
 /** The most rows one call returns: the service's own limit. */
-export const SEARCH_PAGE = 50;
+const SEARCH_PAGE = 50;
 
 /** Which of the two searches a row was found by. */
 export type Found = "open" | "finished";

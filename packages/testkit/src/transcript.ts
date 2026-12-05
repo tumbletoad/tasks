@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 import { expect } from "vitest";
 
 /** Whether this run writes its transcripts rather than holding to them. */
-export const RECORDING = process.env["TTASKS_RECORD"] === "1";
+const RECORDING = process.env["TTASKS_RECORD"] === "1";
 
 /** An ID: its prefix, then a 26-character body. */
 const ID = /\b([a-z]{1,2})_[0-7][0-9a-hjkmnp-tv-z]{25}\b/gu;

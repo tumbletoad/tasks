@@ -67,8 +67,7 @@ export interface Run {
 }
 
 /** The states a launch's record moves through. */
-export type LaunchState =
-  "prepared" | "dispatching" | "dispatched" | "confirmed" | "failed" | "unknown";
+type LaunchState = "prepared" | "dispatching" | "dispatched" | "confirmed" | "failed" | "unknown";
 
 /**
  * A receipt's state: its launch's, or `recorded` for one a restored copy that is not claimed records
@@ -237,7 +236,7 @@ function wayOutAnswer(value: unknown): WayOutAnswer {
 }
 
 /** A space folder this machine does not list, in the folder new spaces go to. */
-export interface FoundSpace {
+interface FoundSpace {
   readonly name: string;
   /** As the person reads it: the home as `~`. */
   readonly folder: string;
@@ -248,7 +247,7 @@ export interface FoundSpaces {
 }
 
 /** A project a listed folder belongs to. */
-export interface FolderProject {
+interface FolderProject {
   readonly id: string;
   readonly name: string;
 }

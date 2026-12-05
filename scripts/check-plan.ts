@@ -93,6 +93,7 @@ const ANY = "**";
  */
 export const READS: readonly { changed: string; tests: readonly string[] }[] = [
   { changed: ANY, tests: ["scripts/machine-facts.test.ts", "scripts/plan-citations.test.ts"] },
+  { changed: "**/*.md", tests: ["scripts/markdown-map.test.ts"] },
   {
     changed: "packages/web/src/**",
     // The build bundles the folder, and its test holds the bundle to a size.
@@ -451,7 +452,7 @@ export function browserFilters(files: readonly string[]): string[] {
   return files.map((f) => `/(?:^|\\/)${f.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$/`);
 }
 /** Files that are the page or serve it: a change that reaches one reaches the browser. */
-export const PAGE_ROOTS = ["packages/web/src/main.tsx", "packages/service/src/http/app.ts"];
+const PAGE_ROOTS = ["packages/web/src/main.tsx", "packages/service/src/http/app.ts"];
 /** The end-to-end file that loads the page and checks its frame, for a change no name matches. */
 const E2E_FALLBACK = "tests/e2e/skeleton.e2e.ts";
 /** At most this many end-to-end files run: about the time of one file with Playwright's 2 workers. */

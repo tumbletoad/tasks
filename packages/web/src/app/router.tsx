@@ -50,7 +50,7 @@ import { isView, LANDING } from "@ttasks/client/today";
  * A view's search: the task its window shows, a reference or an ID, checked by its shape, when that
  * is the window the address shows (window/address.ts).
  */
-export function taskSearch(search: Record<string, unknown>): { task?: string } {
+function taskSearch(search: Record<string, unknown>): { task?: string } {
   const task = search["task"];
   return typeof task === "string" && SEGMENT.test(task) && windowShown({ search }) === "task"
     ? { task }
@@ -88,7 +88,7 @@ function settingsSearch(search: Record<string, unknown>): {
   };
 }
 
-export const spaceRoute = createRoute({
+const spaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/s/$space",
   validateSearch: settingsSearch,
@@ -171,7 +171,7 @@ const pageRoute = createRoute({
 });
 
 /** A link's search text (at most what the field takes) and the result its window shows. */
-export function searchSearch(search: Record<string, unknown>): { q?: string; task?: string } {
+function searchSearch(search: Record<string, unknown>): { q?: string; task?: string } {
   const q = search["q"];
   return { ...(typeof q === "string" && q.length <= 500 ? { q } : {}), ...taskSearch(search) };
 }

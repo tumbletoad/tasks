@@ -5,10 +5,10 @@
 import type { Connection, Row } from "@ttasks/storage";
 
 export type NodeKind = "space" | "project" | "task" | "routine";
-export type Lifecycle = "active" | "completed" | "archived";
+type Lifecycle = "active" | "completed" | "archived";
 
 /** What a task and a routine have beyond a node. */
-export interface TaskFields {
+interface TaskFields {
   readonly ref: number;
   readonly lifecycle: Lifecycle;
   readonly status: string;
@@ -24,7 +24,7 @@ export interface TaskFields {
   readonly dropped: string | null;
 }
 
-export interface RoutineFields {
+interface RoutineFields {
   readonly rule: string;
   readonly tz: string;
   /** The open time: an ISO date, or the ISO instant of a time of day. */
@@ -52,7 +52,7 @@ export interface SnapshotNode {
   readonly routine: RoutineFields | null;
 }
 
-export interface SnapshotPage {
+interface SnapshotPage {
   readonly id: string;
   readonly ref: number;
   readonly owner: string;
@@ -65,7 +65,7 @@ export interface SnapshotPage {
   readonly changedBy: string;
 }
 
-export interface SnapshotSource {
+interface SnapshotSource {
   readonly id: string;
   readonly ref: number;
   readonly owner: string;
@@ -82,7 +82,7 @@ export interface SnapshotSource {
   readonly changedAt: number;
 }
 
-export interface SnapshotLink {
+interface SnapshotLink {
   readonly owner: string;
   readonly target: string;
   readonly position: string;

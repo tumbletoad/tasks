@@ -6,7 +6,7 @@ import { readGitRemote, type GitRemote } from "@ttasks/launch";
 import { bounded } from "./folders.ts";
 
 /** How long the look at one folder's Git configuration may take before the name is left out. */
-export const REPO_MS = 500;
+const REPO_MS = 500;
 
 /**
  * The repository's name in a remote address that `readGitRemote` kept (credentials, a query and a

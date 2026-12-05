@@ -111,7 +111,7 @@ function tab(outcome: () => Promise<unknown>) {
         },
       },
     } as unknown as ConstructorParameters<typeof Edits>[0]["client"],
-    write: (send, overlay) => store.write(send, overlay),
+    write: (send, overlay, request) => store.write(send, overlay, request),
     asOf: () => store.asOf,
     failed: () => false,
     onChanges: (listener) => store.onChanges(listener),

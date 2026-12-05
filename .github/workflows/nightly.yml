@@ -1,9 +1,7 @@
 name: nightly
 
-# A7 3.18.4's nightly job, on main: the 30-minute crash run per OS (pnpm crash,
-# tests/crash/harness.ts), and the deep runs of the property and model tests that every check runs
-# smaller. Relative performance and the fallback-driver suite join with the steps that build them.
-# A failure opens an issue, or comments on the one still open (the report job).
+# The nightly job, on main: the 30-minute crash run per OS (pnpm crash, tests/crash/harness.ts),
+# and the deep runs of the property and model tests that every check runs smaller. A failure opens an issue, or comments on the one still open (the report job).
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -32,7 +30,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # pnpm comes from packageManager in package.json, Node 26.13.1 from devEngines.runtime.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true

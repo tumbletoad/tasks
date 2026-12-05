@@ -9,6 +9,8 @@ import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 import { bootstrapFile } from "../packages/service/src/version/release.ts";
 import { UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
 import { anchorOf, docsPages } from "./site-docs.ts";
+import { repositoryFiles } from "./machine-facts.ts";
+import { repoRoot } from "./run.ts";
 import { docsFolderFiles, SITE, siteCopies } from "./site.ts";
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
@@ -126,6 +128,19 @@ describe("[A7.site.brand] the site's name, icon, font, colours and docs are the 
       docsFolderFiles().filter((path) => !copies.has(path)),
       "run pnpm site",
     ).toEqual([]);
+  });
+
+  test("every link to the repository in the site, the README and the docs names the brand's", () => {
+    const owner = RELEASE_REPOSITORY.slice(0, RELEASE_REPOSITORY.indexOf("/"));
+    const link = new RegExp(`github\\.com/${owner}/([\\w.-]+)`, "g");
+    const elsewhere = repositoryFiles(repoRoot)
+      .filter((file) => /^(README\.md$|docs\/.*\.md$|site\/.*\.html$)/.test(file))
+      .flatMap((file) =>
+        [...readFileSync(join(repoRoot, file), "utf8").matchAll(link)]
+          .filter((m) => `${owner}/${m[1] ?? ""}` !== RELEASE_REPOSITORY)
+          .map((m) => `${file}: ${m[0]}`),
+      );
+    expect(elsewhere, `change each to ${RELEASE_REPOSITORY}, then run pnpm site`).toEqual([]);
   });
 });
 
@@ -271,13 +286,13 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     const dead = repository(
       {
         ...DOCS,
-        "agents.md": "# Agents\n\nSee [the plan](../planning/PLAN.md).\n",
-        "../planning/PLAN.md": "# The plan\n",
+        "agents.md": "# Agents\n\nSee [the plan](../PLAN.md).\n",
+        "../PLAN.md": "# The plan\n",
       },
       PROMISES,
     );
     expect(() => docsPages(dead)).toThrow(
-      "docs/user/agents.md: the link ../planning/PLAN.md leads to docs/planning/PLAN.md, which the site does not have",
+      "docs/user/agents.md: the link ../PLAN.md leads to docs/PLAN.md, which the site does not have",
     );
   });
 

@@ -23,7 +23,7 @@ const PREFERENCE_VERSION = "SELECT version FROM preferences WHERE key = $key";
  * The version a result gives of the row it names: the request's own commit when it wrote, else
  * the row's as it stands.
  */
-export function versionOf(
+function versionOf(
   tx: Tx,
   row: { readonly entity: RowEntity; readonly id: string },
   status: string,

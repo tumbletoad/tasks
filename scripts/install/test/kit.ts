@@ -118,7 +118,7 @@ export const VERIFIERS: readonly string[] = windows
   ? ["ssh-keygen", "node"]
   : ["ssh-keygen", ...(OPENSSL_CAN_VERIFY ? ["openssl"] : [])];
 
-export function hostPlatformOrThrow(): Platform {
+function hostPlatformOrThrow(): Platform {
   const platform = hostPlatform();
   if (platform === undefined) throw new Error("TTasks builds no version for this machine");
   return platform;
@@ -148,7 +148,7 @@ export const throwawayKey = (): KeyObject => generateKeyPairSync("ed25519").priv
  * the real bundles and launchers, and as its runtime the Node that runs this (pnpm's download of
  * the same official build, checked against pnpm-lock.yaml).
  */
-export async function offlineVersionFolder(
+async function offlineVersionFolder(
   work: string,
   identity: { readonly version: string; readonly build: string },
   options: {
@@ -279,7 +279,7 @@ export function variantFolder(
  * Writes a version folder's manifest again so it lists the folder exactly as it now is, with the
  * fields of `from` (by default its own) and `change` over them.
  */
-export function rewriteManifest(
+function rewriteManifest(
   folder: string,
   change: { readonly version?: string; readonly node?: string } = {},
   from: Record<string, unknown> = manifestOf(folder),
@@ -304,7 +304,7 @@ export function packFolder(folder: string, platform: Platform): Buffer {
 }
 
 /** Writes this system's test installer for `version` pinned to `publicKey` into `dir`. */
-export function writeTestInstaller(dir: string, version: string, publicKey: string): string {
+function writeTestInstaller(dir: string, version: string, publicKey: string): string {
   const file = join(dir, installerName(KIND, version, "test"));
   writeFileSync(file, renderTestInstaller(KIND, version, publicKey));
   return file;
@@ -519,7 +519,7 @@ export function grantUsers(path: string, rights: string): void {
  * folder itself lets no other account rename what is in it. Linux uses the OS temporary folder,
  * which is sticky.
  */
-export const testInstallsBase = (): string =>
+const testInstallsBase = (): string =>
   windows ? join(homedir(), `.${PRODUCT_ID}-test`) : tmpdir();
 
 /**
@@ -577,7 +577,7 @@ export function powershell51(): string {
 }
 
 /** PowerShell 7: its usual folder, else pwsh.exe on PATH. */
-export function pwsh7(): string {
+function pwsh7(): string {
   const exe = join(
     process.env["ProgramFiles"] ?? "C:\\Program Files",
     "PowerShell",
@@ -960,12 +960,12 @@ export function prepareCanary(work: string): Canary {
 export const fired = (canary: Canary): string[] => readdirSync(canary.dir);
 
 /** Empties the canary folder (after a positive control). */
-export function resetCanary(canary: Canary): void {
+function resetCanary(canary: Canary): void {
   for (const name of readdirSync(canary.dir)) rmSync(join(canary.dir, name));
 }
 
 /** Files of a version folder that can run: the launchers, the runtime and the lib/ modules. */
-export const isRunnable = (path: string): boolean =>
+const isRunnable = (path: string): boolean =>
   path.startsWith("bin/") ||
   path.startsWith("runtime/") ||
   (path.startsWith("lib/") && path.endsWith(".mjs"));
@@ -973,7 +973,7 @@ export const isRunnable = (path: string): boolean =>
 const shQuote = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`;
 
 /** The stand-in for one runnable file. It writes `<canary>/<its name>` when it runs. */
-export function standIn(path: string, canary: Canary): Buffer {
+function standIn(path: string, canary: Canary): Buffer {
   const target = join(canary.dir, path.replaceAll("/", "-"));
   if (path.endsWith(".mjs")) {
     return Buffer.from(
@@ -988,7 +988,7 @@ export function standIn(path: string, canary: Canary): Buffer {
 }
 
 /** Windows' runtime, which the node verifier runs once Authenticode has vouched for it. */
-export const NODE_EXE = "runtime/node.exe";
+const NODE_EXE = "runtime/node.exe";
 
 /**
  * A look-alike of a version folder at `out`: every runnable file swapped for its stand-in, but

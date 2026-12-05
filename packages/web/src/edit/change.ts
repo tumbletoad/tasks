@@ -10,8 +10,8 @@ import { statusWords, type Msg } from "../row/model.ts";
 import { type TaskField, type TaskRow } from "@ttasks/client/store";
 
 type UpdateInput = Parameters<Client["task"]["update"]>[0];
-export type UpdateSet = NonNullable<UpdateInput["set"]>;
-export type Clearable = NonNullable<UpdateInput["clear"]>[number];
+type UpdateSet = NonNullable<UpdateInput["set"]>;
+type Clearable = NonNullable<UpdateInput["clear"]>[number];
 
 /** The logical fields a person edits by hand. */
 export type Field =
@@ -57,7 +57,7 @@ interface Named {
 }
 
 /** A one-field change as the control made it: its builder and that builder's arguments. */
-export type Source =
+type Source =
   | { readonly kind: "title"; readonly title: string }
   | { readonly kind: "star"; readonly on: boolean; readonly today: string }
   | { readonly kind: "priority"; readonly level: number }

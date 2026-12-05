@@ -21,7 +21,7 @@ const LaunchRef = z
 /** A wall-clock instant in milliseconds, within the stored integer's domain. */
 const Millis = z.int().min(0).max(253_402_300_799_999);
 
-export const LaunchOpenInput = z.strictObject({
+const LaunchOpenInput = z.strictObject({
   task: TaskRefInput.describe("Task ref (M-14) or ID; or on, not both").optional(),
   on: z
     .string()
@@ -64,7 +64,7 @@ export const LaunchOpenInput = z.strictObject({
   request_id: RequestId,
 });
 
-export const LaunchReceipt = z.strictObject({
+const LaunchReceipt = z.strictObject({
   id: z.string().regex(idPattern("la")).describe("Launch ID"),
   reference: LaunchRef,
   instance: z.string().max(64).describe("The instance, or clipboard for Copy"),
@@ -90,7 +90,7 @@ export const LaunchReceipt = z.strictObject({
     .describe("When it entered each state"),
 });
 
-export const LaunchOpenResult = z.strictObject({
+const LaunchOpenResult = z.strictObject({
   launch: LaunchReceipt.describe("The launch's receipt: IDs, states, instants and codes only"),
   copy: z
     .string()

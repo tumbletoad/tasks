@@ -1,6 +1,6 @@
 # Plan
 
-What TTasks still becomes, in the order it is built. [`VISION.md`](../../VISION.md) says how it
+What TTasks still becomes, in the order it is built. [`VISION.md`](../VISION.md) says how it
 should feel. What is built is in the code, its tests and the history; this file holds only
 what is not.
 
@@ -53,14 +53,6 @@ device is a client of the home.
 4. **Teams.** The home is a server that is always on. Each member signs in as themselves, tasks
    and projects get an assignee, and rights are owner, member or viewer per space. Agents run on
    each member's own computer.
-
-What the local design keeps true now, so these stages need no rewrite: one home recorded in each
-space; every change an operation with a request ID, an actor and a commit number; the app
-reaches a space only through the service's API; tables name actors, never "the user";
-references come from the home only; bodies are text in rows, and attachments, when they come,
-are files named by their hash; the space service (read, write, search, the feed) and the device
-service (folders, starting and stopping agents, the agent apps' sign-ins) stay apart in the
-code.
 
 ## Not planned
 

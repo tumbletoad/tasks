@@ -186,7 +186,7 @@ export const WORK_THROUGH_IT =
  * What a run works on, by its key: a task's reference or ID, a project's ID, or the space (`space`
  * or its ID).
  */
-export const runOn = (ref: string): "task" | "project" | "space" =>
+const runOn = (ref: string): "task" | "project" | "space" =>
   ref === "space" || ref.startsWith("sp_") ? "space" : ref.startsWith("p_") ? "project" : "task";
 
 /** What a run asks for without the person's words, by what it works on. */

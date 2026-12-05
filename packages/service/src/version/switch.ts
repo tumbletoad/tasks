@@ -73,7 +73,7 @@ export const exists = (path: string): boolean => {
 };
 
 /** A temporary name beside `path`, which nothing else uses. */
-export const temp = (path: string): string =>
+const temp = (path: string): string =>
   join(
     dirname(path),
     `.${basename(path)}.${String(process.pid)}.${randomBytes(4).toString("hex")}.tmp`,
@@ -227,7 +227,7 @@ export interface Undo {
 }
 
 /** The next free `<path>.old-<n>`: where a launcher is renamed aside (A2 3.12.6). */
-export function asideName(path: string): string {
+function asideName(path: string): string {
   let n = 1;
   while (exists(`${path}.old-${String(n)}`)) n += 1;
   return `${path}.old-${String(n)}`;
@@ -634,7 +634,7 @@ export function cleanLaunchers(root: string): number {
  * The last update's outcome, for doctor (A2 3.12.6 step 13): an update from an archive or a
  * `--rollback`, which either completed (current names `to`) or was reverted to `from`.
  */
-export interface LastUpdate {
+interface LastUpdate {
   readonly kind: "update" | "rollback";
   readonly outcome: "completed" | "reverted";
   readonly from: string;

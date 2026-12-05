@@ -87,7 +87,7 @@ function hasIPv6(s: string): boolean {
 }
 
 /** Shapes that never belong in a fixture, whatever machine the check runs on. */
-export const RULES: readonly Rule[] = [
+const RULES: readonly Rule[] = [
   re("e-mail address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/),
   re(
     "Windows home path",
@@ -125,7 +125,7 @@ export function keyShaped(text: string, fieldName = false): boolean {
 }
 
 /** JSON string escapes decoded, for text that cannot be parsed (a cut final line). */
-export function decodeEscapes(text: string): string {
+function decodeEscapes(text: string): string {
   return text
     .replace(/\\u([0-9A-Fa-f]{4})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
     .replace(/\\([\\/"])/g, "$1")
@@ -177,7 +177,7 @@ export function checkJsonContent(value: unknown, deny: readonly DenyEntry[]): st
 }
 
 /** `claude-print/windows-x.jsonl` -> its CLI and OS, or undefined for any other name. */
-export function fixtureKind(rel: string): { cli: CliKind; os: Os } | undefined {
+function fixtureKind(rel: string): { cli: CliKind; os: Os } | undefined {
   const m = /^(claude-print|codex-exec)\/(windows|linux)-[a-z0-9-]{1,60}\.jsonl$/.exec(
     rel.replaceAll("\\", "/"),
   );
@@ -298,7 +298,7 @@ export function checkInventoryStructure(inventory: unknown): string[] {
 // ---------------------------------------------------------------------------------------------
 // Indexes (index-<os>.json): fixed field names and known kinds of value.
 
-export const CANCEL_KINDS = [
+const CANCEL_KINDS = [
   "ctrl-c",
   "ctrl-break",
   "terminate",
@@ -307,7 +307,7 @@ export const CANCEL_KINDS = [
   "sigterm-group",
 ] as const;
 /** The stderr classes the recordings were sorted into: a fixed list, never the text. */
-export const STDERR_CLASSES = [
+const STDERR_CLASSES = [
   "none",
   "other",
   "no_input",
@@ -321,7 +321,7 @@ export const STDERR_CLASSES = [
   "approval",
   "mcp",
 ] as const;
-export const FINAL_LINE_KINDS = ["complete", "partial-from-run", "cut-by-sanitiser", "empty"];
+const FINAL_LINE_KINDS = ["complete", "partial-from-run", "cut-by-sanitiser", "empty"];
 const LAB_TEXT = /^[A-Za-z0-9 ,;.:()<>/'"_=+-]{1,400}$/;
 
 const INDEX_FIELDS: Record<string, (v: unknown) => boolean> = {
