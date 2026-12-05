@@ -1,0 +1,46 @@
+# Work on a task
+
+Click a task's title to open it in a window over the view. Esc closes it.
+
+## What a task holds
+
+- **Title**: click it to correct it.
+- **Brief**: one line on what the task is, or what done looks like, so you and an agent can tell
+  at a glance whether to read on.
+- **Description**: what deserves more words.
+- **Subtasks**: smaller steps under the task, each checked off by itself.
+- **Knowledge**: the pages and sources that belong to this task. **+ Page** writes a new page.
+- **Notes and log**: everything written on the task, oldest first: your notes, what agents
+  logged, and the agent sessions and runs on it.
+
+The column on the right holds the task's details: Status, Priority, Effort, Due, Project and its
+Folder. Each one changes with a click.
+
+## Notes
+
+Type in **Add a note or ask an agent** at the foot of the window and press Enter to save it as
+a note. Agents that work on the task read your notes, so a note is also how you tell them
+something. A note has a pen to correct it and a bin to take it back.
+
+With an agent app set up, the same field hands the task to an agent with what you typed. See
+[Hand a task to an agent](./open-in-an-agent.md).
+
+## Check it off
+
+Click the circle in front of the task, in a list or in its window. It leaves the list at once,
+and a message with **Undo** appears. When the task still has open subtasks, TTasks asks whether
+to finish **This task only** or **This task and all its subtasks**.
+
+Finished tasks are in Completed. **Reopen** in a finished task's window brings it back.
+
+## Undo and Redo
+
+Ctrl+Z undoes, and Ctrl+Shift+Z or Ctrl+Y redoes; the message after a change has **Undo** too.
+Which changes Undo reaches is under
+[Undo, history and the Trash](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#undo-history-and-the-trash).
+
+## The Trash
+
+To remove a task you no longer want, press Delete on its row, or choose **Move to Trash** in the
+`...` menu of its window. To bring it back, open the Trash and press
+**Restore**.

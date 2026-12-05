@@ -1,0 +1,50 @@
+# Connect your agent apps
+
+TTasks works with the agent apps you already use: Claude Code, Codex and the Codex app, Claude
+Desktop, and T3 Code. Each app keeps its own sign-in.
+
+Connecting an app does two things, and you choose each:
+
+- **Open tasks in it**: a task's Open button starts the app on that task, in the task's folder.
+  See [Hand a task to an agent](./open-in-an-agent.md).
+- **Give it the TTasks tools**: the app can read and update your tasks while it works, also in a
+  session you started yourself.
+
+## Turn an app on
+
+Open Settings > Agent apps. TTasks lists each agent app it finds on this computer, with whether
+the app is signed in. Turn on what you want, look at **What changes**, and press **Apply**.
+Nothing is written into an app before you press it, and **Show exactly what is written** shows
+every line. The first opening of TTasks offers the same choice.
+
+An app that is open already gets the tools when it starts again. Claude Desktop needs a quit and
+reopen.
+
+From a terminal, `ttasks setup agents` shows what it would change, and `ttasks setup instances`
+shows the apps Open can start; each prints the command that applies it. `ttasks setup t3` pairs
+TTasks with T3 Code. For another app that speaks MCP, such as Cursor, Gemini CLI, OpenCode, Zed or
+VS Code, `ttasks setup agents print --app <name>` prints the entry to add by hand.
+
+## What an agent can do with the tools
+
+An agent with the tools works in the space it was given and can:
+
+- see what is on Today, search your tasks, and read a task with what is known above it;
+- add tasks, log its progress and questions, and keep a task's brief and details up to date;
+- finish a task with its outcome, and reopen one;
+- read and write pages in the Library;
+- make and arrange projects, and move a duplicate task to the Trash.
+
+What an agent may not do, and what counts as an instruction to it, is under
+[What agents see and may do](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md#what-agents-see-and-may-do).
+
+## See what agents did
+
+Today's Changes shows the tasks agents changed this week. Activity lists each change with the
+agent that made it, one line at a time. A task's notes and log show what an agent wrote on it.
+
+## How agents work your tasks
+
+Agents follow skills: short instructions on how you want tasks written, sized, sorted and worked
+on. TTasks has its own, and you can change them. `ttasks skills` lists them, and
+`ttasks skills copy <name>` gives you a copy to edit in `~/.ttasks/skills/`.

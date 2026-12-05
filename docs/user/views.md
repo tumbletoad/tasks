@@ -1,0 +1,51 @@
+# Today and the other views
+
+The side menu lists the views of your space, always in the same order, and your projects below
+them. Each open task shows in exactly one of Inbox, Open, Waiting, Review and Backlog; the number
+beside each is how many it holds.
+
+## Today
+
+TTasks opens on Today. Its line of numbers counts what is late, what is due today, what waits on
+others and what you finished this week; each number links to its list. Below it:
+
+- **Needs you**: questions an agent asked you, until you answer or press **Dismiss**.
+- **Focus**: what is starred, late, or due or planned for today, and the routines due today.
+  Late work comes first.
+- **This week**: what is due or planned in the six days after today.
+- **Next**: the first few other open tasks, by priority and then due date.
+- **Changes**: tasks an agent changed in the last seven days that no section above shows.
+
+A section with nothing in it is left out. An empty day is simply empty.
+
+## Where a task belongs
+
+| View | What it holds |
+|---|---|
+| Inbox | New tasks that wait to be sorted. |
+| Open | Tasks you mean to do. |
+| Waiting | Tasks that wait on someone else. The row names who. |
+| Review | Tasks that wait for you to look them over. |
+| Backlog | Work put aside. Only a star brings a backlog task into Today. |
+
+A task you add without a project lands in the Inbox. Its row there has a **Move to Open** button
+(or Waiting, Review or Backlog, as its status is): press it when the task is sorted. A task's
+window changes its status at any time.
+
+## The other views
+
+- **Routines**: tasks that come back on a schedule. See [Routines](./routines.md).
+- **Completed**: finished tasks, newest first. **Back to open** reopens one.
+- **Agents**: what agents did lately, and the background runs.
+- **Activity**: what agents and routines did, one line per change, newest first.
+- **Library**: the pages that hold what was learned, across the space.
+- **Trash**: tasks moved there. **Restore** brings one back.
+
+A project in the side menu opens its own screen with every open task under it. See
+[Projects](./projects.md).
+
+## Keys
+
+Press `g`, then a view's letter: `t` Today, `i` Inbox, `o` Open, `w` Waiting, `r` Review, `b`
+Backlog, `u` Routines, `c` Completed, `a` Agents, `v` Activity, `l` Library, `x` Trash. `g` then
+`p` moves into the projects. `j` and `k` move through a list. `?` shows every key.

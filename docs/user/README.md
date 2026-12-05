@@ -1,0 +1,33 @@
+# TTasks docs
+
+TTasks is a task list that agents keep up to date. Your tasks live in a space on your own
+computer. You add and check off tasks in TTasks's window, and the agent apps you use, such as
+Claude Code and Codex, read and update the same list through TTasks's tools.
+
+Each page answers one question and reads in a few minutes. Read them in order the first time.
+
+## Start
+
+- [Install TTasks](./install.md): the one line that installs it, and your first start.
+
+## Every day
+
+- [Today and the other views](./views.md): where each task shows, and why.
+- [Add a task](./add-tasks.md): the New task field and its shortcuts.
+- [Work on a task](./tasks.md): its window, notes, checking off, Undo and the Trash.
+- [Projects](./projects.md): projects inside projects, and a folder for each.
+- [Routines](./routines.md): tasks that come back on a schedule.
+
+## Agents
+
+- [Connect your agent apps](./agents.md): give an agent the tools, and what it can do with them.
+- [Hand a task to an agent](./open-in-an-agent.md): Open, Copy, and what the agent is given.
+
+## Your data
+
+- [Where your data is](./your-data.md): the space folder, the readable files, and what stays on
+  this computer.
+- [Backups and restore](./backups.md): the daily backup, making one yourself, and going back.
+
+What TTasks promises about your work, and where that protection stops, is in
+[What TTasks promises, and what it does not](https://github.com/tumbletoad/tasks/blob/main/docs/promises-and-limits.md).
