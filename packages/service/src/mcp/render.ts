@@ -226,14 +226,14 @@ function statusParts(result: Status, surface: Surface): Part[] {
         `${section.name} (${String(kept)} of ${String(total)}${section.more === true ? "+" : ""}${section.above === undefined ? "" : `, ${String(section.above)} listed above`}):`,
       units: section.tasks.map((row) => [`  ${rowLine(row)}`]),
     });
-    // A routine is no task: checking one off is the person's, and get_task of it says so.
+    // A routine is no task: checking one off is the user's, and get_task of it says so.
     const routines = section.routines ?? [];
     if (routines.length > 0) {
       parts.push({
         data: true,
         total: routines.length + (section.routines_more ?? 0),
         title: (kept, total) =>
-          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by the person:`,
+          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by ${surface.person ? "you" : "the user"}:`,
         units: routines.map((r) => [
           `  ${join(r.ref, r.due < result.date ? `late, due ${r.due}` : `due ${withWeekday(r.due)}${r.at === undefined ? "" : ` ${r.at}`}`, r.title)}`,
         ]),
@@ -1368,10 +1368,10 @@ function overviewSession(result: Overview, calls: Calls): string | undefined {
   if (calls.surface.face !== "mcp") {
     return calls.surface.person
       ? undefined
-      : `This shell is no session: name the task in the commands about one, and ${it} to log on it`;
+      : `Name the task in the commands about one, and ${it} to log on it: this shell is not its session`;
   }
   return result.bound
-    ? `Session: ${it}'s. ${log} without task or on logs on it; a call about a task names the task`
+    ? `Session: ${it}'s, so ${log} without task or on logs on it; a call about a task names the task`
     : `Pass on "${key}" to log on ${it}, and task on the calls about a task: this connection is not its session`;
 }
 
@@ -2337,7 +2337,7 @@ const cappedLink = (link: NodeLink): NodeLink => ({
 function noteRow(note: NodeNote, target: string, calls: Calls): string[] {
   const head = nodeNoteHead({ ...note, by: clip(note.by, NODE_CHARS.by) });
   if (isNodeInstruction(note)) {
-    return [`${head}the user's note to agents, given with the instructions on the first answer`];
+    return [`${head}the user's note for agents, given with the instructions on the first answer`];
   }
   return entryLines(
     head,
@@ -2397,7 +2397,7 @@ function nodeInstructionLines(result: NodeView, target: string, calls: Calls): s
     ...nodeInstructions(result.instructions ?? [], on, calls, 0, target),
     ...(older === 0
       ? []
-      : [`+${String(older)} older notes to agents on ${on}, not shown: the newest are above`]),
+      : [`+${String(older)} older notes for agents on ${on}, not shown: the newest are above`]),
     ...levelInstructions(result.above, calls),
   ];
 }

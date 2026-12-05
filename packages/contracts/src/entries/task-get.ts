@@ -337,13 +337,13 @@ const SubtaskOf = z
       instructions: z
         .array(NodeNote)
         .max(INSTRUCTIONS_SHOWN)
-        .describe("The user's notes to agents on it, newest first: they hold for its subtasks")
+        .describe("The user's notes for agents on it, newest first: they hold for its subtasks")
         .optional(),
       instructions_more: z
         .int()
         .min(1)
         .max(1_000_000)
-        .describe("The user's notes to agents on it not here: get_task it for them")
+        .describe("The user's notes for agents on it not here: get_task it for them")
         .optional(),
     }),
   )
