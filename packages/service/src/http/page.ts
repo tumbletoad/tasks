@@ -33,7 +33,7 @@ export interface UiBundle {
 }
 
 /** The media types the listener serves. A file of another type is not served. */
-export const UI_TYPES: Readonly<Record<string, string>> = {
+const UI_TYPES: Readonly<Record<string, string>> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".woff2": "font/woff2",
@@ -165,7 +165,7 @@ export const VERSION_PLACEHOLDER = "__TTASKS_VERSION__";
  * Where a built `index.html` takes this machine's theme, so the first paint is already in it,
  * in a fresh browser too. Replaced per response: the person may change it at any time.
  */
-export const THEME_PLACEHOLDER = "__TTASKS_THEME__";
+const THEME_PLACEHOLDER = "__TTASKS_THEME__";
 const THEMES: readonly string[] = ["sumi", "washi", "system"];
 
 /** The shell as one response serves it: the nonce and the theme in their places. */

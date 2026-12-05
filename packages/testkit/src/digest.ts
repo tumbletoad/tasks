@@ -29,7 +29,7 @@ function value(v: unknown): unknown {
 }
 
 /** The digest of the database behind `conn`: every table in name order, rows by primary key. */
-export function digestDatabase(conn: Connection): string {
+function digestDatabase(conn: Connection): string {
   const hash = createHash("sha256");
   const line = (data: unknown): void => {
     hash.update(`${JSON.stringify(data)}\n`, "utf8");

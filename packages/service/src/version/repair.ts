@@ -149,7 +149,7 @@ export function noteWorkingUntilDone(
 }
 
 /** Where a repair can be cut off, for the crash tests (tests/update/). Off in the product. */
-export type RepairPoint =
+type RepairPoint =
   "repair:decided" | "repair:current" | "repair:launchers" | "repair:record" | "repair:done";
 
 export interface RepairSeams {

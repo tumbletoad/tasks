@@ -14,17 +14,17 @@ import { testEnv } from "../../packages/testkit/src/env.ts";
 import type { PeerConfig } from "./peer.ts";
 
 export const REPO = fileURLToPath(new URL("../../", import.meta.url));
-export const NODE_BRIDGE = join(REPO, "packages", "bridge", "src", "mcp", "main.ts");
+const NODE_BRIDGE = join(REPO, "packages", "bridge", "src", "mcp", "main.ts");
 /** The Node bridge naming the protocol after this build's: a bridge newer than the service. */
-export const NEWER_BRIDGE = fileURLToPath(new URL("./newer-bridge.ts", import.meta.url));
-export const PEER = fileURLToPath(new URL("./peer.ts", import.meta.url));
-export const HUB = join(REPO, "packages", "service", "test", "serve-entry.ts");
+const NEWER_BRIDGE = fileURLToPath(new URL("./newer-bridge.ts", import.meta.url));
+const PEER = fileURLToPath(new URL("./peer.ts", import.meta.url));
+const HUB = join(REPO, "packages", "service", "test", "serve-entry.ts");
 /** The build's offline file. */
-export const LIB_OFFLINE = join(REPO, "packages", "bridge", "lib", "mcp-offline.json");
+const LIB_OFFLINE = join(REPO, "packages", "bridge", "lib", "mcp-offline.json");
 
 /** Generous bounds: a loaded runner must not fail a test that is only slow. */
-export const START_MS = 60_000;
-export const REPLY_MS = 60_000;
+const START_MS = 60_000;
+const REPLY_MS = 60_000;
 
 export type Json = Record<string, unknown>;
 export const isObject = (value: unknown): value is Json =>

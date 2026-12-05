@@ -120,7 +120,7 @@ export interface NotesRead {
  * the feed says a note that is on no task changed, or one on `task` (a page's that a task holds),
  * or after the person's own write.
  */
-export function useNotesRead(
+function useNotesRead(
   target: string,
   task?: string,
 ): {

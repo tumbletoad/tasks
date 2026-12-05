@@ -16,7 +16,7 @@ import { readTarGz, readZip } from "./archive.ts";
 import type { Platform } from "./platforms.ts";
 import { download } from "./download.ts";
 
-export const NODE_PIN_FILE = join(dirname(fileURLToPath(import.meta.url)), "node-pin.json");
+const NODE_PIN_FILE = join(dirname(fileURLToPath(import.meta.url)), "node-pin.json");
 
 export interface NodePin {
   version: string;

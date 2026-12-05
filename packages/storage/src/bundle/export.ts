@@ -130,9 +130,9 @@ import { ZipWriter } from "./zip.ts";
 /** The exports folder of a space (A1 3.1): the bundles the person asked for. */
 export const EXPORTS_FOLDER = "exports";
 /** The prefix of an export's private work folder, before its random tag. */
-export const EXPORT_TEMP_PREFIX = ".export.tmp-";
+const EXPORT_TEMP_PREFIX = ".export.tmp-";
 /** The optional rows file. */
-export const JSONL_FILE = "data.jsonl";
+const JSONL_FILE = "data.jsonl";
 
 export interface ExportOptions {
   mode: ExportMode;
@@ -232,7 +232,7 @@ export function exportPeak(databaseSize: number, attachments: number, jsonl: num
 }
 
 /** What data.jsonl may hold: half of the free space, less the reserve, that the rest leaves. */
-export function jsonlBudget(free: number, needed: number, policy: BundlePolicy): number {
+function jsonlBudget(free: number, needed: number, policy: BundlePolicy): number {
   return Math.max(0, Math.floor((free - policy.freeSpaceReserveBytes - needed) / 2));
 }
 

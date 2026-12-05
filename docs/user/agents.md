@@ -44,9 +44,7 @@ What an agent may not do, and what counts as an instruction to it, is under
 
 ## See what agents did
 
-Activity lists every change an agent made, one line each, with the agent that made it, and the
-Agents view shows what they work on now. A task's notes and log show what an agent wrote on it.
-More is in [See what agents do](./agents-at-work.md).
+Activity and the Agents view show what agents did and do: see [See what agents do](./agents-at-work.md).
 
 ## How agents work your tasks
 

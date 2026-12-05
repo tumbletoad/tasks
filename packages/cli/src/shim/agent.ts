@@ -14,7 +14,7 @@
 // foreground process group and gets the terminal's signals itself.
 import { spawn } from "node:child_process";
 
-export interface AgentSpec {
+interface AgentSpec {
   /** The absolute executable first. */
   readonly argv: readonly string[];
   /** The whole environment: nothing of the shim's own is added here. */
@@ -26,7 +26,7 @@ export interface AgentExit {
   readonly signal: NodeJS.Signals | null;
 }
 
-export interface AgentChild {
+interface AgentChild {
   readonly pid: number;
   readonly exited: Promise<AgentExit>;
   kill(signal: NodeJS.Signals): void;

@@ -148,16 +148,16 @@ const ROUTINE_NAMES =
   "(SELECT value FROM json_each($tasks))";
 
 /** A value a line shows. */
-export type ActivityValue = string | number | boolean | null;
+type ActivityValue = string | number | boolean | null;
 
-export interface ActivityAct {
+interface ActivityAct {
   readonly op: string;
   readonly field?: string;
   readonly from?: ActivityValue;
   readonly to?: ActivityValue;
 }
 
-export interface ActivityTarget {
+interface ActivityTarget {
   readonly kind: "task" | "project" | "page" | "routine";
   readonly id: string;
   readonly name: string;

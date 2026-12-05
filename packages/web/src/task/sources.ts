@@ -6,7 +6,7 @@ import type { PlaceFact, SourceFact } from "../row/model.ts";
 import type { RowPlace, RowSource } from "@ttasks/client/store";
 
 /** A source's text: its key, its title and its person, as the catalogue joins them. */
-export function sourceText(t: Translate, source: RowSource): string {
+function sourceText(t: Translate, source: RowSource): string {
   const { title, who, ref } = source;
   if (ref !== undefined && who !== undefined) return t("source.refWho", { ref, title, who });
   if (ref !== undefined) return t("source.ref", { ref, title });

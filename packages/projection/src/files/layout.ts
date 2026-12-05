@@ -12,7 +12,7 @@ import { formatTaskRef } from "@ttasks/storage";
 import type { NodeKind, Snapshot, SnapshotNode } from "./snapshot.ts";
 
 /** A title's slug in a file's name: cut at a word within this many characters. */
-export const TITLE_SLUG_MAX = 40;
+const TITLE_SLUG_MAX = 40;
 
 /** Names Windows keeps for devices, whatever follows a dot: no file or folder may have them. */
 const DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
@@ -21,7 +21,7 @@ const DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
  * A title's slug: ASCII letters and digits in lower case, words joined by `-`, cut at a word
  * within TITLE_SLUG_MAX characters; `fallback` when the title has none (CJK, emoji).
  */
-export function titleSlug(title: string, fallback: string): string {
+function titleSlug(title: string, fallback: string): string {
   const ascii = title
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -36,7 +36,7 @@ export function titleSlug(title: string, fallback: string): string {
 }
 
 /** A project's folder: its slug, with `_` after a device name, which no other slug can have. */
-export const projectFolderName = (slug: string): string => (DEVICE.test(slug) ? `${slug}_` : slug);
+const projectFolderName = (slug: string): string => (DEVICE.test(slug) ? `${slug}_` : slug);
 
 /** Where a node is: its file, and the folder of what it holds. Paths are relative, with `/`. */
 export interface Place {
@@ -58,13 +58,13 @@ export interface Level {
   readonly settled: boolean;
 }
 
-export const SPACE_PLACE: Place = { file: "_index.md", folder: "", done: false };
+const SPACE_PLACE: Place = { file: "_index.md", folder: "", done: false };
 
 const under = (folder: string, name: string): string =>
   folder === "" ? name : `${folder}/${name}`;
 
 /** The place of `child` in `parent`. */
-export function placeChild(parent: Place, prefix: string, child: Level): Place {
+function placeChild(parent: Place, prefix: string, child: Level): Place {
   if (child.kind === "space") return SPACE_PLACE;
   if (child.kind === "project") {
     const folder = under(parent.folder, projectFolderName(child.slug ?? "project"));
@@ -86,7 +86,7 @@ export function nodePath(prefix: string, levels: readonly Level[]): Place {
 }
 
 /** A page's or a source's file in its owner's folder. */
-export function knowledgeFile(
+function knowledgeFile(
   owner: Place,
   prefix: string,
   kind: "page" | "source",
