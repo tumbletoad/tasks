@@ -52,15 +52,15 @@ export interface SourceEdit {
 }
 
 /** The entry of lib/ttasks.mjs. */
-export const ENTRY_SOURCE = "packages/cli/src/entry.ts";
+const ENTRY_SOURCE = "packages/cli/src/entry.ts";
 /** The CLI, as the chunk lib/chunks/cli.mjs that the entry imports. */
-export const CLI_SOURCE = "packages/cli/src/run.ts";
+const CLI_SOURCE = "packages/cli/src/run.ts";
 
 /** The bridge and its offline answers, which `pnpm gen` writes. */
-export const BRIDGE_MODULE = "@ttasks/bridge/mcp";
-export const BRIDGE_RUN = "packages/bridge/src/mcp/run.ts";
-export const BRIDGE_NAMES = "packages/bridge/src/mcp/names.ts";
-export const BRIDGE_OFFLINE = "packages/bridge/lib/mcp-offline.json";
+const BRIDGE_MODULE = "@ttasks/bridge/mcp";
+const BRIDGE_RUN = "packages/bridge/src/mcp/run.ts";
+const BRIDGE_NAMES = "packages/bridge/src/mcp/names.ts";
+const BRIDGE_OFFLINE = "packages/bridge/lib/mcp-offline.json";
 
 /** The bridge's only allowed imports (packages/bridge/src/mcp/imports.test.ts). */
 export const BRIDGE_BUILTINS: readonly string[] = [
@@ -74,10 +74,10 @@ export const BRIDGE_BUILTINS: readonly string[] = [
 ];
 
 /** The launch shim: its entry, and the file that names its build. */
-export const SHIM_RUN = "packages/cli/src/shim/run.ts";
-export const SHIM_LINK = "packages/cli/src/shim/link.ts";
+const SHIM_RUN = "packages/cli/src/shim/run.ts";
+const SHIM_LINK = "packages/cli/src/shim/link.ts";
 /** How the entry names the shim: a dynamic import, which becomes lib/shim.mjs. */
-export const SHIM_SPECIFIER = "./shim/run.ts";
+const SHIM_SPECIFIER = "./shim/run.ts";
 
 /**
  * The shim's only allowed imports: the bridge's, a child process for the agent, the terminal's
@@ -128,9 +128,8 @@ export const WORKERS = [
 const literal = (value: string): string => JSON.stringify(value);
 
 /** The line of the keys the updater trusts (packages/service/src/version/release-keys.ts). */
-export const UPDATE_KEYS_SOURCE = "packages/service/src/version/release-keys.ts";
-export const UPDATE_KEYS_LINE =
-  "export const UPDATE_KEYS: readonly string[] = RELEASE_PUBLIC_KEYS;";
+const UPDATE_KEYS_SOURCE = "packages/service/src/version/release-keys.ts";
+const UPDATE_KEYS_LINE = "export const UPDATE_KEYS: readonly string[] = RELEASE_PUBLIC_KEYS;";
 
 /**
  * The edit that makes a test build's updater trust `keys` instead of the pinned release keys. Only
@@ -230,8 +229,8 @@ export function shimEdits(id: BuildIdentity): SourceEdit[] {
   return [
     {
       file: SHIM_LINK,
-      find: 'export const SHIM_BUILD = { version: "0.0.0", build: "source" } as const;',
-      replace: `export const SHIM_BUILD = { version: ${literal(id.version)}, build: ${literal(id.build)} } as const;`,
+      find: 'const SHIM_BUILD = { version: "0.0.0", build: "source" } as const;',
+      replace: `const SHIM_BUILD = { version: ${literal(id.version)}, build: ${literal(id.build)} } as const;`,
     },
   ];
 }

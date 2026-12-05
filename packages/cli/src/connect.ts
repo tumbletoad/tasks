@@ -29,8 +29,8 @@ import { RESTART_HINT } from "./output.ts";
 export const CLI_BUILD = { version: "0.0.0", build: "source" } as const;
 
 /** Connect timeout 2 s, and up to 10 s for a service that is starting. */
-export const CONNECT_MS = 2_000;
-export const STARTING_WAIT_MS = 10_000;
+const CONNECT_MS = 2_000;
+const STARTING_WAIT_MS = 10_000;
 
 export interface ServiceRecord {
   readonly state?: unknown;

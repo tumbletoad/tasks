@@ -17,7 +17,7 @@ import { formatDay, formatInstant, type Clock, type Grouping } from "@ttasks/cli
 import { launchOf, type BusyOf, type LaunchBlock, type LaunchModel } from "./launch.ts";
 
 /** A message's values: plain values, or other messages that are formatted first. */
-export type MsgValues = Readonly<Record<string, string | number | Msg>>;
+type MsgValues = Readonly<Record<string, string | number | Msg>>;
 
 /** A message of the catalogue with its values. */
 export interface Msg {
@@ -186,7 +186,7 @@ export interface RowInput {
 }
 
 /** Late, due today, within the week, later; finished in Completed. */
-export type DueTone = "late" | "today" | "soon" | "later" | "done";
+type DueTone = "late" | "today" | "soon" | "later" | "done";
 
 /**
  * A visible button on the row that moves the task out of the view: "Move to Waiting" in the

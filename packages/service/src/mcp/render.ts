@@ -1655,7 +1655,7 @@ function searchRendered(
   // reads as nothing found.
   const beside =
     result.routines !== undefined || result.projects !== undefined || result.sources !== undefined;
-  const counted = !beside ? "" : result.scope === "library" ? " pages and lessons" : " tasks";
+  const counted = !beside ? "" : result.scope === "library" ? " pages and learnings" : " tasks";
   const sources = result.sources ?? [];
   return {
     parts: [
@@ -1749,7 +1749,7 @@ function searchRendered(
               // The routines, projects and sources listed hold every word: the line speaks of the rows.
               !beside
                 ? "Nothing holds every word; these hold some of them."
-                : `No ${result.scope === "library" ? "page or lesson" : "task"} holds every word; these rows hold some of them.`,
+                : `No ${result.scope === "library" ? "page or learning" : "task"} holds every word; these rows hold some of them.`,
             ),
           ]
         : []),
@@ -1764,7 +1764,7 @@ function searchRendered(
         ? []
         : [
             fixed(
-              `${result.some_words === true ? "Scope" : "No page or lesson holds every word: scope"} "${result.try_scope}" also searches finished tasks' logs and outcomes.`,
+              `${result.some_words === true ? "Scope" : "No page or learning holds every word: scope"} "${result.try_scope}" also searches finished tasks' logs and outcomes.`,
             ),
           ]),
     ],
@@ -2800,9 +2800,6 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         ? join(
             `${done(result.lifecycle)} ${result.task}${inSpace(surface)}`,
             wrapWords(result.wrap_state),
-            // Lessons now come only from a session that began before the library.
-            result.learnings > 0 &&
-              `${String(result.learnings)} learning${result.learnings === 1 ? "" : "s"}`,
             // References or the fixed words only: nothing an agent can write stands here.
             result.library !== undefined &&
               `library: ${typeof result.library === "string" ? result.library : result.library.join(", ")}`,

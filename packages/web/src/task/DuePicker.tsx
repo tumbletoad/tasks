@@ -47,7 +47,7 @@ const dueKey = (task: TaskRow) =>
   `${task.due_date ?? ""}|${String(task.due_at ?? "")}|${task.due_tz ?? ""}`;
 
 /** "Friday 20 November", with the year when it is not this year. */
-export function longDate(date: string, clock: Clock, t: Translate): string {
+function longDate(date: string, clock: Clock, t: Translate): string {
   const part = (o: Intl.DateTimeFormatOptions) => formatDay(date, clock.locale, o);
   const values = {
     weekday: part({ weekday: "long" }),

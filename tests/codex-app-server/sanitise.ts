@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const FIXTURE_TEXT = "Fixture text.";
-export const UNKNOWN_VALUE = "unknown-value";
+const UNKNOWN_VALUE = "unknown-value";
 export const FIXTURE_WORK = "C:\\fixture\\work";
 const FIXTURE_PATH = /^C:\\fixture\\(?:work|path-\d{1,3})$/;
 const SYNTHETIC_ID =
@@ -23,7 +23,7 @@ const USER_AGENT = /^ttasks_lab\/\d{1,3}\.\d{1,4}\.\d{1,4} \(fixture\)$/;
 const FIXTURE_NAMES = /^fixture-(?:server|model|plan|host|key)(?:-\d{1,3})?$/;
 
 /** The protocol's words that a fixture keeps as they were recorded. */
-export const VOCAB: ReadonlySet<string> = new Set([
+const VOCAB: ReadonlySet<string> = new Set([
   // Directions and the recorder's own lines.
   "send",
   "recv",
@@ -334,7 +334,7 @@ export function sanitiseRecording(text: string, work: string | undefined): strin
 const MARK = /^[a-z][a-z ]{0,60}$/;
 
 /** The findings for one fixture value: every string must be one the sanitiser can write. */
-export function checkFixtureValue(value: unknown, key = ""): string[] {
+function checkFixtureValue(value: unknown, key = ""): string[] {
   const out: string[] = [];
   const visit = (v: unknown, k: string): void => {
     if (typeof v === "string") {

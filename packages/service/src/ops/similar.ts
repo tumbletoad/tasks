@@ -9,7 +9,7 @@
 import type { Destination, Sibling } from "./read.ts";
 
 /** A3 3.4.5: the Dice coefficient at which two titles are a possible duplicate. */
-export const SIMILAR_DICE = 0.7;
+const SIMILAR_DICE = 0.7;
 
 /** At most this many tasks named in one draft's warning. */
 const NAMED = 3;

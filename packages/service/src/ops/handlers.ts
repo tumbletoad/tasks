@@ -364,7 +364,7 @@ export interface OpsHost {
 }
 
 /** What the request path needs of the launch service (launch/service.ts). */
-export interface LaunchPort {
+interface LaunchPort {
   openTask(request: OpenTaskRequest): Promise<OpenTaskResult>;
   /**
    * Marks a link or Copy launch Connected after an agent read its task through `writer`, the open
@@ -450,7 +450,7 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
 }
 
 /** A task's texts: cleared, they are empty, where another field is none. */
-export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
+const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
 function taskOfCommand(sent: TreeCommand | undefined): string | undefined {
@@ -1786,8 +1786,8 @@ const launchUnknown = (typo: boolean): AppError =>
     code: "launch_unknown",
     message: "No launch in this space has this reference.",
     hint: typo
-      ? "Its check character does not match: a symbol may be mistyped. Check the Brief."
-      : "Check the reference in the Brief, or pass task.",
+      ? "Its check character does not match: a symbol may be mistyped. Check the launch reference in your first message."
+      : "Check the launch reference in your first message, or pass task.",
   });
 
 /**
@@ -3053,7 +3053,7 @@ const ROUTINE_RUN = {
  */
 async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>> {
   const { input } = call;
-  const other = ["status", "finished", "learnings", "follow_ups"].find(
+  const other = ["status", "finished", "follow_ups"].find(
     (k) => input[k] !== undefined && !(k === "status" && input[k] === "done"),
   );
   if (other !== undefined) {
@@ -3098,7 +3098,7 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
   // The pages a run updated, each one the space shows, stand below its outcome as on a task;
   // "nothing reusable" adds nothing.
   const library = libraryOf(input["library"]);
-  await checkLibrary(call, []);
+  await checkLibrary(call);
   const given = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
   const outcome = library === NOTHING_REUSABLE ? given : withLibrary(given, library);
   const sent = {
@@ -3122,7 +3122,6 @@ async function timeDone(view: View, stored: WriteResult): Promise<Record<string,
     result: marked ? "completed" : "no_change",
     task: said["ref"],
     lifecycle: "active",
-    learnings: 0,
     ...(stored.answer?.["library"] === undefined ? {} : { library: stored.answer["library"] }),
     follow_ups: [],
     ...(marked
@@ -3456,7 +3455,6 @@ const finishAnswer: Answer = async (view, stored) => {
   // The task's own operations come first: its finish, and its wrap-up when the call gave one.
   const own = drafts[0]?.first ?? result.results.length;
   const done = opAt(result, 0);
-  const wrap = own > 1 ? opAt(result, 1) : undefined;
   const changed = result.results.slice(0, own).some((op) => op.status !== "unchanged");
   const rows = await draftRows(view, result, drafts);
   const warnings = draftWarnings(stored, result, drafts, rows, own);
@@ -3465,7 +3463,6 @@ const finishAnswer: Answer = async (view, stored) => {
     task: refOf(done),
     lifecycle: done.lifecycle,
     ...(done.wrap_state === undefined ? {} : { wrap_state: done.wrap_state }),
-    learnings: result.status === "applied" ? (wrap?.learnings ?? 0) : 0,
     ...(stored.answer?.["library"] === undefined ? {} : { library: stored.answer["library"] }),
     // A follow-up upserts by its source keys as task.add's drafts do (A3 3.4.5, 3.4.8).
     follow_ups: rows.map((row) => ({
@@ -5007,9 +5004,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const task = await taskOf(call);
     const routine = await readRoutine(readerOf(call.space), task);
     if (routine !== undefined) return finishTime(call, routine.row);
-    const learnings = Array.isArray(input["learnings"]) ? (input["learnings"] as string[]) : [];
     const dropped = input["status"] === "dropped";
-    const unnamed = await checkLibrary(call, learnings);
+    const unnamed = await checkLibrary(call);
     const library = libraryOf(input["library"]);
     const outcome = withLibrary(
       typeof input["outcome"] === "string" ? input["outcome"] : undefined,
@@ -6467,7 +6463,7 @@ function namedCommit(input: Record<string, unknown>): { commit?: Id<"op"> } {
 }
 
 /** A conflict's `reason` when an undo with `check_script` found a newer change by a script. */
-export const SCRIPT_CHANGE_AFTER = "script_change_after";
+const SCRIPT_CHANGE_AFTER = "script_change_after";
 
 /**
  * `check_script`: the person's newest change is older than a change a script of theirs made, which
@@ -6830,9 +6826,8 @@ function hereHint(
 
 /**
  * complete_task's library: an agent names the pages its work updated, or "nothing reusable", so it
- * weighs what a later task should know before it leaves. One that names neither, nor gives the
- * lessons of a session that began before the library, still finishes, and is told so: a finish is
- * never lost at the end of the work. Every page it names is one the space shows. Returns the
+ * weighs what a later task should know before it leaves. One that names neither still finishes, and
+ * is told so: a finish is never lost at the end of the work. Every page it names is one the space shows. Returns the
  * warning for a finish that named nothing.
  */
 /** The pages a finish says it updated, as given: references, or "nothing reusable". */
@@ -6858,10 +6853,10 @@ function withLibrary(
 ${line}`;
 }
 
-async function checkLibrary(call: Call, learnings: readonly string[]): Promise<string[]> {
+async function checkLibrary(call: Call): Promise<string[]> {
   const library = call.input["library"];
   if (library === undefined) {
-    return call.principal.audience === "agent" && learnings.length === 0 ? [NO_LIBRARY] : [];
+    return call.principal.audience === "agent" ? [NO_LIBRARY] : [];
   }
   if (!Array.isArray(library)) return [];
   const reader = readerOf(call.space);

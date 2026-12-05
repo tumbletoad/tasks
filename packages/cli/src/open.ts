@@ -66,7 +66,7 @@ import {
 } from "./window.ts";
 
 /** Opens a URL in the user's browser; false when no opener could. */
-export type OpenUrl = (url: string, io: Io) => Promise<boolean>;
+type OpenUrl = (url: string, io: Io) => Promise<boolean>;
 
 /** A start of the service that did not end with a ready service: a person's words and a command. */
 export class StartFailed extends Error {
@@ -84,7 +84,7 @@ export class StartFailed extends Error {
  * start it through, or `already_running` when another start got there first. Throws
  * StartFailed.
  */
-export type StartService = (io: Io) => Promise<"started" | "started_by_hand" | "already_running">;
+type StartService = (io: Io) => Promise<"started" | "started_by_hand" | "already_running">;
 
 /** `ttasks service start`'s own start, loaded only when the service is not running. */
 const startAsServiceStart: StartService = async (io) => {
@@ -209,7 +209,7 @@ function launch(file: string, args: readonly string[]): Promise<boolean> {
 }
 
 /** The OS's opener, tried in order. */
-export const openInBrowser: OpenUrl = async (url, io) => {
+const openInBrowser: OpenUrl = async (url, io) => {
   const candidates: [string, string[]][] = [];
   if (io.platform === "win32") {
     const system = io.env["SystemRoot"] ?? "C:\\Windows";

@@ -79,7 +79,7 @@ export interface SetupOptions extends ConnectOptions {
  * Opens `url` with the OS's opener, detached, the URL as one argument, no shell: Windows
  * `rundll32.exe url.dll,FileProtocolHandler`, Linux `xdg-open`, macOS `open`. True when it started.
  */
-export function openInBrowser(url: string, io: Io): Promise<boolean> {
+function openInBrowser(url: string, io: Io): Promise<boolean> {
   let parsed: URL;
   try {
     parsed = new URL(url);

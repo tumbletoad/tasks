@@ -65,7 +65,7 @@ export interface SpaceHead {
   readonly cursor: Cursor;
 }
 
-export interface FeedEntity {
+interface FeedEntity {
   readonly type: string;
   readonly id: string;
   readonly task?: string;
@@ -89,7 +89,7 @@ export interface FeedEvent {
  * A task agents changed lately: who changed it last of them, and when. `row` is the row of a task
  * the snapshot's open tasks do not hold, one an agent finished among them.
  */
-export interface AgentChange {
+interface AgentChange {
   readonly task: string;
   readonly actor: string;
   readonly at: number;
@@ -153,7 +153,7 @@ export interface BatchMessage {
 }
 
 /** What a commit looks like to the filter. */
-export interface CommitFacts {
+interface CommitFacts {
   readonly seq: number;
   readonly kind: string;
   readonly actor_kind: string;
@@ -179,7 +179,7 @@ const SPACE_SQL =
 const OPEN_TASKS = `SELECT ${taskColumns()} FROM main.tasks t ${TASK_NODE} WHERE t.lifecycle = 'active' AND n.deleted_at IS NULL ORDER BY n.position, t.id`;
 
 /** How far back the agents' changes in a snapshot reach, in days. */
-export const AGENT_CHANGE_DAYS = 7;
+const AGENT_CHANGE_DAYS = 7;
 /** At most this many tasks agents changed are in a snapshot. */
 export const AGENT_CHANGE_TASKS = 100;
 /**

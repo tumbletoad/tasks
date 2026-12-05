@@ -81,7 +81,7 @@ export async function newSpace(
   }
 }
 
-export const AGENT: Caller = { class: "cli-script", env: {} };
+const AGENT: Caller = { class: "cli-script", env: {} };
 export const USER: Caller = { class: "cli-interactive", env: {} };
 
 /** One call: `{name}` in its input is a task an earlier step named; `base` the latest as_of. */
@@ -129,7 +129,7 @@ export interface Step {
   created?: number;
 }
 
-export interface Session {
+interface Session {
   space: string;
   /** The space's own folder, which no folder of a task or a project may be inside. */
   folder: string;
@@ -235,10 +235,10 @@ async function outsideOf(act: () => Promise<Record<string, unknown>>): Promise<S
   }
 }
 
-export type Sent =
+type Sent =
   { ok: Record<string, unknown>; error?: undefined } | { ok?: undefined; error: ErrorBody };
 
-export async function send(
+async function send(
   ops: OpsHost,
   s: Session,
   op: string,
@@ -258,7 +258,7 @@ export async function send(
 }
 
 /** The targets an answer hands out to read next, at any depth (`read`). */
-export function readsIn(value: unknown): string[] {
+function readsIn(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(readsIn);
   if (typeof value !== "object" || value === null) return [];
   return Object.entries(value).flatMap(([k, v]) =>

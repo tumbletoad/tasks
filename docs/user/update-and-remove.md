@@ -61,9 +61,9 @@ identity, your spaces and their backups.
 The third also removes your skills, the agent work folders, each space in `~/.ttasks/spaces` and
 that space's backups. Anything else you put in `~/.ttasks` is named, not deleted.
 
-Whichever you choose, a space in a folder elsewhere stays with its backups, and so does a backups
-folder you chose. Each command names what it will remove and asks once. On Windows, uninstalling
-TTasks in Settings > Apps is the plain `ttasks uninstall`.
+Whichever you choose, a space in a folder elsewhere stays with its backups. Each command names
+what it will remove and asks once. On Windows, uninstalling TTasks in Settings > Apps is the plain
+`ttasks uninstall`.
 
 What an update tries before it changes anything, how it goes back, and what the uninstall promises
 is under

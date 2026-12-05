@@ -43,7 +43,7 @@ export function settingsOf(search: Record<string, unknown>): Section | "" | unde
 }
 
 /** `href` (a path with its search) with Settings at `section` and no other window, or without it. */
-export const withSettings = (href: string, section: Section | "" | undefined): string =>
+const withSettings = (href: string, section: Section | "" | undefined): string =>
   withWindow(href, "settings", section);
 
 export function useSettings(): {

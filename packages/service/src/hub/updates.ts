@@ -34,8 +34,8 @@ import type { HostFacts } from "./paths.ts";
 import type { Logger, Manager } from "./log.ts";
 
 /** When the first check runs after the start, and how often after it. */
-export const FIRST_CHECK_MS = 60_000;
-export const CHECK_EVERY_MS = 6 * 60 * 60_000;
+const FIRST_CHECK_MS = 60_000;
+const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
 /** What Settings > About and the side menu's foot show. */
 export interface UpdateStatus {

@@ -159,7 +159,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     const found = await search("ink chart");
     expect(found.data.sources).toHaveLength(5);
     expect(found.data.sources_more).toBe(2);
-    expect(found.text.split("\n")[0]).toBe("0 of 0 pages and lessons · scope library");
+    expect(found.text.split("\n")[0]).toBe("0 of 0 pages and learnings · scope library");
     expect(found.text).toContain("Sources below: read each with read target.");
     expect(found.text).toContain("Sources (5 of 7):");
     expect(found.text).toContain(

@@ -13,7 +13,7 @@ import type { RowQuestion, RowRan, RowRun } from "@ttasks/client/store";
  * How a run's entry looks: the one state that asks for attention is `needs_you`. `recorded` is a
  * restored copy's run that was open when its backup was made: nothing of it runs now.
  */
-export type RunTone =
+type RunTone =
   | "waiting"
   | "working"
   | "stopping"
@@ -281,7 +281,7 @@ export function mergeRuns(known: readonly Run[], read: readonly Run[]): Run[] {
 }
 
 /** How `run` shows while its Stop is on its way: stopping, whatever it was, until the service says. */
-export function stopping(run: Run): Run {
+function stopping(run: Run): Run {
   return { ...run, state: "cancelling" };
 }
 

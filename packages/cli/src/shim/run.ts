@@ -73,13 +73,13 @@ import {
 } from "./link.ts";
 
 /** How long the shim waits for its exit report to be taken before it writes exit.json. */
-export const FINISH_MS = 10_000;
+const FINISH_MS = 10_000;
 /** Step 8: after a hang-up the agent gets this long before the shim exits. */
-export const HANGUP_GRACE_MS = 2_000;
+const HANGUP_GRACE_MS = 2_000;
 
 /** The usage error (exit 2) never repeats the arguments. */
-export const EXIT_USAGE = 2;
-export const EXIT_FAILED = 1;
+const EXIT_USAGE = 2;
+const EXIT_FAILED = 1;
 
 /** The fixed lines the shim prints. */
 export const TEXT = {
@@ -188,12 +188,12 @@ function processIo(): ShimIo {
 }
 
 /** The title and the announce line hold no control characters (step 5, sanitised). */
-export const printable = (text: string): string =>
+const printable = (text: string): string =>
   // eslint-disable-next-line no-control-regex -- removing control characters is the point
   text.replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g, "").slice(0, 200);
 
 /** What step 4 found wrong: the protocol, the executable, or the folder with its check's reason. */
-export type VerifyProblem =
+type VerifyProblem =
   | { readonly what: keyof typeof TEXT.verify }
   | { readonly what: "folder"; readonly reason: ResolveReason };
 
@@ -204,7 +204,7 @@ export type VerifyProblem =
  * the directory it is then in through `.` (places.ts checkWorkingFolder), never the path. Then the
  * executable, which starts directly: nothing runs between this check and the agent.
  */
-export async function verifyReply(
+async function verifyReply(
   reply: ClaimReply,
   checkFolder: (check: FolderCheck) => Promise<WorkingFolderCheck> = (check) =>
     checkWorkingFolder(check),
@@ -245,7 +245,7 @@ export async function verifyReply(
 }
 
 /** The claim's reply as the shim read it: one it follows, or why not with what can still report. */
-export type ReplyRead =
+type ReplyRead =
   | { readonly ok: true; readonly reply: ClaimReply }
   | {
       readonly ok: false;
@@ -294,7 +294,7 @@ const isAbsoluteOn = (value: string, platform: NodeJS.Platform): boolean =>
  * report needs (the credential to attach again, the launch and the exit file for `exit.json`) are
  * read each on its own, so a reply broken elsewhere is still reported as fully as it can be.
  */
-export function readReply(value: unknown, platform: NodeJS.Platform): ReplyRead {
+function readReply(value: unknown, platform: NodeJS.Platform): ReplyRead {
   const credential = field(value, "credential");
   const launch = field(value, "launch");
   const id = field(launch, "id");
@@ -371,7 +371,7 @@ export function readReply(value: unknown, platform: NodeJS.Platform): ReplyRead 
  * The environment the agent gets: the service's, plus the terminal's own variables the service's
  * does not name (wire.ts TERMINAL_ENV), never the rest of the shim's.
  */
-export function withTerminal(
+function withTerminal(
   env: Readonly<Record<string, string>>,
   own: Readonly<Record<string, string | undefined>>,
   platform: NodeJS.Platform,
@@ -388,7 +388,7 @@ export function withTerminal(
 }
 
 /** The shim's exit code for the agent's end. */
-export function exitCodeOf(exit: AgentExit): number {
+function exitCodeOf(exit: AgentExit): number {
   if (exit.code !== null) return exit.code;
   const number = exit.signal === null ? undefined : constants.signals[exit.signal];
   return number === undefined ? EXIT_FAILED : 128 + number;
@@ -682,7 +682,7 @@ export function shellAfterExit(
 }
 
 /** An environment without the product's own variables. */
-export function withoutProduct(
+function withoutProduct(
   env: Readonly<Record<string, string>>,
   platform: NodeJS.Platform,
 ): Record<string, string> {

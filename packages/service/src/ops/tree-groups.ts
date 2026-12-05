@@ -322,7 +322,7 @@ function isAfter(a: TreePlace, b: TreePlace): boolean {
 }
 
 /** A cursor: the space, then the place of the page's last project. */
-export const treeCursor = (space: string, place: TreePlace): string =>
+const treeCursor = (space: string, place: TreePlace): string =>
   [space, ...place.positions, place.id].join(".");
 
 /**

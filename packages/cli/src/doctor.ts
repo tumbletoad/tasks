@@ -84,7 +84,7 @@ import type { AgentsSetupOptions } from "./setup-agents.ts";
 import { asAppError } from "./verbs.ts";
 
 /** `info`: what is so, nothing to fix: a choice the person made, or something never set up. */
-export type CheckStatus = "ok" | "warn" | "fail" | "skip" | "info";
+type CheckStatus = "ok" | "warn" | "fail" | "skip" | "info";
 
 export interface Check {
   readonly id: string;
