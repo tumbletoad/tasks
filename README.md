@@ -5,31 +5,13 @@
   </picture>
 </h1>
 
-TTasks, by TumbleToad, is an agent-first task app. It is a calm task list that agents keep up to date, a library of what is known about the work that agents keep current, and a launch pad that sends each task to the right agent app, in the right folder, with the right account.
+TTasks is an agent-first task app. It is a calm task list that agents keep up to date, a library of what is known about the work that agents keep current, and a launch pad that sends each task to the right agent app, in the right folder, with the right account.
 
 A space is one tree of projects and tasks, and knowledge pages, sources and notes can sit at any level of it, so what one task learned is found by the next. An agent that opens a task is handed what is known above it. [The product vision](VISION.md) describes the experience we are building toward.
 
-Website: [tumbletoad.com/tasks](https://tumbletoad.com/tasks)
-
 ## Status
 
-In development. There is no release yet: you build and run it from source. What you can use today: the page with its views (Today, Inbox, Open, Waiting, Review, Backlog, Completed, Agents, Activity), projects inside projects and steps under a task, a Library of knowledge pages on any project, routines that come back on a schedule, search, a window for each task with its thread, keys for every view, and undo and redo; opening a task in Claude Code, Codex or T3 Code, in its folder, and background runs of an agent on a task; the `ttasks` command line, and the MCP endpoint that agents use, which `ttasks setup agents` connects for Claude Code and Codex; storage with its migrations and verified backups, and `ttasks update --from <archive>`. A phone app for Android is built and tried on an emulator, with no store release; what is still planned (the phone away from home, differences between versions): [`docs/planning/PLAN.md`](docs/planning/PLAN.md) has the steps and [`docs/planning/STATUS.md`](docs/planning/STATUS.md) their state.
-
-TTasks is developed and checked on Windows 11 and on Ubuntu 24.04 without sudo rights. CI runs on Ubuntu and Windows. macOS is build-only until someone verifies it on a Mac.
-
-Once there is a release, it installs for your account in one line. On Linux:
-
-```sh
-curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh
-```
-
-On Windows, in PowerShell:
-
-```powershell
-irm https://github.com/tumbletoad/tasks/releases/latest/download/install.ps1 | iex
-```
-
-The line runs the release's short bootstrap as GitHub serves it. The bootstrap takes the installer only when its SHA-256 is the one it names, and the installer checks the release's signature and the archive before TTasks itself starts, changing nothing when a check fails. On Windows without OpenSSH, the archive's own Node checks that signature, and only once Windows has confirmed it is the OpenJS Foundation's signed program. On Windows, TTasks's programs are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop TTasks from starting, and says so in its own notice.
+In development, with no release yet: you build and run it from source. [The docs](docs/user/README.md) describe what it does today and [how it will install](docs/user/install.md); [the plan](docs/planning/PLAN.md) holds what comes next. CI checks every change on Ubuntu 24.04, Windows and macOS.
 
 ## Build and check
 
@@ -61,8 +43,8 @@ pnpm verify
 ## Where things live
 
 - [`VISION.md`](VISION.md): the intended experience, mood and character.
-- [`docs/planning/PLAN.md`](docs/planning/PLAN.md): what the product becomes and the steps there.
-- [`docs/planning/STATUS.md`](docs/planning/STATUS.md): the state of each step.
+- [`docs/planning/PLAN.md`](docs/planning/PLAN.md): what is not built yet, in the order it comes.
+- [`docs/user/`](docs/user/README.md): the docs for the person who uses TTasks.
 - [`docs/promises-and-limits.md`](docs/promises-and-limits.md): what a person can count on, and where the protection stops.
 - [`docs/protocol/ttasks-local-1.md`](docs/protocol/ttasks-local-1.md): the local protocol between the service and its clients.
 - [`skills/`](skills/): the skills TTasks gives agents.
@@ -70,8 +52,6 @@ pnpm verify
 
 ## Licence
 
-TTasks is source-available under the Sustainable Use License 1.0. You may use it and change it for your own internal business purposes and for personal or non-commercial use, and you may run it yourself. You may pass it on only free of charge and for non-commercial purposes: selling it, or offering it to others as a paid product or service, is not allowed. [`LICENSE`](LICENSE) holds the terms, and they are what counts; see also [`NOTICE`](NOTICE).
-
-Versions up to and including commit `67830a97` (27 November 2026) were published under the Apache License 2.0 and remain available under it.
+TTasks is source-available under the Sustainable Use License 1.0. You may use it and change it for your own internal business purposes and for personal or non-commercial use, and you may run it yourself. You may pass it on only free of charge and for non-commercial purposes: selling it, or offering it to others as a paid product or service, is not allowed. [`LICENSE`](LICENSE) holds the terms, and they are what counts. [`NOTICE`](NOTICE) says which earlier versions remain under the Apache License 2.0.
 
 Contributions are welcome. Before a first contribution is merged, you are asked to agree that the project may license it under these and other terms.
