@@ -13,7 +13,7 @@ import { encodeIdBody } from "@ttasks/storage";
 export const GRANT_KINDS = ["ui", "agent_home", "device"] as const;
 export type GrantKind = (typeof GRANT_KINDS)[number];
 
-/** A `ui` grant expires this long after its last use (S15). */
+/** A `ui` grant expires this long after its last use. */
 export const UI_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 /** A `ui` grant expires this long after its creation at the latest. */
 export const UI_MAX_MS = 30 * 24 * 60 * 60 * 1000;

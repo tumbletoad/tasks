@@ -175,7 +175,7 @@ export function defaultSpaceFolder(
 }
 
 // ---------------------------------------------------------------------------------------------
-// The install ID (S30)
+// The install ID
 
 /** Characters in an install ID: 10 base32 characters, 50 bits of the hash. */
 export const INSTALL_ID_LENGTH = 10;

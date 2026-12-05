@@ -1,4 +1,4 @@
-// service.lock (S9): an empty SQLite file held by an exclusive transaction for the
+// service.lock: an empty SQLite file held by an exclusive transaction for the
 // service's lifetime, and the ownership watch that service.lock and each space's writer.lock get.
 // The OS releases a lock on any exit, SIGKILL and power loss included, so a crashed service never
 // blocks the next one. The technique is T3 Code's ownership lock; on
