@@ -7,7 +7,7 @@
 import { CLI_NAME } from "@ttasks/brand";
 import { isAgentMarker, isObject, type ClientInfo, type Mode } from "@ttasks/bridge/protocol";
 
-/** the classes. `ui` comes from the HTTP transport, never from the socket or pipe. */
+/** The classes. `ui` comes from the HTTP transport, never from the socket or pipe. */
 export const CONNECTION_CLASSES = [
   "ui",
   "cli-interactive",

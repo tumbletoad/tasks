@@ -52,8 +52,8 @@ const TEXT = "@('String','ExpandString')";
  * One drive's line (Windows PowerShell 5.1, `dr $drive`). A network drive is listed with its type
  * alone: its label and format are not read, since IsReady on a disconnected one waits for the
  * network's time-out, and the label that counts (Google Drive's) is a local drive's. Another drive
- * is listed only when its type is a local one and it is ready, with its format and label. Two of.
- * NET's accessors answer a default instead of failing: `DriveType` gives Unknown (or
+ * is listed only when its type is a local one and it is ready, with its format and label. Two of
+ * .NET's accessors answer a default instead of failing: `DriveType` gives Unknown (or
  * NoRootDirectory) when the system cannot tell, and `IsReady` gives false. So readiness never stands
  * in for a type: a drive of a type the system could not determine is left out, as one that is not
  * ready is, and a folder on a drive left out is unchecked after a fresh run (sync-folders.ts).
@@ -86,7 +86,7 @@ const SECTIONS = [
  *   root <SyncRootManager key> <path>
  *   drivefs <SyncTargets>            (its bytes, base64 once)
  * It calls .NET only, never a cmdlet: Windows PowerShell finds a cmdlet by searching the modules on
- * its module path, whose cost depends on the modules a machine has (the pitfalls).
+ * its module path, whose cost depends on the modules a machine has.
  *
  * It reads every fact or gives none: `end` is written only when every section finished.
  * A section that throws ends in its own catch, and the run still ends normally, without `end`, so

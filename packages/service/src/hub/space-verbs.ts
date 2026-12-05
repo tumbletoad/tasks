@@ -74,7 +74,7 @@ import type { SpaceManager, SpaceView } from "./spaces.ts";
 import type { FolderCheck } from "./sync-folders.ts";
 
 /**
- * the warning at a claim: the copy becomes this machine's, and another machine that still
+ * The warning at a claim: the copy becomes this machine's, and another machine that still
  * has the space goes on without it.
  */
 export const CLAIM_WARNING =

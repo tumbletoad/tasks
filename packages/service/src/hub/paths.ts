@@ -25,7 +25,7 @@ import { posix, win32 } from "node:path";
 import { MAX_SOCKET_PATH_BYTES } from "@ttasks/bridge/protocol";
 import { DATA_FOLDER, envVar, PRODUCT_ID, SKILLS_FOLDER, SPACES_FOLDER } from "@ttasks/brand";
 /**
- * the ID alphabet (Crockford's base32, lower case): storage's ID_ALPHABET, which paths.test.ts
+ * The ID alphabet (Crockford's base32, lower case): storage's ID_ALPHABET, which paths.test.ts
  * holds this equal to. Kept here so the CLI finds the service without loading storage.
  */
 export const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";

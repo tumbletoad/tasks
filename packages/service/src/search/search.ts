@@ -53,7 +53,7 @@ export interface SearchReader {
   transaction(mode: TransactionMode, queries: SqlQuery[]): Promise<QueryResult[]>;
 }
 
-/** the cuts. */
+/** The cuts. */
 export const ROW_CUTS = { title: 90, snippet: 100, learning: 200 } as const;
 
 export const DEFAULT_LIMIT = 15;

@@ -276,7 +276,7 @@ export function present<K extends string>(key: K, value: unknown): Partial<Recor
   return typeof value === "string" && value !== "" ? ({ [key]: value } as Record<K, string>) : {};
 }
 
-/** the task row. */
+/** The task row. */
 export function taskRow(row: Row, prefix: string): Record<string, unknown> {
   const dueAt = row["due_at"];
   const due =

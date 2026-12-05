@@ -225,7 +225,7 @@ const refuse = (route: Route, status: number, reason: Refusal): Verdict => ({
   reason,
 });
 
-/** the checks, in order. The first that fails decides. */
+/** The checks, in order. The first that fails decides. */
 export function checkRequest(port: number, facts: RequestFacts, table: RouteTable): Verdict {
   const route = routeOf(facts.path, table);
   // 0. The form: HTTP/1.1, and no header the checks read sent twice.

@@ -29,7 +29,7 @@ import { classSession, errorOf, grantHome, revokeHome } from "./ops-helpers.ts";
 type Json = Record<string, unknown>;
 const LONG = 180_000;
 
-/** the body for a space the agent home is not granted. */
+/** The body for a space the agent home is not granted. */
 const GRANT: ErrorBody = {
   code: "forbidden",
   message: "This agent is not registered for this space.",
@@ -88,7 +88,7 @@ afterAll(async () => {
   await w.close();
 }, LONG);
 
-/** the grant refusal as a bridge's agent reads it. */
+/** The grant refusal as a bridge's agent reads it. */
 const GRANT_TEXT = renderError(GRANT);
 
 /**

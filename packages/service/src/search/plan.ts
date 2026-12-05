@@ -725,7 +725,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
     return { kind: "tasks", sql, params: b.params, match: null };
   }
 
-  // the boosts. A change in the last 7 days: commit instants never go back, so
+  // The boosts. A change in the last 7 days: commit instants never go back, so
   // the newest commit before the cutoff splits the history once for every candidate.
   const boosts = [
     "CASE WHEN t.lifecycle = 'active' THEN 1.5 ELSE 1.0 END",

@@ -103,7 +103,7 @@ async function fallback(facts: PortFacts): Promise<BoundListener> {
   return listener;
 }
 
-/** the choice at start. */
+/** The choice at start. */
 export async function choosePort(
   configured: number | undefined,
   facts: PortFacts,

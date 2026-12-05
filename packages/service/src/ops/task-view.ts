@@ -28,7 +28,7 @@ import {
   type TaskRead,
 } from "./read.ts";
 
-/** the limits of the digest, per part. The summary has none: it is one line, whole. */
+/** The limits of the digest, per part. The summary has none: it is one line, whole. */
 export const DIGEST_LIMITS = {
   title: 200,
   /** Notes the user addressed to agents, each whole up to 1,000 characters. */

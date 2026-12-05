@@ -1,4 +1,4 @@
-// the result budgets over a corpus: spaces of up to 200 tasks
+// The result budgets over a corpus: spaces of up to 200 tasks
 // whose text is long and odd (controls, lone surrogates, very long lines, CJK, emoji, bidirectional
 // and tag characters, and planted marker strings) are read and written through the five tools as
 // MCP renders them. Every result and every error fits its budget, keeps its data blocks and markers
@@ -159,7 +159,7 @@ function checkWayOn(text: string, what: string): void {
   }
 }
 
-/** the budget of a tool's result. */
+/** The budget of a tool's result. */
 function budgetOf(tool: string, args: Json, isError: boolean): number {
   if (isError) return ERROR_TOKENS;
   switch (tool) {

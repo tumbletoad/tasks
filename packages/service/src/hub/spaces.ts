@@ -173,7 +173,7 @@ export interface SpaceEntry {
 }
 
 /**
- * the states, and `read_only`: the space is served, at its revision, but takes no write, for
+ * The states, and `read_only`: the space is served, at its revision, but takes no write, for
  * the reason given (a read-only copy, another machine's space, a failed migration).
  */
 export type SpaceState = "opening" | "open" | "read_only" | "unavailable" | "closing" | "closed";
@@ -373,7 +373,7 @@ const READ_ONLY_REFUSALS: Readonly<Record<string, SpaceReason>> = {
 const OPEN_TIMED_OUT = "ETIMEDOUT";
 
 /**
- * the message for a migration the open's bound stopped (#afterTimeout), once the stopped
+ * The message for a migration the open's bound stopped (#afterTimeout), once the stopped
  * worker has ended and the space is still at an older revision: the revisions, the cause's code
  * and that the data is unchanged. Which barrier backup the stopped open took, if any, is not known
  * here, so it names none. A timeout records no failure: the next open tries again. No path, no

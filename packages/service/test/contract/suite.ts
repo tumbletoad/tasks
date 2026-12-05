@@ -1010,7 +1010,7 @@ async function partsNow(t: ContractTransport, entry: string, answer: Value): Pro
 // ---------------------------------------------------------------------------------------------
 // The grant gate on every face that carries an agent home's call
 
-/** the body for a space the agent home is not granted: one body, whatever the face. */
+/** The body for a space the agent home is not granted: one body, whatever the face. */
 export const GRANT_BODY: ErrorBody = {
   code: "forbidden",
   message: "This agent is not registered for this space.",

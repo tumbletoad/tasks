@@ -1,4 +1,4 @@
-// the request checks and the HTTP check matrix: every combination of Host, Origin,
+// The request checks and the HTTP check matrix: every combination of Host, Origin,
 // Sec-Fetch-Site, method, content type and token presence, on every kind of route, with the
 // expected status. The server applies this function to every request before anything else
 // (server.test.ts runs a slice of the same matrix over real sockets).

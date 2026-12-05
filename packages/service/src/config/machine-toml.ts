@@ -65,7 +65,7 @@ export const RESERVED_SECTIONS: readonly Section[] = [
 export const LOG_LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
 
 export interface SpaceRegistration {
-  /** the immutable space ID. */
+  /** The immutable space ID. */
   readonly id: Id<"sp">;
   readonly path: string;
   readonly enabled: boolean;

@@ -341,7 +341,7 @@ export function placeLinks(folder: string, manifest: VersionManifest): void {
 }
 
 /**
- * the rule for a version name in `current`: 1 to 64 characters from `[0-9A-Za-z.+-]`,
+ * The rule for a version name in `current`: 1 to 64 characters from `[0-9A-Za-z.+-]`,
  * starting and ending with a letter or digit, no `..`, no Windows device name.
  */
 export function isVersionName(value: string): boolean {

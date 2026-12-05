@@ -10,7 +10,7 @@
 // live row holds; an instance two live rows hold all the same (registered before that rule) is
 // refused here until setup is run again, rather than given the union of both.
 //
-// the hand-made entry, one without `--instance` (`agent:manual`), has no row: it acts in the
+// The hand-made entry, one without `--instance` (`agent:manual`), has no row: it acts in the
 // machine's default space only, the space the request path gives an unbound call of the person
 // (`service.default_space`, else the one space served). The configured default counts whether or
 // not it is served now, so a call on it hears `space_unavailable` (or `ambiguous`) from the request
