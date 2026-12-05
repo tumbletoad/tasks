@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Routines · TTasks docs</title>
+    <meta name="description" content="A routine is a task that comes back on a schedule: water the plants every Saturday, send the invoices on the last working day of the month. You check it off each time, and it shows again at its next time." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html" aria-current="page">Routines</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="routines">Routines</h1>
+<p>A routine is a task that comes back on a schedule: water the plants every Saturday, send the
+invoices on the last working day of the month. You check it off each time, and it shows again
+at its next time.</p>
+<h2 id="make-a-routine">Make a routine</h2>
+<p>The quickest way is the New task field: write the task and its schedule, and press Enter.</p>
+<pre><code class="language-text">Water the plants every saturday #garden
+</code></pre>
+<p>A schedule there starts with <code>every</code>, <code>each</code>, <code>daily</code>, <code>weekly</code>, <code>monthly</code>, <code>yearly</code> or
+<code>weekdays</code>, and the chip under the field reads it back before you press Enter.</p>
+<p>The Routines view has <strong>New routine</strong>, which takes the schedule in its own field. You can also
+turn a task you already have into a routine: open its Due date and choose <strong>Repeat…</strong>.</p>
+<p>Schedules TTasks understands include:</p>
+<ul>
+<li><code>every saturday</code>, <code>every 2 weeks on monday</code>, <code>weekdays at 7</code>, <code>every day at 8:30</code></li>
+<li><code>every month on the 1st</code>, <code>the first monday of every month</code>,
+<code>the last working day of every month</code></li>
+<li><code>every year on 14 march</code></li>
+</ul>
+<h2 id="each-time">Each time</h2>
+<p>A routine you do shows on Today on its day, and in This week before it; an agent&#39;s routine shows
+there only when it needs you. Check it off, or press <strong>Skip</strong> to let this time pass.</p>
+<p>The Routines view lists every routine: <strong>Due</strong>, <strong>Coming</strong>, <strong>Paused</strong>, and those finished for
+good. A routine&#39;s window has <strong>Pause</strong> and <strong>Resume</strong>, and <strong>Finish routine…</strong> to stop it coming
+back. Its times done stay with it in Completed.</p>
+<h2 id="a-routine-an-agent-does">A routine an agent does</h2>
+<p>When an agent app is set up for background runs, a new routine asks <strong>Who does it</strong>. Choose an
+agent and write what it does each time, such as &quot;Read my new mail and add a task for what needs
+me&quot;. At each time TTasks starts that agent on it in the background. <strong>Run now</strong> starts it at once.</p>
+<p><strong>Refresh</strong>, the circular arrows beside New task, is such a routine for your space&#39;s own agent, and
+needs Claude Code or Codex set up first. The first press makes it and the next one runs it. Its
+window shows the words the agent gets, and you can change them.</p>
+<p>When a routine&#39;s time counts as done, and what happens to times missed while the computer was
+off, is under
+<a href="promises-and-limits.html#routines">Routines</a>.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="projects.html"><span>Previous</span> Projects</a>
+          <a rel="next" href="agents.html"><span>Next</span> Connect your agent apps</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>

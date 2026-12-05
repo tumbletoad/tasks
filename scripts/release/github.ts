@@ -272,13 +272,17 @@ export const notes = (repo: string, version: string): string =>
     `Or put this release's files in one folder and run its installer from PowerShell in that folder:`,
     "",
     "```powershell",
-    `powershell -ExecutionPolicy Bypass -File .\\install-${version}.ps1`,
+    `powershell -ExecutionPolicy Bypass -File .\\install-${version}.ps1 -Source .`,
     "```",
     "",
-    `Each installer checks the signature of SHA256SUMS and the archive's hash before anything of it runs. An installed ${PRODUCT_NAME} updates itself with \`ttasks update\`.`,
+    `Each installer checks the release's signature and the archive before ${PRODUCT_NAME} itself starts, changing nothing when a check fails. ${WINDOWS_VERIFIER} An installed ${PRODUCT_NAME} updates itself with \`ttasks update\`.`,
     "",
     UNSIGNED_ON_WINDOWS,
   ].join("\n");
+
+/** What checks the release's signature on a Windows without OpenSSH: said wherever the order of the checks is. */
+export const WINDOWS_VERIFIER =
+  "On Windows without OpenSSH, the archive's own Node checks that signature, and only once Windows has confirmed it is the OpenJS Foundation's signed program.";
 
 /** What Windows does with a program that is not signed: said wherever a person installs it. */
 export const UNSIGNED_ON_WINDOWS = `${PRODUCT_NAME}'s programs for Windows are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop ${PRODUCT_NAME} from starting, and says so in its own notice.`;

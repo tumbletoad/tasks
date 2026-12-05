@@ -14,3 +14,7 @@ coverage/
 
 # Golden files: test output compared byte for byte (vitest's toMatchFileSnapshot).
 packages/*/test/golden/
+
+# The site's pages that `pnpm site` writes.
+site/docs/
+site/404.html

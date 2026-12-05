@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect your agent apps · TTasks docs</title>
+    <meta name="description" content="TTasks works with the agent apps you already use: Claude Code, Codex and the Codex app, Claude Desktop, and T3 Code. Each app keeps its own sign-in." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html" aria-current="page">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="connect-your-agent-apps">Connect your agent apps</h1>
+<p>TTasks works with the agent apps you already use: Claude Code, Codex and the Codex app, Claude
+Desktop, and T3 Code. Each app keeps its own sign-in.</p>
+<p>Connecting an app does two things, and you choose each:</p>
+<ul>
+<li><strong>Open tasks in it</strong>: a task&#39;s Open button starts the app on that task, in the task&#39;s folder.
+See <a href="open-in-an-agent.html">Hand a task to an agent</a>.</li>
+<li><strong>Give it the TTasks tools</strong>: the app can read and update your tasks while it works, also in a
+session you started yourself.</li>
+</ul>
+<h2 id="turn-an-app-on">Turn an app on</h2>
+<p>Open Settings &gt; Agent apps. TTasks lists each agent app it finds on this computer, with whether
+the app is signed in. Turn on what you want, look at <strong>What changes</strong>, and press <strong>Apply</strong>.
+Nothing is written into an app before you press it, and <strong>Show exactly what is written</strong> shows
+every line. The first opening of TTasks offers the same choice.</p>
+<p>An app that is open already gets the tools when it starts again. Claude Desktop needs a quit and
+reopen.</p>
+<p>From a terminal, <code>ttasks setup agents</code> shows what it would change, and <code>ttasks setup instances</code>
+shows the apps Open can start; each prints the command that applies it. <code>ttasks setup t3</code> pairs
+TTasks with T3 Code. For another app that speaks MCP, such as Cursor, Gemini CLI, OpenCode, Zed or
+VS Code, <code>ttasks setup agents print --app &lt;name&gt;</code> prints the entry to add by hand.</p>
+<h2 id="what-an-agent-can-do-with-the-tools">What an agent can do with the tools</h2>
+<p>An agent with the tools works in the space it was given and can:</p>
+<ul>
+<li>see what is on Today, search your tasks, and read a task with what is known above it;</li>
+<li>add tasks, log its progress and questions, and keep a task&#39;s brief and details up to date;</li>
+<li>finish a task with its outcome, and reopen one;</li>
+<li>read and write pages in the Library;</li>
+<li>make and arrange projects, and move a duplicate task to the Trash.</li>
+</ul>
+<p>What an agent may not do, and what counts as an instruction to it, is under
+<a href="promises-and-limits.html#what-agents-see-and-may-do">What agents see and may do</a>.</p>
+<h2 id="see-what-agents-did">See what agents did</h2>
+<p>Activity lists every change an agent made, one line each, with the agent that made it. Today&#39;s
+Changes shows a few of the tasks they changed this week. A task&#39;s notes and log show what an agent
+wrote on it.</p>
+<h2 id="how-agents-work-your-tasks">How agents work your tasks</h2>
+<p>Agents follow skills: short instructions on how you want tasks written, sized, sorted and worked
+on. TTasks has its own, and you can change them. <code>ttasks skills</code> lists them, and
+<code>ttasks skills copy &lt;name&gt;</code> gives you a copy to edit in <code>~/.ttasks/skills/</code>.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="routines.html"><span>Previous</span> Routines</a>
+          <a rel="next" href="open-in-an-agent.html"><span>Next</span> Hand a task to an agent</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>
