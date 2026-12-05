@@ -1,7 +1,7 @@
 # TTasks
 
-Agent-first task app by TumbleToad: Node 26 and TypeScript in a pnpm
-monorepo. These notes are for people and coding agents alike.
+An agent-first task app: Node 26 and TypeScript in a pnpm monorepo. These notes are for people
+and coding agents alike.
 
 If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checkout's own setup.
 
@@ -14,9 +14,8 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - `docs/user/`: the docs for the person who uses TTasks, one short page per question. A change
   that makes a sentence there untrue changes it in the same pull request, and any change there
   runs `pnpm site` and commits `site/docs/`.
-- `docs/planning/PLAN.md`: what the product becomes and the steps there. `docs/planning/STATUS.md`: the
-  state of each step. The plan is a direction, never a reason to build or keep something you
-  would not defend.
+- `docs/planning/PLAN.md`: what is not built yet, in the order it comes. The plan is a direction,
+  never a reason to build or keep something you would not defend.
 
 ## How we work
 - Build the best solution you can defend. When a plan, a rule, a comment, a test or existing code
