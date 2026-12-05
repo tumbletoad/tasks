@@ -103,7 +103,7 @@ function attempt<T>(probe: () => T, fallback: T): T {
 const holds = (probe: () => boolean): boolean => attempt(probe, false);
 
 /** Probes the driver's SQLite through a private in-memory connection. Opens no file. */
-export async function probeCapabilities(driver: SqliteDriver): Promise<Capabilities> {
+async function probeCapabilities(driver: SqliteDriver): Promise<Capabilities> {
   const conn = driver.open(MEMORY, { readOnly: false, busyTimeoutMs: 0, create: true });
   try {
     const version = attempt(() => {

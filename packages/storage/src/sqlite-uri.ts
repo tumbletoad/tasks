@@ -24,7 +24,7 @@ export type OpenMode = "ro" | "rw" | "rwc";
  * The longest plain Windows path SQLite can open: MAX_PATH (260) less the terminating NUL and
  * the longest suffix SQLite adds for its own files ("-journal").
  */
-export const WINDOWS_PLAIN_PATH_LIMIT = 260 - 1 - "-journal".length;
+const WINDOWS_PLAIN_PATH_LIMIT = 260 - 1 - "-journal".length;
 
 const UNRESERVED = /[A-Za-z0-9\-._~]/;
 

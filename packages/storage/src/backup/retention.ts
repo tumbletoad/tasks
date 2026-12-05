@@ -193,7 +193,7 @@ export function planRetention(
 }
 
 /** What the trial restores found in one history. */
-export interface HistoryVerdict {
+interface HistoryVerdict {
   /** The newest backup that verified in full, kept whatever the plan said. Undefined: none did. */
   verified: string | undefined;
   /** Newer complete backups that did not verify, kept for a person to look at, newest first. */

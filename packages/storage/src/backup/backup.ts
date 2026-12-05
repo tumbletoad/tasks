@@ -387,7 +387,7 @@ async function writeBackup(
  * How often a running backup refreshes the times of its files: well inside the hour after which
  * cleanup takes an untouched file for a leftover (list.ts LEFTOVER_MIN_AGE_MS).
  */
-export const FRESH_INTERVAL_MS = 5 * 60_000;
+const FRESH_INTERVAL_MS = 5 * 60_000;
 
 /**
  * What a backup needs on disk at its peak, from the database's size D (its pages times their

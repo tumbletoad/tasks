@@ -39,7 +39,7 @@ export const READ_ONLY_COPY = "restored_copy";
  * none), and SQLite's statistics tables. A restore runs it before its first write, an export on
  * its private snapshot. Names are only quoted here, never shown.
  */
-export function dropUnchecked(conn: Connection): void {
+function dropUnchecked(conn: Connection): void {
   const rows = conn.prepare(ALL_OBJECTS).all<{ type: unknown; name: unknown }>();
   for (const { type, name } of rows) {
     if (!isDropped(type, name)) continue;
@@ -85,7 +85,7 @@ function trialClaim(conn: Connection, now: number): void {
  * copy restored from the file named `backup`, in one transaction: the copy prepared (prepareCopy),
  * a claim run and taken back, then the mark. Returns the marked row, which must hold the mark.
  */
-export function markReadOnlyCopy(
+function markReadOnlyCopy(
   checked: CheckedDriver,
   conn: Connection,
   now: number,

@@ -449,9 +449,9 @@ export interface WriteResult {
 // ---------------------------------------------------------------------------------------------
 // The request
 
-export const ACTOR_KINDS = ["human", "agent", "routine", "system", "import"] as const;
+const ACTOR_KINDS = ["human", "agent", "routine", "system", "import"] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
-export const ORIGINS = ["ui", "cli", "mcp", "http", "import", "system", "migration"] as const;
+const ORIGINS = ["ui", "cli", "mcp", "http", "import", "system", "migration"] as const;
 export type Origin = (typeof ORIGINS)[number];
 
 /** The credential fields the service takes from the connection. */
@@ -836,7 +836,7 @@ const DATE = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const AS_OF = /^([0-9]{1,10})\.([0-9]{1,15})\.([0-9a-hjkmnp-tv-z]{8})$/;
 
 /** Whether `text` is a calendar date `YYYY-MM-DD`. */
-export function isDate(text: unknown): text is string {
+function isDate(text: unknown): text is string {
   if (typeof text !== "string") return false;
   const match = DATE.exec(text);
   if (match === null) return false;

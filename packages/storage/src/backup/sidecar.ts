@@ -135,7 +135,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const TABLE = /^[a-z_][a-z0-9_]{0,63}$/;
 
 /** Decodes a sidecar's JSON value, or undefined when any field breaks its shape. */
-export function decodeSidecar(json: unknown): BackupSidecar | undefined {
+function decodeSidecar(json: unknown): BackupSidecar | undefined {
   if (!isRecord(json) || json[SIDECAR_MARKER] !== SIDECAR_VERSION) return undefined;
   const { kind, created_at, space_id, epoch, incarnation, seq, user_version, size, sha256 } = json;
   const { compressed_size, compressed_sha256, counts, written_by } = json;

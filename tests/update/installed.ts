@@ -42,7 +42,7 @@ export const windows = process.platform === "win32";
 const CHILD = fileURLToPath(new URL("./child.ts", import.meta.url));
 
 /** What a run of the updater child gave. */
-export interface ChildRun {
+interface ChildRun {
   readonly lines: Record<string, unknown>[];
   readonly code: number | null;
   readonly armed: boolean;

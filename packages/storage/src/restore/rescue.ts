@@ -168,7 +168,7 @@ export async function restoreLatest(
 export const RESCUED_FOLDER = ["exchange", "rescued"] as const;
 
 /** The prefix of a rescue's private scratch folder in RESCUED_FOLDER, before its random tag. */
-export const RESCUE_TEMP_PREFIX = ".rescue.tmp-";
+const RESCUE_TEMP_PREFIX = ".rescue.tmp-";
 
 /** The files of a space's database a rescue copies: the database, then its side files. */
 const DATABASE_FILES = ["", "-wal", "-shm", "-journal"] as const;

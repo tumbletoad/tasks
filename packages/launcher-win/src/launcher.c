@@ -9,8 +9,7 @@
  * TTASKS_TEST_HOOKS builds a test-only launcher: it can simulate a refused job step, shorten the
  * supervisor's time unit and trace the supervisor's decisions. Release builds never define it.
  *
- * README.md in this package describes the two modes, the environment, the supervisor, the exit
- * codes and every trust assumption.
+ * README.md in this package holds the build and the trust assumptions.
  */
 #define WIN32_LEAN_AND_MEAN
 #ifndef UNICODE

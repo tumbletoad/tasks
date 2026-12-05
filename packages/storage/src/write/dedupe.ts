@@ -122,7 +122,7 @@ function commitAt(conn: Connection, seq: number): number {
  * `fp` and `created_seq`): the instant of the commit whose write its lifecycle holds, and that
  * commit. A completion dated earlier, or an archive, counts from when this space recorded it.
  */
-export function finishedOf(conn: Connection, row: Row): { at: number; seq: number } {
+function finishedOf(conn: Connection, row: Row): { at: number; seq: number } {
   const seq = lifecycleSeq(new RowReader("tasks", row));
   return { at: commitAt(conn, seq), seq };
 }
@@ -131,7 +131,7 @@ export function finishedOf(conn: Connection, row: Row): { at: number; seq: numbe
  * `tasks.dedupe_window_days` in milliseconds, as the registry reads it: its default when unset,
  * reset or not a whole number of days from 0 to 3,650.
  */
-export function dedupeWindowMs(conn: Connection): number {
+function dedupeWindowMs(conn: Connection): number {
   const days = readSpacePreference(conn, "tasks.dedupe_window_days").value;
   if (typeof days !== "number") throw misuse("The dedupe window reads as a number of days");
   return days * DAY_MS;

@@ -8,7 +8,7 @@
 // the task's `touched` nor its projection, and it is never on an undo stack. Its exit never
 // changes its task. It holds task text (the request, the result), so it keeps its
 // task's create from being undone (history.ts).
-import type { Connection, Row } from "../driver.ts";
+import type { Row } from "../driver.ts";
 import { isId, isNodeId, type Id } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
@@ -288,11 +288,4 @@ export function decodeRun(row: Row): RunRow {
     ended_at: r.optInt("ended_at", "instant"),
     version: r.int("version", "seq"),
   };
-}
-
-/** The run with this ID, on `conn`, or undefined. */
-export function readRun(conn: Connection, id: string): RunRow | undefined {
-  if (!isId(id, "ru")) return undefined;
-  const row = conn.prepare(RUN_SQL.run).get({ id });
-  return row === undefined ? undefined : decodeRun(row);
 }

@@ -4,7 +4,7 @@
 //   node packages/launcher-win/src/build.ts [--out <dir>] [--test-hooks]
 //
 // A release build is the default and writes into packages/launcher-win/dist/. --test-hooks
-// defines TTASKS_TEST_HOOKS for this package's tests (README.md, "Test builds"): never ship it.
+// defines TTASKS_TEST_HOOKS for this package's tests (README.md, "Building"): never ship it.
 //
 // cl.exe and link.exe are found through vswhere, the Windows SDK by its default folder. INCLUDE, LIB
 // and PATH are passed to them directly, so no vcvars batch file and no shell runs, and every tool gets
@@ -234,7 +234,7 @@ function compile(outDir: string, { name, source, gui, testHooks }: Program, msvc
   });
 }
 
-/** Every test hook's name starts with this (README.md, "Test builds"). */
+/** Every test hook's name starts with this (README.md, "Building"). */
 const HOOK_PREFIX = "TTASKS_TEST_";
 
 /**

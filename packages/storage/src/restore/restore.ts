@@ -84,7 +84,7 @@ import {
   type UnpackSeams,
 } from "./unpack.ts";
 
-export { dropUnchecked, markReadOnlyCopy, prepareCopy, READ_ONLY_COPY } from "./mark.ts";
+export { READ_ONLY_COPY } from "./mark.ts";
 
 export interface RestoreOptions {
   appVersion?: string;

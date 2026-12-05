@@ -235,7 +235,7 @@ const sdTrim = (text: string): string => {
 };
 
 /** A unit file's line that systemd reads: a section header, an assignment, or one it cannot place. */
-export type UnitLine =
+type UnitLine =
   | { readonly header: string }
   | { readonly section: string; readonly key: string; readonly value: string }
   | { readonly section: string; readonly odd: string };
@@ -250,7 +250,7 @@ export type UnitLine =
  * feed. A line that is neither a section nor `key=value` (an `.include`, a broken header) comes
  * back as `odd`.
  */
-export function unitLines(text: string): UnitLine[] {
+function unitLines(text: string): UnitLine[] {
   const out: UnitLine[] = [];
   let section = "";
   const parse = (raw: string) => {

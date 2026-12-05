@@ -40,8 +40,8 @@ export const MANIFEST_MAX_BYTES = 64 * 1024;
  * The marker that makes a JSON file a space manifest, and its version. The key is the manifest's
  * literal. It is a format constant, so it stays when the placeholder product name changes.
  */
-export const MANIFEST_MARKER = "tasks_space";
-export const MANIFEST_VERSION = 1;
+const MANIFEST_MARKER = "tasks_space";
+const MANIFEST_VERSION = 1;
 
 export interface SpaceManifest {
   [MANIFEST_MARKER]: typeof MANIFEST_VERSION;
@@ -57,7 +57,7 @@ export interface SpaceManifest {
 }
 
 /** The safety fields that hold a valid value, each read on its own. */
-export interface ManifestSafety {
+interface ManifestSafety {
   space_id?: Id<"sp">;
   format?: SpaceFormat;
   min_reader?: string;

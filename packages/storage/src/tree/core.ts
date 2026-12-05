@@ -50,7 +50,7 @@ import {
   type TreeConflict,
 } from "./tx.ts";
 
-export type { CheckedTreeRequest, TreeActor, TreeRequest } from "./tx.ts";
+export type { CheckedTreeRequest, TreeActor } from "./tx.ts";
 
 const SQL = {
   lifecycle: "SELECT lifecycle FROM tasks WHERE id = $id",
@@ -1030,7 +1030,7 @@ function listedRecord(tx: Tx): Record<string, unknown>[] {
  * The checks a tree request meets before any transaction: the envelope's, then the
  * command's own check of its input (commands.ts), text normalised by both. Throws RequestProblem.
  */
-export function checkTreeRequest(value: unknown): CheckedTreeRequest {
+function checkTreeRequest(value: unknown): CheckedTreeRequest {
   const { envelope, fields: f } = checkEnvelope(value);
   const listed = f.has("commands");
   const command = listed ? LIST : f.raw("command");

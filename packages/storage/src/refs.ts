@@ -7,8 +7,6 @@ import type { Connection } from "./driver.ts";
 import { misuse, StorageError } from "./errors.ts";
 import { RANGES, REF_PREFIX, invalidValue } from "./rows.ts";
 
-export { REF_PREFIX };
-
 const TASK_REF = /^([A-Z]{1,6})-([1-9][0-9]{0,9})$/;
 const ENTRY_REF = /^([nl])([1-9][0-9]{0,5})$/;
 
