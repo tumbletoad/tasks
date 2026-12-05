@@ -3,6 +3,7 @@
 import { crc32, gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { readTarGz, readZip, writeTar, writeTarGz, writeZip, type FileEntry } from "./archive.ts";
+import { staysInside } from "../../packages/service/src/version/archive.ts";
 
 const entries: FileEntry[] = [
   { path: "runtime/node", data: Buffer.from("fixture runtime\n"), mode: 0o755 },
@@ -123,5 +124,35 @@ describe("[A2.desktop.mac-zip] a zip made on Unix reads back with its modes and 
       "file:A.app/Contents/Info.plist:644:<plist/>",
       "symlink:A.framework/Versions/Current:755:A",
     ]);
+  });
+});
+
+describe("[A2.3.12.4.archive.inside] an entry that would lead out of its folder is refused", () => {
+  const file = (path: string) => ({
+    path,
+    type: "file" as const,
+    mode: 0o644,
+    data: Buffer.alloc(0),
+  });
+  const link = (path: string, target: string) => ({
+    path,
+    type: "symlink" as const,
+    mode: 0o755,
+    data: Buffer.from(target),
+  });
+
+  test("Electron's own files and links stay inside", () => {
+    expect(staysInside(file("Electron.app/Contents/MacOS/Electron"))).toBe(true);
+    expect(staysInside(link("E.framework/Versions/Current", "A"))).toBe(true);
+    expect(staysInside(link("E.framework/Resources", "Versions/Current/Resources"))).toBe(true);
+  });
+
+  test("a path or a link's target that climbs, is absolute or holds a backslash leads out", () => {
+    for (const path of ["../x", "a/../../x", "/etc/x", "a//b", "./a", "a\\..\\..\\x", ""]) {
+      expect(staysInside(file(path)), path).toBe(false);
+    }
+    for (const target of ["..", "../../x", "/etc", "A/../..", "a\\..", "", "."]) {
+      expect(staysInside(link("E.framework/Versions/Current", target)), target).toBe(false);
+    }
   });
 });

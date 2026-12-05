@@ -42,7 +42,7 @@ import {
   session,
   shell,
 } from "electron";
-import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
+import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { commandFolder } from "@ttasks/service/version-folder";
@@ -479,7 +479,7 @@ if (shortcut !== undefined) {
   app.exit(written ? 0 : 1);
 }
 
-/** The window's own scale step, from the View menu: the keys go through before-input-event. */
+/** The window's own scale step, from the View menu. */
 const scaleItem = (
   label: string,
   accelerator: string,
@@ -487,7 +487,6 @@ const scaleItem = (
 ): MenuItemConstructorOptions => ({
   label,
   accelerator,
-  registerAccelerator: false,
   click: () => {
     setScale(stepScale(scale, step), true);
   },
@@ -495,7 +494,8 @@ const scaleItem = (
 
 /**
  * A Mac app's menu bar, which also gives every field its Cmd keys (copy, paste, undo, select all).
- * The scale's keys are shown but handled with the other keys of the window.
+ * The scale's keys reach before-input-event first, whose preventDefault() keeps the menu from
+ * stepping a second time.
  */
 function macMenu(): Menu {
   return Menu.buildFromTemplate([
@@ -533,7 +533,6 @@ if (MAC) {
     applicationName: PRODUCT_NAME,
     applicationVersion: OWN.version,
     version: OWN.build,
-    copyright: `© ${PUBLISHER}`,
   });
 }
 

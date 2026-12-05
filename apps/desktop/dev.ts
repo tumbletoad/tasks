@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { envVar } from "@ttasks/brand";
-import { readZip } from "../../packages/service/src/version/archive.ts";
+import { readZip, staysInside } from "../../packages/service/src/version/archive.ts";
 import {
   appResources,
   DESKTOP_DIR,
@@ -55,6 +55,8 @@ if (!existsSync(binary)) {
   const part = `${electronDir}.part`;
   rmSync(part, { recursive: true, force: true });
   for (const entry of readZip(zip)) {
+    if (!staysInside(entry))
+      throw new Error(`Electron's zip leads out of its folder: ${entry.path}`);
     const path = entry.path.replace(/^Electron\.app(?=\/|$)/, MAC_APP);
     const to = join(part, ...path.split("/"));
     if (entry.type === "directory") {

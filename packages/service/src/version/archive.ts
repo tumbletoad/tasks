@@ -194,6 +194,24 @@ export function readZip(zip: Buffer): ReadEntry[] {
 /** A Windows device name, alone or before a dot, in any case. */
 const DEVICE = /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)/i;
 
+/** A relative path of plain segments: no `.`, `..` or empty segment, no backslash, not absolute. */
+const downward = (path: string): boolean =>
+  path !== "" &&
+  !path.includes("\\") &&
+  path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+
+/**
+ * Whether an entry stays inside the folder it is unpacked into: its path, and a link's target read
+ * from the link's own folder, only go down. A link that only goes down cannot lead out, also
+ * through other links, so Electron's macOS app (`Versions/Current` is `A`) passes and nothing that
+ * climbs does.
+ */
+export function staysInside(entry: ReadEntry): boolean {
+  return (
+    downward(entry.path) && (entry.type !== "symlink" || downward(entry.data.toString("utf8")))
+  );
+}
+
 /**
  * The install scripts' rule for an archive's entries, checked before anything is unpacked: plain
  * files and folders only (no link, hard link or device), every name of `[A-Za-z0-9._-]` segments

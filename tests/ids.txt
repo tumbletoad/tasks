@@ -162,6 +162,7 @@ A2.3.12.3.launcher-win.handles
 A2.3.12.3.launcher-win.job
 A2.3.12.3.launcher-win.modes
 A2.3.12.3.launcher-win.sibling
+A2.3.12.4.archive.inside
 A2.3.12.4.build.archives
 A2.3.12.4.build.signing
 A2.3.12.4.install.installed-root
