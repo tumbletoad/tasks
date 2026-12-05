@@ -481,7 +481,7 @@ describe("[A3.3.6.mcp.skills] skills: listed in a session's first call, read thr
 
 describe("[A3.3.4.tools.five] get_task: digest v0, its folder, unbound candidates and pages", () => {
   test(
-    "the digest keeps A3 3.9.6's limits per part and counts what it left out",
+    "the digest keeps its limits per part and counts what it left out",
     async () => {
       const [task] = await add(`Fixture digest task ${"t".repeat(260)}`);
       const ref = task ?? "";

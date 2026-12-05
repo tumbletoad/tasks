@@ -509,7 +509,7 @@ const LATER: Readonly<Record<string, Later>> = {
   },
   "task.search 1": {
     owner:
-      "the step that gives task.delete a face (A5's Trash, M5), with a cursor of the world's own search",
+      "the step that gives task.delete a face (the Trash), with a cursor of the world's own search",
     why: "the next page after a task was deleted, under the example's cursor",
     now: { error: "cursor_expired" },
   },
@@ -1115,7 +1115,7 @@ const GRANT_CALLS: readonly [string, (n: number) => Record<string, unknown>][] =
 export function grantSuite(name: string, open: () => Promise<GrantTransport>): void {
   describe(name, () => {
     test(
-      "[A3.3.7.grant.faces] every agent tool's call from a home that is not granted the space: forbidden, rule grant, A3's body",
+      "[A3.3.7.grant.faces] every agent tool's call from a home that is not granted the space: forbidden, rule grant, the registry's body",
       { timeout: 180_000 },
       async () => {
         const tools = registry

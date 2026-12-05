@@ -19,7 +19,7 @@ function refusal(fn: () => unknown): AppError {
 }
 
 describe("[A3.5.search.parser] the query language", () => {
-  test("A3 3.9.2's examples parse into words, phrases, OR groups and filters", () => {
+  test("the query syntax's examples parse into words, phrases, OR groups and filters", () => {
     const q = parseQuery(
       'timezone "time zone" OR dst status:open,waiting project:client-work p<=2 due<7d',
     );
