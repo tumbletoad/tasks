@@ -26,6 +26,7 @@ export function RoutinesPage() {
     <>
       <RoutineLists
         placeOf={(routine) => routinePlace(state.nodes, slots, routine)}
+        nodes={state.nodes}
         routines={state.routines.values()}
         clock={clock}
         actions={actions}

@@ -169,19 +169,30 @@ describe("[A5.routines.web.places] a routine names where it is filed, and a proj
   const letters = projectNode(writing.id, { id: "pj_letters", title: "Letters", position: "b" });
   const nodes = treeOf(writing, essays, letters);
 
-  test("the Routines page names each routine's project and its area's colour, as a task's row does: two of one title tell apart", () => {
-    const own = routine({ title: "Sharpen the pencils", parent: writing.id });
-    const inEssays = routine({ title: "Sharpen the pencils", parent: essays.id });
+  test("the Routines page names each routine's project and its area's colour, as a task's row does: two of one title at one time tell apart, in the side menu's order", () => {
+    const own = routine({
+      id: "rt_z",
+      title: "Sharpen the pencils",
+      parent: writing.id,
+      position: "b",
+    });
+    const inEssays = routine({
+      id: "rt_a",
+      title: "Sharpen the pencils",
+      parent: essays.id,
+      position: "a",
+    });
     const loose = routine({ title: "Wind the clock", parent: TEST_SPACE });
     const slots = areaSlots(nodes);
     act(() => {
       root.render(
         <I18n>
           <RoutineLists
-            routines={[own, inEssays, loose]}
+            routines={[inEssays, loose, own]}
             clock={CLOCK}
             actions={actions}
             placeOf={(r) => routinePlace(nodes, slots, r)}
+            nodes={nodes}
           />
         </I18n>,
       );

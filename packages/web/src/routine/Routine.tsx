@@ -5,7 +5,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { type MouseEvent } from "react";
 import { useIntl } from "react-intl";
-import { routineWait, type RoutineRow } from "@ttasks/client/store";
+import { routineWait, type Nodes, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
@@ -238,6 +238,7 @@ export function RoutineLists({
   instances = [],
   onOpen,
   placeOf,
+  nodes,
 }: {
   readonly routines: Iterable<RoutineRow>;
   readonly clock: Clock;
@@ -246,9 +247,11 @@ export function RoutineLists({
   readonly onOpen?: (routine: RoutineRow) => void;
   /** Where each is filed. */
   readonly placeOf?: (routine: RoutineRow) => RoutinePlace | undefined;
+  /** The tree, whose order lists routines due at one time with one title. */
+  readonly nodes?: Nodes;
 }) {
   const t = useT();
-  const groups = routineGroups(routines, clock);
+  const groups = routineGroups(routines, clock, nodes);
   const section = (key: "due" | "coming" | "paused", rows: readonly RoutineRow[]) =>
     rows.length === 0 ? null : (
       <section key={key} data-part={`routines-${key}`}>
