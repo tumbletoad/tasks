@@ -19,29 +19,26 @@ import {
   type PrefValue,
 } from "@ttasks/contracts/preferences";
 import { isTimeZone } from "@ttasks/contracts/day";
+import {
+  ANSWER_CAP_BYTES,
+  APP_TOOLS_STATES,
+  OUTCOME_REASONS,
+  RUN_CLEANUPS,
+  RUN_EVIDENCE_FIELDS,
+  RUN_EVIDENCE_ID,
+  RUN_LIMIT_BOUNDS,
+  RUN_PERMISSIONS,
+  RUN_REQUEST_MAX_BYTES,
+  RUN_STATES,
+  TEXT_CAP_BYTES,
+  type RunState,
+} from "@ttasks/contracts/runs";
 import { isId, isNodeId, type Id } from "../ids.ts";
 import { inRange, RANGES } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 import { canonicalJson, isJsonData } from "./canonical.ts";
 import { isFolderForm } from "./folders.ts";
-import {
-  RUN_APP_TOOLS,
-  RUN_CLEANUPS,
-  RUN_EVIDENCE_FIELDS,
-  RUN_EVIDENCE_ID,
-  RUN_LIMIT_BOUNDS,
-  RUN_OUTCOMES,
-  RUN_PERMISSIONS,
-  RUN_REQUEST_MAX_BYTES,
-  RUN_RESULT_TEXT_MAX_BYTES,
-  RUN_STATES,
-  RUN_TEXT_MAX_BYTES,
-  RUN_USAGE_KEYS,
-  type RunEvidence,
-  type RunLimitsRow,
-  type RunResultRow,
-  type RunState,
-} from "./runs.ts";
+import { RUN_USAGE_KEYS, type RunEvidence, type RunLimitsRow, type RunResultRow } from "./runs.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Limits (A1 3.7)
@@ -54,7 +51,7 @@ export const WRITE_LIMITS = {
   /**
    * Bytes of JSON per request: twice the longest line a connection carries (8 MiB), because the
    * intent and its commands each hold the input's text, so no call a connection carried and its
-   * entry accepted is refused for its size. A run's answer (RUN_RESULT_TEXT_MAX_BYTES), up to six
+   * entry accepted is refused for its size. A run's answer (ANSWER_CAP_BYTES), up to six
    * times longer as escaped JSON, fits too.
    */
   requestBytes: 16 * 1024 * 1024,
@@ -1183,7 +1180,7 @@ function runResult(f: Fields): RunResultRow {
   if (f.has("cleanup")) flags.cleanup = f.oneOf("cleanup", RUN_CLEANUPS);
   const result: RunResultRow = {
     ok: f.boolean("ok"),
-    outcome: f.oneOf("outcome", RUN_OUTCOMES),
+    outcome: f.oneOf("outcome", OUTCOME_REASONS),
     exit_code: nullable("exit_code", () => f.int("exit_code", -2_147_483_648, 4_294_967_295)),
     signal: nullable("signal", () => {
       const signal = f.raw("signal");
@@ -1199,9 +1196,9 @@ function runResult(f: Fields): RunResultRow {
       }
       return id;
     }),
-    text: text("text", RUN_RESULT_TEXT_MAX_BYTES),
+    text: text("text", ANSWER_CAP_BYTES),
     ...flags,
-    error: text("error", RUN_TEXT_MAX_BYTES),
+    error: text("error", TEXT_CAP_BYTES),
     usage: nullable("usage", () => {
       const usage = f.sub("usage");
       const out: Record<string, number> = {};
@@ -1216,7 +1213,7 @@ function runResult(f: Fields): RunResultRow {
       usage.done();
       return out;
     }),
-    app_tools: nullable("app_tools", () => f.oneOf("app_tools", RUN_APP_TOOLS)),
+    app_tools: nullable("app_tools", () => f.oneOf("app_tools", APP_TOOLS_STATES)),
     declined: count("declined"),
     permission_denials: count("permission_denials"),
     duration_ms: nullable("duration_ms", () => f.int("duration_ms", 0, RANGES.instant.max)),

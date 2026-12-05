@@ -20,7 +20,6 @@ import {
   type IdPrefix,
   type LaunchState,
   type RunResultRow,
-  type RunState,
   type WriteResult,
 } from "@ttasks/storage";
 import {
@@ -43,6 +42,7 @@ import {
   type MiraOptions,
   type SeededSpace,
 } from "./mira.ts";
+import type { RunState } from "@ttasks/contracts/runs";
 import { Rng } from "./rng.ts";
 
 /** One of the tree's commands, as a request names it. */
