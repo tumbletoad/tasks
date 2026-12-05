@@ -7,7 +7,6 @@
 # Dependencies and build output.
 node_modules/
 dist/
-*.tsbuildinfo
 
 # Agent worktrees and local agent state.
 .claude/
