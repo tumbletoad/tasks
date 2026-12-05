@@ -16,9 +16,9 @@ const IO_BUILTINS =
 // I/O.
 const TEST_FILE = "(\\.test\\.tsx?$|/test/|^tests/)";
 
-// Code that may use testkit (A7 3.2: "Nothing outside tests imports testkit"): test files,
-// testkit itself, and scripts/ (accept, seed, bench), which is tooling that is never shipped.
-const TEST_CODE = `(${TEST_FILE}|^scripts/|^packages/testkit/)`;
+// Code that may use testkit (A7 3.2: "Nothing outside tests imports testkit"): test files, Vitest's
+// config, testkit itself, and scripts/ (accept, seed, bench), which is tooling that is never shipped.
+const TEST_CODE = `(${TEST_FILE}|^vitest\\.config\\.ts$|^scripts/|^packages/testkit/)`;
 
 // Rules that stay strict for tests too: testkit-only-from-tests (it binds production code only),
 // the two SQLite rules, and no-storage-from-launch-runs. Tests of launch and runs reach a space
