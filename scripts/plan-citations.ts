@@ -1,0 +1,66 @@
+// Finds a citation of the plan outside it: a section of a plan document ("A1 3.18"), a milestone
+// ("M1.07"), a plan document named as the source ("A4's order") or a row of a lab or a review. The
+// plan changes and its numbers go with it, so text gives the reason itself. A test ID keeps its
+// plan number: it is a name, not a citation.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { repositoryFiles } from "./machine-facts.ts";
+
+export interface Citation {
+  file: string;
+  line: number;
+  found: string;
+}
+
+const CITATION = new RegExp(
+  [
+    // Not an ID: `[A1.5.x]` and `A5.3.4.web.today-disjoint` pass, and so does SVG path data.
+    String.raw`(?<![[\w.-])[AM]\d{1,2}(?: \d+(?:\.\d+)*|(?:\.\d+)+)(?!\w|\.\w| -?\d)`,
+    String.raw`(?<![\w.-])A[1-7]['’]s\b`,
+    String.raw`§ ?\d`,
+    String.raw`\b[Ll]ab rows?\b|\b[Rr]eview rounds?\b`,
+    String.raw`\b(?:MIL|DA)-\d+\b`,
+  ].join("|"),
+  "gu",
+);
+
+/** The plan itself, the list of test IDs, and this check with its examples. */
+function skipped(file: string): boolean {
+  return (
+    file.startsWith("docs/planning/") ||
+    file === "tests/ids.txt" ||
+    file === "pnpm-lock.yaml" ||
+    file === "scripts/plan-citations.ts" ||
+    file === "scripts/plan-citations.test.ts"
+  );
+}
+
+/** The citations in one text. */
+export function findPlanCitations(file: string, text: string): Citation[] {
+  return text
+    .split(/\r?\n/)
+    .flatMap((line, i) =>
+      [...line.matchAll(CITATION)].map((m) => ({ file, line: i + 1, found: m[0] })),
+    );
+}
+
+/** The citations in every file of the repository at `root`. */
+export function scanPlanCitations(root: string): Citation[] {
+  const citations: Citation[] = [];
+  for (const file of repositoryFiles(root)) {
+    if (skipped(file)) continue;
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(join(root, file));
+    } catch {
+      continue; // listed in the index but deleted in the working tree
+    }
+    if (bytes.includes(0)) continue;
+    citations.push(...findPlanCitations(file, bytes.toString("utf8")));
+  }
+  return citations;
+}
+
+export function explain(citation: Citation): string {
+  return `${citation.file}:${String(citation.line)}: "${citation.found}". Give the reason itself: the plan's numbers change.`;
+}

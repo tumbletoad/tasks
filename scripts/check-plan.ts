@@ -92,7 +92,7 @@ const ANY = "**";
  * When CI fails on a test the check did not select, the missing edge goes here.
  */
 export const READS: readonly { changed: string; tests: readonly string[] }[] = [
-  { changed: ANY, tests: ["scripts/machine-facts.test.ts"] },
+  { changed: ANY, tests: ["scripts/machine-facts.test.ts", "scripts/plan-citations.test.ts"] },
   {
     changed: "packages/web/src/**",
     // The build bundles the folder, and its test holds the bundle to a size.
