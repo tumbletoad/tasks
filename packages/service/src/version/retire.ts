@@ -97,7 +97,8 @@ const codeOf = (error: unknown): string => {
  * Opens each program of the version for writing and closes it, changing nothing: Windows refuses
  * that for a running program or a loaded library (EBUSY), Linux for a running program (ETXTBSY),
  * both measured. The programs are the `.exe`, `.dll` and `.node` files on Windows, the files with
- * an execute bit elsewhere.
+ * an execute bit elsewhere. macOS refuses neither, so there every version counts as in use and
+ * its old version folders stay.
  */
 export const osInUse: InUse = (folder, platform) => {
   if (platform !== "win32" && platform !== "linux") return true;
