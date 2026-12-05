@@ -16,8 +16,8 @@ export const SERVICE_HELP = `Usage: ${CLI_NAME} service <command> [--json]
   start                          Start the service through the OS and wait until it is ready
   stop                           Stop the service and wait until it has stopped
   restart                        Stop, then start: the service runs the installed version after it
-  status                         The entry, the service, its spaces and the UI's address
-  port <n> [--reuse [--yes]]     Move the UI to another port; the service restarts
+  status                         The entry, the service, its spaces and the page's address
+  port <n> [--reuse [--yes]]     Move the page to another port; the service restarts
 
 install and uninstall show what they will change and ask once: --yes applies without asking (for a
 script), --dry-run only shows it. A restart ends background runs, whose answers so far are kept.

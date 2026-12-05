@@ -66,7 +66,8 @@ const UNINSTALL_HELP = `Usage: ${CLI_NAME} uninstall [--yes] [--delete-settings 
 
 Removes what the installer placed for this account: ${PRODUCT_NAME}'s entries in your agent apps,
 the window, the service, the launcher entry (on Windows the Start menu entry, the Path entry and
-the entry in Settings > Apps), the command and the program. It names each first and asks once;
+the entry in Settings > Apps; on macOS ${PRODUCT_NAME} in ~/Applications and the line it added to
+~/.zprofile), the command and the program. It names each first and asks once;
 --yes does not ask. Your data and the backups of your spaces stay.
 
 --delete-settings also deletes ${PRODUCT_NAME}'s settings and what it keeps about this computer, and
@@ -82,16 +83,16 @@ const UPDATE_HELP = `Usage: ${CLI_NAME} update [--yes] [--stop-runs]
 Updates this install to the newest stable release, or from a signed release archive, goes back to
 the version before the last update, or finishes an update that was cut off. Without an archive it
 asks GitHub for the newest release (nothing about you or your spaces is sent), downloads it and
-checks its signature with this install's keys before anything of it runs. --check only says whether
-a newer release is out. It restarts the service, and asks once in a
-terminal before anything is stopped, also about a service that started while it ran. A repair
-that is not agreed leaves the service running: the new version takes effect at its next start.
-The restart ends background runs, so new runs wait meanwhile and the update waits up to 15
-minutes for the running ones; then it asks whether to stop them or give the update up.
+checks its signature with this install's keys before anything of it runs. It restarts the
+service, and asks once in a terminal before anything is stopped, also about a service that started
+while it ran. A repair that is not agreed leaves the service running: the new version takes effect
+at its next start. The restart ends background runs, so new runs wait meanwhile and the update
+waits up to 15 minutes for the running ones; then it asks whether to stop them or give the update
+up.
 
-At the end it waits up to 2 minutes for the spaces to open, and names each one that is not
-usable now, in the service's words, and how to go back. Then it exits 8. With the service not
-running, it says the spaces were not checked and what to run once it runs.
+At the end it waits up to 2 minutes for the spaces to open. When one is not usable, it names it, in
+the service's words, and how to go back, and exits 8. With the service not running, it says the
+spaces were not checked and what to run once it runs.
 
   --check           Say whether a newer release is out, and change nothing
   --from <archive>  The release archive to update from, for a machine without a network
@@ -138,12 +139,12 @@ Shows the commands, or the help of one command. ${CLI_NAME} <command> --help sho
 export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   {
     name: "open",
-    summary: "Open the UI in its window or the browser (--space, --task, --browser, --print-url)",
+    summary: `Open ${PRODUCT_NAME} in its window or the browser (--space, --task, --browser, --print-url)`,
     help: OPEN_HELP,
   },
   {
     name: "service",
-    summary: "Install, uninstall, start, stop, restart or show the service, or move the UI's port",
+    summary: "Install, uninstall, start, stop, restart or show the service, or move the page's port",
     help: SERVICE_HELP,
     subcommands: ["install", "uninstall", "start", "stop", "restart", "status", "port"],
   },

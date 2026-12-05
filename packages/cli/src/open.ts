@@ -609,7 +609,7 @@ export async function servicePortCommand(
     io.stdout(
       globals.json
         ? `${JSON.stringify(result)}\n`
-        : `${PRODUCT_NAME}'s UI port is now ${String(port)}. The service restarts.\n`,
+        : `${PRODUCT_NAME}'s page is now on port ${String(port)}. The service restarts.\n`,
     );
     return 0;
   } catch (error) {
