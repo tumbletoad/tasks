@@ -15,7 +15,7 @@ type FolderResult = Awaited<ReturnType<Client["folder"]["manage"]>>;
 type GroupResult = Awaited<ReturnType<Client["group"]["manage"]>>;
 
 /** What a write changed: an existing project of the folder, or the project or folder written. */
-export interface Written {
+interface Written {
   /** `exists`: another project has the folder here, and nothing was written. */
   readonly result: string;
   /** The project made or found. */

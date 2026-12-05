@@ -15,7 +15,7 @@ import type { TerminalView } from "../launch/index.ts";
 import type { Logger } from "./log.ts";
 
 /** The machine preferences the page shows and sets. */
-export const PAGE_PREFERENCES = ["ui.theme", "ui.single_keys"] as const;
+const PAGE_PREFERENCES = ["ui.theme", "ui.single_keys"] as const;
 type PageKey = (typeof PAGE_PREFERENCES)[number];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -25,7 +25,7 @@ const isPageKey = (key: unknown): key is PageKey =>
   typeof key === "string" && (PAGE_PREFERENCES as readonly string[]).includes(key);
 
 /** The launch service's terminal, as Settings reads and changes it. */
-export interface TerminalPort {
+interface TerminalPort {
   view(): Promise<TerminalView | null>;
   settings(): TerminalSettings;
   apply(next: TerminalSettings): void;

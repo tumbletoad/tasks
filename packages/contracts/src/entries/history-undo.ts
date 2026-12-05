@@ -16,7 +16,7 @@ export const CommitId = z.string().regex(idPattern("op")).describe("A change's c
 export const CommitInput = z.string().max(40);
 
 /** One author who changed one task since the change: who, and when last. */
-export const NewerWork = z.strictObject({
+const NewerWork = z.strictObject({
   task: TaskRef.describe("The task; absent for a project or a source").optional(),
   by: z.string().describe("Who: user, import, run (a run's own progress) or the actor's label"),
   at: z.string().regex(patterns.instant).describe("When that author last changed it"),
@@ -66,7 +66,7 @@ export const HistoryUndoInput = z.strictObject({
  * The newest change a script of the same person made in the space after the change undone:
  * it is not on the undo stack, so the person learns that this undo did not reach it.
  */
-export const ScriptChange = z.strictObject({
+const ScriptChange = z.strictObject({
   task: TaskRef,
   change: z
     .string()

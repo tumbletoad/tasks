@@ -22,7 +22,7 @@ export const SOURCE_LOCALE = "en";
 export const CATALOGUE: Readonly<Record<MessageId, string>> = en;
 
 /** The names every message may use. */
-export const BRAND_VALUES = {
+const BRAND_VALUES = {
   product: PRODUCT_NAME,
   cli: CLI_NAME,
   monitor: MONITOR_NAME,

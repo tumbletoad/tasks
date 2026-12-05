@@ -74,7 +74,7 @@ export const FEED_PROTOCOL = 1;
 /** Close codes the page reads. */
 export const WS_CLOSE = { revoked: 4401, shutdown: 1001, badMessage: 1008 } as const;
 
-export interface FeedHost {
+interface FeedHost {
   spaces(): readonly ServedSpace[];
   /** The machine's default space (A2 3.1): what a subscription that names none gets. */
   readonly defaultSpace?: () => string | undefined;

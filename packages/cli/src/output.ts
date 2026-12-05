@@ -107,7 +107,7 @@ export function bodyOf(error: unknown): ErrorBody {
 }
 
 /** The class of an error body: `service_unavailable` for a version is class `version`. */
-export function classOf(body: ErrorBody): ErrorClass {
+function classOf(body: ErrorBody): ErrorClass {
   const reason = body.data?.["reason"];
   return isErrorCode(body.code)
     ? errorClass(body.code, typeof reason === "string" ? reason : undefined)

@@ -5,7 +5,7 @@ import { parseQuery, termsOf } from "../search/query.ts";
 import { invalid } from "./errors.ts";
 
 /** The refusal of a field or a form the tree does not take. */
-export const notOnTreeYet = (what: string): AppError =>
+const notOnTreeYet = (what: string): AppError =>
   new AppError({ code: "op_unknown", message: `${what} does not work in this version.` });
 
 /** A search's filter on what a tree has no form for: a proposed task or a task's place. */

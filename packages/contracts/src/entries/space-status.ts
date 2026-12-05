@@ -20,10 +20,10 @@ const SINCE =
   /^(?:24h|7d|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?(?:Z|[+-][0-9]{2}:[0-9]{2}))$/u;
 const Count = z.int().min(0).max(1_000_000_000);
 /** The most skills one call reads: those of one moment, such as adding a task, and a few more. */
-export const MAX_SKILLS = 6;
+const MAX_SKILLS = 6;
 
 /** The example space's counts per status, in the space's order. */
-export const STATUS_COUNTS = [
+const STATUS_COUNTS = [
   { status: "open", count: 11 },
   { status: "waiting", count: 2 },
   { status: "review", count: 2 },

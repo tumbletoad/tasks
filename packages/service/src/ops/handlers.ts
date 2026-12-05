@@ -363,7 +363,7 @@ export interface OpsHost {
 }
 
 /** What the request path needs of the launch service (launch/service.ts). */
-export interface LaunchPort {
+interface LaunchPort {
   openTask(request: OpenTaskRequest): Promise<OpenTaskResult>;
   /**
    * Marks a link or Copy launch Connected after an agent read its task through `writer`, the open
@@ -449,7 +449,7 @@ function commandAt(sent: TreeCommand | TreeCommands, at: number): TreeCommand | 
 }
 
 /** A task's texts: cleared, they are empty, where another field is none. */
-export const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
+const TEXTS: ReadonlySet<string> = new Set(["brief", "description"]);
 
 /** The task a command writes on, as its input names it: a task, or the node its source or folder is on. */
 function taskOfCommand(sent: TreeCommand | undefined): string | undefined {
@@ -6455,7 +6455,7 @@ function namedCommit(input: Record<string, unknown>): { commit?: Id<"op"> } {
 }
 
 /** A conflict's `reason` when an undo with `check_script` found a newer change by a script. */
-export const SCRIPT_CHANGE_AFTER = "script_change_after";
+const SCRIPT_CHANGE_AFTER = "script_change_after";
 
 /**
  * `check_script`: the person's newest change is older than a change a script of theirs made, which
