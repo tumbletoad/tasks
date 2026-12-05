@@ -15,9 +15,8 @@ async function open(page: Page, world: World, section: string): Promise<void> {
 }
 
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
-/** Where Settings is: the page its path ends with. */
-const where = (page: Page) =>
-  settings(page).locator('[data-part="window-path"] [aria-current="page"]');
+/** Where Settings is: the page its heading names. */
+const where = (page: Page) => settings(page).locator('[data-part="window-heading"]');
 const find = (page: Page) => page.getByRole("combobox", { name: "Search settings" });
 const found = (page: Page) => page.getByRole("listbox", { name: "Settings found" });
 const told = (page: Page) => settings(page).getByRole("status").first();
