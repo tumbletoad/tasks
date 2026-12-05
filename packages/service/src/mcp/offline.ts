@@ -6,8 +6,8 @@
 // The results are not written by hand: they are what this build's endpoint answers, captured by
 // running the same factory over the same transport in memory. So the offline list and the live
 // list cannot drift, and a test holds them byte-identical. `pnpm gen` writes the file into the
-// bridge's `lib/` (scripts/bridge-offline.ts), the build copies it into each version folder
-// (M1.13), and the service rewrites `<cache>/mcp-offline.json` at every start.
+// bridge's `lib/` (scripts/generated.ts), the build copies it into each version folder,
+// and the service rewrites `<cache>/mcp-offline.json` at every start.
 import { join } from "node:path";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 // The bridge's names only: the bridge itself is its own bundle (lib/bridge.mjs), never the service's.
