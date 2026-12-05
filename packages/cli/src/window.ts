@@ -15,7 +15,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
+import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { homeFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
 import type { Io } from "./io.ts";
@@ -28,7 +28,6 @@ import type { Io } from "./io.ts";
 export const WINDOW_WAIT_MS = 60_000;
 /** The most of Chromium's output kept for a person who started from a terminal. */
 const OUTPUT_MAX = 4096;
-const TTASKS_HOME_VAR = envVar("HOME");
 
 export type WindowOutcome =
   { readonly kind: "shown" | "handed" } | { readonly kind: "refused"; readonly output: string };
@@ -160,9 +159,6 @@ async function startMacApp(app: string, args: readonly string[], io: Io): Promis
   const err = join(dir, "stderr");
   writeFileSync(out, "");
   writeFileSync(err, "");
-  // launchd starts the app with its own environment: a separate install's home goes along.
-  const home = io.env[TTASKS_HOME_VAR];
-  const env = home === undefined || home === "" ? [] : ["--env", `${TTASKS_HOME_VAR}=${home}`];
   const read = (path: string) => {
     try {
       return readFileSync(path, "utf8");
@@ -176,8 +172,9 @@ async function startMacApp(app: string, args: readonly string[], io: Io): Promis
       let done = false;
       const child = spawn(
         "/usr/bin/open",
-        ["-W", "-a", app, "--stdout", out, "--stderr", err, ...env, "--args", ...args],
-        { stdio: "ignore", shell: false },
+        ["-W", "-a", app, "--stdout", out, "--stderr", err, "--args", ...args],
+        // `open` gives a new app this environment, so a separate install's TTASKS_HOME goes along.
+        { stdio: "ignore", env: { ...io.env }, shell: false },
       );
       const settle = (outcome: WindowOutcome) => {
         if (done) return;

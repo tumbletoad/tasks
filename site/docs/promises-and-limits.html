@@ -461,7 +461,9 @@ only when you update.</li>
 release&#39;s signature by a pinned release key and the archive check out. On Windows without
 OpenSSH, the archive&#39;s own Node checks that signature, and only once Windows has confirmed it is
 the OpenJS Foundation&#39;s signed program. On Windows it adds a Start menu entry, one Path
-entry and an entry in Settings &gt; Apps, and keeps your other Path entries as they were.</li>
+entry and an entry in Settings &gt; Apps, and keeps your other Path entries as they were. On macOS
+it puts TTasks in <code>~/Applications</code>, where Spotlight, Launchpad and a Dock pin find it through
+every update, and adds one line to an ordinary <code>~/.zprofile</code> when zsh would not find <code>ttasks</code>.</li>
 <li>Agent setup shows what it will change first, changes only its own entry and removes only what it
 wrote; a file changed since you were shown it is left alone. What it asks you to do by hand is a
 file and an entry, never a command.</li>
@@ -478,7 +480,9 @@ versions are deleted, but never the one <code>--rollback</code> goes back to, on
 holding a file TTasks did not put there.</li>
 <li><code>ttasks uninstall</code> names what it removes before it changes anything, and removes only what the
 installer placed: your data, your backups, your files and entries you changed in an agent app
-stay. On Windows it ends only TTasks&#39;s own programs, once your work is saved.</li>
+stay. On Windows it ends only TTasks&#39;s own programs, once your work is saved. On macOS it removes
+the app in <code>~/Applications</code> only while it is exactly the one the install put there, and from
+<code>~/.zprofile</code> only the line it added.</li>
 <li><code>--delete-data</code> deletes your spaces and their backups. <code>--delete-settings</code> deletes TTasks&#39;s
 settings and what it knows of this computer, and keeps your spaces, backups, skills and this
 computer&#39;s identity. Each names what goes and asks first, defaulting to no, and deletes nothing
@@ -490,6 +494,8 @@ you chose, or what a link leads to.</li>
 <li>The one-line install trusts the release page for the script it runs; that script pins the
 installer.</li>
 <li>TTasks&#39;s Windows programs are not signed: Smart App Control can refuse them.</li>
+<li>On macOS, an app you changed or put at <code>~/Applications/TTasks.app</code> yourself is left as it is,
+and <code>ttasks open</code> opens the app in TTasks&#39;s program folder instead.</li>
 <li>On a Windows account whose programs always run as administrator (User Account Control off, or the
 built-in Administrator), the service refuses to run and <code>ttasks uninstall</code> stops at its service
 step: TTasks neither runs nor uninstalls there.</li>
