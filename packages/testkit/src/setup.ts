@@ -20,6 +20,7 @@ import fc from "fast-check";
 import { beforeEach } from "vitest";
 import { envVar } from "@ttasks/brand";
 import { NO_MONITOR } from "./no-monitor.ts";
+import "./short-temp.ts";
 
 process.env[envVar("MONITOR")] = NO_MONITOR;
 
@@ -49,11 +50,4 @@ if (process.platform === "linux") {
   const bin = join(dirname(fileURLToPath(import.meta.url)), "..", "stand-ins");
   const path = process.env["PATH"] ?? "";
   if (!path.split(delimiter).includes(bin)) process.env["PATH"] = `${bin}${delimiter}${path}`;
-}
-
-if (process.platform === "darwin") {
-  // macOS's own temporary folder (/var/folders/…/T/) is a link of about 60 bytes, which leaves a
-  // test's service too little of the 100 its socket path may hold. /private/tmp is short and
-  // already canonical, as /tmp is on Linux. Every process a test starts inherits it.
-  process.env["TMPDIR"] = "/private/tmp";
 }
