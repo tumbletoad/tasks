@@ -1,24 +1,15 @@
 // The generated files: fresh, and byte-stable on every OS. `pnpm verify`
-// also compares both generated folders with a fresh render, with the brand's names.
+// also compares the generated folder with a fresh render, with the brand's names.
 import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { registry } from "../registry.ts";
 import { renderArtefacts } from "./artefacts.ts";
-import { renderDocs } from "./docs.ts";
-import { contractsGenerators } from "./index.ts";
+import { contractsGenerator } from "./index.ts";
 
 const generatedDir = fileURLToPath(new URL("../../generated/", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const names = { cli: "acme", mcpServerKey: "acme" };
-
-function renderAll(): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const [path, content] of renderArtefacts(registry)) files.set(`generated/${path}`, content);
-  for (const [path, content] of renderDocs(registry, names)) files.set(`docs/${path}`, content);
-  return files;
-}
 
 function unsortedKeys(value: unknown, path = "$"): string[] {
   if (Array.isArray(value))
@@ -50,23 +41,17 @@ describe("[A3.5.registry.generated] the generated files are fresh and byte-stabl
   test("the render does not depend on the clock or on the registry's order", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-12T08:00:00Z"));
-    const first = renderAll();
+    const first = renderArtefacts(registry);
     vi.setSystemTime(new Date("2031-02-03T23:59:59Z"));
-    expect(renderAll()).toEqual(first);
-    const reversed = new Map([
-      ...[...renderArtefacts([...registry].reverse())].map(
-        ([p, c]) => [`generated/${p}`, c] as const,
-      ),
-      ...[...renderDocs([...registry].reverse(), names)].map(([p, c]) => [`docs/${p}`, c] as const),
-    ]);
-    expect(reversed).toEqual(first);
+    expect(renderArtefacts(registry)).toEqual(first);
+    expect(renderArtefacts([...registry].reverse())).toEqual(first);
   });
 
   test("every file is LF only, ends with one newline and holds no machine path", () => {
     const machinePaths = [repoRoot, repoRoot.replaceAll("\\", "/"), homedir()].filter(
       (p) => p.length > 4,
     );
-    for (const [file, content] of renderAll()) {
+    for (const [file, content] of renderArtefacts(registry)) {
       expect(content.includes("\r"), `${file} has CR`).toBe(false);
       expect(content.endsWith("\n") && !content.endsWith("\n\n"), file).toBe(true);
       for (const path of machinePaths)
@@ -81,13 +66,11 @@ describe("[A3.5.registry.generated] the generated files are fresh and byte-stabl
     }
   });
 
-  test("the generators refuse a registry that fails the check", async () => {
+  test("the generator refuses a registry that fails the check", async () => {
     const status = registry[0];
     const mcp = { tool: "acme_status", title: "Status", description: "Use to see the status." };
-    const [contracts] = contractsGenerators(names, [
-      { ...status, faces: { ...status.faces, mcp } },
-    ]);
-    await expect(contracts?.render()).rejects.toThrow(
+    const contracts = contractsGenerator("acme", [{ ...status, faces: { ...status.faces, mcp } }]);
+    await expect(contracts.render()).rejects.toThrow(
       /a tool name does not start with the MCP server key/,
     );
   });

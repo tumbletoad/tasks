@@ -14,6 +14,7 @@ import {
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { RELEASE_REPOSITORY } from "@ttasks/brand";
 import { afterEach, describe, expect, test } from "vitest";
 import {
   downloadNames,
@@ -112,7 +113,7 @@ const release = (version: string, extra: Record<string, unknown> = {}) => ({
   tag_name: `v${version}`,
   draft: false,
   prerelease: false,
-  html_url: `https://github.com/tumbletoad/tasks/releases/tag/v${version}`,
+  html_url: `https://github.com/${RELEASE_REPOSITORY}/releases/tag/v${version}`,
   assets: releaseAssets(version).map((name) => ({ name })),
   ...extra,
 });
@@ -132,7 +133,7 @@ describe("[A2.3.12.6.update.latest] ttasks update finds the newest stable releas
     const served = await serve({ status: 200, body: release("0.4.0") });
     expect(await findLatest(served.source)).toEqual({
       version: "0.4.0",
-      page: "https://github.com/tumbletoad/tasks/releases/tag/v0.4.0",
+      page: `https://github.com/${RELEASE_REPOSITORY}/releases/tag/v0.4.0`,
     });
     expect(served.seen).toEqual([{ path: "/api/latest", headers: ASKED }]);
   });

@@ -51,7 +51,7 @@ const styles = classes(css, [
 ]);
 
 /** The entries shown before "Earlier". */
-export const SHOWN_ENTRIES = 6;
+const SHOWN_ENTRIES = 6;
 
 /**
  * How a launch's entry looks: the receipt's state, except that a session that opened is shown as

@@ -22,7 +22,7 @@ export const MAX_CONFIG_BYTES = 1024 * 1024;
  * The deepest nesting accepted, counted over the whole parsed document: tables from headers and
  * dotted keys as well as inline arrays and tables. Deeper is `too_large`.
  */
-export const MAX_DEPTH = 32;
+const MAX_DEPTH = 32;
 
 export type TomlDocument = Record<string, unknown>;
 

@@ -80,7 +80,7 @@ export const VOCAB = {
   "item-status": ["in_progress", "completed", "failed", "declined"],
   "change-kind": ["add", "delete", "update"],
 } as const satisfies Record<string, readonly string[]>;
-export type VocabName = keyof typeof VOCAB;
+type VocabName = keyof typeof VOCAB;
 
 /** A line of the raw stream that was not JSON, or not an object, as it stands in a fixture. */
 export const NOT_JSON_LINE = "fixture: not JSON";
@@ -92,7 +92,7 @@ export const UNKNOWN_VALUE = "unknown-value";
 export const UNKNOWN_EVENT = { type: "unknown-event" } as const;
 
 /** Error classes for error text, from a fixed list: the fixture says the class, never the text. */
-export const ERROR_CLASSES = [
+const ERROR_CLASSES = [
   "no input",
   "model",
   "interrupted",
@@ -106,14 +106,14 @@ export const ERROR_CLASSES = [
 
 // ---------------------------------------------------------------------------------------------
 // Fixture values.
-export const FIXTURE_TEXT = "Fixture text.";
-export const FIXTURE_SIGNATURE = "fixture-signature";
-export const BASE_TIME = Date.parse("2026-01-01T00:00:00.000Z");
-export const BASE_EPOCH = 1_767_225_600;
-export const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}(?:-[a-z0-9]{1,12})?$/;
+const FIXTURE_TEXT = "Fixture text.";
+const FIXTURE_SIGNATURE = "fixture-signature";
+const BASE_TIME = Date.parse("2026-01-01T00:00:00.000Z");
+const BASE_EPOCH = 1_767_225_600;
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}(?:-[a-z0-9]{1,12})?$/;
 
 /** Fixture numbers: the type stays, the measurement goes. */
-export const NUMBERS = {
+const NUMBERS = {
   tokens: 100,
   requests: 1,
   ms: 1000,
@@ -122,10 +122,10 @@ export const NUMBERS = {
   ratio: 0.5,
   count: 10,
 } as const;
-export type NumberKind = keyof typeof NUMBERS;
+type NumberKind = keyof typeof NUMBERS;
 
 /** Fixed fixture values. */
-export const CONSTS = {
+const CONSTS = {
   setting: "fixture-setting",
   flag: false,
   provider: "fixture-provider",
@@ -135,9 +135,9 @@ export const CONSTS = {
   "key-source": "fixture-source",
   "display-name": "fixture-display-name",
 } as const;
-export type ConstKind = keyof typeof CONSTS;
+type ConstKind = keyof typeof CONSTS;
 
-export type IdKind = "session" | "event" | "thread" | "message" | "tool-use" | "request" | "item";
+type IdKind = "session" | "event" | "thread" | "message" | "tool-use" | "request" | "item";
 const ID_PATTERN: Record<IdKind, RegExp> = {
   session: /^00000000-0000-4000-8000-\d{12}$/,
   event: /^00000000-0000-4000-8000-\d{12}$/,
@@ -149,8 +149,8 @@ const ID_PATTERN: Record<IdKind, RegExp> = {
 };
 
 /** Synthetic names, consistent within one stream. Some protocol values stay as themselves. */
-export type NameTable = "model" | "window";
-export const NAME_KEEP: Record<NameTable, readonly string[]> = {
+type NameTable = "model" | "window";
+const NAME_KEEP: Record<NameTable, readonly string[]> = {
   model: ["<synthetic>"],
   window: [],
 };
@@ -160,7 +160,7 @@ const NAME_PATTERN: Record<NameTable, RegExp> = {
 };
 
 /** Keys of maps whose keys are data. */
-export type KeyKind = "model" | "window" | "tool-use" | "memory" | "agent-type";
+type KeyKind = "model" | "window" | "tool-use" | "memory" | "agent-type";
 function keyOk(kind: KeyKind, key: string): boolean {
   switch (kind) {
     case "model":
@@ -175,7 +175,7 @@ function keyOk(kind: KeyKind, key: string): boolean {
 }
 
 /** A fixture path: `C:\fixture\<leaf>` on Windows, `/fixture/<leaf>` on Linux. */
-export function fixturePath(os: Os, leaf: string): string {
+function fixturePath(os: Os, leaf: string): string {
   return os === "windows" ? `C:\\fixture\\${leaf}` : `/fixture/${leaf}`;
 }
 function pathOk(os: Os, v: string): boolean {
@@ -186,7 +186,7 @@ function pathOk(os: Os, v: string): boolean {
 }
 
 /** Lists rebuilt from a fixture vocabulary: invented entries plus known entries the input had. */
-export type ListName =
+type ListName =
   | "tools"
   | "matches"
   | "capabilities"
@@ -199,10 +199,10 @@ export type ListName =
   | "none";
 const PROBE_TOOLS = VOCAB.tool.filter((t) => t.startsWith("mcp__ttasks__"));
 /** Field names of list elements that are objects; the inventory shows any other as a placeholder. */
-export const LIST_ELEMENT_FIELDS: Partial<Record<ListName, readonly string[]>> = {
+const LIST_ELEMENT_FIELDS: Partial<Record<ListName, readonly string[]>> = {
   plugins: ["name", "path", "source"],
 };
-export function listVocabulary(
+function listVocabulary(
   name: ListName,
   os: Os,
 ): { invented: readonly unknown[]; keep: readonly string[] } {
@@ -241,7 +241,7 @@ export function listVocabulary(
 
 // ---------------------------------------------------------------------------------------------
 // Specs.
-export type Leaf =
+type Leaf =
   | { t: "tag" } // the event or variant tag that selected this spec: kept
   | { t: "enum"; vocab: VocabName }
   | { t: "bool" }
@@ -268,7 +268,7 @@ export type Spec =
   | { by: string; cases: Record<string, Record<string, Spec>> }
   | { oneOf: { string?: Spec; array?: Spec; object?: Spec } };
 
-export const isLeaf = (s: Spec): s is Leaf => "t" in s;
+const isLeaf = (s: Spec): s is Leaf => "t" in s;
 
 const TAG: Leaf = { t: "tag" };
 const B: Leaf = { t: "bool" };
@@ -658,7 +658,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The spec of one raw or fixture event, or undefined for an event type the schema does not know. */
-export function specFor(cli: CliKind, event: Record<string, unknown>): Spec | undefined {
+function specFor(cli: CliKind, event: Record<string, unknown>): Spec | undefined {
   const type = event["type"];
   if (typeof type !== "string") return undefined;
   if (cli === "codex-exec") return Object.hasOwn(CODEX, type) ? CODEX[type] : undefined;
@@ -714,7 +714,6 @@ export const TREATMENTS = [
   "synthetic-key",
   "dropped",
 ] as const;
-export type Treatment = (typeof TREATMENTS)[number];
 
 // ---------------------------------------------------------------------------------------------
 // The structural check: every value of a fixture event is one its treatment can produce.

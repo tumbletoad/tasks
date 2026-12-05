@@ -8,7 +8,7 @@ import { readAgentSessions, type ServedSpace } from "../ops/index.ts";
 import type { HeldSession } from "./links.ts";
 
 /** How long an ended launch or run still links its session to its task. */
-export const HELD_MS = 24 * 60 * 60_000;
+const HELD_MS = 24 * 60 * 60_000;
 
 export interface HeldSources {
   spaces(): readonly ServedSpace[];

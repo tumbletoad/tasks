@@ -27,7 +27,7 @@ import type { Globals } from "./args.ts";
 import { currentFolder, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 
-export const UPDATE_USAGE =
+const UPDATE_USAGE =
   "ttasks update [--yes] [--stop-runs], ttasks update --check, ttasks update --from <archive> [--yes] [--stop-runs], ttasks update --rollback [--yes] [--stop-runs] or ttasks update --repair [--yes] [--stop-runs]";
 
 interface Answers {

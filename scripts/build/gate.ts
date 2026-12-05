@@ -16,7 +16,7 @@ import { hostFacts, resolveLayout } from "../../packages/service/src/hub/paths.t
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { layoutTestInstall } from "../../packages/testkit/src/install.ts";
 
-export interface GateRow {
+interface GateRow {
   readonly id: string;
   readonly status: string;
   readonly detail: string;
@@ -33,7 +33,7 @@ export interface GateRun {
  * candidate's own checks that `ttasks install --finish` runs before it switches current,
  * so a build never ships a folder its own install would refuse.
  */
-export const GATE_ROWS = [
+const GATE_ROWS = [
   "integrity",
   "runtime",
   "candidate-space",
