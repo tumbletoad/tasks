@@ -26,7 +26,7 @@ import {
   useInstallFolder,
 } from "./test/install-file.ts";
 
-/** The Linux and Windows installers: macOS has none yet. */
+/** The installers: install.sh on Linux and macOS, install.ps1 on Windows. */
 const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("script");

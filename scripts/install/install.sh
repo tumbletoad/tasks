@@ -1,5 +1,5 @@
 #!/bin/sh
-# @@PRODUCT_NAME@@ install script for Linux, version @@VERSION@@.
+# @@PRODUCT_NAME@@ install script for Linux and macOS, version @@VERSION@@.
 # Rendered from scripts/install/install.sh by scripts/install/render.ts (@@BUILD_KIND@@ build).
 # Do not edit it: the release keys below are what it trusts.
 #
@@ -13,22 +13,24 @@
 #                      Without either, the daily install for this account: the program in
 #                      ~/.local/share/@@PRODUCT@@ (versions/ and current), the command in ~/.local/bin,
 #                      the data in ~/.@@PRODUCT@@; the version's own `install --finish` adds the
-#                      app's desktop entry and the login service. No PATH entry, no shell profile.
+#                      login service and the app: its desktop entry on Linux; on macOS its copy in
+#                      ~/Applications and, for zsh, one PATH line in ~/.zprofile.
 #   --verifier <tool>  ssh-keygen or openssl: the tool that checks the signature. Default:
 #                      ssh-keygen (OpenSSH 8.1 or later) when it is there, else openssl (3.0 or
 #                      later). Each accepts only a signature by a key pinned below.
 #
-# What it needs, all part of a usual Linux: a POSIX sh, uname, getconf, id, mkdir, mktemp, cp, mv
-# (GNU, for -T), rm, rmdir, cat, wc, cut, tail, tr, sed, awk, grep, find (GNU, for -printf), sort,
-# timeout, cmp, readlink, getent, flock
-# (util-linux), sha256sum, base64, gzip and tar; and ssh-keygen or openssl. Each is checked first, with a message naming what is
-# missing.
+# What it needs, all part of a usual Linux or macOS: a POSIX sh, uname, id, mkdir, mktemp, cp, mv,
+# ln, rm, rmdir, cat, wc, cut, tail, tr, sed, awk, grep, find, sort, cmp, readlink, base64, gzip and
+# tar; on Linux also getconf, timeout, getent, flock (util-linux), sha256sum and GNU's find and mv;
+# on macOS lockf, stat and shasum; and ssh-keygen or openssl. Each is checked first, with a message
+# naming what is missing.
 #
 # The order is the point. Nothing from the archive is unpacked, run,
 # sourced or loaded until the Ed25519 signature of SHA256SUMS verifies against a pinned key and
 # the archive's SHA-256 matches its line in SHA256SUMS. Then its entries are checked (plain files
 # and folders, relative names without . or .. segments), it is unpacked into a staging folder
-# inside the install root, every file is checked against manifest.json, and the folder is renamed
+# inside the install root, the links manifest.json lists are made (the macOS app's frameworks),
+# every file and link is checked against manifest.json, and the folder is renamed
 # into versions/. Only then does the new version run: its own version-local launcher runs
 # `@@PRODUCT@@ install --finish`, which runs the self-test (doctor's integrity, runtime and candidate
 # rows) and, only once that passed, switches `current`. A failure at any point leaves the previous
@@ -38,8 +40,8 @@
 # builtin (bash, which is sh on some systems, imports them even in POSIX mode), and no option or
 # loader variable may change what GNU tar, gzip, grep or OpenSSL read and write, or what cd prints.
 unset -f printf command cd pwd read test [ echo umask readlink uname getconf id mkdir mktemp cp \
-  mv rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp flock sha256sum base64 gzip tar ssh \
-  ssh-keygen openssl getent 2> /dev/null || true
+  mv ln rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp flock lockf stat sha256sum \
+  shasum sysctl base64 gzip tar ssh ssh-keygen openssl getent 2> /dev/null || true
 unset TAR_OPTIONS GZIP GREP_OPTIONS GREP_COLOR GREP_COLORS POSIXLY_CORRECT CDPATH ENV BASH_ENV \
   OPENSSL_CONF OPENSSL_CONF_INCLUDE OPENSSL_MODULES OPENSSL_ENGINES 2> /dev/null || true
 set -eu
@@ -193,17 +195,31 @@ IFS=$saved_ifs
 [ "$keys" -ge 1 ] && [ "$keys" -le 2 ] || fail 'This install script pins no release key. Nothing was installed.'
 
 # ---- The machine -------------------------------------------------------------------------------
-need uname getconf id mkdir mktemp cp mv rm rmdir cat wc cut tail tr sed awk grep find sort timeout cmp \
-  readlink flock sha256sum base64 gzip tar getent
-[ "$(uname -s)" = Linux ] || fail 'This installer is for Linux.'
-case $(uname -m) in
-  x86_64 | amd64) PLATFORM=linux-x64 ;;
-  aarch64 | arm64) PLATFORM=linux-arm64 ;;
-  *) fail "There is no $PRODUCT_NAME build for this processor ($(uname -m))." ;;
-esac
-case $(getconf GNU_LIBC_VERSION 2> /dev/null || true) in
-  'glibc '*) ;;
-  *) fail "This build needs glibc. Systems with musl, such as Alpine, are not supported." ;;
+need uname id mkdir mktemp cp mv ln rm rmdir cat wc cut tail tr sed awk grep find sort cmp readlink \
+  base64 gzip tar
+OS=$(uname -s)
+case $OS in
+  Linux)
+    need getconf timeout getent flock sha256sum
+    case $(uname -m) in
+      x86_64 | amd64) PLATFORM=linux-x64 ;;
+      aarch64 | arm64) PLATFORM=linux-arm64 ;;
+      *) fail "There is no $PRODUCT_NAME build for this processor ($(uname -m))." ;;
+    esac
+    case $(getconf GNU_LIBC_VERSION 2> /dev/null || true) in
+      'glibc '*) ;;
+      *) fail "This build needs glibc. Systems with musl, such as Alpine, are not supported." ;;
+    esac
+    ;;
+  Darwin)
+    need lockf stat shasum
+    # A shell under Rosetta says x86_64 on Apple silicon; the machine itself says it has arm64.
+    if [ "$(uname -m)" != arm64 ] && [ "$(sysctl -n hw.optional.arm64 2> /dev/null || true)" != 1 ]; then
+      fail "$PRODUCT_NAME for Mac needs Apple silicon (an M1 or later). This Mac has an Intel processor."
+    fi
+    PLATFORM=darwin-arm64
+    ;;
+  *) fail "This installer is for Linux and macOS." ;;
 esac
 [ "$(id -u)" != 0 ] || fail "Run the installer as yourself, not as root: $PRODUCT_NAME installs per user."
 ARCHIVE="$PRODUCT-$VERSION-$PLATFORM.tar.gz"
@@ -214,7 +230,11 @@ ARCHIVE="$PRODUCT-$VERSION-$PLATFORM.tar.gz"
 # made when missing (a new account has no ~/.local yet), as the person's own.
 daily=''
 if [ -z "$root" ]; then
-  account_home=$(getent passwd "$(id -u)" | cut -d : -f 6) || account_home=''
+  if [ "$OS" = Darwin ]; then
+    account_home=$(id -P | cut -d : -f 9) || account_home=''
+  else
+    account_home=$(getent passwd "$(id -u)" | cut -d : -f 6) || account_home=''
+  fi
   case $account_home in
     /*) ;;
     *) fail 'This account has no home folder in the user database, so there is no ~/.local/share to install into.' ;;
@@ -287,6 +307,27 @@ judge() {
 # rule: end
 
 me=$(id -u)
+# bounded <command>...: the command, ended after 5 s where timeout is there (Linux, where a question
+# may go to a slow directory service).
+bounded() {
+  if command -v timeout > /dev/null 2>&1; then timeout -k 1 5 "$@"; else "$@"; fi
+}
+# facts <path>: "<owner UID> <group ID> <mode in octal>" of the path itself, never what a link names.
+facts() {
+  if [ "$OS" = Darwin ]; then
+    stat -f '%u %g %Mp%Lp' "$1"
+  else
+    find "$1" -prune -printf '%U %G %m\n'
+  fi
+}
+# group_name <path>: the name of the path's group, which may be a directory service's question.
+group_name() {
+  if [ "$OS" = Darwin ]; then
+    stat -f '%Sg' "$1"
+  else
+    timeout -k 1 5 find "$1" -prune -printf '%g\n'
+  fi
+}
 # read_own_group: sets own_gid (own_group) once, and only when a folder's group may write it. The
 # person's private group is their account's primary group, asked by their user name: not this
 # shell's group, which newgrp or sg changes for a while. Each question may go to a directory
@@ -296,11 +337,11 @@ own_read=''
 read_own_group() {
   [ -z "$own_read" ] || return 0
   own_read=1
-  user_name=$(timeout -k 1 5 id -un 2> /dev/null) || user_name=''
+  user_name=$(bounded id -un 2> /dev/null) || user_name=''
   [ -n "$user_name" ] || return 0
-  primary_gid=$(timeout -k 1 5 id -g -- "$user_name" 2> /dev/null) || primary_gid=''
+  primary_gid=$(bounded id -g -- "$user_name" 2> /dev/null) || primary_gid=''
   case $primary_gid in '' | *[!0-9]*) return 0 ;; esac
-  primary_name=$(timeout -k 1 5 id -gn -- "$user_name" 2> /dev/null) || primary_name=''
+  primary_name=$(bounded id -gn -- "$user_name" 2> /dev/null) || primary_name=''
   own_gid=$(own_group "$user_name" "$primary_gid" "$primary_name")
 }
 
@@ -317,7 +358,7 @@ pasted() {
 # (<what> says which folder it is), its group, and the one command that fixes it. Only the folder's
 # owner can run that command, so a folder of root's above the root gets none.
 check_folder() {
-  facts=$(find "$1" -prune -printf '%U %G %m\n' 2> /dev/null) || facts=''
+  facts=$(facts "$1" 2> /dev/null) || facts=''
   case $facts in
     '' | *[!0-9' ']*) fail "Cannot look at $1, $3. Nothing was installed." ;;
   esac
@@ -336,18 +377,24 @@ check_folder() {
     other_owner) fail "$1, $3, belongs to another user, so nothing was installed. $fix" ;;
     world_writable) fail "Every user on this machine can change $1, $3, so nothing was installed. $fix" ;;
     *)
-      name=$(timeout -k 1 5 find "$1" -prune -printf '%g\n' 2> /dev/null) || name=''
+      name=$(group_name "$1" 2> /dev/null) || name=''
       case $name in '' | *[!0-9]*) ;; *) name='' ;; esac
       fail "The members of the group ${name:-with ID $gid} can change $1, $3, not only you, so nothing was installed. $fix"
       ;;
   esac
 }
 
-# tree_unsafe <folder>: what lets someone else change a file or folder in it, by the rule (a link
-# in it has every bit, so it counts too); nothing when no one else can.
+# tree_unsafe <folder>: what lets someone else change a file or folder in it, by the rule; nothing
+# when no one else can. On Linux a link has every bit, so it counts too (a version folder there has
+# none). The macOS app's links are judged by their folders, the only way to change a link there, and
+# checked against manifest.json with the files.
 tree_unsafe() {
-  [ -z "$(find "$1" -perm -0020 -print -quit)" ] || read_own_group
-  find "$1" -printf '%U %G %m\n' | sort -u | while read -r owner gid mode; do
+  [ -z "$(find "$1" ! -type l -perm -0020 -print -quit)" ] || read_own_group
+  if [ "$OS" = Darwin ]; then
+    find "$1" ! -type l -exec stat -f '%u %g %Mp%Lp' {} +
+  else
+    find "$1" -printf '%U %G %m\n'
+  fi | sort -u | while read -r owner gid mode; do
     judge mine "$owner" "$gid" "$mode"
   done
 }
@@ -401,11 +448,17 @@ if [ "$real" != "$root" ]; then
 fi
 
 # One install into a root at a time, from here to the end of the clean-up (an update holds
-# update.lock for a whole install; a script cannot take a SQLite lock). flock on the root folder
-# itself, which the system lets go when this script ends, however it ends. Only while it holds the
-# lock may a failure remove the root it made: until then another install may be using it.
+# update.lock for a whole install; a script cannot take a SQLite lock). A lock on the root folder
+# itself (flock, or lockf on macOS), held by this script's descriptor 9, which the system lets go
+# when this script ends, however it ends. Only while it holds the lock may a failure remove the root
+# it made: until then another install may be using it.
 exec 9< "$root" || fail "Cannot open the install root $root."
-if ! flock -n 9; then
+if [ "$OS" = Darwin ]; then
+  lock_root() { lockf -s -t 0 9; }
+else
+  lock_root() { flock -n 9; }
+fi
+if ! lock_root; then
   root_made=''
   fail "Another install into $root is running. Run the installer again once it has finished."
 fi
@@ -505,6 +558,10 @@ case $verifier in
 esac
 
 # ---- 3. The archive's SHA-256 against its one line in the signed SHA256SUMS -------------------
+# sha256 [-c]: sha256sum's output and check, from shasum on macOS.
+sha256() {
+  if [ "$OS" = Darwin ]; then shasum -a 256 "$@"; else sha256sum "$@"; fi
+}
 expected=$(awk -v name="$ARCHIVE" '
   NF == 2 && ($2 == name || $2 == ("*" name)) { print $1; n++ }
   END { if (n != 1) exit 1 }' "$work/SHA256SUMS") ||
@@ -513,13 +570,17 @@ case $expected in
   *[!0-9a-f]* | '') cannot_verify 'SHA256SUMS holds a malformed digest' ;;
 esac
 [ ${#expected} -eq 64 ] || cannot_verify 'SHA256SUMS holds a malformed digest'
-actual=$(sha256sum < "$work/$ARCHIVE" | cut -d ' ' -f 1)
+actual=$(sha256 < "$work/$ARCHIVE" | cut -d ' ' -f 1)
 [ "$actual" = "$expected" ] || cannot_verify "$ARCHIVE does not match SHA256SUMS"
 
 # ---- 4. The archive's entries, then unpacking into a staging folder in the root ----------------
 # The archive is authentic now; these checks keep even a signed archive inside its folder. Every
 # entry must be a plain file or folder (no link, hard link or device) with a relative name of
-# plain segments, none of them . or ..
+# plain segments, none of them . or .., as manifest.json's paths are: words of letters, digits and
+# ._()- with single spaces between them (the macOS app's helpers are `TTasks Helper (GPU).app`).
+WORD='[A-Za-z0-9._()-]+( [A-Za-z0-9._()-]+)*'
+SAFE_PATH="^$WORD(/$WORD)*\$"
+DOT_SEGMENT='(^|/)\.\.?(/|$)'
 tar -tzf "$work/$ARCHIVE" > "$work/names" 2> /dev/null || fail 'The archive cannot be read.'
 tar -tvzf "$work/$ARCHIVE" > "$work/entries" 2> /dev/null || fail 'The archive cannot be read.'
 [ "$(wc -l < "$work/names")" -eq "$(wc -l < "$work/entries")" ] ||
@@ -527,18 +588,49 @@ tar -tvzf "$work/$ARCHIVE" > "$work/entries" 2> /dev/null || fail 'The archive c
 if grep -qv '^[-d]' "$work/entries"; then
   fail 'The archive holds an entry that is not a plain file or folder (a link or a device). Nothing was unpacked.'
 fi
-if grep -Evq '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*/?$' "$work/names" ||
-  grep -Eq '(^|/)\.\.?(/|$)' "$work/names"; then
+if sed 's,/$,,' "$work/names" | grep -Evq "$SAFE_PATH" ||
+  grep -Eq "$DOT_SEGMENT" "$work/names"; then
   fail 'The archive holds a name that could leave its folder. Nothing was unpacked.'
 fi
 staging=$(mktemp -d "$versions/.staging-XXXXXXXX") || fail "Cannot create a folder in $versions."
 tar -xzf "$work/$ARCHIVE" -C "$staging" --no-same-owner --no-same-permissions ||
   fail 'The archive cannot be unpacked.'
 
-# Checks folder $1 against the manifest $2: its format, product, version and platform, and every
-# file in $1 but its own manifest.json listed with its SHA-256, and nothing else in it: no link,
-# device or pipe. manifest.json lists one `"<path>": "<hex>"` per line (folder.ts in
-# packages/service/src/version owns the format).
+# manifest.json lists its files as one `"<path>": "<hex>"` line each in its "files" object, and
+# its links, when it has any, as one `"<path>": "<target>"` line each in its "links" object, which
+# comes last (folder.ts in packages/service/src/version owns the format). section <manifest> <name>
+# prints the lines of one of the two.
+section() {
+  sed -n "/^  \"$2\": {\$/,/^  }/p" "$1"
+}
+
+# links_of <manifest>: its links, one `<path>|<target>` line each, only when every path and target
+# is a manifest path: a target is read from the link's own folder, so it only goes down. Fails
+# otherwise.
+links_of() {
+  section "$1" links | sed -n '2,$p' | sed '$d' > "$work/links.json"
+  sed -n 's/^    "\([^"]*\)": "\([^"]*\)",\{0,1\}$/\1|\2/p' "$work/links.json" > "$work/links"
+  [ "$(wc -l < "$work/links")" -eq "$(wc -l < "$work/links.json")" ] || return 1
+  if tr '|' '\n' < "$work/links" | grep -Evq "$SAFE_PATH" ||
+    tr '|' '\n' < "$work/links" | grep -Eq "$DOT_SEGMENT"; then
+    return 1
+  fi
+  cat "$work/links"
+}
+
+# Makes the links of the staged folder's manifest.json, with the folders they sit in. The staged
+# folder holds only the archive's plain files and folders, so a path that is taken stops it.
+place_links() {
+  links_of "$staging/manifest.json" > "$work/placing" || return 1
+  while IFS='|' read -r path to; do
+    case $path in */*) mkdir -p -- "$staging/${path%/*}" || return 1 ;; esac
+    ln -s -- "$to" "$staging/$path" || return 1
+  done < "$work/placing"
+}
+
+# Checks folder $1 against the manifest $2: its format, product, version and platform, every file
+# in $1 but its own manifest.json listed with its SHA-256, every link with its target, and nothing
+# else in it: no device or pipe.
 verify_folder() {
   dir=$1
   manifest=$2
@@ -547,15 +639,24 @@ verify_folder() {
   grep -Fqx "  \"name\": \"$PRODUCT\"," "$manifest" || return 1
   grep -Fqx "  \"version\": \"$VERSION\"," "$manifest" || return 1
   grep -Fqx "  \"platform\": \"$PLATFORM\"," "$manifest" || return 1
-  sed -n 's/^    "\([A-Za-z0-9._/-]*\)": "\([0-9a-f]\{64\}\)",\{0,1\}$/\2  .\/\1/p' \
-    "$manifest" > "$work/files.sha256"
+  section "$manifest" files |
+    sed -n 's/^    "\([A-Za-z0-9._()/ -]*\)": "\([0-9a-f]\{64\}\)",\{0,1\}$/\2  .\/\1/p' \
+      > "$work/files.sha256"
   listed=$(wc -l < "$work/files.sha256")
   present=$(cd -- "$dir" && find . -type f ! -path ./manifest.json | wc -l)
-  others=$(cd -- "$dir" && find . ! -type f ! -type d | wc -l)
+  links_of "$manifest" > "$work/listed-links" || return 1
+  linked=$(cd -- "$dir" && find . -type l | wc -l)
+  others=$(cd -- "$dir" && find . ! -type f ! -type d ! -type l | wc -l)
   [ "$listed" -gt 0 ] && [ "$listed" -eq "$present" ] && [ "$others" -eq 0 ] || return 1
-  (cd -- "$dir" && sha256sum -c --strict --quiet "$work/files.sha256") > /dev/null 2>&1
+  [ "$(wc -l < "$work/listed-links")" -eq "$linked" ] || return 1
+  while IFS='|' read -r path to; do
+    [ -L "$dir/$path" ] && [ "$(readlink -- "$dir/$path")" = "$to" ] || return 1
+  done < "$work/listed-links"
+  (cd -- "$dir" && sha256 -c --strict --quiet "$work/files.sha256") > /dev/null 2>&1
 }
 
+place_links ||
+  fail 'The links manifest.json lists cannot be made. Nothing from the archive ran.'
 verify_folder "$staging" "$staging/manifest.json" ||
   fail 'The unpacked files do not match manifest.json. Nothing from them ran.'
 
@@ -580,7 +681,13 @@ if [ -e "$target" ] || [ -L "$target" ]; then
     fail "versions/$VERSION already exists but is not this signed release: $problem. It was left as it is and nothing in it ran. Stop $PRODUCT_NAME if it runs from that folder, move the folder out of $versions, and run the installer again."
   rm -rf -- "$staging"
 else
-  mv -T -- "$staging" "$target" || fail "Cannot move the new version into $target."
+  # GNU's -T never moves the staged folder into a folder that appeared meanwhile; macOS's mv has
+  # no -T, and there only an update of this root could make one.
+  if [ "$OS" = Darwin ]; then
+    mv -- "$staging" "$target" || fail "Cannot move the new version into $target."
+  else
+    mv -T -- "$staging" "$target" || fail "Cannot move the new version into $target."
+  fi
   target_new=$target
 fi
 staging=''

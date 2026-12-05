@@ -81,8 +81,9 @@ export const windows = process.platform === "win32";
 export const KIND: InstallerKind = windows ? "ps1" : "sh";
 export const HOME_VAR = `${ENV_PREFIX}HOME`;
 
-/** The installers are Linux's install.sh and Windows' install.ps1: macOS has none yet. */
-export const HAS_INSTALLER = process.platform === "linux" || windows;
+/** The installers: install.sh on Linux and macOS, install.ps1 on Windows. */
+export const HAS_INSTALLER =
+  process.platform === "linux" || process.platform === "darwin" || windows;
 
 /**
  * Whether a test may install and run the installed service here: an installer exists, and the
@@ -708,7 +709,13 @@ export async function holdInstallLock(root: string): Promise<{ release: () => Pr
         ],
         { env: { ...process.env, LOCK_PATH: join(root, ".install.lock") }, windowsHide: true },
       )
-    : spawn("flock", ["-n", root, "sh", "-c", "echo held; exec cat > /dev/null"]);
+    : // The installer's own lock: flock, or lockf on macOS, on the root folder.
+      spawn("sh", [
+        "-c",
+        `exec 9< "$1"; ${process.platform === "darwin" ? "lockf -s -t 0 9" : "flock -n 9"} && echo held && exec cat > /dev/null`,
+        "sh",
+        root,
+      ]);
   const exited = new Promise<void>((done) => {
     child.once("exit", () => {
       done();
