@@ -5,8 +5,8 @@
 // below.
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { CLI_NAME, MCP_SERVER_KEY } from "../packages/brand/src/index.ts";
-import { contractsGenerators } from "../packages/contracts/src/gen/index.ts";
+import { MCP_SERVER_KEY } from "../packages/brand/src/index.ts";
+import { contractsGenerator } from "../packages/contracts/src/gen/index.ts";
 import { bridgeOfflineGenerator } from "./bridge-offline.ts";
 import { skillsGenerator } from "./skills.ts";
 
@@ -23,9 +23,9 @@ export const generators: readonly Generator[] = [
   // packages/service/generated/skills.json: the default skills, which the service and the bridge's
   // offline answers below read.
   skillsGenerator(),
-  // packages/contracts/generated/ and docs/agents/. The names come from the brand, so
-  // contracts depend on nothing in the repository.
-  ...contractsGenerators({ cli: CLI_NAME, mcpServerKey: MCP_SERVER_KEY }),
+  // packages/contracts/generated/. The server key comes from the brand, so contracts depend on
+  // nothing in the repository.
+  contractsGenerator(MCP_SERVER_KEY),
   // packages/bridge/lib/mcp-offline.json: the bridge's offline answers, captured from
   // the service's MCP endpoint, whose tool list is contracts' generated one.
   bridgeOfflineGenerator(),
