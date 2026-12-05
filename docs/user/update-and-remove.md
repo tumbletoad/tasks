@@ -39,11 +39,15 @@ which version you have.
 
 Choose how much goes before you start: once TTasks is removed, the `ttasks` command is gone too.
 
-| Command | Removes | Keeps |
-|---|---|---|
-| `ttasks uninstall` | The program and its command, the window, the service, and TTasks's entries in your agent apps and your apps (on Windows the Start menu, Path and Settings > Apps entries) | All your data: settings, skills, spaces and backups |
-| `ttasks uninstall --delete-settings` | That, and TTasks's settings and working files (`config/`, `state/`, `cache/` in `~/.ttasks`) | Your skills, the agent work folders that hold files, this computer's identity, your spaces and their backups |
-| `ttasks uninstall --delete-data` | That, and your skills, the agent work folders, each space in `~/.ttasks/spaces` and that space's backups | Anything else you put in `~/.ttasks`: it is named, not deleted |
+- `ttasks uninstall` removes the program and its command, the window, the service, and TTasks's
+  entries in your agent apps and your apps (on Windows the Start menu, Path and Settings > Apps
+  entries). It keeps all your data: settings, skills, spaces and backups.
+- `ttasks uninstall --delete-settings` also removes TTasks's settings and working files
+  (`config/`, `state/` and `cache/` in `~/.ttasks`). It keeps your skills, the agent work folders
+  that hold files, this computer's identity, your spaces and their backups.
+- `ttasks uninstall --delete-data` also removes your skills, the agent work folders, each space in
+  `~/.ttasks/spaces` and that space's backups. Anything else you put in `~/.ttasks` is named, not
+  deleted.
 
 Whichever you choose, a space in a folder elsewhere stays with its backups, and so does a backups
 folder you chose. Each command names what it will remove and asks once. On Windows, uninstalling

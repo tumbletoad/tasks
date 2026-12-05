@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Update or remove TTasks · TTasks docs</title>
+    <meta name="description" content="TTasks looks for a new release every six hours and installs nothing by itself. When one is out, the side menu says so; it leads to Settings &gt; About, where Update to version installs it. While background runs work, it says so first and offers Update when it has finished: that waits up to 15 minutes, and calls the update off if they still work, stopping none." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html" aria-current="page">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="update-or-remove-ttasks">Update or remove TTasks</h1>
+<h2 id="update">Update</h2>
+<p>TTasks looks for a new release every six hours and installs nothing by itself. When one is out,
+the side menu says so; it leads to Settings &gt; About, where <strong>Update to</strong> <em>version</em> installs
+it. While background runs work, it says so first and offers <strong>Update when it has finished</strong>: that
+waits up to 15 minutes, and calls the update off if they still work, stopping none.</p>
+<p>From a terminal:</p>
+<pre><code class="language-sh">ttasks update --check
+ttasks update
+</code></pre>
+<p>The first only says whether a newer release is out. The second downloads it, checks its signature,
+and asks once before it restarts TTasks&#39;s service. Runs still working get up to 15 minutes, and
+then it asks whether to stop them or give the update up.</p>
+<p>An update ends by saying whether your spaces opened. It names each one that is not usable, and
+the way back.</p>
+<p><strong>Look for new versions</strong> in Settings &gt; About turns the six-hourly look off; <strong>Check now</strong> looks
+once. For a computer without a network, download its archive, <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code>
+from the same release into one folder, and run <code>ttasks update --from &lt;archive&gt;</code>.</p>
+<h2 id="go-back">Go back</h2>
+<pre><code class="language-sh">ttasks update --rollback
+</code></pre>
+<p>This goes back to the version before the last update. An update that was cut off is finished or
+undone when the service starts again, or by <code>ttasks update --repair</code>; <code>ttasks version</code> then says
+which version you have.</p>
+<h2 id="remove-ttasks">Remove TTasks</h2>
+<p>Choose how much goes before you start: once TTasks is removed, the <code>ttasks</code> command is gone too.</p>
+<ul>
+<li><code>ttasks uninstall</code> removes the program and its command, the window, the service, and TTasks&#39;s
+entries in your agent apps and your apps (on Windows the Start menu, Path and Settings &gt; Apps
+entries). It keeps all your data: settings, skills, spaces and backups.</li>
+<li><code>ttasks uninstall --delete-settings</code> also removes TTasks&#39;s settings and working files
+(<code>config/</code>, <code>state/</code> and <code>cache/</code> in <code>~/.ttasks</code>). It keeps your skills, the agent work folders
+that hold files, this computer&#39;s identity, your spaces and their backups.</li>
+<li><code>ttasks uninstall --delete-data</code> also removes your skills, the agent work folders, each space in
+<code>~/.ttasks/spaces</code> and that space&#39;s backups. Anything else you put in <code>~/.ttasks</code> is named, not
+deleted.</li>
+</ul>
+<p>Whichever you choose, a space in a folder elsewhere stays with its backups, and so does a backups
+folder you chose. Each command names what it will remove and asks once. On Windows, uninstalling
+TTasks in Settings &gt; Apps is the plain <code>ttasks uninstall</code>.</p>
+<p>What an update tries before it changes anything, how it goes back, and what the uninstall promises
+is under
+<a href="promises-and-limits.html#installing-updating-and-uninstalling">Installing, updating and uninstalling</a>.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="command-line.html"><span>Previous</span> The command line</a>
+          <a rel="next" href="phone.html"><span>Next</span> Your phone</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>

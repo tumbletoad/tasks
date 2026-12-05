@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The command line · TTasks docs</title>
+    <meta name="description" content="Everything you do every day is in TTasks's window. The ttasks command is for what happens around it: opening, your spaces, agent apps, the service and the program itself. ttasks help lists every command, and ttasks help &lt;command&gt; explains one." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html" aria-current="page">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="the-command-line">The command line</h1>
+<p>Everything you do every day is in TTasks&#39;s window. The <code>ttasks</code> command is for what happens
+around it: opening, your spaces, agent apps, the service and the program itself.
+<code>ttasks help</code> lists every command, and <code>ttasks help &lt;command&gt;</code> explains one.</p>
+<p>Commands that change your spaces or your agent apps run only from a terminal, in your own
+session: an agent cannot run them.</p>
+<h2 id="open-and-look">Open and look</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ttasks open</code></td>
+<td>Open TTasks in its window. <code>--browser</code> opens it in your browser, <code>--task M-14</code> on a task.</td>
+</tr>
+<tr>
+<td><code>ttasks find &quot;&lt;words&gt;&quot;</code></td>
+<td>Search the open tasks, with the same words and filters as the page. <code>--scope all</code> adds finished ones. See <a href="search.html">Search</a>.</td>
+</tr>
+<tr>
+<td><code>ttasks doctor</code></td>
+<td>Check the install, the service, your spaces and your agent apps, and name the command that fixes what it finds.</td>
+</tr>
+<tr>
+<td><code>ttasks version</code></td>
+<td>Print the version.</td>
+</tr>
+</tbody></table>
+<h2 id="your-spaces">Your spaces</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ttasks space list</code></td>
+<td>Your spaces, with their state, folder and backups folder.</td>
+</tr>
+<tr>
+<td><code>ttasks space create &lt;name&gt;</code></td>
+<td>Make a space. <code>--path</code> chooses its folder.</td>
+</tr>
+<tr>
+<td><code>ttasks space open &lt;folder&gt;</code></td>
+<td>Open a space folder you have.</td>
+</tr>
+<tr>
+<td><code>ttasks space close &lt;space&gt;</code></td>
+<td>Close a space, for example before you copy its folder.</td>
+</tr>
+<tr>
+<td><code>ttasks space use &lt;space&gt;</code></td>
+<td>Make it the space a new window and a command open.</td>
+</tr>
+<tr>
+<td><code>ttasks space backup</code>, <code>backups</code></td>
+<td>Make a backup now, or list them. See <a href="backups.html">Backups and restore</a>.</td>
+</tr>
+<tr>
+<td><code>ttasks space export</code></td>
+<td>Write a copy to keep off this computer into the space&#39;s <code>exports/</code> folder.</td>
+</tr>
+<tr>
+<td><code>ttasks space restore latest --to restored-space</code></td>
+<td>Restore the newest backup into a new folder, as a read-only copy. Going back in place is in <a href="backups.html">Backups and restore</a>.</td>
+</tr>
+<tr>
+<td><code>ttasks view rebuild</code></td>
+<td>Refresh the space&#39;s readable files in <code>view/</code>.</td>
+</tr>
+</tbody></table>
+<h2 id="agents">Agents</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ttasks setup agents</code></td>
+<td>Show what giving your agent apps the TTasks tools would change, and the command that applies it.</td>
+</tr>
+<tr>
+<td><code>ttasks setup instances</code></td>
+<td>Show the agent apps Open can start a task in, and the command that adds them.</td>
+</tr>
+<tr>
+<td><code>ttasks setup t3</code></td>
+<td>Pair TTasks with T3 Code.</td>
+</tr>
+<tr>
+<td><code>ttasks brief &lt;task&gt; --instance &lt;id&gt;</code></td>
+<td>Open a task in an agent app. Without <code>--instance</code>, print the prompt to copy.</td>
+</tr>
+<tr>
+<td><code>ttasks run &lt;task&gt;</code></td>
+<td>Start a background run. <code>run list</code>, <code>run show</code> and <code>run stop</code> follow it. See <a href="background-runs.html">Let an agent work in the background</a>.</td>
+</tr>
+<tr>
+<td><code>ttasks skills</code></td>
+<td>List the skills your agents follow. <code>skills copy &lt;name&gt;</code> gives you one to edit.</td>
+</tr>
+</tbody></table>
+<h2 id="the-service-and-the-program">The service and the program</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ttasks service status</code></td>
+<td>Whether the service runs, its spaces and the page&#39;s address.</td>
+</tr>
+<tr>
+<td><code>ttasks service restart</code></td>
+<td>Stop and start the service. It ends background runs.</td>
+</tr>
+<tr>
+<td><code>ttasks service install</code></td>
+<td>Start the service each time you sign in. The install does this for you.</td>
+</tr>
+<tr>
+<td><code>ttasks update</code></td>
+<td>Update TTasks. See <a href="update-and-remove.html">Update or remove TTasks</a>.</td>
+</tr>
+<tr>
+<td><code>ttasks uninstall</code></td>
+<td>Remove TTasks, and keep your spaces and backups.</td>
+</tr>
+</tbody></table>
+<h2 id="what-agents-use">What agents use</h2>
+<p><code>add</code>, <code>show</code>, <code>set</code>, <code>done</code>, <code>log</code>, <code>tree</code>, <code>read</code> and <code>page</code> do what the TTasks tools do, for an
+agent that works from a shell. Each asks for what an agent must give, such as an outcome when it
+finishes a task.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="keys.html"><span>Previous</span> Keys</a>
+          <a rel="next" href="update-and-remove.html"><span>Next</span> Update or remove TTasks</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Let an agent work in the background · TTasks docs</title>
+    <meta name="description" content="A background run hands a task to an agent that works on it alone, in the task's folder, while you do something else. Its answer comes back to the task's notes and log. Claude Code and Codex can run in the background, once Open is set up for them: see Connect your agent apps." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html">Work on a task</a></li><li><a href="search.html">Search</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li><li><a href="library.html">The Library</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li><li><a href="background-runs.html" aria-current="page">Let an agent work in the background</a></li><li><a href="agents-at-work.html">See what agents do</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li></ul>
+          <p class="group">Reference</p><ul><li><a href="keys.html">Keys</a></li><li><a href="command-line.html">The command line</a></li><li><a href="update-and-remove.html">Update or remove TTasks</a></li><li><a href="phone.html">Your phone</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="let-an-agent-work-in-the-background">Let an agent work in the background</h1>
+<p>A background run hands a task to an agent that works on it alone, in the task&#39;s folder, while you do
+something else. Its answer comes back to the task&#39;s notes and log. Claude Code and Codex can run in
+the background, once Open is set up for them: see <a href="agents.html">Connect your agent apps</a>.</p>
+<p>A run has full access: the agent does what it decides without asking you, also when you keep the
+same app on a shorter leash in your own sessions. To narrow it, set <code>run_permission</code> to <code>auto-edit</code>
+or <code>read-only</code> in that app&#39;s <code>[[instance]]</code> in <code>~/.ttasks/config/machine.toml</code>, before you start
+the run.</p>
+<h2 id="start-a-run">Start a run</h2>
+<ol>
+<li>Open the task&#39;s window.</li>
+<li>Type what you want done in <strong>Add a note or ask an agent</strong>. Left empty, the agent works on the
+task as it stands.</li>
+<li>Press <strong>Run</strong> beside Open, or Ctrl+Shift+Enter. Its menu, <strong>Run with another agent</strong>, chooses a
+different app.</li>
+</ol>
+<p>A project&#39;s screen and the space&#39;s Library have <strong>Run</strong> too: the agent works through what is under
+it. From a terminal, <code>ttasks run &lt;task&gt; &quot;what to do&quot;</code> starts one, and <code>--wait</code> prints its answer.</p>
+<h2 id="while-it-works">While it works</h2>
+<p>The task&#39;s notes and log say the agent is working, and it goes on when you close the page. When the
+agent has said nothing for a while, they say for how long. <strong>Stop</strong> ends the agent and what it
+started. A task&#39;s run also shows in the Agents view; a project&#39;s run shows on the project&#39;s screen,
+and the space&#39;s in its Library.</p>
+<p>At most three runs work at once, two for each agent app entry and one per task; the others wait
+their turn. The <code>[runs]</code> table in <code>machine.toml</code> changes that (<code>at_once</code>, <code>per_instance</code>,
+<code>per_task</code>), and <code>max_minutes</code> and <code>max_quiet_minutes</code> stop a run that takes too long. Without them,
+no time limit ends a run.</p>
+<h2 id="when-it-ends">When it ends</h2>
+<p>The run&#39;s answer shows in the task&#39;s notes and log. A run that needs you stops with its question:
+type your answer under it and press <strong>Reply</strong>, and the agent works on with it in a new run.
+When its conversation can be picked up, <strong>Continue in Claude Code</strong> opens it in a terminal instead;
+for a run that still works, <strong>Stop and continue</strong> does both.</p>
+<p>A restart of TTasks&#39;s service, also for an update, ends the runs that work. An update waits for
+them first.</p>
+<p>What a run may do, and what is kept of it, is under
+<a href="promises-and-limits.html#background-runs">Background runs</a>. A routine an agent does starts such a
+run at each of its times: see <a href="routines.html">Routines</a>.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="open-in-an-agent.html"><span>Previous</span> Hand a task to an agent</a>
+          <a rel="next" href="agents-at-work.html"><span>Next</span> See what agents do</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>
