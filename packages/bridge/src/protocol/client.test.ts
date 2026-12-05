@@ -30,7 +30,6 @@ const SENTINELS = [
   "SENTINEL-TICKET",
   "SENTINEL-THREAD",
   "SENTINEL-CWD",
-  "SENTINEL-HANDLE",
   "SENTINEL-INIT",
   "SENTINEL-SPACE",
   "SENTINEL-BUILD",
@@ -46,7 +45,6 @@ const sentinelContext: JsonObject = {
   env: { TTASKS_TICKET: "SENTINEL-TICKET", CODEX_THREAD_ID: "SENTINEL-THREAD", CLAUDECODE: "1" },
   parent: { pid: 4802 },
   mcp_init: { jsonrpc: "2.0", id: 0, method: "initialize", params: { note: "SENTINEL-INIT" } },
-  resume: { handle: "bh_SENTINEL-HANDLE" },
 };
 
 const client = { ...clientInfo("bridge"), build: "SENTINEL-BUILD", package: "SENTINEL-PACKAGE" };
