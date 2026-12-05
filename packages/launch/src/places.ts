@@ -615,8 +615,15 @@ export async function checkWorkingFolder(
   if (!here.isDirectory()) return failed("not_a_directory");
   if (identityOf(here) === undefined) return failed("identity_unavailable");
   if (!matches(here, check.dev, check.ino)) return failed("folder_changed");
-  // A directory removed while a process is in it has no links left (Linux and macOS).
-  if (here.nlink === 0n) return failed("path_missing");
+  // A directory removed while a process is in it has no path left, so its real path cannot be
+  // read (Linux and macOS; APFS still counts its links).
+  if (platform !== "win32") {
+    try {
+      await realpath(".");
+    } catch {
+      return failed("path_missing");
+    }
+  }
   if (!Number.isSafeInteger(check.depth) || check.depth < 0) return failed("folder_changed");
   const up = check.depth === 0 ? "." : Array.from({ length: check.depth }, () => "..").join(P.sep);
   try {
