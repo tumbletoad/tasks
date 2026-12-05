@@ -82,6 +82,7 @@ describe("[A4.5.shim.process-identity] start times as the OS records them", () =
   });
 
   test("macOS: ps's start in UTC, to the second; a zombie has ended; a line it cannot read fails", () => {
+    const listed = (stdout: string) => ({ code: 0, stdout, stderr: "", overflowed: false });
     const output = [
       "  101 Sat Dec  5 03:45:32 2026     Ss  ",
       "  102 Mon Mar 30 01:00:00 2026     S+",
@@ -89,17 +90,45 @@ describe("[A4.5.shim.process-identity] start times as the OS records them", () =
       "  104 Thu Jan  1 00:00:00 1970     R",
       "",
     ].join("\n");
-    expect(macStartTimes(output, [101, 102, 103])).toEqual(
+    expect(macStartTimes(listed(output), [101, 102, 103])).toEqual(
       new Map([
         [101, "darwin:1796442332"],
         [102, "darwin:1774832400"],
       ]),
     );
-    for (const time of macStartTimes(output, [101, 102]).values()) expect(time).toMatch(START_TIME);
-    expect(() => macStartTimes("  101 Sam Dez  5 03:45:32 2026  Ss\n", [101])).toThrow(
+    for (const time of macStartTimes(listed(output), [101, 102]).values()) {
+      expect(time).toMatch(START_TIME);
+    }
+    expect(() => macStartTimes(listed("  101 Sam Dez  5 03:45:32 2026  Ss\n"), [101])).toThrow(
       ProcessCheckFailed,
     );
-    expect(() => macStartTimes("  101 5 Dec 2026\n", [101])).toThrow(ProcessCheckFailed);
+    expect(() => macStartTimes(listed("  101 5 Dec 2026\n"), [101])).toThrow(ProcessCheckFailed);
+  });
+
+  test("macOS: none is gone only when ps exits 1 saying nothing; every other answer cannot tell", () => {
+    const line = "  101 Sat Dec  5 03:45:32 2026     Ss\n";
+    const answer = (code: number | null, stdout: string, stderr = "", overflowed = false) =>
+      macStartTimes({ code, stdout, stderr, overflowed }, [101, 102]);
+    // One of the batch exists: it is listed, and the other is gone.
+    expect(answer(0, line)).toEqual(new Map([[101, "darwin:1796442332"]]));
+    expect(answer(1, "")).toEqual(new Map());
+    for (const [code, stdout, stderr, overflowed] of [
+      // ps could not read the process table, said so, and exited 0.
+      [0, "", "ps: Failure calling sysctl: Cannot allocate memory\n", false],
+      [0, line, "ps: Failure calling sysctl\n", false],
+      [0, "", "", false],
+      [1, "", "ps: process id too large: 999999999999\n", false],
+      [1, line, "", false],
+      [2, "", "", false],
+      [null, "", "", false],
+      // More output than is read: the part kept could leave out a live process.
+      [0, line, "", true],
+      [1, "", "", true],
+    ] as const) {
+      expect(() => answer(code, stdout, stderr, overflowed), JSON.stringify(stderr)).toThrow(
+        ProcessCheckFailed,
+      );
+    }
   });
 
   test("an OS without an exact check says so, and is never read as a gone process", async () => {

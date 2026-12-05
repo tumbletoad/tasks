@@ -162,13 +162,29 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const MAC_LINE =
   /^\s*(\d{1,10}) [A-Z][a-z]{2} ([A-Z][a-z]{2}) {1,2}(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4}) +(\S+)\s*$/;
 
+/** What one `ps` call answered; `overflowed` when its output passed what is read. */
+export interface PsAnswer {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly overflowed: boolean;
+}
+
 /**
- * macOS: `darwin:<seconds>` per live PID from `ps`'s output. Throws on a line it cannot read, so
- * a process is never taken for gone because its line did not parse.
+ * macOS: `darwin:<seconds>` per live PID of `pids` from what `ps` answered. Two answers are read:
+ * exit 1 with nothing on either stream, when none of them exists, and exit 0 with a listing and
+ * nothing on stderr, which names every one that exists. `ps` reports a process table it could not
+ * read on stderr and still exits 0, so every other answer, and a line that does not parse, throws
+ * ProcessCheckFailed: a live process is never taken for gone.
  */
-export function macStartTimes(output: string, pids: readonly number[]): Map<number, string> {
+export function macStartTimes(answer: PsAnswer, pids: readonly number[]): Map<number, string> {
+  const { code, stdout, stderr } = answer;
+  if (!answer.overflowed && code === 1 && stdout === "" && stderr === "") return new Map();
+  if (answer.overflowed || code !== 0 || stderr !== "" || stdout.trim() === "") {
+    throw new ProcessCheckFailed("ps could not read the start times");
+  }
   const out = new Map<number, string>();
-  for (const line of output.split("\n")) {
+  for (const line of stdout.split("\n")) {
     if (line.trim() === "") continue;
     const match = MAC_LINE.exec(line);
     const month = MONTHS.indexOf(match?.[2] ?? "");
@@ -190,25 +206,26 @@ export function macStartTimes(output: string, pids: readonly number[]): Map<numb
   return out;
 }
 
+/** How much of `ps`'s output is read: far more than a batch of PIDs prints. */
+const MAC_OUTPUT_LIMIT = 1_000_000;
+
 /** macOS: the start times of `pids`, read by one `ps` call. */
 async function macosStartTimes(pids: readonly number[]): Promise<Map<number, string>> {
   const wanted = validPids(pids);
   if (wanted.length === 0) return new Map();
-  const { code, stdout, stderr } = await new Promise<{
-    code: number | null;
-    stdout: string;
-    stderr: string;
-  }>((resolve, reject) => {
+  const answer = await new Promise<PsAnswer>((resolve, reject) => {
     const child = spawn("/bin/ps", ["-o", "pid=,lstart=,stat=", "-p", wanted.join(",")], {
       env: { LC_ALL: "C", TZ: "UTC" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
+    let overflowed = false;
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
-      if (stdout.length < 1_000_000) stdout += chunk;
+      if (stdout.length + chunk.length > MAC_OUTPUT_LIMIT) overflowed = true;
+      else stdout += chunk;
     });
     child.stderr.on("data", (chunk: string) => {
       if (stderr.length < 10_000) stderr += chunk;
@@ -221,16 +238,12 @@ async function macosStartTimes(pids: readonly number[]): Promise<Map<number, str
       clearTimeout(timer);
       reject(new ProcessCheckFailed("ps could not be started"));
     });
-    child.on("close", (exit) => {
+    child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ code: exit, stdout, stderr });
+      resolve({ code, stdout, stderr, overflowed });
     });
   });
-  // ps lists every process of the list that exists and exits 0; it exits 1 with nothing to say
-  // only when none does. Anything else cannot tell.
-  if (code === 1 && stdout === "" && stderr === "") return new Map();
-  if (code !== 0) throw new ProcessCheckFailed("ps could not read the start times");
-  return macStartTimes(stdout, wanted);
+  return macStartTimes(answer, wanted);
 }
 
 /** The start times of `pids` as this OS records them. Throws ProcessCheckFailed when it cannot tell. */
