@@ -11,8 +11,7 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
   changes it.
 - `AGENTS.md`, this file, holds the rules: how we work and how the repository is kept. It
   changes rarely, and on purpose.
-- The code and its tests are the only truth for what is built. Every other text follows from
-  them and tells no one how to build:
+- The code and its tests are the only truth for what is built. Three texts stand beside them:
   - `docs/promises-and-limits.md`: what a person can count on, and where the protection stops.
   - `docs/user/`: the docs for the person who uses TTasks, one short page per question.
   - `docs/planning/PLAN.md`: what is not built yet, in the order it comes. It is a direction,
@@ -39,9 +38,9 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Fewer concepts, fewer steps, fewer refusals. Before you add a rule, a check, a setting or a
   warning that a person meets, ask who it helps in ordinary use and what it costs everyone else.
 - Give each reader the whole of what matters for the work at hand, and little else. A person
-  sees the work pressed down to what they need to understand it and decide. An agent is handed
-  all that bears on its task, and fetches a detail when it needs one. This holds for a screen, a
-  tool's answer, a brief and a page of the docs.
+  sees what they need to understand the work and decide. An agent gets enough to know the
+  situation, and a way to fetch the detail. This holds for a screen, a tool's answer, a brief
+  and a page of the docs.
 - Fix the cause. A workaround with a comment that explains it is still a defect.
 - No legacy or compatibility code before 1.0.0. Until then nothing has to keep working with an
   older build, format or name: a change of format is the new format, with at most a one-time
@@ -61,12 +60,13 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
   removed, not moved and not kept for later.
 - Nothing twice: no code written twice, no fact in two files, no information shown twice on one
   screen. A fact a person reads stands once: in `docs/user/` when it says how, in
-  `docs/promises-and-limits.md` when it is a promise or a limit.
+  `docs/promises-and-limits.md` when it is a promise or a limit. A generated copy is not a
+  second one: change its source.
 - No specification text. Behaviour lives in code and tests, and the plan of a thing that is
   built is deleted.
-- Write prose only for what code cannot say: a promise to the person about their data, a limit
-  (what is not protected), or how something should feel. One or two sentences, where a reader
-  will look for it.
+- Write prose only for what code cannot say: how a person does something, a promise about
+  their data, a limit (what is not protected), or how something should feel. One or two
+  sentences, where a reader will look for it.
 - What a person or an agent reads from TTasks is part of the product: the page, the docs, a
   skill, a tool's description, a brief. It is plain, cohesive English with one name for each
   thing, as simple as possible but not simpler.
@@ -81,15 +81,15 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 ## Doing the work
 - Run everything through pnpm, never a bare `node`.
 - Shapes live in `packages/contracts`. After changing one, run `pnpm gen` and commit the output.
-- These hold today so that sync, hosting and teams need no rewrite later. Keep them true:
-  - A space has one home, recorded in the space, and only the home writes. References such as
-    M-14 come from the home alone.
-  - Every change to a space is an operation with a request ID, an actor and a commit number.
-    There is no other write path.
+- Sync, hosting and teams will build on these. Keep them:
+  - Each copy of a space records its home, the one computer that changes the work in it and
+    gives out references such as M-14.
+  - A person's work changes only through an operation, whose commit records the request ID, the
+    actor and a sequence number.
   - The app reaches a space only through the service's API.
-  - Stored rows name actors, never "the user". Bodies are text in rows.
-  - The space service (read, write, search, the feed) and the device service (folders, starting
-    and stopping agents, the agent apps' sign-ins) stay apart in the code.
+  - A row that records who acted names an actor, never "the user". Bodies are text in rows.
+  - What belongs to one computer (its folders, starting and stopping agents, the agent apps'
+    sign-ins) stays out of a space's storage.
 - A schema change is a new migration step. One open pull request touches
   `packages/storage/migrations` at a time.
 - Create files and folders through `packages/files`, so each gets its exact mode whatever the umask.
