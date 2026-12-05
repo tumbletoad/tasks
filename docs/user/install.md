@@ -2,8 +2,7 @@
 
 TTasks installs for your own account, without administrator rights, with one line in a
 terminal. It runs on Linux (x64 and Arm, with glibc), on Windows (x64) and on a Mac with Apple
-silicon; an Intel Mac is not supported. TTasks for Mac is not signed with an Apple Developer ID or
-notarised by Apple.
+silicon; an Intel Mac is not supported.
 
 ## Install
 
