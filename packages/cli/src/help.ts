@@ -144,7 +144,8 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   },
   {
     name: "service",
-    summary: "Install, uninstall, start, stop, restart or show the service, or move the page's port",
+    summary:
+      "Install, uninstall, start, stop, restart or show the service, or move the page's port",
     help: SERVICE_HELP,
     subcommands: ["install", "uninstall", "start", "stop", "restart", "status", "port"],
   },
