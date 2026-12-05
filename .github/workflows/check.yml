@@ -61,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # pnpm comes from packageManager in package.json. pnpm install then downloads Node 26.13.1
+      # pnpm comes from packageManager in package.json. pnpm install then downloads Node
       # from devEngines.runtime, checked against the lockfile, and every pnpm script runs on it.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -98,7 +98,7 @@ jobs:
       # Linux runs verify under umask 002, the default of a desktop with user private groups
       # (Ubuntu, Fedora), where every file a person or a test makes is group-writable. The runners'
       # own 022 hid a class of failures there: a file made without an explicit mode that the
-      # service's permission check then refuses (A2 3.2.2 rule 5).
+      # service's permission check then refuses.
       # The umask guard test covers 000 and 077 itself. Windows has no umask.
       - if: runner.os == 'Linux' && startsWith(matrix.run, 'verify')
         run: umask 002 && pnpm ${{ matrix.run }}
