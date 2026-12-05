@@ -346,7 +346,7 @@ export type WritePoint = "before-commit" | "after-commit";
 /**
  * The request a write point is reached for, and its result as the request path returns it: at
  * `before-commit` decided and not committed, at `after-commit` durable. The harness holds a
- * decision whose reply a kill cut off to the receipt guarantees (A1 3.8).
+ * decision whose reply a kill cut off to the receipt guarantees.
  */
 interface WriteDecision {
   readonly request: CheckedTreeRequest;

@@ -1,11 +1,11 @@
-// Taking a backup of a space (A1 3.18, the minimal backup set of MIL-02).
+// Taking a backup of a space.
 //
 // 0. Before anything is written, the free disk space, less the shared policy's reserve, must hold
 //    the backup's peak (backupPeak): BUNDLE_LIMIT_EXCEEDED otherwise.
 // 1. A separate READ-ONLY connection copies the database with the driver's backup API in ONE step
 //    (pagesPerStep = SINGLE_STEP), so the copy is one consistent snapshot taken inside one read
 //    transaction, and WAL lets the writer go on meanwhile. node:sqlite restarts a multi-step backup
-//    whenever another connection writes, so a single step is required (A1 3.18).
+//    whenever another connection writes, so a single step is required.
 // 2. The copy opens read-only and passes PRAGMA integrity_check. The sidecar's facts (space, epoch,
 //    incarnation, last_seq, user_version, rows per table) are read from the copy itself, so they
 //    describe exactly the snapshot, whatever the writer did meanwhile.
@@ -15,7 +15,7 @@
 // 4. The `.db.gz` is PUBLISHED under its name and the folder synced, then the sidecar is written to
 //    a temporary file, flushed, and published the same way. The sidecar is the commit point.
 //
-// PUBLISHING NEVER REPLACES (A1 3.18): a name is taken by a hard link from the temporary file, or
+// PUBLISHING NEVER REPLACES: a name is taken by a hard link from the temporary file, or
 // where the file system makes none by a new file created exclusively and filled with a copy
 // (files.ts publishExclusive), never by a rename, which replaces whatever is at its target. Two
 // backups that want one name (the same kind, time, epoch and seq, for example two spaces whose
@@ -24,7 +24,7 @@
 //
 // Crash windows (each leaves the space untouched, because a backup only reads it):
 // - Before the data's publication: temporary files `.backup.tmp-*` only. A listing reports them as
-//   leftovers, and removeBackupLeftovers deletes them when no backup runs (A1 3.7: at start).
+//   leftovers, and removeBackupLeftovers deletes them at start, when no backup runs.
 // - After it, before the sidecar's: a `.db.gz` without its sidecar. It is never a complete
 //   backup: the listing names it `missing_sidecar` and keeps it, because a pair a person moved
 //   apart looks the same.
@@ -35,12 +35,12 @@
 // backup and removes nothing, so the reader's checks (list.ts, verify.ts) judge the pair. A running
 // backup keeps its files younger than cleanup's age rule (list.ts).
 //
-// One writer per space (A1 3.9): the backup reads the live space through a read-only
+// One writer per space: the backup reads the live space through a read-only
 // connection only, and writes only new files of its own, by names no space has: the copy, which
 // the driver's backup creates exclusively (it refuses an existing destination), and the files
 // derived from it. The migration runner calls this from the space's writer, under its claim.
 //
-// Named seams (`BackupSeams.at`) mark each point for M1.07's crash harness.
+// Named seams (`BackupSeams.at`) mark each point for the crash harness.
 import { existsSync, lstatSync, statSync, utimesSync, type BigIntStats } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Connection } from "../driver.ts";
@@ -116,7 +116,7 @@ export interface BackupRecord {
   searchIndexRemade?: true;
 }
 
-/** The points M1.07's crash harness kills at, in order. Tests also throw there. */
+/** The points the crash harness kills at, in order. Tests also throw there. */
 export type BackupPoint =
   /** The snapshot is in its temporary file. */
   | "copied"
@@ -253,7 +253,7 @@ async function writeBackup(
       (seams.freeBytes ?? freeBytes)(backupDir),
       policy,
     );
-    // The driver writes only a new file (A1 3.18): it creates the copy exclusively and
+    // The driver writes only a new file: it creates the copy exclusively and
     // owner-only under this backup's random temporary name, so the copy is owner-only from its
     // first byte and no other file, a live space's least of all, can be written by mistake.
     await copySnapshot(checked, source, copy, policy);
@@ -461,9 +461,9 @@ function isStill(path: string, before: BigIntStats): boolean {
 }
 
 /**
- * Makes a folder for backups or bundles, and every missing folder above it, owner-only, and syncs each new
- * folder's entry into its parent: on POSIX a new folder is durable only once its parent is synced,
- * and a migration must not commit while its barrier backup's folder could still vanish. The
+ * Makes a folder for backups or bundles, and every missing folder above it, owner-only, and syncs
+ * each new folder's entry into its parent: on POSIX a new folder is durable only once its parent is
+ * synced, and a migration must not commit while its barrier backup's folder could still vanish. The
  * backups folder's own entries are synced after each file lands in it.
  */
 export function makeDurableFolder(dir: string, io: FileIo = NODE_IO): void {

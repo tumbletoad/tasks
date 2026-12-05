@@ -1,5 +1,5 @@
-// When a daily backup is due, and which backups to keep (A1 3.18). These are pure functions of a
-// listing and the clock, so the scheduler that calls them (the service's maintenance worker, M1.08)
+// When a daily backup is due, and which backups to keep. These are pure functions of a
+// listing and the clock, so the scheduler that calls them (the service's maintenance worker)
 // stays a thin loop.
 //
 // - EACH HISTORY ON ITS OWN (list.ts backupHistories): a history is one incarnation's backups, one
@@ -8,9 +8,9 @@
 //   commits with different work.
 // - Daily: at the first idle minute after 03:00 local time, or at start when the last daily backup
 //   of the copy this machine serves is older than 24 hours.
-// - NEWEST IS THE FURTHEST SAVED WORK within a history: the later commit, and the clock only between
-//   backups of one commit. A clock set back gives later work an earlier date, so a date never decides
-//   which of two backups holds more.
+// - NEWEST IS THE FURTHEST SAVED WORK within a history: the later commit, and the clock only
+//   between backups of one commit. A clock set back gives later work an earlier date, so a date
+//   never decides which of two backups holds more.
 // - Kept, per history: the newest daily backup of each of the 7 most recent local days that have
 //   one, the newest daily backup of each of the 4 most recent local weeks (Monday to Sunday) that
 //   have one, and always the newest complete backup, whatever its date. So a history no copy writes
@@ -20,14 +20,15 @@
 //   space's backups (a machine-local backup.dir set to one folder twice): those are neither kept,
 //   removed nor counted. A backup the listing could not verify is never removed here: a person
 //   looks at it first, and one whose sidecar does not read belongs to no history.
-// - A1's "never the newest verified backup" means a backup that restores, in each history: before
+// - "Never the newest verified backup" means a backup that restores, in each history: before
 //   applyRetention removes anything of a history, it verifies that history's newest complete
 //   backups, one by one, by a trial restore (the restore's own steps, its first write included, on
-//   a scratch copy: verifyBackup), until one passes, and keeps that one. Nothing else makes a backup
-//   verified. A newer one that does not verify is kept too, for a person. When none verifies,
-//   nothing of the history is removed. A trial that could not check its backup (restore/fault.ts:
-//   no room for it, no memory, a failing disk) says nothing of it: the search stops there, so no
-//   older backup becomes the newest that restores, and nothing of the history is removed.
+//   a scratch copy: verifyBackup), until one passes, and keeps that one. Nothing else makes a
+//   backup verified. A newer one that does not verify is kept too, for a person. When none
+//   verifies, nothing of the history is removed. A trial that could not check its backup
+//   (restore/fault.ts: no room for it, no memory, a failing disk) says nothing of it: the search
+//   stops there, so no older backup becomes the newest that restores, and nothing of the history is
+//   removed.
 // - Removal looks at each file again, since the listing may be stale: only the two regular files
 //   of a listed backup are removed, one at a time, never a folder or a link put in their place,
 //   and only while the sidecar still reads as listed and the data still has its size and SHA-256.
@@ -66,7 +67,7 @@ export interface RetentionRules {
   dailyHour: number;
 }
 
-/** A1 3.18's rules. */
+/** The retention rules. */
 export const RETENTION: Readonly<RetentionRules> = Object.freeze({
   daily: 7,
   weekly: 4,
@@ -108,7 +109,8 @@ const histories = (listing: BackupListing, spaceId: Id<"sp">): BackupHistory[] =
 /**
  * Whether a daily backup of the copy this machine serves, the incarnation `incarnation`, is due:
  * only that copy's own history counts. `atStart` is the service's start: then a daily backup older
- * than 24 hours is due at once. Otherwise one is due once the local 03:00 has passed since the last.
+ * than 24 hours is due at once. Otherwise one is due once the local 03:00 has passed since the
+ * last.
  */
 export function dailyBackupDue(
   listing: BackupListing,
@@ -328,7 +330,7 @@ async function newestThatRestores(
 
 /**
  * Removes the backups a plan names, history by history, each once that history's newest backup
- * that verifies in full is known and kept (A1 3.18: never the newest verified backup). A history
+ * that verifies in full is known and kept: the newest verified backup is never removed. A history
  * with nothing to remove is trial restored only when it is the copy's own (`options.history`), for
  * the result. Each removal deletes the sidecar first: a backup without its sidecar is no longer
  * one, so a crash in between leaves a leftover `.db.gz`, never a sidecar without its data. When a

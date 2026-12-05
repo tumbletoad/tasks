@@ -1,10 +1,9 @@
-// One of the writers for the backup test of A7 M1.06's Verify line ("a backup taken under 10
-// writers"). It runs in its own worker thread with its own connection and the real write path
-// (a space's tree writer, opened in-thread as the testkit does), and
-// creates one task per request until the test sets the stop flag. Ten of them commit through ten
-// connections at once, so their transactions interleave in SQLite while the backup copies its
-// snapshot. Each request writes one commit and one task with its create changes, and moves
-// last_seq.
+// One of the writers for the backup test of a backup taken under 10 writers. It runs in its own
+// worker thread with its own connection and the real write path (a space's tree writer, opened
+// in-thread as the testkit does), and creates one task per request until the test sets the stop
+// flag. Ten of them commit through ten connections at once, so their transactions interleave in
+// SQLite while the backup copies its snapshot. Each request writes one commit and one task with its
+// create changes, and moves last_seq.
 import { parentPort, workerData } from "node:worker_threads";
 import { StorageError } from "../src/errors.ts";
 import { isId } from "../src/ids.ts";
@@ -31,7 +30,7 @@ const { folder, writer: index, control } = workerData as ConcurrentWriterData;
 const slots = new Int32Array(control);
 
 /**
- * Runs `fn` again after a retryable storage error, as every caller is told to (A1 3.9). SQLite's
+ * Runs `fn` again after a retryable storage error, as every caller is told to. SQLite's
  * busy handler is not fair: under ten writers on a loaded machine one of them can wait past any
  * busy timeout, and that wait says nothing about the backup this test is about.
  */

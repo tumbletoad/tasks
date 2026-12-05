@@ -1,11 +1,12 @@
-// Restoring a backup or an export bundle (A1 3.18, `ttasks space restore <backup>` in M1.10), into
+// Restoring a backup or an export bundle (`ttasks space restore <backup>`), into
 // a new folder or in place. Both build the restored folder complete and verified next to its final
 // place first (unpack.ts), so a restore never exposes a half-built space under a space's name. A
 // bundle restores as a backup does, whatever its mode: what a transfer or a fork bundle becomes on
-// import is M3.08's, and until then a bundle restored into a new folder is a read-only copy too.
+// import is not built yet, and until it is, a bundle restored into a new folder is a read-only
+// copy too.
 //
 // Into a new folder: the copy keeps the backup's identity (space ID, epoch, incarnation), so it is
-// a READ-ONLY COPY (A1 3.18 "Restore" step 3, A6 3.5): before the folder takes its name, the copy's
+// a READ-ONLY COPY: before the folder takes its name, the copy's
 // database is marked in `space.transfer` (mark.ts), and every open of it is then read-only
 // with the reason `read_only_copy` until it is claimed (claim.ts, through the storage worker's
 // claimSpace), which gives it a new epoch and incarnation and clears the mark in one transaction.
@@ -13,23 +14,23 @@
 // space.json, which only describes the database, cannot remove it. Without it, two folders on one
 // machine could write under one authority. The live space, if any, is not touched.
 //
-// VERIFIED MEANS A TRIAL RESTORE (A1 3.18). A backup is verified when restoreCopy, the restore's
+// VERIFIED MEANS A TRIAL RESTORE. A backup is verified when restoreCopy, the restore's
 // own steps up to and with its first write (unpack with every check, then the read-only mark, whose
-// transaction runs a claim of the copy and takes it back, mark.ts), ran to its end on a scratch copy
-// (trialRestore). So a verified backup restores into a new folder, can be claimed there, and
-// restores in place, whose first write is that claim. There is no second checker to drift from
-// what a restore does: retention keeps the newest backup verified this way (backup/retention.ts),
-// and `restore latest` restores its candidates directly (rescue.ts).
+// transaction runs a claim of the copy and takes it back, mark.ts), ran to its end on a scratch
+// copy (trialRestore). So a verified backup restores into a new folder, can be claimed there, and
+// restores in place, whose first write is that claim. There is no second checker to drift from what
+// a restore does: retention keeps the newest backup verified this way (backup/retention.ts), and
+// `restore latest` restores its candidates directly (rescue.ts).
 //
 // In place (disaster recovery): the restored copy is claimed in its staging folder first, with a
 // new epoch and a new incarnation (claim.ts), then swapped in for the live space, whose folder
 // becomes `<slug>.replaced-<utc>`: kept, never deleted (folders.ts has the steps and the crash
 // windows). The replaced folder is the barrier: the state before the restore stays there byte for
-// byte, so the restore takes no separate barrier backup (A1 3.18). The claim raises the restored
+// byte, so the restore takes no separate barrier backup. The claim raises the restored
 // counter of task references to the live space's (and to the caller's `refFloor`), so a task made
 // after the restore never gets a reference that a task made after the backup had.
 //
-// One writer per space (A1 3.9): every writable connection here is on a new file in a new
+// One writer per space: every writable connection here is on a new file in a new
 // staging folder (`.<slug>.restoring-<utc>`) that is not a space yet: the unpacked database, the
 // mark and the restore claim. A restore in place also moves the live folder, so the storage
 // worker's restoreInPlace (worker/client.ts) holds the live space's claim for the whole restore: a
@@ -117,7 +118,7 @@ export interface RestoreInPlaceOptions extends RestoreOptions {
 }
 
 /**
- * The points M1.07's crash harness kills at: `unpacked` and `claimed` or, into a new folder,
+ * The points the crash harness kills at: `unpacked` and `claimed` or, into a new folder,
  * `marked` (the copy is marked read-only and its space.json written, still in staging).
  */
 export type RestorePoint = "unpacked" | "marked" | "claimed" | SwapPoint;
@@ -216,12 +217,11 @@ export async function restoreBackupWith(
 }
 
 /**
- * The restore's own steps for a read-only copy, up to and with its first write: `file` unpacked into
- * `place` with every check a restore makes (unpack.ts), then the read-only mark (mark.ts), with
- * `migrate` the copy brought to the build's schema first: a restore into a new folder asks for it,
- * a trial does not. A
- * restore into a new folder runs them in its staging folder; a verification runs exactly these on a
- * scratch copy (verifyBackupFile). The caller removes `place` on failure.
+ * The restore's own steps for a read-only copy, up to and with its first write: `file` unpacked
+ * into `place` with every check a restore makes (unpack.ts), then the read-only mark (mark.ts),
+ * with `migrate` the copy brought to the build's schema first: a restore into a new folder asks for
+ * it, a trial does not. A restore into a new folder runs them in its staging folder; a verification
+ * runs exactly these on a scratch copy (verifyBackupFile). The caller removes `place` on failure.
  */
 export async function restoreCopy(
   checked: CheckedDriver,

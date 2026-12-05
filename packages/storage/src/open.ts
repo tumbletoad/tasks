@@ -1,4 +1,4 @@
-// Opening a space database as the writer or as a reader (A1 3.9), in the order the M0 storage
+// Opening a space database as the writer or as a reader, in the order the storage
 // bench proved: the busy timeout is in place before the first statement, because journal_mode
 // reads the database and can find it locked by a connection that opens at the same moment. The
 // driver installs it at open, and it is set again as the first statement, so a driver that
@@ -7,12 +7,12 @@
 //
 // The open comes in two halves, openUnconfigured and configureConnection, so a storage worker can
 // stop between them: a writable connection is configured only once the process's claim holds the
-// file SQLite opened (A1 3.9).
+// file SQLite opened.
 import type { Connection } from "./driver.ts";
 import { misuse, StorageError } from "./errors.ts";
 import { CheckedDriver } from "./startup-check.ts";
 
-/** A1 3.9's busy timeout, for every connection. */
+/** The busy timeout, for every connection. */
 export const BUSY_TIMEOUT_MS = 5000;
 
 export interface PragmaSetting {
@@ -22,7 +22,7 @@ export interface PragmaSetting {
   expect: string | number;
 }
 
-/** The writer's pragmas after busy_timeout, in order (A1 3.9, A1-3). */
+/** The writer's pragmas after busy_timeout, in order. */
 export const WRITER_PRAGMAS: readonly PragmaSetting[] = [
   { name: "journal_mode", value: "WAL", expect: "wal" },
   { name: "synchronous", value: "FULL", expect: 2 },
@@ -32,7 +32,7 @@ export const WRITER_PRAGMAS: readonly PragmaSetting[] = [
   { name: "trusted_schema", value: "OFF", expect: 0 },
 ];
 
-/** A reader's pragmas after busy_timeout, in order: read-only plus query_only (A1 3.9). */
+/** A reader's pragmas after busy_timeout, in order: read-only plus query_only. */
 export const READER_PRAGMAS: readonly PragmaSetting[] = [
   { name: "query_only", value: 1, expect: 1 },
   { name: "temp_store", value: "MEMORY", expect: 2 },
@@ -113,7 +113,7 @@ export function openUnconfigured(
   role: Role,
   options: SpaceOpenOptions = {},
 ): Connection {
-  // A build that failed the start-up check never touches a space file (A1 3.19), and neither does
+  // A build that failed the start-up check never touches a space file, and neither does
   // an object that only looks like a checked driver.
   if (!CheckedDriver.isChecked(checked)) {
     throw misuse("A space opens only through a driver that passed the start-up check");

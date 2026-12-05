@@ -1,5 +1,5 @@
-// A1 3.3's immutable IDs: a typed prefix and 26 Crockford base32 characters that encode exactly 128
-// bits from the OS random source (A7 3.8 M1.03 Verify: "26 Crockford characters, 128 random bits").
+// Immutable IDs: a typed prefix and 26 Crockford base32 characters that encode exactly 128 bits
+// from the OS random source.
 import fc from "fast-check";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
@@ -40,7 +40,7 @@ describe("[A1.5.ids.property] IDs: 26 Crockford base32 characters, 128 random bi
     expect(new Set(ID_ALPHABET).size).toBe(32);
   });
 
-  test("the prefixes are A1 3.3's table, all distinct", () => {
+  test("the prefixes are all distinct", () => {
     expect([...PREFIXES].sort()).toEqual(
       [
         "sp",

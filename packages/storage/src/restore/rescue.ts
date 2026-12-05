@@ -1,4 +1,4 @@
-// The two ways out of a space whose database fails its check (A1 3.2), beside the restore of a
+// The two ways out of a space whose database fails its check, beside the restore of a
 // chosen backup:
 //
 // - restoreLatest: `ttasks space restore latest --to <folder>` restores the newest complete backup
@@ -18,7 +18,7 @@
 //   plain file reads that never go through SQLite, into a private scratch folder
 //   `exchange/rescued/.rescue.tmp-<random>`, and only that copy is opened. Every file that was in
 //   the space folder is the same afterwards; the one new file is the rescued one, created
-//   exclusively, and `exchange/` is the folder meant for files people look at (A1 3.1). The scratch
+//   exclusively, and `exchange/` is the folder meant for files people look at. The scratch
 //   folder is removed by its full name; a crash's is listed by `ttasks space list`. Another process
 //   may write the space meanwhile, so the files are copied again when what they say of themselves
 //   changed during the copy (fileStates, never their times): a database from before a checkpoint
@@ -93,12 +93,12 @@ export interface LatestRestored {
  * `target` (see the header), and names it. Its candidates are one history's (list.ts
  * backupHistories): that of the copy this machine serves (`incarnation`), whenever the folder
  * holds a backup of it, whole or not, never another's in its place; else, a choice the result
- * names along with the histories it passed over, the one written to last, then the next. Only a damaged candidate
- * (fault.ts) moves on to the next older one. Any other failure stops the restore with its own
- * code, and nothing older is tried: the candidate may be whole, and an older one would bring back
- * older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a size limit,
- * DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory). BACKUP_INVALID when
- * none restores, or the refusal of a backup's format when that is all there is.
+ * names along with the histories it passed over, the one written to last, then the next. Only a
+ * damaged candidate (fault.ts) moves on to the next older one. Any other failure stops the restore
+ * with its own code, and nothing older is tried: the candidate may be whole, and an older one would
+ * bring back older work as if it were the newest (BUNDLE_LIMIT_EXCEEDED for the free space or a
+ * size limit, DURABILITY_FAILED for a failing disk, STORAGE_SQL for SQLite out of memory).
+ * BACKUP_INVALID when none restores, or the refusal of a backup's format when that is all there is.
  */
 export async function restoreLatest(
   checked: CheckedDriver,
@@ -179,8 +179,8 @@ const COPY_ATTEMPTS = 3;
 /**
  * The bytes at the start of each file a copy must take from one moment that say what changed in it
  * (SQLite's file format): the database header with its change counter, which every commit moves
- * outside WAL mode; the log's header with its checkpoint sequence and salts, which change whenever a
- * checkpoint starts the log over, the one change between the two copies that loses what the
+ * outside WAL mode; the log's header with its checkpoint sequence and salts, which change whenever
+ * a checkpoint starts the log over, the one change between the two copies that loses what the
  * checkpoint moved; a rollback journal's header, new with each transaction.
  */
 const HEADER_BYTES = { "": 100, "-wal": 32, "-journal": 28 } as const;
@@ -276,7 +276,7 @@ function journalledSize(journal: string): number {
 }
 
 /**
- * What a rescue's private copy may take on disk (A1 3.18 "Bundle limits"): the database files as
+ * What a rescue's private copy may take on disk: the database files as
  * they are; the log once more, which SQLite may play back into the copy of the database; and the
  * growth of the database to the size its rollback journal records, which a playback restores.
  * SQLite's shared-memory file and its own few pages of log are the reserve's to cover.
@@ -513,7 +513,7 @@ export function rescueSpace(
         throw new StorageError("SPACE_CHANGED", "The space kept changing while it was copied");
       }
     }
-    // An empty database file is never a space's (A1 3.1), and SQLite would delete the copied -wal.
+    // An empty database file is never a space's, and SQLite would delete the copied -wal.
     if (fsCall(() => statSync(copy).size) === 0) {
       throw new StorageError("SPACE_INVALID", "The database file is empty");
     }

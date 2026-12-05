@@ -1,4 +1,4 @@
-// @ttasks/storage: the SQLite storage adapter (A1 3.19) and its worker threads (A1 3.9).
+// @ttasks/storage: the SQLite storage adapter and its worker threads.
 //
 // Worker-side code (the writer, reader and maintenance workers) loads a driver with loadDriver(),
 // passes it through CheckedDriver.check() and opens space connections with openWriter() and
@@ -175,9 +175,9 @@ export {
 } from "./questions.ts";
 export { EFFORT_HOLDERS_SQL, inTrashSql, removalSeqSql } from "./write/trash.ts";
 export { appliedSql, UNDO_TARGET_SQL } from "./write/steps.ts";
-// One writer per space across processes (A2 3.4): writer.lock and writer.json, which every
+// One writer per space across processes: writer.lock and writer.json, which every
 // StorageWorker route that opens a space for writing takes. takeFileLock is the same technique for
-// another lock file, the service's (M1.08).
+// another lock file, the service's.
 export {
   fileIdentity,
   LOCK_SETTLE_MS,
@@ -191,7 +191,7 @@ export {
   type HolderFacts,
   type WriterHolder,
 } from "./writer-lock.ts";
-// Migrations, backups and restore (M1.06). M1.10 wires the CLI verbs to these. Everything that
+// Migrations, backups and restore, which the CLI's verbs call. Everything that
 // writes a live space or moves its folder goes through a StorageWorker under the space's claim:
 // openSpaceWriter (which migrates first), claimSpace, restoreInPlace and recoverSpace. The
 // functions below read a space or write only new files.
@@ -236,7 +236,7 @@ export {
   type RestoreOptions,
 } from "./restore/restore.ts";
 export { isBundleFile, type RestoreSource } from "./restore/unpack.ts";
-// The ways out of a space whose check failed (A1 3.2).
+// The ways out of a space whose check failed.
 export {
   restoreLatest,
   rescueSpace,
@@ -244,8 +244,8 @@ export {
   type LatestRestored,
   type RescueRecord,
 } from "./restore/rescue.ts";
-// Export bundles (M3.07): the exporter, and the reader every side that opens a bundle shares. M3.08
-// builds transfer and import on these.
+// Export bundles: the exporter, and the reader every side that opens a bundle shares.
+
 export {
   exportBundle,
   exportName,

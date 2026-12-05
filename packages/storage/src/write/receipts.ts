@@ -1,13 +1,13 @@
-// Receipts (A1 3.7, 3.8; X12; A7 3.8 M1.05). Every request the writer decides gets one `receipts`
+// Receipts. Every request the writer decides gets one `receipts`
 // row, written in the request's own transaction, so a request's commit and its receipt exist
-// together or not at all. The row is keyed by the writer scope and the request ID (A3 3.7.9),
+// together or not at all. The row is keyed by the writer scope and the request ID,
 // carries the fingerprint of the intent and stores the result. A request whose ID its scope already
 // holds is not run again: the same fingerprint returns the stored result with `replayed: true`,
 // whatever the state is now, and another fingerprint is REQUEST_ID_REUSED. The lookup comes before
-// staging, so before references, dedupe, policy and expansion (A1 3.7). A registry entry's request
+// staging, so before references, dedupe, policy and expansion. A registry entry's request
 // that the writer refuses wrote nothing and keeps no receipt: sent again, it is decided again.
 //
-// The fingerprint is SHA-256 over the RFC 8785 form of `{space_id, entry, input, reason}` (A1 3.8):
+// The fingerprint is SHA-256 over the RFC 8785 form of `{space_id, entry, input, reason}`:
 // the caller's intent, never its base or request ID. With an intent from the registry it covers
 // the entry and its input as sent; without one, the command and its input as checked (normalised
 // text), under the command's name. The scope is not part of it: the key holds the scope, so two
@@ -51,10 +51,10 @@ export interface ReceiptLookup {
   request_id: string;
 }
 
-/** The parts of an intent the fingerprint covers (A1 3.8). */
+/** The parts of an intent the fingerprint covers. */
 export interface IntentParts {
   space_id: string;
-  /** The registry entry, or null for a request of A1 operations. */
+  /** The registry entry, or null for a request of storage operations. */
   entry: string | null;
   input: unknown;
   reason: string | null;
@@ -73,8 +73,8 @@ const SQL = {
 } as const;
 
 /**
- * The fields of an entry's input that are the request's envelope, not its intent (A1 3.8: "without
- * request_id and without base"; A3 3.4.1: "never the generated base"). The service passes an
+ * The fields of an entry's input that are the request's envelope, not its intent: the intent never
+ * holds the request ID or a base, generated or given. The service passes an
  * entry's parsed input, which still holds them, so the fingerprint leaves them out at the input's
  * top level. A nested field of the same name is input.
  */
@@ -82,7 +82,7 @@ const ENVELOPE = new Set(["request_id", "base"]);
 
 /**
  * The intent's input without its envelope fields. Its strings are hashed as sent: the registry
- * has normalised the entry's text fields (SafeText, A3 3.10), and what is left, such as `cwd` or
+ * has normalised the entry's text fields (SafeText), and what is left, such as `cwd` or
  * a path, is opaque. `café` in NFC and in NFD, or a name with
  * and without a control, can be two folders on disk, so folding them would replay one intent
  * for another. Two encodings of one text that reach the writer are another intent: the caller

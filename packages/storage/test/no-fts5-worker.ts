@@ -1,5 +1,5 @@
 // A storage worker entry whose driver behaves like a SQLite build without FTS5. The start-up check
-// must refuse it before the worker serves anything (A1 3.19, A1 5).
+// must refuse it before the worker serves anything.
 import { parentPort, workerData } from "node:worker_threads";
 import { loadDriver } from "../src/drivers.ts";
 import { serve } from "../src/worker/host.ts";

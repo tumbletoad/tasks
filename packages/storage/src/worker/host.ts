@@ -1,6 +1,6 @@
 // The worker side of the storage protocol. It runs the start-up check, then serves requests one
 // at a time against the connections and space writers it holds. A worker may hold connections to
-// several spaces, as A1 3.9's shared readers do.
+// several spaces, as the shared readers do.
 //
 // A writable connection is held after SQLite's open: the worker takes the identity of the file
 // SQLite opened, by a stat of the same path in the same synchronous step, before any statement,
@@ -75,7 +75,7 @@ export interface ServeOptions {
   /** The registered schema steps. Default: SCHEMA_STEPS. A test entry passes stand-in steps. */
   steps?: readonly SchemaStep[];
   /**
-   * Fault seams for M1.07's crash harness, called at the named points of the work this worker
+   * Fault seams for the crash harness, called at the named points of the work this worker
    * does. Only a test worker entry passes them: the product's entry (entry.ts) passes none, and no
    * request, setting or environment variable turns them on.
    */
@@ -214,7 +214,7 @@ const spaceInfo = (handle: number, opened: OpenedSpace): OpenedSpaceInfo => ({
 /**
  * Takes the writer.lock of the space folder `folder` (checked as a space path, and by `check`
  * first when given) for what this worker is about to do to the space. A database file with a
- * second name is refused before (worker/client.ts), where A1 3.9's claims are.
+ * second name is refused before (worker/client.ts), where the claims are.
  */
 async function lockSpace(
   checked: CheckedDriver,
@@ -364,7 +364,7 @@ export function serve(
        * connection, behind the barrier backup, then attached. A failed migration throws its error
        * (BACKUP_FAILED, BUNDLE_LIMIT_EXCEEDED, MIGRATION_FAILED or SPACE_CHANGED), whose message
        * names both revisions and the barrier backup, and the caller closes the connection: the
-       * space stays at its revision and opens read-only for readers (A1 3.17).
+       * space stays at its revision and opens read-only for readers.
        */
       const attachWriter = async (
         handle: number,
@@ -374,7 +374,7 @@ export function serve(
       ): Promise<OpenedSpaceInfo> => {
         let ready = opened;
         let migration: OpenedSpaceInfo["migration"];
-        // Only the authority writes (A1 3.7). Another machine's writer refuses every request, and
+        // Only the authority writes. Another machine's writer refuses every request, and
         // the service serves its space read-only by this same rule: neither a migration nor the
         // index may change that copy under its owner (in a synced folder, a conflict for them).
         const owned = opened.space.authority.machineId === machine.id;

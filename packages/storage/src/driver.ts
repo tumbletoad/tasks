@@ -1,6 +1,6 @@
-// The storage adapter of A1 3.19. Domain and repository code use these interfaces, and only the
+// The storage adapter. Domain and repository code use these interfaces, and only the
 // driver modules import a SQLite binding. The interfaces are synchronous: a connection lives in
-// one worker thread (A1 3.9), and the main thread reaches it through the worker protocol in
+// one worker thread, and the main thread reaches it through the worker protocol in
 // worker/. Every method throws StorageError, never a binding's own error.
 import { misuse, type StorageError } from "./errors.ts";
 
@@ -8,7 +8,7 @@ export type DriverName = "node:sqlite" | "better-sqlite3";
 
 export interface OpenOptions {
   readOnly: boolean;
-  /** Installed when the connection opens, before any statement runs (the M0 bench's lesson). */
+  /** Installed when the connection opens, before any statement runs. */
   busyTimeoutMs: number;
   /**
    * Create the file when it is missing. Without it a missing file fails with STORAGE_CANT_OPEN
@@ -34,7 +34,7 @@ export const MEMORY = ":memory:";
 
 /**
  * Every file name a driver hands SQLite is the literal path of sqlite-uri.ts, and its SQL names no
- * file (A1 3.19).
+ * file.
  */
 export interface SqliteDriver {
   readonly name: DriverName;
@@ -85,11 +85,11 @@ export interface Connection {
 
 export type TransactionMode = "immediate" | "deferred";
 
-/** `T`, unless it is a promise: a transaction function's return type (A1 3.19). */
+/** `T`, unless it is a promise: a transaction function's return type. */
 export type NotPromise<T> = T extends PromiseLike<unknown> ? never : T;
 
 /**
- * What run() reports (A1 3.19). The last rowid is always a bigint, so a rowid beyond 2^53
+ * What run() reports. The last rowid is always a bigint, so a rowid beyond 2^53
  * converts without loss and without failing after the write committed. `changes` is a number: a
  * statement cannot change 2^53 rows, because SQLite cannot hold that many, so it is exact.
  */
@@ -113,7 +113,7 @@ export type Params = Record<string, SqlValue>;
 
 /**
  * A row. An INTEGER reads as a number when it lies within ±(2^53 − 1) and as a bigint beyond, so
- * no integer is rounded and no read fails because of its size (A1 3.19).
+ * no integer is rounded and no read fails because of its size.
  */
 export type Row = Record<string, unknown>;
 
@@ -170,7 +170,7 @@ export interface TransactionHost {
 }
 
 /**
- * The transaction rule every driver shares (A1 3.19): BEGIN … COMMIT, ROLLBACK on throw, and no
+ * The transaction rule every driver shares: BEGIN … COMMIT, ROLLBACK on throw, and no
  * asynchronous function. A driver's Connection.transaction calls this.
  */
 export function runTransaction<T>(

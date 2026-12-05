@@ -1,4 +1,4 @@
-// The canonical JSON of an intent (A1 3.8: "SHA-256 over the RFC 8785 form"). RFC 8785, the JSON
+// The canonical JSON of an intent, which is hashed with SHA-256. RFC 8785, the JSON
 // Canonicalization Scheme, serialises plain JSON data in one way: object members sorted by their
 // names as UTF-16 code units, no whitespace, and numbers and strings as ECMAScript's JSON.stringify
 // writes them. TTasks's intents are plain data (strings, finite numbers, booleans, null, arrays and
@@ -37,7 +37,7 @@ export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
   if (typeof value === "object" && value !== null) {
     const record = value as Record<string, unknown>;
-    // The default sort compares UTF-16 code units, which is RFC 8785's order (3.2.3).
+    // The default sort compares UTF-16 code units, which is RFC 8785's order.
     const names = Object.keys(record)
       .filter((name) => record[name] !== undefined)
       .sort();

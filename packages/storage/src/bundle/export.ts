@@ -1,4 +1,4 @@
-// Export bundles (A1 3.18, `ttasks space export --mode backup|fork|transfer`): a ZIP archive that
+// Export bundles (`ttasks space export --mode backup|fork|transfer`): a ZIP archive that
 // holds a consistent snapshot of the space with everything needed to restore or import it, and
 // reads without the app.
 //
@@ -7,7 +7,6 @@
 //   space.db         the snapshot, as for a backup, vacuumed
 //   attachments/…    exactly the blobs the snapshot's live attachment rows name
 //   data.jsonl       with `withJsonl`: every table, one record per line (jsonl.ts)
-//   view/…           the projection, once M3.10 renders it from the snapshot
 //
 // 0. Before anything is written, on the space's own read-only connection: the revision is one this
 //    build knows and not newer, the database has exactly its revision's tables, indexes and views
@@ -17,11 +16,11 @@
 //    nothing. data.jsonl, whose size is not known before, may hold half of what is left
 //    (jsonlBudget), counted as it is written: past that, BUNDLE_LIMIT_EXCEEDED.
 // 1. The connection copies the database in one backup step into a private work folder
-//    `.export.tmp-<random>` in the exports folder (A1 3.1: `<space>/exports`), and closes. The copy
+//    `.export.tmp-<random>` in the exports folder (`<space>/exports`), and closes. The copy
 //    loses the objects the exact-schema rule drops (triggers, SQLite's statistics tables), gets its
 //    search index made again from its tasks, is vacuumed, so it carries no bytes of deleted rows,
 //    and is checked (integrity_check and the facts, as a backup's).
-// 2. The secret scan (A6 3.16.4): every text value of the product's tables, by the product's own
+// 2. The secret scan: every text value of the product's tables, by the product's own
 //    table and column names (snapshot.ts productTables), never a name read out of the database. A
 //    hit is a warning on the record (ExportRecord.secrets): its kind and the table and column,
 //    never the text. It does not stop the export: history keeps text that nothing can remove, so a
@@ -30,8 +29,8 @@
 //    the total (the shared BundlePolicy), before the archive is written.
 // 4. The archive is written in the work folder and flushed. Each attachment is read through the
 //    descriptor that was checked: the regular file of its row under the space's own `attachments/`,
-//    reached through no link, of the row's size, in no secrets folder, its bytes scanned for secrets
-//    (a warning, as the rows') and hashed to the row's hash while they are written.
+//    reached through no link, of the row's size, in no secrets folder, its bytes scanned for
+//    secrets (a warning, as the rows') and hashed to the row's hash while they are written.
 // 5. A trial restore of the archive, the restore's own steps (restore/restore.ts restoreCopy) in
 //    the work folder: TTasks never publishes a bundle its restore would refuse.
 // 6. Publication: the archive takes its name `<mode>-<utc>-e<epoch>-s<seq>.zip` in the exports
@@ -41,9 +40,9 @@
 // The work folder is removed by its full name at the end, whatever happened.
 //
 // Modes. `backup` and `fork` write the same bundle with their mode in export.json: a fork bundle
-// carries the source's identity, and the import makes it a new space (M3.08). `transfer` carries
-// the caller's transfer statement; its states, its signing and its import are M3.08's, which build
-// on this function and on readBundle. The exporter only reads the space: no mode changes it.
+// carries the source's identity, and the import makes it a new space. `transfer` carries
+// the caller's transfer statement; its states, its signing and its import are not built yet. The
+// exporter only reads the space: no mode changes it.
 import { createHash } from "node:crypto";
 import {
   constants,
@@ -127,7 +126,7 @@ import {
 import { scanText, writeJsonl } from "./jsonl.ts";
 import { ZipWriter } from "./zip.ts";
 
-/** The exports folder of a space (A1 3.1): the bundles the person asked for. */
+/** The exports folder of a space: the bundles the person asked for. */
 export const EXPORTS_FOLDER = "exports";
 /** The prefix of an export's private work folder, before its random tag. */
 export const EXPORT_TEMP_PREFIX = ".export.tmp-";
@@ -140,9 +139,9 @@ export interface ExportOptions {
   exportDir?: string;
   /** Add `data.jsonl`, every table as JSON lines, for other tools. */
   withJsonl?: boolean;
-  /** A transfer bundle's statement: required for `transfer`, refused otherwise (M3.08 signs it). */
+  /** A transfer bundle's statement: required for `transfer`, refused otherwise. */
   statement?: TransferStatement;
-  /** Folders no file of the bundle may come from: the secrets folder (A6 3.16.4). */
+  /** Folders no file of the bundle may come from: the secrets folder. */
   secretFolders?: readonly string[];
   appVersion?: string;
   /** Milliseconds since 1970. Default: Date.now. */
@@ -220,12 +219,12 @@ export async function exportBundle(
 /**
  * What an export needs on disk at its peak, at most, from the space's database size D, its live
  * attachments' total A and data.jsonl's size J (0 without it): the snapshot and its vacuum's
- * write-ahead log (2D), then the snapshot, data.jsonl and the archive that holds them (2D + 2J + A),
- * then the archive and its trial restore (2D + 2A + J), or the archive and its published copy where
- * the file system makes no hard link (2D + 2A + 2J). So 2D + 2A + 2J bounds every step. J is not
- * known before data.jsonl is written (JSON can be many times the database: column names in every
- * row, escaped control characters), so the export checks 2D + 2A before it writes anything, and
- * data.jsonl may then hold half of what is left (jsonlBudget), counted as it is written.
+ * write-ahead log (2D), then the snapshot, data.jsonl and the archive that holds them (2D + 2J +
+ * A), then the archive and its trial restore (2D + 2A + J), or the archive and its published copy
+ * where the file system makes no hard link (2D + 2A + 2J). So 2D + 2A + 2J bounds every step. J is
+ * not known before data.jsonl is written (JSON can be many times the database: column names in
+ * every row, escaped control characters), so the export checks 2D + 2A before it writes anything,
+ * and data.jsonl may then hold half of what is left (jsonlBudget), counted as it is written.
  */
 export function exportPeak(databaseSize: number, attachments: number, jsonl: number): number {
   return 2 * databaseSize + 2 * attachments + 2 * jsonl;
@@ -477,7 +476,7 @@ interface Blob {
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
-/** An attachment's path in a bundle and under a space (A1 3.18 "Attachments"). */
+/** An attachment's path in a bundle and under a space. */
 const blobName = (sha256: string): string => `attachments/sha256/${sha256.slice(0, 2)}/${sha256}`;
 
 /** The secret-shaped strings an export met, each kind and place once. */
@@ -563,7 +562,7 @@ function realOf(path: string): string {
 }
 
 /**
- * Opens the file of a live attachment row for reading (A1 3.18 "Attachments"): the regular file at
+ * Opens the file of a live attachment row for reading: the regular file at
  * `attachments/sha256/<first two hex>/<hash>` of the space itself, reached through no link, in no
  * secrets folder, of the row's size. The checks hold for the file the descriptor reads: the path
  * resolves to the space's own place before and after the open, and the opened file is the one at

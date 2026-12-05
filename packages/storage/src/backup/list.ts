@@ -1,4 +1,4 @@
-// Listing a space's backups (A1 3.18, `ttasks space backups list` in M1.10). The listing reads each
+// Listing a space's backups, for `ttasks space backups list`. The listing reads each
 // sidecar and checks that its `.db.gz` is there with the size the sidecar records. It does not
 // decompress anything, and it verifies nothing: a restore checks the backup in full before it uses
 // it, and retention keeps, in each history, the newest backup that a trial restore verified
@@ -13,8 +13,8 @@
 // folder or a link, and is removed only once it has not changed for an hour: a younger one may
 // belong to a backup in progress, in this process or in another (a backups folder that two spaces
 // share), whose files look exactly the same. A running backup refreshes its files' times well
-// within that hour (backup.ts). The age is no lock: A1 3.18 names the window that remains, and
-// M1.08 cleans only folders it alone writes.
+// within that hour (backup.ts). The age is no lock: a small window remains, and the service's
+// maintenance cleans only folders it alone writes.
 //
 // A backup's two files are looked up by their paths, as a restore looks them up, not matched by the
 // names the folder lists: on a file system that ignores case, `X.JSON` is the sidecar of `X.db.gz`
@@ -242,7 +242,7 @@ export const LEFTOVER_MIN_AGE_MS = 3_600_000;
 
 /**
  * Removes the leftovers a listing found that have not changed for `minAgeMs` (default an hour)
- * before `now`. Run it at the service's start (A1 3.7) and before a daily backup. Each is looked
+ * before `now`. Run it at the service's start and before a daily backup. Each is looked
  * at again first: only a backup's own temporary file goes, as a regular file, never a folder or a
  * link's target. Returns the names it removed.
  */

@@ -1,5 +1,5 @@
-// Shared set-up for the backup, migration and restore tests (M1.06): commits written through the
-// write path (M1.04), as the testkit builds its sample, the facts a sidecar records, read from a
+// Shared set-up for the backup, migration and restore tests: commits written through the
+// write path, as the testkit builds its sample, the facts a sidecar records, read from a
 // live space, and copies of a folder tree taken at a crash point. Fixture data only.
 import { cpSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -27,7 +27,7 @@ export async function rawWriter(folder: string): Promise<Connection> {
 }
 
 /**
- * Brings the space at `folder` `count` commits further through the write path (M1.04), as the
+ * Brings the space at `folder` `count` commits further through the write path, as the
  * testkit builds its sample: this machine's `machine.register` when the writer opens the space for
  * the first time, then one `task.create` per commit. Returns the space's last seq. `steps` opens
  * it as a build with that chain would (stand-in-steps.ts).

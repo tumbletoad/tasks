@@ -1,4 +1,4 @@
-// Atomic writes and bounded reads in the space folder (A1 3.1): every byte through short writes,
+// Atomic writes and bounded reads in the space folder: every byte through short writes,
 // no temporary file left behind by a failure, the first error kept, and no path in any error.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -129,7 +129,8 @@ describe("[A1.5.space.atomic-write] atomic writes and bounded reads", () => {
     });
     expect(error.code).toBe("DURABILITY_FAILED");
     expect(error.message).toBe("File system error (EIO)");
-    // The removal failed, so the temporary file stays, under the name M1.10's cleanup looks for.
+    // The removal failed, so the temporary file stays, under the name the start-up cleanup looks
+    // for.
     expect(temporaries(folder)).toHaveLength(1);
     expect(temporaries(folder)[0]).toMatch(/^\.space\.json\.tmp-[0-9a-f]{16}$/);
   });

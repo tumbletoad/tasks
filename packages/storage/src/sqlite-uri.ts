@@ -1,4 +1,4 @@
-// How a file name reaches SQLite (A1 3.19). The rule: every
+// How a file name reaches SQLite. The rule: every
 // file name this package hands SQLite goes through literalPath, which makes it one literal
 // file-system path, and SQLite receives it only as the file: URI that sqliteUri builds from that
 // path, so SQLite opens exactly that file. A writer's claim (worker/client.ts) is computed from
@@ -106,7 +106,7 @@ export function sqliteUri(
   return `file:${percentEncode(native)}?mode=${mode}`;
 }
 
-/** A backup's destination already exists: a backup writes only a new file (A1 3.18). */
+/** A backup's destination already exists: a backup writes only a new file. */
 export const destinationExists = (): StorageError =>
   misuse("A backup writes a new file: its destination exists");
 
@@ -116,7 +116,8 @@ export const destinationNotCreated = (): StorageError =>
 
 /**
  * Makes literalPath(`path`) the new file a backup writes, and returns the URI SQLite writes it
- * through. A backup writes only a new file (A1 3.18 backs up into a temporary file): the file is
+ * through. A backup writes only a new file, a temporary one: the file is
+
  * created here, exclusively and owner-only, or it is an empty regular file with no other name,
  * which a caller created for this backup (a storage worker's claim does, worker/client.ts).
  * Anything else stays as it is and is refused with STORAGE_MISUSE: a database, any file with

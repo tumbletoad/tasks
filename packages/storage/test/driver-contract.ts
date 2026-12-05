@@ -1,8 +1,8 @@
-// The driver contract suite (A1 3.19, A1 5). Every SqliteDriver implementation must pass it on
+// The driver contract suite. Every SqliteDriver implementation must pass it on
 // Linux and Windows: a test file calls driverContract() with a factory for the driver. The suite
-// lives in packages/storage, not testkit, because A7 3.2 gives testkit fixtures, sample spaces
-// and harnesses, and this suite needs nothing from them. It is exported as
-// @ttasks/storage/driver-contract so a second driver (M3.13) can run it from wherever it lives.
+// lives in packages/storage, not testkit, because testkit holds fixtures, sample spaces and
+// harnesses, and this suite needs nothing from them. It is exported as
+// @ttasks/storage/driver-contract so a second driver can run it from wherever it lives.
 //
 // Every test works in its own temporary folder and removes it afterwards. A connection left open
 // keeps its file locked on Windows, so a leak fails the test's clean-up there.
@@ -66,7 +66,7 @@ const SENTINEL = "fixture-secretmarker";
 const SECRET = "secretmarker";
 /** A bound value shaped like an identifier: nothing in its form tells it from a trigger's literal. */
 const IDENTIFIER_SECRET = "SYNTHETIC_SECRET_42";
-/** A trigger that raises with a bound value as its message (A1 3.19 typed errors). */
+/** A trigger that raises with a bound value as its message, for the typed errors. */
 const RAISE_VALUE =
   "CREATE TRIGGER raise_value BEFORE INSERT ON tasks WHEN NEW.ref = 'M-raise' " +
   "BEGIN SELECT RAISE(ABORT, NEW.title); END";
@@ -221,7 +221,7 @@ export function driverContract(subject: DriverUnderTest): void {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  describe(`[A1.5.driver.contract] the ${subject.name} driver contract (A1 3.19)`, () => {
+  describe(`[A1.5.driver.contract] the ${subject.name} driver contract`, () => {
     test("names itself", () => {
       expect(driver.name).toBe(subject.name);
     });
@@ -332,8 +332,8 @@ export function driverContract(subject: DriverUnderTest): void {
       });
     });
 
-    describe("space connections (A1 3.9)", () => {
-      test("the writer sets busy_timeout first, then A1's pragmas in order, each read back", async () => {
+    describe("space connections", () => {
+      test("the writer sets busy_timeout first, then its pragmas in order, each read back", async () => {
         const { driver: rec, log } = recording(driver);
         const checkedRec = await CheckedDriver.check(rec);
         log.length = 0; // the start-up check's own probe connection
@@ -755,7 +755,7 @@ export function driverContract(subject: DriverUnderTest): void {
         const bound = awaits.bind(undefined) as unknown as () => void;
         const calls: (() => unknown)[] = [
           () => {
-            // @ts-expect-error -- an async function is not a transaction function (A1 3.19)
+            // @ts-expect-error -- an async function is not a transaction function
             void conn.transaction("immediate", awaits);
           },
           () => {
@@ -1141,7 +1141,7 @@ export function driverContract(subject: DriverUnderTest): void {
     });
   });
 
-  describe(`[A1.5.driver.startup-check] the ${subject.name} start-up check (A1 3.19)`, () => {
+  describe(`[A1.5.driver.startup-check] the ${subject.name} start-up check`, () => {
     test("passes, and reports the SQLite the driver itself runs", () => {
       const conn = writer();
       const version = conn.prepare("SELECT sqlite_version() AS v").get<{ v: string }>()?.v;
@@ -1180,7 +1180,7 @@ export function driverContract(subject: DriverUnderTest): void {
     });
   });
 
-  describe(`[A1.5.driver.worker] ${subject.name} connections in worker threads (A1 3.9)`, () => {
+  describe(`[A1.5.driver.worker] ${subject.name} connections in worker threads`, () => {
     test("a worker reports its check, runs statements and transactions, and errors arrive typed", async () => {
       const worker = await startWorker();
       expect(worker.report).toEqual(checked.report);
@@ -1297,7 +1297,7 @@ export function driverContract(subject: DriverUnderTest): void {
       await Promise.all(workers.splice(0).map((worker) => worker.close()));
     };
 
-    // The M0 storage bench saw "database is locked" in 5 of 15 starts while journal_mode came
+    // A storage benchmark saw "database is locked" in 5 of 15 starts while journal_mode came
     // before busy_timeout. That order is pinned at every open by "installs the busy timeout before
     // any statement runs" and the writer's pragma-order test; these rounds keep the real race of
     // three fresh workers on a real file. Three rounds in each of the two tests would still catch

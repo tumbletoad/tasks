@@ -1,16 +1,16 @@
-// Positions inside a group (A1 3.4): `position TEXT` is a fractional index, so a move writes one
+// Positions inside a group: `position TEXT` is a fractional index, so a move writes one
 // row. The format is David Greenspan's fractional indexing ("Implementing Fractional Indexing",
 // 2020), the scheme of the CC0 `fractional-indexing` package, written here from its description
-// (A1 3.4).
+//.
 //
 // A position is an integer part followed by a fraction part, in base 62 with the digits
 // `0-9A-Za-z`, which sort in ASCII order. The integer part's first character gives its length:
 // `a` to `z` start integers of 2 to 27 characters that grow upwards from `a0`, and `Z` to `A`
 // integers of 2 to 27 characters that grow downwards from `Zz`. The fraction part never ends in
 // `0`, so every position has one spelling, and there is always room between two positions.
-// Positions compare as plain strings: JavaScript's `<` and SQLite's BINARY collation agree on ASCII.
-// Appending after the last position only increments the integer part, so a group that grows at its
-// end keeps short positions: `a0`, `a1`, … `az`, `b00`.
+// Positions compare as plain strings: JavaScript's `<` and SQLite's BINARY collation agree on
+// ASCII. Appending after the last position only increments the integer part, so a group that grows
+// at its end keeps short positions: `a0`, `a1`, … `az`, `b00`.
 import { misuse } from "../errors.ts";
 
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";

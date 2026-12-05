@@ -165,7 +165,7 @@ export function isTrivia(sql: string): boolean {
 export const PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
 /**
- * The named parameters of one statement's SQL. Params binds by name (A1 3.19), so `?` and `?NNN`
+ * The named parameters of one statement's SQL. Params binds by name, so `?` and `?NNN`
  * are refused, as are `#name`, names that are not plain identifiers, and one name under two
  * prefixes ($a and :a), which the bindings treat differently.
  */

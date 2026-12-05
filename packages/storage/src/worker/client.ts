@@ -1,4 +1,4 @@
-// The caller's side of the storage protocol. The main thread holds no SQLite connection (A1 3.9):
+// The caller's side of the storage protocol. The main thread holds no SQLite connection:
 // it starts storage workers and reaches their connections through handles.
 //
 // One writer per space. The rule: a writable connection is configured and used only once its
@@ -17,14 +17,14 @@
 // holds is refused with SPACE_WRITER_TAKEN, and a held connection is closed unused. A claim ends
 // when its handle closes or its worker stops.
 //
-// Across processes, A2's writer.lock does the same (writer-lock.ts): the worker takes it before it
+// Across processes, writer.lock does the same (writer-lock.ts): the worker takes it before it
 // opens a space for writing and holds it for the writer's life, so another process's writer,
 // claim, restore or recovery of the space is refused with SPACE_LOCKED_ELSEWHERE, which this side
 // gives the holder from writer.json. A database file with a second name is refused for writing
 // (SPACE_DATABASE_LINKED) before anything opens it. Code that opens a space without a
-// StorageWorker (tests, the sample generator: A1 3.9) takes neither.
+// StorageWorker (tests, the sample generator) takes neither.
 //
-// Everything that writes a live space or moves its folder runs under that claim (M1.06): the
+// Everything that writes a live space or moves its folder runs under that claim: the
 // migration of an older space, which openSpaceWriter runs on the writer's own connection before
 // the write path attaches; the claim of a read-only copy (claimSpace); and restore in place and
 // recovery, which claim the space's database file for their whole length, so a writer of this
@@ -86,7 +86,7 @@ const DEFAULT_ENTRY = new URL("./entry.ts", import.meta.url);
 /** A call to the worker that takes at least this long, waiting and running, is reported slow. */
 export const SLOW_CALL_MS = 3_000;
 
-/** A1 3.9: at most 1,000 requests wait for a space's writer, or STORAGE_OVERLOADED. */
+/** At most 1,000 requests wait for a space's writer, or STORAGE_OVERLOADED. */
 export const WRITER_QUEUE_LIMIT = 1_000;
 
 export interface StartOptions {
@@ -184,7 +184,7 @@ async function databaseKeys(literal: string): Promise<string[]> {
 /**
  * Creates a backup's destination at `literal`, exclusively and owner-only, and returns the claim
  * key of the file it created, read from the open file itself. A destination that exists is
- * refused: a backup writes only a new file (A1 3.18), so the file has no other name.
+ * refused: a backup writes only a new file, so the file has no other name.
  */
 async function createBackupFile(literal: string): Promise<string | null> {
   let file: FileHandle;
@@ -208,7 +208,7 @@ async function createBackupFile(literal: string): Promise<string | null> {
 
 /**
  * `work`, with a refusal because another process holds the space's writer.lock given the holder
- * that the folder's writer.json names (A2 3.4).
+ * that the folder's writer.json names.
  */
 async function namingHolder<T>(dir: string, work: Promise<T>): Promise<T> {
   try {
@@ -255,7 +255,7 @@ function startup(worker: Worker): Promise<DriverReport> {
 }
 
 export interface SpaceWriterOptions {
-  /** This machine (A6 3.4): it must be the space's authority to write. */
+  /** This machine: it must be the space's authority to write. */
   machine: MachineInfo;
   appVersion?: string;
   busyTimeoutMs?: number;
@@ -263,11 +263,11 @@ export interface SpaceWriterOptions {
   queueLimit?: number;
   /** Where a migration's barrier backup goes (machine-local `backup.dir`). Default: `backups/`. */
   backupDir?: string;
-  /** What writer.json says of the holder besides this machine's name (A2 3.4). */
+  /** What writer.json says of the holder besides this machine's name. */
   holder?: HolderFacts;
   /**
    * Called once the worker holds the space's writer.lock, before the open goes on (a migration can
-   * take a while), with the file and its identity: the service watches it (A2 3.4).
+   * take a while), with the file and its identity: the service watches it.
    */
   onLock?: (lock: LockedFile) => void;
   /**
@@ -276,7 +276,7 @@ export interface SpaceWriterOptions {
    */
   onMigrating?: (from: Revision) => void;
   /**
-   * The space this writer is for (A2 3.2.4: a `[[spaces]]` entry's ID). A folder that holds
+   * The space this writer is for, a `[[spaces]]` entry's ID. A folder that holds
    * another space is refused with UnexpectedSpace after a read-only open, before anything is
    * claimed, locked or written.
    */
@@ -290,14 +290,14 @@ export interface ClaimCopyOptions {
   spaceId: Id<"sp">;
   /** The space's backups folder, which must be there: its pre-claim backup goes there. */
   backupDir: string;
-  /** Epochs this machine knows for the space besides the copy's (`spaces_seen`, M1.08). */
+  /** Epochs this machine knows for the space besides the copy's (`spaces_seen`). */
   knownEpochs?: readonly number[];
   /** The lowest next task reference the claimed copy may give (restore/claim.ts). */
   refFloor?: number;
   appVersion?: string;
   busyTimeoutMs?: number;
   holder?: HolderFacts;
-  /** Called once the worker holds the copy's writer.lock, before the claim runs (A2 3.4). */
+  /** Called once the worker holds the copy's writer.lock, before the claim runs. */
   onLock?: (lock: LockedFile) => void;
 }
 
@@ -350,7 +350,7 @@ export class StorageWorker {
   }
 
   /**
-   * Starts a worker. It loads the driver and runs the start-up check (A1 3.19) before it serves
+   * Starts a worker. It loads the driver and runs the start-up check before it serves
    * anything, so a build that fails the check rejects here with STORAGE_UNSUPPORTED.
    */
   static async start(options: StartOptions): Promise<StorageWorker> {
@@ -532,21 +532,21 @@ export class StorageWorker {
   }
 
   /**
-   * Opens a space folder as its writer, with openSpace's checks, inside this worker (A1
-   * 3.1): the one call that opens a space for writing. The writer takes operations only. Before
+   * Opens a space folder as its writer, with openSpace's checks, inside this worker:
+   * the one call that opens a space for writing. The writer takes operations only. Before
    * anything opens the space for writing, it claims the space for this process: its database
    * file, then its space ID, which a read-only open reads first. Once SQLite has opened the
    * database, the claim takes the identity of the file it opened, and only then does phase 2 of
    * openSpace run on the connection. When the space's revision is older than this build's, the
    * worker then migrates it on that connection, behind a verified barrier backup, before the
-   * write path attaches (A1 3.17), so no migration runs beside a writer. Then it registers this
-   * machine on the space's first open on it (A1 3.6). A failed migration rejects with its error
+   * write path attaches, so no migration runs beside a writer. Then it registers this
+   * machine on the space's first open on it. A failed migration rejects with its error
    * (BACKUP_FAILED, BUNDLE_LIMIT_EXCEEDED, MIGRATION_FAILED or SPACE_CHANGED) and leaves the space
    * at its revision: openSpaceReader then opens it read-only with the reason `older_revision`. A
    * read-only copy is refused with SPACE_READ_ONLY_COPY until claimSpace claims it.
    *
    * Across processes, the worker takes the space's writer.lock before it opens anything for
-   * writing and holds it until the writer closes or the worker stops (A2 3.4): a lock another
+   * writing and holds it until the writer closes or the worker stops: a lock another
    * process holds refuses with SpaceLockedElsewhere, which names the holder from writer.json. A
    * database file with a second name is refused with SPACE_DATABASE_LINKED.
    */
@@ -609,7 +609,7 @@ export class StorageWorker {
   }
 
   /**
-   * Makes the space in `folder` this machine's where it is (A1 3.18, A6 3.5): a read-only copy (a
+   * Makes the space in `folder` this machine's where it is: a read-only copy (a
    * backup restored into a new folder), or a space another machine or an earlier install wrote.
    * Under the space's writer.lock and its claim for this process, and before the writer's open
    * changes anything in the folder, the worker takes a proven `pre-claim` backup; then a new epoch
@@ -791,13 +791,13 @@ export class WorkerConnection {
   }
 
   /**
-   * Copies the database into `destPath`, a new file: A1 3.18 backs up into a temporary file. The
+   * Copies the database into `destPath`, a new temporary file. The
    * backup writes the destination, so this process claims it as a writer for the backup's length,
    * from its literal path (sqlite-uri.ts), the path SQLite writes: by its real path and, when it
    * exists, its identity, which refuses a file another writer holds with SPACE_WRITER_TAKEN. Then
    * this thread creates the file exclusively, which refuses any other existing file, and claims
-   * the identity of the file it created, before the backup writes it (A1
-   * 3.18). A failed backup leaves its destination as it is.
+   * the identity of the file it created, before the backup writes it.
+   * A failed backup leaves its destination as it is.
    */
   async backup(destPath: string, pagesPerStep: number): Promise<number> {
     checkBackupOptions({ pagesPerStep });
@@ -832,7 +832,7 @@ export class WorkerConnection {
   }
 }
 
-/** A space's writer in a storage worker (A1 3.9): requests in, results out, no SQL. */
+/** A space's writer in a storage worker: requests in, results out, no SQL. */
 export class SpaceWriterHandle {
   readonly #worker: StorageWorker;
   readonly #onClose: () => void;
@@ -851,7 +851,7 @@ export class SpaceWriterHandle {
    * `not_authority`), so an opener can report the space as read-only.
    */
   readonly authority: OpenedSpaceInfo["authority"];
-  /** The space's writer.lock this writer holds (A2 3.4), for a watch of its identity. */
+  /** The space's writer.lock this writer holds, for a watch of its identity. */
   readonly lock: LockedFile | undefined;
   #waiting = 0;
 
@@ -881,7 +881,7 @@ export class SpaceWriterHandle {
   }
 
   /**
-   * Sends one write request (A1 3.7). Every decided outcome is a result, however long the worker
+   * Sends one write request. Every decided outcome is a result, however long the worker
    * takes. A full queue rejects with STORAGE_OVERLOADED, which may be retried with the same
    * request ID.
    */
@@ -890,7 +890,7 @@ export class SpaceWriterHandle {
   }
 
   /**
-   * A request's receipt in a writer scope: what `receipt.get` returns (A1 3.8, A3 3.2.3).
+   * A request's receipt in a writer scope: what `receipt.get` returns.
    * Undefined when the scope holds none. It waits in the writer's queue behind the requests sent
    * before it, so it sees their receipts.
    */
@@ -910,7 +910,7 @@ export class SpaceWriterHandle {
   }
 
   /**
-   * The actor a connection writes as (A3 3.7.4): the space's human, or the agent actor with this
+   * The actor a connection writes as: the space's human, or the agent actor with this
    * label, which the writer adds on its first act (`actor.register`). Waits in the writer's queue.
    */
   actor(kind: "human" | "agent", label: string): Promise<Id<"ac">> {
@@ -920,7 +920,7 @@ export class SpaceWriterHandle {
   }
 
   /**
-   * A launch record as it is now (A4 3.16.1), or undefined. Like `receipt`, it waits in the
+   * A launch record as it is now, or undefined. Like `receipt`, it waits in the
    * writer's queue, so it sees every request sent before it.
    */
   async launch(id: string): Promise<LaunchRecord | undefined> {
@@ -930,7 +930,7 @@ export class SpaceWriterHandle {
     return found ?? undefined;
   }
 
-  /** Every launch of `machine` that is not final, oldest first: `openWork` (A4 3.16.1). */
+  /** Every launch of `machine` that is not final, oldest first: `openWork`. */
   openLaunches(machine: string): Promise<LaunchRecord[]> {
     return this.#queued(() => this.#worker.call("openLaunches", { handle: this.handle, machine }));
   }
@@ -940,7 +940,7 @@ export class SpaceWriterHandle {
     return this.#queued(() => this.#worker.call("repairSearchIndex", { handle: this.handle }));
   }
 
-  /** A run record as it is now (A4 3.16.1), or undefined, behind every request sent before. */
+  /** A run record as it is now, or undefined, behind every request sent before. */
   async run(id: string): Promise<RunRow | undefined> {
     const found = await this.#queued(() =>
       this.#worker.call("run", { handle: this.handle, run: id }),
@@ -948,13 +948,13 @@ export class SpaceWriterHandle {
     return found ?? undefined;
   }
 
-  /** Every run of `machine` that is not final, oldest first: `openWork` (A4 3.11.9, 3.16.1). */
+  /** Every run of `machine` that is not final, oldest first: `openWork`. */
   openRuns(machine: string): Promise<RunRow[]> {
     return this.#queued(() => this.#worker.call("openRuns", { handle: this.handle, machine }));
   }
 
   /**
-   * One call to the writer, within the queue limit (A1 3.9). A call the queue took is answered by
+   * One call to the writer, within the queue limit. A call the queue took is answered by
    * the worker, however long that takes: a caller told "failed" while the worker still commits
    * would act on a false failure. Known limit: a worker that hangs for ever, without exiting,
    * leaves its callers waiting; one that exits rejects them all.
@@ -990,7 +990,7 @@ export interface SpaceConnections {
 
 /**
  * Opens a space on its writer worker and on the reader workers. The writer opens and configures
- * first (busy timeout, then WAL), and only then do the readers open, together. The M0 storage
+ * first (busy timeout, then WAL), and only then do the readers open, together. The storage
  * bench saw "database is locked" when they all opened at once. On any failure every connection
  * opened so far is closed again.
  */

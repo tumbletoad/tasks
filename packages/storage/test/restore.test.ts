@@ -1,6 +1,5 @@
-// Restore (A1 3.18): into a new folder, and in place with a restore claim (A6 3.5), the crash
-// windows of the in-place swap, and the recovery of a space with a rollback journal (A1
-// 3.18).
+// Restore: into a new folder, and in place with a restore claim, the crash
+// windows of the in-place swap, and the recovery of a space with a rollback journal.
 import {
   copyFileSync,
   existsSync,
@@ -74,7 +73,7 @@ const EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b78
 
 /**
  * A tree is as it was, except for what a read-only open of a closed WAL space leaves beside its
- * database: an empty -wal and the -shm (A1 3.1).
+ * database: an empty -wal and the -shm.
  */
 function expectSameTree(after: Record<string, string>, before: Record<string, string>): void {
   const added = Object.keys(after).filter((f) => !(f in before));
@@ -627,7 +626,7 @@ describe("[A1.5.restore.claim] restore in place claims the copy", () => {
     ]);
     expect(facts.space.nextRef).toBe(5);
     expect(live.space.nextRef).toBe(5);
-    // The commit's time never goes below the previous commit's (A1 3.9), and the lineage says so.
+    // The commit's time never goes below the previous commit's, and the lineage says so.
     expect(commit["at"]).toBeGreaterThanOrEqual(at);
     expect(facts.space.lineage.incarnations.at(-1)).toEqual({
       incarnation: claim.incarnation,

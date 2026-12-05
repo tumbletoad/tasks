@@ -1,4 +1,4 @@
-// Pages by frozen IDs (A1 3.12): `rows_by_ids`. A search cursor freezes an ordered list of task or
+// Pages by frozen IDs: `rows_by_ids`. A search cursor freezes an ordered list of task or
 // learning IDs at a snapshot, and every later page reads its own slice of that list fresh, in one
 // read transaction, with one entry per ID, in order, never fewer:
 //
@@ -7,7 +7,7 @@
 //   task's reference and no content;
 // - `redacted`: an ID with no row at all, with no content.
 //
-// A row leaves its table only through entity redaction (A1 3.11.4: nothing else deletes a row), so
+// A row leaves its table only through entity redaction (nothing else deletes a row), so
 // a missing row is a redacted one, and no `redactions` table is needed to say so; once that table
 // exists, every ID in it has no row either. The caller runs ROWS_BY_IDS_SQL in the page's read
 // transaction, with `$ids` the JSON array of the slice, and decodes the rows here.

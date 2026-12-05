@@ -1,6 +1,6 @@
-// One writer per space across processes (A2 3.4): `<space>/writer.lock`, an empty SQLite file held
+// One writer per space across processes: `<space>/writer.lock`, an empty SQLite file held
 // by an exclusive transaction for as long as the space has a writer, and `<space>/writer.json`
-// beside it naming the holder. A1 3.9's claims keep one writer per space inside a process;
+// beside it naming the holder. The claims keep one writer per space inside a process;
 // this lock keeps one across processes, services, state folders and OS accounts. The OS releases
 // it on any exit, a hard kill and power loss included, so a crashed holder never blocks the next.
 //
@@ -9,7 +9,7 @@
 // runs included, claimSpace, restoreInPlace and recoverSpace. A lock another process holds refuses
 // with SPACE_LOCKED_ELSEWHERE, and the caller reads the holder from writer.json.
 //
-// The technique is the service lock's (A2 3.4, T3 Code's ownership lock, lab row S06): a busy
+// The technique is the service lock's: a busy
 // timeout of 0, `journal_mode = memory` (a held lock leaves no -journal file beside it after a
 // crash), `BEGIN EXCLUSIVE`. A busy lock is tried again with a jittered pause for 250 ms before it
 // counts as held: opens that try at the same moment can each meet another's brief shared lock and
@@ -17,12 +17,12 @@
 // winner without the retry, none with it). A real holder keeps its lock for its whole life, so the
 // retry only delays a refusal.
 //
-// Two rules come with it (A2 3.4):
+// Two rules come with it:
 // - Nothing but SQLite opens writer.lock in this process. SQLite keeps one lock per file and
 //   process and defers closing a descriptor of a locked file; any other open and close of the file
 //   would drop the POSIX lock on Unix. A stat does not open it.
 // - The holder watches the file's identity: a deleted or replaced file means another process could
-//   lock a new one. The lock reports the identity it holds, and the service watches it (M1.08).
+//   lock a new one. The lock reports the identity it holds, and the service watches it.
 //
 // writer.lock guards a folder. A database file with a second name, a hard link or a symbolic link,
 // would be guarded by two locks, and SQLite would keep a -wal beside each name, so such a space is
@@ -84,13 +84,13 @@ const sameFile = (a: FileIdentity, b: FileIdentity): boolean => a.dev === b.dev 
  * "gone" when the file went away before SQLite opened it. Other failures throw.
  *
  * The drivers give no handle to the file they opened, so the identity comes from a stat by the
- * same path after the lock (A1 3.9 takes a claim's identity the same way). On Linux and
+ * same path after the lock, as a claim takes its identity. On Linux and
  * macOS a file renamed over the path between SQLite's open and that stat would give the
  * replacement's identity, which a watch would then never see change. So the path's identity is also
  * read before the open, and a try whose two readings differ counts as busy and is tried again.
  *
  * SQLite never creates the file: it would give it its own default mode masked by the umask
- * (A2 3.2.2 rule 5). The file is created here, exclusively and with exactly `mode`, when it is
+ *. The file is created here, exclusively and with exactly `mode`, when it is
  * missing, and its identity is required before SQLite opens it without `create`. A file removed in
  * between is "gone", and the next try starts again from the exclusive creation.
  */
@@ -142,9 +142,9 @@ function tryLock(driver: SqliteDriver, path: string, mode: number): FileLock | "
  * Takes an exclusive lock on the file at `path`, creating it when missing, through `driver`. Its
  * connection runs nothing but that transaction and never waits. Undefined when another process
  * still holds the lock after `settleMs` of jittered tries; each try closes its connection, so a
- * waiting opener holds nothing that could block another. The service lock (M1.08) uses it too.
+ * waiting opener holds nothing that could block another. The service lock uses it too.
  * A missing file is created with exactly `mode`, whatever the umask: 0600 for a space's
- * writer.lock (A1: the space's files are owner-only), 0644 for service.lock (A2 3.2.3).
+ * writer.lock (the space's files are owner-only), 0644 for service.lock.
  */
 export async function takeFileLock(
   driver: SqliteDriver,
@@ -172,7 +172,7 @@ export async function takeFileLock(
   }
 }
 
-/** Who holds a space's writer.lock, as its writer.json names it (A2 3.4). Never for a log. */
+/** Who holds a space's writer.lock, as its writer.json names it. Never for a log. */
 export interface WriterHolder {
   readonly machine?: string;
   readonly host?: string;
@@ -258,8 +258,8 @@ export function refuseLinkedDatabase(folder: string): void {
 }
 
 /**
- * SPACE_LOCKED_ELSEWHERE with the holder its writer.json named when the refusal came (A2 3.4: the
- * second service names the holder). The holder is for a person's status, never for a log: it holds
+ * SPACE_LOCKED_ELSEWHERE with the holder its writer.json named when the refusal came, as a second
+ * service names the holder. The holder is for a person's status, never for a log: it holds
  * a machine's name and a state folder's path.
  */
 export class SpaceLockedElsewhere extends StorageError {
@@ -367,7 +367,7 @@ export async function takeWriterLock(
   // The exact text this holder wrote: it removes writer.json only while it still reads so.
   const text = `${JSON.stringify({
     machine: facts.machine ?? null,
-    // A6 3.4's host fingerprint arrives with the machine keys.
+    // The host fingerprint arrives with the machine keys.
     host: null,
     pid: process.pid,
     instance: facts.instance ?? null,

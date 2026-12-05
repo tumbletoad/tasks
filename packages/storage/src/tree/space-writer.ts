@@ -16,7 +16,7 @@ import { TreeWriter, type TreeWriterOptions } from "./core.ts";
 const MACHINE_OS = ["linux", "windows", "macos"] as const;
 export type MachineOs = (typeof MACHINE_OS)[number];
 
-/** This machine, from machine.json (A6 3.4). Its record is written on the space's first open. */
+/** This machine, from machine.json. Its record is written on the space's first open. */
 export interface MachineInfo {
   id: Id<"m">;
   name: string;

@@ -1,7 +1,7 @@
-// The secret patterns of A6 3.16.4, in one place: an export refuses a string that matches one
-// (bundle/export.ts), and the write path's warning (M4.03) takes the same list.
+// The secret patterns, in one place: an export refuses a string that matches one
+// (bundle/export.ts), and the write path's warning takes the same list.
 //
-// A6 names each pattern by its prefix. As bare prefixes they would match ordinary words ("task-"
+// Each pattern is named by its prefix. As bare prefixes they would match ordinary words ("task-"
 // holds "sk-"), so each pattern is the token's shape: the prefix at the start of a word, then at
 // least as many token characters as the issuer's shortest real token. Tokens that are random
 // strings of letters and digits must also hold a digit, which no ordinary hyphenated phrase

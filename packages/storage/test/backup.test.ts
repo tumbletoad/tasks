@@ -1,4 +1,4 @@
-// Backups (A1 3.18, the minimal backup set of MIL-02, A7 M1.06): a verified single-step backup
+// Backups: a verified single-step backup
 // taken while writers work, its sidecar, the listing, the leftovers a crash leaves at each point,
 // and the shared bundle limits on `.db.gz` files.
 import {
@@ -206,7 +206,7 @@ describe("[A1.5.backup.under-writers] a backup taken under 10 writers", () => {
     expect(facts.counts["commits"]).toBe(backup.sidecar.seq);
     expect(facts.counts["machines"]).toBe(1);
     expect(facts.counts["tasks"]).toBe(6000 + backup.sidecar.seq - 2);
-    // The restored copy is read-only until it is claimed (A1 3.18).
+    // The restored copy is read-only until it is claimed.
     const opened = openSpace(checked, restored.folder, { role: "reader" });
     expect(opened.readOnlyReasons).toEqual(["read_only_copy"]);
     const one = (sql: string): unknown => Object.values(opened.conn.prepare(sql).get() ?? {})[0];
@@ -479,7 +479,7 @@ describe("[A1.5.backup.crash-windows] a crash or a failure at each point of a ba
     }
     rmSync(dir, { recursive: true });
     // The backup's read-only connection leaves what one leaves on a closed WAL space, an empty
-    // -wal and the -shm (A1 3.1), and changes nothing else.
+    // -wal and the -shm, and changes nothing else.
     const after = treeDigest(folder);
     expect(Object.keys(after).sort()).toEqual([...Object.keys(before), ...SIDECARS].sort());
     for (const [file, hash] of Object.entries(before)) expect(after[file], file).toBe(hash);
@@ -968,7 +968,7 @@ describe("[A1.5.backup.bundle-limits] the shared BundlePolicy on .db.gz files", 
     });
     const ratio = backup.sidecar.size / backup.sidecar.compressed_size;
     // A text-heavy database compresses far beyond a "bomb" ratio, and that is normal: the ratio
-    // is no rule (A1 3.18). This corpus measured about 180:1 with zlib's default level.
+    // is no rule. This corpus measured about 180:1 with zlib's default level.
     expect(ratio).toBeGreaterThan(100);
     const restored = await restoreBackup(checked, backup.file, join(folders.make(), "mira"));
     expect((await readFacts(restored.folder)).counts["tasks"]).toBe(100);

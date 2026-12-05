@@ -1,4 +1,4 @@
-// The shared bundle limits of A1 3.18 (DA-17). One BundlePolicy is used by every side that writes
+// The shared bundle limits. One BundlePolicy is used by every side that writes
 // or reads an archive: the backup writer, the exporter, the restorer and the importer, so TTasks
 // never writes an archive it would refuse to read. Limits bound what extraction actually produces,
 // counted while streaming, never what a header or a sidecar claims.
@@ -48,7 +48,7 @@ export interface BundlePolicy {
   freeSpaceReserveBytes: number;
 }
 
-/** A1 3.18's first values. M3 checks them against the stress corpus (A1 6, open item 5). */
+/** The limits every archive is held to. */
 export const BUNDLE_POLICY: Readonly<BundlePolicy> = Object.freeze({
   maxEntries: 1_000_000,
   maxDatabaseBytes: 16 * GIB,
@@ -121,11 +121,11 @@ export class ExpansionBudget {
 /** The kinds of files an export bundle holds, each with its own limit. */
 export type BundleEntryKind = "database" | "attachment" | "jsonl" | "other";
 
-/** An attachment's blob: `attachments/sha256/<first two hex>/<hash>` (A1 3.18 "Attachments"). */
+/** An attachment's blob: `attachments/sha256/<first two hex>/<hash>`. */
 export const ATTACHMENT_ENTRY = /^attachments\/sha256\/([0-9a-f]{2})\/([0-9a-f]{64})$/;
 
 /**
- * The kind of a bundle entry by its path (A1 3.18's layout), or undefined for a path a bundle
+ * The kind of a bundle entry by its path, or undefined for a path a bundle
  * never holds: an importer refuses those. `view/` holds any relative path below it.
  */
 export function bundleEntryKind(name: string): BundleEntryKind | undefined {
@@ -217,9 +217,9 @@ class Tap extends Transform {
 }
 
 /**
- * A stream into the new file `dest`: created exclusively with exactly FILE_MODE (whatever the umask),
- * flushed to disk before it closes. The creation can throw at once (the file exists, say), so it
- * comes before any source stream is opened: a source stream made first would be left with no
+ * A stream into the new file `dest`: created exclusively with exactly FILE_MODE (whatever the
+ * umask), flushed to disk before it closes. The creation can throw at once (the file exists, say),
+ * so it comes before any source stream is opened: a source stream made first would be left with no
  * listener, and its own error (which holds its path) would end the process.
  */
 export function newPrivateFile(dest: string): WriteStream {
@@ -303,8 +303,8 @@ export interface InflateLimits {
 
 /**
  * Decompresses `source` (a path, or a descriptor the caller holds: pipeInto) into the new file
- * `dest` (owner-only, exclusive, flushed), or only counts and hashes it when `dest` is undefined. It
- * stops as soon as the output passes either limit, so a small archive that expands without end
+ * `dest` (owner-only, exclusive, flushed), or only counts and hashes it when `dest` is undefined.
+ * It stops as soon as the output passes either limit, so a small archive that expands without end
  * never fills a disk or memory. The caller removes a partial `dest`.
  */
 export async function inflateFile(

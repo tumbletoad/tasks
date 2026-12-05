@@ -1,20 +1,20 @@
-// Run records in the space database (A4 3.11, 3.16; A1 3.4): the v1 backend of A4's execution
+// Run records in the space database: the v1 backend of the execution
 // store writes them only through `run.create` and `run.transition`, two operations of the write
 // path, so a run's record, its history and its request's receipt commit together. This module holds
-// what the writer needs beyond its generic machinery: the writer's copy of A4's run rules, the
+// what the writer needs beyond its generic machinery: the writer's copy of the run rules, the
 // statements, the record's JSON columns and the reads the execution store makes.
 //
 // A run is not a child of its task, as a launch is not: its changes carry no task, it moves neither
-// the task's `touched` nor its projection, and it is never on an undo stack (A1 3.6). Its exit never
-// changes its task (A4 3.11.5). It holds task text (the request, the result), so it keeps its
-// task's create from being undone (A1 3.10, history.ts).
+// the task's `touched` nor its projection, and it is never on an undo stack. Its exit never
+// changes its task. It holds task text (the request, the result), so it keeps its
+// task's create from being undone (history.ts).
 import type { Connection, Row } from "../driver.ts";
 import { isId, isNodeId, type Id } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 
 /**
- * The writer's copy of A4's run rules (packages/contracts: RUN_STATES, RUN_EDGES, RUN_REASONS,
+ * The writer's copy of the run rules (packages/contracts: RUN_STATES, RUN_EDGES, RUN_REASONS,
  * RUN_EVIDENCE_FIELDS and the limits). Every execution store checks them before it writes and the
  * writer checks them again, so no caller of the write path can move a run along another edge. A
  * runs test compares the copies (storage never imports contracts).
@@ -99,7 +99,7 @@ export const RUN_EVIDENCE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 export const RUN_PERMISSIONS = ["full-access", "auto-edit", "read-only"] as const;
 
-/** The outcome reasons of the stream parsers (A4 3.11.4), which a result records. */
+/** The outcome reasons of the stream parsers, which a result records. */
 export const RUN_OUTCOMES = [
   "success",
   "agent_error",
@@ -118,13 +118,14 @@ export const RUN_CLEANUPS = ["confirmed", "ended_leftovers", "ended_found"] as c
 
 export const RUN_APP_TOOLS = ["connected", "not-connected", "absent"] as const;
 
-/** A run's error, at most this many UTF-8 bytes (A4 3.11.5). */
+/** A run's error, at most this many UTF-8 bytes. */
 export const RUN_TEXT_MAX_BYTES = 8 * 1024;
 
 /** A run's answer (its result's text), at most this many UTF-8 bytes. */
 export const RUN_RESULT_TEXT_MAX_BYTES = 1024 * 1024;
 
-/** The person's instruction for a run, at most this many UTF-8 bytes (a note's size, A1 3.7). */
+/** The person's instruction for a run, at most this many UTF-8 bytes (a note's size). */
+
 export const RUN_REQUEST_MAX_BYTES = 64 * 1024;
 
 export const RUN_LIMIT_BOUNDS = {
@@ -134,7 +135,7 @@ export const RUN_LIMIT_BOUNDS = {
   budgetUsd: { min: 0, max: 100_000 },
 } as const;
 
-/** A run's evidence: one of A4's keys to a value of that key's kind. */
+/** A run's evidence: one of the run keys to a value of that key's kind. */
 export type RunEvidence = Record<string, string | number | boolean>;
 
 /** A run's limits as the record stores them, in its `spec`. */
@@ -209,7 +210,7 @@ export function sortedJson(value: unknown): string {
   );
 }
 
-/** The one spelling of a detail: the times in A4's state order, the evidence by key. */
+/** The one spelling of a detail: the times in state order, the evidence by key. */
 export function runDetailText(detail: RunDetail): string {
   const at: Record<string, number> = {};
   for (const state of RUN_STATES) {
@@ -249,7 +250,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * Decodes a run row, or SPACE_INVALID naming the column (never the value). The JSON columns are
- * checked for their shape; the execution store checks each key against A4's lists.
+ * checked for their shape; the execution store checks each key against the run lists.
  */
 export function decodeRun(row: Row): RunRow {
   const r = new RowReader("runs", row);

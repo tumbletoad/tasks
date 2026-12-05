@@ -1,11 +1,11 @@
-// Launch records in the space database (A4 3.9, 3.16; A1 3.4): the v1 backend of A4's execution
+// Launch records in the space database: the v1 backend of the execution
 // store writes them only through `launch.create` and `launch.transition`, two operations of the
 // write path, so a launch's record, its history and its request's receipt commit together. This
 // module holds what the writer needs beyond its generic machinery: the statements, the launch
 // reference, the compare-and-set and evidence rules, and the reads the execution store makes.
 //
 // A launch is not a child of its task: its changes carry no task, it moves neither the task's
-// `touched` nor its projection, and it is never on an undo stack (A1 3.6).
+// `touched` nor its projection, and it is never on an undo stack.
 import type { Connection, Row } from "../driver.ts";
 import { StorageError } from "../errors.ts";
 import { isId, isNodeId, type Id, type RandomSource } from "../ids.ts";
@@ -14,8 +14,8 @@ import { OPEN_SETS } from "../schema.ts";
 import { LAUNCH_STATES, type LaunchEvidence, type LaunchState } from "./request.ts";
 
 /**
- * A4 3.9.1's edges. A self edge records evidence only. A4 owns this table (packages/launch:
- * EDGES), and every execution store checks it before it writes; the writer checks it again, so
+ * The launch edges. A self edge records evidence only. packages/launch owns this table
+ * (EDGES), and every execution store checks it before it writes; the writer checks it again, so
  * no caller of the write path can move a launch along another edge. A test compares the two.
  */
 export const LAUNCH_EDGES: Readonly<Record<LaunchState, readonly LaunchState[]>> = {
@@ -27,10 +27,10 @@ export const LAUNCH_EDGES: Readonly<Record<LaunchState, readonly LaunchState[]>>
   unknown: ["confirmed", "failed"],
 };
 
-/** The states recovery reads (A4 3.16.1 `openWork`): not final. */
+/** The states recovery reads (`openWork`): not final. */
 export const OPEN_LAUNCH_STATES = ["prepared", "dispatching", "dispatched"] as const;
 
-/** A1's ID alphabet in upper case. */
+/** The ID alphabet in upper case. */
 const REF_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /**
@@ -60,7 +60,7 @@ export const LAUNCH_SQL = {
 
 /**
  * The check character of four reference symbols: their values weighted 1, 3, 5 and 7, mod 32. Odd
- * weights are invertible mod 32, so a single changed symbol always changes the check (A4 3.1).
+ * weights are invertible mod 32, so a single changed symbol always changes the check.
  */
 export function launchRefCheck(symbols: string): string | undefined {
   if (symbols.length !== 4) return undefined;

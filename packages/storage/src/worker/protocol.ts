@@ -1,4 +1,4 @@
-// The message protocol between a caller and a storage worker (A1 3.9: the main thread holds no
+// The message protocol between a caller and a storage worker (the main thread holds no
 // SQLite connection and talks to the workers over a MessagePort with structured clone).
 //
 // The worker first sends one start-up message: `ready` with the driver report once the start-up
@@ -15,9 +15,9 @@
 // opened the file, the worker has taken the file's identity, and nothing has run on the
 // connection. The caller claims that identity for its process and then sends `proceed`, which
 // configures the connection (and, for a space, runs phase 2 of openSpace), or `close`. A held
-// handle refuses every other request (A1 3.9). For a space's writer, `proceed` also
+// handle refuses every other request. For a space's writer, `proceed` also
 // migrates a space at an older revision on that connection before the write path attaches, or,
-// with the purpose `claim`, claims a read-only copy and closes the connection (M1.06).
+// with the purpose `claim`, claims a read-only copy and closes the connection.
 // `restoreInPlace` and `recoverSpace` run while the caller holds the space's claim. Every one of
 // these takes the space's writer.lock in the worker first (writer-lock.ts), across processes.
 import type { BackupRecord } from "../backup/backup.ts";
@@ -65,15 +65,15 @@ export interface OpenedSpaceInfo {
   /** Empty for the writer, which refuses to open otherwise. */
   readOnlyReasons: readonly ReadOnlyReason[];
   manifestRebuilt: boolean;
-  /** The migration the writer's open ran before it attached the write path (A1 3.17). */
+  /** The migration the writer's open ran before it attached the write path. */
   migration?: MigrationReport;
   /** A claim's result, with its pre-claim backup's name. The worker closed the connection after it. */
   claim?: Claim & { backup: string };
-  /** The space's authority (A1 3.1, A6 3.5): only this machine's writer writes. */
+  /** The space's authority: only this machine's writer writes. */
   authority: { machineId: Id<"m">; epoch: number; incarnation: Id<"ai"> };
   /**
    * The space's last_seq when it opened. With the revision and the authority, it names the state of
-   * the database a failed migration was tried on (A1 3.17).
+   * the database a failed migration was tried on.
    */
   lastSeq: number;
 }
@@ -102,7 +102,7 @@ export type WriterPurpose =
   /** The writer: migrated first when the space's revision is older, then the write path. */
   | { kind: "write"; backupDir?: string }
   /**
-   * A claim of a read-only copy or of another machine's space (A1 3.18): a proven backup into
+   * A claim of a read-only copy or of another machine's space: a proven backup into
    * `backupDir`, the claim commit, then the connection closes.
    */
   | { kind: "claim"; backupDir: string; knownEpochs: number[]; refFloor?: number };
@@ -116,7 +116,7 @@ export interface OpenedFile {
    * numbers.
    */
   file: string | null;
-  /** A space's writer: the writer.lock it holds (A2 3.4), taken before SQLite opened the file. */
+  /** A space's writer: the writer.lock it holds, taken before SQLite opened the file. */
   lock?: LockedFile;
 }
 
@@ -195,17 +195,17 @@ export interface Calls {
     args: { handle: number; actorKind: "human" | "agent"; label: string };
     result: Id<"ac">;
   };
-  /** One write request to a space's writer (A1 3.7). */
+  /** One write request to a space's writer. */
   submit: { args: { handle: number; request: unknown }; result: WriteResult };
-  /** A request's receipt in a writer scope (A1 3.8, A3 3.2.3's `receipt.get`), or null. */
+  /** A request's receipt in a writer scope, for `receipt.get`, or null. */
   receipt: { args: { handle: number; lookup: ReceiptLookup }; result: Receipt | null };
-  /** A launch record (A4 3.16.1), or null. (`id` names the request itself.) */
+  /** A launch record, or null. (`id` names the request itself.) */
   launch: { args: { handle: number; launch: string }; result: LaunchRecord | null };
   /** A machine's launches that are not final: the execution store's `openWork`. */
   openLaunches: { args: { handle: number; machine: string }; result: LaunchRecord[] };
   /** Checks a writer's search index and makes it again when it is damaged (search/remake.ts). */
   repairSearchIndex: { args: { handle: number }; result: "sound" | "remade" | "damaged" };
-  /** A run record (A4 3.16.1), or null. */
+  /** A run record, or null. */
   run: { args: { handle: number; run: string }; result: RunRow | null };
   /** A machine's runs that are not final: the execution store's `openWork`. */
   openRuns: { args: { handle: number; machine: string }; result: RunRow[] };

@@ -3,7 +3,7 @@
 // failure never replaces the failure: its own errors are dropped, so the first error is the one
 // the caller sees, and no native message gets out on the way.
 //
-// Modes: every file and folder storage creates gets exactly the mode A1 names (folders 0700, files
+// Modes: every file and folder storage creates gets exactly its mode (folders 0700, files
 // 0600), set on the new object by descriptor after it is created: the mode given to open or mkdir
 // is masked by the process's umask, which differs per system, and a descriptor follows no link.
 // A file or folder that was already there keeps its mode. Windows keeps the inherited ACL.
@@ -105,7 +105,7 @@ export const NODE_IO: FileIo = {
 
 /**
  * Removes a file or folder left by a failed step, and drops any error doing so: the step's own
- * error is the one that matters. A leftover is named so that M1.10's start-up cleanup finds it.
+ * error is the one that matters. A leftover is named so that the start-up cleanup finds it.
  */
 export function removeQuietly(path: string, io: FileIo = NODE_IO): void {
   try {
@@ -142,9 +142,9 @@ export function fsyncFolder(folder: string, io: FileIo = NODE_IO): void {
   });
 }
 
-/** A1 3.x: space folders and the folders storage makes in or beside them. */
+/** Space folders and the folders storage makes in or beside them. */
 export const FOLDER_MODE = 0o700;
-/** A1: database files and every other file storage writes. */
+/** Database files and every other file storage writes. */
 export const FILE_MODE = 0o600;
 
 /**
@@ -214,10 +214,10 @@ function writeAll(io: FileIo, fd: number, data: Uint8Array): void {
 }
 
 /**
- * Writes `name` in `folder` atomically (A1 3.1): the UTF-8 bytes to a temporary file
+ * Writes `name` in `folder` atomically: the UTF-8 bytes to a temporary file
  * `.<name>.tmp-<random>`, every byte written, fsync, rename over the old file, fsync of the folder.
  * A crash leaves the old file or the new one, never a part, and at most a temporary file, which
- * M1.10's start-up cleanup removes. A failure removes the temporary file and throws the first error.
+ * the start-up cleanup removes. A failure removes the temporary file and throws the first error.
  */
 export function writeFileAtomic(
   folder: string,
@@ -329,7 +329,7 @@ const COPY_CHUNK = 4 * 1024 * 1024;
 
 /**
  * Publishes the complete, flushed file `source` under the new name `dest` without replacing
- * anything there (A1 3.18): a hard link, or where the file system makes none (FAT, exFAT, some
+ * anything there: a hard link, or where the file system makes none (FAT, exFAT, some
  * synced drives), a new file created exclusively with FILE_MODE and filled with a copy, flushed.
  * A rename is never used, because it replaces what is at its target. Anything at `dest` fails with
  * Node's EEXIST and stays as it is. `source` keeps its name: the caller removes it. A copy that

@@ -1,4 +1,4 @@
-// Putting a rebuilt space folder in the place of a live one (A1 3.18 "Restore in place"): restore
+// Putting a rebuilt space folder in the place of a live one: restore
 // in place and the recovery of a space with a rollback journal both build the new folder complete
 // beside the live one, then swap the two by name. No OS renames a folder over a folder that holds
 // files, so the swap is two renames, and the names say how far it got:
@@ -17,8 +17,8 @@
 //   `<slug>.replaced-<T>` and a complete `.<slug>.restoring-<T>` with the same T are both there.
 //   finishInterruptedRestore completes the swap.
 // The new folder is complete, claimed and verified before step 1, so no crash exposes a half-built
-// or unclaimed space under the space's name. M1.08 runs finishInterruptedRestore before it opens a
-// space, and M1.10's leftover cleanup lists the other names.
+// or unclaimed space under the space's name. The service runs finishInterruptedRestore before it
+// opens a space, and the CLI's leftover cleanup lists the other names.
 //
 // A swap the caller rejects after step 1 (SwapHooks.afterMoveAside: on Windows the space was
 // written while the writer.lock had ended for the swap) moves the live folder back. When that
@@ -131,7 +131,7 @@ function markRejected(staging: string): void {
 const isDirectory = (path: string): boolean =>
   fsCall(() => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true);
 
-/** The points M1.07's crash harness kills at. */
+/** The points the crash harness kills at. */
 export type SwapPoint = "moved-aside" | "moved-into-place";
 
 export interface SwapResult {
@@ -206,7 +206,8 @@ const REPLACED = /^(.+)\.replaced-(\d{8}T\d{6}\.\d{3}Z)$/;
 /**
  * Completes a restore in place or a recovery that a crash interrupted (see above), for the space
  * at `folder`: a missing space folder whose complete new folder and replaced folder are both
- * there is moved into place. Anything else is left alone. Run it before the space opens, while nothing else works on it.
+ * there is moved into place. Anything else is left alone. Run it before the space opens, while
+ * nothing else works on it.
  */
 export function finishInterruptedRestore(folder: string): ResumeReport {
   const live = checkSpacePath(folder);

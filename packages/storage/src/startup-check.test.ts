@@ -14,7 +14,7 @@ const good: Capabilities = {
 describe("[A1.5.driver.startup-check] the start-up check's verdict on probe results", () => {
   test("a build with every capability passes", () => {
     expect(capabilityProblems(good)).toEqual([]);
-    // The fallback's SQLite (better-sqlite3 13.0.3, A1 3.19) passes too.
+    // The fallback's SQLite (better-sqlite3 13.0.3) passes too.
     expect(capabilityProblems({ ...good, sqliteVersion: "3.53.4" })).toEqual([]);
   });
 

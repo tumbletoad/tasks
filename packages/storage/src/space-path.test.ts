@@ -1,4 +1,4 @@
-// The space path rules (A1 3.1): an absolute path whose folder name is
+// The space path rules: an absolute path whose folder name is
 // a portable slug, and on Windows no component Windows would silently change or refuse.
 import { describe, expect, test } from "vitest";
 import { StorageError } from "./errors.ts";

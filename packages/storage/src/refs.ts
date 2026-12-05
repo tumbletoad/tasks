@@ -1,8 +1,8 @@
-// Short references (A1 3.3): a task's `M-14` from the space's prefix and counter, and a note's or
+// Short references: a task's `M-14` from the space's prefix and counter, and a note's or
 // log entry's per-task ordinal, `n2` or `l1`. References are aliases for people and agents, never
 // identity. The writer allocates them inside the creating transaction. The single writer worker
-// (A1 3.9) is what makes that safe under concurrency, so this module only reads and moves the
-// counter of the transaction it runs in. M1.04's write path calls these from its handlers.
+// is what makes that safe under concurrency, so this module only reads and moves the
+// counter of the transaction it runs in. The write path calls these from its handlers.
 import type { Connection } from "./driver.ts";
 import { misuse, StorageError } from "./errors.ts";
 import { RANGES, REF_PREFIX, invalidValue } from "./rows.ts";
@@ -62,7 +62,7 @@ export function parseEntryRef(text: unknown): { kind: EntryKind; ordinal: number
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /**
- * The default prefix for a new space (A1 3.3): the first letter of its name, with a second letter
+ * The default prefix for a new space: the first letter of its name, with a second letter
  * when another space on this machine already uses it. The letters are the name's ASCII letters
  * after its accents are removed. A name without letters starts from S (space). When every
  * one- and two-letter candidate is taken, three letters follow.
@@ -97,7 +97,7 @@ function requireWrite(conn: Connection): void {
 
 /**
  * Takes the space's next task reference and moves the counter on, inside the caller's write
- * transaction. References are never reused (A1 3.3): the counter only grows, and it stops with
+ * transaction. References are never reused: the counter only grows, and it stops with
  * STORAGE_CONSTRAINT after 9,999,999,999, the largest reference the wire format carries. The
  * counter then holds one more, which means "used up". A counter above that was never written by
  * Tasks: SPACE_INVALID.

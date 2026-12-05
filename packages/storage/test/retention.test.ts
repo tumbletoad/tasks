@@ -1,4 +1,4 @@
-// When a daily backup is due and which backups retention keeps (A1 3.18). Pure functions of a
+// When a daily backup is due and which backups retention keeps. Pure functions of a
 // listing and a clock, tested on built listings, then applied to real files once.
 import {
   chmodSync,
@@ -727,7 +727,7 @@ describe("[A1.5.backup.histories] no history's backups are judged by another's",
   });
 });
 
-describe("[A1.5.backup.rotation] rotation removes only what A1's retention allows", () => {
+describe("[A1.5.backup.rotation] rotation removes only what retention allows", () => {
   const KINDS: BackupKind[] = ["daily", "manual", "pre-migrate"];
   const STATES: ListedBackup["state"][] = ["ok", "ok", "ok", "missing_data", "invalid_sidecar"];
 

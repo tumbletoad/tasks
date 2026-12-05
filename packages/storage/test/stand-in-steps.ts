@@ -3,7 +3,7 @@
 // later tree step will: a table, a column on the tasks and an index, and it raises the undo floor.
 // It also empties the search index, as a step that changes what the documents read leaves it
 // stale: only the runner's rebuild after the steps fills it again.
-// A tree space made by this build (1.1) migrates to it on its writer's open. The failing variants
+// A tree space made by this build migrates to it on its writer's open. The failing variants
 // of 1.2 fail midway through their `up`, in their `verify`, or leave a broken foreign key behind.
 // A failing 1.3 after the 1.2 serves the tests of an update whose second migration fails.
 import type { Connection } from "../src/driver.ts";

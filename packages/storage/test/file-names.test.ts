@@ -1,4 +1,4 @@
-// How a file name reaches SQLite (A1 3.19, review round three). The
+// How a file name reaches SQLite. The
 // rule: every file name this package hands SQLite is one literal file-system path, and a writer's
 // claim is computed from that same path. A file: URI, a path that starts with file:, a relative
 // path and a path with ? or # are all paths, so SQLite acts on exactly the file the claim names.

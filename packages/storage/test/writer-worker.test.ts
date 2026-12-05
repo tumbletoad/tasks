@@ -1,4 +1,4 @@
-// The writer worker (A1 3.9; A7 3.8 M1.04): openSpace runs inside the
+// The writer worker: openSpace runs inside the
 // storage worker, one writer per space in the process, a space's writer takes operations only,
 // each request is answered however long the worker takes, and the queue has a size limit.
 import { createHash } from "node:crypto";
@@ -136,7 +136,7 @@ describe("[A1.5.writer.worker] one writer per file: the claim holds the file SQL
     expect((await opening).code).toBe("SPACE_WRITER_TAKEN");
     expect(existsSync(join(created.folder, MANIFEST_FILE))).toBe(true);
     await other.close();
-    // While the database has a second name, its space's writer is refused for that alone (M1.08).
+    // While the database has a second name, its space's writer is refused for that alone.
     expect((await rejection(w1.openSpaceWriter(created.folder, { machine: MACHINE }))).code).toBe(
       "SPACE_DATABASE_LINKED",
     );
@@ -264,7 +264,7 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     }
     // The copy has the same space ID: refused before any writable connection opens it, so its
     // missing space.json is not rebuilt and its database keeps its bytes. The read-only open that
-    // read the space ID leaves what A1 3.1 allows such an open on a WAL database to leave:
+    // read the space ID leaves only what such an open on a WAL database may leave:
     // a 0-byte -wal and a 32 KiB -shm, and nothing else.
     const copy = join(copyParent, "mira");
     rmSync(join(copy, MANIFEST_FILE));
@@ -278,7 +278,8 @@ describe("[A1.5.writer.worker] the writer worker", () => {
     expect(await lastSeq(copy)).toBe(1);
     // A hard link to the database is the same file under another name, in another folder too.
     // A plain writer's claim refuses it; a space's writer is refused before its claim, for the
-    // second name alone (M1.08: writer.lock guards a folder), and the space is left untouched.
+    // second name alone (writer.lock guards a folder), and the space is left untouched.
+
     const linked = join(temp.make(), "linked");
     mkdirSync(linked);
     linkSync(join(created.folder, "space.db"), join(linked, "space.db"));
@@ -415,8 +416,8 @@ function snapshot(dir: string): Record<string, string> {
 }
 
 /**
- * `after` is `before` byte for byte, with nothing new but the files named in `extra` (A1
- * 3.1: a read-only open of a closed WAL space leaves an empty -wal and the -shm).
+ * `after` is `before` byte for byte, with nothing new but the files named in `extra` (a read-only
+ * open of a closed WAL space leaves an empty -wal and the -shm).
  */
 function expectUnchanged(
   before: Record<string, string>,

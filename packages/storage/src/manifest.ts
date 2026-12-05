@@ -1,9 +1,9 @@
-// space.json (A1 3.1): a hint that lets tools identify a space and refuse a too-new format before
+// space.json: a hint that lets tools identify a space and refuse a too-new format before
 // opening SQLite. The database wins on every field except space_id.
 //
-// The file holds two kinds of field, read apart from each other (A1 3.1):
+// The file holds two kinds of field, read apart from each other:
 // - The SAFETY fields guard an open: `space_id` (which space the folder holds), `format`,
-//   `min_reader` and `min_writer` (A1 3.17). Each is read on its own, so one damaged field never
+//   `min_reader` and `min_writer`. Each is read on its own, so one damaged field never
 //   switches off another: a valid safety field is always honoured, whatever else is damaged.
 // - The DESCRIPTION (`name`, `authority`, `lineage`, `transfer`, `written_by`) copies the database
 //   and is rebuilt from it.
@@ -37,7 +37,7 @@ export const DATABASE_FILE = "space.db";
 export const MANIFEST_MAX_BYTES = 64 * 1024;
 
 /**
- * The marker that makes a JSON file a space manifest, and its version. The key is A1 3.1's
+ * The marker that makes a JSON file a space manifest, and its version. The key is the manifest's
  * literal. It is a format constant, so it stays when the placeholder product name changes.
  */
 export const MANIFEST_MARKER = "tasks_space";
@@ -66,7 +66,7 @@ export interface ManifestSafety {
 
 export type ManifestRead =
   | { state: "missing" }
-  /** A manifest version newer than this build knows: refused before SQLite opens (A1 3.1). */
+  /** A manifest version newer than this build knows: refused before SQLite opens. */
   | { state: "newer" }
   | {
       state: "present";
@@ -94,7 +94,8 @@ const PRERELEASE_MAX = 64;
 /**
  * Whether `value` is an app version: three numbers without leading zeros, and optionally a
  * pre-release of dot-separated identifiers, each non-empty, from `[0-9A-Za-z-]`, and without a
- * leading zero when it is numeric (SemVer 2.0.0 items 2 and 9). At most 64 characters of pre-release.
+ * leading zero when it is numeric (SemVer 2.0.0 items 2 and 9). At most 64 characters of
+ * pre-release.
  */
 export function isAppVersion(value: unknown): value is string {
   return parseAppVersion(value) !== undefined;
@@ -255,8 +256,8 @@ export function readManifest(folder: string, io: FileIo = NODE_IO): ManifestRead
  * The lineage grows by one entry with every claim, restore claim and transfer, and the database
  * keeps all of them. space.json, which a reader takes in at most MANIFEST_MAX_BYTES, carries the
  * newest entries that fit: when the whole lineage would pass the limit, the oldest entries are
- * left out of the file, and the newest one, the current authority's, always stays (A1
- * 3.1). The cut depends on the database alone, so the same database always gives the
+ * left out of the file, and the newest one, the current authority's, always stays.
+ * The cut depends on the database alone, so the same database always gives the
  * same file and an open does not rewrite it.
  */
 export function manifestFor(space: SpaceRow, step: SchemaStep, appVersion: string): SpaceManifest {
@@ -303,7 +304,7 @@ function manifestWithLineage(
   };
 }
 
-/** The file's text: two-space JSON with a final newline, keys in A1 3.1's order. */
+/** The file's text: two-space JSON with a final newline, keys in the manifest's order. */
 export const manifestText = (manifest: SpaceManifest): string =>
   `${JSON.stringify(manifest, null, 2)}\n`;
 

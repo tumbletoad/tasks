@@ -1,4 +1,4 @@
-// Row decoders and the integer domain (A1 3.4). The driver reads an INTEGER
+// Row decoders and the integer domain. The driver reads an INTEGER
 // as a number within ±(2^53 − 1) and as a bigint beyond. Every INTEGER column TTasks writes holds a
 // count, a flag, a sequence number, a reference, an ordinal or a millisecond instant inside the
 // ranges below, so a decoder refuses a bigint, a fraction, a value of another type or a value out
@@ -106,9 +106,9 @@ export class RowReader {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The space row (A1 3.4)
+// The space row
 
-/** How an authority incarnation began (A1 3.1, A6 3.5). */
+/** How an authority incarnation began. */
 export const LINEAGE_KINDS = [
   "create",
   "transfer",
@@ -170,7 +170,7 @@ export function isSpaceName(value: unknown): value is string {
   return true;
 }
 
-/** 1 to 6 upper-case ASCII letters (A1 3.3). */
+/** 1 to 6 upper-case ASCII letters. */
 export const REF_PREFIX = /^[A-Z]{1,6}$/;
 
 function decodeLineageEntry(value: unknown): LineageEntry | undefined {
