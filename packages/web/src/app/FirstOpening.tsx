@@ -5,7 +5,8 @@
 // starts to show; only the first welcome's button that makes a new space waits, for its lines to
 // be read. Enter goes on, Escape goes back where there is a way back. The space switcher's New
 // space uses the same form without any of this. The spaces found in the folder new spaces go to
-// are offered on the welcome and in Open your space, by name.
+// are offered on the welcome and in Open your space, by name. The first opening shows once they are
+// known: arriving after the welcome, they would move its buttons from under a press.
 import { useNavigate } from "@tanstack/react-router";
 import {
   useId,
@@ -115,6 +116,7 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
     go(back);
   };
 
+  if (found === undefined) return <main className={styles.stage} />;
   return (
     <main className={styles.stage}>
       {/* A new key per step: each one arrives afresh, with the same movement. */}
@@ -167,7 +169,7 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
             />
             <SpaceForm
               mode={step.kind === "name" ? "new" : "open"}
-              found={found ?? null}
+              found={found}
               onMade={(made) => {
                 go({ kind: "apps", made });
               }}
