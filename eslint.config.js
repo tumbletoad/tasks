@@ -115,8 +115,7 @@ const ENV_MESSAGE =
  */
 const noLoadTimeFolders = [
   {
-    selector:
-      "Program > * CallExpression[callee.name='mkdtempSync']:not(:function CallExpression)",
+    selector: "Program > * CallExpression[callee.name='mkdtempSync']:not(:function CallExpression)",
     message:
       "Make a test's temporary folder in beforeAll or a test: collecting the tests loads the file and runs no hook that would remove it.",
   },
