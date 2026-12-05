@@ -72,6 +72,39 @@ describe("[A5.3.15.web.overlay-move] a move's overlay puts the task where the se
     expect(under(pending.view(confirmed), "p_to")).toEqual(["t_a", "t_b", "t_m", "t_n"]);
   });
 
+  test("its steps, at any depth, show with it in the new project and keep their places; a step moved to a project is a task there", () => {
+    const step = (id: string, above: string, position: string): TaskRow => ({
+      ...task(id, "p_from", position),
+      above,
+    });
+    const family = new Map(confirmed);
+    for (const row of [
+      step("t_s1", "t_m", "a0"),
+      step("t_s2", "t_m", "a1"),
+      step("t_s3", "t_s1", "a0"),
+    ]) {
+      family.set(row.id, row);
+    }
+    const pending = new Pending();
+    pending.add("r1", { tasks: [{ id: "t_m", set: { parent: "p_to" } }] });
+    const shown = pending.view(family);
+    expect(under(shown, "p_from")).toEqual(["t_n"]);
+    expect(new Set(under(shown, "p_to"))).toEqual(
+      new Set(["t_a", "t_b", "t_m", "t_s1", "t_s2", "t_s3"]),
+    );
+    expect(["t_s1", "t_s2", "t_s3"].map((id) => shown.get(id)?.position)).toEqual([
+      "a0",
+      "a1",
+      "a0",
+    ]);
+    expect(shown.get("t_s3")?.above).toBe("t_s1");
+
+    pending.add("r2", { tasks: [{ id: "t_s2", set: { parent: "p_empty" } }] });
+    const alone = pending.view(family).get("t_s2");
+    expect(alone?.parent).toBe("p_empty");
+    expect(alone !== undefined && "above" in alone).toBe(false);
+  });
+
   test("a move into an empty project, or to where it already is, keeps its place", () => {
     const pending = new Pending();
     pending.add("r1", { tasks: [{ id: "t_m", set: { parent: "p_empty" } }] });
