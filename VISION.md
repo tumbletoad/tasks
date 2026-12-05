@@ -70,7 +70,7 @@ The work lives on your own computer, apart from the app, and stays readable with
 
 Agents act within limits the person sets. Words that arrive from outside, in an email, a ticket or a web page, are something to read, never an order to follow. The same holds for a page an agent wrote: it is knowledge, and only the person's own notes for agents and their skills are instructions. Starting an agent, letting it run by itself and changing what agents may do stay with the person.
 
-A space has one home, and only the home writes. Today the home is your computer, and the phone and other devices reach it there. Later a space may live on a server, so that one person's several computers, or a team, share it. The rule stays the same, and a hosted space can always come home.
+A space lives in one place. Today that is your computer, and the phone and other devices reach it there. Later a space may live on a server, so that one person's several computers, or a team, share it. A hosted space can always come home.
 
 ## What TTasks is not
 
@@ -78,11 +78,11 @@ It is not a wiki with a task list attached. It opens on Today, and a task is one
 
 It does not ask a person to approve what agents write before they may write it. It keeps the way back instead.
 
-It never merges two edited copies of a space. One home writes, so there is never a conflict between copies to resolve.
+It never asks you to resolve a conflict between two copies of a space. A space lives in one place.
 
 ## Look, mood and character
 
-Ink on paper, with colour that has a job. The theme follows the machine unless a person chooses one. Sumi, the dark theme, is deep warm greys with comfortable, legible text. Washi, the light theme, brings the openness of a pale page. Both should feel composed enough to leave open through a working day. The palette is small and chosen to sit well together, as the colours of ink on paper or of a good e-ink display do: moss, a seal's red, ochre, indigo, wisteria. None of them is harsh or vivid.
+Ink on paper, with colour that has a job. The theme follows the machine unless a person chooses one. Sumi, the dark theme, is deep warm greys with comfortable, legible text. Washi, the light theme, brings the openness of a pale page. Both should feel composed enough to leave open through a working day. The palette is small and chosen to sit well together, as the colours of ink on paper or of a good e-ink display do: moss, a seal's red, ochre, indigo, wisteria, celadon. None of them is harsh or vivid.
 
 The mood is attentive, grounded and quietly capable. Typography is even and readable. Headings guide rather than announce. Space separates ideas without making useful information feel far away. Colour has a job: it shows where you are, what comes first, what is late, what waits and who is asking, so the eye lands on the right thing without reading every line. A colour keeps one meaning wherever it appears. A page that is all grey is not calm, it is hard to read. Words and shapes carry that meaning too.
 
@@ -92,7 +92,7 @@ Each device is met with its own hands. On a computer TTasks is made for a mouse 
 
 The mark is a gate: two T's side by side, two posts under one beam, as a gate stands at the start of a path. It is drawn plainly, as two letters, in ink or as a seal.
 
-The Zen inspiration is a practice of restraint: remove what does not help, keep what gives the work meaning, leave room for attention. It does not require religious imagery or a collection of Japanese decorative motifs. The gate is the one motif the product allows itself, and it stays a mark: it is not repeated as decoration. The TumbleToad identity, and any nature or amphibian touch, should support this feeling lightly, rather than make the workspace busy or childish.
+The Zen inspiration is a practice of restraint: remove what does not help, keep what gives the work meaning, leave room for attention. It does not require religious imagery or a collection of Japanese decorative motifs. The gate is the one motif the product allows itself, and it stays a mark: it is not repeated as decoration.
 
 ## Voice
 
@@ -121,4 +121,4 @@ Before accepting a design, ask:
 
 When visual quiet and practical usefulness pull apart, preserve usefulness and find a quieter way to express it.
 
-When speed and a more useful, more complete or more dependable product pull apart, keep the product. A target for speed, memory or size is a guide chosen before anyone had used the thing: real use decides what it should be.
+When speed and a more useful, more complete or more dependable product pull apart, keep the product.
