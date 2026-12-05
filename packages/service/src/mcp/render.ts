@@ -932,7 +932,10 @@ function subtaskInstructions(above: SubtaskOf | undefined, calls: Calls): string
 
 /** The user's notes to agents from above a task: its tasks' if it is a subtask, then the levels'. */
 const aboveInstructions = (
-  result: { readonly subtask_of?: SubtaskOf | undefined; readonly trail?: readonly Level[] | undefined },
+  result: {
+    readonly subtask_of?: SubtaskOf | undefined;
+    readonly trail?: readonly Level[] | undefined;
+  },
   calls: Calls,
 ): string[] => [
   ...subtaskInstructions(result.subtask_of, calls),

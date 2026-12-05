@@ -449,7 +449,8 @@ export async function spaceCommand(
       case "claim":
       case "recover": {
         const o = options(rest, [], []);
-        if (o.positional.length > 1) throw new UsageError(`${CLI_NAME} space ${sub} takes one <space>`);
+        if (o.positional.length > 1)
+          throw new UsageError(`${CLI_NAME} space ${sub} takes one <space>`);
         // Unnamed, `recover` takes the one space that needs a recovery and `claim` the one it takes,
         // before the default.
         const prefer: Unnamed["prefer"] =
@@ -503,7 +504,8 @@ export async function spaceCommand(
       }
       case "backups": {
         const o = options(rest[0] === "list" ? rest.slice(1) : rest, [], []);
-        if (o.positional.length > 1) throw new UsageError(`${CLI_NAME} space backups takes one <space>`);
+        if (o.positional.length > 1)
+          throw new UsageError(`${CLI_NAME} space backups takes one <space>`);
         const result = await call("space/backups", { space: await which(o.positional[0]) });
         out(result, () => {
           const all = result["backups"] as Record<string, unknown>[];
@@ -539,7 +541,8 @@ export async function spaceCommand(
       }
       case "export": {
         const o = options(rest, ["--mode", "--to"], ["--with-jsonl"]);
-        if (o.positional.length > 1) throw new UsageError(`${CLI_NAME} space export takes one <space>`);
+        if (o.positional.length > 1)
+          throw new UsageError(`${CLI_NAME} space export takes one <space>`);
         const result = await call("space/export", {
           space: await which(o.positional[0]),
           ...(o.values.has("--mode") ? { mode: o.values.get("--mode") } : {}),
@@ -641,7 +644,8 @@ export async function spaceCommand(
       }
       case "rescue": {
         const o = options(rest, [], []);
-        if (o.positional.length > 1) throw new UsageError(`${CLI_NAME} space rescue takes one <space>`);
+        if (o.positional.length > 1)
+          throw new UsageError(`${CLI_NAME} space rescue takes one <space>`);
         const result = await call("space/rescue", { space: await which(o.positional[0]) });
         out(result, () => {
           const rescue = result["rescue"] as Record<string, unknown>;

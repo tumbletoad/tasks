@@ -27,8 +27,7 @@ import type { Globals } from "./args.ts";
 import { currentFolder, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 
-export const UPDATE_USAGE =
-  `${CLI_NAME} update [--yes] [--stop-runs], ${CLI_NAME} update --check, ${CLI_NAME} update --from <archive> [--yes] [--stop-runs], ${CLI_NAME} update --rollback [--yes] [--stop-runs] or ${CLI_NAME} update --repair [--yes] [--stop-runs]`;
+export const UPDATE_USAGE = `${CLI_NAME} update [--yes] [--stop-runs], ${CLI_NAME} update --check, ${CLI_NAME} update --from <archive> [--yes] [--stop-runs], ${CLI_NAME} update --rollback [--yes] [--stop-runs] or ${CLI_NAME} update --repair [--yes] [--stop-runs]`;
 
 interface Answers {
   readonly yes: boolean;
