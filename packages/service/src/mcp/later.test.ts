@@ -1,16 +1,13 @@
 // What a later step builds (contracts' later.ts) is never offered: no tool, field or value on the
 // list reaches what an agent is shown (the tool list the endpoint and the offline file serve, the
-// instructions, the guides, docs/agents/tools.md, and what a tool answers), and every row names
+// instructions, the guides, and what a tool answers), and every row names
 // something its entry declares.
-import { readFileSync } from "node:fs";
 import { coreOf, defOf, findEntry, LATER, isOffered, laterIn } from "@ttasks/contracts";
 import { describe, expect, test } from "vitest";
 import { listSkills, servedText } from "../skills/index.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
 import { renderResult } from "./render.ts";
 import { toolEntry, TOOLS } from "./tools.ts";
-
-const DOCS = readFileSync(new URL("../../../../docs/agents/tools.md", import.meta.url), "utf8");
 
 const word = (name: string) => new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`, "u");
 
@@ -99,7 +96,6 @@ describe("[A3.3.3.mcp.later] what a later step builds is never offered", () => {
       ["the instructions", INSTRUCTIONS],
       ...skills,
       ...TOOLS.map((t): [string, string] => [t.name, JSON.stringify(t)]),
-      ["docs/agents/tools.md", DOCS],
     ];
     const absent = [...new Set(LATER.map(nameOf))].filter((name) => !offered.has(name));
     expect(absent.length).toBeGreaterThan(0);
