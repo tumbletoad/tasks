@@ -5,7 +5,7 @@
 // temporary folders only.
 import { join } from "node:path";
 import { newTicket } from "@ttasks/launch";
-import { CAN_HOLD_FILES, holdFile } from "@ttasks/testkit";
+import { CAN_HOLD_FILES, holdFile, SHIM_RUNS } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { namedBy } from "../src/hub/named.ts";
 import type { LiveRun } from "../src/runs/service.ts";
@@ -41,7 +41,7 @@ async function launched(label: string) {
 const unreadableEvents = (home: string) =>
   readLog(home).filter((line) => line["ev"] === "launch.file_unreadable");
 
-describe.skipIf(!CAN_HOLD_FILES)(
+describe.skipIf(!CAN_HOLD_FILES || !SHIM_RUNS)(
   "[A3.3.7.binding.ticket] a launch file held as its service starts again",
   () => {
     test(

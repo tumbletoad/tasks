@@ -10,8 +10,9 @@ import { checkVersionFolder } from "../../packages/service/src/version/folder.ts
 import { fork, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe as suite, expect, test } from "vitest";
 import {
+  HAS_INSTALLER,
   fired,
   holdInstallLock,
   linkTarget,
@@ -37,6 +38,9 @@ import {
   useInstallFolder,
   work,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 /** Holds update.lock as a running update does (packages/service/test/lock-racer.ts). */
 const RACER = fileURLToPath(new URL("../../packages/service/test/lock-racer.ts", import.meta.url));

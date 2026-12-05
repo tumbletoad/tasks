@@ -8,8 +8,9 @@ import { chmodSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } fr
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { checkVersionFolder } from "../../packages/service/src/version/folder.ts";
 import { join } from "node:path";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe as suite, expect, test } from "vitest";
 import {
+  HAS_INSTALLER,
   fired,
   grantUsers,
   lookAlikeFolder,
@@ -33,6 +34,9 @@ import {
   useInstallFolder,
   work,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("replace");
 

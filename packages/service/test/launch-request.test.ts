@@ -27,13 +27,16 @@ import {
   type SpawnRequest,
   type SpawnedProcess,
 } from "@ttasks/launch";
-import { FAKE_CLI_AGENT, type CliAgentReport } from "@ttasks/testkit";
+import { FAKE_CLI_AGENT, posixProcesses, SHIM_RUNS, type CliAgentReport } from "@ttasks/testkit";
 import { opCall } from "../src/ops/index.ts";
 import { bridge, type HostPatch } from "./agents.ts";
 import { instanceToml, tempRoot, waitFor } from "./harness.ts";
 import { bridgeContext } from "./mcp-helpers.ts";
 import { classSession, errorOf, grantHome } from "./ops-helpers.ts";
 import { CLI_BIN, LONG_MS, ShimLab } from "./shim-harness.ts";
+
+/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
+const testShim = test.skipIf(!SHIM_RUNS);
 
 const WINDOWS = process.platform === "win32";
 const DAY_MS = 24 * 60 * 60_000;
@@ -360,49 +363,31 @@ function filesOutsideWith(r: Rig, marker: string): string[] {
 }
 
 /**
- * The command lines of every process this account can read now: Linux's /proc, Windows' process
- * table through CIM. Undefined where the system offers no such list to this test.
+ * The command lines of every process this account can read now, on Windows from its process table
+ * through CIM.
  */
-async function commandLines(): Promise<string[] | undefined> {
-  if (process.platform === "linux") {
-    const lines: string[] = [];
-    for (const entry of readdirSync("/proc")) {
-      if (!/^\d+$/u.test(entry)) continue;
-      try {
-        lines.push(
-          readFileSync(join("/proc", entry, "cmdline"), "utf8")
-            .split("\0")
-            .join(" "),
-        );
-      } catch {
-        // Gone, or not this account's.
-      }
-    }
-    return lines;
-  }
-  if (WINDOWS) {
-    // Asked without blocking this process, where the service runs.
-    const child = spawn(
-      powershellPath(process.env),
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.CommandLine }",
-      ],
-      { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
-    );
-    let out = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      out += chunk;
-    });
-    const code = await new Promise<number | null>((resolve) => {
-      child.once("exit", resolve);
-    });
-    if (code !== 0) throw new Error("the process list could not be read");
-    return out.split(/\r?\n/u);
-  }
-  return undefined;
+async function commandLines(): Promise<string[]> {
+  if (!WINDOWS) return posixProcesses().map((p) => p.command);
+  // Asked without blocking this process, where the service runs.
+  const child = spawn(
+    powershellPath(process.env),
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.CommandLine }",
+    ],
+    { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
+  );
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    out += chunk;
+  });
+  const code = await new Promise<number | null>((resolve) => {
+    child.once("exit", resolve);
+  });
+  if (code !== 0) throw new Error("the process list could not be read");
+  return out.split(/\r?\n/u);
 }
 
 /**
@@ -411,10 +396,8 @@ async function commandLines(): Promise<string[] | undefined> {
  */
 async function expectOnlyInSpace(r: Rig, marker: string): Promise<void> {
   const lines = await commandLines();
-  if (lines !== undefined) {
-    expect(lines.length).toBeGreaterThan(1);
-    expect(lines.filter((line) => line.includes(marker))).toEqual([]);
-  }
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.filter((line) => line.includes(marker))).toEqual([]);
   for (const request of opened) {
     for (const arg of request.argv) expect(decodeURIComponent(arg)).not.toContain(marker);
   }
@@ -443,7 +426,7 @@ async function expectOnTask(
 
 describe("[A4.5.routes.request] what a person types before Open is on the task at the click, reaches the agent through TTasks, and never a command line, a link, a log or a file outside the space", () => {
   for (const instance of ["claude", "codex"] as const) {
-    test(
+    testShim(
       `${instance}'s terminal route: the brief points at the request, the fake agent reads it with show --launch, the same each time, and the rest is in the note`,
       { timeout: 600_000 },
       async () => {
@@ -480,7 +463,7 @@ describe("[A4.5.routes.request] what a person types before Open is on the task a
     );
   }
 
-  test(
+  testShim(
     "a second Open of the app while its launch opens or its agent runs is that launch, and its words are a note of the person's; Open another starts a second session",
     { timeout: 600_000 },
     async () => {

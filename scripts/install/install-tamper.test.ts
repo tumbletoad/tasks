@@ -5,8 +5,8 @@
 // a refused download ran nothing: each writes a file when it runs, in any way, and the canary
 // folder must stay empty. One file per part (install-*.test.ts), so the parts run side by side.
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
-import { downloadCases, installerIn, listing, VERIFIERS } from "./test/kit.ts";
+import { describe as suite, expect, test } from "vitest";
+import { HAS_INSTALLER, downloadCases, installerIn, listing, VERIFIERS } from "./test/kit.ts";
 import {
   base,
   canary,
@@ -18,6 +18,9 @@ import {
   useInstallFolder,
   work,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("tamper");
 

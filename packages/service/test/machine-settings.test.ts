@@ -123,7 +123,8 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
     },
   );
 
-  test(
+  // Open's terminal adapters serve Linux and Windows; macOS has none yet (TerminalLauncher.ready).
+  test.skipIf(process.platform === "darwin")(
     "Open's terminal: which one and why, a choice among those found, and back to the default",
     SLOW,
     async () => {

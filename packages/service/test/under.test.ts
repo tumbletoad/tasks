@@ -11,7 +11,10 @@ import { AGENT, treeWorld, type Space, type TreeWorld } from "./tree-world.ts";
 
 let world: TreeWorld;
 let w: Space;
-const work = mkdtempSync(join(tmpdir(), "under-"));
+let work = "";
+beforeAll(() => {
+  work = mkdtempSync(join(tmpdir(), "under-"));
+});
 
 /** A folder of this test, made on disk. */
 const folder = (name: string): string => {

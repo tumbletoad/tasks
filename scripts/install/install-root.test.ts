@@ -15,11 +15,12 @@ import {
 } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, sep } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe as suite, expect, test } from "vitest";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { throwawayAccountOrSkip } from "../../packages/testkit/src/account.ts";
 import { TEMPLATES } from "./render.ts";
 import {
+  HAS_INSTALLER,
   fired,
   grantUsers,
   HOME_VAR,
@@ -44,6 +45,9 @@ import {
   useInstallFolder,
   work,
 } from "./test/install-file.ts";
+
+/** The Linux and Windows installers: macOS has none yet. */
+const describe = suite.runIf(HAS_INSTALLER);
 
 useInstallFolder("root");
 

@@ -22,18 +22,18 @@ import { createSpace } from "../../packages/storage/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { TEST_RELEASES_VARIABLE } from "../../scripts/build/bundle.ts";
-import { runsElevated, runVersion } from "../../scripts/install/test/kit.ts";
+import { installsHere, runVersion } from "../../scripts/install/test/kit.ts";
 import { serveRelease } from "./fixture.ts";
 import { installedForFile, SLOW } from "./installed.ts";
 
-/** The installed service refuses an elevated token (exit 64): skipped where the test is elevated. */
-const elevated = runsElevated();
-const describe = suite.skipIf(elevated);
+/** Skipped where nothing can be installed and run (kit.ts). */
+const skip = !installsHere();
+const describe = suite.skipIf(skip);
 
 let served: Awaited<ReturnType<typeof serveRelease>> | undefined;
 let newer = "";
 beforeAll(async () => {
-  if (elevated) return;
+  if (skip) return;
   const second = await runVersion("second");
   newer = second.release.version;
   served = await serveRelease(second.release.dist, newer);
@@ -45,7 +45,7 @@ afterAll(() => {
 /** The server's address, as a test build reads it: `<base>/api/latest` and `<base>/dl`. */
 const base = () => served?.source.latest.replace(/\/api\/latest$/, "") ?? "";
 const install = installedForFile("latest", {
-  skip: elevated,
+  skip,
   env: () => ({ [TEST_RELEASES_VARIABLE]: base() }),
 });
 

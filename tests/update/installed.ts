@@ -433,7 +433,7 @@ export const SLOW = 900_000;
 
 /**
  * This file's own install, opened in its beforeAll and closed in its afterAll; the getter gives it
- * to the tests. Nothing is installed where `skip` holds (an elevated process, kit.ts).
+ * to the tests. Nothing is installed where `skip` holds (kit.ts's installsHere).
  */
 export function installedForFile(
   label: string,
