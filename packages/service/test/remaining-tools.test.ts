@@ -800,8 +800,8 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
       ["ui.theme", "machine", "enum"],
       ["ui.single_keys", "machine", "boolean"],
     ]);
-    // A script changes no key: the agents' set is a later step's (later.ts). The person does,
-    // all but the statuses, whose change is a later step's too.
+    // A script changes no key: setting is the user's (user-only.ts). The person changes every
+    // key but the statuses, which are fixed.
     expect(described.prefs.filter((p) => p.writable)).toEqual([]);
     const got = PrefsReadResult.parse(
       await call(fx, user, "prefs.manage", { action: "get", keys: ["tasks.*"] }),

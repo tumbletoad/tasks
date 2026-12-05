@@ -26,8 +26,6 @@ export const AGENT_LIMITS = {
   /** A log entry or note through `add_entry`, and a draft's log entry. */
   entry: 2_000,
   outcome: 600,
-  learning: 300,
-  learnings: 8,
   sourceTitle: 200,
 } as const;
 
@@ -78,10 +76,10 @@ export const RequestId = z
  * The `base` schemas, which the registry check requires on writes that change fields: a task's,
  * and a group's, whose base comes from another answer.
  */
-export const Base = z
-  .string()
-  .max(40)
-  .describe("as_of: the get_task that showed the field, the add that made it, your set of it");
+/** Where a base comes from, said in these words wherever an agent is told. */
+export const BASE_FROM =
+  "as_of of a read showing the field, its add, or your own write of that field";
+export const Base = z.string().max(40).describe(BASE_FROM);
 export const GroupBase = z
   .string()
   .max(40)
@@ -169,7 +167,7 @@ export const UnderOutput = z
 /** One task to create. */
 export const TaskDraft = z.strictObject({
   title: TitleInput.describe("Title"),
-  brief: BriefInput.describe("One line: the next step").optional(),
+  brief: BriefInput.describe("One line: where it stands and the next step").optional(),
   under: UnderInput.describe(
     'Path ("Home/Garden"), ID or task (M-14); only its last level may be new',
   ).optional(),
@@ -444,7 +442,7 @@ export const CompactTaskRow = z.strictObject({
   id: TaskId,
   ref: TaskRef,
   title: z.string().describe("Title"),
-  brief: z.string().describe("One line: the next step").optional(),
+  brief: z.string().describe("One line: where it stands and the next step").optional(),
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),
   inbox: z.boolean().describe("In the Inbox"),

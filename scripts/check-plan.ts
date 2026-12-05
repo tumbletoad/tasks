@@ -93,6 +93,7 @@ const ANY = "**";
  */
 export const READS: readonly { changed: string; tests: readonly string[] }[] = [
   { changed: ANY, tests: ["scripts/machine-facts.test.ts"] },
+  { changed: "**/*.md", tests: ["scripts/markdown-map.test.ts"] },
   {
     changed: "packages/web/src/**",
     // The build bundles the folder, and its test holds the bundle to a size.

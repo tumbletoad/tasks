@@ -1,5 +1,5 @@
-// The fixed values of `ttasks-local/1` (docs/protocol/ttasks-local-1.md). They are wire
-// constants that a forwarder hard-codes too. Every bound the protocol applies is named here.
+// The fixed values of `ttasks-local/1`, the protocol between the service and its local clients.
+// Every bound the protocol applies is named here.
 
 /** The protocol this build speaks. An integer that changes only for incompatible changes. */
 export const PROTOCOL = 1;
@@ -9,7 +9,7 @@ export const MODES = ["rpc", "mcp"] as const;
 export type Mode = (typeof MODES)[number];
 
 /** `client.kind` values of the bind frame. */
-export const CLIENT_KINDS = ["cli", "bridge", "shim", "forwarder"] as const;
+export const CLIENT_KINDS = ["cli", "bridge", "shim"] as const;
 export type ClientKind = (typeof CLIENT_KINDS)[number];
 
 /** `ipc.key` holds 32 random bytes as base64url. */

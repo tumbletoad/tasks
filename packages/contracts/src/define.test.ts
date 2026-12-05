@@ -286,20 +286,6 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
       ],
       ["task.finish outcome", taskFinish, 4_096, 600, (n) => ({ outcome: x(n), base, request_id })],
       [
-        "task.finish learnings[]",
-        taskFinish,
-        1_024,
-        300,
-        (n) => ({ outcome: "o", learnings: [x(n)], base, request_id }),
-      ],
-      [
-        "task.finish learnings count",
-        taskFinish,
-        20,
-        8,
-        (n) => ({ outcome: "o", learnings: Array<string>(n).fill("l"), base, request_id }),
-      ],
-      [
         "task.finish follow_ups[].log",
         taskFinish,
         16_384,

@@ -1,5 +1,5 @@
 // The bridge's direct script entry: `node packages/bridge/src/mcp/main.ts --space <id> …`,
-// which the conformance suite runs. `ttasks mcp` comes in through the CLI's entry instead
+// which the end-to-end suite in tests/forwarder runs. `ttasks mcp` comes in through the CLI's entry instead
 // (packages/cli/src/bin.ts), which hands over to runMcp() from `@ttasks/bridge/mcp` before it loads
 // anything else. safe-exit comes first: the bridge ends through `process.exit`.
 import "../safe-exit.ts";

@@ -487,7 +487,7 @@ describe("[A5.while-away.service.run-question] a run that ended asking keeps its
     asks(fourth);
     const plain = await brief(queue(id, WORK_ON_IT));
     expect(plain).toContain(QUESTION);
-    expect(plain).not.toContain("The person's reply:");
+    expect(plain).not.toContain("The user's reply:");
     expect(plain.endsWith(`\n\n${WORK_ON_IT}`)).toBe(true);
   });
 

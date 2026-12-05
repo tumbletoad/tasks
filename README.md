@@ -11,7 +11,7 @@ A space is one tree of projects and tasks, and knowledge pages, sources and note
 
 ## Status
 
-In development, with no release yet: you build and run it from source. [The docs](docs/user/README.md) describe what it does today and [how it will install](docs/user/install.md); [the plan](docs/planning/PLAN.md) holds what comes next. CI checks every change on Ubuntu 24.04, Windows and macOS.
+In development, with no release yet: you build and run it from source. [The docs](docs/user/README.md) describe what it does today and [how it will install](docs/user/install.md); [the plan](docs/PLAN.md) holds what comes next. CI checks every change on Ubuntu 24.04, Windows and macOS.
 
 ## Build and check
 
@@ -24,31 +24,21 @@ pnpm install
 pnpm verify
 ```
 
-| Command | Does |
-|---|---|
-| `pnpm verify` | The one check: generated-file freshness, typecheck, lint, dependency rules, the test IDs and the tests |
-| `pnpm e2e` | The browser tests against a real service, in Chromium and Firefox (`--project` picks one). Needs `pnpm exec playwright install chromium firefox` once. Not part of `pnpm verify` |
-| `pnpm gen` | Regenerates `packages/contracts/generated/` and the generated docs |
-| `pnpm ttasks <args>` | Runs the CLI from source. `pnpm ttasks serve` serves the page from `packages/web/dist` once `pnpm build:web` has built it |
-| `pnpm seed --out <folder>` | Builds the sample space from fixture data |
-| `pnpm crash --minutes <n>` | Crash-injection harness |
-| `pnpm build:web` | Builds the browser page into `packages/web/dist` |
-| `pnpm build` | Version folder, archive and `SHA256SUMS` in `dist/` (needs the network). `--sign test` signs with a throwaway key and writes test install scripts |
-| `pnpm smoke --dist <folder> --work <new folder>` | Installs a test-signed build into a separate root through each signature verifier and checks that tampered downloads are refused |
-| `pnpm ids [text]` | Every test by its ID, file and title. `--write` adds the IDs the tests carry to `tests/ids.txt` |
-| `pnpm accept <build\|smoke> --installed <root>` | The tests that run against a built version folder or an install root |
-| `pnpm release` | Release key and signing (`keygen`, `sign`), for the holder of the release key. A release itself is made by its version tag: `.github/workflows/release.yml` |
-| `pnpm node-version` | Prints the Node version pnpm runs the project with |
+To see TTasks from source, build the page and run the service, then open it from a second terminal: a browser tab on `127.0.0.1` opens, already signed in.
 
-## Where things live
+```sh
+pnpm build:web
+pnpm ttasks serve
+pnpm ttasks open --browser
+```
 
-- [`VISION.md`](VISION.md): the intended experience, mood and character.
-- [`docs/planning/PLAN.md`](docs/planning/PLAN.md): what is not built yet, in the order it comes.
-- [`docs/user/`](docs/user/README.md): the docs for the person who uses TTasks.
+The other commands are in `package.json`.
+
+## More to read
+
 - [`docs/promises-and-limits.md`](docs/promises-and-limits.md): what a person can count on, and where the protection stops.
-- [`docs/protocol/ttasks-local-1.md`](docs/protocol/ttasks-local-1.md): the local protocol between the service and its clients.
 - [`skills/`](skills/): the skills TTasks gives agents.
-- [`AGENTS.md`](AGENTS.md): how to work on the code, for people and coding agents alike.
+- [`AGENTS.md`](AGENTS.md): how to work on the code and which commands to run, for people and coding agents alike.
 
 ## Licence
 

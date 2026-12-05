@@ -1,7 +1,6 @@
 // task.finish: finish or abandon a task with an outcome and the pages it updated, create
 // follow-ups in the same request, or wrap up a task the user checked off. The user checks
-// a task off without an outcome or pages. Agents give both, but for a session that began
-// before the library, which still gives its lessons.
+// a task off without an outcome or pages. Agents give both.
 import { z } from "zod";
 import { defineEntry, under } from "../define.ts";
 import { safeText } from "../safe-text.ts";
@@ -39,12 +38,6 @@ export const TaskFinishInput = z.strictObject({
     )
     .optional(),
   library: FinishLibrary.optional(),
-  // A session that began before the library still finishes with its lessons.
-  learnings: z
-    .array(safeText(USER_LIMITS.learning))
-    .max(USER_LIMITS.learnings)
-    .describe("Before library: lessons beyond this task; give library instead")
-    .optional(),
   follow_ups: z.array(TaskDraft).max(10).describe("Tasks to create, as for task.add").optional(),
   subtasks: z
     .enum(["only", "all"])
@@ -63,7 +56,6 @@ export const TaskFinishResult = z.strictObject({
   task: TaskRef,
   lifecycle: Lifecycle,
   wrap_state: WrapState.optional(),
-  learnings: z.int().min(0).max(USER_LIMITS.learnings).describe("Learnings recorded"),
   library: FinishLibrary.describe(
     "The pages it says it updated, as kept below the outcome",
   ).optional(),
@@ -117,18 +109,13 @@ export const taskFinish = defineEntry({
   input: TaskFinishInput,
   agent: {
     required: ["outcome"],
-    max: [
-      ["outcome", AGENT_LIMITS.outcome],
-      ["learnings", AGENT_LIMITS.learnings],
-      ["learnings[]", AGENT_LIMITS.learning],
-      ...under("follow_ups[]", DRAFT_AGENT_MAX),
-    ],
+    max: [["outcome", AGENT_LIMITS.outcome], ...under("follow_ups[]", DRAFT_AGENT_MAX)],
   },
   defaults: [["status", "done"]],
   output: TaskFinishResult,
   faces: {
     ui: true,
-    cli: { verb: "done", positional: ["task"], exclude: ["learnings", "library"] },
+    cli: { verb: "done", positional: ["task"], exclude: ["library"] },
     mcp: {
       tool: "complete_task",
       title: "Complete a task",
@@ -170,7 +157,6 @@ export const taskFinish = defineEntry({
         task: "M-14",
         lifecycle: "completed",
         wrap_state: "wrapped",
-        learnings: 0,
         library: "nothing reusable",
         follow_ups: [
           {
@@ -192,7 +178,6 @@ export const taskFinish = defineEntry({
         task: "M-15",
         lifecycle: "completed",
         wrap_state: "pending",
-        learnings: 0,
         follow_ups: [],
         as_of: AS_OF_NEXT,
       },

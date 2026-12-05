@@ -1,4 +1,4 @@
-// Forwarder conformance: a service restart in the middle of calls. 10 bridges
+// The bridge end to end: a service restart in the middle of calls. 10 bridges
 // through a service restart see at most one connection_lost each and go on in the space they
 // opened. The service here is the scripted peer,
 // killed hard and started again on a new endpoint with a new default space.

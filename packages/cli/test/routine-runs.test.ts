@@ -318,7 +318,7 @@ describe("[S2.tree.routines.agent-runs] a routine an agent does, through the req
       const replied = await settled(id, 6);
       expect(replied[5]).toMatchObject({ dueAt: at(14, "07:00") });
       const reply = readFileSync(join(root, "heard.jsonl"), "utf8");
-      expect(reply).toContain("An earlier run on this task stopped to ask the person");
+      expect(reply).toContain("An earlier run on this task stopped to ask the user");
       expect(reply).toContain("Fixture reply: blue.");
 
       // A space without routines: the rounds changed nothing in it.

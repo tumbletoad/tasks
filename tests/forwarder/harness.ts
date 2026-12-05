@@ -1,7 +1,5 @@
-// The forwarder conformance suite's harness. The forwarder under test runs as a real
-// child process: the binary in TTASKS_BRIDGE_BIN when it is set (a native forwarder takes the
-// same arguments as `ttasks mcp`), otherwise the Node bridge from packages/bridge. Services run as
-// real child processes too: the scripted peer of peer.ts, or the real hub. Every process a test
+// The harness of the bridge's end-to-end suite. The bridge (`ttasks mcp`, packages/bridge) runs as
+// a real child process. Services run as real child processes too: the scripted peer of peer.ts, or the real hub. Every process a test
 // starts is recorded and stopped by that test, and every folder is removed by its full name.
 // Tests use fixture data and temporary folders only.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -21,7 +19,7 @@ const NODE_BRIDGE = join(REPO, "packages", "bridge", "src", "mcp", "main.ts");
 const NEWER_BRIDGE = fileURLToPath(new URL("./newer-bridge.ts", import.meta.url));
 const PEER = fileURLToPath(new URL("./peer.ts", import.meta.url));
 const HUB = join(REPO, "packages", "service", "test", "serve-entry.ts");
-/** The build's offline file. A native forwarder ships the same file. */
+/** The build's offline file. */
 const LIB_OFFLINE = join(REPO, "packages", "bridge", "lib", "mcp-offline.json");
 
 /** Generous bounds: a loaded runner must not fail a test that is only slow. */
@@ -186,12 +184,9 @@ export interface Proc {
   stderr(): string;
 }
 
-/** The command that runs the forwarder under test. */
+/** The command that runs the bridge under test. */
 export function forwarderCommand(args: readonly string[]): { file: string; args: string[] } {
-  const bin = process.env["TTASKS_BRIDGE_BIN"];
-  return bin === undefined || bin === ""
-    ? { file: process.execPath, args: [NODE_BRIDGE, ...args] }
-    : { file: bin, args: [...args] };
+  return { file: process.execPath, args: [NODE_BRIDGE, ...args] };
 }
 
 export const DEFAULT_ARGS = ["--space", "sp_test", "--instance", "test-agent", "--app", "test"];
@@ -228,8 +223,8 @@ export class Procs {
   }
 
   /**
-   * The forwarder under test, with its stdio driven by an McpClient. `newer`: the Node bridge
-   * naming a protocol after this build's, which no native forwarder can stand in for.
+   * The bridge under test, with its stdio driven by an McpClient. `newer`: the bridge naming a
+   * protocol after this build's.
    */
   bridge(
     home: Home,

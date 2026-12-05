@@ -1,6 +1,6 @@
-// prefs.manage: read and change the space's preferences. `describe` and
-// `get` read; `set` writes through A1's `pref.set`, for the user only until agents get it
-// (later.ts). The keys and their value schemas are contracts' declarations (preferences.ts).
+// prefs.manage: read and change the space's preferences. `describe` and `get` read; `set` writes
+// through `pref.set`, for the user only (user-only.ts). The keys and their value schemas are
+// contracts' declarations (preferences.ts).
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {

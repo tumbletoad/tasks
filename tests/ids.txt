@@ -138,6 +138,7 @@ A2.3.10.5.copies.words
 A2.3.10.cli.accept
 A2.3.10.cli.exit-codes
 A2.3.10.cli.help
+A2.3.10.cli.help.lines
 A2.3.10.cli.hints
 A2.3.10.cli.key
 A2.3.10.cli.parse
@@ -923,6 +924,7 @@ A7.3.3.check.browser
 A7.3.3.check.budget
 A7.3.3.check.selection
 A7.3.3.check.wasm-wrappers
+A7.3.3.docs.markdown-map
 A7.3.3.gen.freshness
 A7.3.3.lint.custom-rules
 A7.3.3.lint.known-keys
