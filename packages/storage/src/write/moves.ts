@@ -2,13 +2,9 @@
 // an edge of the state machine, a reason code exactly when a state takes one, one compare-and-set
 // on the state (and the version) the caller saw, evidence that only grows, and a run's result
 // written once, entering a final state. Neither schema writes these rules a second time.
-import { detailText, LAUNCH_EDGES, type LaunchRecord } from "./launches.ts";
-import {
-  LAUNCH_FAIL_REASONS,
-  LAUNCH_UNKNOWN_REASONS,
-  type LaunchTransition,
-  type RunTransition,
-} from "./request.ts";
+import { FAIL_REASONS, isEdge, UNKNOWN_REASONS } from "@ttasks/contracts/launches";
+import { detailText, type LaunchRecord } from "./launches.ts";
+import type { LaunchTransition, RunTransition } from "./request.ts";
 import {
   FINAL_RUN_STATES,
   RUN_EDGES,
@@ -34,7 +30,7 @@ const refuse = (code: MoveProblem["code"], field: string, message: string): Move
 
 /** Whether a launch's move keeps the state machine's rules, from the request alone. */
 export function launchMoveProblem(op: Omit<LaunchTransition, "kind">): MoveProblem | undefined {
-  if (!LAUNCH_EDGES[op.expect].includes(op.next)) {
+  if (!isEdge(op.expect, op.next)) {
     return refuse("VALIDATION_FAILED", "next", "Not a transition of the launch state machine");
   }
   const entering = op.next !== op.expect;
@@ -48,8 +44,7 @@ export function launchMoveProblem(op: Omit<LaunchTransition, "kind">): MoveProbl
         : "Only entering Failed or Unknown takes a reason code",
     );
   }
-  const reasons: readonly string[] =
-    op.next === "failed" ? LAUNCH_FAIL_REASONS : LAUNCH_UNKNOWN_REASONS;
+  const reasons: readonly string[] = op.next === "failed" ? FAIL_REASONS : UNKNOWN_REASONS;
   if (needsReason && !reasons.includes(op.reason ?? "")) {
     return refuse("VALIDATION_FAILED", "reason", "Not a reason code of that state");
   }

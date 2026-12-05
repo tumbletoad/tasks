@@ -24,7 +24,7 @@ import {
   WAIT_LINE,
   type BriefInput,
 } from "../src/brief/index.ts";
-import { launchRefCheck } from "../src/intents.ts";
+import { launchRefCheck } from "@ttasks/contracts/launches";
 
 const cp = (...points: number[]): string => String.fromCodePoint(...points);
 

@@ -22,7 +22,8 @@
 //   reads only tickets, and the attach reply carries nothing that starts an agent.
 // - The credential lives as long as the shim process: its record goes once the process ended (the
 //   exit report, `exit.json`, or the PID check), and with it the ticket's last use.
-import { apart, CLAIM_WINDOW_MS, MAX_COUNT, PREPARED_TTL_MS, type Evidence } from "../intents.ts";
+import { MAX_COUNT, type Evidence } from "@ttasks/contracts/launches";
+import { apart, CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../timing.ts";
 import type { LaunchMachine, Observation } from "../machine.ts";
 import type { FolderCheck, ResolveReason } from "../places.ts";
 import type { ProcessProbe } from "../process.ts";

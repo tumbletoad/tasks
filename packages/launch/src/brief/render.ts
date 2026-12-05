@@ -18,7 +18,7 @@
 import { createHash } from "node:crypto";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { FROM_THE_USER_RULE } from "@ttasks/contracts";
-import { isLaunchRef } from "../intents.ts";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import { SPACE_ID } from "../shim/records.ts";
 import { isBriefSafe, sanitiseComposer, sanitisePath, sanitiseTitle } from "./sanitise.ts";
 

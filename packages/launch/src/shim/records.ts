@@ -18,7 +18,7 @@ import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { isBuiltInTarget, type BuiltInTargetId } from "../catalogue.ts";
-import { isLaunchRef } from "../intents.ts";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import { RESOLVE_REASONS, type FolderCheck, type ResolveReason } from "../places.ts";
 import { LAUNCH_ID, SESSION_ID, SESSION_UUID, TASK_ID } from "../store.ts";
 import { isHash } from "./secrets.ts";

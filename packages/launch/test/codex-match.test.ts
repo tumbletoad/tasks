@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { PRODUCT_NAME } from "@ttasks/brand";
-import { launchRefCheck } from "../src/intents.ts";
+import { launchRefCheck } from "@ttasks/contracts/launches";
 import {
   dayFolders,
   matchRollout,

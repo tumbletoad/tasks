@@ -61,7 +61,7 @@ export const REMOTE = /^[\x21-\x7e]{1,2048}$/;
 /** A launch ID (store.ts LAUNCH_ID: a test compares them), for the shim, which loads no store. */
 export const LAUNCH_ID_FORM = /^la_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 
-/** A launch reference's form (intents.ts isLaunchRef also checks its check character). */
+/** A launch reference's form (isLaunchRef in @ttasks/contracts/launches also checks its check character). */
 export const LAUNCH_REF_FORM = /^L[0-9A-HJKMNP-TV-Z]{5}$/;
 
 /**

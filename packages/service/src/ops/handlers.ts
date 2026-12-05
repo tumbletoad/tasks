@@ -97,9 +97,9 @@ import {
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import {
   ExecutionRefused,
-  isLaunchRef,
   MANUAL_INSTANCE,
   PACK_LOG,
   T3_TEXT,

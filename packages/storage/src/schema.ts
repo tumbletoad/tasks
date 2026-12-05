@@ -116,8 +116,6 @@ export const OPEN_SETS = {
     "web",
     "other",
   ],
-  // A4 3.1's routes. Later targets may add one (remote launches, A1 3.4's open-set rule).
-  "launches.route": ["terminal", "link", "t3-mcp", "t3-cli", "clipboard"],
   // A4 3.11.1's run adapters, and A4 3.11.2's run states: A1 3.4 gives `runs.state` no CHECK, so
   // a later adapter's state needs no table rebuild (packages/contracts: RUN_ADAPTERS, RUN_STATES).
   "runs.adapter": ["claude-print", "codex"],
