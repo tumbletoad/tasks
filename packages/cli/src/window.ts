@@ -46,14 +46,13 @@ export function windowApp(versionFolder: string | undefined, io: Io): string | u
 }
 
 /**
- * Whether a window can show here: on Linux an X11 or Wayland display; on Windows a session that is
- * not SSH's, whose windows land on a desktop nobody sees.
+ * Whether a window can show here: on Linux an X11 or Wayland display; on Windows and macOS a
+ * session that is not SSH's, whose windows land on a desktop nobody sees.
  */
 export function hasDisplay(io: Io): boolean {
   const set = (name: string) => (io.env[name] ?? "") !== "";
-  if (io.platform === "win32") return !set("SSH_CONNECTION") && !set("SSH_CLIENT");
-  if (io.platform !== "linux") return true;
-  return set("DISPLAY") || set("WAYLAND_DISPLAY");
+  if (io.platform === "linux") return set("DISPLAY") || set("WAYLAND_DISPLAY");
+  return !set("SSH_CONNECTION") && !set("SSH_CLIENT");
 }
 
 const APPARMOR_USERNS = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
