@@ -1,4 +1,4 @@
-// A test service for the forwarder conformance suite, run as a real child process:
+// A test service for the bridge end-to-end suite, run as a real child process:
 // `node tests/forwarder/peer.ts <config JSON>`. It is ttasks-local/1's own `serve` with an mcp hook
 // that plays a scripted MCP server, standing in for the service's MCP endpoint. Like
 // the hub, it writes `<state>/service.json` with its endpoint and reads `<state>/ipc.key`. As the

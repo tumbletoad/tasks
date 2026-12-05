@@ -1,4 +1,4 @@
-// Forwarder conformance: the offline responder for both MCP eras, with
+// The bridge end to end: the offline responder for both MCP eras, with
 // and without the cache; the same tools offline and online; and a session that starts offline
 // and goes on online once the service comes, without restarting the client.
 import { writeFileSync } from "node:fs";

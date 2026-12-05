@@ -1,5 +1,5 @@
 // The forwarder's state machine and backpressure, in process: a fake session in place of the
-// socket, streams in place of stdio, and fake timers for the backoff. The conformance suite in
+// socket, streams in place of stdio, and fake timers for the backoff. The end-to-end suite in
 // tests/forwarder/ runs the same behaviour through real processes and sockets.
 import { PassThrough, Writable } from "node:stream";
 import { afterEach, describe, expect, test, vi } from "vitest";
