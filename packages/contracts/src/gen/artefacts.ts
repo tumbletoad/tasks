@@ -10,6 +10,7 @@ import {
   type FieldInfo,
 } from "../cli.ts";
 import { cliFaces, type AnyEntry, type CliFace } from "../define.ts";
+import { BASE_FROM } from "../schemas.ts";
 import { ERROR_CODES, EXIT_CODES, VERSION_REASONS } from "../errors.ts";
 import { routePath } from "../http.ts";
 import { mcpTool, type McpTool } from "../json-schema.ts";
@@ -93,8 +94,7 @@ export function offeredVerbs(entries: readonly AnyEntry[]) {
 /** `--base` in a verb's help: what it is, and where an agent's shell must give it. */
 function baseFlag(verb: string): string {
   const rule = AGENT_BASE[verb];
-  const read =
-    "The as_of of the read that showed what this changes, or of your own write that set it";
+  const read = `The ${BASE_FROM}`;
   if (rule === undefined) return `${read}; else the command reads one`;
   const which = rule === true ? "" : ` for ${rule.join(", ")}`;
   const append = verb === "set" ? " (a description append needs none)" : "";
