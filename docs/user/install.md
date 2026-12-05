@@ -24,8 +24,8 @@ release's signature and every file, and what it put where:
 
 - the program in `~/.local/share/ttasks`, and the `ttasks` command in `~/.local/bin` (on Windows
   under `%USERPROFILE%`, with one entry added to your Path);
-- TTasks in your apps: on a Mac in `~/Applications`, where Spotlight and Launchpad find it, and on
-  Windows in the Start menu and under Settings > Apps;
+- TTasks in your apps: on a Mac in `~/Applications`, and on Windows in the Start menu and under
+  Settings > Apps;
 - TTasks's service, which starts each time you sign in;
 - your data in `~/.ttasks`, and its backups in `~/.ttasks-backups`.
 
