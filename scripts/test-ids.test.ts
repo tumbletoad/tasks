@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -402,6 +403,30 @@ describe("[A7.3.18.6.manifest-check] the test-ID check", () => {
       expect(broken.status).toBe(1);
       expect(broken.stderr).toContain("nothing written");
       expect(await readFile(join(root, "tests", "ids.txt"), "utf8")).toBe(before);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  test("a folder a test file makes as it is loaded is gone once the check has collected it", async () => {
+    // Collecting runs no hook, so nothing the file has would remove it.
+    const root = await writeTree({
+      "vitest.config.mjs": config(),
+      "tests/ids.txt": "A7.one\n",
+      "a/loads.test.ts":
+        'import { mkdtempSync, writeFileSync } from "node:fs";\n' +
+        'import { tmpdir } from "node:os";\n' +
+        'import { join } from "node:path";\n' +
+        'const made = mkdtempSync(join(tmpdir(), "loads-"));\n' +
+        'writeFileSync(join(import.meta.dirname, "..", "made.txt"), made);\n' +
+        'describe("[A7.one] suite", () => {\n  test("runs", () => {});\n});\n',
+    });
+    try {
+      const result = ids(root, "--check");
+      expect(result.status, result.stderr).toBe(0);
+      const made = await readFile(join(root, "made.txt"), "utf8");
+      expect(made).not.toBe("");
+      expect(existsSync(made)).toBe(false);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
