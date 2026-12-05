@@ -313,6 +313,8 @@ A2.install.uninstall-aside
 A2.install.uninstall-ends
 A2.install.windows-entries
 A2.install.windows-uninstall
+A2.macos.app-copy
+A2.macos.path-line
 A2.uninstall.delete
 A2.uninstall.delete-settings
 A3.2.cli.base

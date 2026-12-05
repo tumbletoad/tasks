@@ -3,7 +3,7 @@
 // and the service, then the program's files; the data and what the install did not place stay. The
 // agent apps, the window, the OS's service and on Windows the running programs and the Start
 // menu, PATH and Apps entries are recorded stand-ins. A version folder with a file the install did
-// not place stays, and so does all of it. On macOS it says so in one sentence and removes nothing.
+// not place stays, and so does all of it.
 import {
   chmodSync,
   existsSync,
@@ -49,6 +49,8 @@ async function run(...args: Parameters<typeof runMain>) {
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const linux = process.platform === "linux";
+/** Linux and macOS: their installs are alike (a link for current and the command). */
+const posix = linux || process.platform === "darwin";
 const work: string[] = [];
 afterEach(() => {
   for (const dir of work.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -132,6 +134,14 @@ function steps(
         calls.push("service");
         return Promise.resolve({ code: 0, said: "", removed: true, stopped: true });
       },
+      macFacts: () => {
+        calls.push("mac-facts");
+        return Promise.resolve({ app: "", own: false, present: false, pathLine: false });
+      },
+      macRemove: () => {
+        calls.push("mac-remove");
+        return Promise.resolve({ app: "absent" as const, pathLine: false });
+      },
     },
   };
 }
@@ -139,7 +149,7 @@ function steps(
 const installHere = () => (process.platform === "win32" ? windowsInstall() : separateInstall());
 
 describe("[A2.cli.uninstall] ttasks uninstall", () => {
-  test.runIf(linux)(
+  test.runIf(posix)(
     "it names what goes and what stays before anything, and with no yes changes nothing",
     async () => {
       const { root, versionFolder } = separateInstall();
@@ -160,7 +170,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux)(
+  test.runIf(posix)(
     "--yes: the agent apps, the window, the service, then the files; the person's stay",
     async () => {
       const { root, versionFolder } = separateInstall();
@@ -192,7 +202,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux)(
+  test.runIf(posix)(
     "when an agent app's entry cannot be taken back, nothing else changes; a script is refused",
     async () => {
       const { root, versionFolder } = separateInstall();
@@ -224,7 +234,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux)(
+  test.runIf(posix)(
     "what the person changed in an agent app never stops the uninstall: it is kept and named, and each app's home is one line",
     async () => {
       const { root, versionFolder } = separateInstall();
@@ -259,7 +269,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux && process.getuid?.() !== 0)(
+  test.runIf(posix && process.getuid?.() !== 0)(
     "a removal that fails names what is left to remove by hand, in words, and says the data is untouched",
     async () => {
       const { root, versionFolder } = separateInstall();
@@ -291,20 +301,19 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
   );
 
   test.runIf(process.platform === "darwin")(
-    "on macOS it says why in one sentence and removes nothing",
+    "on macOS a separate install has no app in ~/Applications and no PATH line: neither is looked at",
     async () => {
-      const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ttasks-uninstall-cli-")));
-      work.push(root);
+      const { root, versionFolder } = separateInstall();
       const s = steps();
       const ran = await run(["uninstall", "--yes"], {
         home: root,
         tty: true,
-        main: { versionFolder: join(root, "versions", "1.0.0"), uninstallSteps: s.uninstallSteps },
+        main: { versionFolder, uninstallSteps: s.uninstallSteps },
       });
-      expect(ran.code).toBe(2);
-      expect(ran.stderr.trim().split("\n")).toHaveLength(1);
-      expect(ran.stderr).toMatch(/nothing of an installer's/);
-      expect(s.calls).toEqual([]);
+      expect(ran.code, ran.stderr).toBe(0);
+      expect(s.calls).toEqual(["agents", "window", "service"]);
+      expect(ran.stdout).not.toContain("Applications");
+      expect(ran.stdout).not.toContain(".zprofile");
     },
   );
 
@@ -339,7 +348,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "a file the person saved in a version folder keeps that folder, all of it, and the uninstall says which and why",
     async () => {
       const { root, versionFolder } = installHere();
@@ -360,7 +369,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "from Settings > Apps it does not ask again, and its window stays on what it did until Enter",
     async () => {
       const { root, versionFolder } = installHere();
@@ -418,7 +427,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "from Settings > Apps the Enter wait comes also when a step throws",
     async () => {
       const { root, versionFolder } = installHere();
@@ -444,7 +453,7 @@ describe("[A2.cli.uninstall] ttasks uninstall", () => {
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "from Settings > Apps it runs inside Windows' Settings package and goes through; inside another app's package the service refuses and the program stays",
     async () => {
       const settings = "windows.immersivecontrolpanel_10.0.8.1000_neutral_neutral_cw5n1h2txyewy";
@@ -543,7 +552,7 @@ function registered(root: string): { id: string; backups: string } {
 const QUESTION = "Uninstall TTasks and permanently delete what is listed above? [y/N] ";
 
 describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-settings", () => {
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "it names what it deletes and asks the one question; no changes nothing",
     async () => {
       const { root, versionFolder } = installHere();
@@ -572,7 +581,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "--yes --delete-data: the program, the spaces, their backups and the settings go; what is not TTasks's stays, named",
     async () => {
       const { root, versionFolder } = installHere();
@@ -592,7 +601,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "--delete-settings: the spaces, their backups, this computer's identity, the skills and an agent's report stay as they were; the rest goes",
     async () => {
       const { root, versionFolder } = installHere();
@@ -617,7 +626,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "from Settings > Apps a deletion is refused, and nothing changes",
     async () => {
       const { root, versionFolder } = installHere();
@@ -639,7 +648,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "a service that did not stop: nothing is deleted and the program stays",
     async () => {
       const { root, versionFolder } = installHere();
@@ -664,7 +673,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "a deletion that stops half-way leaves the program, and the same command run again finishes",
     async () => {
       const { root, versionFolder } = installHere();
@@ -700,7 +709,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux || process.platform === "win32")(
+  test.runIf(posix || process.platform === "win32")(
     "a registration that cannot be read is named in one line, and the uninstall goes on",
     async () => {
       const { root, versionFolder } = installHere();
@@ -720,7 +729,7 @@ describe("[A2.cli.uninstall.delete] ttasks uninstall --delete-data and --delete-
     },
   );
 
-  test.runIf(linux && process.getuid?.() !== 0)(
+  test.runIf(posix && process.getuid?.() !== 0)(
     "a file in state/tmp that cannot go stops the uninstall with the program still there",
     async () => {
       const { root, versionFolder } = separateInstall();

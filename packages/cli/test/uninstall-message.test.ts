@@ -179,6 +179,43 @@ describe("[A2.cli.uninstall.message] what an uninstall says before and after", (
     );
   });
 
+  test("macOS: the app in ~/Applications while it is the install's own, and the PATH line; an app that is not stays and is named", () => {
+    const macRoot = "/Users/p/.local/share/ttasks";
+    const app = "/Users/p/Applications/TTasks.app";
+    const facts: UninstallFacts = {
+      ...daily,
+      platform: "darwin",
+      root: macRoot,
+      bin: "/Users/p/.local/bin",
+      removals: [
+        { path: "/Users/p/.local/bin/ttasks", kind: "file" },
+        { path: `${macRoot}/current`, kind: "file" },
+      ],
+      windowsEntries: { startMenu: false, path: false, apps: false },
+      mac: { app, own: true, present: true, pathLine: true },
+    };
+    const plan = uninstallPlanMessage(facts, [], PLAIN_STYLE);
+    expect(plan).toContain(`the TTasks app, in ${app}\n`);
+    expect(plan).toContain("the PATH line it added to ~/.zprofile\n");
+    const done = uninstalledMessage(
+      facts,
+      {
+        ...clean,
+        windowsEntries: { ...clean.windowsEntries, startMenu: false, apps: false },
+        removed: facts.removals.map((r) => r.path),
+        mac: { app: "removed", pathLine: true },
+      },
+      PLAIN_STYLE,
+    );
+    expect(done).toContain(`the TTasks app, in ${app}\n`);
+    expect(done).toContain("the PATH line it added to ~/.zprofile\n");
+
+    const foreign = { ...facts, mac: { app, own: false, present: true, pathLine: false } };
+    const kept = uninstallPlanMessage(foreign, [], PLAIN_STYLE);
+    expect(kept).not.toContain("the TTasks app, in");
+    expect(kept).toContain(`${app}, which is not the app this install put there, or was changed`);
+  });
+
   test("in a terminal that shows colour the same words, the result in colour and the paths dim; elsewhere the words alone", () => {
     const colour = terminalStyle(true, {});
     const plan = uninstallPlanMessage(daily, [], colour);

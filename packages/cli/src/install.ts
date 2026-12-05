@@ -178,6 +178,7 @@ export async function installCommand(
           .split(io.platform === "win32" ? ";" : ":")
           .includes(target.layout.bin),
         window: windowApp(versionFolder, io) !== undefined,
+        ...(finished.mac === undefined ? {} : { mac: finished.mac }),
         service: daily && service !== undefined ? await service.install() : undefined,
       },
       style,
@@ -232,6 +233,12 @@ export interface InstalledFacts {
   readonly onPath: boolean;
   /** The build has a window: the daily install has its entry in the Start menu or the app grid. */
   readonly window: boolean;
+  /** The daily macOS install: its app in ~/Applications and the PATH line (finishInstall). */
+  readonly mac?: {
+    readonly app: string;
+    readonly copy: "absent" | "current" | "stale" | "foreign" | "placed";
+    readonly pathLine: "on_path" | "added" | "present" | "not_added";
+  };
   /** The service install's result; undefined when it did not run. */
   readonly service: ServiceSetUp | undefined;
 }
@@ -241,24 +248,37 @@ export interface InstalledFacts {
  * starts, the command, the data and the removal, then what was checked.
  */
 export function installedMessage(facts: InstalledFacts, style: TerminalStyle): string {
-  const command = facts.daily ? CLI_NAME : facts.command;
+  // On macOS the command is on the PATH by its name only through the PATH line.
+  const named = facts.daily && facts.mac?.pathLine !== "not_added";
+  const command = named ? CLI_NAME : facts.command;
   const typed = (words: string) => style.command(`${command} ${words}`);
+  const foreignApp = facts.mac?.copy === "foreign";
   const entry =
-    facts.daily && facts.window
+    facts.daily && facts.window && !foreignApp
       ? facts.platform === "win32"
         ? "from the Start menu, or: "
-        : "from your apps, or: "
+        : facts.platform === "darwin"
+          ? "from Spotlight or Launchpad, or: "
+          : "from your apps, or: "
       : "";
   const rows: [string, string[]][] = [
-    ["Open it", [`${entry}${typed("open")}`]],
+    [
+      "Open it",
+      [
+        `${entry}${typed("open")}`,
+        ...(foreignApp && facts.mac !== undefined
+          ? [style.warn(`${facts.mac.app} is not this install's own, so it was left as it is.`)]
+          : []),
+      ],
+    ],
     ...(facts.service === undefined && facts.daily
       ? []
       : [["Starts", startsText(facts.service, typed, style)] as [string, string[]]]),
     [
       "Command",
-      facts.daily && !facts.onPath
+      named && !facts.onPath
         ? [
-            facts.platform === "win32"
+            facts.platform === "win32" || facts.platform === "darwin"
               ? `${style.command(CLI_NAME)}, in a new terminal window. In this one: ${style.dim(facts.command)}`
               : `${style.command(CLI_NAME)}, after your next sign-in on most systems. Until then: ${style.dim(facts.command)}`,
           ]

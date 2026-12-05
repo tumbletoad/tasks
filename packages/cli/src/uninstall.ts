@@ -5,7 +5,7 @@
 //   1. takes back the agent apps' TTasks entries and instruction blocks, as `ttasks setup agents
 //      --remove` does: their access first, through the service when it runs. One the person
 //      changed stays, and is named. When one cannot be taken back, nothing else is changed;
-//   2. closes the window (`ttasks-app --ttasks-quit`, handed to an open one);
+//   2. closes the window (the app's program with `--ttasks-quit`, handed to an open one);
 //   3. uninstalls the service, as `ttasks service uninstall --yes` does, and stops it the orderly
 //      way, also one started by hand: it no longer starts when the person signs in;
 //   4. on Windows, ends what still runs of the program (a command in another terminal, an agent
@@ -17,7 +17,9 @@
 //      there, so running it again goes on;
 //   6. removes the program's files (packages/service/src/version/uninstall.ts). On Windows a file
 //      still in use (its own node.exe and launcher, a process that did not end yet) goes into a
-//      temporary folder that a hidden helper removes once those processes ended;
+//      temporary folder that a hidden helper removes once those processes ended. On macOS the app
+//      in ~/Applications goes too while it is exactly what the install put there, and the PATH
+//      line in ~/.zprofile (the service's mac-app.ts and zprofile.ts);
 //   7. with a flag, what is left of the state folder and, with --delete-data, the data folder,
 //      each when empty.
 // Without a flag the data folder and the backups stay; it says where they are. Settings > Apps
@@ -41,6 +43,7 @@ import type { Globals } from "./args.ts";
 import type { ConnectOptions } from "./connect.ts";
 import { personAtTerminal, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
+import { macProgram, windowApp } from "./window.ts";
 import type { HomesRemoved } from "./setup-agents.ts";
 import {
   deletionStoppedMessage,
@@ -90,6 +93,21 @@ export interface UninstallSteps {
   ) => Promise<{ removed: WindowsEntry[]; kept: string[]; failed: WindowsEntry[] }>;
   /** `--delete-settings` or `--delete-data`: what the plan names deleted, up to a first failure. */
   readonly deleteData: (plan: DeletionPlan, layout: Layout) => Promise<Deleted>;
+  /** macOS, for the plan: the app in ~/Applications, whether it is this install's, and the PATH line. */
+  readonly macFacts: () => Promise<MacFacts>;
+  /** macOS: the app removed when it is this install's own, and the PATH line. */
+  readonly macRemove: () => Promise<{ app: "removed" | "absent" | "foreign"; pathLine: boolean }>;
+}
+
+/** The daily macOS install's own entries, as the uninstall names them. */
+export interface MacFacts {
+  readonly app: string;
+  /** The app is there and is exactly what this install put there. */
+  readonly own: boolean;
+  /** Something is at the app's path. */
+  readonly present: boolean;
+  /** ~/.zprofile holds the install's PATH line. */
+  readonly pathLine: boolean;
 }
 
 /** Why an entry or a block stays, in a few words. */
@@ -149,12 +167,13 @@ export function agentsTaken(done: HomesRemoved): AgentsTaken {
   return { removed, kept, failed };
 }
 
-/** Asks the open window to quit through the app's single-instance hand-over, and waits for it. */
+/**
+ * Asks the open window to quit through the app's single-instance hand-over, and waits for it. Any
+ * TTasks window takes it, the macOS copy in ~/Applications too: they share one profile.
+ */
 function closeWindow(versionFolder: string | undefined, io: Io): Promise<void> {
-  const app =
-    versionFolder === undefined
-      ? undefined
-      : join(versionFolder, "app", `${PRODUCT_ID}-app${io.platform === "win32" ? ".exe" : ""}`);
+  const found = windowApp(versionFolder, io);
+  const app = found === undefined || io.platform !== "darwin" ? found : macProgram(found);
   if (app === undefined || !existsSync(app)) return Promise.resolve();
   return new Promise((resolve) => {
     const child = spawn(app, ["--ttasks-quit"], { stdio: "ignore", shell: false });
@@ -237,6 +256,33 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
       }
       return (await import("@ttasks/service/version-uninstall")).deleteData(plan, layout, home);
     },
+    macFacts: async () => {
+      const facts = hostFacts(io.env, io.platform);
+      const home = homeFolder(facts);
+      const mac = await import("@ttasks/service/mac-app");
+      const { hasPathLine } = await import("@ttasks/service/zprofile");
+      const app = mac.macAppPath(home);
+      const present = existsSync(app);
+      return {
+        app,
+        present,
+        own: present && mac.isOwnCopy(resolveLayout(facts).state, app),
+        pathLine: hasPathLine(home),
+      };
+    },
+    macRemove: async () => {
+      const facts = hostFacts(io.env, io.platform);
+      const home = homeFolder(facts);
+      const mac = await import("@ttasks/service/mac-app");
+      const { removePathLine } = await import("@ttasks/service/zprofile");
+      let app: "removed" | "absent" | "foreign";
+      try {
+        app = mac.removeCopy(mac.macAppPath(home), resolveLayout(facts).state);
+      } catch {
+        app = "foreign";
+      }
+      return { app, pathLine: removePathLine(home) };
+    },
   };
 }
 
@@ -289,10 +335,9 @@ async function uninstall(
       ? "settings"
       : undefined;
   const flag = deletion === "data" ? DELETE_DATA : DELETE_SETTINGS;
-  // macOS has no installer yet, so nothing there is an installer's.
-  if (io.platform !== "linux" && io.platform !== "win32") {
+  if (io.platform !== "linux" && io.platform !== "win32" && io.platform !== "darwin") {
     io.stderr(
-      `${PRODUCT_NAME}'s installer is for Linux and Windows so far, so on this system there is nothing of an installer's for this command to remove.\n`,
+      `${PRODUCT_NAME}'s installer is for Linux, macOS and Windows, so on this system there is nothing of an installer's for this command to remove.\n`,
     );
     return 2;
   }
@@ -332,7 +377,7 @@ async function uninstall(
           plan.created,
           plan.removals.map((r) => r.path),
         );
-  const facts: UninstallFacts = {
+  let facts: UninstallFacts = {
     platform: io.platform,
     root: plan.root,
     bin: plan.bin,
@@ -347,6 +392,10 @@ async function uninstall(
   const deleting = deletionPlan?.own === true ? deletionPlan : undefined;
   const style = terminalStyle(io.tty.stdout, io.env);
   const steps = { ...defaultSteps(io, globals, options), ...options.uninstallSteps };
+  // The daily macOS install's app and PATH line; a separate install has neither.
+  const mac =
+    io.platform === "darwin" && layout.home === undefined ? await steps.macFacts() : undefined;
+  if (mac !== undefined) facts = { ...facts, mac };
   io.stdout(uninstallPlanMessage(facts, windows ? await steps.elsewhere() : [], style));
   const question =
     deleting === undefined
@@ -435,6 +484,7 @@ async function uninstall(
     holding,
   );
   const aside = holding !== undefined && done.aside.length > 0 ? holding : undefined;
+  const macDone = mac === undefined ? undefined : await steps.macRemove();
   const after: Deleted & { readonly later: readonly string[] } =
     deleting !== undefined && done.failed.length === 0
       ? files.deleteBookkeeping(deleting, layout)
@@ -463,6 +513,7 @@ async function uninstall(
         kept: done.kept,
         failed: [...done.failed, ...(after.failed === undefined ? [] : [after.failed])],
         deleted: [...went.deleted, ...after.deleted],
+        ...(macDone === undefined ? {} : { mac: macDone }),
       },
       style,
     ),
