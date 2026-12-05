@@ -1,5 +1,5 @@
 // One call at a time per intent, each with deadlines: the races
-// and stalls three review rounds found, replayed step by step on both backends. Each test holds a
+// and stalls found in review, replayed step by step on both backends. Each test holds a
 // call of the store or of an external step at a chosen point, lets other calls run, and checks
 // that every decision rests on the record its call read inside the intent's section, that no
 // external step runs while its record changes under it, and that a call that never answers owns

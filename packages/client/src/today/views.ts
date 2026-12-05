@@ -82,7 +82,7 @@ export function countedViewOf(task: TaskRow): CountedView {
   return status === null ? "inbox" : (STATUS_VIEWS.find((view) => view === status) ?? "open");
 }
 
-/** The views of the default statuses (A1 `tasks.statuses`: open, waiting, review, backlog). */
+/** The views of the default statuses (`tasks.statuses`: open, waiting, review, backlog). */
 const STATUS_VIEWS = ["open", "waiting", "review", "backlog"] as const;
 
 /** The sidebar's counts, from the open tasks. */
@@ -206,7 +206,7 @@ export const TODAY_LABEL: { readonly [S in TodaySection]: `today.${S}` } = {
   changes: "today.changes",
 };
 
-/** Next's length until the preference `today.next_limit` reaches the page (A5 open item 5). */
+/** Next's length until the preference `today.next_limit` reaches the page. */
 export const NEXT_LIMIT = 3;
 /** Changes shows at most this many lines. */
 export const CHANGES_LIMIT = 5;

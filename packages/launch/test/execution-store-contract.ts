@@ -239,7 +239,7 @@ export function executionStoreContract(
       }
     });
 
-    test("every edge of A4's machine moves, records its time, and no other edge does", async () => {
+    test("every edge of the launch machine moves, records its time, and no other edge does", async () => {
       for (const from of INTENT_STATES) {
         for (const to of INTENT_STATES) {
           const intent = await intentIn(from, { instance: `edge-${from}-${to}` });

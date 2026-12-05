@@ -208,7 +208,7 @@ export function pageWords(q: string): string {
   return hasWords(q) && terms.every((term) => !term.filter) ? q : "";
 }
 
-/** A filter's key, as the service reads it, and the logical task fields it reads (A1's names). */
+/** A filter's key, as the service reads it, and the logical task fields it reads. */
 const FIELDS_OF: Readonly<Record<string, readonly string[]>> = {
   status: ["status"],
   p: ["priority"],

@@ -1,4 +1,5 @@
-// launch.open: Open a task, a project or the space in an agent app, or Copy its pointer brief. The user's only (R7): no agent tool launches. One click is one launch intent, recorded
+// launch.open: Open a task, a project or the space in an agent app, or Copy its pointer brief. The
+// user's only: no agent tool launches. One click is one launch intent, recorded
 // before anything external happens; a repeated request returns the same intent and starts
 // nothing. The composer text never goes on a command line or into a link: Open
 // saves it on the task as a note of the person's that the launch names as its request, before the

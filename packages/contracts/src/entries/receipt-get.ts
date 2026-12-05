@@ -1,7 +1,7 @@
 // receipt.get: a write's stored result by its request ID, in the caller's own writer scope.
 // The CLI calls it first when it is given --request-id, so a
 // command repeated after a lost reply prints the stored result instead of reading a fresh base
-// (DA-18), and the page asks it for a request that got no answer. Another
+// instead, and the page asks it for a request that got no answer. Another
 // scope's receipts are never found. Not an MCP tool. From L1 it also looks up a remote command's
 // receipt by command ID, which adds an optional input.
 import { z } from "zod";
@@ -209,8 +209,8 @@ export interface StoredReceiptLike {
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 /**
- * receipt.get's result for a stored receipt, or for none: instants as ISO text, the error as A1's
- * code in `cause`. The handler passes what storage's receipt lookup returned.
+ * receipt.get's result for a stored receipt, or for none: instants as ISO text, the error as
+ * storage's code in `cause`. The handler passes what storage's receipt lookup returned.
  */
 /** A conflict as a receipt stores it: the writer's FieldConflict, without its values. */
 interface StoredConflict {

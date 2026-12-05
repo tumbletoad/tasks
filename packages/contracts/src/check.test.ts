@@ -1432,7 +1432,7 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
       rejects(variant, /scope "space:everything" is not one of/);
     });
 
-    test("a write entry declares its A1 operations, a request_id and request_id_conflict", () => {
+    test("a write entry declares its storage operations, a request_id and request_id_conflict", () => {
       const variant = defineEntry({
         ...base,
         ops: [],
@@ -1711,7 +1711,7 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
       ]);
     });
 
-    test("agent-allowed entries never execute, launch or administer (R7)", () => {
+    test("agent-allowed entries never execute, launch or administer", () => {
       const variant = defineEntry({ ...base, remote: "execute", scope: "launch:run" });
       expect(check(variant)).toEqual([
         'fixture.note: operation kind "note.add" needs scope "space:write", not "launch:run"',
@@ -1720,7 +1720,7 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
       ]);
     });
 
-    test("an agent-allowed entry cannot declare an operation R7 keeps for the user", () => {
+    test("an agent-allowed entry cannot declare an operation kept for the user", () => {
       expect(check(defineEntry({ ...entryAdd, ops: ["run.create"] }))).toEqual([
         'entry.add: operation kind "run.create" needs scope "launch:run", not "space:write"',
         'entry.add: an agent-allowed entry cannot emit "run.create" (R7: launches, runs and routines are the user\'s)',
@@ -1772,7 +1772,7 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
     });
 
     test("the table holds only unconditional preconditions", () => {
-      // The review's probe: source.unlink with a link version and no base failed. A1 takes a
+      // The review's probe: source.unlink with a link version and no base failed. Storage takes a
       // link version or a base, so the handler checks it.
       const unlink = defineEntry({
         ...base,

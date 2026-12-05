@@ -34,7 +34,7 @@ const A1_3_7 = [
 
 const mappings = Object.entries(A1_ERRORS) as [string, A1ErrorMapping][];
 
-describe("[A3.3.5.error-map] A1's codes map onto the registry's, with A1's code as the cause", () => {
+describe("[A3.3.5.error-map] storage's codes map onto the registry's, with storage's code as the cause", () => {
   test("every code of the write path is mapped, onto a code of the catalogue", () => {
     for (const code of A1_3_7) expect(Object.hasOwn(A1_ERRORS, code), code).toBe(true);
     for (const [cause, mapping] of mappings) {
@@ -56,7 +56,7 @@ describe("[A3.3.5.error-map] A1's codes map onto the registry's, with A1's code 
       // A read-only space is no transport hiccup: retrying never helps.
       if (mapping.code === "read_only") expect(mapping.retryable, cause).toBe(false);
     }
-    // The ones A3 names: a retry with the same request_id is safe.
+    // The ones the registry names: a retry with the same request_id is safe.
     for (const cause of ["STORAGE_BUSY", "STORAGE_OVERLOADED"]) {
       expect(a1Mapping(cause)).toMatchObject({ code: "space_unavailable", retryable: true });
     }
@@ -73,7 +73,7 @@ describe("[A3.3.5.error-map] A1's codes map onto the registry's, with A1's code 
     expect(a1Mapping("SPACE_MISMATCH").code).toBe("not_found");
   });
 
-  test("the error body keeps A1's code in data.cause and only where the problem lies", () => {
+  test("the error body keeps storage's code in data.cause and only where the problem lies", () => {
     expect(
       a1ErrorBody("NOT_FOUND", "No task has this reference", { op: 1, field: "task" }),
     ).toEqual({

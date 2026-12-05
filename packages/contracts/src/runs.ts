@@ -317,7 +317,7 @@ export const RUN_EDGES: Readonly<Record<RunState, readonly RunState[]>> = {
   unknown: ["reconciling", "succeeded", "failed", "timed_out", "cancelled"],
 };
 
-/** Whether `from → to` is an edge of A4's run state machine. */
+/** Whether `from → to` is an edge of the run state machine. */
 export const isRunEdge = (from: RunState, to: RunState): boolean => RUN_EDGES[from].includes(to);
 
 /**

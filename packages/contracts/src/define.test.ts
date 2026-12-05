@@ -328,7 +328,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
       });
     }
 
-    test("the review's probes fit A1 for the user and are too long for agents", () => {
+    test("the probes fit the user's limits and are too long for agents", () => {
       const title = { tasks: [{ title: x(250) }], request_id };
       const note = { kind: "note", text: x(3_000), request_id };
       const append = { description: { mode: "append", text: x(10_000) }, request_id };

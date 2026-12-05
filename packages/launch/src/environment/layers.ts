@@ -2,7 +2,7 @@
 // - Linux and macOS: the session (`systemctl --user show-environment`, a fixed list of names) and
 //   the login-shell snapshot (`$SHELL -lic` printing `env -0` between two random markers);
 // - Windows: the user and system environment from the registry, REG_EXPAND_SZ expanded.
-// What lab row E01 measured: the Linux snapshot from a transient user
+// What was measured: the Linux snapshot from a transient user
 // unit took 736 ms and found every tool a hand-opened shell found (nvm's `node` and `codex`
 // included, which the unit's own environment missed); the Windows registry layers took 36 to
 // 47 ms and found what a fresh `pwsh` found.

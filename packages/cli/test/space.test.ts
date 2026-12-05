@@ -489,7 +489,7 @@ const BACKUP_WAY = [
 const EXCLUDED_WAY = `If this folder is excluded from sync, open it for writing: ${CLI_NAME} space open <folder> --excluded`;
 
 describe("[A1.5.sync.way-out] a space read-only for its synced or network folder names the ways out", () => {
-  test("in a synced folder: both ways under A1's words, and the commands work as printed", async () => {
+  test("in a synced folder: both ways under the read-only state's words, and the commands work as printed", async () => {
     // A Syncthing folder: its marker makes the folders under it synced.
     const synced = join(world.root, "Sync");
     mkdirSync(join(synced, ".stfolder"), { recursive: true });
@@ -624,7 +624,7 @@ describe("[A2.3.10.cli.space-needs-recovery] a space that needs recovery says wh
 });
 
 describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it names work", () => {
-  test("another computer's space: the list names claim, which takes it where it is behind a backup and prints A6's warning", async () => {
+  test("another computer's space: the list names claim, which takes it where it is behind a backup and prints the claim's warning", async () => {
     const theirs = join(world.root, "s", "theirs");
     createSpace(await checkedDriver(), theirs, {
       name: "Theirs",

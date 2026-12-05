@@ -34,7 +34,7 @@ import {
   weekStartOf,
 } from "./views.ts";
 
-/** Thursday 12 November 2026, 10:00 in Amsterdam (A5's fixture day). */
+/** Thursday 12 November 2026, 10:00 in Amsterdam (the fixture day). */
 const CLOCK: Clock = {
   today: "2026-11-12",
   now: Date.UTC(2026, 10, 12, 9, 0),

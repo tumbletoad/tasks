@@ -501,7 +501,7 @@ describe("[A1.5.projection.escape] text in the readable files is shown, never ru
     }
   });
 
-  test("what may still render of a one-line text is A1's list and nothing else: emphasis, strikethrough, code spans, a bare URL's autolink", () => {
+  test("what may still render of a one-line text is the list and nothing else: emphasis, strikethrough, code spans, a bare URL's autolink", () => {
     const line = mdLine(
       "**bold** _it_ ~~gone~~ `code` https://example.org <b> [l](u) ![i](u) &amp; \\* end ##",
     );

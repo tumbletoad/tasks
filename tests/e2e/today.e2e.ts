@@ -1,7 +1,7 @@
 // Today end to end, in Chromium and Firefox against the
 // real service process with fixture data.
 //
-// Verify line: no task in two sections (also a property test, `A5.3.4.web.today-disjoint`), and
+// No task in two sections (also a property test, `A5.3.4.web.today-disjoint`), and
 // the date appears once. Also: the day's numbers follow a task finished while the page is open,
 // keep their places and link to what they count, the expanded task that an update would move
 // stays where it is with `?task=` kept, Changes shows an agent's change off Today, axe finds

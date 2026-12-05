@@ -259,8 +259,8 @@ describe("[A4.5.execution-store.contract] a launch row read back from the space"
   });
 });
 
-describe("[A4.5.execution-store.contract] the writer's copy of A4's launch rules", () => {
-  test("the states, edges, open states, routes, evidence and reasons are A4's", () => {
+describe("[A4.5.execution-store.contract] the writer's copy of the launch rules", () => {
+  test("the states, edges, open states, routes, evidence and reasons are launch's", () => {
     expect([...STORAGE_LAUNCH_STATES]).toEqual([...INTENT_STATES]);
     expect(STORAGE_LAUNCH_EDGES).toEqual(EDGES);
     expect([...STORAGE_OPEN_LAUNCH_STATES]).toEqual([...OPEN_STATES]);
@@ -295,7 +295,7 @@ describe("[A4.5.execution-store.contract] the writer's copy of A4's launch rules
   });
 });
 
-describe("[A4.5.execution-store.contract] the writer's copy of A4's run rules", () => {
+describe("[A4.5.execution-store.contract] the writer's copy of the run rules", () => {
   test("the states, open and final states, edges, reasons, evidence, adapters, permissions, limits and caps are contracts'", () => {
     expect([...STORAGE_RUN_STATES]).toEqual([...RUN_STATES]);
     expect([...STORAGE_OPEN_RUN_STATES]).toEqual([...OPEN_RUN_STATES]);

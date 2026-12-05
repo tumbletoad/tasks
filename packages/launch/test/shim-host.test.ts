@@ -669,7 +669,7 @@ describe("[A4.5.shim.attach] attachment, reports, recovery and the PID check", (
 });
 
 describe("[A4.5.shim.environment] the agent's environment", () => {
-  test("an allow-list of the base, the home variables removed first, the instance's env, then A4's additions", () => {
+  test("an allow-list of the base, the home variables removed first, the instance's env, then launch's additions", () => {
     const env = agentEnvironment({
       platform: "linux",
       base: {

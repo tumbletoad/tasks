@@ -1,7 +1,7 @@
-// The A1 operation kinds an entry may declare in `ops`, who may emit each one and the
+// The storage operation kinds an entry may declare in `ops`, who may emit each one and the
 // grant scopes an entry that emits it may require. The registry
 // check reads this table: an unknown kind fails, and an agent-allowed entry can never declare a
-// kind that R7 or its exposure keeps for the user.
+// kind that is the user's alone or that its exposure keeps for the user.
 import type { Scope } from "./define.ts";
 
 /**
@@ -22,7 +22,7 @@ export interface OpSpec {
    * place exists. The handler checks those.
    */
   readonly base: boolean;
-  /** R7: launching agents, runs and routines belong to the user. */
+  /** Launching agents, runs and routines belong to the user. */
   readonly r7?: true;
 }
 
@@ -33,8 +33,8 @@ const user = (): OpSpec => ({ class: "user", scopes: WRITE, base: false });
 const r7 = (...scopes: Scope[]): OpSpec => ({ class: "user", scopes, base: false, r7: true });
 
 /**
- * Every operation kind, by exact name. A key ending in `.*` is a family that A4 owns: every kind
- * under it has the family's spec. A later step that adds a kind adds it here.
+ * Every operation kind, by exact name. A key ending in `.*` is a family that launching owns: every
+ * kind under it has the family's spec. A later step that adds a kind adds it here.
  */
 export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "task.create": agent(false),
@@ -118,9 +118,9 @@ export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "pref.set": { class: "agent", scopes: ["space:write"], base: true },
   undo: user(),
   redo: user(),
-  // R7.
+  // The user's alone.
   "launch.*": r7("launch:open", "launch:run"),
-  // A4's run record, written only through the execution store, as a launch's is.
+  // The run record, written only through the execution store, as a launch's is.
   "run.create": r7("launch:run"),
   "run.transition": r7("launch:run"),
   "machine.register": { class: "system", scopes: [], base: false },

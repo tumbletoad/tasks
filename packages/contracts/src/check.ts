@@ -222,7 +222,7 @@ function checkMetadata(entry: AnyEntry, say: Say): void {
 
 /**
  * Each declared operation kind must be in the operation table (operations.ts), need the entry's
- * scope, and be one its actors may emit: never R7's launches, runs and routines for an agent.
+ * scope, and be one its actors may emit: never the user's launches, runs and routines for an agent.
  */
 function checkOps(entry: AnyEntry, say: Say): void {
   for (const op of entry.ops) {
