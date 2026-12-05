@@ -1,6 +1,6 @@
-// The frame every view sits in: the sidebar of views and areas, the top bar, the status
-// bar for service problems, and the routed view. No border between the sidebar and the view:
-// spacing separates them. Views have no heading; the active sidebar item and the tab's title name
+// The frame every view sits in: the sidebar of views and areas, whose right edge drags its width
+// (SidebarEdge.tsx), the top bar, the status bar for service problems, and the routed view. Views
+// have no heading; the active sidebar item and the tab's title name
 // the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button. Settings opens in a
 // window over whatever is on screen (settings-address.tsx).
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
@@ -36,6 +37,7 @@ import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
+import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
 import { Tips } from "./Tips.tsx";
 import { NotShown } from "./UseHere.tsx";
@@ -85,6 +87,8 @@ export function Shell({ space }: { readonly space: string }) {
   const router = useRouter();
   const side = useRef<HTMLElement>(null);
   const { singleKeys } = useMachine();
+  const sidebar = useSidebarWidth();
+  const [resizing, setResizing] = useState(false);
   const sheetControl = useMemo(
     () => ({
       open: () => {
@@ -260,6 +264,8 @@ export function Shell({ space }: { readonly space: string }) {
             data-phase={state.phase}
             data-welcomed={welcomed || undefined}
             data-going={going || undefined}
+            data-resizing={resizing || undefined}
+            style={{ "--k-sidebar": `${String(sidebar.width)}px` } as CSSProperties}
           >
             {/* Focus moves without following the link: a `#main` entry would not hold the search the
               tab's entry holds (route.ts). */}
@@ -276,6 +282,7 @@ export function Shell({ space }: { readonly space: string }) {
             </a>
             <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
               <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+              <SidebarEdge sidebar={sidebar} onDragging={setResizing} />
             </nav>
             <div className={styles.column}>
               <header className={styles.top}>

@@ -21,6 +21,7 @@
 
   "nav.label": "Views and projects",
   "nav.menu": "Menu",
+  "nav.width": "Side menu width",
   "nav.today": "Today",
   "nav.inbox": "Inbox",
   "nav.open": "Open",
