@@ -766,7 +766,9 @@ function checkSelf(install: Install, options: UpdateOptions, from: string): void
 /**
  * Whether another account could change anything in `folder`, or anything in it is not this user's
  * plain folder or file (Linux, macOS; A2 3.12.4): every folder and file judged by the
- * state folder's rule (hub/permissions.ts), no link followed.
+ * state folder's rule (hub/permissions.ts), no link followed. A link (the macOS app's frameworks)
+ * changes only through its folder, judged here, and checkVersionFolder compares it with the
+ * manifest.
  */
 function othersCanChange(folder: string): boolean {
   if (process.platform === "win32" || process.getuid === undefined) return false;
@@ -776,6 +778,8 @@ function othersCanChange(folder: string): boolean {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) {
         if (walk(path)) return true;
+      } else if (entry.isSymbolicLink()) {
+        continue;
       } else if (judgePath(path, "file", { followLink: false }) !== undefined) {
         return true;
       }

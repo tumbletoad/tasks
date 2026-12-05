@@ -398,6 +398,31 @@ describe("[A5.3.15.web.store.own-writes] own writes", () => {
   });
 });
 
+describe("[A5.3.15.web.store.elsewhere] the store counts the frames that bring a change made elsewhere", () => {
+  test("a snapshot and someone else's commit count; this tab's own write coming back does not", async () => {
+    const { snapshot } = seeded();
+    const frames = new FakeFrames();
+    const store = newStore(frames);
+    store.push(snapshot);
+    frames.frame();
+    expect(store.getState().elsewhere).toBe(1);
+    const [id] = ids(store);
+    const row = id === undefined ? undefined : store.getState().tasks.get(id);
+    if (id === undefined || row === undefined) throw new Error("no task");
+    const sent = store.write(() => Promise.resolve(asOf(4)), {
+      tasks: [{ id, set: { title: "Mine" } }],
+    });
+    await sent.answer;
+    store.push(titled(3, row, "Mine", sent.request));
+    frames.frame();
+    expect(await sent.settled).toBe("confirmed");
+    expect(store.getState().elsewhere).toBe(1);
+    store.push(titled(4, { ...row, title: "Mine" }, "Theirs", "someone-else"));
+    frames.frame();
+    expect(store.getState().elsewhere).toBe(2);
+  });
+});
+
 describe("[A5.3.15.web.store.frames] the frame queue", () => {
   test("a message that arrives while a frame drains waits for the next frame", () => {
     const frames = new FakeFrames();

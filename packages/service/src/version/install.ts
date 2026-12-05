@@ -13,8 +13,9 @@
 //   5. puts the stable command in place, in the command folder (folder.ts commandFolder): the
 //      `ttasks` link (Linux, macOS), or copies of the version's `ttasks.exe` and `ttasksw.exe`
 //      (Windows); for the daily install of a build with the window, also its launcher entry on
-//      Linux (install/desktop.ts), and on Windows its Start menu entry, PATH entry and Apps entry
-//      (install/windows-entries.ts),
+//      Linux (install/desktop.ts), on Windows its Start menu entry, PATH entry and Apps entry
+//      (install/windows-entries.ts), and on macOS, once the rest is done, its app in
+//      ~/Applications (install/mac-app.ts) and zsh's PATH line (install/zprofile.ts),
 //   6. writes `<state>/install.json` (A2 3.2.3): the method, the root, the install ID, the versions
 //      installed, the version current named before, and what the installer created, so an
 //      uninstall can remove exactly that; then the journal goes, and old versions (retire.ts).
@@ -27,6 +28,8 @@ import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { ensurePrivateDir, judgePath } from "../hub/files.ts";
 import { acquireLock, LockBusy } from "../hub/lock.ts";
 import { placeDesktopEntry } from "../install/desktop.ts";
+import { macAppPath, refreshCopy, versionApp, type Refreshed } from "../install/mac-app.ts";
+import { addPathLine, type PathLine } from "../install/zprofile.ts";
 import { runProcess } from "../install/process.ts";
 import { RegExe } from "../install/registry.ts";
 import {
@@ -41,6 +44,7 @@ import { unsafeMessage, type UnsafeThing } from "../hub/permissions.ts";
 import { readUmask, umaskRefusal, type UmaskRead } from "../hub/umask.ts";
 import {
   canonicalStatePath,
+  homeFolder,
   TTASKS_HOME,
   resolveLayout,
   type HostFacts,
@@ -237,6 +241,15 @@ export interface Finished {
   readonly record: InstallRecord;
   /** No version was current before: this root's first install, not an update or a repair. */
   readonly first: boolean;
+  /**
+   * The daily macOS install of a build with the window: its app in ~/Applications (mac-app.ts),
+   * what became of it, and of the PATH line (zprofile.ts).
+   */
+  readonly mac?: {
+    readonly app: string;
+    readonly copy: Refreshed["state"];
+    readonly pathLine: PathLine;
+  };
 }
 
 /**
@@ -259,6 +272,23 @@ async function realWindows(
     registry: new RegExe({ regExe: win32.join(folder, "reg.exe"), scratch, run: runProcess }),
     run: runProcess,
     writeShortcut: appWritesShortcut(app),
+  };
+}
+
+/** The copy of the app in ~/Applications brought in line, and the PATH line. */
+function macEntries(
+  home: string,
+  bin: string,
+  state: string,
+  versionFolder: string,
+  facts: HostFacts,
+): NonNullable<Finished["mac"]> {
+  const copy = macAppPath(home);
+  const refreshed = refreshCopy(copy, versionFolder, state);
+  return {
+    app: copy,
+    copy: refreshed?.state ?? "foreign",
+    pathLine: addPathLine(home, bin, facts.env),
   };
 }
 
@@ -424,6 +454,14 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
       // Complete: the journal this run wrote, or one no repair could finish, is done with.
       removeJournal(state);
       await retireLocked({ root: target.root, state, platform });
+      // The daily macOS install of a build with the window: its app in ~/Applications, and the
+      // command on zsh's PATH. Neither is needed for the install to work, so neither undoes it.
+      const mac =
+        platform === "darwin" &&
+        target.layout.home === undefined &&
+        existsSync(versionApp(options.versionFolder))
+          ? macEntries(homeFolder(facts), target.layout.bin, state, options.versionFolder, facts)
+          : undefined;
       return {
         root: target.root,
         version: target.version,
@@ -432,6 +470,7 @@ export async function finishInstall(options: FinishOptions): Promise<Finished> {
         command: plan[0]?.path ?? join(commandFolder(target.root), PRODUCT_ID),
         record,
         first: before.kind === "none",
+        ...(mac === undefined ? {} : { mac }),
       };
     } catch (error) {
       const left: string[] = (await placedEntries?.undo()) ?? [];

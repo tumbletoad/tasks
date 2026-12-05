@@ -15,6 +15,8 @@ import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
+import { HOLD_MS } from "../edit/edits.ts";
+import { DISPLACED_MS, TAP_CLICK_MS } from "./press.ts";
 import { TaskList } from "../views/TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 
@@ -107,10 +109,13 @@ let root: Root;
 let live: Live;
 let api: Api;
 const updates: unknown[] = [];
+/** The tasks a check-off was sent for, in order. */
+const finished: string[] = [];
 
 beforeEach(() => {
   renders.clear();
   updates.length = 0;
+  finished.length = 0;
   seq = CURSOR.seq;
   // Layout as the virtualiser reads it: items of 52 px in an 800 px window.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -142,6 +147,10 @@ beforeEach(() => {
           return new Promise(() => undefined);
         },
         get: () => Promise.resolve({ sections: { log: [] } }),
+        finish: (input: { task: string }) => {
+          finished.push(input.task);
+          return new Promise(() => undefined);
+        },
       },
     },
     busy: () => Promise.resolve({ busy: [], last: {} }),
@@ -662,5 +671,292 @@ describe("[P1.web.finish-focus] after the finish dialog, focus goes where the an
     asked();
     await answer("finish-all");
     expect(document.activeElement).toBe(titleOf(next.id));
+  });
+});
+
+describe("[A5.3.22.web.press-lands] a press lands on the task it was aimed at, or on none", () => {
+  const TOP = 100;
+  /** Rows of 52 px from 100 down, in the order the page draws them. */
+  const laidOut = () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const at = this.matches("li[data-key]") ? rowsInDom().indexOf(this) : -1;
+      const top = at < 0 ? 0 : TOP + at * ITEM_HEIGHT;
+      const height = at < 0 ? 0 : ITEM_HEIGHT;
+      return {
+        x: 0,
+        y: top,
+        top,
+        left: 0,
+        bottom: top + height,
+        right: 800,
+        width: 800,
+        height,
+      } as DOMRect;
+    });
+  };
+  let now = 0;
+  beforeEach(() => {
+    now = 1_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** The tasks after a press: the list lets go once its click is past. */
+  const settle = () => {
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+  };
+  const box = (id: string) =>
+    document.querySelector<HTMLInputElement>(`li[data-key="${id}"] [data-part="check"]`);
+  const keys = () => rowsInDom().map((row) => row.dataset["key"]);
+  const pointer = (type: string, target: Element | null, y = 0) => {
+    act(() => {
+      target?.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientY: y,
+          pointerType: "mouse",
+        }),
+      );
+    });
+  };
+  /** A press on a row's check circle where the row stands now: down, up and its click. */
+  const pressAt = (index: number) => {
+    const row = rowsInDom()[index];
+    const target = row?.querySelector('[data-part="check"]') ?? null;
+    const y = TOP + index * ITEM_HEIGHT + ITEM_HEIGHT / 2;
+    pointer("pointerdown", target, y);
+    pointer("pointerup", target, y);
+    act(() => {
+      (target as HTMLInputElement | null)?.click();
+    });
+    settle();
+  };
+
+  test("held: two changes from elsewhere during the press, one moving a row to another group, wait until it acted, then both show", () => {
+    laidOut();
+    const [a, b, c] = [task(1), task(2), task(3)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply({
+      ...snapshot([b, a, c].map((t, i) => ({ ...t, position: `p${String(i)}` }))),
+      nodes: nodesOf(
+        SPACE.id,
+        areaNode({ id: "a_1", title: "Lumen", position: "a" }, SPACE.id),
+        areaNode({ id: "a_2", title: "Harbour", position: "b" }, SPACE.id),
+      ),
+    });
+    expect(keys()).toEqual([b.id, a.id, c.id]);
+    const target = box(a.id);
+    pointer("pointerdown", target, TOP + ITEM_HEIGHT + 26);
+    // B goes to the other area, C gets a new title: A's row would move up under the press.
+    apply(batch([{ ...b, parent: "a_2", position: "p0", version: 2 }], ["parent"], "agent"));
+    apply(
+      batch([{ ...c, title: "Task 3, renamed", position: "p2", version: 2 }], ["title"], "agent"),
+    );
+    expect(keys()).toEqual([b.id, a.id, c.id]);
+    expect(box(a.id)).toBe(target);
+    pointer("pointerup", target, TOP + ITEM_HEIGHT + 26);
+    act(() => {
+      target?.click();
+    });
+    expect(keys()).toEqual([b.id, a.id, c.id]);
+    settle();
+    expect(finished).toEqual([a.id]);
+    expect(document.querySelector(`[aria-label="Harbour"] li[data-key="${b.id}"]`)).not.toBeNull();
+    expect(titleOf(c.id)?.textContent).toBe("Task 3, renamed");
+  });
+
+  test.each(["a field outside the list", "a control in another row"])(
+    "held: with focus in %s, the press takes focus and the list still holds until it acted",
+    (where) => {
+      laidOut();
+      const [a, b, c] = [task(1), task(2), task(3)];
+      mount(<TaskList view="open" filter={OPEN} empty="" />);
+      apply({
+        ...snapshot([b, a, c].map((t, i) => ({ ...t, position: `p${String(i)}` }))),
+        nodes: nodesOf(
+          SPACE.id,
+          areaNode({ id: "a_1", title: "Lumen", position: "a" }, SPACE.id),
+          areaNode({ id: "a_2", title: "Harbour", position: "b" }, SPACE.id),
+        ),
+      });
+      const field = document.createElement("input");
+      document.body.append(field);
+      const before = where === "a field outside the list" ? field : box(c.id);
+      act(() => {
+        before?.focus();
+      });
+      const target = box(a.id);
+      pointer("pointerdown", target, TOP + ITEM_HEIGHT + 26);
+      // What the press's mousedown does by itself: focus goes to the pressed control.
+      act(() => {
+        target?.focus();
+      });
+      apply(batch([{ ...b, parent: "a_2", position: "p0", version: 2 }], ["parent"], "agent"));
+      expect(keys()).toEqual([b.id, a.id, c.id]);
+      pointer("pointerup", target, TOP + ITEM_HEIGHT + 26);
+      act(() => {
+        target?.click();
+      });
+      settle();
+      expect(finished).toEqual([a.id]);
+      expect(box(a.id)?.checked).toBe(true);
+      expect(
+        document.querySelector(`[aria-label="Harbour"] li[data-key="${b.id}"]`),
+      ).not.toBeNull();
+      field.remove();
+    },
+  );
+
+  test.each(["pointercancel", "dragstart", "the window's blur"])(
+    "held: a press that ends in %s acts on nothing, and the list shows what came at once",
+    (ending) => {
+      laidOut();
+      const [a, b] = [task(1), task(2)];
+      mount(<TaskList view="open" filter={OPEN} empty="" />);
+      apply(snapshot([a, b]));
+      const target = box(b.id);
+      pointer("pointerdown", target, TOP + ITEM_HEIGHT + 26);
+      apply(
+        batch(
+          [{ ...a, title: "Task 1, renamed", position: "p99999", version: 2 }],
+          ["title"],
+          "agent",
+        ),
+      );
+      expect(keys()).toEqual([a.id, b.id]);
+      act(() => {
+        if (ending === "the window's blur") window.dispatchEvent(new FocusEvent("blur"));
+        else target?.dispatchEvent(new Event(ending, { bubbles: true, cancelable: true }));
+      });
+      expect(keys()).toEqual([b.id, a.id]);
+      expect(finished).toEqual([]);
+    },
+  );
+
+  test("displaced: a press on a task that came under it from elsewhere does nothing, a second press there acts", () => {
+    laidOut();
+    const tasks = [task(1), task(2), task(3)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot(tasks));
+    // An agent adds a task at the top: task 1 moves down, the new one stands where it stood.
+    const added = task(0);
+    apply(batch([added], [], "agent"));
+    expect(keys()).toEqual([added.id, ...tasks.map((t) => t.id)]);
+    now += 100;
+    pressAt(0);
+    expect(finished).toEqual([]);
+    expect(box(added.id)?.checked).toBe(false);
+    pressAt(0);
+    expect(finished).toEqual([added.id]);
+  });
+
+  test("displaced: a press 250 ms after the change, or on a task that stayed where it was, acts", () => {
+    laidOut();
+    const tasks = [task(1), task(2), task(3)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot(tasks));
+    apply(batch([{ ...task(1), title: "Task 1, renamed", version: 2 }], ["title"], "agent"));
+    pressAt(1);
+    expect(finished).toEqual([tasks[1]?.id]);
+    apply(batch([task(0)], [], "agent"));
+    now += DISPLACED_MS;
+    pressAt(0);
+    expect(finished).toEqual([tasks[1]?.id, task(0).id]);
+  });
+
+  test("displaced: a title-only change after the one that moved the task keeps the guard", () => {
+    laidOut();
+    const tasks = [task(1), task(2)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot(tasks));
+    apply(batch([task(0)], [], "agent"));
+    now += 100;
+    apply(batch([{ ...task(2), title: "Task 2, renamed", version: 2 }], ["title"], "agent"));
+    now += 100;
+    pressAt(0);
+    expect(finished).toEqual([]);
+  });
+
+  test("displaced: the person's own change that brings a task under the pointer guards nothing", () => {
+    laidOut();
+    const tasks = [task(1), task(2), task(3)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot(tasks));
+    // Their own check-off of task 1 leaves after its hold; task 2 comes up under the pointer.
+    pressAt(0);
+    expect(finished).toEqual([tasks[0]?.id]);
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    expect(keys()).toEqual([tasks[1]?.id, tasks[2]?.id]);
+    pressAt(0);
+    expect(finished).toEqual([tasks[0]?.id, tasks[1]?.id]);
+  });
+
+  test("displaced: after a refused press on a title, one press there opens that task's window, once, and renames nothing", () => {
+    laidOut();
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot([task(1), task(2)]));
+    apply(batch([task(0)], [], "agent"));
+    let doubled = 0;
+    const count = () => {
+      doubled += 1;
+    };
+    document.addEventListener("dblclick", count);
+    const title = titleOf(task(0).id);
+    const windows = () => document.querySelectorAll('[data-part="window-dialog"]');
+    // The browser counts both clicks, the refused one too: the second comes as a double click's.
+    for (const detail of [1, 2]) {
+      pointer("pointerdown", title, TOP + 26);
+      pointer("pointerup", title, TOP + 26);
+      act(() => {
+        title?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }));
+      });
+      if (detail === 1) expect(windows()).toHaveLength(0);
+    }
+    act(() => {
+      title?.dispatchEvent(
+        new MouseEvent("dblclick", { bubbles: true, cancelable: true, detail: 2 }),
+      );
+    });
+    settle();
+    document.removeEventListener("dblclick", count);
+    expect(doubled).toBe(0);
+    expect(windows()).toHaveLength(1);
+    expect(windows()[0]?.getAttribute("data-ref")).toBe(task(0).ref);
+  });
+
+  test("held: a touch that makes no click lets the list go once its click can no longer come", () => {
+    laidOut();
+    const [a, b] = [task(1), task(2)];
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot([a, b]));
+    const target = box(b.id);
+    const touch = (type: string) => {
+      act(() => {
+        target?.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch" }),
+        );
+      });
+    };
+    touch("pointerdown");
+    apply(batch([{ ...a, position: "p99999", version: 2 }], ["position"], "agent"));
+    touch("pointerup");
+    act(() => {
+      vi.advanceTimersByTime(TAP_CLICK_MS - 1);
+    });
+    expect(keys()).toEqual([a.id, b.id]);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(keys()).toEqual([b.id, a.id]);
+    expect(finished).toEqual([]);
   });
 });

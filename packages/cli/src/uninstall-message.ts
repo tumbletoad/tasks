@@ -21,6 +21,13 @@ export interface UninstallFacts {
   };
   readonly data: string;
   readonly backups: string;
+  /** The daily macOS install: its app in ~/Applications and the PATH line (uninstall.ts MacFacts). */
+  readonly mac?: {
+    readonly app: string;
+    readonly own: boolean;
+    readonly present: boolean;
+    readonly pathLine: boolean;
+  };
   /** `--delete-settings` or `--delete-data`: what it deletes, keeps and leaves. */
   readonly deletion?: DeletionPlan;
 }
@@ -63,6 +70,8 @@ export interface UninstallDone {
   readonly failed: readonly { readonly path: string; readonly code: string | undefined }[];
   /** `--delete-settings` or `--delete-data`: each path that went. */
   readonly deleted?: readonly string[];
+  /** macOS: what became of the app in ~/Applications, and whether the PATH line went. */
+  readonly mac?: { readonly app: "removed" | "absent" | "foreign"; readonly pathLine: boolean };
 }
 
 /** Why a path could not be removed, in words. */
@@ -130,8 +139,25 @@ const entryWords = (desktop: boolean, windows: { startMenu: boolean; apps: boole
   ...(windows.apps ? ["its entry in Settings > Apps"] : []),
 ];
 
-const unprovenLines = (facts: UninstallFacts, style: TerminalStyle): string[] =>
-  facts.unproven.map((u) => `${style.dim(u.path)}, which it cannot prove it installed: ${u.why}`);
+const unprovenLines = (facts: UninstallFacts, style: TerminalStyle): string[] => [
+  ...(facts.mac?.present === true && !facts.mac.own
+    ? [`${style.dim(facts.mac.app)}, which is not the app this install put there, or was changed`]
+    : []),
+  ...facts.unproven.map(
+    (u) => `${style.dim(u.path)}, which it cannot prove it installed: ${u.why}`,
+  ),
+];
+
+/** macOS: the app in ~/Applications and the PATH line, as they go. */
+const macLines = (
+  mac: { readonly app: string } | undefined,
+  app: boolean,
+  pathLine: boolean,
+  style: TerminalStyle,
+): string[] => [
+  ...(mac !== undefined && app ? [`the ${PRODUCT_NAME} app, in ${style.dim(mac.app)}`] : []),
+  ...(pathLine ? ["the PATH line it added to ~/.zprofile"] : []),
+];
 
 /** What stays of the person's: the data and the backups, or what a deletion keeps. */
 function keptLines(facts: UninstallFacts, style: TerminalStyle): string[] {
@@ -285,6 +311,7 @@ export function uninstallPlanMessage(
       versions,
       style,
     ),
+    ...macLines(facts.mac, facts.mac?.own === true, facts.mac?.pathLine === true, style),
     listed(["its service", ...entryWords(facts.desktopEntry !== undefined, facts.windowsEntries)]),
     ...(facts.windowsEntries.path
       ? ["the entry it added to your Path, unless another program is in that folder"]
@@ -347,6 +374,7 @@ export function uninstalledMessage(
   const partly = done.failed.some((f) => f.path.startsWith(facts.root));
   const removed = [
     ...programLines(facts, done.removed, [], style, partly),
+    ...macLines(facts.mac, done.mac?.app === "removed", done.mac?.pathLine === true, style),
     ...(entries.length === 0 ? [] : [listed(entries)]),
     ...(done.agents.removed.length === 0 ? [] : ["its entries in your agent apps"]),
     ...done.agents.removed.map(

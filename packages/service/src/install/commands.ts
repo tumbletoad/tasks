@@ -1449,15 +1449,6 @@ function notStartedInTime(seconds: number): ServiceCommandError {
   );
 }
 
-function notInstalled(): ServiceCommandError {
-  return new ServiceCommandError(
-    "not_found",
-    "not_installed",
-    `${PRODUCT_NAME}'s service is not installed for this install.`,
-    `${CLI_NAME} service install`,
-  );
-}
-
 function stillRunning(ctx: ServiceContext, what: string): ServiceCommandError {
   return new ServiceCommandError(
     "service",
@@ -1583,7 +1574,15 @@ export async function startService(ctx: ServiceContext, guard?: EntryGuard): Pro
       break;
     }
     case "darwin": {
-      if ((await readEntry(ctx)).info.state !== "ours") throw notInstalled();
+      if ((await readEntry(ctx)).info.state !== "ours") {
+        // No launch agent of this install (a separate install, or one turned off with `service
+        // uninstall`): a detached service, as Linux runs one without a unit.
+        needProgram(ctx);
+        await ready();
+        ctx.startDetached(ctx.program, ["serve"], { cwd: ctx.home });
+        via = "manual";
+        break;
+      }
       await ready();
       if ((await launch(LAUNCHCTL, ["kickstart", target(ctx)])).code !== 0) {
         // Not loaded (booted out by hand): load it, which starts it (RunAtLoad).
@@ -1712,9 +1711,6 @@ export async function restartService(ctx: ServiceContext): Promise<RestartOutcom
   // What start needs and can be known now is checked before the stop, so that a restart does not
   // stop a service it then cannot start.
   needProgram(ctx);
-  if (ctx.platform === "darwin" && (await readEntry(ctx)).info.state !== "ours") {
-    throw notInstalled();
-  }
   const before = await ctx.probe();
   const was = before.answers ? before.status.version : null;
   const stop = await stopService(ctx);
