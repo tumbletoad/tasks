@@ -17,7 +17,9 @@ import { NewRoutine } from "./NewRoutine.tsx";
 import { RoutineItem, RoutineLists, type RoutineActions } from "./Routine.tsx";
 import type { RoutineCardActions } from "./actions.ts";
 import { ReadRoutine, RoutineCard, type RoutineEntryView } from "./RoutineCard.tsx";
-import { nodesOf } from "@ttasks/client/test/nodes";
+import { areaNode, nodesOf, projectNode, TEST_SPACE, treeOf } from "@ttasks/client/test/nodes";
+import { areaSlots } from "@ttasks/client/today";
+import { projectRoutines, routinePlace } from "./model.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -158,6 +160,66 @@ describe("[A5.routines.web.lists] a routine's row and the Routines page's lists"
     expect(done).toEqual(["Water the plants"]);
     expect(skipped).toEqual(["Water the plants"]);
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+});
+
+describe("[A5.routines.web.places] a routine names where it is filed, and a project shows the routines of the projects in it", () => {
+  const writing = areaNode({ id: "pj_writing", title: "Writing", position: "a", color: "3" });
+  const essays = projectNode(writing.id, { id: "pj_essays", title: "Essays", position: "a" });
+  const letters = projectNode(writing.id, { id: "pj_letters", title: "Letters", position: "b" });
+  const nodes = treeOf(writing, essays, letters);
+
+  test("the Routines page names each routine's project and its area's colour, as a task's row does: two of one title tell apart", () => {
+    const own = routine({ title: "Sharpen the pencils", parent: writing.id });
+    const inEssays = routine({ title: "Sharpen the pencils", parent: essays.id });
+    const loose = routine({ title: "Wind the clock", parent: TEST_SPACE });
+    const slots = areaSlots(nodes);
+    act(() => {
+      root.render(
+        <I18n>
+          <RoutineLists
+            routines={[own, inEssays, loose]}
+            clock={CLOCK}
+            actions={actions}
+            placeOf={(r) => routinePlace(nodes, slots, r)}
+          />
+        </I18n>,
+      );
+    });
+    const placed = [...container.querySelectorAll('[data-part="routine"]')].map((row) => [
+      row.querySelector('[data-part="routine-open"], [data-part="routine"] > div > div')
+        ?.textContent,
+      row.querySelector('[data-part="routine-place"]')?.textContent,
+      row.querySelector('[data-part="routine-place"] .slot-3') !== null,
+    ]);
+    expect(placed).toEqual([
+      ["Sharpen the pencils", "Writing", true],
+      ["Sharpen the pencils", "Essays", true],
+      ["Wind the clock", undefined, false],
+    ]);
+  });
+
+  test("a project's routines: its own first, unnamed, then each project's in it in the tree's order, named; none from beside it or finished", () => {
+    const own = routine({ title: "Read the drafts", parent: writing.id, position: "b" });
+    const ownFirst = routine({ title: "Clear the desk", parent: writing.id, position: "a" });
+    const inLetters = routine({ title: "Post the letters", parent: letters.id });
+    const inEssays = routine({ title: "Send an essay out", parent: essays.id });
+    const finished = routine({ title: "Old habit", parent: essays.id, lifecycle: "completed" });
+    const elsewhere = routine({ title: "Wind the clock", parent: TEST_SPACE });
+    const shown = projectRoutines(
+      nodes,
+      [own, inLetters, finished, ownFirst, elsewhere, inEssays],
+      writing.id,
+    ).map(({ routine: r, place }) => [r.title, place?.text]);
+    expect(shown).toEqual([
+      ["Clear the desk", undefined],
+      ["Read the drafts", undefined],
+      ["Send an essay out", "Essays"],
+      ["Post the letters", "Letters"],
+    ]);
+    expect(
+      projectRoutines(nodes, [own, inEssays], essays.id).map(({ routine: r }) => r.title),
+    ).toEqual(["Send an essay out"]);
   });
 });
 

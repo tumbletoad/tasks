@@ -765,6 +765,7 @@ A5.routines.web.agent-line
 A5.routines.web.card
 A5.routines.web.lists
 A5.routines.web.new
+A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
 A5.source.detach
@@ -1006,6 +1007,7 @@ S2.tree.crash
 S2.tree.drafts
 S2.tree.e2e
 S2.tree.e2e.move-lands
+S2.tree.e2e.routines-under
 S2.tree.folders
 S2.tree.folders.generated
 S2.tree.keys
