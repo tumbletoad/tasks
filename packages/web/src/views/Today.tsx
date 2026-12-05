@@ -16,6 +16,7 @@ import { changeLogOf } from "../app/changes.ts";
 import { classes } from "../app/css.ts";
 import {
   dayNumbersOf,
+  areaSlots,
   TODAY_LABEL,
   todayOf,
   weekStartOf,
@@ -40,6 +41,7 @@ import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { PageChanges } from "../library/PageChanges.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { routinePlace } from "../routine/model.ts";
 import { ProjectLink } from "../app/project-link.tsx";
 import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
@@ -308,9 +310,10 @@ function TodayQuestions({
  */
 function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock: Clock }) {
   const t = useT();
-  const { instances } = useLive();
+  const { instances, nodes } = useLive();
   const actions = useRoutineActions();
   const windows = useRoutineWindow();
+  const slots = useMemo(() => areaSlots(nodes), [nodes]);
   const routines = today.sections.flatMap((s) => s.routines ?? []);
   if (routines.length === 0) return null;
   return (
@@ -327,6 +330,7 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
           clock={clock}
           actions={actions}
           instances={instances}
+          place={routinePlace(nodes, slots, routine)}
           onOpen={(r) => {
             windows.open(r.ref);
           }}

@@ -30,6 +30,7 @@ import { shortDate } from "../task/Facts.tsx";
 import { TaskList } from "../views/TaskList.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
+import { projectRoutines } from "../routine/model.ts";
 import { useRoutineWindow } from "../routine/address.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
@@ -571,23 +572,25 @@ export function ProjectScreen({
   );
 }
 
-/** The project's routines, after its open tasks under a quiet line: they count in none of its views. */
+/**
+ * The project's routines and those of the projects in it, after its open tasks under a quiet line:
+ * they count in none of its views.
+ */
 function ProjectRoutines({ project, clock }: { readonly project: string; readonly clock: Clock }) {
   const t = useT();
   const state = useLive();
   const actions = useRoutineActions();
   const windows = useRoutineWindow();
-  const routines = [...state.routines.values()]
-    .filter((r) => r.parent === project && r.lifecycle === "active" && r.deleted_at === undefined)
-    .sort((a, b) => a.position.localeCompare(b.position));
+  const routines = projectRoutines(state.nodes, state.routines.values(), project);
   if (routines.length === 0) return null;
   return (
     <section data-part="project-routines">
       <h2 className={styles.routines}>{t("project.routines")}</h2>
-      {routines.map((routine) => (
+      {routines.map(({ routine, place }) => (
         <RoutineItem
           key={routine.id}
           routine={routine}
+          place={place}
           clock={clock}
           actions={actions}
           instances={state.instances}

@@ -715,3 +715,54 @@ test.describe("[S2.tree.e2e.move-lands] a task moved into a project shows at onc
     await expect(bridges).toHaveText([second, moved, later]);
   });
 });
+
+test.describe("[S2.tree.e2e.routines-under] a routine names its project on the Routines page, and a project's screen shows the routines of the projects in it", () => {
+  test("two routines of one title tell apart by their projects, and Writing shows Essays' routine after its own, named", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const title = "Sharpen the pencils";
+    for (const project of [tree.writing, tree.essays]) {
+      await world.op(
+        tree.id,
+        "routine.manage",
+        { action: "make", title, rule: "FREQ=WEEKLY;BYDAY=SA", tz, under: project.id },
+        "user",
+      );
+    }
+    const routines = (p: Page) =>
+      main(p).locator('[data-part="routine"]').filter({ hasText: title });
+    const places = (p: Page) => routines(p).locator('[data-part="routine-place"]');
+
+    await open(page, world, "/routines");
+    await expect(routines(page)).toHaveCount(2, { timeout: SLOW_MS });
+    await expect(places(page)).toHaveText([tree.writing.title, tree.essays.title]);
+    await picture(page, "routines-places-1440.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(places(page)).toHaveText([tree.writing.title, tree.essays.title]);
+    await picture(page, "routines-places-390.png");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Writing's screen: its own routine, then the one filed in Essays, which names it.
+    await goTo(page, tree.writing);
+    const section = main(page).locator('[data-part="project-routines"]');
+    await expect(section.locator('[data-part="routine"]').filter({ hasText: title })).toHaveCount(
+      2,
+    );
+    await expect(section.locator('[data-part="routine-place"]')).toHaveText([tree.essays.title]);
+    await section.scrollIntoViewIfNeeded();
+    await picture(page, "project-routines-under-1440.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await section.scrollIntoViewIfNeeded();
+    await picture(page, "project-routines-under-390.png");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Essays' own screen names nothing: its routine is its own.
+    await goTo(page, tree.essays);
+    await expect(section.locator('[data-part="routine"]').filter({ hasText: title })).toHaveCount(
+      1,
+    );
+    await expect(section.locator('[data-part="routine-place"]')).toHaveCount(0);
+  });
+});
