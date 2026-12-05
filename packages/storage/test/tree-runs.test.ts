@@ -9,7 +9,7 @@ import { INSIDE_KEPT, insideKept, type WriteResult } from "../src/write/request.
 import type { TreeResult } from "../src/tree/core.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { checkedDriver, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
-import { openTree, treeHistoryProblems, type TreeFixture } from "./tree-helpers.ts";
+import { openTree, TREE_FILE, treeHistoryProblems, type TreeFixture } from "./tree-helpers.ts";
 
 const temp = tempFolders("tree-runs");
 afterAll(temp.cleanup);
@@ -19,8 +19,15 @@ const LIMITS = { max_turns: 50, wall_ms: 1_800_000, idle_ms: 600_000 };
 
 describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the tree", () => {
   let fx: TreeFixture;
+  /** The writer's time: the machine's, until a test sets it. */
+  let now: number | undefined;
   beforeEach(async () => {
-    fx = openTree(await checkedDriver(), temp.make(), true);
+    now = undefined;
+    fx = openTree(await checkedDriver(), temp.make(), true, undefined, {
+      file: TREE_FILE,
+      machine: TEST_MACHINE,
+      clock: () => now ?? Date.now(),
+    });
   });
   afterEach(() => {
     const problems = treeHistoryProblems(fx.conn);
@@ -359,7 +366,17 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
   });
   test("a machine's open launches and runs, oldest first: ended ones left out, a stop that awaits its confirmation kept", () => {
     const space = new TreeSpaceWriter(fx.conn, { id: TEST_MACHINE, name: "test", os: "windows" });
-    const made = (): string => (ok(launch(task())) as { launch: { id: string } }).launch.id;
+    // Each launch and run made a second after the one before: in one millisecond, two would come
+    // in the order of their random IDs.
+    let at = Date.now();
+    const later = (): void => {
+      at += 1000;
+      now = at;
+    };
+    const made = (): string => {
+      later();
+      return (ok(launch(task())) as { launch: { id: string } }).launch.id;
+    };
     const [a, b, c, d] = [made(), made(), made(), made()];
     const go = (id: string, expect_: string, next: string, more: Record<string, unknown> = {}) =>
       ok(fx.send("launch.transition", { launch: id, expect: expect_, next, ...more }));
@@ -371,8 +388,9 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
     expect(space.openLaunches(newId("m"))).toEqual([]);
     expect(space.openLaunches("not a machine")).toEqual([]);
 
-    const queued = (): string =>
-      (
+    const queued = (): string => {
+      later();
+      return (
         ok(
           fx.send("run.create", {
             task: task(),
@@ -386,6 +404,7 @@ describe("[S2.tree.runs] what Open and Run record, and a node's folder, on the t
           }),
         ) as { run: { id: string } }
       ).run.id;
+    };
     const step = (run: string, expect_: string, next: string, more: Record<string, unknown> = {}) =>
       ok(
         fx.send("run.transition", {
