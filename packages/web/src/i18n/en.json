@@ -1048,7 +1048,7 @@
   "toast.restoredIn": "Back in {place}",
   "toast.restoredInGroup": "Back in {place}, in {group}",
   "toast.restoredArea": "Back in {group}: its project was deleted",
-  "toast.restoredInbox": "Back in the Inbox: its area was deleted",
+  "toast.restoredInbox": "Back in the Inbox: its project is gone",
   "toast.restoredHeld": "Back in {place}. One of its sources stays with {holder}, which took it meanwhile",
   "toast.restoredAlready": "Back already",
   "toast.restoreFailed": "Not restored",
