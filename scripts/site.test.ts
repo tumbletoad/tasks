@@ -9,6 +9,8 @@ import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 import { bootstrapFile } from "../packages/service/src/version/release.ts";
 import { UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
 import { anchorOf, docsPages } from "./site-docs.ts";
+import { repositoryFiles } from "./machine-facts.ts";
+import { repoRoot } from "./run.ts";
 import { docsFolderFiles, SITE, siteCopies } from "./site.ts";
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
@@ -127,9 +129,22 @@ describe("[A7.site.brand] the site's name, icon, font, colours and docs are the 
       "run pnpm site",
     ).toEqual([]);
   });
+
+  test("every link to the repository in the site, the README and the docs names the brand's", () => {
+    const owner = RELEASE_REPOSITORY.slice(0, RELEASE_REPOSITORY.indexOf("/"));
+    const link = new RegExp(`github\\.com/${owner}/([\\w.-]+)`, "g");
+    const elsewhere = repositoryFiles(repoRoot)
+      .filter((file) => /^(README\.md$|docs\/.*\.md$|site\/.*\.html$)/.test(file))
+      .flatMap((file) =>
+        [...readFileSync(join(repoRoot, file), "utf8").matchAll(link)]
+          .filter((m) => `${owner}/${m[1] ?? ""}` !== RELEASE_REPOSITORY)
+          .map((m) => `${file}: ${m[0]}`),
+      );
+    expect(elsewhere, `change each to ${RELEASE_REPOSITORY}, then run pnpm site`).toEqual([]);
+  });
 });
 
-describe("[A7.site.install] Install gives the lines a release serves, as the README does", () => {
+describe("[A7.site.install] Install gives the lines a release serves, as the docs do", () => {
   const line = {
     sh: `curl -fsSL ${REPOSITORY}/releases/latest/download/${bootstrapFile("sh")} | sh`,
     ps1: `irm ${REPOSITORY}/releases/latest/download/${bootstrapFile("ps1")} | iex`,
@@ -139,9 +154,9 @@ describe("[A7.site.install] Install gives the lines a release serves, as the REA
     const page = text(committed(), "install.html");
     const lines = [...page.matchAll(/<pre\b[^>]*>\s*<code>([^<]*)<\/code>/g)];
     expect(lines.map((m) => m[1])).toEqual([line.sh, line.ps1]);
-    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-    expect(readme).toContain(line.sh);
-    expect(readme).toContain(line.ps1);
+    const docs = readFileSync(new URL("../docs/user/install.md", import.meta.url), "utf8");
+    expect(docs).toContain(line.sh);
+    expect(docs).toContain(line.ps1);
   });
 
   test("what checks the release on Windows and what Windows does with an unsigned program, in the release's words", () => {
@@ -150,10 +165,8 @@ describe("[A7.site.install] Install gives the lines a release serves, as the REA
         .replace(/<[^>]+>/g, "")
         .replaceAll("&amp;", "&")
         .replace(/\s+/g, " ");
-    const readme = words(readFileSync(new URL("../README.md", import.meta.url), "utf8"));
     expect(words(text(committed(), "install.html"))).toContain(UNSIGNED_ON_WINDOWS);
     expect(words(text(committed(), "install.html"))).toContain(WINDOWS_VERIFIER);
-    expect(readme).toContain(WINDOWS_VERIFIER);
   });
 });
 

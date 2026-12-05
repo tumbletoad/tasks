@@ -240,7 +240,7 @@ export function staleArchives(
 }
 
 /** The install scripts in dist/ (install-<v>.sh, install-<v>-test.ps1 …), release or test. */
-export function installScripts(dist: string): string[] {
+function installScripts(dist: string): string[] {
   return readdirSync(dist).filter(
     (name) =>
       /^install-[0-9A-Za-z.+-]+\.(?:sh|ps1)$/.test(name) ||

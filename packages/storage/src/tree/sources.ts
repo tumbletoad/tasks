@@ -51,7 +51,7 @@ const SQL = {
 } as const;
 
 /** A source by its reference or ID while what holds it lives, or undefined. */
-export function findSource(tx: Tx, key: unknown): Row | undefined {
+function findSource(tx: Tx, key: unknown): Row | undefined {
   if (typeof key !== "string") return undefined;
   const match = /^([A-Z]{1,6})-([1-9][0-9]{0,9})$/u.exec(key);
   const ref = match !== null && match[1] === tx.space.refPrefix ? Number(match[2]) : -1;
@@ -347,7 +347,7 @@ const linkRemove: Run = (tx, input) => {
 // kind, title, who, reference, address, time and key, the key normalised the same way.
 
 /** A source under `key`. */
-export const checkSource = (f: Fields, key: string): Input => ({ ...sourceFields(f.sub(key)) });
+const checkSource = (f: Fields, key: string): Input => ({ ...sourceFields(f.sub(key)) });
 
 const checkAdd: Check = (f) => {
   required(f, "on");

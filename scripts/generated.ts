@@ -5,9 +5,9 @@
 // below.
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { CLI_NAME, MCP_SERVER_KEY } from "../packages/brand/src/index.ts";
+import { MCP_SERVER_KEY } from "../packages/brand/src/index.ts";
 import { OFFLINE_FILE } from "../packages/bridge/src/mcp/names.ts";
-import { contractsGenerators } from "../packages/contracts/src/gen/index.ts";
+import { contractsGenerator } from "../packages/contracts/src/gen/index.ts";
 import { repoRoot } from "./run.ts";
 
 export interface Generator {
@@ -41,9 +41,9 @@ export const generators: readonly Generator[] = [
       return new Map([["skills.json", `${JSON.stringify({ skills }, null, 2)}\n`]]);
     },
   },
-  // packages/contracts/generated/ and docs/agents/. The names come from the brand, so
-  // contracts depend on nothing in the repository.
-  ...contractsGenerators({ cli: CLI_NAME, mcpServerKey: MCP_SERVER_KEY }),
+  // packages/contracts/generated/. The server key comes from the brand, so contracts depend on
+  // nothing in the repository.
+  contractsGenerator(MCP_SERVER_KEY),
   {
     // The answers the bridge gives while it cannot reach the service. The build puts the file into
     // each version folder's `lib/`, and the service writes it to `<cache>` at every start. They are

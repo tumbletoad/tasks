@@ -26,7 +26,7 @@ const SQL = {
     "WHERE owner_id = $id AND deleted_at IS NULL ORDER BY ordinal",
 } as const;
 
-export interface TrailLevel {
+interface TrailLevel {
   id: string;
   kind: "space" | "project" | "task";
   title: string;

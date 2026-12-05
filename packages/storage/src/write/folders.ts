@@ -147,7 +147,7 @@ export function carriedTo(
 // Reads
 
 /** A folder row as the reads and the writer use it. */
-export interface FolderRow {
+interface FolderRow {
   id: Id<"fo">;
   ownerKind: "project" | "task";
   ownerId: string;
@@ -158,7 +158,7 @@ export interface FolderRow {
   deleted: boolean;
 }
 
-export function decodeFolder(row: Row): FolderRow {
+function decodeFolder(row: Row): FolderRow {
   const r = new RowReader("folders", row);
   return {
     id: r.id("id", "fo"),

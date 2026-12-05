@@ -3,7 +3,7 @@
 // characters an FTS5 string cannot hold. Tests only.
 import fc from "fast-check";
 
-export const QUERY_FRAGMENTS = [
+const QUERY_FRAGMENTS = [
   '"',
   '""',
   "-",

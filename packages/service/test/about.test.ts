@@ -1,5 +1,6 @@
 // Settings > About's answer: the places show the home folder as `~` and nothing more of it, and the
 // platform reads as a person names it.
+import { RELEASE_REPOSITORY } from "@ttasks/brand";
 import { describe, expect, test } from "vitest";
 import { aboutView, platformText, underHome } from "../src/hub/about.ts";
 
@@ -48,7 +49,7 @@ describe("[A7.3.12.settings.about] what the service tells Settings > About", () 
         backups: "~/.ttasks-backups",
       },
       links: {
-        licence: "https://github.com/tumbletoad/tasks/blob/main/LICENSE",
+        licence: `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`,
         website: "https://ttasks.app",
       },
     });

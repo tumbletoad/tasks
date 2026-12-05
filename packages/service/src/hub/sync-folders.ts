@@ -55,37 +55,35 @@
 import { basename, dirname, join, posix, resolve } from "node:path";
 
 /** The sync clients and folder kinds A1 3.2 names. */
-export const SYNC_PROVIDERS = [
-  "syncthing",
-  "dropbox",
-  "onedrive",
-  "google_drive",
-  "icloud",
-  "nextcloud",
-  "cloud_files",
-  "git",
-] as const;
-export type SyncProvider = (typeof SYNC_PROVIDERS)[number];
+export type SyncProvider =
+  | "syncthing"
+  | "dropbox"
+  | "onedrive"
+  | "google_drive"
+  | "icloud"
+  | "nextcloud"
+  | "cloud_files"
+  | "git";
 
-/** How a signal was found. */
-export const SYNC_RULES = [
-  "marker",
-  "provider_root",
-  "volume_label",
-  "cloud_folder",
-  "conflict_copy",
-  "network_volume",
-  /** A step of the check did not complete: served as a synced folder. */
-  "unchecked",
-] as const;
-export type SyncRule = (typeof SYNC_RULES)[number];
+/**
+ * How a signal was found. `unchecked`: a step of the check did not complete, and the folder is
+ * served as a synced one.
+ */
+type SyncRule =
+  | "marker"
+  | "provider_root"
+  | "volume_label"
+  | "cloud_folder"
+  | "conflict_copy"
+  | "network_volume"
+  | "unchecked";
 
 /**
  * The steps of the check, in order (A1 3.2 says what each one reads and when it cannot see). A
  * folder is local only when every one of them completed and no signal was found. `check` is the
  * run as a whole, within its bound.
  */
-export const CHECK_STEPS = [
+const CHECK_STEPS = [
   "folder",
   "real_path",
   "windows_facts",
@@ -95,9 +93,9 @@ export const CHECK_STEPS = [
   "volume",
   "check",
 ] as const;
-export type CheckStep = (typeof CHECK_STEPS)[number];
+type CheckStep = (typeof CHECK_STEPS)[number];
 
-export interface SyncSignal {
+interface SyncSignal {
   readonly kind: "synced" | "network";
   readonly rule: SyncRule;
   /** The sync client, for a synced signal (a conflict copy names none). */
@@ -211,7 +209,7 @@ export function isInside(platform: NodeJS.Platform, path: string, root: string):
 }
 
 /** The path and its ancestors, the path first. */
-export function ancestors(path: string): string[] {
+function ancestors(path: string): string[] {
   const list = [path];
   for (let d = dirname(path); d !== list[list.length - 1]; d = dirname(d)) list.push(d);
   return list;
@@ -239,7 +237,7 @@ interface Root {
 }
 
 /** OneDrive's environment variables (A1 3.2). A stale one still counts (A6 3.16.6). */
-export const ONEDRIVE_VARIABLES = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] as const;
+const ONEDRIVE_VARIABLES = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] as const;
 
 /** The provider a Cloud Files sync root's key names (`OneDrive!S-1-5-…!Personal|…`). */
 export function cloudFilesProvider(id: string): SyncProvider {
@@ -440,7 +438,7 @@ export function driveFsPaths(base64: string): string[] {
  * undefined when the text is not that: not JSON, not an object, or an entry without a path. A file
  * that cannot be read whole may hide a root, so it leaves the folder unchecked, never "no roots".
  */
-export function dropboxRoots(text: string): string[] | undefined {
+function dropboxRoots(text: string): string[] | undefined {
   let info: unknown;
   try {
     info = JSON.parse(text);
@@ -548,7 +546,7 @@ function macCloudFolder(host: SyncHost, path: string): SyncSignal | undefined {
  * Dropbox's marker is the `.dropbox` file in its root; `~/.dropbox` is its settings folder, which
  * would otherwise mark every folder under the home folder.
  */
-export const MARKERS: readonly {
+const MARKERS: readonly {
   readonly name: string;
   readonly provider: SyncProvider;
   readonly file?: true;
@@ -565,7 +563,7 @@ const NEXTCLOUD_JOURNAL = /^\._?sync_[^/\\]*\.db$/;
 /** Conflict copies of space.db: Syncthing's, and Dropbox's and Nextcloud's "conflicted copy". */
 const CONFLICT_COPIES = [/^space\.sync-conflict-.*\.db$/i, /^space \(.*conflicted copy.*\)\.db$/i];
 
-export const isConflictCopy = (name: string): boolean => CONFLICT_COPIES.some((p) => p.test(name));
+const isConflictCopy = (name: string): boolean => CONFLICT_COPIES.some((p) => p.test(name));
 
 // ---------------------------------------------------------------------------------------------
 // Volumes: what holds the folder
@@ -587,7 +585,7 @@ const network = (fs: string): Volume => ({ kind: "network", fs });
  * Linux `statfs` types of network file systems (include/uapi/linux/magic.h and the file systems'
  * own sources), by the word the check reports.
  */
-export const NETWORK_MAGIC: ReadonlyMap<number, string> = new Map([
+const NETWORK_MAGIC: ReadonlyMap<number, string> = new Map([
   [0x6969, "nfs"],
   [0x517b, "smb"],
   [0xff534d42, "cifs"],
@@ -606,7 +604,7 @@ export const NETWORK_MAGIC: ReadonlyMap<number, string> = new Map([
  * be local. overlayfs counts: every write goes to its upper layer, and it refuses a network or FUSE
  * file system there (one whose names need revalidation).
  */
-export const LOCAL_MAGIC: ReadonlyMap<number, string> = new Map([
+const LOCAL_MAGIC: ReadonlyMap<number, string> = new Map([
   [0xef53, "ext4"], // ext2, ext3 and ext4
   [0x58465342, "xfs"],
   [0x9123683e, "btrfs"],
@@ -631,10 +629,10 @@ export const LOCAL_MAGIC: ReadonlyMap<number, string> = new Map([
 ]);
 
 /** FUSE's `statfs` type: the mount table's entry says what it is. */
-export const FUSE_MAGIC = 0x65735546;
+const FUSE_MAGIC = 0x65735546;
 
 /** FUSE file systems that reach another host (the subtype after `fuse.` in the mount table). */
-export const NETWORK_FUSE: ReadonlySet<string> = new Set([
+const NETWORK_FUSE: ReadonlySet<string> = new Set([
   "sshfs",
   "rclone",
   "gvfsd-fuse",
@@ -650,7 +648,7 @@ export const NETWORK_FUSE: ReadonlySet<string> = new Set([
   "juicefs",
 ]);
 
-export interface MountEntry {
+interface MountEntry {
   readonly mountPoint: string;
   readonly type: string;
   /** What is mounted (macOS): a device, `//user@server/share`, `user@host:/path` … */
@@ -671,7 +669,7 @@ const unescapeMount = (s: string): string =>
  * options>`): a table not read whole may lack the mount that holds a path, which would then be
  * judged by the mount above it.
  */
-export function parseMountinfo(text: string): MountEntry[] | undefined {
+function parseMountinfo(text: string): MountEntry[] | undefined {
   const entries: MountEntry[] = [];
   for (const line of text.split("\n")) {
     if (line === "") continue;
@@ -705,7 +703,7 @@ export function parseMountinfo(text: string): MountEntry[] | undefined {
  * macOS `mount` output: `<source> on <mount point> (<type>, <options>)`, or undefined when a line
  * is not of that shape, its closing parenthesis included (parseMountinfo says why).
  */
-export function parseMacMounts(text: string): MountEntry[] | undefined {
+function parseMacMounts(text: string): MountEntry[] | undefined {
   const entries: MountEntry[] = [];
   for (const line of text.split("\n")) {
     if (line === "") continue;
@@ -724,7 +722,7 @@ export function parseMacMounts(text: string): MountEntry[] | undefined {
  * the one spelled as the path is wins, then a network one, so a local mount never stands in for a
  * network one it may hide.
  */
-export function mountOf(
+function mountOf(
   entries: readonly MountEntry[],
   path: string,
   platform: "linux" | "darwin" = "linux",
@@ -755,7 +753,7 @@ export function mountOf(
  * path on the path. A bind of a folder onto itself (as systemd makes for ReadWritePaths) has no
  * other name. A path the table holds no mount for cannot be told.
  */
-export function boundElsewhere(entries: readonly MountEntry[], path: string): boolean {
+function boundElsewhere(entries: readonly MountEntry[], path: string): boolean {
   const own = mountOf(entries, path);
   if (own?.root === undefined || own.device === undefined) return true;
   if (own.root === "/") return false;
@@ -837,18 +835,13 @@ export function macVolume(mounts: string, path: string): Volume {
 }
 
 /** Whether a Windows real path is a UNC path, which reaches another host. */
-export const isUncPath = (path: string): boolean => /^[\\/]{2}[^\\/?.]/.test(path);
+const isUncPath = (path: string): boolean => /^[\\/]{2}[^\\/?.]/.test(path);
 
 /** Windows drive types whose volume is on this machine (.NET's `DriveType`). */
-export const LOCAL_DRIVE_TYPES: ReadonlySet<string> = new Set([
-  "Fixed",
-  "Removable",
-  "CDRom",
-  "Ram",
-]);
+const LOCAL_DRIVE_TYPES: ReadonlySet<string> = new Set(["Fixed", "Removable", "CDRom", "Ram"]);
 
 /** File systems Windows keeps a local volume in (.NET's `DriveFormat`). */
-export const LOCAL_DRIVE_FORMATS: ReadonlySet<string> = new Set([
+const LOCAL_DRIVE_FORMATS: ReadonlySet<string> = new Set([
   "NTFS",
   "ReFS",
   "exFAT",
@@ -865,17 +858,6 @@ const letterOf = (path: string): string | undefined =>
 /** The facts' drive whose root is `X:\`. */
 const driveOf = (windows: WindowsSyncFacts, letter: string) =>
   windows.drives.find((d) => /^[A-Za-z]:\\$/.test(d.root) && d.root[0]?.toUpperCase() === letter);
-
-/**
- * Whether a Windows real path is on a drive letter the facts do not list. The facts list every
- * network drive and every other drive that was ready and of a local type when they were read, so
- * such a drive came later, was not ready or could not be classified: its type and label were not
- * seen (A1 3.2).
- */
-export function unlistedDrive(path: string, windows: WindowsSyncFacts): boolean {
-  const letter = letterOf(path);
-  return letter !== undefined && driveOf(windows, letter) === undefined;
-}
 
 /**
  * Whether a volume identity names a volume: libuv answers 0 for a file system that does not report

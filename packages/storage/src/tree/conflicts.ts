@@ -14,7 +14,7 @@ export const TASK_ORDER: readonly string[] = Object.keys(TASK_FIELDS);
 const NODE_ONLY: ReadonlySet<string> = new Set(["for_agents", "color", "archived"]);
 
 /** The conflicts of slot `i` met from `from` on, named and ordered (`order`: a task's fields). */
-export function namedConflicts(tx: Tx, from: number, i: number, order: readonly string[]): void {
+function namedConflicts(tx: Tx, from: number, i: number, order: readonly string[]): void {
   const mine = tx.conflicts.splice(from);
   const kept: TreeConflict[] = [];
   for (const c of mine) {

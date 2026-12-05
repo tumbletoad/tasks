@@ -54,7 +54,7 @@ const TICK_MS = 15_000;
 const RANK: Readonly<Record<string, number>> = { waiting: 0, working: 1 };
 
 /** A span of time in the page's short words: "under a minute", "5 min", "2 h 5 min", "3 d 4 h". */
-export function spanOf(ms: number, t: Translate): string {
+function spanOf(ms: number, t: Translate): string {
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
   if (minutes < 1) return t("computer.spanNow");
   if (minutes < 60) return t("computer.spanMinutes", { minutes });
@@ -64,7 +64,7 @@ export function spanOf(ms: number, t: Translate): string {
 }
 
 /** The sessions in the order the page shows them. */
-export function sessionOrder(sessions: readonly AgentsSession[]): AgentsSession[] {
+function sessionOrder(sessions: readonly AgentsSession[]): AgentsSession[] {
   return [...sessions].sort(
     (a, b) =>
       (RANK[a.activity] ?? 2) - (RANK[b.activity] ?? 2) ||
@@ -80,8 +80,8 @@ const partsOf = (folder: string): string[] =>
     .filter((part) => part !== "");
 
 /** A folder's label shows at most this many of its last parts, and this many characters. */
-export const LABEL_PARTS = 3;
-export const LABEL_CHARS = 40;
+const LABEL_PARTS = 3;
+const LABEL_CHARS = 40;
 
 /**
  * Each folder by as few of its last parts as tell it apart from the others: its own name, which
@@ -89,7 +89,7 @@ export const LABEL_CHARS = 40;
  * LABEL_PARTS parts and LABEL_CHARS characters. What it leaves out is behind "…"; the whole path
  * is the label's tip.
  */
-export function folderLabels(folders: readonly string[]): Map<string, string> {
+function folderLabels(folders: readonly string[]): Map<string, string> {
   const unique = [...new Set(folders)];
   const parts = new Map(unique.map((f) => [f, partsOf(f)]));
   const tail = (folder: string, n: number): string =>

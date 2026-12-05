@@ -1,11 +1,12 @@
 # Install TTasks
 
 TTasks installs for your own account, without administrator rights, with one line in a
-terminal. It runs on Linux (x64 and Arm, with glibc) and on Windows (x64). macOS is not there yet.
+terminal. It runs on Linux (x64 and Arm, with glibc), on Windows (x64) and on a Mac with Apple
+silicon; an Intel Mac is not supported.
 
 ## Install
 
-On Linux, in a terminal:
+On Linux, or in Terminal on a Mac:
 
 ```sh
 curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh
@@ -22,12 +23,13 @@ release's signature and every file, and what it put where:
 
 - the program in `~/.local/share/ttasks`, and the `ttasks` command in `~/.local/bin` (on Windows
   under `%USERPROFILE%`, with one entry added to your Path);
-- TTasks in your apps, or in the Start menu and under Settings > Apps on Windows;
+- TTasks in your apps: on a Mac in `~/Applications`, and on Windows in the Start menu and under
+  Settings > Apps;
 - TTasks's service, which starts each time you sign in;
 - your data in `~/.ttasks`, and its backups in `~/.ttasks-backups`.
 
-If a terminal cannot find `ttasks` yet, use the full path the installer prints. On Windows a new
-terminal finds it; on Linux, on most systems, your next sign-in does.
+If a terminal cannot find `ttasks` yet, use the full path the installer prints. On Windows and on
+a Mac a new terminal finds it; on Linux, on most systems, your next sign-in does.
 
 ## Your first start
 
@@ -55,5 +57,5 @@ Then you are in your Inbox, ready for a first task. [Add a task](./add-tasks.md)
 To update TTasks, go back to an earlier version or remove it, see
 [Update or remove TTasks](./update-and-remove.md).
 
-What the install promises, and its limits on Windows, is under
+What the install promises, and its limits on Windows and macOS, is under
 [Installing, updating and uninstalling](../promises-and-limits.md#installing-updating-and-uninstalling).

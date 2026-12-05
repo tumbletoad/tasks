@@ -42,7 +42,7 @@ export const sha256 = (data: string | Uint8Array): string =>
   createHash("sha256").update(data).digest("hex");
 
 /** A failure with an errno-style code and no path: a path holds a task's title. */
-export class ProjectionError extends Error {
+class ProjectionError extends Error {
   override readonly name = "ProjectionError";
   readonly code: string;
   constructor(code: string, message: string) {
@@ -108,7 +108,7 @@ export const newStem = (now: number): string =>
   `${new Date(now).toISOString().replace(/[-:.]/g, "")}-${randomBytes(2).toString("hex")}`;
 
 /** The temporary file of `path` for content hashing to `hash`, in a pass tagged `tag`. */
-export function tempPathOf(path: string, hash: string, tag: string): string {
+function tempPathOf(path: string, hash: string, tag: string): string {
   const slash = path.lastIndexOf("/");
   const name = `.${path.slice(slash + 1)}.${hash.slice(0, 32)}.${tag}.tmp`;
   return slash < 0 ? name : `${path.slice(0, slash)}/${name}`;

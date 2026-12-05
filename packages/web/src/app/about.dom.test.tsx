@@ -5,6 +5,7 @@
 // service that did not answer, the Agent Monitor's state in words, the places with the home as
 // `~`, and Copy details, which holds versions and the platform and nothing of the person's. The
 // window's bridge is read when the page loads, so each test loads the page's modules afresh.
+import { RELEASE_REPOSITORY } from "@ttasks/brand";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -12,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const TOKEN = "token-that-stays-secret";
+const LICENCE = `https://github.com/${RELEASE_REPOSITORY}/blob/main/LICENSE`;
 
 const ABOUT = {
   service: { version: "0.4.0", build: "r40" },
@@ -23,7 +25,7 @@ const ABOUT = {
     backups: "~\\.ttasks-backups",
   },
   links: {
-    licence: "https://github.com/tumbletoad/tasks/blob/main/LICENSE",
+    licence: LICENCE,
     website: "https://ttasks.app",
   },
 };
@@ -200,7 +202,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
     });
     expect(facts()["Privacy"]).toContain("No telemetry.");
     expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
-      "https://github.com/tumbletoad/tasks/blob/main/LICENSE",
+      LICENCE,
       "https://ttasks.app",
     ]);
     // Every part runs the same build: nothing asks the person to do anything.

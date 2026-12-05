@@ -32,7 +32,7 @@ export interface Part {
 }
 
 /** One settings file of a home: what it needs, as a fixed word, and what turning on does there. */
-export interface FileNeed {
+interface FileNeed {
   readonly file: string;
   readonly why: string | undefined;
   readonly on: "add" | "grant" | "repair" | undefined;

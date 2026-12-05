@@ -1,22 +1,21 @@
 # TTasks
 
-Agent-first task app by TumbleToad: Node 26 and TypeScript in a pnpm
-monorepo. These notes are for people and coding agents alike.
+An agent-first task app: Node 26 and TypeScript in a pnpm monorepo. These notes are for people
+and coding agents alike.
 
 If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checkout's own setup.
 
-## What to read
-- `VISION.md`: how the product should feel and behave. Where two solutions both work, choose by
-  it. Only the owner changes it.
-- The code and its tests. They are the source of truth for how things work.
-- `docs/promises-and-limits.md`: what a person can count on, and where the protection stops.
-  A change to a behaviour changes its line there in the same pull request.
-- `docs/user/`: the docs for the person who uses TTasks, one short page per question. A change
-  that makes a sentence there untrue changes it in the same pull request, and any change there
-  runs `pnpm site` and commits `site/docs/`.
-- `docs/planning/PLAN.md`: what the product becomes and the steps there. `docs/planning/STATUS.md`: the
-  state of each step. The plan is a direction, never a reason to build or keep something you
-  would not defend.
+## What stands above what
+- `VISION.md` is the promise: how the product feels, and what it does and does not do. It never
+  says how a thing is built. Where two solutions both work, choose by it. Only the owner
+  changes it.
+- `AGENTS.md`, this file, holds the rules: how we work and how the repository is kept. It
+  changes rarely, and on purpose.
+- The code and its tests are the only truth for what is built. Three texts stand beside them:
+  - `docs/promises-and-limits.md`: what a person can count on, and where the protection stops.
+  - `docs/user/`: the docs for the person who uses TTasks, one short page per question.
+  - `docs/planning/PLAN.md`: what is not built yet, in the order it comes. It is a direction,
+    never a reason to build or keep something you would not defend.
 
 ## How we work
 - Build the best solution you can defend. When a plan, a rule, a comment, a test or existing code
@@ -38,6 +37,10 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
   machinery, and no refusal, warning or extra step that every other person then meets.
 - Fewer concepts, fewer steps, fewer refusals. Before you add a rule, a check, a setting or a
   warning that a person meets, ask who it helps in ordinary use and what it costs everyone else.
+- Give each reader the whole of what matters for the work at hand, and little else. A person
+  sees what they need to understand the work and decide. An agent gets enough to know the
+  situation, and a way to fetch the detail. This holds for a screen, a tool's answer, a brief
+  and a page of the docs.
 - Fix the cause. A workaround with a comment that explains it is still a defect.
 - No legacy or compatibility code before 1.0.0. Until then nothing has to keep working with an
   older build, format or name: a change of format is the new format, with at most a one-time
@@ -52,11 +55,21 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Rewrite when you find a better solution. Clean up what is finished, after looking at it, and
   only what this project made.
 
-## Writing things down
-- No new specification text. Behaviour lives in code and tests.
-- Write prose only for what code cannot say: a promise to the person about their data, a limit
-  (what is not protected), or how something should feel. One or two sentences, where a reader
-  will look for it.
+## A house in order
+- Every file and every line has a purpose and stands in its place. What has no purpose is
+  removed, not moved and not kept for later.
+- Nothing twice: no code written twice, no fact in two files, no information shown twice on one
+  screen. A fact a person reads stands once: in `docs/user/` when it says how, in
+  `docs/promises-and-limits.md` when it is a promise or a limit. A generated copy is not a
+  second one: change its source.
+- No specification text. Behaviour lives in code and tests, and the plan of a thing that is
+  built is deleted.
+- Write prose only for what code cannot say: how a person does something, a promise about
+  their data, a limit (what is not protected), or how something should feel. One or two
+  sentences, where a reader will look for it.
+- What a person or an agent reads from TTasks is part of the product: the page, the docs, a
+  skill, a tool's description, a brief. It is plain, cohesive English with one name for each
+  thing, as simple as possible but not simpler.
 - A comment says why, when the code cannot: an invariant, a constraint that is not obvious. No
   history, no review stories, no restating the code, no citing plan sections. Remove comments that
   fail this in the files you touch.
@@ -68,7 +81,15 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 ## Doing the work
 - Run everything through pnpm, never a bare `node`.
 - Shapes live in `packages/contracts`. After changing one, run `pnpm gen` and commit the output.
-- Every change to a space goes through an operation. There is no other write path.
+- Sync, hosting and teams will build on these. Keep them:
+  - Each copy of a space records its home, the one computer that changes the work in it and
+    gives out references such as M-14.
+  - A person's work changes only through an operation, whose commit records the request ID, the
+    actor and a sequence number.
+  - The app reaches a space only through the service's API.
+  - A row that records who acted names an actor, never "the user". Bodies are text in rows.
+  - What belongs to one computer (its folders, starting and stopping agents, the agent apps'
+    sign-ins) stays out of a space's storage.
 - A schema change is a new migration step. One open pull request touches
   `packages/storage/migrations` at a time.
 - Create files and folders through `packages/files`, so each gets its exact mode whatever the umask.
@@ -80,12 +101,18 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - A test that fails only under load assumes something about time or the machine: remove the
   assumption, not the assertion.
 - Name a new dependency with its version and licence in the pull request.
+- Names come from `packages/brand`.
 - Work in your own folder. Delete it by its full name, and stop only processes you started.
 
 ## Verify and merge
 - `pnpm verify` passes, on Windows from PowerShell 7. CI runs `pnpm e2e`; UI work runs it on Windows too.
 - While you work, `pnpm check` runs what your change can affect, in about a minute, and lists what
   it did not run. It is not a verify: push, and CI runs everything.
+- A change to a behaviour changes its line in `docs/promises-and-limits.md` and the sentence in
+  `docs/user/` it makes untrue, in the same pull request. A change in `docs/user/` runs
+  `pnpm site` and commits `site/docs/`.
+- A changed text that an agent acts on is tried on a small model where you can run one. The pull
+  request says what you asked and what came back.
 - The pull request says what changed for a person and shows the evidence: the check's output with
   the OS, and for UI work screenshots of the states that changed. Say what you did not test.
 - A question for the owner goes in the pull request with the default you chose. Carry on with it.
@@ -98,7 +125,6 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
   state that passed CI. Its title becomes that commit's subject and its description the body:
   write both to be read in the history. Start a branch from main, not from a branch that has
   not merged.
-- Names come from `packages/brand`.
 
 ## Never
 - push to main, rewrite published history or skip hooks;

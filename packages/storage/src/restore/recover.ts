@@ -66,7 +66,7 @@ export interface RecoverOptions {
 }
 
 /** The points M1.07's crash harness kills at. */
-export type RecoverPoint = "recovered" | SwapPoint;
+type RecoverPoint = "recovered" | SwapPoint;
 
 /** What tests inject. Not part of the package's interface. */
 export interface RecoverSeams {
