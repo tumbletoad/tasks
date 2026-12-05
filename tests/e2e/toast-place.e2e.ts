@@ -4,7 +4,7 @@
 // narrow. Pictures in Sumi and Washi. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { atRest, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 interface Added {
@@ -47,8 +47,12 @@ async function readable(page: Page): Promise<void> {
   expect((await box(named(page), "the toast's name line")).height).toBeLessThanOrEqual(line + 1);
 }
 
-/** Its actions stand centred on the toast's height. */
+/**
+ * Its actions stand centred on the toast's height. Measured once it stands still: the toast and its
+ * action are read one after the other, so a rise still playing would move between the two.
+ */
 async function centred(page: Page): Promise<void> {
+  await atRest(page);
   const whole = await box(toast(page), "the toast");
   const action = await box(toast(page).getByRole("button").first(), "the toast's action");
   expect(Math.abs(whole.y + whole.height / 2 - (action.y + action.height / 2))).toBeLessThanOrEqual(
@@ -132,6 +136,7 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
           await expect(window.locator('[data-part="text-edit"]')).toHaveCount(0);
           await expect(window.getByRole("button", { name: "Edit the brief" })).toBeFocused();
           await readable(page);
+          await atRest(page);
           const shown = await box(toast(page), "the toast");
           for (const part of [
             '[data-part="composer"]',

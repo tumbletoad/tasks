@@ -17,6 +17,8 @@ import {
   targetOf,
   themeSourceOf,
   versionFolderOf,
+  ownInstall,
+  copyIsStale,
 } from "../src/rules.ts";
 import { say, WINDOW_WORDS } from "../src/words.ts";
 import catalogue from "@ttasks/web/messages" with { type: "json" };
@@ -272,5 +274,28 @@ describe("[A2.desktop.own-install] the window finds its version folder from its 
     expect(
       versionFolderOf("/r/versions/1.0.0/app/TTasks.app/Contents/MacOS/TTasks", "darwin"),
     ).toBe("/r/versions/1.0.0");
+  });
+
+  test("macOS: the copy in ~/Applications belongs to the daily install and runs current's command", () => {
+    const daily = "/Users/m/.local/share/ttasks";
+    expect(
+      ownInstall("/r/versions/1.0.0/app/TTasks.app/Contents/MacOS/TTasks", "darwin", daily),
+    ).toEqual({ versionFolder: "/r/versions/1.0.0", root: "/r", copy: false });
+    expect(
+      ownInstall("/Users/m/Applications/TTasks.app/Contents/MacOS/TTasks", "darwin", daily),
+    ).toEqual({ versionFolder: `${daily}/current`, root: daily, copy: true });
+    expect(ownInstall("/somewhere/app/ttasks-app", "linux", daily)).toEqual({
+      versionFolder: "/somewhere",
+      root: undefined,
+      copy: false,
+    });
+  });
+
+  test("a copy of another build than current's starts the installed one; with no install it stays", () => {
+    const own = { version: "1.0.0", build: "abc" };
+    expect(copyIsStale(own, { version: "1.0.0", build: "abc" })).toBe(false);
+    expect(copyIsStale(own, { version: "1.1.0", build: "def" })).toBe(true);
+    expect(copyIsStale(own, { version: "1.0.0", build: "def" })).toBe(true);
+    expect(copyIsStale(own, undefined)).toBe(false);
   });
 });

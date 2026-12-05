@@ -20,6 +20,8 @@ const daily: InstalledFacts = {
   service: { ok: true, installed: { starts: "sign_in", runs: true, note: "" } },
 };
 
+const APP = "/Users/p/Applications/TTasks.app";
+
 const lines = (text: string) => text.split("\n").filter((line) => line.trim() !== "");
 
 describe("[A2.3.12.4.install.message] the end of an install says what was done and what to do next", () => {
@@ -62,6 +64,39 @@ describe("[A2.3.12.4.install.message] the end of an install says what was done a
     expect(said).toContain(`${daily.command} open`);
     expect(said).toContain(`To have it start: ${daily.command} service install`);
     expect(said).not.toContain("Start menu");
+  });
+
+  test("macOS: open it from Spotlight or Launchpad; the command by its name where the PATH line went, else by its full path", () => {
+    const mac: InstalledFacts = {
+      ...daily,
+      platform: "darwin",
+      root: "/Users/p/.local/share/ttasks",
+      command: "/Users/p/.local/bin/ttasks",
+      data: "/Users/p/.ttasks",
+      backups: "/Users/p/.ttasks-backups",
+      mac: { app: APP, copy: "placed", pathLine: "added" },
+    };
+    const added = installedMessage(mac, PLAIN_STYLE);
+    expect(added).toMatch(/Open it +from Spotlight or Launchpad, or: ttasks open\n/);
+    expect(added).toMatch(
+      /Command +ttasks, in a new terminal window\. In this one: \/Users\/p\/\.local\/bin\/ttasks\n/,
+    );
+    // Another shell, or a ~/.zprofile that is a link: no edit, so the command goes by its path.
+    const other = installedMessage(
+      { ...mac, mac: { app: APP, copy: "placed", pathLine: "not_added" } },
+      PLAIN_STYLE,
+    );
+    expect(other).toMatch(/Command +\/Users\/p\/\.local\/bin\/ttasks\n/);
+    expect(other).toContain("/Users/p/.local/bin/ttasks uninstall");
+    // An app at that path that is not the install's is left, and said so.
+    const foreign = installedMessage(
+      { ...mac, mac: { app: APP, copy: "foreign", pathLine: "added" } },
+      PLAIN_STYLE,
+    );
+    expect(foreign).toMatch(/Open it +ttasks open\n/);
+    expect(foreign).toContain(
+      "/Users/p/Applications/TTasks.app is not this install's own, so it was left as it is.",
+    );
   });
 
   test("colour adds no words: the coloured message without its codes is the plain one", () => {

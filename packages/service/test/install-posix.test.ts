@@ -597,6 +597,22 @@ describe.skipIf(!posix)(
       expect(install.io.errors()).toContain("systemd does not accept");
     });
 
+    test("[A2.3.3.3.service-install.start-by-hand] macOS without this install's launch agent: start and restart run the service by hand, launchctl untouched, and stop reaches it", async () => {
+      const fake = fakeContext({ platform: "darwin", dir });
+      const started = await run(fake, "start", { json: true });
+      expect(started.code, started.io.errors()).toBe(0);
+      expect(JSON.parse(started.io.text())).toMatchObject({ outcome: "started", via: "manual" });
+      const restarted = await run(fake, "restart", { json: true });
+      expect(restarted.code, restarted.io.errors()).toBe(0);
+      expect(JSON.parse(restarted.io.text())).toMatchObject({
+        outcome: "restarted",
+        start: { via: "manual" },
+      });
+      const stopped = await run(fake, "stop", { json: true });
+      expect(JSON.parse(stopped.io.text())).toEqual({ outcome: "stopped", via: "shutdown" });
+      expect(changes(fake)).toEqual([]);
+    });
+
     test("macOS: install writes exactly its plist and bootstraps it; install then uninstall leaves no trace", async () => {
       const fake = fakeContext({ platform: "darwin", dir });
       const agents = fake.ctx.roots.launchAgentsDir;

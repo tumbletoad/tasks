@@ -106,7 +106,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     }
   });
 
-  test("macOS: the LaunchAgent of A2 3.3.4 with the ttasks-launchd wrapper, local.ttasks.service[.<id>]", () => {
+  test("macOS: the LaunchAgent of A2 3.3.4 with the launchd wrapper bin/launchd/TTasks, local.ttasks.service[.<id>]", () => {
     const daily = install("darwin", false);
     expect(daily.names.label).toBe("local.ttasks.service");
     expect(
@@ -179,12 +179,12 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     // A plist escapes XML's three characters.
     const plist = renderPlist({
       label: "local.ttasks.service",
-      program: "/Users/a&b/<x>/current/bin/ttasks-launchd",
+      program: "/Users/a&b/<x>/current/bin/launchd/TTasks",
       home: "/Users/a&b",
       logs: "/Users/a&b/logs",
     });
-    expect(plist).toContain("<string>/Users/a&amp;b/&lt;x&gt;/current/bin/ttasks-launchd</string>");
-    expect(plistProgram(plist)).toBe("/Users/a&b/<x>/current/bin/ttasks-launchd");
+    expect(plist).toContain("<string>/Users/a&amp;b/&lt;x&gt;/current/bin/launchd/TTasks</string>");
+    expect(plistProgram(plist)).toBe("/Users/a&b/<x>/current/bin/launchd/TTasks");
     expect(runDataProgram(renderRunValue("TTasks", "C:\\a b\\bin\\ttasksw.exe").data)).toBe(
       "C:\\a b\\bin\\ttasksw.exe",
     );
@@ -203,7 +203,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     expect(() => renderRunValue("TTasks", "bin\\ttasksw.exe")).toThrow(EntryPathError);
     expect(() => renderRunValue("TTasks", "C:\\a\r\nb\\ttasksw.exe")).toThrow(EntryPathError);
     expect(() =>
-      renderPlist({ label: "x", program: "ttasks-launchd", home: "/Users/m", logs: "/Users/m" }),
+      renderPlist({ label: "x", program: "launchd/TTasks", home: "/Users/m", logs: "/Users/m" }),
     ).toThrow(EntryPathError);
   });
 
@@ -316,7 +316,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     expect(isOwnPlist(plist, "local.ttasks.service.other")).toBe(false);
     expect(
       isOwnPlist(
-        plist.replace("/current/bin/ttasks-launchd", "/bin/other"),
+        plist.replace("/current/bin/launchd/TTasks", "/bin/other"),
         "local.ttasks.service",
       ),
     ).toBe(false);
@@ -382,7 +382,7 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     // Install's own escapes read back.
     const amp = renderPlist({
       label: "local.ttasks.service",
-      program: "/Users/a&b/<x>/current/bin/ttasks-launchd",
+      program: "/Users/a&b/<x>/current/bin/launchd/TTasks",
       home: "/Users/a&b",
       logs: "/Users/a&b/logs",
     });
@@ -451,10 +451,10 @@ describe("[A2.3.3.service-install.golden] the OS entries per install ID, against
     expect(startupApproved(new Uint8Array(0))).toBe("not_set");
   });
 
-  test("the ttasks-launchd wrapper is A2 3.3.4's script with its three additions", () => {
+  test("the launchd wrapper is A2 3.3.4's script with its three additions", () => {
     const lines = LAUNCHD_WRAPPER.split("\n");
     expect(lines[0]).toBe("#!/bin/sh");
-    expect(LAUNCHD_WRAPPER).toContain("ttasks=${0%/*}/ttasks");
+    expect(LAUNCHD_WRAPPER).toContain("ttasks=${0%/*}/../ttasks");
     expect(LAUNCHD_WRAPPER).toContain("0|64|73) exit 0 ;;");
     expect(LAUNCHD_WRAPPER).toContain('*) exit "$code" ;;');
     expect(LAUNCHD_WRAPPER.endsWith("exit 0\n")).toBe(true);

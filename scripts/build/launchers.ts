@@ -64,7 +64,7 @@ exec "$root/runtime/node" --report-exclude-env "$root/lib/${PRODUCT_ID}.mjs" "$@
 `;
 
 /**
- * The launchd wrapper `bin/ttasks-launchd` of a macOS build, mode 0755. Its text is
+ * The launchd wrapper `bin/launchd/TTasks` of a macOS build, mode 0755. Its text is
  * the service install's own, so the two agree on it.
  */
 export { LAUNCHD_WRAPPER } from "../../packages/service/src/install/render.ts";

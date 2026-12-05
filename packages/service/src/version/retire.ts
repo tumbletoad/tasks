@@ -14,6 +14,7 @@
 // folder is still only that manifest's files. A folder with that prefix that install.json does not
 // name is never touched. Not update.json: its presence means an update was cut off, to the
 // launchers, doctor and the service of an older version.
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   type Stats,
@@ -95,13 +96,42 @@ const codeOf = (error: unknown): string => {
 };
 
 /**
- * Opens each program of the version for writing and closes it, changing nothing: Windows refuses
- * that for a running program or a loaded library (EBUSY), Linux for a running program (ETXTBSY),
- * both measured. The programs are the `.exe`, `.dll` and `.node` files on Windows, the files with
- * an execute bit elsewhere. macOS refuses neither, so there every version counts as in use and
- * its old version folders stay.
+ * The programs that run now, by the path each was started from, as `ps -axo comm=` lists them on
+ * macOS; undefined when ps fails. The launchers start a version's programs by their real path, so a
+ * program of a version folder is listed below that folder, never below `current`.
+ */
+export function runningPrograms(): readonly string[] | undefined {
+  const ran = spawnSync("/bin/ps", ["-axo", "comm="], {
+    encoding: "utf8",
+    timeout: 10_000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return ran.status === 0 ? ran.stdout.split("\n") : undefined;
+}
+
+/** Whether one of `programs` runs from `folder` (or from its real path). */
+export function runsFrom(programs: readonly string[], folder: string): boolean {
+  const below = [`${folder}/`];
+  try {
+    below.push(`${realpathSync.native(folder)}/`);
+  } catch {
+    return true;
+  }
+  return programs.some((program) => below.some((prefix) => program.startsWith(prefix)));
+}
+
+/**
+ * Whether a program of the version runs. Windows and Linux: each program of the version is opened
+ * for writing and closed, changing nothing; Windows refuses that for a running program or a loaded
+ * library (EBUSY), Linux for a running program (ETXTBSY), both measured. The programs are the
+ * `.exe`, `.dll` and `.node` files on Windows, the files with an execute bit on Linux. macOS
+ * refuses neither, so there one `ps` lists what runs.
  */
 export const osInUse: InUse = (folder, platform) => {
+  if (platform === "darwin") {
+    const programs = runningPrograms();
+    return programs === undefined || runsFrom(programs, folder);
+  }
   if (platform !== "win32" && platform !== "linux") return true;
   try {
     for (const path of Object.keys(readVersionManifest(folder).files)) {
