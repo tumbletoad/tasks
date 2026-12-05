@@ -21,7 +21,7 @@ export interface Command {
 /** A round's backups folder: beside its space, as the service keeps a space's backups outside it. */
 export const backupsBeside = (spaceFolder: string): string => join(dirname(spaceFolder), "backups");
 
-export const WHERES = ["write", "backup", "barrier", "migrate", "restore"] as const;
+const WHERES = ["write", "backup", "barrier", "migrate", "restore"] as const;
 export type Where = (typeof WHERES)[number];
 
 /** Every named point, by where it is in storage. */
@@ -34,7 +34,7 @@ export const POINTS: { readonly [W in Where]: readonly string[] } = {
 };
 
 /** The statuses of a decision the write path stores. */
-export const OUTCOMES: readonly string[] = ["applied", "unchanged", "conflict", "rejected"];
+const OUTCOMES: readonly string[] = ["applied", "unchanged", "conflict", "rejected"];
 
 /** The child stops at the `nth` time it reaches `where`/`point`, and waits to be killed. */
 export interface Arm {
@@ -102,7 +102,7 @@ export interface RoundPlan {
 }
 
 /** One operation's result, reduced. */
-export interface AckedOp {
+interface AckedOp {
   i: number;
   status: string;
   id: string;
@@ -115,7 +115,7 @@ export interface AckedOp {
 }
 
 /** One conflicting field, as a receipt stores it: without its value, and without the label. */
-export interface AckedConflict {
+interface AckedConflict {
   op: number;
   entity: string;
   id: string;

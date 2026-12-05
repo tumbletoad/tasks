@@ -33,7 +33,7 @@ import {
   sectionOf,
   type MachineConfig,
 } from "../config/machine-toml.ts";
-import { configRefusal, configStop, unsafeConfigMessage } from "../config/messages.ts";
+import { configStop } from "../config/messages.ts";
 import {
   NewerServiceDb,
   SERVICE_DB_VERSION,
@@ -155,7 +155,7 @@ import { pageSpaceVerbs } from "./page-spaces.ts";
 import { within } from "./wait.ts";
 
 /** A2 3.12.6: while it runs, the service looks for an interrupted update every 10 s. */
-export const UPDATE_CHECK_MS = 10_000;
+const UPDATE_CHECK_MS = 10_000;
 
 /**
  * Logs what a repair of an interrupted update did, and whether the service must restart so its
@@ -202,26 +202,26 @@ export function afterRepair(
 
 export const SERVICE_FILE = "service.json";
 export const SERVICE_LOCK = "service.lock";
-export const SERVICE_FORMAT = 1;
+const SERVICE_FORMAT = 1;
 /** A2 3.3.1: in-flight work gets up to 5 s when the service drains. */
 export const DRAIN_MS = 5_000;
 /** After the drain's grace, the connections still open are destroyed: this long at most. */
 const ENDPOINT_CLOSE_MS = 2_000;
 /** A2 3.4: a taken pipe name gets a new instance ID, three tries in all, then exit 70. */
-export const ENDPOINT_TRIES = 3;
+const ENDPOINT_TRIES = 3;
 /**
  * After lost ownership of service.lock the spaces get this long to close (their writer.lock files
  * are still theirs), so the exit 70 comes within the Verify line's 10 s of the loss (A7 3.8
  * M1.08) when change notifications report it. A space that does not close keeps its writer.lock
  * until the exit releases it. A lost writer.lock ends the process at once instead (spaces.ts).
  */
-export const LOST_SPACE_CLOSE_MS = 2_000;
+const LOST_SPACE_CLOSE_MS = 2_000;
 
 export const TTASKS_SERVICE_MANAGER = envVar("SERVICE_MANAGER");
 
 export { BUILD };
 
-export type Env = Readonly<Record<string, string | undefined>>;
+type Env = Readonly<Record<string, string | undefined>>;
 
 export interface StartOptions {
   readonly env?: Env;
@@ -286,7 +286,7 @@ export interface StartOptions {
   };
 }
 
-export type StopReason = "signal" | "request";
+type StopReason = "signal" | "request";
 
 export interface RunningService {
   readonly layout: Layout;
@@ -354,8 +354,6 @@ function serviceJsonField(state: string, field: "pid" | "instance"): unknown {
 
 /** At most this many machine.toml problems are logged at one start. */
 const MAX_LOGGED_PROBLEMS = 50;
-
-export { configRefusal, unsafeConfigMessage };
 
 /** Whether `path` is inside the folder `folder` (not the folder itself). */
 const isInside = (path: string, folder: string): boolean => {

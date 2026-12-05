@@ -24,7 +24,7 @@ import type {
 } from "./snapshot.ts";
 
 /** A routine's file shows this many of its last times. */
-export const ROUTINE_TIMES = 10;
+const ROUTINE_TIMES = 10;
 
 const sep = " · ";
 

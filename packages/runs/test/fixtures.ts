@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import type { StreamKind } from "../src/streams/events.ts";
 
-export const STREAMS_DIR = resolve(import.meta.dirname, "..", "..", "..", "fixtures", "streams");
+const STREAMS_DIR = resolve(import.meta.dirname, "..", "..", "..", "fixtures", "streams");
 
 /** One entry of `index-<os>.json` (fixtures/streams/README.md). */
 export interface FixtureEntry {
@@ -49,7 +49,7 @@ export function fixtureEntry(file: string): FixtureEntry {
 }
 
 /** The absolute path of a fixture, refusing anything outside fixtures/streams. */
-export function fixturePath(file: string): string {
+function fixturePath(file: string): string {
   const path = resolve(STREAMS_DIR, file);
   if (!path.startsWith(STREAMS_DIR + sep)) throw new Error("fixture path outside fixtures/streams");
   return path;

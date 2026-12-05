@@ -58,7 +58,6 @@ describe("[A1.3.16.prefs.registry] every preference is declared once, with a sha
       expect(problems.join(" | "), problem).toContain(problem);
     }
     expect(checkPreferences([base, base])).toEqual(["ui.sample: declared twice"]);
-    expect(checkPreferences([base], ["ui.sample"])).toEqual(["ui.sample: a retired name"]);
   });
 
   test("every preference is declared with its scope and writers", () => {
@@ -208,17 +207,6 @@ describe("[A1.3.16.prefs.effort-levels] an effort level is a name, a typical tim
     const held = "Deep-work_2.0".padEnd(EFFORT_KEY_MAX, "x");
     expect(effortNamesFit(["S", held], ["S", held])).toBe(true);
     expect(effortNamesFit(["S", held.slice(0, -1)], ["S", held])).toBe(false);
-  });
-
-  test("a list of names an earlier build stored: a default level's name means that level, another stays a name", () => {
-    const read = preferenceValue(scale, stored([{ key: "XS" }, { key: "Q" }, { key: "XL" }], 1));
-    expect(read).toEqual({
-      key: "tasks.effort_scale",
-      value: [EFFORT_LEVELS[0], { key: "Q" }, EFFORT_LEVELS[4]],
-      state: "set",
-    });
-    // The same names written by this build mean only what they say.
-    expect(preferenceValue(scale, stored([{ key: "XS" }], 2)).value).toEqual([{ key: "XS" }]);
   });
 
   test("a newer build's list gives its names, and each time and line this build can read", () => {

@@ -36,7 +36,7 @@ import { foldersAbove, levelsAbove } from "./read.ts";
 const PREFIX_SQL = "SELECT ref_prefix FROM space WHERE one = 1";
 
 /** A source as a task's row shows it: its kind and its own text, never a label (A5 3.6). */
-export interface CompactSource {
+interface CompactSource {
   readonly id: string;
   readonly kind: string;
   readonly title: string;
@@ -51,7 +51,7 @@ export interface CompactSource {
  * `decideLaunchFolder`): its own folder or its project's here, there now or missing, or another
  * machine, named. A task that opens in the space's work folder has none.
  */
-export type CompactPlace =
+type CompactPlace =
   | { readonly state: "here" | "missing" }
   | { readonly state: "elsewhere"; readonly machine: string };
 
@@ -61,7 +61,7 @@ export type CompactPlace =
  * made (`recorded`); else the newest that ended asking the person something still unanswered
  * (`RUN_WAITS`). Absent otherwise.
  */
-export interface CompactRun {
+interface CompactRun {
   /** The run's ID: the Agents page pairs it with the agent the Agent Monitor sees for it. */
   readonly id: string;
   readonly state: RowRunState;
@@ -73,7 +73,7 @@ export interface CompactRun {
  * The task's newest background run, once it ended: the Agents page lists the task on that day and
  * says how it ended, so a run that changed nothing still shows what came of it.
  */
-export interface CompactRan {
+interface CompactRan {
   readonly id: string;
   readonly state: EndedRunState;
   /** Why it failed or timed out: the run's code. */
@@ -100,7 +100,7 @@ export interface CompactQuestion {
   readonly at: number;
 }
 
-export type CompactValue =
+type CompactValue =
   | string
   | number
   | boolean
@@ -120,7 +120,7 @@ export interface FeedHere {
 }
 
 /** At most this many sources ride on a task's row: the row shows three, then "+2" (A5 3.6). */
-export const ROW_SOURCES = 3;
+const ROW_SOURCES = 3;
 
 /** The task's own live folders as JSON, newest first, with their machine's name. */
 const OWN_FOLDERS =
@@ -138,9 +138,9 @@ const FOLDERS_ABOVE =
   "ORDER BY a.depth, a.created_seq DESC, a.id) x)";
 
 /** How much of a waiting question a row carries: the thread has the rest. */
-export const QUESTION_CHARS = 300;
+const QUESTION_CHARS = 300;
 /** At most this many waiting questions ride on a task's row, newest first; it counts the rest. */
-export const ROW_QUESTIONS = 10;
+const ROW_QUESTIONS = 10;
 
 const CUT = String(QUESTION_CHARS + 1);
 
@@ -267,7 +267,7 @@ export function taskColumns(): string {
 }
 
 /** A row without its nulls, booleans as booleans. */
-export function compact(row: Row, booleans: readonly string[] = []): CompactRow {
+function compact(row: Row, booleans: readonly string[] = []): CompactRow {
   const out: Record<string, string | number | boolean> = {};
   for (const [name, value] of Object.entries(row)) {
     if (value === null || value === undefined) continue;
@@ -363,12 +363,12 @@ function rowRun(value: unknown): CompactRun | undefined {
  * whose question waits for the person. That question is among the row's questions too, so a run
  * that works never hides it.
  */
-export function runOf(open: unknown, asks?: unknown): CompactRun | undefined {
+function runOf(open: unknown, asks?: unknown): CompactRun | undefined {
   return rowRun(open) ?? rowRun(asks);
 }
 
 /** `x_run_last` as the row's `ran`: the newest run, once it ended; nothing while it is open. */
-export function ranOf(value: unknown): CompactRan | undefined {
+function ranOf(value: unknown): CompactRan | undefined {
   const run = parsed(value);
   if (!isPlain(run)) return undefined;
   const { id, state, reason, instance, at, answered, error } = run;
@@ -581,7 +581,7 @@ export function endingText(task: Readonly<Record<string, unknown>>): string | un
 }
 
 /** The most UTF-16 code units of an ending a row carries, its ellipsis included. */
-export const ENDING_MAX = 300;
+const ENDING_MAX = 300;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 

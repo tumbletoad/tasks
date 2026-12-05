@@ -6,7 +6,7 @@
 // other kinds are Node's real timers, still recorded. Tests only.
 import type { ServerTimer, TimerKind } from "../src/local/index.ts";
 
-export interface TimerRecord<K extends string = TimerKind> {
+interface TimerRecord<K extends string = TimerKind> {
   readonly kind: K;
   /** The connection's ID, or undefined for the server's own timer. */
   readonly conn: number | undefined;
@@ -20,13 +20,13 @@ export interface TimerRecord<K extends string = TimerKind> {
   due: number;
 }
 
-export interface TimerFilter<K extends string = TimerKind> {
+interface TimerFilter<K extends string = TimerKind> {
   readonly kind?: K;
   readonly conn?: number;
 }
 
 /** A timer factory of the kinds `K`: the shape of the local server's and the HTTP listener's. */
-export type Timers<K extends string> = (
+type Timers<K extends string> = (
   spec: { readonly kind: K; readonly conn: number | undefined; readonly ms: number },
   fire: () => void,
 ) => ServerTimer;

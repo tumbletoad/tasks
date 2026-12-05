@@ -80,7 +80,7 @@ import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
 
 /** How long Continue waits for a run it stopped to end before it gives up and opens nothing. */
-export const CONTINUE_STOP_MS = 120_000;
+const CONTINUE_STOP_MS = 120_000;
 
 /** What a start of the service may set for runs. Tests pass their process groups or times. */
 export interface RunOptions {
@@ -278,7 +278,7 @@ export type RunsStatus =
  * ttasks-run.exe beside the launchers of the version folder this Node runs from
  * (`<version>/runtime/node.exe`, `<version>/bin/ttasks-run.exe`).
  */
-export const defaultRunHelper = (execPath: string = process.execPath): string =>
+const defaultRunHelper = (execPath: string = process.execPath): string =>
   join(dirname(execPath), "..", "bin", RUN_HELPER);
 
 export class RunService {

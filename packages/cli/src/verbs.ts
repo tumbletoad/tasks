@@ -117,7 +117,7 @@ export function printsServiceText(
  * One `op/call` with the call's time limit. Without --json the service sends every refusal with
  * its text, and with `text` the answer itself as the text to print.
  */
-export function opCall(
+function opCall(
   session: Session,
   globals: Globals,
   op: string,

@@ -39,7 +39,7 @@ const FIXTURE_HOMES = new Set([
   "default",
 ]);
 
-export function isFixtureHome(name: string): boolean {
+function isFixtureHome(name: string): boolean {
   const plain = name
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -100,7 +100,7 @@ const LEADING_MARKERS = /^\s*(?:(?:\/\/+|\/\*+|\*+\/?|#+|>+|<!--|--|;+|rem\b)\s*
  * ends a paragraph: it folds to a mark that no rule reads across, so a heading and the paragraph
  * under it never form a phrase.
  */
-export function fold(text: string): { folded: string; starts: number[] } {
+function fold(text: string): { folded: string; starts: number[] } {
   const starts: number[] = [];
   let folded = "";
   for (const line of text.split(/\r?\n/)) {
@@ -146,7 +146,7 @@ export function findMachineFacts(file: string, text: string): Finding[] {
  * - the lockfile is generated and holds no prose.
  * Binary files are skipped by content (a NUL byte).
  */
-export const SKIPPED = new Set([
+const SKIPPED = new Set([
   "scripts/machine-facts.ts",
   "scripts/machine-facts.test.ts",
   "pnpm-lock.yaml",

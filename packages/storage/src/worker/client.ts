@@ -84,7 +84,7 @@ import type {
 const DEFAULT_ENTRY = new URL("./entry.ts", import.meta.url);
 
 /** A call to the worker that takes at least this long, waiting and running, is reported slow. */
-export const SLOW_CALL_MS = 3_000;
+const SLOW_CALL_MS = 3_000;
 
 /** A1 3.9: at most 1,000 requests wait for a space's writer, or STORAGE_OVERLOADED. */
 export const WRITER_QUEUE_LIMIT = 1_000;

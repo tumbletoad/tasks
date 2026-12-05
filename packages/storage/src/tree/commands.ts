@@ -228,7 +228,7 @@ export function parentFor(tx: Tx, under: unknown, field: string): Row {
   return found;
 }
 
-export function addNote(
+function addNote(
   tx: Tx,
   owner: string,
   node: string,
