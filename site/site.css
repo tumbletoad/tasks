@@ -120,7 +120,7 @@ code {
   gap: 24px;
 }
 
-.bar nav a {
+:is(.bar nav, nav.bar) a {
   padding: 4px 0;
   color: var(--k-text-2);
   font-size: 0.9375rem;
@@ -128,7 +128,7 @@ code {
   text-decoration: none;
 }
 
-.bar nav a:hover {
+:is(.bar nav, nav.bar) a:hover {
   color: var(--k-text);
 }
 
@@ -138,7 +138,7 @@ code {
 }
 
 header {
-  padding: 96px 0 24px;
+  padding: 56px 0 24px;
 }
 
 h1 {
@@ -294,7 +294,7 @@ figcaption {
 
 .prose :not(pre) > code {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Code and tables wrap rather than scroll: a region that scrolls needs a keyboard stop of its own,
@@ -314,7 +314,7 @@ figcaption {
   color: var(--k-text);
   font-size: 0.875rem;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .prose blockquote {
@@ -336,7 +336,7 @@ figcaption {
   border-bottom: 1px solid var(--k-line);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .prose th {
@@ -560,7 +560,7 @@ footer {
   }
 
   header {
-    padding-top: 48px;
+    padding-top: 32px;
   }
 
   h1 img {

@@ -129,8 +129,11 @@ function render(file: string, markdown: string, pictures: Map<string, Buffer>): 
     },
   });
   const tokens = marked.lexer(markdown);
-  marked.walkTokens(tokens, (token) => {
-    if (token.type === "link" || token.type === "image") token.href = siteHref(token.href);
+  void marked.walkTokens(tokens, (token) => {
+    if (token.type === "link" || token.type === "image") {
+      const link = token as Tokens.Link | Tokens.Image;
+      link.href = siteHref(link.href);
+    }
   });
   const first = tokens.find((t): t is Tokens.Paragraph => t.type === "paragraph");
   const body = marked.parser(tokens);
@@ -146,11 +149,11 @@ function contents(index: string, pages: ReadonlySet<string>): Group[] {
   const marked = new Marked({ gfm: true });
   const groups: Group[] = [{ title: undefined, files: [] }];
   const listed = new Set<string>();
-  marked.walkTokens(marked.lexer(index), (token) => {
-    if (token.type === "heading" && token.depth >= 2) {
-      groups.push({ title: textOf(token.tokens), files: [] });
+  void marked.walkTokens(marked.lexer(index), (token) => {
+    if (token.type === "heading" && (token as Tokens.Heading).depth >= 2) {
+      groups.push({ title: textOf((token as Tokens.Heading).tokens), files: [] });
     } else if (token.type === "link") {
-      const file = siteHref(token.href).replace(/#.*$/, "");
+      const file = siteHref((token as Tokens.Link).href).replace(/#.*$/, "");
       if (file === "index.html" || !pages.has(file) || listed.has(file)) return;
       listed.add(file);
       groups.at(-1)?.files.push(file);
