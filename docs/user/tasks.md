@@ -8,7 +8,7 @@ Click a task's title to open it in a window over the view. Esc closes it.
 - **Brief**: one line on what the task is, or what done looks like, so you and an agent can tell
   at a glance whether to read on.
 - **Description**: what deserves more words.
-- **Subtasks**: smaller steps under the task, each checked off by itself.
+- **Subtasks**: smaller tasks under the task, each checked off by itself.
 - **Knowledge**: the pages and sources that belong to this task. **+ Page** writes a new page.
 - **Notes and log**: everything written on the task, oldest first: your notes, what agents
   logged, and the agent sessions and runs on it.

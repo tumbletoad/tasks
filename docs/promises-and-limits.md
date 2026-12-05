@@ -446,6 +446,8 @@ lists only what is built; each section ends with its limits.
 - The one-line install trusts the release page for the script it runs; that script pins the
   installer.
 - TTasks's Windows programs are not signed: Smart App Control can refuse them.
+- TTasks's Mac app is not signed by an Apple developer or notarised: what the one-line install
+  puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.
 - On macOS, an app you changed or put at `~/Applications/TTasks.app` yourself is left as it is,
   and `ttasks open` opens the app in TTasks's program folder instead. One TTasks put there that
   you changed by hand still opens until the next update.
