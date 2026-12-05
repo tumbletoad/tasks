@@ -156,13 +156,18 @@ afterAll(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A docs folder holding `files`, by their paths in it. */
-function docsFolder(files: Record<string, string | Buffer>): string {
+/** A repository holding `files` in docs/user/, by their paths there, and `promises` beside them. */
+function repository(files: Record<string, string | Buffer>, promises?: string): string {
   const dir = mkdtempSync(join(tmpdir(), "site-docs-"));
   made.push(dir);
-  for (const [path, data] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), data);
+  const all = {
+    ...files,
+    ...(promises === undefined ? {} : { "../promises-and-limits.md": promises }),
+  };
+  for (const [path, data] of Object.entries(all)) {
+    const at = join(dir, "docs/user", path);
+    mkdirSync(dirname(at), { recursive: true });
+    writeFileSync(at, data);
   }
   return dir;
 }
@@ -191,7 +196,10 @@ How it works, in order.
 
 - [Agents & their tools](./agents.md#setting-up)
 - [Install it again](./install.md)
+- [What it promises](../promises-and-limits.md)
 `;
+
+const PROMISES = "# What it promises\n\n## Installing\n\nIt installs for you alone.\n";
 
 const DOCS = {
   "README.md": README,
@@ -206,7 +214,7 @@ curl -fsSL https://example.org/install.sh | sh
   indented
 \`\`\`
 
-![Today in the sample](pictures/today-washi.png)
+![Today in the sample](./pictures/today-washi.png)
 
 ## On Linux
 `,
@@ -216,19 +224,19 @@ curl -fsSL https://example.org/install.sh | sh
   "pictures/today-sumi.png": png(1440, 900),
 };
 
-/** The site as `pnpm site` would write it from `docs`: its files, with these docs' pages. */
-function siteWith(docs: string): Map<string, Buffer | string> {
+/** The site as `pnpm site` would write it in the repository `root`: its files, with its docs' pages. */
+function siteWith(root: string): Map<string, Buffer | string> {
   const site = new Map<string, Buffer | string>(committed());
   for (const path of site.keys()) if (path.startsWith("docs/")) site.delete(path);
-  for (const [path, data] of docsPages(docs)) site.set(path, data);
+  for (const [path, data] of docsPages(root)) site.set(path, data);
   return site;
 }
 
 describe("[A7.site.docs] the user docs are pages of the site, in the order the index gives", () => {
-  const site = siteWith(docsFolder(DOCS));
+  const site = siteWith(repository(DOCS, PROMISES));
   const page = (path: string) => text(site, path);
 
-  test("each Markdown file is a page: README.md the index, the first heading its title", () => {
+  test("each Markdown file is a page, and the promises one: README.md the index, the first heading its title", () => {
     expect(
       pages(site)
         .filter((path) => path.startsWith("docs/"))
@@ -238,6 +246,7 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
       "docs/first-space.html",
       "docs/index.html",
       "docs/install.html",
+      "docs/promises-and-limits.html",
     ]);
     expect(page("docs/install.html")).toContain("<title>Install it · TTasks docs</title>");
     expect(page("docs/install.html")).toContain('<h1 id="install-it">Install it</h1>');
@@ -247,12 +256,20 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     );
   });
 
-  test("links between pages, to their headings and to the pictures lead within the site; others to the file on GitHub", () => {
+  test("links between pages, to their headings and to the pictures lead within the site, the promises' too", () => {
     expect(broken(site)).toEqual([]);
     expect(page("docs/install.html")).toContain('href="agents.html#open-a-task"');
     expect(page("docs/first-space.html")).toContain('href="index.html"');
-    expect(page("docs/install.html")).toContain(
-      `href="${REPOSITORY}/blob/main/docs/promises-and-limits.md#installing"`,
+    expect(page("docs/install.html")).toContain('href="promises-and-limits.html#installing"');
+  });
+
+  test("a relative link to a file the site does not render stops the build, naming the file and the link", () => {
+    const dead = repository({
+      ...DOCS,
+      "agents.md": "# Agents\n\nSee [the plan](../planning/PLAN.md).\n",
+    });
+    expect(() => docsPages(dead)).toThrow(
+      "docs/user/agents.md: the link ../planning/PLAN.md leads to docs/planning/PLAN.md, which the site does not have",
     );
   });
 
@@ -273,6 +290,7 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
       "A first space (here)",
       "[With agents]",
       "Agents &amp; their tools",
+      "What it promises",
     ]);
   });
 
@@ -283,7 +301,10 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
       );
     expect(pager("docs/index.html")).toEqual(["next install.html"]);
     expect(pager("docs/first-space.html")).toEqual(["prev install.html", "next agents.html"]);
-    expect(pager("docs/agents.html")).toEqual(["prev first-space.html"]);
+    expect(pager("docs/agents.html")).toEqual([
+      "prev first-space.html",
+      "next promises-and-limits.html",
+    ]);
   });
 
   test("headings take GitHub's anchors, so a link from GitHub lands on the same heading", () => {
@@ -303,10 +324,17 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     );
   });
 
-  test("with no docs yet, the docs' index says so and leads to Install", () => {
-    const empty = siteWith(docsFolder({}));
-    expect(pages(empty).filter((path) => path.startsWith("docs/"))).toEqual(["docs/index.html"]);
+  test("with no docs yet, the docs' index says so and leads to Install and the promises", () => {
+    const empty = siteWith(repository({}, PROMISES));
+    expect(
+      pages(empty)
+        .filter((path) => path.startsWith("docs/"))
+        .sort(),
+    ).toEqual(["docs/index.html", "docs/promises-and-limits.html"]);
     expect(text(empty, "docs/index.html")).toContain("The docs are being written");
+    expect(text(empty, "docs/index.html")).toContain(
+      '<a href="promises-and-limits.html">What it promises</a>',
+    );
     expect(broken(empty)).toEqual([]);
   });
 });

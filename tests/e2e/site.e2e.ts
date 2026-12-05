@@ -43,7 +43,8 @@ let origin = "";
 /** The site with the sample docs, served as a static host serves it: 404.html for what it lacks. */
 test.beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "ttasks-site-"));
-  const docs = join(folder, "docs-source");
+  const repository = join(folder, "repository");
+  const docs = join(repository, "docs/user");
   const root = join(folder, "site");
   mkdirSync(join(docs, "pictures"), { recursive: true });
   for (const [name, text] of Object.entries(DOCS)) writeFileSync(join(docs, name), text);
@@ -55,7 +56,7 @@ test.beforeAll(async () => {
   }
   cpSync(SITE, root, { recursive: true });
   rmSync(join(root, "docs"), { recursive: true, force: true });
-  for (const [path, data] of docsPages(docs)) {
+  for (const [path, data] of docsPages(repository)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), data);
   }

@@ -1,7 +1,8 @@
 // The user docs (docs/user/, plain GitHub Markdown) as pages of the site, in its look: the docs'
 // contents beside each page, the previous and next page below it. README.md is the index: its links
 // to the other pages, in order, are the contents and the reading order, and its `## ` headings
-// group them. Links between pages are relative `.md` links, so the same files read well on GitHub.
+// group them. Links between pages are relative `.md` links, so the same files read well on GitHub;
+// a relative link to a file the site does not render stops the build, so no page ships a dead link.
 // Also the pages every host shows for an address it does not have (404.html) and for docs not yet
 // written, which share the docs' frame.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -10,12 +11,14 @@ import { fileURLToPath } from "node:url";
 import { Marked, Parser, type Token, type Tokens } from "marked";
 import { PRODUCT_NAME, RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 
-export const DOCS = fileURLToPath(new URL("../docs/user/", import.meta.url));
+/** The repository: the docs are read from it by their paths in it. */
+export const REPO = fileURLToPath(new URL("../", import.meta.url));
 
 const REPOSITORY = `https://github.com/${RELEASE_REPOSITORY}`;
-/** Where docs/user sits in the repository: a link that leaves it leads to the file on GitHub. */
-const DOCS_IN_REPOSITORY = "docs/user";
+const USER_DOCS = "docs/user";
 const PICTURES = "pictures";
+/** Markdown outside docs/user rendered among the docs: a promise to the person belongs on the site. */
+const ALSO_RENDERED = ["docs/promises-and-limits.md"];
 
 const escape = (text: string): string =>
   text
@@ -32,10 +35,6 @@ const unescape = (text: string): string =>
     .replaceAll("&#39;", "'")
     .replaceAll("&amp;", "&");
 
-/** A page's address in the site from its Markdown file's name: README.md is the index. */
-const htmlName = (md: string): string =>
-  md === "README.md" ? "index.html" : `${md.slice(0, -".md".length)}.html`;
-
 /**
  * A heading's anchor as GitHub makes it, so a link to `page.md#section` lands on the same heading
  * here and there: lower case, only letters, digits, spaces, `-` and `_`, spaces as `-`; a second
@@ -51,23 +50,25 @@ export function anchorOf(text: string, taken: Map<string, number>): string {
   return seen === undefined ? base : `${base}-${String(seen + 1)}`;
 }
 
+/** Each file the docs' pages may lead to, by its path in the repository, with its path in site/docs/. */
+type Places = ReadonlyMap<string, string>;
+
 /**
- * A link's address on the site, from the address the Markdown gives: a page of the docs becomes
- * its HTML file, a file elsewhere in the repository its page on GitHub; any other address, an
- * anchor, a picture beside the pages, stays as it is.
+ * A link's address on the site, from the address the Markdown file `from` gives: a page or a
+ * picture of the docs becomes its file in site/docs/, the anchor kept; an address with a scheme,
+ * or only an anchor, stays as it is. A relative link to anything else is an error that names both.
  */
-export function siteHref(href: string): string {
+export function siteHref(href: string, from: string, places: Places): string {
   if (/^[a-z][a-z0-9+.-]*:|^\/\/|^#/i.test(href) || href === "") return href;
   const cut = href.search(/[?#]/);
   const path = cut === -1 ? href : href.slice(0, cut);
   const rest = cut === -1 ? "" : href.slice(cut);
-  const inRepository = posix.normalize(posix.join(DOCS_IN_REPOSITORY, path));
-  if (inRepository.startsWith("../")) return href;
-  if (!inRepository.startsWith(`${DOCS_IN_REPOSITORY}/`)) {
-    return `${REPOSITORY}/blob/main/${inRepository}${rest}`;
+  const target = posix.normalize(posix.join(posix.dirname(from), path));
+  const place = places.get(target);
+  if (place === undefined) {
+    throw new Error(`${from}: the link ${href} leads to ${target}, which the site does not have`);
   }
-  const inDocs = inRepository.slice(DOCS_IN_REPOSITORY.length + 1);
-  return !inDocs.includes("/") && inDocs.endsWith(".md") ? htmlName(inDocs) + rest : href;
+  return place + rest;
 }
 
 /** A PNG's width and height from its header, for the page to keep the picture's room. */
@@ -97,8 +98,17 @@ function textOf(tokens: Token[]): string {
   return unescape(parser.parseInline(tokens, parser.textRenderer));
 }
 
-/** One Markdown file as the body of its page, with its title and the words a search shows. */
-function render(file: string, markdown: string, pictures: Map<string, Buffer>): Page {
+/**
+ * One Markdown file, `from` by its path in the repository, as the body of its page, with its title
+ * and the words a search shows.
+ */
+function render(
+  from: string,
+  markdown: string,
+  places: Places,
+  pictures: ReadonlyMap<string, Buffer>,
+): Page {
+  const file = places.get(from) ?? from;
   const marked = new Marked({ gfm: true });
   const taken = new Map<string, number>();
   let title: string | undefined;
@@ -111,9 +121,7 @@ function render(file: string, markdown: string, pictures: Map<string, Buffer>): 
         return `<h${String(depth)} id="${escape(id)}">${this.parser.parseInline(tokens)}</h${String(depth)}>\n`;
       },
       image({ href, title: tip, text }) {
-        const data = pictures.get(
-          href.startsWith(`${PICTURES}/`) ? href.slice(PICTURES.length + 1) : "",
-        );
+        const data = pictures.get(href);
         const size = data === undefined ? undefined : pngSize(data);
         const img =
           `<img src="${escape(href)}" alt="${escape(text)}"` +
@@ -122,7 +130,7 @@ function render(file: string, markdown: string, pictures: Map<string, Buffer>): 
           ` loading="lazy" />`;
         // A picture of the product in Washi takes its Sumi twin where the reader's system is dark.
         const dark = href.replace(/-washi\.png$/, "-sumi.png");
-        return dark !== href && pictures.has(dark.slice(PICTURES.length + 1))
+        return dark !== href && pictures.has(dark)
           ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${escape(dark)}" />${img}</picture>`
           : img;
       },
@@ -132,7 +140,7 @@ function render(file: string, markdown: string, pictures: Map<string, Buffer>): 
   void marked.walkTokens(tokens, (token) => {
     if (token.type === "link" || token.type === "image") {
       const link = token as Tokens.Link | Tokens.Image;
-      link.href = siteHref(link.href);
+      link.href = siteHref(link.href, from, places);
     }
   });
   const first = tokens.find((t): t is Tokens.Paragraph => t.type === "paragraph");
@@ -145,7 +153,7 @@ function render(file: string, markdown: string, pictures: Map<string, Buffer>): 
  * The contents, from the index's links to other pages in the order it gives them, grouped under
  * the index's `## ` headings. A page linked twice keeps its first place.
  */
-function contents(index: string, pages: ReadonlySet<string>): Group[] {
+function contents(index: string, places: Places, pages: ReadonlySet<string>): Group[] {
   const marked = new Marked({ gfm: true });
   const groups: Group[] = [{ title: undefined, files: [] }];
   const listed = new Set<string>();
@@ -153,7 +161,8 @@ function contents(index: string, pages: ReadonlySet<string>): Group[] {
     if (token.type === "heading" && (token as Tokens.Heading).depth >= 2) {
       groups.push({ title: textOf((token as Tokens.Heading).tokens), files: [] });
     } else if (token.type === "link") {
-      const file = siteHref((token as Tokens.Link).href).replace(/#.*$/, "");
+      const href = (token as Tokens.Link).href;
+      const file = siteHref(href, `${USER_DOCS}/README.md`, places).replace(/#.*$/, "");
       if (file === "index.html" || !pages.has(file) || listed.has(file)) return;
       listed.add(file);
       groups.at(-1)?.files.push(file);
@@ -218,7 +227,12 @@ ${body}
 }
 
 /** A page of the docs in its frame: the contents, the page, the previous and the next. */
-function docsPage(page: Page, index: Page, groups: readonly Group[], titles: Map<string, string>) {
+function docsPage(
+  page: Page,
+  index: string,
+  groups: readonly Group[],
+  titles: Map<string, string>,
+) {
   const order = ["index.html", ...groups.flatMap((group) => group.files)];
   const at = order.indexOf(page.file);
   const near = (file: string | undefined, rel: "prev" | "next") =>
@@ -240,7 +254,7 @@ function docsPage(page: Page, index: Page, groups: readonly Group[], titles: Map
       <details class="contents">
         <summary>Contents</summary>
         <nav aria-label="Docs">
-          <a class="top" href="index.html"${page.file === "index.html" ? ' aria-current="page"' : ""}>${escape(index.title)}</a>
+          <a class="top" href="index.html"${page.file === "index.html" ? ' aria-current="page"' : ""}>${escape(index)}</a>
           ${lists}
         </nav>
       </details>
@@ -259,21 +273,27 @@ ${page.body.trimEnd()}
   });
 }
 
-/** The docs' index while docs/user holds none. */
-const NO_DOCS = frame({
-  root: "../",
-  title: `Docs · ${PRODUCT_NAME}`,
-  description: "",
-  current: "docs",
-  body: `    <main id="page" class="column prose">
+/** The docs' index while docs/user holds none: what is there already is the pages rendered beside. */
+const noDocs = (others: readonly Page[]): string =>
+  frame({
+    root: "../",
+    title: `Docs · ${PRODUCT_NAME}`,
+    description: "",
+    current: "docs",
+    body: `    <main id="page" class="column prose">
       <h1>Docs</h1>
       <p>
         The docs are being written, and appear here as they are done. Until then,
         <a href="../install.html">Install</a> says how to install ${PRODUCT_NAME}, and
         <a href="${REPOSITORY}">the repository</a> how it is built.
-      </p>
+      </p>${others
+        .map(
+          (page) => `
+      <p><a href="${page.file}">${escape(page.title)}</a></p>`,
+        )
+        .join("")}
     </main>`,
-});
+  });
 
 /** What every host shows for an address the site does not have: from any depth, so from the root. */
 const NOT_FOUND = frame({
@@ -290,36 +310,57 @@ const NOT_FOUND = frame({
     </main>`,
 });
 
+/** A folder's files, by name, or none when there is no such folder. */
+const filesIn = (dir: string): string[] =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => entry.name)
+    : [];
+
 /**
- * The site's generated files from the docs in `source`, by their paths in site/: a page for each
- * Markdown file, the pictures beside them, the docs' index (also when there are no docs yet) and
- * 404.html.
+ * The site's generated files from the docs in the repository at `root`, by their paths in site/: a
+ * page for each Markdown file of docs/user and for the promises, the pictures beside them, the
+ * docs' index (also when there are no docs yet) and 404.html.
  */
-export function docsPages(source: string = DOCS): Map<string, Buffer | string> {
-  const out = new Map<string, Buffer | string>([["404.html", NOT_FOUND]]);
-  const files = existsSync(source) ? readdirSync(source, { withFileTypes: true }) : [];
-  const pictureDir = join(source, PICTURES);
-  const pictures = new Map<string, Buffer>(
-    existsSync(pictureDir)
-      ? readdirSync(pictureDir, { withFileTypes: true })
-          .filter((entry) => entry.isFile())
-          .map((entry) => [entry.name, readFileSync(join(pictureDir, entry.name))])
-      : [],
+export function docsPages(root: string = REPO): Map<string, Buffer | string> {
+  const markdown = [
+    ...filesIn(join(root, USER_DOCS))
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => `${USER_DOCS}/${name}`),
+    ...ALSO_RENDERED.filter((path) => existsSync(join(root, path))),
+  ];
+  const pictures = new Map(
+    filesIn(join(root, USER_DOCS, PICTURES)).map((name) => [
+      `${PICTURES}/${name}`,
+      readFileSync(join(root, USER_DOCS, PICTURES, name)),
+    ]),
   );
-  const pages = files
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) =>
-      render(htmlName(entry.name), readFileSync(join(source, entry.name), "utf8"), pictures),
-    );
+  const places: Places = new Map([
+    ...markdown.map((path): [string, string] => {
+      const name = posix.basename(path, ".md");
+      return [path, name === "README" ? "index.html" : `${name}.html`];
+    }),
+    ...[...pictures.keys()].map((path): [string, string] => [`${USER_DOCS}/${path}`, path]),
+  ]);
+  const pages = markdown.map((path) =>
+    render(path, readFileSync(join(root, path), "utf8"), places, pictures),
+  );
+  const out = new Map<string, Buffer | string>([["404.html", NOT_FOUND]]);
   const index = pages.find((page) => page.file === "index.html");
-  if (index === undefined) {
-    out.set("docs/index.html", NO_DOCS);
-    return out;
-  }
-  const readme = readFileSync(join(source, "README.md"), "utf8");
-  const groups = contents(readme, new Set(pages.map((page) => page.file)));
+  const groups =
+    index === undefined
+      ? []
+      : contents(
+          readFileSync(join(root, USER_DOCS, "README.md"), "utf8"),
+          places,
+          new Set(pages.map((page) => page.file)),
+        );
   const titles = new Map(pages.map((page) => [page.file, page.title]));
-  for (const page of pages) out.set(`docs/${page.file}`, docsPage(page, index, groups, titles));
-  for (const [name, data] of pictures) out.set(`docs/${PICTURES}/${name}`, data);
+  for (const page of pages) {
+    out.set(`docs/${page.file}`, docsPage(page, index?.title ?? "Docs", groups, titles));
+  }
+  if (index === undefined) out.set("docs/index.html", noDocs(pages));
+  for (const [path, data] of pictures) out.set(`docs/${path}`, data);
   return out;
 }
