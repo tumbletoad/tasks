@@ -200,6 +200,7 @@ A2.3.12.6.update.verify
 A2.3.12.6.update.way-back
 A2.3.12.8.build.release-ci-sign
 A2.3.12.8.build.release-files
+A2.3.12.8.build.release-notes
 A2.3.12.8.build.release-rehearsal
 A2.3.12.8.build.release-script
 A2.3.12.8.build.release-settings
@@ -924,6 +925,9 @@ A7.keys.reach-list.e2e
 A7.keys.views.e2e
 A7.keys.waiting
 A7.site.brand
+A7.site.docs
+A7.site.install
+A7.site.pages
 A7.site.pictures
 A7.site.whole
 A7.testkit.clean-env
