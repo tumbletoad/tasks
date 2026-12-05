@@ -41,3 +41,43 @@ describe("[A5.3.15.web.overlay-clear] an overlay that clears fields", () => {
     expect(shown?.focus_on).toBeUndefined();
   });
 });
+
+describe("[A5.3.15.web.overlay-move] a move's overlay puts the task where the service does", () => {
+  const task = (id: string, parent: string, position: string): TaskRow => ({
+    ...starred,
+    id,
+    ref: `M-${id}`,
+    parent,
+    position,
+  });
+  const under = (rows: ReadonlyMap<string, TaskRow>, parent: string) =>
+    [...rows.values()]
+      .filter((row) => row.parent === parent)
+      .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
+      .map((row) => row.id);
+  const confirmed = new Map(
+    [
+      task("t_a", "p_to", "a0"),
+      task("t_b", "p_to", "a1V"),
+      task("t_m", "p_from", "a0"),
+      task("t_n", "p_from", "Zz"),
+    ].map((row) => [row.id, row]),
+  );
+
+  test("into a project it goes after every task there, a second move after the first", () => {
+    const pending = new Pending();
+    pending.add("r1", { tasks: [{ id: "t_m", set: { parent: "p_to" } }] });
+    expect(under(pending.view(confirmed), "p_to")).toEqual(["t_a", "t_b", "t_m"]);
+    pending.add("r2", { tasks: [{ id: "t_n", set: { parent: "p_to" } }] });
+    expect(under(pending.view(confirmed), "p_to")).toEqual(["t_a", "t_b", "t_m", "t_n"]);
+  });
+
+  test("a move into an empty project, or to where it already is, keeps its place", () => {
+    const pending = new Pending();
+    pending.add("r1", { tasks: [{ id: "t_m", set: { parent: "p_empty" } }] });
+    pending.add("r2", { tasks: [{ id: "t_a", set: { parent: "p_to" } }] });
+    const shown = pending.view(confirmed);
+    expect(shown.get("t_m")?.position).toBe("a0");
+    expect(shown.get("t_a")?.position).toBe("a0");
+  });
+});

@@ -83,6 +83,27 @@ interface Entry {
 
 export type Settled = "confirmed" | "refused";
 
+/**
+ * A move without a place goes after every task under its new parent, as the service puts it: the
+ * row shows where it stays, and the rows around it do not shift when the feed brings the move. The
+ * position is the page's own, just after the last; the feed's replaces it.
+ */
+function movedTo(
+  rows: ReadonlyMap<string, TaskRow>,
+  row: TaskRow,
+  set: Partial<Omit<TaskRow, "id">>,
+): Partial<Omit<TaskRow, "id">> {
+  const parent = set.parent;
+  if (parent === undefined || parent === row.parent || set.position !== undefined) return set;
+  let last: string | undefined;
+  for (const other of rows.values()) {
+    if (other.parent !== parent || other.id === row.id) continue;
+    if (last === undefined || other.position > last) last = other.position;
+  }
+  // A fraction digit after a position sorts just after it, and before every position above it.
+  return last === undefined ? set : { ...set, position: `${last}V` };
+}
+
 /** The writes on their way, in the order they were made. */
 export class Pending {
   readonly #entries = new Map<string, Entry>();
@@ -199,7 +220,8 @@ export class Pending {
         const row = out.get(change.id);
         if (row === undefined) continue;
         const cleared = new Set<string>(change.clear ?? []);
-        const next = Object.entries({ ...row, ...change.set }).filter(([f]) => !cleared.has(f));
+        const set = movedTo(out, row, change.set);
+        const next = Object.entries({ ...row, ...set }).filter(([f]) => !cleared.has(f));
         out.set(change.id, Object.fromEntries(next) as unknown as TaskRow);
       }
     }
