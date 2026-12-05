@@ -27,28 +27,22 @@ const CONTRACTS = "../../contracts/src/index.ts";
 const STORAGE = "../../storage/src/index.ts";
 const TESTKIT = "../../testkit/src/index.ts";
 
-// A fixture tree with the package layout and two fake npm packages. Each production
+// A fixture tree with the package layout and a fake npm package. Each production
 // file breaks at most one rule, so the expected violations name the rule that must fire. The
 // allowed imports, including the test files that use testkit, I/O and other packages, must not.
 const files: Record<string, string> = {
-  ...npmPackage("better-sqlite3"),
   ...npmPackage("tiny-pkg"),
 
   // Allowed production imports.
   "packages/contracts/src/index.ts": "export const c = 1;\n",
   "packages/core/src/index.ts": imports(CONTRACTS),
-  "packages/storage/package.json": pkg("@fx/storage", { "better-sqlite3": "1.0.0" }),
-  "packages/storage/src/index.ts": imports("node:sqlite", "better-sqlite3"),
-  "packages/testkit/package.json": pkg("@fx/testkit", { "better-sqlite3": "1.0.0" }),
-  "packages/testkit/src/index.ts": imports("better-sqlite3", "node:fs", STORAGE, CORE),
+  "packages/storage/src/index.ts": imports("node:sqlite"),
+  "packages/testkit/src/index.ts": imports("node:fs", STORAGE, CORE),
   "packages/bridge/package.json": pkg("@fx/bridge", { "tiny-pkg": "1.0.0" }),
   "packages/web/src/index.ts": imports(CONTRACTS, "../../client/src/index.ts"),
   "packages/client/src/index.ts": imports(CONTRACTS, "../../brand/src/index.ts"),
   "apps/phone/src/index.ts": imports("../../../packages/client/src/index.ts"),
-  "packages/service/package.json": pkg("@fx/service", {
-    "better-sqlite3": "1.0.0",
-    "tiny-pkg": "1.0.0",
-  }),
+  "packages/service/package.json": pkg("@fx/service", { "tiny-pkg": "1.0.0" }),
   "packages/contracts/src/monitor.ts": "export const m = 1;\n",
   "packages/service/src/monitor/index.ts": imports("../../../contracts/src/monitor.ts"),
   "packages/service/src/http/app.ts": imports("../monitor/index.ts"),
@@ -87,7 +81,6 @@ const files: Record<string, string> = {
   "packages/service/test/uses-phone.test.ts": imports("../../../apps/phone/src/index.ts"),
   "packages/service/src/kit.ts": imports(TESTKIT),
   "packages/service/src/db.ts": imports("node:sqlite"),
-  "packages/service/src/sqlite3.ts": imports("better-sqlite3"),
   "packages/service/src/a.ts": imports("./b.ts"),
   "packages/service/src/b.ts": imports("./a.ts"),
   "packages/service/src/missing.ts": imports("./nowhere.ts"),
@@ -104,7 +97,6 @@ const files: Record<string, string> = {
 };
 
 const TINY = "node_modules/tiny-pkg/index.js";
-const SQLITE3 = "node_modules/better-sqlite3/index.js";
 const expected = [
   "brand-contracts-standalone: packages/brand/src/index.ts -> packages/core/src/index.ts",
   "brand-contracts-standalone: packages/contracts/src/uses-brand.ts -> packages/brand/src/index.ts",
@@ -126,7 +118,6 @@ const expected = [
   "no-storage-from-launch-runs: packages/runs/test/import.ts -> packages/storage/src/index.ts",
   `no-undeclared-dependency: packages/runs/src/index.ts -> ${TINY}`,
   "not-to-unresolvable: packages/service/src/missing.ts -> ./nowhere.ts",
-  `only-storage-better-sqlite3: packages/service/src/sqlite3.ts -> ${SQLITE3}`,
   "only-storage-node-sqlite: packages/service/src/db.ts -> node:sqlite",
   "only-storage-node-sqlite: packages/service/src/sqlite.test.ts -> node:sqlite",
   "phone-only-contracts: apps/phone/src/uses-web.ts -> packages/web/src/index.ts",

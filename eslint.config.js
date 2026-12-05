@@ -1,7 +1,7 @@
-// ESLint flat config: typescript-eslint with type information, plus the custom rules of A7 3.3,
+// ESLint flat config: typescript-eslint with type information, plus the repository's own rules,
 // through built-in rules where they can express them and local rules in scripts/eslint/ where
-// they cannot. In the page (packages/web), eslint-plugin-formatjs refuses a literal UI string in JSX
-// (A5 3.23): every word the page shows comes from its message catalogue.
+// they cannot. In the page (packages/web), eslint-plugin-formatjs refuses a literal UI string in JSX:
+// every word the page shows comes from its message catalogue.
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import formatjs from "eslint-plugin-formatjs";
@@ -16,52 +16,52 @@ const TEST_FILES = ["**/*.test.{ts,tsx,js,jsx,mjs}", "**/test/**", "tests/**"];
 
 const SPAWNERS = "/^(spawn|spawnSync|execFile|execFileSync|fork)$/";
 
-// No shell: true and no .cmd spawn (A4). Applies everywhere, tests included.
+// No shell: true and no .cmd spawn. Applies everywhere, tests included.
 const noShell = [
   {
     selector: "Property:matches([key.name='shell'], [key.value='shell']):not([value.value=false])",
-    message: "Do not spawn through a shell (A4). Pass the executable and an argument array.",
+    message: "Do not spawn through a shell. Pass the executable and an argument array.",
   },
   {
     selector:
       "AssignmentExpression:matches([left.property.name='shell'], [left.property.value='shell']):not([right.value=false])",
-    message: "Do not spawn through a shell (A4). Pass the executable and an argument array.",
+    message: "Do not spawn through a shell. Pass the executable and an argument array.",
   },
   {
     selector: `CallExpression[callee.name=${SPAWNERS}] > Literal[value=/\\.(cmd|bat)$/i]`,
-    message: "Do not spawn .cmd or .bat files (A4). Run the real executable or node <script>.",
+    message: "Do not spawn .cmd or .bat files. Run the real executable or node <script>.",
   },
   {
     selector: `CallExpression[callee.property.name=${SPAWNERS}] > Literal[value=/\\.(cmd|bat)$/i]`,
-    message: "Do not spawn .cmd or .bat files (A4). Run the real executable or node <script>.",
+    message: "Do not spawn .cmd or .bat files. Run the real executable or node <script>.",
   },
 ];
 
-// No os.tmpdir() outside tests (A2 3.2.2 rule 4).
+// No os.tmpdir() outside tests.
 const noTmpdir = [
   {
     selector: "MemberExpression[property.name='tmpdir']",
-    message: "Do not use os.tmpdir() outside tests (A2 3.2.2). Use <state>/tmp/.",
+    message: "Do not use os.tmpdir() outside tests. Use <state>/tmp/.",
   },
 ];
 
-// No AppData paths in product code (A2 3.2.2 rule 4): MSIX virtualises new files there, so
+// No AppData paths in product code: MSIX virtualises new files there, so
 // nothing another TTasks process must see may live in %APPDATA% or %LOCALAPPDATA%. Machine-local
 // files live under %USERPROFILE%\.ttasks and the program under %USERPROFILE%\.local.
 const APPDATA_MESSAGE =
-  "Do not use AppData paths (A2 3.2.2). Data lives under %USERPROFILE%\\.ttasks, the program under %USERPROFILE%\\.local.";
+  "Do not use AppData paths. Data lives under %USERPROFILE%\\.ttasks, the program under %USERPROFILE%\\.local.";
 const noAppData = [
   { selector: "Literal[value=/appdata/i]", message: APPDATA_MESSAGE },
   { selector: "TemplateElement[value.raw=/appdata/i]", message: APPDATA_MESSAGE },
   { selector: "MemberExpression[property.name=/appdata/i]", message: APPDATA_MESSAGE },
 ];
 
-// The umask is never read or set through process.umask() (A2 3.2.2 rule 5): without an argument it
+// The umask is never read or set through process.umask(): without an argument it
 // reads the mask by setting it to 0 and back, and a file another thread creates in between gets
 // every bit of its mode; with one it changes the mask the service's agents inherit. hub/umask.ts
 // reads it from /proc or a child. Product code only: a test may pin a mask in a child of its own.
 const UMASK_MESSAGE =
-  "Do not call process.umask() (A2 3.2.2 rule 5): it sets the mask of every thread. Use readUmask() of hub/umask.ts.";
+  "Do not call process.umask(): it sets the mask of every thread. Use readUmask() of hub/umask.ts.";
 const noUmask = [
   {
     selector:
@@ -132,15 +132,15 @@ const umaskImports = ["process", "node:process"].map((name) => ({
 const tmpdirImports = ["os", "node:os"].map((name) => ({
   name,
   importNames: ["tmpdir"],
-  message: "Do not use os.tmpdir() outside tests (A2 3.2.2). Use <state>/tmp/.",
+  message: "Do not use os.tmpdir() outside tests. Use <state>/tmp/.",
 }));
 
-// No stdout writes in the bridge (A7 3.3, A2 3.7.2): its stdout carries MCP frames and nothing
+// No stdout writes in the bridge: its stdout carries MCP frames and nothing
 // else, and the forwarder is the one writer, through the stream it is given.
 // packages/bridge/src/mcp/io.ts hands it process.stdout and is the one file that may name it. No
 // console either: the bridge's diagnostics go to stderr through one content-free function.
 const STDOUT_MESSAGE =
-  "The bridge writes stdout only through the forwarder (A2 3.7.2): stdout carries MCP frames only.";
+  "The bridge writes stdout only through the forwarder: stdout carries MCP frames only.";
 const noStdout = [
   {
     selector: "MemberExpression[object.name='process'][property.name='stdout']",
@@ -148,18 +148,17 @@ const noStdout = [
   },
   {
     selector: "MemberExpression[object.name='console']",
-    message: "No console in the bridge (A2 3.7.2). Diagnostics go to stderr through its warn().",
+    message: "No console in the bridge. Diagnostics go to stderr through its warn().",
   },
   {
     selector: "CallExpression[callee.property.name=/^write(Sync)?$/][arguments.0.value=1]",
     message: STDOUT_MESSAGE,
   },
 ];
-// The bridge loads only what a static walk sees (A2 3.7.1, A7 A.3: it can never start a
-// process): no dynamic import, require or native binding. packages/bridge/src/mcp/imports.test.ts
+// The bridge loads only what a static walk sees, so it can never start a process: no dynamic import, require or native binding. packages/bridge/src/mcp/imports.test.ts
 // walks the static graph, and dependency-cruiser's bridge-few-builtins rule checks its built-ins.
 const LOAD_MESSAGE =
-  "The bridge loads modules only through static imports (A2 3.7.1), so a walk of them is all it can load.";
+  "The bridge loads modules only through static imports, so a walk of them is all it can load.";
 const noDynamicLoad = [
   { selector: "ImportExpression", message: LOAD_MESSAGE },
   { selector: "CallExpression[callee.name='require']", message: LOAD_MESSAGE },
@@ -170,12 +169,11 @@ const noDynamicLoad = [
     message: LOAD_MESSAGE,
   },
 ];
-// The page's words come from its catalogue (A5 3.23). Prose is two words with a space between, in
+// The page's words come from its catalogue. Prose is two words with a space between, in
 // a string or in one stretch of a template string. Errors for developers, class names and React
 // Aria's `placement` are not the page's words.
 const PROSE = "/[A-Za-z]{2,} +[A-Za-z]{2,}/";
-const PROSE_MESSAGE =
-  "Words the page shows come from its message catalogue (src/i18n/en.json, A5 3.23).";
+const PROSE_MESSAGE = "Words the page shows come from its message catalogue (src/i18n/en.json).";
 const NOT_WORDS =
   ":matches(NewExpression[callee.name='Error'], JSXAttribute[name.name=/^(className|placement)$/])";
 const noUiProse = [
@@ -237,11 +235,9 @@ export default defineConfig([
   globalIgnores([
     "local/",
     ".claude/",
-    "**/node_modules/",
     "**/dist/",
     "**/coverage/",
     "packages/contracts/generated/",
-    "docs/agents/",
     "tests/e2e/results/",
     "tests/e2e/report/",
     "apps/phone/android/",
@@ -264,7 +260,7 @@ export default defineConfig([
     rules: {
       "no-restricted-syntax": ["error", ...noShell, ...noTmpdir, ...noUmask, ...noReport],
       "no-restricted-imports": ["error", { paths: [...tmpdirImports, ...umaskImports] }],
-      // exec and execSync always run a shell (A4). Applies everywhere, tests included.
+      // exec and execSync always run a shell. Applies everywhere, tests included.
       "ttasks/no-shell-exec": "error",
       // A key spread into a typed literal is a key of its type: TypeScript does not check it.
       "ttasks/known-spread-keys": "error",
@@ -365,7 +361,7 @@ export default defineConfig([
     },
   },
   {
-    // The page's words come from its catalogue (A5 3.23): no literal text, aria-label, title,
+    // The page's words come from its catalogue: no literal text, aria-label, title,
     // placeholder or alt in JSX. Tests are exempt.
     files: ["packages/web/src/**/*.{tsx,jsx}"],
     ignores: TEST_FILES,

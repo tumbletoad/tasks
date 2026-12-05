@@ -1,11 +1,11 @@
-// Dependency rules of A7 3.2, checked by `pnpm verify`. They are written against the package
+// The repository's dependency rules, checked by `pnpm verify`. They are written against the package
 // layout, so each binds as soon as its package exists. scripts/dependency-rules.test.ts proves
 // they fire on a fixture tree.
 
 // Repository code outside node_modules. A package may always import its own files.
 const REPO = "^(apps|packages|scripts|tests|fixtures)/";
 
-// Node built-ins that do I/O. `core` is pure domain logic and imports none of them (A7 3.2).
+// Node built-ins that do I/O. `core` is pure domain logic and imports none of them.
 const IO_BUILTINS =
   "^(node:)?(fs|fs/promises|net|http|https|http2|child_process|cluster|dgram|dns|dns/promises|" +
   "tls|os|readline|readline/promises|worker_threads|sqlite|inspector|process|v8|vm|repl|tty)$";
@@ -16,13 +16,13 @@ const IO_BUILTINS =
 // I/O.
 const TEST_FILE = "(\\.test\\.tsx?$|/test/|^tests/)";
 
-// Code that may use testkit (A7 3.2: "Nothing outside tests imports testkit"): test files, Vitest's
+// Code that may use testkit: test files, Vitest's
 // config, testkit itself, and scripts/ (accept, seed, bench), which is tooling that is never shipped.
 const TEST_CODE = `(${TEST_FILE}|^vitest\\.config\\.ts$|^scripts/|^packages/testkit/)`;
 
 // Rules that stay strict for tests too: testkit-only-from-tests (it binds production code only),
-// the two SQLite rules, and no-storage-from-launch-runs. Tests of launch and runs reach a space
-// through testkit or the service, as the packages themselves do (A7 3.2, 3.18.1).
+// the SQLite rule, and no-storage-from-launch-runs. Tests of launch and runs reach a space
+// through testkit or the service, as the packages themselves do.
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -30,46 +30,38 @@ module.exports = {
     {
       name: "brand-contracts-standalone",
       comment:
-        "brand and contracts depend on nothing in the repository (A7 3.2), and nor does files, " +
-        "the one implementation of exact-mode creation that every package may use (A2 3.2.2 rule 5).",
+        "brand and contracts depend on nothing in the repository, and nor does files, " +
+        "the one implementation of exact-mode creation that every package may use.",
       severity: "error",
       from: { path: "^packages/(brand|contracts|files)/", pathNot: TEST_FILE },
       to: { path: REPO, pathNot: "^packages/$1/" },
     },
     {
       name: "core-only-contracts",
-      comment: "core depends on contracts only (A7 3.2).",
+      comment: "core depends on contracts only.",
       severity: "error",
       from: { path: "^packages/core/", pathNot: TEST_FILE },
       to: { path: REPO, pathNot: "^packages/(core|contracts)/" },
     },
     {
       name: "core-no-io",
-      comment: "core does no I/O, so it imports no I/O built-ins (A7 3.2).",
+      comment: "core does no I/O, so it imports no I/O built-ins.",
       severity: "error",
       from: { path: "^packages/core/", pathNot: TEST_FILE },
       to: { dependencyTypes: ["core"], path: IO_BUILTINS },
     },
     {
       name: "only-storage-node-sqlite",
-      comment: "Only storage imports node:sqlite (A7 3.2).",
+      comment: "Only storage imports node:sqlite.",
       severity: "error",
       from: { pathNot: "^packages/storage/" },
       to: { dependencyTypes: ["core"], path: "^(node:)?sqlite$" },
     },
     {
-      name: "only-storage-better-sqlite3",
-      comment:
-        "Only storage imports better-sqlite3 (A7 3.2). testkit holds it for the fallback-driver suite (A7 3.3).",
-      severity: "error",
-      from: { pathNot: "^packages/(storage|testkit)/" },
-      to: { path: "(^|/)better-sqlite3(/|$)" },
-    },
-    {
       name: "no-storage-from-launch-runs",
       comment:
         "launch and runs change state only through operations sent to the space worker. They " +
-        "never import storage (A7 3.2).",
+        "never import storage.",
       severity: "error",
       from: { path: "^packages/(launch|runs)/" },
       to: { path: "^packages/storage/" },
@@ -78,7 +70,7 @@ module.exports = {
       name: "bridge-builtins-and-contracts",
       comment:
         "bridge uses only Node built-ins and protocol constants from contracts, so its bundle " +
-        "stays small (A7 3.2, A2 3.7).",
+        "stays small.",
       severity: "error",
       from: { path: "^packages/bridge/", pathNot: TEST_FILE },
       to: { dependencyTypesNot: ["core"], pathNot: "^packages/(bridge|contracts)/" },
@@ -87,8 +79,8 @@ module.exports = {
       name: "bridge-few-builtins",
       comment:
         "At run time the bridge loads only the built-ins it needs: net, fs, crypto, process, " +
-        "path, os and url, and v8 for safe-exit.ts's flags (A2 3.12.1). It starts fast, stays " +
-        "small and cannot start a process (A2 3.7.1, A7 A.3). Type-only imports are erased and " +
+        "path, os and url, and v8 for safe-exit.ts's flags. It starts fast, stays " +
+        "small and cannot start a process. Type-only imports are erased and " +
         "do not count.",
       severity: "error",
       from: { path: "^packages/bridge/", pathNot: TEST_FILE },
@@ -103,7 +95,7 @@ module.exports = {
       comment:
         "setup, detection and doctor start a program only as a helper of the runner in " +
         "@ttasks/launch (helpers.ts), which ends it with what it started at its deadline and when " +
-        "the process exits (A3 3.14). Their modules import no child_process; type-only imports " +
+        "the process exits. Their modules import no child_process; type-only imports " +
         "are erased and do not count.",
       severity: "error",
       from: {
@@ -122,7 +114,7 @@ module.exports = {
       name: "web-only-contracts",
       comment:
         "web imports contracts, brand for the product's names, and client for the rules it " +
-        "shares with the phone app, and nothing else from the repository (A7 3.2).",
+        "shares with the phone app, and nothing else from the repository.",
       severity: "error",
       from: { path: "^packages/web/", pathNot: TEST_FILE },
       to: { path: REPO, pathNot: "^packages/(web|client|contracts|brand)/" },
@@ -174,7 +166,7 @@ module.exports = {
     },
     {
       name: "testkit-only-from-tests",
-      comment: "Nothing outside tests imports testkit (A7 3.2).",
+      comment: "Nothing outside tests imports testkit.",
       severity: "error",
       from: { pathNot: TEST_CODE },
       to: { path: "^packages/testkit/" },
