@@ -806,6 +806,7 @@ A6.3.3.remote-envelope
 A6.5.secrets.scanner
 A7.3.12.e2e.effort-sort
 A7.3.12.e2e.equals-filter
+A7.3.12.e2e.first-press
 A7.3.12.e2e.priority-circle
 A7.3.12.e2e.sidebar-fixed
 A7.3.12.e2e.use-here

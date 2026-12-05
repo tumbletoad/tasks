@@ -6,7 +6,7 @@
 // space and Open folder. The tests run in order on one worker's install.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Page, type Route } from "@playwright/test";
 import { CLI_NAME, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { newId } from "../../packages/storage/src/ids.ts";
 import { createSpace, createSpaceWith } from "../../packages/storage/src/space.ts";
@@ -399,10 +399,10 @@ test.describe("[A7.3.12.m5-12.e2e.first-open] The first opening opens a space th
   });
 });
 
-/** A space another computer wrote in the spaces folder; `older`: at the tree's first revision. */
 /** The space folders `theirs` made, removed after each test: the standard folder offers them. */
 const theirsMade: string[] = [];
 
+/** A space another computer wrote in the spaces folder; `older`: at the tree's first revision. */
 async function theirs(fresh: FreshWorld, slug: string, name: string, older: boolean) {
   mkdirSync(fresh.spaces, { recursive: true });
   const options = { name, ownerLabel: "Fixture owner", machineId: newId("m") };
@@ -441,6 +441,36 @@ async function shots(page: Page, fresh: FreshWorld, name: string): Promise<void>
   }, served);
   await page.setViewportSize({ width: 1440, height: 900 });
 }
+
+test.describe("[A7.3.12.e2e.first-press] The welcome shows whole, with the spaces found: nothing arrives after it to move a button from under a press", () => {
+  test.afterEach(() => {
+    for (const folder of theirsMade.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
+  test("while the spaces found are on their way there is no welcome to press; once it shows, the first press acts", async ({
+    page,
+    fresh,
+  }) => {
+    await theirs(fresh, "harbor", "Harbor", false);
+    const held: Route[] = [];
+    await page.route("**/api/v1/space/found", (route) => {
+      held.push(route);
+    });
+    await signIn(page, fresh, "/");
+    await expect.poll(() => held.length, { timeout: SLOW_MS }).toBe(1);
+    // Shown now, the welcome's buttons would move down when the list comes, between a press and
+    // its release, and the press would land on nothing.
+    const greeted = page.getByRole("region", { name: `Welcome to ${PRODUCT_NAME}` });
+    await expect(greeted).toHaveCount(0);
+    await shots(page, fresh, "first-press-asking");
+    await held[0]?.fallback();
+    await expect(page.getByRole("button", { name: "Open Harbor" })).toBeVisible();
+    await shots(page, fresh, "first-press-welcome");
+    await page.getByRole("button", { name: "I already have a space" }).click();
+    await expect(page.getByRole("combobox", { name: "Folder" })).toBeFocused();
+    await page.unroute("**/api/v1/space/found");
+  });
+});
 
 test.describe("[A7.3.12.e2e.use-here] A space another computer used last is used on this computer from the page", () => {
   test.afterEach(async ({ fresh }) => {

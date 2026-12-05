@@ -21,18 +21,20 @@ const styles = classes(css, [
   "label",
 ]);
 
-/** What was found, once asked: nothing until the answer comes, and nothing when it fails. */
+const NOTHING: Found = { spaces: [] };
+
+/** What was found, once asked: undefined until the answer comes, and nothing when it fails. */
 export function useFoundSpaces(api: Pick<Api, "foundSpaces">, ask = true): Found | undefined {
   const [found, setFound] = useState<Found | undefined>();
   useEffect(() => {
     if (!ask) return;
     let current = true;
-    api.foundSpaces().then(
-      (answer) => {
-        if (current) setFound(answer);
-      },
-      () => undefined,
-    );
+    const settle = (answer: Found) => {
+      if (current) setFound(answer);
+    };
+    api.foundSpaces().then(settle, () => {
+      settle(NOTHING);
+    });
     return () => {
       current = false;
     };

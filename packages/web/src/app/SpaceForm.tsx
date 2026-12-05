@@ -53,11 +53,8 @@ export function SpaceForm({
   readonly onMade: (space: MadeSpace) => void;
   /** Absent: the first opening, which heads the form itself. */
   readonly dialog?: InDialog;
-  /**
-   * The spaces found, when the form's place asked for them: null until they come. Absent, Open
-   * folder asks itself.
-   */
-  readonly found?: Found | null;
+  /** The spaces found, when the form's place knows them. Absent, Open folder asks itself. */
+  readonly found?: Found;
 }) {
   return mode === "new" ? (
     <NewSpace onMade={onMade} dialog={dialog} />
@@ -320,13 +317,13 @@ function OpenFolder({
 }: {
   readonly onMade: (space: MadeSpace) => void;
   readonly dialog: InDialog | undefined;
-  readonly found: Found | null | undefined;
+  readonly found: Found | undefined;
 }) {
   const t = useT();
   const api = useMachineApi();
   const failure = useFailure();
   const own = useFoundSpaces(api, given === undefined);
-  const found = given === undefined ? own : (given ?? undefined);
+  const found = given ?? own;
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
