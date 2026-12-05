@@ -19,7 +19,6 @@ export type Later =
       readonly audience?: "agent";
     };
 
-const PROPOSALS = "M4.02 (autonomy and proposals)";
 const SET_PREFERENCES = "M3.11 (agents changing preferences)";
 
 export const LATER: readonly Later[] = [
@@ -31,9 +30,6 @@ export const LATER: readonly Later[] = [
     audience: "agent",
   },
   { entry: "prefs.manage", field: "set", step: SET_PREFERENCES, audience: "agent" },
-  ...["task.add", "task.update", "task.finish", "task.reopen", "group.manage", "prefs.manage"].map(
-    (entry): Later => ({ entry, field: "mode", value: "propose", step: PROPOSALS }),
-  ),
 ];
 
 /**

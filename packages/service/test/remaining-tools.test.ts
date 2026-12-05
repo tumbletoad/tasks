@@ -669,15 +669,6 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
         action,
       ).toMatchObject({ code: "invalid_input", data: { issues: [{ path: "base" }] } });
     }
-    const propose = await refusal(
-      call(fx, script, "group.manage", {
-        action: "create",
-        path: "Garden",
-        request_id: rid(),
-        mode: "propose",
-      }),
-    );
-    expect(propose.hint).toContain("M4.02");
   });
 });
 

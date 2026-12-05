@@ -36,9 +36,8 @@ import { Routine, RoutineEntry, ROUTINE_ENTRIES } from "./routine-manage.ts";
 import { AS_OF, M14, M3 } from "./fixture.ts";
 
 /**
- * The sections with a payload. `sessions` and `proposals` arrive with the steps
- * that define their records: sessions with the session list, proposals with autonomy and
- * proposals. Inputs only grow, so adding them later breaks no caller.
+ * The sections with a payload. `sessions` arrives with the step that defines its records, the
+ * session list. Inputs only grow, so adding it later breaks no caller.
  */
 const SECTIONS = [
   "instructions",

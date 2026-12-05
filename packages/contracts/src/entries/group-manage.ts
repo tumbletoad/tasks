@@ -14,8 +14,6 @@ import {
   idPattern,
   AlsoProjects,
   InsideFolders,
-  Mode,
-  ProposalId,
   Replayed,
   RequestId,
 } from "../schemas.ts";
@@ -65,7 +63,6 @@ export const GroupManageInput = z.strictObject({
     .optional(),
   base: GroupBase.optional(),
   request_id: RequestId.optional(),
-  mode: Mode,
   cwd: Cwd.optional(),
 });
 
@@ -141,7 +138,6 @@ export const GroupManageResult = z.strictObject({
     .optional(),
   also: AlsoProjects.optional(),
   ...InsideFolders,
-  proposal: ProposalId.optional(),
   replayed: Replayed.optional(),
 });
 
@@ -198,7 +194,6 @@ export const groupManage = defineEntry({
   ],
   actions: { field: "action", reads: ["list"] },
   input: GroupManageInput,
-  defaults: [["mode", "apply"]],
   output: GroupManageResult,
   faces: {
     ui: true,

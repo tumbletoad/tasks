@@ -87,12 +87,6 @@ export const GroupBase = z
   .max(40)
   .describe("as_of of the organize list that showed the project, or of your write of it");
 
-/** Each entry that takes it gives it the default `"apply"` in its `defaults`. */
-export const Mode = z
-  .enum(["apply", "propose"])
-  .describe("propose: ask the user to decide")
-  .optional();
-
 export const Cwd = z.string().max(4096).describe("Your working folder, as an absolute path");
 
 export const Priority = z.int().min(1).max(4);
@@ -285,7 +279,6 @@ export const WriteAsOf = AsOf.describe(
 export const TaskId = z.string().regex(idPattern("t")).describe("Task ID");
 export const TaskRef = z.string().regex(patterns.taskRef).describe("Task reference");
 export const SourceId = z.string().regex(idPattern("s")).describe("Source ID");
-export const ProposalId = z.string().regex(idPattern("pr")).describe("Proposal ID");
 export const Lifecycle = z.enum(["active", "completed", "archived"]).describe("Lifecycle");
 export const WrapState = z.enum(["pending", "wrapped"]).describe("Wrap-up state");
 /**

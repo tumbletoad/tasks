@@ -11,9 +11,7 @@ import {
   Cwd,
   FolderInput,
   InsideFolders,
-  Mode,
   Priority,
-  ProposalId,
   Replayed,
   RepeatWords,
   RequestId,
@@ -99,7 +97,6 @@ export const TaskUpdateInput = z.strictObject({
   base: Base.optional(),
   reason: safeText(200).describe("Why, shown in history").optional(),
   request_id: RequestId,
-  mode: Mode,
   cwd: Cwd.optional(),
 });
 
@@ -114,7 +111,6 @@ export const TaskUpdateResult = z.strictObject({
     .describe("How it changed the description")
     .optional(),
   as_of: WriteAsOf,
-  proposal: ProposalId.optional(),
   ...InsideFolders,
   warnings: Warnings,
   replayed: Replayed.optional(),
@@ -151,7 +147,6 @@ export const taskUpdate = defineEntry({
       ...under("add_sources[]", SOURCE_AGENT_MAX),
     ],
   },
-  defaults: [["mode", "apply"]],
   output: TaskUpdateResult,
   faces: {
     ui: true,

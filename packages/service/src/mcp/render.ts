@@ -119,8 +119,6 @@ function sessionLine(session: Status["session"]): string {
     session.app,
     session.notes_for_agents !== undefined &&
       `${String(session.notes_for_agents)} notes from the user for agents`,
-    session.proposals_rejected !== undefined &&
-      `${String(session.proposals_rejected)} proposals rejected`,
   )}`;
 }
 
@@ -212,7 +210,6 @@ function statusParts(result: Status, surface: Surface): Part[] {
         `Counts: ${join(
           ...counts.statuses.map((s) => `${s.status} ${String(s.count)}`),
           `inbox ${String(counts.inbox)}`,
-          `proposals ${String(counts.proposals)}`,
         )}`,
       ],
     ],

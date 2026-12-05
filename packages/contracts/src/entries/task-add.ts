@@ -11,8 +11,6 @@ import {
   Lifecycle,
   LogAdded,
   LogLeftOut,
-  Mode,
-  ProposalId,
   Replayed,
   RepeatWords,
   RequestId,
@@ -34,7 +32,6 @@ const AddDraft = TaskDraft.extend({
 export const TaskAddInput = z.strictObject({
   tasks: z.array(AddDraft).min(1).max(25).describe("The tasks to create, 1 to 25"),
   request_id: RequestId,
-  mode: Mode,
   cwd: Cwd.optional(),
 });
 
@@ -66,7 +63,6 @@ export const TaskAddResult = z.strictObject({
     )
     .describe("One row per draft, in order"),
   warnings: Warnings,
-  proposal: ProposalId.optional(),
   replayed: Replayed.optional(),
 });
 
@@ -90,7 +86,6 @@ export const taskAdd = defineEntry({
   ],
   input: TaskAddInput,
   agent: { max: under("tasks[]", DRAFT_AGENT_MAX) },
-  defaults: [["mode", "apply"]],
   output: TaskAddResult,
   faces: {
     ui: true,

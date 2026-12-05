@@ -4431,7 +4431,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             })),
             here_total: here.length,
           }),
-      counts: { statuses: status.statuses, inbox: status.inbox, proposals: 0 },
+      counts: { statuses: status.statuses, inbox: status.inbox },
       ...(include.length === 0 ? {} : { sections: status.sections }),
       ...skillFields,
       ...(hint === undefined ? {} : { hint }),

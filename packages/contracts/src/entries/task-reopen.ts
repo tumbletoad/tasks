@@ -7,8 +7,6 @@ import {
   WriteAsOf,
   Base,
   Lifecycle,
-  Mode,
-  ProposalId,
   Replayed,
   RequestId,
   TaskRef,
@@ -21,7 +19,6 @@ export const TaskReopenInput = z.strictObject({
   reason: safeText(200).describe("Why it is open again").optional(),
   base: Base,
   request_id: RequestId,
-  mode: Mode,
 });
 
 export const TaskReopenResult = z.strictObject({
@@ -29,7 +26,6 @@ export const TaskReopenResult = z.strictObject({
   task: TaskRef,
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),
-  proposal: ProposalId.optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
 });
@@ -46,7 +42,6 @@ export const taskReopen = defineEntry({
   input: TaskReopenInput,
   // A person's click has no words to give; an agent says why, for the person who reads the history.
   agent: { required: ["reason"] },
-  defaults: [["mode", "apply"]],
   output: TaskReopenResult,
   faces: {
     ui: true,

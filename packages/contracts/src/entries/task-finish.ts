@@ -16,9 +16,7 @@ import {
   Lifecycle,
   LogAdded,
   LogLeftOut,
-  Mode,
   PastInput,
-  ProposalId,
   Replayed,
   RequestId,
   SeveralMatch,
@@ -57,7 +55,6 @@ export const TaskFinishInput = z.strictObject({
   ).optional(),
   base: Base,
   request_id: RequestId,
-  mode: Mode,
   cwd: Cwd.optional(),
 });
 
@@ -93,7 +90,6 @@ export const TaskFinishResult = z.strictObject({
     )
     .describe("One row per follow-up draft"),
   warnings: Warnings.optional(),
-  proposal: ProposalId.optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
 });
@@ -130,10 +126,7 @@ export const taskFinish = defineEntry({
       ...under("follow_ups[]", DRAFT_AGENT_MAX),
     ],
   },
-  defaults: [
-    ["status", "done"],
-    ["mode", "apply"],
-  ],
+  defaults: [["status", "done"]],
   output: TaskFinishResult,
   faces: {
     ui: true,

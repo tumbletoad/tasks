@@ -86,7 +86,6 @@ export const SpaceStatusResult = z.strictObject({
       instance: z.string().describe("Agent instance").optional(),
       app: z.string().describe("Agent app").optional(),
       notes_for_agents: Count.describe("Notes from the user to agents on the task").optional(),
-      proposals_rejected: Count.describe("Proposals rejected since the last call").optional(),
     })
     .describe("This session"),
   here: z
@@ -107,7 +106,6 @@ export const SpaceStatusResult = z.strictObject({
         )
         .describe("Per status, in the space's order; the sidebar counts custom statuses in Open"),
       inbox: Count.describe("Tasks in the Inbox"),
-      proposals: Count.describe("Pending proposals"),
     })
     .describe("Counts of active tasks"),
   sections: z
@@ -231,7 +229,6 @@ export const spaceStatus = defineEntry({
         counts: {
           statuses: STATUS_COUNTS,
           inbox: 0,
-          proposals: 0,
         },
         skills: [
           SIZING,
@@ -256,7 +253,6 @@ export const spaceStatus = defineEntry({
         counts: {
           statuses: STATUS_COUNTS,
           inbox: 0,
-          proposals: 0,
         },
         sections: [
           {
@@ -290,7 +286,6 @@ export const spaceStatus = defineEntry({
         counts: {
           statuses: STATUS_COUNTS,
           inbox: 0,
-          proposals: 0,
         },
         asked: [
           {
