@@ -12,9 +12,9 @@ pointed at the task, and the agent reads what is known about it through TTasks.
 
 What you typed is saved on the task as your request. The app opens with a short prompt that names
 the task; most apps hold it in their prompt box for you to send. Claude Code and Codex open in a
-terminal: Settings > Terminal chooses which one. On macOS that is Ghostty when it is installed,
-and otherwise Terminal. In T3 Code, each task has one thread, and Open
-again brings it forward.
+terminal: Settings > Terminal chooses which one. On macOS that is Ghostty when it is in
+`/Applications` or `~/Applications`, and otherwise Terminal. In T3 Code, each task has one
+thread, and Open again brings it forward.
 
 A task's row has the same button, without the request. To choose another app, use **Open with
 another agent** in the task's window.
