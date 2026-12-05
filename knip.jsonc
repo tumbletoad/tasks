@@ -34,10 +34,10 @@
   },
   // Programs of the operating system, which the tests and the service run by name.
   "ignoreBinaries": [
-    "flock",
     "fsutil.exe",
     "getent",
     "journalctl",
+    "openssl",
     "pwsh",
     "systemd-analyze",
     "systemd-run",
