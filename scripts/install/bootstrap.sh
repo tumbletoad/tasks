@@ -1,11 +1,12 @@
 #!/bin/sh
-# @@PRODUCT_NAME@@ @@VERSION@@ for Linux, installed for you alone, without root, in one line:
+# @@PRODUCT_NAME@@ @@VERSION@@ for Linux and macOS, installed for you alone, without root, in one line:
 #
 #   curl -fsSL https://github.com/@@REPOSITORY@@/releases/latest/download/install.sh | sh
 #
 # It puts the program in ~/.local/share/@@PRODUCT@@, the command `@@PRODUCT@@` in ~/.local/bin,
-# @@PRODUCT_NAME@@ in your app grid, and its service, which starts when you sign in. Your data goes
-# to ~/.@@PRODUCT@@, which `@@PRODUCT@@ uninstall` leaves alone.
+# @@PRODUCT_NAME@@ in your app grid (Linux) or in ~/Applications (macOS), and its service, which
+# starts when you sign in. Your data goes to ~/.@@PRODUCT@@, which `@@PRODUCT@@ uninstall` leaves
+# alone.
 #
 # What this script does, all of it:
 #   1. downloads, by this release's exact tag v@@VERSION@@, its installer, its archive for this
@@ -58,11 +59,22 @@ fetch() {
 main() {
   set -eu
   umask 077
-  [ "$(uname -s)" = Linux ] || fail "This installer is for Linux."
-  case $(uname -m) in
-    x86_64 | amd64) ARCHIVE="$PRODUCT-$VERSION-linux-x64.tar.gz" ;;
-    aarch64 | arm64) ARCHIVE="$PRODUCT-$VERSION-linux-arm64.tar.gz" ;;
-    *) fail "There is no $PRODUCT_NAME build for this processor ($(uname -m))." ;;
+  case $(uname -s) in
+    Linux)
+      case $(uname -m) in
+        x86_64 | amd64) ARCHIVE="$PRODUCT-$VERSION-linux-x64.tar.gz" ;;
+        aarch64 | arm64) ARCHIVE="$PRODUCT-$VERSION-linux-arm64.tar.gz" ;;
+        *) fail "There is no $PRODUCT_NAME build for this processor ($(uname -m))." ;;
+      esac
+      ;;
+    Darwin)
+      # A shell under Rosetta says x86_64 on Apple silicon; the machine itself says it has arm64.
+      if [ "$(uname -m)" != arm64 ] && [ "$(sysctl -n hw.optional.arm64 2> /dev/null || true)" != 1 ]; then
+        fail "$PRODUCT_NAME for Mac needs Apple silicon (an M1 or later). This Mac has an Intel processor."
+      fi
+      ARCHIVE="$PRODUCT-$VERSION-darwin-arm64.tar.gz"
+      ;;
+    *) fail "This installer is for Linux and macOS." ;;
   esac
 
   source_dir=''
@@ -82,7 +94,12 @@ main() {
   trap 'rm -rf -- "$work"; exit 130' INT TERM HUP
 
   fetch "$INSTALLER"
-  [ "$(sha256sum < "$work/$INSTALLER" | cut -d ' ' -f 1)" = "$INSTALLER_SHA256" ] ||
+  if command -v sha256sum > /dev/null 2>&1; then
+    digest=$(sha256sum < "$work/$INSTALLER")
+  else
+    digest=$(shasum -a 256 < "$work/$INSTALLER")
+  fi
+  [ "${digest%% *}" = "$INSTALLER_SHA256" ] ||
     fail "$INSTALLER is not the installer of this release. Nothing was installed."
   for name in "$ARCHIVE" SHA256SUMS SHA256SUMS.sig SHA256SUMS.sshsig; do fetch "$name"; done
 

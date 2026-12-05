@@ -15,6 +15,11 @@
 // window starts again through the install's own command, which starts the installed version's
 // window (`restart`); a reload could only show the status page.
 //
+// On a Mac the daily install's window is its copy in ~/Applications (the service's mac-app.ts),
+// which runs the command of the version `current` names. A copy of an older build, started from
+// the Dock or Spotlight after an update, starts again the same way before it shows anything, and
+// `ttasks open` puts the installed build's copy in its place.
+//
 // On a Mac the window is an app as a Mac user expects: the menu bar's TTasks, File, Edit, View and
 // Window menus, and closing the window hides it while the app stays in the Dock, where a click shows
 // it again as it was; Quit ends it. Elsewhere closing the window ends it.
@@ -29,7 +34,7 @@
 // back to 100 %, and the page's Settings sets it.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readlinkSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   app,
@@ -45,17 +50,19 @@ import {
 import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
-import { commandFolder } from "@ttasks/service/version-folder";
+import { commandFolder, readVersionManifest } from "@ttasks/service/version-folder";
 import { buildArgument, OPEN, RESTART, SCALE, SCALED, SIGN_IN, THEME } from "./channels.ts";
 import {
   boundsToOpen,
   checkedTarget,
+  copyIsStale,
   currentOf,
   DEFAULT_SIZE,
   GESTURE_MS,
   isWebLink,
   MIN_SIZE,
   onOrigin,
+  ownInstall,
   asksToQuit,
   QUIT_ARG,
   readPlace,
@@ -91,13 +98,16 @@ const statusPage = join(__dirname, "status.html");
 const STATUS_URL = pathToFileURL(statusPage).href;
 /** This window's build, from its package.json (apps/desktop/build.ts writes both fields). */
 const OWN = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")) as Build;
-/** The version folder this window is part of, and its own command line's. */
-const VERSION_FOLDER = versionFolderOf(process.execPath, process.platform);
-/** The install this window is part of, when it runs from `<root>/versions/<version>`. */
-const ROOT =
-  app.isPackaged && basename(dirname(VERSION_FOLDER)) === "versions"
-    ? dirname(dirname(VERSION_FOLDER))
-    : undefined;
+/** The install this window is part of, and the version folder whose command line it runs. */
+const OWN_INSTALL = app.isPackaged
+  ? ownInstall(process.execPath, process.platform, resolveLayout(hostFacts()).root)
+  : {
+      versionFolder: versionFolderOf(process.execPath, process.platform),
+      root: undefined,
+      copy: false,
+    };
+const VERSION_FOLDER = OWN_INSTALL.versionFolder;
+const ROOT = OWN_INSTALL.root;
 
 let win: BrowserWindow | undefined;
 /** The service's origin while the window shows its page; undefined on the status page. */
@@ -155,6 +165,24 @@ function installedVersion(): string | undefined {
   }
 }
 
+/** The install's own command, when it is there. */
+function stableCommand(): string | undefined {
+  const exe = process.platform === "win32" ? `${PRODUCT_ID}w.exe` : PRODUCT_ID;
+  const stable = ROOT === undefined ? undefined : join(commandFolder(ROOT), exe);
+  return stable !== undefined && existsSync(stable) ? stable : undefined;
+}
+
+/** The version and build `current` names, from its manifest; undefined without one. */
+function currentBuild(): Build | undefined {
+  if (ROOT === undefined) return undefined;
+  try {
+    const { version, build } = readVersionManifest(join(ROOT, "current"));
+    return { version, build };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Starts the window again, at the space it shows, through the install's own command (`ttasksw.exe`
  * on Windows, as the Start menu starts it): that starts the installed version's window, where this
@@ -162,14 +190,9 @@ function installedVersion(): string | undefined {
  * process has ended, so the new window is the only one. What a person typed is kept by the page.
  */
 function restart(): void {
-  const exe = process.platform === "win32" ? `${PRODUCT_ID}w.exe` : PRODUCT_ID;
-  const stable = ROOT === undefined ? undefined : join(commandFolder(ROOT), exe);
+  const stable = stableCommand();
   const space = spaceOfPath(currentPath()) ?? started.space;
-  app.relaunch(
-    stable !== undefined && existsSync(stable)
-      ? { execPath: stable, args: restartArgs(space) }
-      : undefined,
-  );
+  app.relaunch(stable === undefined ? undefined : { execPath: stable, args: restartArgs(space) });
   if (win !== undefined) savePlace(win);
   app.exit(0);
 }
@@ -547,6 +570,11 @@ if (!app.requestSingleInstanceLock(toQuit ? { quit: true } : started)) {
   app.quit();
 } else if (toQuit) {
   app.quit();
+} else if (OWN_INSTALL.copy && copyIsStale(OWN, currentBuild()) && stableCommand() !== undefined) {
+  // A macOS copy of an older build, with no window open: `ttasks open` puts the current one in
+  // ~/Applications and starts it. An open window takes the request above instead, so this never
+  // starts itself again.
+  restart();
 } else {
   app.on("second-instance", (_event, _argv, _cwd, data) => {
     if (asksToQuit(data)) {

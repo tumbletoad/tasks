@@ -89,40 +89,36 @@ function edit(state: string, change: (r: Record<string, unknown>) => Record<stri
 const listed = (state: string) => readInstallRecord(state)?.["versions"];
 
 describe("[A2.3.12.6.update.retire] an update removes the old version folders it can show are the installer's and no longer needed", () => {
-  // The real in-use check, which macOS does not have yet: there every version counts as in use.
-  test.skipIf(os !== "win32" && os !== "linux")(
-    "after updates to 0.2.0 and 0.3.0, 0.1.0 is gone, and --rollback still goes back to 0.2.0",
-    async () => {
-      const made = scratch("flow");
-      cleanups.push(made.remove);
-      const { root, facts } = await fixtureInstall(made.dir, os);
-      const key = throwawayKey();
-      const said: string[] = [];
-      const control = new FakeControl(root, os, true);
-      const options = {
-        facts,
-        keys: [keyLine(key)],
-        control,
-        selfTest: fakeSelfTest(),
-        say: (line: string) => said.push(line),
-      };
-      for (const version of ["0.2.0", "0.3.0"]) {
-        const release = fixtureRelease(join(made.dir, version), version, os, key, {
-          launcher: version,
-        });
-        await updateFromArchive(release.archive, options);
-      }
-      expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
-      expect(said).toContain("Removed old versions: 0.1.0.");
-      const state = join(root, "state");
-      expect(listed(state)).toEqual(["0.2.0", "0.3.0"]);
-      expect(await rollbackUpdate(options)).toMatchObject({ from: "0.3.0", to: "0.2.0" });
-      expect(currentOf(root, os)).toBe("0.2.0");
-      expect(control.version).toBe("0.2.0");
-      // Rolled back, 0.3.0 is the way back, and newer: both versions stay.
-      expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
-    },
-  );
+  test("after updates to 0.2.0 and 0.3.0, 0.1.0 is gone, and --rollback still goes back to 0.2.0", async () => {
+    const made = scratch("flow");
+    cleanups.push(made.remove);
+    const { root, facts } = await fixtureInstall(made.dir, os);
+    const key = throwawayKey();
+    const said: string[] = [];
+    const control = new FakeControl(root, os, true);
+    const options = {
+      facts,
+      keys: [keyLine(key)],
+      control,
+      selfTest: fakeSelfTest(),
+      say: (line: string) => said.push(line),
+    };
+    for (const version of ["0.2.0", "0.3.0"]) {
+      const release = fixtureRelease(join(made.dir, version), version, os, key, {
+        launcher: version,
+      });
+      await updateFromArchive(release.archive, options);
+    }
+    expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
+    expect(said).toContain("Removed old versions: 0.1.0.");
+    const state = join(root, "state");
+    expect(listed(state)).toEqual(["0.2.0", "0.3.0"]);
+    expect(await rollbackUpdate(options)).toMatchObject({ from: "0.3.0", to: "0.2.0" });
+    expect(currentOf(root, os)).toBe("0.2.0");
+    expect(control.version).toBe("0.2.0");
+    // Rolled back, 0.3.0 is the way back, and newer: both versions stay.
+    expect(readdirSync(join(root, "versions")).sort()).toEqual(["0.2.0", "0.3.0"]);
+  });
 
   test("current, the way back, a newer version and a pinned one stay; the others go, and install.json follows", async () => {
     const w = await world("keep", ["0.1.0"]);
@@ -414,58 +410,52 @@ describe("[A2.3.12.6.update.retire-probe] a version that a process runs keeps ev
     ["the bundled runtime", ["runtime", os === "win32" ? "node.exe" : "node"]],
     ["a native helper", ["bin", os === "win32" ? "ttasks-run.exe" : "ttasks-run"]],
   ] as const) {
-    test.skipIf(os !== "win32" && os !== "linux")(
-      `${what} that runs keeps its version`,
-      async () => {
-        const w = await world("probe");
-        const folder = join(w.versions, "0.2.0");
-        mkdirSync(join(folder, path[0]), { recursive: true });
-        copyFileSync(process.execPath, join(folder, ...path));
-        rmSync(join(folder, "manifest.json"));
-        writeVersionManifest(folder, {
-          version: "0.2.0",
-          build: "fixture0probe",
-          platform: platformName(os),
-          node: process.versions.node,
-          sqlite: process.versions.sqlite ?? "",
-          protocol: { min: 1, max: 1 },
-        });
-        const options = { root: w.root, state: w.state, platform: os };
-        const child = await run(join(folder, ...path));
-        try {
-          expect(await retireLocked(options)).toEqual({ removed: ["0.1.0"] });
-          expect(checkVersionFolder(folder)).toEqual([]);
-        } finally {
-          child.kill();
-          await once(child, "exit");
-        }
-        // The OS lets go of a program once its process is gone, which can lag the exit event.
-        const end = Date.now() + 20_000;
-        while (existsSync(folder) && Date.now() < end) {
-          await retireLocked(options);
-          if (existsSync(folder)) await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        expect(existsSync(folder)).toBe(false);
-        expect(listed(w.state)).toEqual(["0.3.0", "0.4.0", "0.5.0"]);
-      },
-    );
-  }
-
-  test.skipIf(os !== "win32" && os !== "linux")(
-    "a program that runs from outside the versions does not keep any of them",
-    async () => {
-      const w = await world("unrelated");
-      const program = join(w.dir, os === "win32" ? "other.exe" : "other");
-      copyFileSync(process.execPath, program);
-      const child = await run(program);
+    test(`${what} that runs keeps its version`, async () => {
+      const w = await world("probe");
+      const folder = join(w.versions, "0.2.0");
+      mkdirSync(join(folder, path[0]), { recursive: true });
+      copyFileSync(process.execPath, join(folder, ...path));
+      rmSync(join(folder, "manifest.json"));
+      writeVersionManifest(folder, {
+        version: "0.2.0",
+        build: "fixture0probe",
+        platform: platformName(os),
+        node: process.versions.node,
+        sqlite: process.versions.sqlite ?? "",
+        protocol: { min: 1, max: 1 },
+      });
+      const options = { root: w.root, state: w.state, platform: os };
+      const child = await run(join(folder, ...path));
       try {
-        expect(await retireLocked({ root: w.root, state: w.state, platform: os })).toEqual({
-          removed: ["0.1.0", "0.2.0"],
-        });
+        expect(await retireLocked(options)).toEqual({ removed: ["0.1.0"] });
+        expect(checkVersionFolder(folder)).toEqual([]);
       } finally {
         child.kill();
         await once(child, "exit");
       }
-    },
-  );
+      // The OS lets go of a program once its process is gone, which can lag the exit event.
+      const end = Date.now() + 20_000;
+      while (existsSync(folder) && Date.now() < end) {
+        await retireLocked(options);
+        if (existsSync(folder)) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect(existsSync(folder)).toBe(false);
+      expect(listed(w.state)).toEqual(["0.3.0", "0.4.0", "0.5.0"]);
+    });
+  }
+
+  test("a program that runs from outside the versions does not keep any of them", async () => {
+    const w = await world("unrelated");
+    const program = join(w.dir, os === "win32" ? "other.exe" : "other");
+    copyFileSync(process.execPath, program);
+    const child = await run(program);
+    try {
+      expect(await retireLocked({ root: w.root, state: w.state, platform: os })).toEqual({
+        removed: ["0.1.0", "0.2.0"],
+      });
+    } finally {
+      child.kill();
+      await once(child, "exit");
+    }
+  });
 });

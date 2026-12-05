@@ -7,7 +7,7 @@
   <string>local.ttasks.service</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/mira/.local/share/ttasks/current/bin/ttasks-launchd</string>
+    <string>/Users/mira/.local/share/ttasks/current/bin/launchd/TTasks</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>

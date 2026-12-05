@@ -76,12 +76,13 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     );
     // The launchd wrapper is macOS's only.
     expect(plan("darwin-arm64")).toEqual(
-      [...common, "bin/ttasks", "bin/ttasks-launchd", "runtime/node"].sort(),
+      [...common, "bin/launchd/TTasks", "bin/ttasks", "runtime/node"].sort(),
     );
     // The desktop window's programs carry their own bit (the app says which, from Electron's zip).
-    expect([...executables("linux-x64")].sort()).toEqual([
+    expect([...executables("linux-x64")].sort()).toEqual(["bin/ttasks", "runtime/node"]);
+    expect([...executables("darwin-arm64")].sort()).toEqual([
+      "bin/launchd/TTasks",
       "bin/ttasks",
-      "bin/ttasks-launchd",
       "runtime/node",
     ]);
     expect(executables("win-x64").size).toBe(0);
@@ -148,7 +149,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
           ],
     );
     const mac = assemble("darwin-arm64");
-    const wrapper = mac.find((e) => e.path === "bin/ttasks-launchd");
+    const wrapper = mac.find((e) => e.path === "bin/launchd/TTasks");
     expect(wrapper?.data.toString()).toBe(LAUNCHD_WRAPPER);
     expect(wrapper?.mode).toBe(0o755);
     expect(mac.find((e) => e.path === "bin/ttasks")?.mode).toBe(0o755);
@@ -156,7 +157,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     // The page sits in ui/, beside lib/, as plain files.
     expect(mac.find((e) => e.path === "ui/assets/index-abc123.js")?.mode).toBe(0o644);
     expect(mac.map((e) => e.path)).toContain("ui/index.html");
-    expect(assemble("linux-arm64").map((e) => e.path)).not.toContain("bin/ttasks-launchd");
+    expect(assemble("linux-arm64").map((e) => e.path)).not.toContain("bin/launchd/TTasks");
     expect(mac.find((e) => e.path === "app/TTasks.app/Contents/MacOS/TTasks")?.mode).toBe(0o755);
     expect(mac.find((e) => e.path === "app/LICENSE")?.mode).toBe(0o644);
     // The links are manifest.json's, never the archive's.

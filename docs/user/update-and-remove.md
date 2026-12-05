@@ -50,8 +50,9 @@ ttasks uninstall --delete-data
 ```
 
 The first removes the program and its command, the window, the service, and TTasks's entries in
-your agent apps and your apps (on Windows the Start menu, Path and Settings > Apps entries). It
-keeps all your data: settings, skills, spaces and backups.
+your agent apps and your apps (on Windows the Start menu, Path and Settings > Apps entries; on
+macOS TTasks in `~/Applications` and the line it added to `~/.zprofile`). It keeps all your data:
+settings, skills, spaces and backups.
 
 The second also removes TTasks's settings and working files (`config/`, `state/` and `cache/` in
 `~/.ttasks`). It keeps your skills, the agent work folders that hold files, this computer's

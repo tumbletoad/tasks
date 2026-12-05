@@ -1,7 +1,7 @@
 // A version folder, assembled from the verified runtime, the launchers and the bundles:
 //
 //   bin/ttasks                     POSIX launcher (Linux, macOS)
-//   bin/ttasks-launchd             launchd wrapper (macOS)
+//   bin/launchd/TTasks             launchd wrapper (macOS), named for Login Items
 //   bin/ttasks.exe, bin/ttasksw.exe C launchers (Windows)
 //   bin/ttasks-run.exe             the holder of a background run's job object (Windows)
 //   runtime/node | node.exe       the official Node binary, unmodified
@@ -35,6 +35,7 @@ import {
 } from "../../packages/service/src/version/folder.ts";
 import { createFile, makeDir } from "../../packages/files/src/index.ts";
 import type { FileEntry } from "./archive.ts";
+import { LAUNCHD_PROGRAM } from "../../packages/service/src/install/render.ts";
 import { osOf, type Platform } from "./platforms.ts";
 import type { AppFolder } from "../../apps/desktop/build.ts";
 
@@ -47,10 +48,7 @@ export function plannedFiles(platform: Platform): string[] {
   return [
     ...(windows
       ? [`bin/${PRODUCT_ID}.exe`, `bin/${PRODUCT_ID}w.exe`, `bin/${PRODUCT_ID}-run.exe`]
-      : [
-          `bin/${PRODUCT_ID}`,
-          ...(osOf(platform) === "darwin" ? [`bin/${PRODUCT_ID}-launchd`] : []),
-        ]),
+      : [`bin/${PRODUCT_ID}`, ...(osOf(platform) === "darwin" ? [LAUNCHD_PROGRAM] : [])]),
     windows ? "runtime/node.exe" : "runtime/node",
     `lib/${PRODUCT_ID}.mjs`,
     "lib/bridge.mjs",
@@ -78,7 +76,11 @@ export function plannedFiles(platform: Platform): string[] {
 export function executables(platform: Platform): ReadonlySet<string> {
   return platform === "win-x64"
     ? new Set()
-    : new Set([`bin/${PRODUCT_ID}`, `bin/${PRODUCT_ID}-launchd`, "runtime/node"]);
+    : new Set([
+        `bin/${PRODUCT_ID}`,
+        ...(osOf(platform) === "darwin" ? [LAUNCHD_PROGRAM] : []),
+        "runtime/node",
+      ]);
 }
 
 /**
@@ -137,7 +139,7 @@ export function folderSources(input: FolderInput): Map<string, Source> {
     if (windows) throw new Error("win-x64 needs the C launchers");
     sources.set(`bin/${PRODUCT_ID}`, { text: input.launchers.posix });
     if (osOf(input.platform) === "darwin") {
-      sources.set(`bin/${PRODUCT_ID}-launchd`, { text: input.launchers.launchd });
+      sources.set(LAUNCHD_PROGRAM, { text: input.launchers.launchd });
     }
   }
   sources.set(windows ? "runtime/node.exe" : "runtime/node", { file: input.node.binary });
