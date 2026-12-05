@@ -33,8 +33,12 @@ describe("[A2.3.12.4.install.opens] a first install ends with TTasks open in its
       worlds.push(w);
       const folder = join(w.root, "version");
       mkdirSync(join(folder, "app"), { recursive: true });
-      const app = process.platform === "win32" ? "ttasks-app.exe" : "ttasks-app";
-      writeFileSync(join(folder, "app", app), "stand-in\n");
+      // The window: its program, or on macOS its app.
+      if (process.platform === "darwin") mkdirSync(join(folder, "app", "TTasks.app"));
+      else {
+        const app = process.platform === "win32" ? "ttasks-app.exe" : "ttasks-app";
+        writeFileSync(join(folder, "app", app), "stand-in\n");
+      }
       const starts: string[] = [];
       const startWindow: StartWindow = (path) => {
         starts.push(path);

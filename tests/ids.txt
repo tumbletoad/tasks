@@ -294,6 +294,7 @@ A2.3.9.cli.open-window
 A2.cli.cwd-removed
 A2.cli.uninstall
 A2.cli.uninstall.delete
+A2.cli.uninstall.mac
 A2.cli.uninstall.message
 A2.cli.uninstall.no-service
 A2.desktop.build
@@ -314,6 +315,8 @@ A2.install.uninstall-aside
 A2.install.uninstall-ends
 A2.install.windows-entries
 A2.install.windows-uninstall
+A2.macos.app-copy
+A2.macos.path-line
 A2.uninstall.delete
 A2.uninstall.delete-settings
 A3.2.cli.base
@@ -606,6 +609,8 @@ A5.3.11.web.write-late
 A5.3.12.e2e.checkoff-leaves
 A5.3.12.e2e.checkoff-pending
 A5.3.12.e2e.checkoff-reload
+A5.3.12.e2e.press-displaced
+A5.3.12.e2e.press-held
 A5.3.12.e2e.redo-passed-over
 A5.3.12.toast.reading-time
 A5.3.12.web.undo
@@ -628,6 +633,7 @@ A5.3.15.web.live
 A5.3.15.web.overlay-clear
 A5.3.15.web.overlay-move
 A5.3.15.web.store.copy
+A5.3.15.web.store.elsewhere
 A5.3.15.web.store.frames
 A5.3.15.web.store.interleavings
 A5.3.15.web.store.own-writes
@@ -638,6 +644,7 @@ A5.3.19.web.contrast
 A5.3.19.web.styles
 A5.3.19.web.theme-data
 A5.3.22.web.list-keys
+A5.3.22.web.press-lands
 A5.3.23.lint.literal-strings
 A5.3.23.lint.ui-prose
 A5.3.23.web.catalogue

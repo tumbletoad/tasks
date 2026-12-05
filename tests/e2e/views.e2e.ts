@@ -8,6 +8,7 @@
 // with axe in Sumi and Washi at 1,440 and 390 px. The world's other tests add tasks of their own,
 // so the assertions name this test's tasks, never a whole list.
 import { expect, type Page } from "@playwright/test";
+import { DISPLACED_MS } from "../../packages/web/src/list/press.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
@@ -211,7 +212,9 @@ test.describe("[A7.3.12.m5-05.e2e.views] the status views, the area view, Comple
     await expect(row(page, lease)).toContainText("Today");
     await picture(page, "views-flow.png", { fullPage: true });
 
-    // Reopen from the finished task's window: an undo toast, and the task is open again.
+    // Reopen from the finished task's window: an undo toast, and the task is open again. A person
+    // sees the task arrive before they press it; sooner, the press would be aimed at the row there before.
+    await page.waitForTimeout(DISPLACED_MS);
     await row(page, lease).locator('[data-part="title"]').click();
     await page.locator('[data-part="reopen"]').click();
     await expect(page.getByRole("status").filter({ hasText: "Reopened" })).toBeVisible({
