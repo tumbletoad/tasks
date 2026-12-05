@@ -27,7 +27,7 @@ import {
   type SpawnRequest,
   type SpawnedProcess,
 } from "@ttasks/launch";
-import { FAKE_CLI_AGENT, type CliAgentReport } from "@ttasks/testkit";
+import { FAKE_CLI_AGENT, posixProcesses, type CliAgentReport } from "@ttasks/testkit";
 import { opCall } from "../src/ops/index.ts";
 import { bridge, type HostPatch } from "./agents.ts";
 import { instanceToml, tempRoot, waitFor } from "./harness.ts";
@@ -360,49 +360,31 @@ function filesOutsideWith(r: Rig, marker: string): string[] {
 }
 
 /**
- * The command lines of every process this account can read now: Linux's /proc, Windows' process
- * table through CIM. Undefined where the system offers no such list to this test.
+ * The command lines of every process this account can read now, on Windows from its process table
+ * through CIM.
  */
-async function commandLines(): Promise<string[] | undefined> {
-  if (process.platform === "linux") {
-    const lines: string[] = [];
-    for (const entry of readdirSync("/proc")) {
-      if (!/^\d+$/u.test(entry)) continue;
-      try {
-        lines.push(
-          readFileSync(join("/proc", entry, "cmdline"), "utf8")
-            .split("\0")
-            .join(" "),
-        );
-      } catch {
-        // Gone, or not this account's.
-      }
-    }
-    return lines;
-  }
-  if (WINDOWS) {
-    // Asked without blocking this process, where the service runs.
-    const child = spawn(
-      powershellPath(process.env),
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.CommandLine }",
-      ],
-      { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
-    );
-    let out = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      out += chunk;
-    });
-    const code = await new Promise<number | null>((resolve) => {
-      child.once("exit", resolve);
-    });
-    if (code !== 0) throw new Error("the process list could not be read");
-    return out.split(/\r?\n/u);
-  }
-  return undefined;
+async function commandLines(): Promise<string[]> {
+  if (!WINDOWS) return posixProcesses().map((p) => p.command);
+  // Asked without blocking this process, where the service runs.
+  const child = spawn(
+    powershellPath(process.env),
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Get-CimInstance Win32_Process | ForEach-Object { [string]$_.CommandLine }",
+    ],
+    { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
+  );
+  let out = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    out += chunk;
+  });
+  const code = await new Promise<number | null>((resolve) => {
+    child.once("exit", resolve);
+  });
+  if (code !== 0) throw new Error("the process list could not be read");
+  return out.split(/\r?\n/u);
 }
 
 /**
@@ -411,10 +393,8 @@ async function commandLines(): Promise<string[] | undefined> {
  */
 async function expectOnlyInSpace(r: Rig, marker: string): Promise<void> {
   const lines = await commandLines();
-  if (lines !== undefined) {
-    expect(lines.length).toBeGreaterThan(1);
-    expect(lines.filter((line) => line.includes(marker))).toEqual([]);
-  }
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.filter((line) => line.includes(marker))).toEqual([]);
   for (const request of opened) {
     for (const arg of request.argv) expect(decodeURIComponent(arg)).not.toContain(marker);
   }
