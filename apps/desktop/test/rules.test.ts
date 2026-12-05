@@ -22,6 +22,7 @@ import { say, WINDOW_WORDS } from "../src/words.ts";
 import catalogue from "@ttasks/web/messages" with { type: "json" };
 import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "../src/scale.ts";
 import { buildArgument, buildOf } from "../src/channels.ts";
+import { appMenu } from "../src/menu.ts";
 
 const SPACE = "sp_0123456789abcdefghjkmnpqrs";
 const CODE = "A".repeat(42) + "_";
@@ -272,5 +273,22 @@ describe("[A2.desktop.own-install] the window finds its version folder from its 
     expect(
       versionFolderOf("/r/versions/1.0.0/app/TTasks.app/Contents/MacOS/TTasks", "darwin"),
     ).toBe("/r/versions/1.0.0");
+  });
+});
+
+describe("[A2.desktop.menu] the Mac app menu has Settings… under About, on Command-comma", () => {
+  test("Settings… asks the page for Settings; the app's own items stay, About first and Quit last", () => {
+    let asked = 0;
+    const menu = appMenu("TTasks", () => {
+      asked += 1;
+    });
+    const items = Array.isArray(menu.submenu) ? menu.submenu : [];
+    const settings = items.find((item) => item.label === "Settings…");
+    expect(settings?.accelerator).toBe("Command+,");
+    (settings?.click as (() => void) | undefined)?.();
+    expect(asked).toBe(1);
+    const roles = items.flatMap((item) => item.role ?? []);
+    expect(roles).toEqual(["about", "services", "hide", "hideOthers", "unhide", "quit"]);
+    expect(items.indexOf(settings ?? {})).toBe(2);
   });
 });

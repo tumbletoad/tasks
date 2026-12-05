@@ -300,6 +300,7 @@ A2.desktop.build
 A2.desktop.mac-app
 A2.desktop.mac-bundle
 A2.desktop.mac-zip
+A2.desktop.menu
 A2.desktop.own-install
 A2.desktop.scale
 A2.desktop.theme
@@ -899,6 +900,7 @@ A7.3.12.settings.about
 A7.3.12.settings.about.page
 A7.3.12.settings.e2e.about
 A7.3.12.settings.e2e.find
+A7.3.12.settings.e2e.menu
 A7.3.12.settings.e2e.restore
 A7.3.12.settings.e2e.scale
 A7.3.12.settings.find
