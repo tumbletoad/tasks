@@ -1,0 +1,49 @@
+# Routines
+
+A routine is a task that comes back on a schedule: water the plants every Saturday, send the
+invoices on the last working day of the month. You check it off each time, and it shows again
+at its next time.
+
+## Make a routine
+
+The quickest way is the New task field: write the task and its schedule, and press Enter.
+
+```text
+Water the plants every saturday #garden
+```
+
+A schedule there starts with `every`, `each`, `daily`, `weekly`, `monthly`, `yearly` or
+`weekdays`, and the chip under the field reads it back before you press Enter.
+
+The Routines view has **New routine**, which takes the schedule in its own field. You can also
+turn a task you already have into a routine: open its Due date and choose **Repeat…**.
+
+Schedules TTasks understands include:
+
+- `every saturday`, `every 2 weeks on monday`, `weekdays at 7`, `every day at 8:30`
+- `every month on the 1st`, `the first monday of every month`,
+  `the last working day of every month`
+- `every year on 14 march`
+
+## Each time
+
+A routine you do shows on Today on its day, and in This week before it; an agent's routine shows
+there only when it needs you. Check it off, or press **Skip** to let this time pass.
+
+The Routines view lists every routine: **Due**, **Coming**, **Paused**, and those finished for
+good. A routine's window has **Pause** and **Resume**, and **Finish routine…** to stop it coming
+back. Its times done stay with it in Completed.
+
+## A routine an agent does
+
+When an agent app is set up for background runs, a new routine asks **Who does it**. Choose an
+agent and write what it does each time, such as "Read my new mail and add a task for what needs
+me". At each time TTasks starts that agent on it in the background. **Run now** starts it at once.
+
+**Refresh**, the circular arrows beside New task, is such a routine for your space's own agent, and
+needs Claude Code or Codex set up first. The first press makes it and the next one runs it. Its
+window shows the words the agent gets, and you can change them.
+
+When a routine's time counts as done, and what happens to times missed while the computer was
+off, is under
+[Routines](../promises-and-limits.md#routines).
