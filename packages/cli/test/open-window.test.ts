@@ -23,12 +23,20 @@ async function world(name: string): Promise<HttpWorld> {
   return w;
 }
 
-/** A version folder whose app/ holds a stand-in window binary. */
+/** The window in a version folder: its program, or on macOS its app. */
+const APP =
+  process.platform === "win32"
+    ? "ttasks-app.exe"
+    : process.platform === "darwin"
+      ? "TTasks.app"
+      : "ttasks-app";
+
+/** A version folder whose app/ holds a stand-in window. */
 function versionFolder(w: HttpWorld): string {
   const folder = join(w.root, "version");
   mkdirSync(join(folder, "app"), { recursive: true });
-  const name = process.platform === "win32" ? "ttasks-app.exe" : "ttasks-app";
-  writeFileSync(join(folder, "app", name), "stand-in\n");
+  if (process.platform === "darwin") mkdirSync(join(folder, "app", APP));
+  else writeFileSync(join(folder, "app", APP), "stand-in\n");
   return folder;
 }
 
@@ -67,7 +75,7 @@ describe("[A2.3.9.cli.open-window] ttasks open starts the window, else the brows
       expect(ran.stdout).toBe("Opened TTasks in its window.\n");
       expect(opened).toEqual([]);
       expect(shown.starts).toHaveLength(1);
-      expect(shown.starts[0]?.app).toContain(join("version", "app", "ttasks-app"));
+      expect(shown.starts[0]?.app).toContain(join("version", "app", APP));
       expect(shown.starts[0]?.args).toEqual([
         expect.stringMatching(/^--ttasks-space=sp_[0-9a-z]{26}$/),
         "--ttasks-task=M-1",

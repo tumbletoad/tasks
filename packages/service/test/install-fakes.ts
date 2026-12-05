@@ -537,7 +537,9 @@ export function fakeContext(options: FakeContextOptions): FakeContext {
   const program =
     platform === "win32"
       ? join(layout.bin, "ttasksw.exe")
-      : join(layout.root, "current", "bin", platform === "darwin" ? "ttasks-launchd" : "ttasks");
+      : platform === "darwin"
+        ? join(layout.root, "current", "bin", "launchd", "TTasks")
+        : join(layout.root, "current", "bin", "ttasks");
   mkdirSync(join(program, ".."), { recursive: true });
   writeFileSync(program, "stand-in launcher\n");
   mkdirSync(home, { recursive: true });

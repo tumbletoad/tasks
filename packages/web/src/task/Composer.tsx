@@ -425,7 +425,14 @@ function useField(owner: string, answers: () => number): Field {
     };
     // The note answers every question that waits: the person hears it when it was more than one.
     const answered = answers();
-    api.client.entry.add({ task: owner, kind: "note", text: words, request_id: id }).then(
+    // Sent through the store, so its echo in the feed reads as this tab's own.
+    const posted = live.write(
+      (request) =>
+        api.client.entry.add({ task: owner, kind: "note", text: words, request_id: request }),
+      undefined,
+      id,
+    );
+    posted.answer.then(
       () => {
         done();
         letGo(space, { kind: "note", task: owner, id });

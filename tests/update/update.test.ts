@@ -13,7 +13,9 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -28,6 +30,7 @@ import {
   writeJournal,
   type Journal,
 } from "../../packages/service/src/version/journal.ts";
+import { writeVersionManifest } from "../../packages/service/src/version/folder.ts";
 import { noteWorking, repairLocked } from "../../packages/service/src/version/repair.ts";
 import { RELEASE_KEY_PLACEHOLDER } from "../../packages/service/src/version/release-keys.ts";
 import {
@@ -66,6 +69,7 @@ import {
   fixtureInstall,
   fixtureRelease,
   keyLine,
+  platformName,
   scratch,
   serveRelease as serveOver,
   throwawayKey,
@@ -248,6 +252,45 @@ describe("[A2.3.12.6.update.verify] the installed version verifies the release w
     expect(installTree(w.root)).toEqual(before);
     expect(w.selfTest.folders).toEqual([]);
   });
+
+  // Links, as the macOS app's frameworks have them: Windows makes none without a privilege.
+  test.skipIf(windows)(
+    "the links a manifest lists are made, and a version folder with links that is already there is taken when it is exactly the signed release",
+    async () => {
+      const files = fixtureFiles("0.2.0", os);
+      const linked = join(folder("linked"), "0.2.0");
+      for (const file of files) {
+        mkdirSync(join(linked, file.path, ".."), { recursive: true });
+        writeFileSync(join(linked, file.path), file.data, { mode: file.mode });
+      }
+      symlinkSync("chunks/cli.mjs", join(linked, "lib", "cli link.mjs"));
+      writeVersionManifest(linked, {
+        version: "0.2.0",
+        build: "fixture0020",
+        platform: platformName(os),
+        node: process.versions.node,
+        sqlite: process.versions.sqlite ?? "",
+        protocol: { min: 1, max: 1 },
+      });
+      const manifest = readFileSync(join(linked, "manifest.json"));
+      for (const there of [false, true]) {
+        const w = await world(`links-${String(there)}`);
+        const release = fixtureRelease(join(w.dir, "release"), "0.2.0", os, key, {
+          files,
+          manifest,
+        });
+        const target = join(w.root, "versions", "0.2.0");
+        if (there) cpSync(linked, target, { recursive: true, verbatimSymlinks: true });
+        expect(await updateFromArchive(release.archive, w.options)).toEqual({
+          outcome: "updated",
+          from: "0.1.0",
+          to: "0.2.0",
+        });
+        expect(currentOf(w.root, os)).toBe("0.2.0");
+        expect(readlinkSync(join(target, "lib", "cli link.mjs"))).toBe("chunks/cli.mjs");
+      }
+    },
+  );
 });
 
 describe("[A2.3.12.6.update.switch] the switch: self-test first, the journal before each step, the complete new version or the complete old one", () => {

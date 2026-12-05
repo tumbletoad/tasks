@@ -1,6 +1,6 @@
 // What `ttasks service install` writes (A2 3.3.2 to 3.3.4): the systemd user unit, the HKCU Run
-// value and the LaunchAgent, each named with the install ID (A2 3.2.2 rule 3), and the
-// `ttasks-launchd` wrapper that the build places beside the macOS launcher. Pure functions of their
+// value and the LaunchAgent, each named with the install ID (A2 3.2.2 rule 3), and the launchd
+// wrapper that the build places in a macOS version folder (LAUNCHD_PROGRAM). Pure functions of their
 // inputs, so the golden files of every OS are checked on every OS.
 //
 // Names. The daily install (no TTASKS_HOME) keeps the plain names `ttasks.service`, `TTasks` and
@@ -55,7 +55,7 @@ export function serviceNames(installId: string, separate: boolean): ServiceNames
  * - Linux: `<root>/current/bin/ttasks`, run as `ttasks serve`.
  * - Windows: `ttasksw.exe` in the command folder (`%USERPROFILE%\.local\bin`, or `<root>\bin` of a
  *   TTASKS_HOME install), the stable supervisor, with no arguments.
- * - macOS: `<root>/current/bin/ttasks-launchd`, the wrapper, with no arguments.
+ * - macOS: `<root>/current/bin/launchd/TTasks`, the wrapper (LAUNCHD_PROGRAM), with no arguments.
  * The build (M1.13) and the installer (M1.14) may pass another path.
  */
 export function defaultProgram(
@@ -65,9 +65,16 @@ export function defaultProgram(
   if (platform === "win32") return win32.join(layout.bin, `${PRODUCT_ID}w.exe`);
   const bin = posix.join(layout.root, "current", "bin");
   return platform === "darwin"
-    ? posix.join(bin, `${PRODUCT_ID}-launchd`)
+    ? posix.join(layout.root, "current", ...LAUNCHD_PROGRAM.split("/"))
     : posix.join(bin, PRODUCT_ID);
 }
+
+/**
+ * The launchd wrapper's path in a macOS version folder. macOS names a login item by its program's
+ * file name ("TTasks can run in the background", and in Login Items), so the file is named after
+ * the product, in a folder of its own beside the launcher.
+ */
+export const LAUNCHD_PROGRAM = `bin/launchd/${PRODUCT_NAME}`;
 
 /** A path as an OS entry may carry it: absolute and free of control characters. */
 export class EntryPathError extends Error {
@@ -485,7 +492,7 @@ const xml = (text: string): string =>
 
 export interface PlistInput {
   readonly label: string;
-  /** `<root>/current/bin/ttasks-launchd`. */
+  /** `<root>/current/bin/launchd/TTasks`. */
   readonly program: string;
   /** The user's home folder: the working directory. */
   readonly home: string;
@@ -668,7 +675,7 @@ const PLIST_KEYS: readonly string[] = [
  * (unusualText, no byte order mark); read as a plist in install's plain spelling (readPlist), its
  * top-level dictionary has each key once, `Label` is `label`, there is no `Program` (launchd would
  * run it instead of ProgramArguments), `ProgramArguments` holds only `<absolute path ending in
- * /ttasks-launchd>`, the only variable is `TTASKS_SERVICE_MANAGER=launchd`, and there is no key
+ * /bin/launchd/TTasks>`, the only variable is `TTASKS_SERVICE_MANAGER=launchd`, and there is no key
  * install does not write.
  */
 export function plistNotOurs(text: string, label: string): NotOurs | undefined {
@@ -691,7 +698,7 @@ export function plistNotOurs(text: string, label: string): NotOurs | undefined {
     keys.includes("Program") ||
     program?.element !== "string" ||
     !program.text.startsWith("/") ||
-    !program.text.endsWith(`/${PRODUCT_ID}-launchd`)
+    !program.text.endsWith(`/${LAUNCHD_PROGRAM}`)
   ) {
     return "not_ours";
   }
@@ -720,7 +727,7 @@ export function plistProgram(text: string): string | undefined {
 }
 
 /**
- * `bin/ttasks-launchd` (A2 3.3.4): runs `ttasks serve` as its child and turns the exit codes into
+ * `bin/launchd/TTasks` (A2 3.3.4): runs `ttasks serve` as its child and turns the exit codes into
  * what launchd's `KeepAlive.SuccessfulExit = false` understands. 0, 64 and 73 exit 0, so launchd
  * does not restart a clean stop or a permanent refusal. 75 starts the service again at once. Any
  * other code is passed on, and launchd restarts after `ThrottleInterval`. A TERM or INT is
@@ -730,11 +737,11 @@ export function plistProgram(text: string): string | undefined {
  * forwarded; `child` is cleared once the child is reaped, so a late signal never reaches a reused
  * PID; and more than 5 restarts on 75 within 10 minutes exit 75 instead, so launchd's throttle
  * bounds a service that always asks for a restart, as ttasksw.exe and systemd bound it (A2
- * 3.3.1). The build (M1.13) writes this text to `versions/<v>/bin/ttasks-launchd`, mode 0755.
+ * 3.3.1). The build writes this text to `versions/<v>/bin/launchd/TTasks`, mode 0755.
  */
 export const LAUNCHD_WRAPPER = `#!/bin/sh
-# ttasks-launchd: runs \`ttasks serve\` for launchd. Generated at build time. Do not edit.
-ttasks=\${0%/*}/ttasks                  # <root>/current/bin/ttasks, so a restart re-reads current
+# ${PRODUCT_NAME}: runs \`ttasks serve\` for launchd. Generated at build time. Do not edit.
+ttasks=\${0%/*}/../ttasks               # <root>/current/bin/ttasks, so a restart re-reads current
 child= stop= quick=0 since=$(date +%s)
 trap 'stop=1; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null' TERM INT
 while [ -z "$stop" ]; do

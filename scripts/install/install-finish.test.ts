@@ -39,7 +39,7 @@ import {
   work,
 } from "./test/install-file.ts";
 
-/** The Linux and Windows installers: macOS has none yet. */
+/** The installers: install.sh on Linux and macOS, install.ps1 on Windows. */
 const describe = suite.runIf(HAS_INSTALLER);
 
 /** Holds update.lock as a running update does (packages/service/test/lock-racer.ts). */
@@ -57,14 +57,20 @@ describe("[A2.3.12.4.install.replace] installing again, a newer version, and a f
   test.runIf(!windows)(
     "a root this run made that another install used before this run's lock is not removed when this run fails",
     () => {
-      // A flock that first writes into the root through the descriptor it is given, as another
-      // install that took the root between this run's mkdir and its lock would have, then locks.
-      const realFlock = spawnSync("sh", ["-c", "command -v flock"], { encoding: "utf8" });
+      // The lock tool (flock, or lockf on macOS) first writes into the root through the descriptor
+      // it is given, as another install that took the root between this run's mkdir and its lock
+      // would have, then locks.
+      const mac = process.platform === "darwin";
+      const tool = mac ? "lockf" : "flock";
+      const real = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" });
+      const folder = mac
+        ? `$(lsof -a -p $$ -d 9 -Fn | sed -n 's/^n//p')`
+        : `$(readlink /proc/$$/fd/9)`;
       const tools = join(work, "late-lock-tools");
       mkdirSync(tools);
       writeFileSync(
-        join(tools, "flock"),
-        `#!/bin/sh\nprintf 'another install\\n' > "$(readlink /proc/$$/fd/9)/theirs"\nexec ${realFlock.stdout.trim()} "$@"\n`,
+        join(tools, tool),
+        `#!/bin/sh\nprintf 'another install\\n' > "${folder}/theirs"\nexec ${real.stdout.trim()} "$@"\n`,
         { mode: 0o755 },
       );
       const root = join(homes, "taken-before-lock");
