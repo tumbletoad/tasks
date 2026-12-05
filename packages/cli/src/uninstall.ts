@@ -6,8 +6,8 @@
 //      --remove` does: their access first, through the service when it runs. One the person
 //      changed stays, and is named. When one cannot be taken back, nothing else is changed;
 //   2. closes the window (the app's program with `--ttasks-quit`, handed to an open one);
-//   3. uninstalls the service, as `ttasks service uninstall --yes` does, and stops it the orderly
-//      way, also one started by hand: it no longer starts when the person signs in;
+//   3. stops the service the orderly way, also one started by hand, then uninstalls it as `ttasks
+//      service uninstall --yes` does: it no longer starts when the person signs in;
 //   4. on Windows, ends what still runs of the program (a command in another terminal, an agent
 //      app's TTasks tools, the window after a while), then takes back the Start menu entry, the
 //      PATH entry and the Settings > Apps entry that this install added
@@ -216,6 +216,14 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
     closeWindow: () => closeWindow(options.versionFolder, io),
     service: async () => {
       const install = await import("@ttasks/service/install");
+      const context = () => install.defaultServiceContext({ env: io.env });
+      // Stopped first, through its manager where one runs it, until its process has ended, also one
+      // started by hand: removing a launch agent returns while its service still drains, and a stop
+      // after it would find a service it cannot reach.
+      const stopped = await install.stopService(context()).then(
+        () => true,
+        () => false,
+      );
       let said = "";
       let removed = false;
       const keep = (text: string) => {
@@ -232,16 +240,8 @@ function defaultSteps(io: Io, globals: Globals, options: UninstallOptions): Unin
             removed = changed;
           },
         },
-        () => install.defaultServiceContext({ env: io.env }),
+        context,
       );
-      // Its entry's stop ends only a service the entry starts; one started by hand stops here.
-      let stopped = false;
-      if (code === 0) {
-        stopped = await install.stopService(install.defaultServiceContext({ env: io.env })).then(
-          () => true,
-          () => false,
-        );
-      }
       return { code, said, removed, stopped };
     },
     elsewhere: async () =>
