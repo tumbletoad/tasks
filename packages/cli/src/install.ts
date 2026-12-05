@@ -266,7 +266,7 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
       "Open it",
       [
         `${entry}${typed("open")}`,
-        ...(foreignApp && facts.mac !== undefined
+        ...(foreignApp
           ? [style.warn(`${facts.mac.app} is not this install's own, so it was left as it is.`)]
           : []),
       ],

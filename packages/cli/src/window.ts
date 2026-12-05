@@ -12,8 +12,8 @@
 // next start. Only the person's own choice to run the window without the sandbox (`ttasks open
 // --no-sandbox`) is kept, in `<state>/desktop/choices.json`, until `ttasks open --sandbox`.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
@@ -154,7 +154,9 @@ export const startWindow: StartWindow = (app, args, io) =>
 async function startMacApp(app: string, args: readonly string[], io: Io): Promise<WindowOutcome> {
   const { windowRuns } = await import("@ttasks/service/mac-app");
   if (windowRuns(app)) return startProgram(macProgram(app), args, io);
-  const dir = mkdtempSync(join(tmpdir(), `${PRODUCT_ID}-open-`));
+  const state = resolveLayout(hostFacts(io.env, io.platform)).state;
+  const dir = join(state, "tmp", `open-${randomBytes(6).toString("hex")}`);
+  makeDir(dir, 0o700);
   const out = join(dir, "stdout");
   const err = join(dir, "stderr");
   writeFileSync(out, "");
