@@ -417,7 +417,7 @@ function trashLine(
     readonly deleted?: { readonly at: string; readonly by: string } | undefined;
   },
   asOf: string,
-  stepOf: StepOf | undefined,
+  stepOf: SubtaskOf | undefined,
   calls: Calls,
 ): string | undefined {
   if (task.deleted === undefined) return undefined;
@@ -451,7 +451,7 @@ function headerLine(
   },
   asOf: string,
   calls: Calls,
-  stepOf?: StepOf,
+  stepOf?: SubtaskOf,
 ): string {
   const trash = trashLine(task, asOf, stepOf, calls);
   // A task in the Trash is not open: the header says where it is instead.
@@ -889,14 +889,14 @@ function trailParts(
   ];
 }
 
-type StepOf = NonNullable<Digest["step_of"]>;
+type SubtaskOf = NonNullable<Digest["subtask_of"]>;
 
 /**
- * The tasks a step is a step of, nearest first, each with its pages, then the calls that read
- * them, outside the titles' data: never cut, so an agent handed a step always sees what
+ * The tasks a subtask is a subtask of, nearest first, each with its pages, then the calls that
+ * read them, outside the titles' data: never cut, so an agent handed a subtask always sees what
  * commissioned it.
  */
-function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
+function subtaskOfPart(above: SubtaskOf | undefined, calls: Calls): Part[] {
   if (above === undefined) return [];
   const pages = (n: number) => `${String(n)} page${n === 1 ? "" : "s"}`;
   return [
@@ -914,10 +914,10 @@ function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
 }
 
 /**
- * The user's notes to agents on the tasks a step is a step of, nearest first, outside the data
- * block as a level's are: they hold for the step too.
+ * The user's notes to agents on the tasks a subtask is a subtask of, nearest first, outside the
+ * data block as a level's are: they hold for the subtask too.
  */
-function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
+function subtaskInstructions(above: SubtaskOf | undefined, calls: Calls): string[] {
   return (above ?? []).flatMap((task) => {
     const mine = (task.instructions ?? []).filter(isNodeInstruction);
     const more = task.instructions_more ?? 0;
@@ -930,12 +930,12 @@ function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
   });
 }
 
-/** The user's notes to agents from above a task: its tasks' if it is a step, then the levels'. */
+/** The user's notes to agents from above a task: its tasks' if it is a subtask, then the levels'. */
 const aboveInstructions = (
-  result: { readonly step_of?: StepOf | undefined; readonly trail?: readonly Level[] | undefined },
+  result: { readonly subtask_of?: SubtaskOf | undefined; readonly trail?: readonly Level[] | undefined },
   calls: Calls,
 ): string[] => [
-  ...stepInstructions(result.step_of, calls),
+  ...subtaskInstructions(result.subtask_of, calls),
   ...levelInstructions(result.trail ?? [], calls),
 ];
 
@@ -1250,7 +1250,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
   const forAgents = aboveInstructions(result, calls);
   const parts: Part[] = [
     fixed(
-      headerLine(task, result.as_of, calls, result.step_of),
+      headerLine(task, result.as_of, calls, result.subtask_of),
       folderLine(task),
       sessionOfRead(result.bound, task.ref, calls.surface),
     ),
@@ -1273,7 +1273,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
         ...(task.brief === "" ? [] : [[`Brief: ${task.brief}`]]),
       ],
     },
-    ...stepOfPart(result.step_of, calls),
+    ...subtaskOfPart(result.subtask_of, calls),
     {
       data: true,
       units: [
@@ -1420,7 +1420,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
     title: () => (units.length === 0 ? `${title} none` : title),
     units,
   });
-  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.step_of))];
+  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.subtask_of))];
   parts.push(fixed(sessionOfRead(result.bound, task.ref, calls.surface)));
   parts.push(...requestPart(result.request, calls, task.ref));
   const forAgents = aboveInstructions(result, calls);
@@ -1447,7 +1447,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   // The title only names the task: A3 3.9.6's 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
-  parts.push(...stepOfPart(result.step_of, calls));
+  parts.push(...subtaskOfPart(result.subtask_of, calls));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
   if (sections.description !== undefined) {
     parts.push({
@@ -2539,7 +2539,7 @@ const counted = (n: number, word: string): string | false =>
 /** What went to the Trash with the tasks, or came back with them: ` with 1 subtask and 2 pages`. */
 function alongText(along: OutputOf<"task.delete">["along"]): string {
   if (along === undefined) return "";
-  const said = [counted(along.steps, "subtask"), counted(along.pages, "page")].filter(
+  const said = [counted(along.subtasks, "subtask"), counted(along.pages, "page")].filter(
     (part): part is string => part !== false,
   );
   return said.length === 0 ? "" : ` with ${said.join(" and ")}`;
@@ -2736,9 +2736,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         result.map === undefined
           ? undefined
           : mapRendered(result.map, result.task.ref, result.as_of, calls, "subtasks");
-      // The notes on the tasks a step is a step of have room of their own too: a step reads its own
-      // texts as it did before a note stood on its task.
-      const inherited = stepInstructions(result.step_of, calls);
+      // The notes on the tasks a subtask is a subtask of have room of their own too: a subtask
+      // reads its own texts as it did before a note stood on its task.
+      const inherited = subtaskInstructions(result.subtask_of, calls);
       const room =
         (map === undefined ? 0 : Math.ceil(map.bytes / BYTES_PER_TOKEN.result) + 1) +
         (inherited.length === 0

@@ -3524,15 +3524,15 @@ const deleteAnswer: Answer = (_view, stored) => {
           },
         ],
   );
-  // The steps the answer does not name already: a restore by its change names each task it
-  // brought back, its steps among them.
+  // The subtasks the answer does not name already: a restore by its change names each task it
+  // brought back, its subtasks among them.
   let tasks = 0;
-  const along = { steps: 0, pages: 0 };
+  const along = { subtasks: 0, pages: 0 };
   for (const op of moved) {
     tasks += op.along === undefined ? 0 : op.along.steps + 1;
     along.pages += op.along?.pages ?? 0;
   }
-  along.steps = Math.max(0, tasks - refs(moved).length);
+  along.subtasks = Math.max(0, tasks - refs(moved).length);
   return Promise.resolve({
     // Only a restore that brought a task back says where it is back.
     result: moved.length === 0 ? "no_change" : restored.length > 0 ? "restored" : "moved",
@@ -3540,7 +3540,7 @@ const deleteAnswer: Answer = (_view, stored) => {
     ...(already.length === 0 ? {} : { already: refs(already) }),
     ...(later.length === 0 ? {} : { later: refs(later) }),
     ...(restored.length === 0 ? {} : { restored }),
-    ...(along.steps + along.pages === 0 ? {} : { along }),
+    ...(along.subtasks + along.pages === 0 ? {} : { along }),
     ...(stored.commit === undefined ? {} : { commit: stored.commit }),
     as_of: stored.as_of,
     ...replayed(stored),
@@ -4590,7 +4590,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       read.row["deleted_at"] === null || read.row["deleted_at"] === undefined
         ? listed
         : { ...listed, pages: [], count: 0 };
-    const stepOf = listed.stepOf === undefined ? {} : { step_of: listed.stepOf };
+    const stepOf = listed.stepOf === undefined ? {} : { subtask_of: listed.stepOf };
     if (sections.length === 0) {
       const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
       const more = digest["more"] as Record<string, unknown>;

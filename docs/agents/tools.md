@@ -3029,7 +3029,7 @@ MCP tool `delete_tasks`, "Move tasks to the Trash": Move tasks to the Trash, whe
 | `restored[].held[].source` | string | yes | Source ID |
 | `restored[].held[].by` | string | yes | The task that took its key meanwhile: captures go there |
 | `along` | object | no | What went to the Trash with the tasks, or came back with them |
-| `along.steps` | integer, 0 to 1000000 | yes | Subtasks below the tasks |
+| `along.subtasks` | integer, 0 to 1000000 | yes | Subtasks below the tasks |
 | `along.pages` | integer, 0 to 1000000 | yes | Pages on the tasks and their subtasks |
 | `commit` | string | no | The change, which Undo names |
 | `as_of` | string | yes | This write's position: your next base. Names and lists here may be newer |
@@ -3589,23 +3589,23 @@ When `view` is `"digest"`:
 | `task.cut.description` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
 | `task.cut.outcome` | integer, 0 to 9007199254740991 | no | Characters left out; a sections read has them |
 | `task.version` | integer, 0 to 9007199254740991 | yes | Row version |
-| `step_of` | object[], 1 to 32 items | no | A subtask: the task it is a subtask of, then the tasks above that, nearest first |
-| `step_of[].ref` | string | yes | Task reference |
-| `step_of[].title` | string | yes | Title |
-| `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
-| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the subtask, whose restore it brings back, or apart |
-| `step_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its subtasks |
-| `step_of[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
-| `step_of[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
-| `step_of[].instructions[].by` | string | yes | Who wrote it |
-| `step_of[].instructions[].at` | string | yes | When it was written |
-| `step_of[].instructions[].text` | string | yes | Its words, in Markdown |
-| `step_of[].instructions[].for_agents` | true | no | The user's note to agents: an instruction |
-| `step_of[].instructions[].edited` | object | no | Its words were corrected since it was written |
-| `step_of[].instructions[].edited.at` | string | yes | When, ISO date and time |
-| `step_of[].instructions[].edited.by` | string | yes | Who corrected it |
-| `step_of[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
-| `step_of[].instructions_more` | integer, 1 to 1000000 | no | The user's notes to agents on it not here: get_task it for them |
+| `subtask_of` | object[], 1 to 32 items | no | A subtask: the task it is a subtask of, then the tasks above that, nearest first |
+| `subtask_of[].ref` | string | yes | Task reference |
+| `subtask_of[].title` | string | yes | Title |
+| `subtask_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
+| `subtask_of[].trash` | "together" \| "apart" | no | In the Trash: with the subtask, whose restore it brings back, or apart |
+| `subtask_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its subtasks |
+| `subtask_of[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
+| `subtask_of[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
+| `subtask_of[].instructions[].by` | string | yes | Who wrote it |
+| `subtask_of[].instructions[].at` | string | yes | When it was written |
+| `subtask_of[].instructions[].text` | string | yes | Its words, in Markdown |
+| `subtask_of[].instructions[].for_agents` | true | no | The user's note to agents: an instruction |
+| `subtask_of[].instructions[].edited` | object | no | Its words were corrected since it was written |
+| `subtask_of[].instructions[].edited.at` | string | yes | When, ISO date and time |
+| `subtask_of[].instructions[].edited.by` | string | yes | Who corrected it |
+| `subtask_of[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `subtask_of[].instructions_more` | integer, 1 to 1000000 | no | The user's notes to agents on it not here: get_task it for them |
 | `map` | object | no | Its subtasks, and theirs: what is under the task |
 | `map.counts` | object | yes | What is under the root, at every depth |
 | `map.counts.open` | integer, 0 to 9007199254740991 | yes | Open tasks under it |
@@ -3859,23 +3859,23 @@ When `view` is `"sections"`:
 | `pages[].by` | string | yes | Who changed it last |
 | `pages[].at` | string | yes | When it was changed last |
 | `pages_more` | integer, 0 to 9007199254740991 | no | Pages on this task not here |
-| `step_of` | object[], 1 to 32 items | no | A subtask: the task it is a subtask of, then the tasks above that, nearest first |
-| `step_of[].ref` | string | yes | Task reference |
-| `step_of[].title` | string | yes | Title |
-| `step_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
-| `step_of[].trash` | "together" \| "apart" | no | In the Trash: with the subtask, whose restore it brings back, or apart |
-| `step_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its subtasks |
-| `step_of[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
-| `step_of[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
-| `step_of[].instructions[].by` | string | yes | Who wrote it |
-| `step_of[].instructions[].at` | string | yes | When it was written |
-| `step_of[].instructions[].text` | string | yes | Its words, in Markdown |
-| `step_of[].instructions[].for_agents` | true | no | The user's note to agents: an instruction |
-| `step_of[].instructions[].edited` | object | no | Its words were corrected since it was written |
-| `step_of[].instructions[].edited.at` | string | yes | When, ISO date and time |
-| `step_of[].instructions[].edited.by` | string | yes | Who corrected it |
-| `step_of[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
-| `step_of[].instructions_more` | integer, 1 to 1000000 | no | The user's notes to agents on it not here: get_task it for them |
+| `subtask_of` | object[], 1 to 32 items | no | A subtask: the task it is a subtask of, then the tasks above that, nearest first |
+| `subtask_of[].ref` | string | yes | Task reference |
+| `subtask_of[].title` | string | yes | Title |
+| `subtask_of[].pages` | integer, 0 to 1000000 | yes | Pages on it: get_task it to read them |
+| `subtask_of[].trash` | "together" \| "apart" | no | In the Trash: with the subtask, whose restore it brings back, or apart |
+| `subtask_of[].instructions` | object[], max 20 items | no | The user's notes to agents on it, newest first: they hold for its subtasks |
+| `subtask_of[].instructions[].ref` | string | yes | Its number: n3 for a note, l4 for a log entry |
+| `subtask_of[].instructions[].kind` | "progress" \| "evidence" \| "blocker" \| "decision" \| "question" \| "handoff" \| "note" | yes | What it is |
+| `subtask_of[].instructions[].by` | string | yes | Who wrote it |
+| `subtask_of[].instructions[].at` | string | yes | When it was written |
+| `subtask_of[].instructions[].text` | string | yes | Its words, in Markdown |
+| `subtask_of[].instructions[].for_agents` | true | no | The user's note to agents: an instruction |
+| `subtask_of[].instructions[].edited` | object | no | Its words were corrected since it was written |
+| `subtask_of[].instructions[].edited.at` | string | yes | When, ISO date and time |
+| `subtask_of[].instructions[].edited.by` | string | yes | Who corrected it |
+| `subtask_of[].instructions[].cut` | integer, 0 to 1000000 | no | Characters left out: read it for them |
+| `subtask_of[].instructions_more` | integer, 1 to 1000000 | no | The user's notes to agents on it not here: get_task it for them |
 | `trail` | object[], max 32 items | no | The levels above the task, nearest first: their pages |
 | `trail[].kind` | "space" \| "project" | yes | What the level is |
 | `trail[].id` | string | yes | The space's or a project's ID |

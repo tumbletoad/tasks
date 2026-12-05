@@ -321,10 +321,10 @@ const Skills = z
   .optional();
 
 /**
- * A step's task, and that task's when it is a step too, nearest first: what commissioned the work,
+ * A subtask's task, and that task's when it is a subtask too, nearest first: what commissioned the work,
  * and how many pages each holds, read with get_task of it.
  */
-const StepOf = z
+const SubtaskOf = z
   .array(
     z.strictObject({
       ref: TaskRef,
@@ -365,7 +365,7 @@ export const TaskGetResult = z.union([
     bound: Bound,
     request: Request,
     task: TaskDetail.describe("The task"),
-    step_of: StepOf,
+    subtask_of: SubtaskOf,
     map: TreeMap.describe("Its subtasks, and theirs: what is under the task").optional(),
     trail: z
       .array(TrailLevel)
@@ -391,7 +391,7 @@ export const TaskGetResult = z.union([
     before: z.string().describe("Paging token for the rest").optional(),
     pages: z.array(PageRow).max(PAGE_LIST).describe("Pages on this task, by title").optional(),
     pages_more: Count.describe("Pages on this task not here").optional(),
-    step_of: StepOf,
+    subtask_of: SubtaskOf,
     trail: z
       .array(TrailLevel)
       .max(TRAIL_LEVELS)
