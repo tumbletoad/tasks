@@ -4,7 +4,8 @@
 // home.marker, so the launchers set TTASKS_HOME to it). Install itself is the install scripts'; this is only the
 // layout, never the user's install, PATH or registry.
 //
-//   <root>/versions/<v>/   the version folder, its files hard-linked (copied where a link fails)
+//   <root>/versions/<v>/   the version folder, its files hard-linked (copied where a link fails),
+//                         its links made again
 //   <root>/current         a symlink to versions/<v> (Linux, macOS), a text file "<v>" (Windows)
 //   <root>/bin/ttasks       a symlink to ../current/bin/ttasks (Linux, macOS)
 //   <root>/bin/ttasks.exe, ttasksw.exe   copies of the version's launchers (Windows)
@@ -18,6 +19,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -47,7 +49,8 @@ function linkTree(from: string, to: string): void {
         copyFileSync(source, target);
         chmodSync(target, statSync(source).mode & 0o777);
       }
-    } else throw new Error(`not a plain file in a version folder: ${source}`);
+    } else if (entry.isSymbolicLink()) symlinkSync(readlinkSync(source), target);
+    else throw new Error(`not a plain file in a version folder: ${source}`);
   }
 }
 

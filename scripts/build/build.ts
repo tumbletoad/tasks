@@ -2,7 +2,8 @@
 // with SHA256SUMS. Steps, each of which stops the build when it fails:
 //   1. the official Node for the platform, downloaded and verified (node-runtime.ts),
 //   2. the page (packages/web's buildWeb), the bundles (bundle.ts), the launchers
-//      (launchers.ts) and, on Linux, the desktop window on the pinned Electron (apps/desktop),
+//      (launchers.ts) and the desktop window on the pinned Electron (apps/desktop), on macOS
+//      signed ad hoc,
 //   3. the version folder with manifest.json (version-folder.ts), checked against its manifest,
 //   4. no path of the build machine in any file the build made,
 //   5. the archive, read back and compared with the folder, and SHA256SUMS,
@@ -27,6 +28,7 @@ import { buildWeb } from "../../packages/web/build.ts";
 import {
   fetchElectron,
   linuxApp,
+  macApp,
   windowsApp,
   type ElectronPlatform,
 } from "../../apps/desktop/build.ts";
@@ -63,6 +65,7 @@ import {
   buildMachinePaths,
   folderEntries,
   machinePathNeedles,
+  programsOf,
   scanForMachinePaths,
 } from "./version-folder.ts";
 
@@ -155,13 +158,19 @@ export interface BuildResult {
   readonly reproducible?: boolean;
 }
 
+/** A version folder the build made: its manifest, and its programs, which the archive marks. */
+interface MadeFolder {
+  readonly manifest: VersionManifest;
+  readonly programs: ReadonlySet<string>;
+}
+
 /** Steps 2 to 4: the version folder at `out` from the verified runtime, built in `work`. */
 async function makeVersionFolder(
   options: BuildOptions,
   runtime: FetchedRuntime,
   work: string,
   out: string,
-): Promise<VersionManifest> {
+): Promise<MadeFolder> {
   const { root, platform, identity } = options;
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
@@ -176,6 +185,13 @@ async function makeVersionFolder(
     platform === "win-x64"
       ? windowsLaunchers(join(work, "launchers"))
       : { posix: POSIX_LAUNCHER, launchd: LAUNCHD_WRAPPER };
+  const cache = join(options.work, "cache");
+  const app =
+    osOf(platform) === "linux"
+      ? await linuxApp(await fetchElectron(platform as ElectronPlatform, cache), identity)
+      : platform === "win-x64"
+        ? await windowsApp(await fetchElectron("win32-x64", cache), identity)
+        : await macApp(await fetchElectron("darwin-arm64", cache), identity, join(work, "mac-app"));
   const manifest = assembleVersionFolder(out, {
     platform,
     version: identity.version,
@@ -186,21 +202,7 @@ async function makeVersionFolder(
     ui: { out: web.out, files: web.files },
     thirdParty: bundled.thirdParty,
     repoRoot: root,
-    ...(osOf(platform) === "linux"
-      ? {
-          app: await linuxApp(
-            await fetchElectron(platform as ElectronPlatform, join(options.work, "cache")),
-            identity,
-          ),
-        }
-      : platform === "win-x64"
-        ? {
-            app: await windowsApp(
-              await fetchElectron("win32-x64", join(options.work, "cache")),
-              identity,
-            ),
-          }
-        : {}),
+    app,
   });
   const problems = checkVersionFolder(out);
   if (problems.length > 0)
@@ -215,12 +217,12 @@ async function makeVersionFolder(
   if (leaks.length > 0) {
     throw new Error(`a path of this machine is in the version folder: ${leaks.join(", ")}`);
   }
-  return manifest;
+  return { manifest, programs: programsOf(platform, app) };
 }
 
 /** Step 5's archive of a version folder, as bytes. */
-function packFolder(dir: string, platform: Platform, level: number): Buffer {
-  const entries = folderEntries(dir, platform);
+function packFolder(made: MadeFolder, dir: string, platform: Platform, level: number): Buffer {
+  const entries = folderEntries(dir, platform, made.programs);
   return platform === "win-x64" ? writeZip(entries, { level }) : writeTarGz(entries, { level });
 }
 
@@ -265,6 +267,9 @@ export function compareFolders(a: string, b: string): string[] {
   const left = listFolder(a);
   const right = listFolder(b);
   const problems = [...left.problems, ...right.problems];
+  for (const link of new Set([...Object.keys(left.links), ...Object.keys(right.links)])) {
+    if (left.links[link] !== right.links[link]) problems.push(`differs: ${link}`);
+  }
   const names = new Set([...left.files, ...right.files]);
   for (const name of [...names].sort()) {
     const inLeft = left.files.includes(name);
@@ -287,6 +292,9 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
   if (platform === "win-x64" && process.platform !== "win32") {
     throw new Error("win-x64 builds on Windows only: its launchers are compiled with MSVC");
   }
+  if (platform === "darwin-arm64" && process.platform !== "darwin") {
+    throw new Error("darwin-arm64 builds on macOS only: its app is signed with codesign");
+  }
   mkdirSync(work, { recursive: true });
   mkdirSync(dist, { recursive: true });
   log(`build ${identity.version} (${identity.build}) for ${platform}`);
@@ -301,13 +309,15 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
     rmSync(join(dist, name), { force: true });
   }
   const versionFolder = join(dist, platform, identity.version);
-  const manifest = await makeVersionFolder(options, runtime, join(work, "first"), versionFolder);
+  const made = await makeVersionFolder(options, runtime, join(work, "first"), versionFolder);
+  const { manifest } = made;
   log(`version folder: ${versionFolder} (${String(Object.keys(manifest.files).length + 1)} files)`);
 
   const level = options.level ?? 9;
-  const data = packFolder(versionFolder, platform, level);
+  const data = packFolder(made, versionFolder, platform, level);
+  const entries = folderEntries(versionFolder, platform, made.programs);
   const back = platform === "win-x64" ? readZip(data) : readTarGz(data);
-  for (const entry of folderEntries(versionFolder, platform)) {
+  for (const entry of entries) {
     const found = back.find((b) => b.path === entry.path && b.type === "file");
     if (found === undefined || !found.data.equals(entry.data)) {
       throw new Error(`the archive does not hold ${entry.path} as the folder does`);
@@ -316,9 +326,7 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
       throw new Error(`the archive holds ${entry.path} with mode ${found.mode.toString(8)}`);
     }
   }
-  if (
-    back.filter((b) => b.type === "file").length !== folderEntries(versionFolder, platform).length
-  ) {
+  if (back.filter((b) => b.type === "file").length !== entries.length) {
     throw new Error("the archive holds files the folder does not");
   }
   const archive = join(dist, archiveName(identity.version, platform));
@@ -381,9 +389,9 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
       maxRetries: 5,
       retryDelay: 200,
     });
-    await makeVersionFolder(options, runtime, join(work, "second"), again);
+    const second = await makeVersionFolder(options, runtime, join(work, "second"), again);
     const differences = compareFolders(versionFolder, again);
-    if (!packFolder(again, platform, level).equals(data))
+    if (!packFolder(second, again, platform, level).equals(data))
       differences.push(`differs: ${archiveName(identity.version, platform)}`);
     if (differences.length > 0) {
       throw new Error(`the build is not reproducible:\n  ${differences.join("\n  ")}`);

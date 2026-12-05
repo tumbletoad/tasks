@@ -32,6 +32,7 @@ import { acquireLock, LockBusy } from "../hub/lock.ts";
 import { canonicalStatePath, installId } from "../hub/paths.ts";
 import {
   checkVersionFolder,
+  linkProblems,
   listFolder,
   MANIFEST_FILE,
   readVersionManifest,
@@ -229,7 +230,8 @@ function leftoverProblem(folder: string, version: string): string | undefined {
         return `changed: ${path}`;
       }
     }
-    return undefined;
+    // Links listed and not there are a removal that got that far; any other is not the version's.
+    return linkProblems(listing.links, manifest.links).find((p) => !p.startsWith("missing: "));
   } catch (error) {
     return `it cannot be read (${codeOf(error)})`;
   }

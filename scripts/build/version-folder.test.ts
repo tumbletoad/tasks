@@ -10,7 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { checkVersionFolder } from "../../packages/service/src/version/folder.ts";
+import {
+  checkVersionFolder,
+  readVersionManifest,
+} from "../../packages/service/src/version/folder.ts";
 import { buildWeb } from "../../packages/web/build.ts";
 import { repoRoot } from "../run.ts";
 import { readTarGz, readZip, writeTarGz, writeZip } from "./archive.ts";
@@ -24,6 +27,7 @@ import {
   assembleVersionFolder,
   executables,
   folderEntries,
+  programsOf,
   machinePathNeedles,
   plannedFiles,
   scanForMachinePaths,
@@ -74,11 +78,8 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     expect(plan("darwin-arm64")).toEqual(
       [...common, "bin/ttasks", "bin/ttasks-launchd", "runtime/node"].sort(),
     );
-    // The desktop window's binary and Chromium's helpers keep their exec bit too.
+    // The desktop window's programs carry their own bit (the app says which, from Electron's zip).
     expect([...executables("linux-x64")].sort()).toEqual([
-      "app/chrome-sandbox",
-      "app/chrome_crashpad_handler",
-      "app/ttasks-app",
       "bin/ttasks",
       "bin/ttasks-launchd",
       "runtime/node",
@@ -86,7 +87,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     expect(executables("win-x64").size).toBe(0);
   });
 
-  test("a macOS folder carries the launchd wrapper with the exec bit, a Linux one does not", () => {
+  test("a macOS folder carries the launchd wrapper with the exec bit, a Linux one does not; the app's programs keep theirs and its links stay out of the archive", () => {
     // Stand-in runtime and bundle files: this test checks placement and modes, not that they run.
     const bundleOut = join(work, "fake-bundle");
     const libFiles = ["lib/bridge.mjs", "lib/ttasks.mjs", "lib/mcp-offline.json", "lib/shim.mjs"];
@@ -124,9 +125,28 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
         ui: { out: uiOut, files: ["assets/index-abc123.js", "index.html", ...uiRoot] },
         thirdParty: "none\n",
         repoRoot,
+        app: app(platform),
       });
-      return folderEntries(folder, platform);
+      return folderEntries(folder, platform, programsOf(platform, app(platform)));
     };
+    const app = (platform: "darwin-arm64" | "linux-arm64") => ({
+      files: appFiles,
+      links: platform === "darwin-arm64" ? appLinks : new Map<string, string>(),
+    });
+    const framework = "TTasks.app/Contents/Frameworks/L.framework";
+    const appFiles = new Map([
+      ["TTasks.app/Contents/MacOS/TTasks", { data: Buffer.from("app\n"), exec: true }],
+      [`${framework}/Versions/A/L`, { data: Buffer.from("library\n"), exec: true }],
+      ["LICENSE", { data: Buffer.from("licence\n"), exec: false }],
+    ]);
+    const appLinks = new Map(
+      process.platform === "win32"
+        ? []
+        : [
+            [`${framework}/L`, "Versions/Current/L"],
+            [`${framework}/Versions/Current`, "A"],
+          ],
+    );
     const mac = assemble("darwin-arm64");
     const wrapper = mac.find((e) => e.path === "bin/ttasks-launchd");
     expect(wrapper?.data.toString()).toBe(LAUNCHD_WRAPPER);
@@ -137,6 +157,17 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     expect(mac.find((e) => e.path === "ui/assets/index-abc123.js")?.mode).toBe(0o644);
     expect(mac.map((e) => e.path)).toContain("ui/index.html");
     expect(assemble("linux-arm64").map((e) => e.path)).not.toContain("bin/ttasks-launchd");
+    expect(mac.find((e) => e.path === "app/TTasks.app/Contents/MacOS/TTasks")?.mode).toBe(0o755);
+    expect(mac.find((e) => e.path === "app/LICENSE")?.mode).toBe(0o644);
+    // The links are manifest.json's, never the archive's.
+    expect(mac.map((e) => e.path).filter((p) => p.startsWith(`app/${framework}/`))).toEqual([
+      `app/${framework}/Versions/A/L`,
+    ]);
+    const folder = join(work, "fake-darwin-arm64", "0.1.0");
+    expect(readVersionManifest(folder).links ?? {}).toEqual(
+      Object.fromEntries([...appLinks].map(([path, target]) => [`app/${path}`, target])),
+    );
+    expect(checkVersionFolder(folder)).toEqual([]);
   });
 
   test("a version and a build label must fit current, the app version and the log", () => {
@@ -300,7 +331,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
       expect(checkVersionFolder(folder)).toEqual([]);
       expect(readFileSync(join(folder, "manifest.json"), "utf8")).toContain('"protocol": {');
 
-      const entries = folderEntries(folder, host);
+      const entries = folderEntries(folder, host, programsOf(host, undefined));
       const archive =
         host === "win-x64" ? writeZip(entries, { level: 0 }) : writeTarGz(entries, { level: 0 });
       const back = host === "win-x64" ? readZip(archive) : readTarGz(archive);
