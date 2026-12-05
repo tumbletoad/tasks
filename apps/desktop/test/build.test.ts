@@ -1,11 +1,12 @@
 // The Windows executables as the build makes them (build.ts): our icon and version resource in
 // Electron's executable, and our icon in the launchers. On Windows, a copy of Node's own executable
-// stands in for Electron's: it has an icon group and a version resource too.
+// stands in for Electron's: it has an icon group and a version resource too. And the Mac app's
+// Info.plist and icon.
 import { readFileSync } from "node:fs";
-import { PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
+import { DESKTOP_APP_ID, PRODUCT_NAME, PUBLISHER } from "@ttasks/brand";
 import * as ResEdit from "resedit";
 import { describe, expect, test } from "vitest";
-import { APP_EXE, windowsExecutable, withIcon } from "../build.ts";
+import { APP_EXE, MAC_ICON, macIcon, macInfoPlist, windowsExecutable, withIcon } from "../build.ts";
 
 const iconGroups = (data: Buffer) =>
   ResEdit.Resource.IconGroupEntry.fromEntries(
@@ -57,4 +58,71 @@ describe("[A2.desktop.windows-exe] the Windows window's executable carries TTask
       ).toBe("Node.js");
     },
   );
+});
+
+/** The part of Electron's own Info.plist that macInfoPlist changes, as Electron ships it. */
+const ELECTRON_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Electron</string>
+	<key>CFBundleExecutable</key>
+	<string>Electron</string>
+	<key>CFBundleIconFile</key>
+	<string>electron.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.github.Electron</string>
+	<key>CFBundleName</key>
+	<string>Electron</string>
+	<key>CFBundleShortVersionString</key>
+	<string>44.10.1</string>
+	<key>CFBundleVersion</key>
+	<string>44.10.1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+</dict>
+</plist>
+`;
+
+/** A plist's string values, by key. */
+function plistStrings(xml: string): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const m of xml.matchAll(/<key>(\w+)<\/key>\s*<string>([^<]*)<\/string>/g)) {
+    values[m[1] ?? ""] = m[2] ?? "";
+  }
+  return values;
+}
+
+describe("[A2.desktop.mac-app] the Mac app is TTasks in the menu bar, the Dock and Finder", () => {
+  test("its Info.plist names TTasks, its identifier, icon and version, and keeps Electron's executable", () => {
+    expect(plistStrings(macInfoPlist(ELECTRON_PLIST, { version: "0.4.0", build: "abc" }))).toEqual({
+      CFBundleDisplayName: PRODUCT_NAME,
+      CFBundleExecutable: "Electron",
+      CFBundleIconFile: MAC_ICON,
+      CFBundleIdentifier: DESKTOP_APP_ID,
+      CFBundleName: PRODUCT_NAME,
+      CFBundleShortVersionString: "0.4.0",
+      CFBundleVersion: "0.4.0",
+      LSApplicationCategoryType: "public.app-category.productivity",
+    });
+  });
+
+  test("an Info.plist without a key it sets is refused, not half changed", () => {
+    expect(() =>
+      macInfoPlist("<plist><dict></dict></plist>", { version: "0.4.0", build: "abc" }),
+    ).toThrow(/CFBundleName/);
+  });
+
+  test("its icon holds a PNG for each size macOS asks for, 16 to 1024", () => {
+    const icns = macIcon();
+    expect(icns.toString("ascii", 0, 4)).toBe("icns");
+    expect(icns.readUInt32BE(4)).toBe(icns.length);
+    const sizes: number[] = [];
+    for (let at = 8; at < icns.length; at += icns.readUInt32BE(at + 4)) {
+      const png = icns.subarray(at + 8, at + icns.readUInt32BE(at + 4));
+      expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
+      sizes.push(png.readUInt32BE(16));
+    }
+    expect([...new Set(sizes)].sort((a, b) => a - b)).toEqual([16, 32, 64, 128, 256, 512, 1024]);
+  });
 });

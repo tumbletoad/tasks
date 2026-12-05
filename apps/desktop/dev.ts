@@ -1,36 +1,82 @@
 // `pnpm desktop`: the window from source, against the service of this checkout (`pnpm ttasks`).
 // It bundles resources/app into apps/desktop/dist/app, unpacks the pinned Electron for this machine
 // into apps/desktop/.electron (both git-ignored), and starts it with TTASKS_DESKTOP_CLI naming the
-// source command line, so the sign-in runs `pnpm ttasks open --print-url --json`.
+// source command line, so the sign-in runs `pnpm ttasks open --print-url --json`. On a Mac Electron's
+// app is unpacked as TTasks.app with TTasks's name, identifier and icon, so the menu bar and the
+// Dock show TTasks; its executable keeps Electron's name, which is what keeps it a development run.
 //
 // It opens a visible window: run it under a virtual display (`xvfb-run pnpm desktop`) wherever a
 // person works at the screen and did not ask for one.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { envVar } from "@ttasks/brand";
 import { readZip } from "../../packages/service/src/version/archive.ts";
-import { appResources, DESKTOP_DIR, ELECTRON_PIN, fetchElectron } from "./build.ts";
+import {
+  appResources,
+  DESKTOP_DIR,
+  ELECTRON_PIN,
+  type ElectronPlatform,
+  fetchElectron,
+  MAC_APP,
+  MAC_ICON,
+  macIcon,
+  macInfoPlist,
+} from "./build.ts";
 
 const platform = `${process.platform}-${process.arch}`;
-if (platform !== "linux-x64" && platform !== "linux-arm64" && platform !== "win32-x64") {
+if (!Object.hasOwn(ELECTRON_PIN.platforms, platform)) {
   throw new Error(`pnpm desktop has no pinned Electron for ${platform}`);
 }
-const electronDir = join(DESKTOP_DIR, ".electron", `${ELECTRON_PIN.version}-${platform}`);
-const binary = join(electronDir, process.platform === "win32" ? "electron.exe" : "electron");
+const pinned = platform as ElectronPlatform;
+const SOURCE = { version: "0.0.0", build: "source" };
+
+/** Electron's executable in its unpacked folder. */
+const BINARY: Record<ElectronPlatform, string> = {
+  "linux-x64": "electron",
+  "linux-arm64": "electron",
+  "win32-x64": "electron.exe",
+  "darwin-arm64": `${MAC_APP}/Contents/MacOS/Electron`,
+};
+
+const electronDir = join(DESKTOP_DIR, ".electron", `${ELECTRON_PIN.version}-${pinned}`);
+const binary = join(electronDir, ...BINARY[pinned].split("/"));
 if (!existsSync(binary)) {
-  const zip = await fetchElectron(platform, join(DESKTOP_DIR, ".electron"));
+  const zip = await fetchElectron(pinned, join(DESKTOP_DIR, ".electron"));
+  // Unpacked beside its place and moved there whole: a run that stopped half-way leaves no app.
+  const part = `${electronDir}.part`;
+  rmSync(part, { recursive: true, force: true });
   for (const entry of readZip(zip)) {
-    if (entry.type !== "file") continue;
-    const to = join(electronDir, ...entry.path.split("/"));
+    const path = entry.path.replace(/^Electron\.app(?=\/|$)/, MAC_APP);
+    const to = join(part, ...path.split("/"));
+    if (entry.type === "directory") {
+      mkdirSync(to, { recursive: true });
+      continue;
+    }
     mkdirSync(dirname(to), { recursive: true });
-    const exec = ["electron", "chrome-sandbox", "chrome_crashpad_handler"].includes(entry.path);
-    writeFileSync(to, entry.data, { mode: exec ? 0o755 : 0o644 });
+    if (entry.type === "symlink") symlinkSync(entry.data.toString("utf8"), to);
+    else if (entry.type === "file")
+      writeFileSync(to, entry.data, { mode: (entry.mode & 0o111) !== 0 ? 0o755 : 0o644 });
   }
+  if (pinned === "darwin-arm64") {
+    const contents = join(part, MAC_APP, "Contents");
+    const plist = join(contents, "Info.plist");
+    writeFileSync(plist, macInfoPlist(readFileSync(plist, "utf8"), SOURCE));
+    writeFileSync(join(contents, "Resources", MAC_ICON), macIcon());
+  }
+  renameSync(part, electronDir);
 }
 const appDir = join(DESKTOP_DIR, "dist", "app");
 rmSync(appDir, { recursive: true, force: true });
-for (const [path, data] of await appResources({ version: "0.0.0", build: "source" })) {
+for (const [path, data] of await appResources(SOURCE)) {
   mkdirSync(dirname(join(appDir, path)), { recursive: true });
   writeFileSync(join(appDir, path), data);
 }
