@@ -248,6 +248,7 @@ if (!options.list) {
       ]),
     ),
   );
+  pending.push(timed("unused code", () => runNodeCaptured(binPath("knip"), ["--no-progress"])));
   const formatAll = changed.some((p) => /^\.prettier(rc|ignore)/.test(p));
   const formatFiles = formatAll ? ["."] : existing;
   if (formatFiles.length > 0) {
