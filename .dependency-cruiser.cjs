@@ -1,17 +1,11 @@
-// The repository's dependency rules, checked by `pnpm verify`. They are written against the package
-// layout, so each binds as soon as its package exists. scripts/dependency-rules.test.ts proves
-// they fire on a fixture tree.
+// The repository's dependency rules, checked by `pnpm verify`. Each names a package or folder that
+// exists. scripts/dependency-rules.test.ts proves they fire on a fixture tree.
 
 // Repository code outside node_modules. A package may always import its own files.
 const REPO = "^(apps|packages|scripts|tests|fixtures)/";
 
-// Node built-ins that do I/O. `core` is pure domain logic and imports none of them.
-const IO_BUILTINS =
-  "^(node:)?(fs|fs/promises|net|http|https|http2|child_process|cluster|dgram|dns|dns/promises|" +
-  "tls|os|readline|readline/promises|worker_threads|sqlite|inspector|process|v8|vm|repl|tty)$";
-
 // Test files: *.test.ts and *.test.tsx (the only test file names, see vitest.config.ts), package
-// test/ folders and tests/. The layering rules of brand, contracts, core, client, web and bridge
+// test/ folders and tests/. The layering rules of brand, contracts, client, web and bridge
 // keep shipped code small and pure, so they do not bind tests, which may use testkit, fixtures and
 // I/O.
 const TEST_FILE = "(\\.test\\.tsx?$|/test/|^tests/)";
@@ -35,20 +29,6 @@ module.exports = {
       severity: "error",
       from: { path: "^packages/(brand|contracts|files)/", pathNot: TEST_FILE },
       to: { path: REPO, pathNot: "^packages/$1/" },
-    },
-    {
-      name: "core-only-contracts",
-      comment: "core depends on contracts only.",
-      severity: "error",
-      from: { path: "^packages/core/", pathNot: TEST_FILE },
-      to: { path: REPO, pathNot: "^packages/(core|contracts)/" },
-    },
-    {
-      name: "core-no-io",
-      comment: "core does no I/O, so it imports no I/O built-ins.",
-      severity: "error",
-      from: { path: "^packages/core/", pathNot: TEST_FILE },
-      to: { dependencyTypes: ["core"], path: IO_BUILTINS },
     },
     {
       name: "only-storage-node-sqlite",
