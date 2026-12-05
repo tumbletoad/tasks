@@ -60,6 +60,14 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     }
   });
 
+  test("[A2.3.10.cli.help.lines] each command in the list says what it does in a line of its own, so two that share an operation tell apart", () => {
+    const lines = shortHelp()
+      .split("\n")
+      .flatMap((line) => /^ {2}\S+ {2,}(.+)$/.exec(line)?.[1] ?? []);
+    expect(lines.length).toBe(new Set(COMMANDS).size);
+    expect(new Set(lines).size).toBe(lines.length);
+  });
+
   test("every command the router takes is in the table, so none is left without help", () => {
     // The router is main.ts's one switch: each of its cases is a command a person can type.
     const router = readFileSync(fileURLToPath(new URL("./main.ts", import.meta.url)), "utf8");
