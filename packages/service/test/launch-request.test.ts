@@ -27,13 +27,16 @@ import {
   type SpawnRequest,
   type SpawnedProcess,
 } from "@ttasks/launch";
-import { FAKE_CLI_AGENT, posixProcesses, type CliAgentReport } from "@ttasks/testkit";
+import { FAKE_CLI_AGENT, posixProcesses, SHIM_RUNS, type CliAgentReport } from "@ttasks/testkit";
 import { opCall } from "../src/ops/index.ts";
 import { bridge, type HostPatch } from "./agents.ts";
 import { instanceToml, tempRoot, waitFor } from "./harness.ts";
 import { bridgeContext } from "./mcp-helpers.ts";
 import { classSession, errorOf, grantHome } from "./ops-helpers.ts";
 import { CLI_BIN, LONG_MS, ShimLab } from "./shim-harness.ts";
+
+/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
+const testShim = test.skipIf(!SHIM_RUNS);
 
 const WINDOWS = process.platform === "win32";
 const DAY_MS = 24 * 60 * 60_000;
@@ -423,7 +426,7 @@ async function expectOnTask(
 
 describe("[A4.5.routes.request] what a person types before Open is on the task at the click, reaches the agent through TTasks, and never a command line, a link, a log or a file outside the space", () => {
   for (const instance of ["claude", "codex"] as const) {
-    test(
+    testShim(
       `${instance}'s terminal route: the brief points at the request, the fake agent reads it with show --launch, the same each time, and the rest is in the note`,
       { timeout: 600_000 },
       async () => {
@@ -460,7 +463,7 @@ describe("[A4.5.routes.request] what a person types before Open is on the task a
     );
   }
 
-  test(
+  testShim(
     "a second Open of the app while its launch opens or its agent runs is that launch, and its words are a note of the person's; Open another starts a second session",
     { timeout: 600_000 },
     async () => {

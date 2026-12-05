@@ -38,11 +38,17 @@ import {
   interactiveAgentArgv,
   readJsonLines,
   type InteractiveAgentReport,
+  SHIM_RUNS,
 } from "@ttasks/testkit";
 import { readLog, waitFor } from "./harness.ts";
 import { LONG_MS, ShimLab, shimSession, type LabOptions } from "./shim-harness.ts";
 
 const WINDOWS = process.platform === "win32";
+/** Open's terminal adapters serve Linux and Windows; macOS has none yet (TerminalLauncher.ready). */
+const ADAPTERS = process.platform !== "darwin";
+const testAdapters = test.skipIf(!ADAPTERS);
+/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
+const testShim = test.skipIf(!SHIM_RUNS);
 /** Where the fake machine keeps each terminal. */
 const WINDOWS_APPS = "C:\\fake-local\\Microsoft\\WindowsApps";
 const WT = `${WINDOWS_APPS}\\wt.exe`;
@@ -237,7 +243,7 @@ function identityOf(path: string): string {
 }
 
 describe("[A4.5.terminal.service] the service's terminal adapters, with fake terminals and a real shim", () => {
-  test(
+  testAdapters(
     "the fake terminal receives only ttasks shim <ticket>; a client that exits 0 at once and whose shim claims later gives one window and Confirmed",
     { timeout: 300_000 },
     async () => {
@@ -354,7 +360,7 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
     },
   );
 
-  test(
+  testAdapters(
     "a handoff client that exits non-zero is ambiguous: still one window, and its shim's claim confirms",
     { timeout: 300_000 },
     async () => {
@@ -379,7 +385,7 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
     },
   );
 
-  test.runIf(!WINDOWS)(
+  test.runIf(!WINDOWS && ADAPTERS)(
     "a direct terminal that dies at once before any claim: its ticket is revoked and refused, and the next terminal's shim claims",
     { timeout: 300_000 },
     async () => {
@@ -431,7 +437,7 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
     },
   );
 
-  test.runIf(!WINDOWS)(
+  test.runIf(!WINDOWS && ADAPTERS)(
     "without a working user manager the terminal starts detached in a session of its own, outside any scope",
     { timeout: 300_000 },
     async () => {
@@ -557,7 +563,7 @@ const HOSTILE_FOLDERS = WINDOWS
     ];
 
 describe("[A4.5.terminal.hostile] hostile titles and folders reach the fake agent byte for byte or are refused", () => {
-  test(
+  testAdapters(
     "titles: in the agent's argv exactly, never in a terminal's argv; one too long for the OS is refused before an agent starts",
     { timeout: 300_000 },
     async () => {
@@ -609,7 +615,7 @@ describe("[A4.5.terminal.hostile] hostile titles and folders reach the fake agen
     },
   );
 
-  test(
+  testAdapters(
     "folders: the agent works in exactly the folder, by path and by identity, or the launch is refused and no agent starts",
     { timeout: 300_000 },
     async () => {
@@ -750,7 +756,7 @@ function folderEnvironment(): {
 }
 
 describe("[A4.5.environment.login-shell] via_login_shell: a fresh snapshot in the task's folder, and the agent still starts directly", () => {
-  test(
+  testShim(
     "the dispatch step takes the person's login shell in the resolved folder; the agent starts directly with that environment, scrubbed, and in the checked folder",
     { timeout: 300_000 },
     async () => {
@@ -786,7 +792,7 @@ describe("[A4.5.environment.login-shell] via_login_shell: a fresh snapshot in th
     },
   );
 
-  test.runIf(!WINDOWS)(
+  test.runIf(!WINDOWS && SHIM_RUNS)(
     "a restart between the dispatch and the claim: the claim takes the folder's snapshot again, never the shared base",
     { timeout: 300_000 },
     async () => {
