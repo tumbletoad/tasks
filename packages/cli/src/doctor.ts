@@ -662,8 +662,7 @@ function updateCheck(state: string, installFile: string): Check {
     return {
       id: "update",
       status: "warn",
-      detail:
-        `An update is running, or one was cut off: the service finishes it, or ${CLI_NAME} update --repair does.`,
+      detail: `An update is running, or one was cut off: the service finishes it, or ${CLI_NAME} update --repair does.`,
     };
   }
   let last: Record<string, unknown> | undefined;

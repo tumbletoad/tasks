@@ -233,7 +233,7 @@ function statusParts(result: Status, surface: Surface): Part[] {
         data: true,
         total: routines.length + (section.routines_more ?? 0),
         title: (kept, total) =>
-          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by ${surface.person ? "you" : "the user"}:`,
+          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by ${surface.face === "cli" && surface.person ? "you" : "the user"}:`,
         units: routines.map((r) => [
           `  ${join(r.ref, r.due < result.date ? `late, due ${r.due}` : `due ${withWeekday(r.due)}${r.at === undefined ? "" : ` ${r.at}`}`, r.title)}`,
         ]),
