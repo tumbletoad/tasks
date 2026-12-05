@@ -147,6 +147,33 @@ const settled = (page: Page) =>
       }),
   );
 
+/**
+ * Turns the wheel and waits for the scroll it started to end. The browser's scroll may still run
+ * where the page already stands still at its end (Chromium on macOS), and go on once the list
+ * grows; a turn that scrolls nothing ends with no event, so a second without one ends the wait.
+ */
+async function wheel(page: Page, by: number): Promise<void> {
+  type Waits = Window & { scrollEnded?: Promise<void> };
+  await page.evaluate(() => {
+    (window as Waits).scrollEnded = new Promise((resolve) => {
+      addEventListener(
+        "scrollend",
+        () => {
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  });
+  await page.mouse.wheel(0, by);
+  await page.evaluate(() =>
+    Promise.race([
+      (window as Waits).scrollEnded,
+      new Promise<void>((resolve) => setTimeout(resolve, 1_000)),
+    ]),
+  );
+}
+
 /** Where the row under the pointer is, and the page's scroll. */
 const underPointer = (page: Page, y: number) =>
   page.evaluate((py) => {
@@ -241,7 +268,7 @@ test.describe("[A7.3.12.m5-05.e2e.finished] Completed holds every finished task"
     for (let wheels = 0; (await more.count()) > 0; wheels += 1) {
       expect(wheels).toBeLessThan(2_000);
       gate.close();
-      await page.mouse.wheel(0, 1_500);
+      await wheel(page, 1_500);
       await settled(page);
       // The list's end within a screen below: the next page is asked for.
       const near = await more.evaluate(

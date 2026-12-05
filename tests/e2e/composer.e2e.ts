@@ -12,6 +12,7 @@ import {
   answerOf,
   axeFound,
   eachTheme,
+  LINE_END,
   openTask,
   picture,
   showsSpace,
@@ -373,7 +374,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await page.reload();
     await expect(composer).toHaveValue("Change the brief: before Friday", { timeout: SLOW_MS });
     await composer.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" please");
     await expect(composer).toHaveValue("Change the brief: before Friday please");
 
@@ -385,7 +386,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       reached = await composer.evaluate((element) => element === document.activeElement);
     }
     expect(reached).toBe(true);
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type("!");
     await expect(composer).toHaveValue("Change the brief: before Friday please!");
     release();
@@ -791,7 +792,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect(other).toHaveValue(`Ask Ana about the seeds (${tag})`, { timeout: SLOW_MS });
     // Typed on in the first tab: the second, where nobody types, follows.
     await composer.focus();
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" and the bulbs");
     await expect(other).toHaveValue(`Ask Ana about the seeds (${tag}) and the bulbs`);
 
@@ -913,7 +914,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const title = row.locator('[data-part="window-title"]');
     await title.focus();
     await page.keyboard.press("F2");
-    await page.keyboard.press("End");
+    await page.keyboard.press(LINE_END);
     await page.keyboard.type(" and the gate");
     await page.keyboard.press("Enter");
     await row

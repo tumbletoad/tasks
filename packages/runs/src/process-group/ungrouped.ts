@@ -11,7 +11,8 @@
 // own handle, which ends it also when taskkill could not. The group is signalled only while its ID
 // is the run's: while the agent lives, and once, when its exit is seen, which ends what it left in
 // its group. Later, and after a restart, the ID may be another program's, so no group is
-// signalled. A process that left the group and lost its parent (a daemon) is not found. When the
+// signalled. A process that left the group and lost its parent (a daemon) is not found; on macOS,
+// with no tree to walk, no process that left the group is, so it can outlive Stop. When the
 // service ends, the agent's stdin ends, which ends an agent that reads its protocol from there; on
 // Windows the agent itself ends with the service too (Node holds its own children in a job), but
 // what the agent started does not.

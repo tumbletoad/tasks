@@ -1,12 +1,13 @@
 // A process's identity as the OS records it: the start time read for a real child
 // process, the same on every read, another for another process, and none once it has ended. The
-// Linux reader also runs on every OS against a fake /proc.
+// Linux reader also runs on every OS against a fake /proc, and the macOS reader against `ps`'s output.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
   linuxStartTime,
+  macStartTimes,
   ownStartTime,
   powershellPath,
   ProcessCheckFailed,
@@ -15,7 +16,7 @@ import {
 import { START_TIME } from "../src/shim/wire.ts";
 import { tempFolder } from "./stores.ts";
 
-const REAL = process.platform === "linux" || process.platform === "win32";
+const REAL = ["linux", "win32", "darwin"].includes(process.platform);
 const temps: { remove: () => void }[] = [];
 afterEach(() => {
   for (const t of temps.splice(0)) t.remove();
@@ -26,6 +27,8 @@ describe("[A4.5.shim.process-identity] start times as the OS records them", () =
     "the same process reads the same, another process another, an ended one none",
     { timeout: 120_000 },
     async () => {
+      // macOS counts whole seconds: the child starts in a later second than this process.
+      while (process.uptime() < 1.5) await new Promise((resolve) => setTimeout(resolve, 100));
       const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1e9)"], {
         stdio: "ignore",
         windowsHide: true,
@@ -78,8 +81,58 @@ describe("[A4.5.shim.process-identity] start times as the OS records them", () =
     expect(linuxStartTime(13, proc)).toBeUndefined();
   });
 
+  test("macOS: ps's start in UTC, to the second; a zombie has ended; a line it cannot read fails", () => {
+    const listed = (stdout: string) => ({ code: 0, stdout, stderr: "", overflowed: false });
+    const output = [
+      "  101 Sat Dec  5 03:45:32 2026     Ss  ",
+      "  102 Mon Mar 30 01:00:00 2026     S+",
+      "  103 Sat Dec  5 05:00:00 2026     Z",
+      "  104 Thu Jan  1 00:00:00 1970     R",
+      "",
+    ].join("\n");
+    expect(macStartTimes(listed(output), [101, 102, 103])).toEqual(
+      new Map([
+        [101, "darwin:1796442332"],
+        [102, "darwin:1774832400"],
+      ]),
+    );
+    for (const time of macStartTimes(listed(output), [101, 102]).values()) {
+      expect(time).toMatch(START_TIME);
+    }
+    expect(() => macStartTimes(listed("  101 Sam Dez  5 03:45:32 2026  Ss\n"), [101])).toThrow(
+      ProcessCheckFailed,
+    );
+    expect(() => macStartTimes(listed("  101 5 Dec 2026\n"), [101])).toThrow(ProcessCheckFailed);
+  });
+
+  test("macOS: none is gone only when ps exits 1 saying nothing; every other answer cannot tell", () => {
+    const line = "  101 Sat Dec  5 03:45:32 2026     Ss\n";
+    const answer = (code: number | null, stdout: string, stderr = "", overflowed = false) =>
+      macStartTimes({ code, stdout, stderr, overflowed }, [101, 102]);
+    // One of the batch exists: it is listed, and the other is gone.
+    expect(answer(0, line)).toEqual(new Map([[101, "darwin:1796442332"]]));
+    expect(answer(1, "")).toEqual(new Map());
+    for (const [code, stdout, stderr, overflowed] of [
+      // ps could not read the process table, said so, and exited 0.
+      [0, "", "ps: Failure calling sysctl: Cannot allocate memory\n", false],
+      [0, line, "ps: Failure calling sysctl\n", false],
+      [0, "", "", false],
+      [1, "", "ps: process id too large: 999999999999\n", false],
+      [1, line, "", false],
+      [2, "", "", false],
+      [null, "", "", false],
+      // More output than is read: the part kept could leave out a live process.
+      [0, line, "", true],
+      [1, "", "", true],
+    ] as const) {
+      expect(() => answer(code, stdout, stderr, overflowed), JSON.stringify(stderr)).toThrow(
+        ProcessCheckFailed,
+      );
+    }
+  });
+
   test("an OS without an exact check says so, and is never read as a gone process", async () => {
-    await expect(startTimes([1], "darwin")).rejects.toBeInstanceOf(ProcessCheckFailed);
+    await expect(startTimes([1], "freebsd")).rejects.toBeInstanceOf(ProcessCheckFailed);
     expect(powershellPath({ systemroot: "D:\\Win" })).toBe(
       "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
     );

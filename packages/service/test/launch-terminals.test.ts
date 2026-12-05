@@ -38,7 +38,6 @@ import {
   interactiveAgentArgv,
   readJsonLines,
   type InteractiveAgentReport,
-  SHIM_RUNS,
 } from "@ttasks/testkit";
 import { readLog, waitFor } from "./harness.ts";
 import { LONG_MS, ShimLab, shimSession, type LabOptions } from "./shim-harness.ts";
@@ -47,8 +46,6 @@ const WINDOWS = process.platform === "win32";
 /** Open's terminal adapters serve Linux and Windows; macOS has none yet (TerminalLauncher.ready). */
 const ADAPTERS = process.platform !== "darwin";
 const testAdapters = test.skipIf(!ADAPTERS);
-/** Needs a shim that starts an agent, which macOS cannot run yet (testkit's SHIM_RUNS). */
-const testShim = test.skipIf(!SHIM_RUNS);
 /** Where the fake machine keeps each terminal. */
 const WINDOWS_APPS = "C:\\fake-local\\Microsoft\\WindowsApps";
 const WT = `${WINDOWS_APPS}\\wt.exe`;
@@ -756,7 +753,7 @@ function folderEnvironment(): {
 }
 
 describe("[A4.5.environment.login-shell] via_login_shell: a fresh snapshot in the task's folder, and the agent still starts directly", () => {
-  testShim(
+  test(
     "the dispatch step takes the person's login shell in the resolved folder; the agent starts directly with that environment, scrubbed, and in the checked folder",
     { timeout: 300_000 },
     async () => {
@@ -792,7 +789,7 @@ describe("[A4.5.environment.login-shell] via_login_shell: a fresh snapshot in th
     },
   );
 
-  test.runIf(!WINDOWS && SHIM_RUNS)(
+  test.runIf(!WINDOWS && ADAPTERS)(
     "a restart between the dispatch and the claim: the claim takes the folder's snapshot again, never the shared base",
     { timeout: 300_000 },
     async () => {

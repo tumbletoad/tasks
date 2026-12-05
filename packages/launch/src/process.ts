@@ -1,4 +1,4 @@
-// A process's identity: its PID and its start time exactly as the OS records it.
+// A process's identity: its PID and its start time as the OS records it.
 // A PID alone is reused once its process has ended; a PID with the start time names one process
 // for as long as the OS runs. The attachment credential is bound to both, so a reused PID is
 // never taken for the shim, and the credential ends with the process.
@@ -12,10 +12,12 @@
 //   a batch of PIDs at once: about 170 ms per call on Windows 11. A PID that `process.kill(pid,
 //   0)` finds gone skips it. PowerShell is started by its full path under SystemRoot, without a
 //   shell, and its script holds only integers checked here.
-// - macOS (no Mac yet, not built and not tested): the exact start time is `proc_pidinfo` with
-//   PROC_PIDTBSDINFO (`pbi_start_tvsec`, `pbi_start_tvusec`) or sysctl KERN_PROC_PID
-//   (`kp_proc.p_starttime`), both native calls; `ps -o lstart=` gives whole seconds only, which is
-//   not exact. Until a native helper exists the check throws ProcessCheckFailed on macOS.
+// - macOS: `ps -o pid=,lstart=,stat=` for a batch of PIDs at once, a few milliseconds a call, as
+//   `darwin:<seconds since 1970>`. The kernel keeps the start as an absolute time, and `ps` is run
+//   with LC_ALL=C and TZ=UTC, so the identity does not change with the person's time zone or with
+//   daylight saving. A zombie (state Z) has ended. Its limit is whole seconds: a PID reused within
+//   the second its process started would read as that process, but macOS gives PIDs out in turn,
+//   so that takes every PID used up within one second.
 //
 // This module imports Node built-ins only: the shim loads it to read its own start time.
 import { spawn } from "node:child_process";
@@ -152,6 +154,98 @@ export async function windowsStartTimes(
   return out;
 }
 
+/** How long one `ps` read may take before it is killed and the check fails. */
+export const MAC_READ_MS = 15_000;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// `ps`'s lstart in the C locale, `Sat Dec  5 03:45:32 2026`, then the state, `Ss`.
+const MAC_LINE =
+  /^\s*(\d{1,10}) [A-Z][a-z]{2} ([A-Z][a-z]{2}) {1,2}(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4}) +(\S+)\s*$/;
+
+/** What one `ps` call answered; `overflowed` when its output passed what is read. */
+export interface PsAnswer {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly overflowed: boolean;
+}
+
+/**
+ * macOS: `darwin:<seconds>` per live PID of `pids` from what `ps` answered. Two answers are read:
+ * exit 1 with nothing on either stream, when none of them exists, and exit 0 with a listing and
+ * nothing on stderr, which names every one that exists. `ps` reports a process table it could not
+ * read on stderr and still exits 0, so every other answer, and a line that does not parse, throws
+ * ProcessCheckFailed: a live process is never taken for gone.
+ */
+export function macStartTimes(answer: PsAnswer, pids: readonly number[]): Map<number, string> {
+  const { code, stdout, stderr } = answer;
+  if (!answer.overflowed && code === 1 && stdout === "" && stderr === "") return new Map();
+  if (answer.overflowed || code !== 0 || stderr !== "" || stdout.trim() === "") {
+    throw new ProcessCheckFailed("ps could not read the start times");
+  }
+  const out = new Map<number, string>();
+  for (const line of stdout.split("\n")) {
+    if (line.trim() === "") continue;
+    const match = MAC_LINE.exec(line);
+    const month = MONTHS.indexOf(match?.[2] ?? "");
+    if (match === null || month < 0) {
+      throw new ProcessCheckFailed("ps listed a process in an unexpected form");
+    }
+    const [, pid, , day, hours, minutes, seconds, year, state] = match;
+    if (state?.startsWith("Z") === true) continue;
+    const at = Date.UTC(
+      Number(year),
+      month,
+      Number(day),
+      Number(hours),
+      Number(minutes),
+      Number(seconds),
+    );
+    if (pids.includes(Number(pid))) out.set(Number(pid), `darwin:${String(at / 1000)}`);
+  }
+  return out;
+}
+
+/** How much of `ps`'s output is read: far more than a batch of PIDs prints. */
+const MAC_OUTPUT_LIMIT = 1_000_000;
+
+/** macOS: the start times of `pids`, read by one `ps` call. */
+async function macosStartTimes(pids: readonly number[]): Promise<Map<number, string>> {
+  const wanted = validPids(pids);
+  if (wanted.length === 0) return new Map();
+  const answer = await new Promise<PsAnswer>((resolve, reject) => {
+    const child = spawn("/bin/ps", ["-o", "pid=,lstart=,stat=", "-p", wanted.join(",")], {
+      env: { LC_ALL: "C", TZ: "UTC" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    let overflowed = false;
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      if (stdout.length + chunk.length > MAC_OUTPUT_LIMIT) overflowed = true;
+      else stdout += chunk;
+    });
+    child.stderr.on("data", (chunk: string) => {
+      if (stderr.length < 10_000) stderr += chunk;
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new ProcessCheckFailed("Reading process start times took too long"));
+    }, MAC_READ_MS);
+    child.on("error", () => {
+      clearTimeout(timer);
+      reject(new ProcessCheckFailed("ps could not be started"));
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr, overflowed });
+    });
+  });
+  return macStartTimes(answer, wanted);
+}
+
 /** The start times of `pids` as this OS records them. Throws ProcessCheckFailed when it cannot tell. */
 export async function startTimes(
   pids: readonly number[],
@@ -167,6 +261,7 @@ export async function startTimes(
     return out;
   }
   if (platform === "win32") return windowsStartTimes(pids, env);
+  if (platform === "darwin") return macosStartTimes(pids);
   throw new ProcessCheckFailed("This OS has no exact process start time check yet");
 }
 
