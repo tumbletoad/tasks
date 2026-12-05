@@ -33,7 +33,6 @@
     "windows-install-smoke": "node tests/desktop/smoke-windows-install.ts",
     "crash": "node tests/crash/cli.ts",
     "phone-emulator": "node tests/phone/emulator.ts",
-    "trial": "node tests/trial/run.ts",
     "node-version": "node -p process.version"
   },
   "devDependencies": {
