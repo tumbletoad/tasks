@@ -41,8 +41,12 @@ function lockfileSha256(file: string): string {
 }
 
 describe("[A2.3.12.1.build.node-download] the Node runtime is the verified official download", () => {
-  test("the pin names .node-version, SQLite 3.54.1, nodejs.org and a keyring at a commit", () => {
-    const pinned = readFileSync(join(repoRoot, ".node-version"), "utf8").trim();
+  test("the pin names the Node pnpm runs, SQLite 3.54.1, nodejs.org and a keyring at a commit", () => {
+    const pinned = (
+      JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")) as {
+        devEngines: { runtime: { version: string } };
+      }
+    ).devEngines.runtime.version;
     expect(pin.version).toBe(pinned);
     expect(pin.sqlite).toBe("3.54.1");
     expect(pin.base).toBe(`https://nodejs.org/dist/v${pinned}/`);
