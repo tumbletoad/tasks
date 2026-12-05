@@ -144,6 +144,11 @@ export function SidebarEdge({
       onPointerMove={(event) => {
         const held = drag.current;
         if (held === undefined) return;
+        // A button let go where the page heard no release (outside the window): the drag is over.
+        if (event.buttons === 0) {
+          end(event);
+          return;
+        }
         held.to = held.from + event.clientX - held.x;
         set(held.to, false);
       }}

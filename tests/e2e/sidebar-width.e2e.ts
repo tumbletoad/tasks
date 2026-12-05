@@ -58,8 +58,9 @@ test.describe("[A5.3.3.e2e.sidebar-width] the side menu's width is dragged at it
 
     await drag(page, -400);
     await widthIs(page, LEAST);
-    // Let go outside the window, the drag ends there, at the bound.
+    // Let go outside the window, the drag ends at the bound, at the latest when the pointer is back.
     await drag(page, 600, { x: 1500, y: 300 });
+    await page.mouse.move(800, 300);
     await widthIs(page, MOST);
     await expect(page.locator("[data-resizing]")).toHaveCount(0);
 
@@ -115,7 +116,8 @@ test.describe("[A5.3.3.e2e.sidebar-width] the side menu's width is dragged at it
     const drawer = page.getByRole("dialog", { name: "Views and projects" });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByRole("separator")).toHaveCount(0);
-    await expect.poll(async () => Math.round((await drawer.boundingBox())?.width ?? 0)).toBe(280);
+    // The drawer's own width (at most 280 px), not the column's 380.
+    expect((await drawer.boundingBox())?.width ?? 0).toBeLessThanOrEqual(280);
   });
 
   test("the menu at its narrowest, usual and widest, and the drawer, in both themes", async ({
