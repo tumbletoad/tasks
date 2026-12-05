@@ -442,8 +442,9 @@ async function shots(page: Page, fresh: FreshWorld, name: string): Promise<void>
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-test.describe("[A7.3.12.e2e.first-press] The welcome shows whole, with the spaces found: nothing arrives after it to move a button from under a press", () => {
-  test.afterEach(() => {
+test.describe("[A7.3.12.e2e.first-press] The welcome and Open folder show whole, with the spaces found: nothing arrives after them to move a button from under a press", () => {
+  test.afterEach(async ({ fresh }) => {
+    await fresh.forgetSpaces();
     for (const folder of theirsMade.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
 
@@ -468,6 +469,39 @@ test.describe("[A7.3.12.e2e.first-press] The welcome shows whole, with the space
     await shots(page, fresh, "first-press-welcome");
     await page.getByRole("button", { name: "I already have a space" }).click();
     await expect(page.getByRole("combobox", { name: "Folder" })).toBeFocused();
+    await page.unroute("**/api/v1/space/found");
+  });
+
+  test("while the spaces found are on their way the switcher's Open folder does not open; once it does, its first press acts", async ({
+    page,
+    fresh,
+  }) => {
+    await theirs(fresh, "harbor", "Harbor", false);
+    await theirs(fresh, "lantern", "Lantern", false);
+    await signIn(page, fresh, "/");
+    await page.getByRole("button", { name: "Open Harbor" }).click();
+    await expect(appsHeading(page)).toBeVisible({ timeout: SLOW_MS });
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await toList(page);
+    await showsSpace(page, "Harbor");
+
+    const held: Route[] = [];
+    await page.route("**/api/v1/space/found", (route) => {
+      held.push(route);
+    });
+    await spaceSwitcher(page, "Harbor").click();
+    await page.getByRole("button", { name: "Open folder" }).click();
+    await expect.poll(() => held.length).toBe(1);
+    // Open now, the list would push its Folder field and buttons down when it comes.
+    const open = page.getByRole("dialog", { name: "Open a space folder" });
+    await expect(open).toHaveCount(0);
+    await shots(page, fresh, "first-press-dialog-asking");
+    await held[0]?.fallback();
+    const lantern = open.getByRole("button", { name: "Open Lantern" });
+    await expect(lantern).toBeVisible();
+    await shots(page, fresh, "first-press-dialog");
+    await lantern.click();
+    await showsSpace(page, "Lantern");
     await page.unroute("**/api/v1/space/found");
   });
 });

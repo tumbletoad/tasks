@@ -23,7 +23,10 @@ const styles = classes(css, [
 
 const NOTHING: Found = { spaces: [] };
 
-/** What was found, once asked: undefined until the answer comes, and nothing when it fails. */
+/**
+ * What was found, asked afresh each time `ask` turns on: undefined until the answer comes, and
+ * nothing when it fails.
+ */
 export function useFoundSpaces(api: Pick<Api, "foundSpaces">, ask = true): Found | undefined {
   const [found, setFound] = useState<Found | undefined>();
   useEffect(() => {
@@ -37,6 +40,7 @@ export function useFoundSpaces(api: Pick<Api, "foundSpaces">, ask = true): Found
     });
     return () => {
       current = false;
+      setFound(undefined);
     };
   }, [api, ask]);
   return found;
