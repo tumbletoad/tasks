@@ -320,19 +320,18 @@ export function linuxPeerUid(
 
 /**
  * macOS, at `auth/redeem`: whether lsof's records for the peer's port hold exactly the client's own
- * end, `127.0.0.1:<peer>->127.0.0.1:<service>`, in a process that is not the service, owned by
- * this user, and no such record of another user. The service's own accepted socket has the
- * reversed tuple and never matches. A PID alone never counts.
+ * end, `127.0.0.1:<peer>->127.0.0.1:<service>`, owned by this user, and no such record of another
+ * user. The service's own accepted socket has the reversed tuple and never matches, also when the
+ * client is the service's own process. A PID alone never counts.
  */
 export function macPeerIsMine(
   records: readonly LsofRecord[],
   peerPort: number,
   servicePort: number,
-  servicePid: number,
   uid: number,
 ): boolean {
   const name = `127.0.0.1:${String(peerPort)}->127.0.0.1:${String(servicePort)}`;
-  const matching = records.filter((r) => r.pid !== servicePid && r.names.includes(name));
+  const matching = records.filter((r) => r.names.includes(name));
   return matching.length > 0 && matching.every((r) => r.uid === uid);
 }
 
@@ -383,6 +382,6 @@ export function osRedeemCheck(platform: NodeJS.Platform = process.platform): Red
       "pun",
     ]);
     if (text === undefined) return false;
-    return macPeerIsMine(parseLsof(text), peerPort, ourPort, process.pid, process.getuid?.() ?? -1);
+    return macPeerIsMine(parseLsof(text), peerPort, ourPort, process.getuid?.() ?? -1);
   };
 }
