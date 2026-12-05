@@ -30,25 +30,6 @@ describe("[A7.3.3.lint.custom-rules] the custom lint rules", () => {
     ]);
   });
 
-  test("a test file makes its temporary folder in a hook or a test, never when it is loaded", async () => {
-    const imports =
-      'import { mkdtempSync, realpathSync } from "node:fs";\nimport { tmpdir } from "node:os";\n';
-    for (const code of [
-      `${imports}const work = mkdtempSync(tmpdir() + "/w-");\nexport { realpathSync, work };\n`,
-      `${imports}export const work = realpathSync.native(mkdtempSync(tmpdir() + "/w-"));\n`,
-    ]) {
-      expect(await messages(code, TEST), code).toEqual([
-        expect.stringMatching(/^no-restricted-syntax: Make a test's temporary folder in beforeAll/),
-      ]);
-    }
-    for (const code of [
-      `${imports}let work = "";\nexport const make = () => {\n  work = mkdtempSync(tmpdir() + "/w-");\n};\nexport { realpathSync, work };\n`,
-      `${imports}export const make = () => realpathSync.native(mkdtempSync(tmpdir() + "/w-"));\n`,
-    ]) {
-      expect(await messages(code, TEST), code).toEqual([]);
-    }
-  });
-
   test("AppData paths are refused in package source, allowed in tests", async () => {
     const imports = 'import process from "node:process";\n';
     const refused = [

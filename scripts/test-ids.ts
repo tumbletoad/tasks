@@ -36,9 +36,11 @@
 //   pnpm ids --check   the check, which pnpm verify runs
 // `--root <dir>` runs one of them on another tree, which the tests use for their fixtures.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { createVitest } from "vitest/node";
+import "../packages/testkit/src/short-temp.ts";
 import { binPath, repoRoot, runNode } from "./run.ts";
 
 const ID_SOURCE = "[A-Z][A-Z0-9]*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+";
@@ -232,9 +234,31 @@ export function describeError(error: unknown): string {
   return "unknown error (it could not be rendered)";
 }
 
+const TEMP_VARIABLES = ["TMPDIR", "TEMP", "TMP"] as const;
+
+/**
+ * Collecting loads each test file and runs none of its hooks, so a folder a file makes as it loads
+ * would stay. Collection, and every process it starts, gets a temporary folder of its own; the call
+ * returned puts the person's back and removes it.
+ */
+function ownTemp(): () => void {
+  const was = TEMP_VARIABLES.map((name) => process.env[name]);
+  const scratch = mkdtempSync(join(tmpdir(), "ttasks-collect-"));
+  for (const name of TEMP_VARIABLES) process.env[name] = scratch;
+  return () => {
+    TEMP_VARIABLES.forEach((name, i) => {
+      const value = was[i];
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = value;
+    });
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  };
+}
+
 /** Collects every test Vitest would run, skipped and todo tests included, without running them. */
 export async function collectTests(root: string = repoRoot): Promise<Collection> {
   const rel = (file: string) => relative(root, file).replaceAll("\\", "/");
+  const restore = ownTemp();
   // allowOnly: false makes Vitest itself fail every test and suite marked .only, as it does in CI.
   const vitest = await createVitest({
     root,
@@ -280,6 +304,7 @@ export async function collectTests(root: string = repoRoot): Promise<Collection>
     return { tests, files: [...new Set(specs.map((s) => rel(s.moduleId)))].sort(), errors };
   } finally {
     await vitest.close();
+    restore();
   }
 }
 
@@ -316,11 +341,17 @@ export function playwrightTests(listing: { suites?: readonly PlaywrightSuite[] }
  */
 export function collectE2e(root: string = repoRoot): Collection {
   if (!existsSync(join(root, E2E_CONFIG))) return { tests: [], files: [], errors: [] };
-  const listed = runNode(
-    binPath("@playwright/test", "playwright"),
-    ["test", "--config", E2E_CONFIG, "--list", "--reporter=json"],
-    { cwd: root, capture: true },
-  );
+  const restore = ownTemp();
+  let listed: ReturnType<typeof runNode>;
+  try {
+    listed = runNode(
+      binPath("@playwright/test", "playwright"),
+      ["test", "--config", E2E_CONFIG, "--list", "--reporter=json"],
+      { cwd: root, capture: true },
+    );
+  } finally {
+    restore();
+  }
   let listing: { suites?: PlaywrightSuite[]; errors?: { message?: string }[] };
   try {
     listing = JSON.parse(listed.stdout) as typeof listing;
