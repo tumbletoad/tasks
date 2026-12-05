@@ -274,9 +274,7 @@ test.describe("[A5.3.12.e2e.press-displaced] A press lands on the task it was ai
     const check = (ref: string) => rowOf(page, ref).locator('[data-part="check"]');
     const aimed = await add("Sort the seed packets", "user");
     // The page's own clock, stopped once the page is in: a change is as recent as the test makes it,
-    // whatever the machine's speed. The page's motion plays on real time, which that clock does
-    // not stop: a row still growing in or sliding is not where it stands, so nothing moves here.
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    // whatever the machine's speed.
     await page.clock.install();
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
