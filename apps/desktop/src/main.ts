@@ -15,6 +15,10 @@
 // window starts again through the install's own command, which starts the installed version's
 // window (`restart`); a reload could only show the status page.
 //
+// On a Mac the window is an app as a Mac user expects: the menu bar's TTasks, File, Edit, View and
+// Window menus, and closing the window hides it while the app stays in the Dock, where a click shows
+// it again as it was; Quit ends it. Elsewhere closing the window ends it.
+//
 // The page is the service's: the window shows that origin and its own status page only. Every other
 // navigation, redirect, subframe, popup, webview and permission is refused; a web link a person
 // clicked opens in their browser.
@@ -27,12 +31,22 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { app, BrowserWindow, ipcMain, Menu, screen, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  type MenuItemConstructorOptions,
+  nativeTheme,
+  screen,
+  session,
+  shell,
+} from "electron";
 import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { commandFolder } from "@ttasks/service/version-folder";
-import { buildArgument, OPEN, RESTART, SCALE, SCALED, SIGN_IN } from "./channels.ts";
+import { buildArgument, OPEN, RESTART, SCALE, SCALED, SIGN_IN, THEME } from "./channels.ts";
 import {
   boundsToOpen,
   checkedTarget,
@@ -53,13 +67,14 @@ import {
   signInArgs,
   spaceOfPath,
   targetOf,
+  themeSourceOf,
   type Build,
   type Place,
   type SignIn,
   type SignInError,
   type Target,
 } from "./rules.ts";
-import { readScale, scaleKeyOf, SCALES, scaleText, stepScale } from "./scale.ts";
+import { readScale, scaleKeyOf, SCALES, scaleText, stepScale, type ScaleStep } from "./scale.ts";
 import { say } from "./words.ts";
 
 /** The page's background (Sumi's), so the window shows no white flash before the page paints. */
@@ -89,6 +104,9 @@ let signingIn = false;
 let lastSignIn = 0;
 let lastGesture = 0;
 let scale = 1;
+/** Set once the app quits: a Mac window that closes then closes, instead of hiding. */
+let quitting = false;
+const MAC = process.platform === "darwin";
 
 /** One word to `ttasks open`, which reads it from the pipe. Nothing else is ever printed. */
 function announce(word: "ready" | "handed"): void {
@@ -304,8 +322,9 @@ function createWindow(target: Target): void {
     autoHideMenuBar: true,
     backgroundColor: BACKGROUND,
     title: PRODUCT_NAME,
-    // On Windows the executable's own icon, drawn at each size: the 512 scaled down blurs.
-    ...(process.platform === "win32" ? {} : { icon: join(__dirname, "icon.png") }),
+    // Windows takes the executable's icon, drawn at each size (the 512 scaled down blurs), and a
+    // Mac the app's.
+    ...(process.platform === "linux" ? { icon: join(__dirname, "icon.png") } : {}),
     webPreferences: {
       // Per window, not per origin: the scale stays on the status page and on a new port.
       zoomMode: "isolated",
@@ -335,9 +354,19 @@ function createWindow(target: Target): void {
   };
   window.on("resize", later);
   window.on("move", later);
-  window.on("close", () => {
+  window.on("close", (event) => {
     clearTimeout(timer);
     savePlace(window);
+    if (MAC && !quitting) {
+      event.preventDefault();
+      // A full-screen window leaves its own space first, or the space stays behind, black.
+      if (window.isFullScreen()) {
+        window.once("leave-full-screen", () => {
+          window.hide();
+        });
+        window.setFullScreen(false);
+      } else window.hide();
+    }
   });
   window.on("closed", () => {
     win = undefined;
@@ -417,6 +446,13 @@ ipcMain.on(RESTART, (event) => {
   if (askedBy(event.senderFrame) !== undefined) restart();
 });
 
+ipcMain.on(THEME, (event, value: unknown) => {
+  const source = themeSourceOf(value);
+  if (askedBy(event.senderFrame) === "page" && source !== undefined) {
+    nativeTheme.themeSource = source;
+  }
+});
+
 ipcMain.on(SCALE, (event, value: unknown) => {
   const frame = event.senderFrame;
   if (win === undefined || frame === null || frame !== win.webContents.mainFrame) return;
@@ -443,6 +479,43 @@ if (shortcut !== undefined) {
   app.exit(written ? 0 : 1);
 }
 
+/** The window's own scale step, from the View menu. */
+const scaleItem = (
+  label: string,
+  accelerator: string,
+  step: ScaleStep,
+): MenuItemConstructorOptions => ({
+  label,
+  accelerator,
+  click: () => {
+    setScale(stepScale(scale, step), true);
+  },
+});
+
+/**
+ * A Mac app's menu bar, which also gives every field its Cmd keys (copy, paste, undo, select all).
+ * The scale's keys reach before-input-event first, whose preventDefault() keeps the menu from
+ * stepping a second time.
+ */
+function macMenu(): Menu {
+  return Menu.buildFromTemplate([
+    { role: "appMenu" },
+    { label: "File", submenu: [{ role: "close" }] },
+    { role: "editMenu" },
+    {
+      label: "View",
+      submenu: [
+        scaleItem("Actual Size", "Command+0", "reset"),
+        scaleItem("Zoom In", "Command+Plus", "in"),
+        scaleItem("Zoom Out", "Command+-", "out"),
+        { type: "separator" },
+        { role: "togglefullscreen" },
+      ],
+    },
+    { role: "windowMenu" },
+  ]);
+}
+
 if (process.platform === "linux") {
   // The Wayland app ID and the X11 window class, taken from the desktop entry's name: the dock
   // matches the window to the entry by it. Before ready, so the first window has it.
@@ -454,16 +527,23 @@ if (process.platform === "linux") {
 }
 makeDir(profile, 0o700);
 app.setPath("userData", profile);
-Menu.setApplicationMenu(null);
+Menu.setApplicationMenu(MAC ? macMenu() : null);
+if (MAC) {
+  app.setAboutPanelOptions({
+    applicationName: PRODUCT_NAME,
+    applicationVersion: OWN.version,
+    version: OWN.build,
+  });
+}
 
 const started = targetOf(process.argv);
 // `ttasks uninstall` closes the window: a start with QUIT_ARG hands it over and the open window
 // quits; with none open there is nothing to close.
-const quitting = process.argv.includes(QUIT_ARG);
-if (!app.requestSingleInstanceLock(quitting ? { quit: true } : started)) {
+const toQuit = process.argv.includes(QUIT_ARG);
+if (!app.requestSingleInstanceLock(toQuit ? { quit: true } : started)) {
   announce("handed");
   app.quit();
-} else if (quitting) {
+} else if (toQuit) {
   app.quit();
 } else {
   app.on("second-instance", (_event, _argv, _cwd, data) => {
@@ -480,6 +560,13 @@ if (!app.requestSingleInstanceLock(quitting ? { quit: true } : started)) {
     if (route === undefined) return;
     if (onOrigin(win.webContents.getURL(), origin)) win.webContents.send(OPEN, route);
     else void signIn(asked);
+  });
+  app.on("before-quit", () => {
+    quitting = true;
+  });
+  // A click on the Dock's icon, or the app opened again from Finder: the window it hid.
+  app.on("activate", () => {
+    win?.show();
   });
   app.on("window-all-closed", () => {
     app.quit();

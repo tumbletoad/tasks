@@ -1,11 +1,21 @@
 // Terminal command lines, the chain and the acceptance rule of each adapter.
 // Pure functions and a recording spawner: no terminal starts.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { PRODUCT_ID } from "@ttasks/brand";
+import { envVar, PRODUCT_ID } from "@ttasks/brand";
 import {
   acceptTerminal,
   ADAPTER_KIND,
@@ -27,6 +37,7 @@ import {
   readProgramFacts,
   readSmallText,
   regPath,
+  startScript,
   scopeCommand,
   scopeProbe,
   scopeUnit,
@@ -55,6 +66,13 @@ const LAUNCH = "la_00r5mfcw5rfzxb9enb2vg50z3g";
 const POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
 
 const shimOf = (product: string): string[] => [product, "shim", TICKET];
+
+const APPLE = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal";
+const MAC_HOME = "/Users/mira";
+const MAC_GHOSTTY = "/Applications/Ghostty.app/Contents/MacOS/ghostty";
+const MAC_HOME_GHOSTTY = `${MAC_HOME}/Applications/Ghostty.app/Contents/MacOS/ghostty`;
+const MAC_TASKS = `${MAC_HOME}/.${PRODUCT_ID}/bin/${PRODUCT_ID}`;
+const MAC_START = `${MAC_HOME}/.${PRODUCT_ID}/state/launch/${LAUNCH}/start`;
 
 describe("[A4.5.terminal.command-lines] every terminal runs the product's shim and nothing else", () => {
   test("golden argv per adapter and OS, compared as arrays: fixed flags, then <tasks> shim <ticket>", () => {
@@ -129,7 +147,7 @@ describe("[A4.5.terminal.command-lines] every terminal runs the product's shim a
     // starter's two variables, never in its argv or its script.
     expect(win("console", POWERSHELL)).toEqual({
       app: "console",
-      kind: "shim",
+      kind: "starter",
       argv: [
         POWERSHELL,
         "-NoLogo",
@@ -202,6 +220,94 @@ describe("[A4.5.terminal.command-lines] every terminal runs the product's shim a
     }
   });
 
+  test("macOS: Ghostty's own program with -e; Terminal gets the launch's start file through open", () => {
+    const mac = (app: AdapterApp, program: string | undefined, extra = {}) =>
+      terminalCommand({ app, program, shim: shimOf(MAC_TASKS), platform: "darwin", ...extra });
+    expect(mac("ghostty", MAC_GHOSTTY)).toEqual({
+      app: "ghostty",
+      kind: "direct",
+      argv: [MAC_GHOSTTY, "-e", MAC_TASKS, "shim", TICKET],
+      detached: true,
+    });
+    const home = `${MAC_HOME}/test-home`;
+    expect(mac("apple-terminal", APPLE, { startFile: MAC_START, installHome: home })).toEqual({
+      app: "apple-terminal",
+      kind: "starter",
+      argv: ["/usr/bin/open", "-a", "/System/Applications/Utilities/Terminal.app", MAC_START],
+      detached: true,
+      program: APPLE,
+      file: {
+        path: MAC_START,
+        text: [
+          "#!/bin/sh",
+          'rm -f -- "$0"',
+          `${envVar("HOME")}='${home}'; export ${envVar("HOME")}`,
+          `exec '${MAC_TASKS}' 'shim' '${TICKET}'`,
+          "",
+        ].join("\n"),
+      },
+    });
+    // The ticket is in the file, never in open's argv.
+    const built = mac("apple-terminal", APPLE, { startFile: MAC_START });
+    expect("argv" in built && built.argv.join("\u0000")).not.toContain(TICKET);
+    // No place for the start file, or a program outside an app's bundle: nothing to start.
+    expect(mac("apple-terminal", APPLE)).toEqual({ refused: "no_program" });
+    expect(mac("apple-terminal", "/usr/local/bin/terminal", { startFile: MAC_START })).toEqual({
+      refused: "no_program",
+    });
+    // The Linux and Windows terminals do not exist on macOS; a custom command does.
+    expect(mac("gnome-terminal", "/usr/bin/gnome-terminal")).toEqual({ refused: "not_on_this_os" });
+    expect(
+      terminalCommand({
+        app: "custom",
+        program: undefined,
+        shim: shimOf(MAC_TASKS),
+        platform: "darwin",
+        custom: ["/Applications/kitty.app/Contents/MacOS/kitty", "{shim}"],
+      }),
+    ).toMatchObject({
+      kind: "handoff",
+      argv: ["/Applications/kitty.app/Contents/MacOS/kitty", MAC_TASKS, "shim", TICKET],
+    });
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "the start file runs the product's command exactly, with the install's home, and removes itself",
+    () => {
+      const root = mkdtempSync(join(tmpdir(), "ttasks-start-"));
+      try {
+        // Folders with a space and an apostrophe: each element reaches the shim unchanged.
+        const dir = join(root, "it's a folder");
+        mkdirSync(dir);
+        const out = join(root, "out.txt");
+        const product = join(dir, "product");
+        writeFileSync(
+          product,
+          `#!/bin/sh\n{ for a in "$@"; do printf '%s\\n' "$a"; done; printf 'home=%s\\n' "\${${envVar("HOME")}-unset}"; } > '${out}'\n`,
+          { mode: 0o755 },
+        );
+        const entry = join(dir, "entry 'x'.ts");
+        const run = (installHome: string | undefined) => {
+          const file = join(root, "start");
+          writeFileSync(file, startScript([product, entry, "shim", TICKET], installHome), {
+            mode: 0o700,
+          });
+          const done = spawnSync("/bin/sh", [file], {
+            env: { PATH: "/usr/bin:/bin", [envVar("HOME")]: "/stale" },
+          });
+          expect(done.status).toBe(0);
+          expect(existsSync(file)).toBe(false);
+          return readFileSync(out, "utf8").split("\n").slice(0, -1);
+        };
+        expect(run(`${root}/home it's`)).toEqual([entry, "shim", TICKET, `home=${root}/home it's`]);
+        // No home of its own: the one Terminal may have is not used.
+        expect(run(undefined)).toEqual([entry, "shim", TICKET, "home=unset"]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
   test("an adapter that cannot carry an element exactly refuses before anything starts", () => {
     // Windows Terminal re-splits its argv on `;`: a product path with one cannot be passed.
     const semicolon = `C:\\Users\\Mira\\fixture;test\\bin\\${PRODUCT_ID}.exe`;
@@ -273,7 +379,7 @@ describe("[A4.5.terminal.command-lines] every terminal runs the product's shim a
     ).toEqual({ refused: "no_program" });
     expect(
       terminalCommand({
-        app: "ghostty",
+        app: "konsole",
         program: "/x",
         shim: shimOf(LINUX_TASKS),
         platform: "darwin",
@@ -452,6 +558,14 @@ describe("[A4.5.terminal.chain] which terminal, and which after it", () => {
       fakeHost("win32", programs, { windowsApps: "C:\\Apps", powershell: ps });
     expect(installedTerminals(settings(), windows([alias, ps]))).toEqual(["wt", "console"]);
     expect(installedTerminals(settings(), windows([ps]))).toEqual(["console"]);
+    // macOS: Ghostty from either applications folder, and Terminal.
+    expect(installedTerminals(settings(), fakeHost("darwin", [MAC_GHOSTTY, APPLE]))).toEqual([
+      "ghostty",
+      "apple-terminal",
+    ]);
+    expect(
+      installedTerminals(settings(), fakeHost("darwin", [MAC_HOME_GHOSTTY], { home: MAC_HOME })),
+    ).toEqual(["ghostty"]);
     expect(installedTerminals(settings(), fakeHost("darwin", []))).toEqual([]);
   });
 
@@ -888,10 +1002,36 @@ describe("[A4.5.terminal.default] auto opens the operating system's default term
     expect(explicit.unread).toBeUndefined();
   });
 
-  test("macOS: no adapter yet, so auto chooses nothing", () => {
-    expect(terminalChoice(settings(), fakeHost("darwin", ["/usr/bin/true"]))).toEqual({
-      chain: [],
+  test("macOS: Ghostty when it is installed, then Terminal, which is last in every chain", () => {
+    const mac = (programs: string[]) => fakeHost("darwin", programs, { home: MAC_HOME });
+    expect(terminalChoice(settings(), mac([MAC_GHOSTTY, APPLE]))).toEqual({
+      chain: [
+        { app: "ghostty", program: MAC_GHOSTTY, source: "installed" },
+        { app: "apple-terminal", program: APPLE, source: "fallback" },
+      ],
     });
+    expect(terminalChain(settings(), mac([MAC_HOME_GHOSTTY, APPLE]))[0]?.program).toBe(
+      MAC_HOME_GHOSTTY,
+    );
+    expect(terminalChain(settings(), mac([APPLE]))).toEqual([
+      { app: "apple-terminal", program: APPLE, source: "installed" },
+    ]);
+    // A program on PATH is not an app: only the applications folders count.
+    expect(apps(terminalChain(settings(), mac(["/opt/homebrew/bin/ghostty", APPLE])))).toEqual([
+      "apple-terminal",
+    ]);
+    // A chosen terminal comes first, and Terminal stays last behind configured fallbacks.
+    expect(
+      apps(terminalChain(settings({ app: "apple-terminal" }), mac([MAC_GHOSTTY, APPLE]))),
+    ).toEqual(["apple-terminal", "ghostty"]);
+    expect(
+      apps(
+        terminalChain(
+          settings({ app: "custom", custom: ["/opt/t", "{shim}"], fallbacks: ["ghostty"] }),
+          mac([MAC_GHOSTTY, APPLE]),
+        ),
+      ),
+    ).toEqual(["custom", "ghostty", "apple-terminal"]);
   });
 
   test("the real file reader over fixture folders: the lists, kdeglobals and desktop entries", async () => {
@@ -1245,6 +1385,7 @@ describe("[A4.5.terminal.windows-default] Windows' Default terminal application,
         shimCommand: [platform === "win32" ? WIN_TASKS : LINUX_TASKS],
         host: () => Promise.resolve(host),
         systemdRun: undefined,
+        startFile: (launch) => `/state/launch/${launch}/start`,
         spawn: recorder({}).spawn,
         sleep: instant,
       }).startable({});
@@ -1261,8 +1402,30 @@ describe("[A4.5.terminal.windows-default] Windows' Default terminal application,
       await startable("win32", fakeHost("win32", [POWERSHELL], { powershell: POWERSHELL })),
     ).toBe(true);
     expect(await startable("win32", fakeHost("win32", [], { powershell: POWERSHELL }))).toBe(false);
-    // macOS: no adapter yet.
+    // macOS: Terminal is there on every Mac; without it, nothing to start.
+    expect(await startable("darwin", fakeHost("darwin", [APPLE]))).toBe(true);
     expect(await startable("darwin", fakeHost("darwin", []))).toBe(false);
+  });
+
+  test("macOS: whether Open can start a terminal is looked at only: no start file is written", async () => {
+    const root = mkdtempSync(join(tmpdir(), "ttasks-term-ready-"));
+    try {
+      const launcher = new TerminalLauncher({
+        platform: "darwin",
+        settings: settings({ app: "apple-terminal" }),
+        install: "0123456789",
+        shimCommand: [LINUX_TASKS],
+        host: () => Promise.resolve(fakeHost("darwin", [APPLE])),
+        systemdRun: undefined,
+        startFile: (launch) => join(root, launch, "start"),
+        spawn: recorder({}).spawn,
+        sleep: instant,
+      });
+      expect(await launcher.startable({})).toBe(true);
+      expect(readdirSync(root)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("a terminal chosen while the service runs is the one the next launch starts", async () => {
@@ -1582,6 +1745,86 @@ describe("[A4.5.terminal.acceptance] acceptance per adapter: Dispatched, or the 
     },
   );
 
+  test.skipIf(process.platform === "win32")(
+    "macOS: Terminal's start file is written owner-only right before open, which gets none of the product's variables; a failed open removes it and rotates the ticket",
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), "ttasks-term-mac-"));
+      try {
+        mkdirSync(join(root, LAUNCH), { mode: 0o700 });
+        const file = join(root, LAUNCH, "start");
+        const run = async (
+          app: "auto" | "apple-terminal",
+          behave: Parameters<typeof recorder>[0],
+        ) => {
+          const r = recorder(behave);
+          const t = tickets();
+          const launcher = new TerminalLauncher({
+            platform: "darwin",
+            settings: settings({ app }),
+            install: "0123456789",
+            shimCommand: [MAC_TASKS],
+            host: () => Promise.resolve(fakeHost("darwin", [MAC_GHOSTTY, APPLE])),
+            executable: () => Promise.resolve(true),
+            systemdRun: undefined,
+            startFile: (launch) => join(root, launch, "start"),
+            spawn: r.spawn,
+            watchMs: 200,
+          });
+          const env = { PATH: "/usr/bin:/bin", [envVar("HOME")]: "/Users/mira/test-home" };
+          const result = await launcher.start({
+            launch: LAUNCH,
+            folder: "/Users/mira/work/portal",
+            tickets: t.control,
+            env,
+            session: {},
+          });
+          return { result, r, t };
+        };
+        // Ghostty did not start: nothing started, so Terminal gets the same ticket, in its file.
+        const handed = await run("auto", {
+          [MAC_GHOSTTY]: "missing",
+          "/usr/bin/open": { exit: 0 },
+        });
+        expect(handed.result.outcome.kind).toBe("accepted");
+        expect(handed.result.terminal).toEqual({ app: "apple-terminal", source: "fallback" });
+        expect(handed.r.requests.map((q) => [q.argv[0], q.detached])).toEqual([
+          [MAC_GHOSTTY, true],
+          ["/usr/bin/open", true],
+        ]);
+        expect(handed.r.requests[0]?.env[envVar("HOME")]).toBe("/Users/mira/test-home");
+        expect(handed.r.requests[1]?.env).toEqual({ PATH: "/usr/bin:/bin" });
+        expect(handed.r.requests[1]?.argv.at(-1)).toBe(file);
+        expect(statSync(file).mode & 0o777).toBe(0o700);
+        expect(readFileSync(file, "utf8")).toContain(`'shim' '${TICKET}'`);
+        expect(readFileSync(file, "utf8")).toContain("/Users/mira/test-home");
+        expect(handed.t.state.revoked).toEqual([]);
+        rmSync(file);
+
+        // open could not hand it over: the file goes, the ticket is revoked, Ghostty gets a new one.
+        const failed = await run("apple-terminal", {
+          "/usr/bin/open": { exit: 1 },
+          [MAC_GHOSTTY]: { never: true },
+        });
+        expect(failed.result.outcome.kind).toBe("accepted");
+        expect(failed.result.attempts.map((a) => [a.app, a.kind, a.result])).toEqual([
+          ["apple-terminal", "starter", "exited_early"],
+          ["ghostty", "direct", "dispatched"],
+        ]);
+        expect(existsSync(file)).toBe(false);
+        expect(failed.t.state.revoked).toEqual([TICKET]);
+        expect(failed.r.requests[1]?.argv).toEqual([
+          MAC_GHOSTTY,
+          "-e",
+          MAC_TASKS,
+          "shim",
+          failed.t.state.current,
+        ]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
   test("Windows: Windows Terminal is a handoff; the console's starter, hidden, carries the shim in its variables and is judged like a direct terminal", async () => {
     const wt = "C:\\Local\\Microsoft\\WindowsApps\\wt.exe";
     const run = async (starter: { exit?: number | null; afterMs?: number; never?: true }) => {
@@ -1631,7 +1874,7 @@ describe("[A4.5.terminal.acceptance] acceptance per adapter: Dispatched, or the 
     expect(failed.t.state.revoked).toEqual([TICKET]);
     expect(failed.result.attempts.map((a) => [a.app, a.kind, a.result, a.code])).toEqual([
       ["wt", "handoff", "spawn_error", undefined],
-      ["console", "shim", "exited_early", 1],
+      ["console", "starter", "exited_early", 1],
     ]);
   });
 });

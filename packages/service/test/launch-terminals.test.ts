@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { PRODUCT_ID } from "@ttasks/brand";
+import { envVar, PRODUCT_ID } from "@ttasks/brand";
 import { RpcError } from "@ttasks/bridge/protocol";
 import { defaultShimCommand, LaunchFolderUnavailable } from "../src/launch/service.ts";
 import {
@@ -43,8 +43,12 @@ import { readLog, waitFor } from "./harness.ts";
 import { LONG_MS, ShimLab, shimSession, type LabOptions } from "./shim-harness.ts";
 
 const WINDOWS = process.platform === "win32";
-/** Open's terminal adapters serve Linux and Windows; macOS has none yet (TerminalLauncher.ready). */
+/** The tests of Linux's and Windows' adapters (handoffs, scopes); macOS's own are further down. */
 const ADAPTERS = process.platform !== "darwin";
+const MAC = process.platform === "darwin";
+const MAC_GHOSTTY = "/Applications/Ghostty.app/Contents/MacOS/ghostty";
+const APPLE_TERMINAL = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal";
+const OPEN = "/usr/bin/open";
 const testAdapters = test.skipIf(!ADAPTERS);
 /** Where the fake machine keeps each terminal. */
 const WINDOWS_APPS = "C:\\fake-local\\Microsoft\\WindowsApps";
@@ -430,6 +434,95 @@ describe("[A4.5.terminal.service] the service's terminal adapters, with fake ter
         ["ghostty", "exited_early", 1],
         ["gnome-terminal", "dispatched", undefined],
       ]);
+      writeFileSync(release, "");
+    },
+  );
+
+  test.runIf(MAC)(
+    "macOS: Ghostty's window dies at once, so Terminal runs the launch's start file: it alone tells the shim this install's home, and it removes itself",
+    { timeout: 300_000 },
+    async () => {
+      const r = await rig("macos-terminal", {
+        [MAC_GHOSTTY]: { FAKE_TERMINAL_MODE: "exit", FAKE_TERMINAL_EXIT: "1" },
+        // Found, never started: open hands Terminal the file.
+        [APPLE_TERMINAL]: {},
+        [OPEN]: { FAKE_TERMINAL_MODE: "open" },
+      });
+      const { lab } = r;
+      const report = join(lab.work, "agent-report.json");
+      const release = join(lab.work, "release");
+      const intent = await lab.launch(agentPlan(lab, report, { release }));
+      const confirmed = await lab.waitIntent(
+        intent.id,
+        (i) => i.state === "confirmed",
+        "Confirmed",
+      );
+      r.spawner.trackLogs([r.terminalLog]);
+      expect(confirmed.evidence).toMatchObject({
+        terminal: "apple-terminal",
+        terminal_source: "fallback",
+      });
+      const started = terminalsStarted(r);
+      expect(started.map((s) => s.argv.slice(0, 2))).toEqual([
+        [MAC_GHOSTTY, "-e"],
+        [OPEN, "-a"],
+      ]);
+      const opened = started[1]?.argv ?? [];
+      expect(opened.slice(2, 3)).toEqual(["/System/Applications/Utilities/Terminal.app"]);
+      expect(opened).toHaveLength(4);
+      // The ticket is in the file only, and the file went as it ran.
+      expect(opened.some((element) => TICKET.test(element))).toBe(false);
+      expect(existsSync(opened[3] ?? "")).toBe(false);
+      // open got no product home: the shim found the service by the one the start file sets.
+      const client = (
+        readJsonLines(r.terminalLog) as { mode: string; event: string; envNames?: string[] }[]
+      ).find((e) => e.mode === "open" && e.event === "start");
+      expect(client?.envNames).toBeDefined();
+      expect(client?.envNames).not.toContain(envVar("HOME"));
+      // The agent works in its folder, though Terminal's shell started elsewhere.
+      expect(realpathSync((await reportOf(report)).cwd)).toBe(realpathSync(lab.labFolder().path));
+      const events = readLog(lab.home).filter((e) => e["ev"] === "launch.terminal");
+      expect(events.map((e) => [e["app"], e["kind"], e["result"]])).toEqual([
+        ["ghostty", "direct", "exited_early"],
+        ["apple-terminal", "starter", "dispatched"],
+      ]);
+      writeFileSync(release, "");
+    },
+  );
+
+  test.runIf(MAC)(
+    "macOS: Ghostty, when installed, is the terminal auto opens; its own program runs the shim",
+    { timeout: 300_000 },
+    async () => {
+      const r = await rig("macos-ghostty", {
+        [MAC_GHOSTTY]: { FAKE_TERMINAL_MODE: "direct" },
+        [APPLE_TERMINAL]: {},
+        [OPEN]: { FAKE_TERMINAL_MODE: "open" },
+      });
+      const { lab } = r;
+      const report = join(lab.work, "agent-report.json");
+      const release = join(lab.work, "release");
+      const intent = await lab.launch(agentPlan(lab, report, { release }));
+      const confirmed = await lab.waitIntent(
+        intent.id,
+        (i) => i.state === "confirmed",
+        "Confirmed",
+      );
+      r.spawner.trackLogs([r.terminalLog]);
+      expect(confirmed.evidence).toMatchObject({
+        terminal: "ghostty",
+        terminal_source: "installed",
+      });
+      const started = terminalsStarted(r);
+      expect(started).toHaveLength(1);
+      expect(started[0]?.argv).toEqual([
+        MAC_GHOSTTY,
+        "-e",
+        ...lab.product,
+        "shim",
+        ticketOf(started[0]?.argv ?? []),
+      ]);
+      expect(started[0]?.detached).toBe(true);
       writeFileSync(release, "");
     },
   );

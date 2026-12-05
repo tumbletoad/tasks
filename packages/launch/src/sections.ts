@@ -33,6 +33,7 @@ export const TERMINAL_APPS = [
   "auto",
   "wt",
   "console",
+  "apple-terminal",
   "ghostty",
   "gnome-terminal",
   "kitty",

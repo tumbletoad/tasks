@@ -118,9 +118,9 @@ function zip64Values(extra: Buffer, wanted: number): bigint[] {
 }
 
 /**
- * Reads a zip's central directory and every entry, checking each CRC-32. An entry whose external
- * attributes hold a Unix mode of a link or of anything but a file or folder is reported as that,
- * with its data unread.
+ * Reads a zip's central directory and every entry, checking each CRC-32. An entry made on Unix keeps
+ * its mode, and a link is reported as one with its target as its data (Electron's macOS app holds
+ * both); anything else but a file or folder is reported as "other", with its data unread.
  */
 export function readZip(zip: Buffer): ReadEntry[] {
   let end = -1;
@@ -159,11 +159,12 @@ export function readZip(zip: Buffer): ReadEntry[] {
     }
     p += 46 + nameLength + extraLength + commentLength;
     const unixType = madeBy === MADE_BY_UNIX ? (external >>> 16) & S_IFMT : 0;
-    if (unixType !== 0 && unixType !== S_IFREG && unixType !== S_IFDIR) {
+    const unixMode = (external >>> 16) & 0o7777;
+    if (unixType !== 0 && unixType !== S_IFREG && unixType !== S_IFDIR && unixType !== S_IFLNK) {
       entries.push({
         path: path.replace(/\/$/, ""),
-        type: unixType === S_IFLNK ? "symlink" : "other",
-        mode: (external >>> 16) & 0o7777,
+        type: "other",
+        mode: unixMode,
         data: Buffer.alloc(0),
       });
       continue;
@@ -181,7 +182,8 @@ export function readZip(zip: Buffer): ReadEntry[] {
     else throw new Error(`unsupported zip method ${String(method)}: ${path}`);
     if (data.length !== size || crc32(data) !== crc)
       throw new Error(`zip entry is corrupt: ${path}`);
-    entries.push({ path, type: "file", mode: 0o644, data });
+    if (unixType === S_IFLNK) entries.push({ path, type: "symlink", mode: unixMode, data });
+    else entries.push({ path, type: "file", mode: unixType === 0 ? 0o644 : unixMode, data });
   }
   return entries;
 }
@@ -191,6 +193,24 @@ export function readZip(zip: Buffer): ReadEntry[] {
 
 /** A Windows device name, alone or before a dot, in any case. */
 const DEVICE = /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)/i;
+
+/** A relative path of plain segments: no `.`, `..` or empty segment, no backslash, not absolute. */
+const downward = (path: string): boolean =>
+  path !== "" &&
+  !path.includes("\\") &&
+  path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+
+/**
+ * Whether an entry stays inside the folder it is unpacked into: its path, and a link's target read
+ * from the link's own folder, only go down. A link that only goes down cannot lead out, also
+ * through other links, so Electron's macOS app (`Versions/Current` is `A`) passes and nothing that
+ * climbs does.
+ */
+export function staysInside(entry: ReadEntry): boolean {
+  return (
+    downward(entry.path) && (entry.type !== "symlink" || downward(entry.data.toString("utf8")))
+  );
+}
 
 /**
  * The install scripts' rule for an archive's entries, checked before anything is unpacked: plain

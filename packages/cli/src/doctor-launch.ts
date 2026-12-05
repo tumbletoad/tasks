@@ -86,6 +86,7 @@ export function scopesCheck(scopes: unknown): Check {
 export const TERMINAL_NAMES: Readonly<Record<string, string>> = {
   wt: "Windows Terminal",
   console: "a console window",
+  "apple-terminal": "Terminal",
   ghostty: "Ghostty",
   "gnome-terminal": "GNOME Terminal",
   kitty: "kitty",
