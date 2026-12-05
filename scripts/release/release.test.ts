@@ -43,6 +43,7 @@ import {
   checkReleaseFolder,
   GhError,
   holdRelease,
+  notes,
   publishRelease,
   releaseReadiness,
   type Gh,
@@ -1358,5 +1359,21 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
     expect(() => {
       checkReleaseFolder(folder, "0.2.0", [pinned]);
     }).toThrow(/win-x64: .*does not match/);
+  });
+});
+
+describe("[A2.3.12.8.build.release-notes] the release's text gives a command a person can run as it stands", () => {
+  test("the installer from a folder is given every value it requires, the folder it runs in as its source", () => {
+    const template = readFileSync(join(repoRoot, "scripts/install/install.ps1"), "utf8");
+    const required = [
+      ...template.matchAll(/\[Parameter\(Mandatory = \$true\)\]\[string\]\$(\w+)/g),
+    ].map((m) => m[1] ?? "");
+    const command =
+      notes("owner/repo", "1.2.3")
+        .split("\n")
+        .find((line) => line.includes("-File .\\install-1.2.3.ps1")) ?? "";
+    expect(required.length).toBeGreaterThan(0);
+    for (const name of required) expect(command).toMatch(new RegExp(` -${name} \\S`));
+    expect(command).toMatch(/ -Source \.$/);
   });
 });

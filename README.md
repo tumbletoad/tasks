@@ -29,7 +29,7 @@ On Windows, in PowerShell:
 irm https://github.com/tumbletoad/tasks/releases/latest/download/install.ps1 | iex
 ```
 
-The line runs the release's short bootstrap as GitHub serves it. The bootstrap takes the installer only when its SHA-256 is the one it names, and the installer checks the release's signature and the archive before anything from the archive runs, changing nothing when a check fails. On Windows, TTasks's programs are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop TTasks from starting, and says so in its own notice.
+The line runs the release's short bootstrap as GitHub serves it. The bootstrap takes the installer only when its SHA-256 is the one it names, and the installer checks the release's signature and the archive before TTasks itself starts, changing nothing when a check fails. On Windows without OpenSSH, the archive's own Node checks that signature, and only once Windows has confirmed it is the OpenJS Foundation's signed program. On Windows, TTasks's programs are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop TTasks from starting, and says so in its own notice.
 
 ## Build and check
 

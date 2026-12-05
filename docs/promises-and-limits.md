@@ -411,8 +411,10 @@ lists only what is built; each section ends with its limits.
 
 ## Installing, updating and uninstalling
 
-- TTasks installs for your account without administrator rights. Nothing from a release runs until
-  its signature by a pinned release key checks out. On Windows it adds a Start menu entry, one Path
+- TTasks installs for your account without administrator rights. TTasks itself starts only once the
+  release's signature by a pinned release key and the archive check out. On Windows without
+  OpenSSH, the archive's own Node checks that signature, and only once Windows has confirmed it is
+  the OpenJS Foundation's signed program. On Windows it adds a Start menu entry, one Path
   entry and an entry in Settings > Apps, and keeps your other Path entries as they were.
 - Agent setup shows what it will change first, changes only its own entry and removes only what it
   wrote; a file changed since you were shown it is left alone. What it asks you to do by hand is a

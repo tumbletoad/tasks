@@ -12,7 +12,8 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - `docs/promises-and-limits.md`: what a person can count on, and where the protection stops.
   A change to a behaviour changes its line there in the same pull request.
 - `docs/user/`: the docs for the person who uses TTasks, one short page per question. A change
-  that makes a sentence there untrue changes it in the same pull request.
+  that makes a sentence there untrue changes it in the same pull request, and any change there
+  runs `pnpm site` and commits `site/docs/`.
 - `docs/planning/PLAN.md`: what the product becomes and the steps there. `docs/planning/STATUS.md`: the
   state of each step. The plan is a direction, never a reason to build or keep something you
   would not defend.

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Work on a task · TTasks docs</title>
+    <meta name="description" content="Click a task's title to open it in a window over the view. Esc closes it." />
+    <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../brand/icon-192.png" />
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#page">Skip to the page</a>
+    <header class="bar">
+      <a class="home" href="../index.html">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-paper.svg" />
+          <img src="../brand/wordmark-ink.svg" alt="TTasks" width="177" height="48" />
+        </picture>
+      </a>
+      <nav aria-label="Site">
+        <a href="../install.html">Install</a>
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="https://github.com/tumbletoad/tasks">Source</a>
+      </nav>
+    </header>
+    <div class="docs">
+      <details class="contents">
+        <summary>Contents</summary>
+        <nav aria-label="Docs">
+          <a class="top" href="index.html">TTasks docs</a>
+          <p class="group">Start</p><ul><li><a href="install.html">Install TTasks</a></li></ul>
+          <p class="group">Every day</p><ul><li><a href="add-tasks.html">Add a task</a></li><li><a href="views.html">Today and the other views</a></li><li><a href="tasks.html" aria-current="page">Work on a task</a></li><li><a href="projects.html">Projects</a></li><li><a href="routines.html">Routines</a></li></ul>
+          <p class="group">Agents</p><ul><li><a href="agents.html">Connect your agent apps</a></li><li><a href="open-in-an-agent.html">Hand a task to an agent</a></li></ul>
+          <p class="group">Your data</p><ul><li><a href="your-data.html">Where your data is</a></li><li><a href="backups.html">Backups and restore</a></li><li><a href="promises-and-limits.html">What TTasks promises, and what it does not</a></li></ul>
+        </nav>
+      </details>
+      <main id="page">
+        <article class="prose">
+<h1 id="work-on-a-task">Work on a task</h1>
+<p>Click a task&#39;s title to open it in a window over the view. Esc closes it.</p>
+<h2 id="what-a-task-holds">What a task holds</h2>
+<ul>
+<li><strong>Title</strong>: click it to correct it.</li>
+<li><strong>Brief</strong>: one line on what the task is, or what done looks like, so you and an agent can tell
+at a glance whether to read on.</li>
+<li><strong>Description</strong>: what deserves more words.</li>
+<li><strong>Subtasks</strong>: smaller steps under the task, each checked off by itself.</li>
+<li><strong>Knowledge</strong>: the pages and sources that belong to this task. <strong>+ Page</strong> writes a new page.</li>
+<li><strong>Notes and log</strong>: everything written on the task, oldest first: your notes, what agents
+logged, and the agent sessions and runs on it.</li>
+</ul>
+<p>The column on the right holds the task&#39;s details: Status, Priority, Effort, Due, Project and its
+Folder. Each one changes with a click.</p>
+<h2 id="notes">Notes</h2>
+<p>Type in <strong>Add a note or ask an agent</strong> at the foot of the window and press Enter to save it as
+a note. Agents that work on the task read your notes, so a note is also how you tell them
+something. A note has a pen to correct it and a bin to take it back.</p>
+<p>With an agent app set up, the same field hands the task to an agent with what you typed. See
+<a href="open-in-an-agent.html">Hand a task to an agent</a>.</p>
+<h2 id="check-it-off">Check it off</h2>
+<p>Click the circle in front of the task, in a list or in its window. It leaves the list at once,
+and a message with <strong>Undo</strong> appears. When the task still has open subtasks, TTasks asks whether
+to finish <strong>This task only</strong> or <strong>This task and all its subtasks</strong>.</p>
+<p>Finished tasks are in Completed. <strong>Reopen</strong> in a finished task&#39;s window brings it back.</p>
+<h2 id="undo-and-redo">Undo and Redo</h2>
+<p>Ctrl+Z undoes, and Ctrl+Shift+Z or Ctrl+Y redoes; the message after a change has <strong>Undo</strong> too.
+Which changes Undo reaches is under
+<a href="promises-and-limits.html#undo-history-and-the-trash">Undo, history and the Trash</a>.</p>
+<h2 id="the-trash">The Trash</h2>
+<p>To remove a task you no longer want, press Delete on its row, or choose <strong>Move to Trash</strong> in the
+<code>...</code> menu of its window. To bring it back, open the Trash and press
+<strong>Restore</strong>.</p>
+        </article>
+        <nav class="pager" aria-label="Previous and next">
+          <a rel="prev" href="views.html"><span>Previous</span> Today and the other views</a>
+          <a rel="next" href="projects.html"><span>Next</span> Projects</a>
+        </nav>
+      </main>
+    </div>
+    <footer class="wide">
+      <p>
+        TTasks is source-available under the Sustainable Use License 1.0: use it and change it for
+        your own work, but do not sell it or offer it as a paid service.
+        <a href="https://github.com/tumbletoad/tasks/blob/main/LICENSE">The licence</a> ·
+        <a href="https://github.com/tumbletoad/tasks">The source</a>
+      </p>
+    </footer>
+  </body>
+</html>
