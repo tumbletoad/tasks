@@ -75,6 +75,11 @@ export interface CliFace {
   /** The verb: `ttasks <verb>`. Lower case, unique unless `when` is given. */
   readonly verb: string;
   /**
+   * Its line in the list of commands and its help, when two verbs share the entry: what this one
+   * does, so a person can tell them apart. Else the entry's summary.
+   */
+  readonly summary?: string;
+  /**
    * Fields whose flags send the verb to this entry, when another entry's face has the verb without
    * `when`: `ttasks note M-14 --remove 3` is `note.remove`, `ttasks note M-14 <text>` is `entry.add`.
    */

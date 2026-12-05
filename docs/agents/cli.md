@@ -17,11 +17,11 @@ description append needs none.
 |---|---|---|
 | `ttasks add` | `task.add` | Create 1 to 25 tasks in one transaction. A draft whose source key matches returns it. |
 | `ttasks brief` | `launch.open` | Open a task, a project or the space in an agent app on this machine, or Copy its pointer. |
-| `ttasks delete` | `task.delete` | Move tasks to the Trash, or restore them. Nothing is deleted for good. |
+| `ttasks delete` | `task.delete` | Move tasks to the Trash. Nothing is deleted for good: restore brings them back. |
 | `ttasks done` | `task.finish` | Finish or abandon a task with an outcome and the pages it updated, and its follow-ups. |
 | `ttasks find` | `task.search` | Find active tasks, finished tasks and learnings: rows only, a page at a time. |
-| `ttasks log` | `entry.add` | Append to a task's log, or record a note for the user. |
-| `ttasks note` | `entry.add` | Append to a task's log, or record a note for the user. |
+| `ttasks log` | `entry.add` | Record work in a task's log: progress, evidence, a decision, a blocker or a question. |
+| `ttasks note` | `entry.add` | Leave a note on a task for people and its agents to read, or take one back. |
 | `ttasks note` | `note.remove` | Take back a note, or put a removed one back. Nothing is deleted for good. |
 | `ttasks page` | `page.write` | Create, edit, append to, set, move, trash or restore a page, or set a node's texts. |
 | `ttasks prefs` | `prefs.manage` | Read and change the space's preferences. |
@@ -30,7 +30,7 @@ description append needs none.
 | `ttasks receipt` | `receipt.get` | The stored result of a write, by its request_id, in the caller's own writer scope. |
 | `ttasks redo` | `history.redo` | Redo the change you undid last, unless someone changed it since. |
 | `ttasks reopen` | `task.reopen` | Reopen a completed or archived task. Its earlier outcome and learnings stay. |
-| `ttasks restore` | `task.delete` | Move tasks to the Trash, or restore them. Nothing is deleted for good. |
+| `ttasks restore` | `task.delete` | Bring tasks back from the Trash as they were, or all that one change moved there. |
 | `ttasks set` | `task.update` | Change a task's fields, brief, description, where it sits or sources; a finished one's sources only. |
 | `ttasks show` | `task.get` | Load a task as a bounded digest, or selected sections in full, by task or launch reference. |
 | `ttasks status` | `space.status` | Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts. |
@@ -86,7 +86,7 @@ Usage: `ttasks brief [<task>] [flags]`
 
 ## `ttasks delete`
 
-Move tasks to the Trash, or restore them. Nothing is deleted for good.
+Move tasks to the Trash. Nothing is deleted for good: restore brings them back.
 
 Usage: `ttasks delete [<tasks>...] [flags]`
 
@@ -129,7 +129,7 @@ Usage: `ttasks find [<q>] [flags]`
 
 ## `ttasks log`
 
-Append to a task's log, or record a note for the user.
+Record work in a task's log: progress, evidence, a decision, a blocker or a question.
 
 Usage: `ttasks log [<task>] <text> [flags]`
 
@@ -145,7 +145,7 @@ Only through `--input`: `links`.
 
 ## `ttasks note`
 
-Append to a task's log, or record a note for the user.
+Leave a note on a task for people and its agents to read, or take one back.
 
 Usage: `ttasks note [<task>] <text> [flags]`
 
@@ -282,7 +282,7 @@ Usage: `ttasks reopen [<task>] [flags]`
 
 ## `ttasks restore`
 
-Move tasks to the Trash, or restore them. Nothing is deleted for good.
+Bring tasks back from the Trash as they were, or all that one change moved there.
 
 Usage: `ttasks restore [<tasks>...] [flags]`
 
