@@ -205,6 +205,9 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await page.locator('[data-part="version-show"]').first().click();
     await expect(page.locator('[data-part="page-version"]')).toContainText("Fixture step one.");
     await agentEdit(world, ref, "then two.", "then three.");
+    // The page says the agent changed it before the press: its line moves Restore down, and a
+    // press aimed before that lands where Restore no longer is.
+    await expect(page.locator('[data-part="page-newer"]')).toBeVisible({ timeout: SLOW_MS });
     await page.locator('[data-part="restore-shown"]').click();
     await expect(page.locator('[data-part="page-version"]')).toHaveCount(0, { timeout: SLOW_MS });
     await expect(body(page)).toContainText("Fixture step one, then three.");
