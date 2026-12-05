@@ -322,6 +322,11 @@ forward. TTasks never reads T3 Code&#39;s tokens.</li>
 a federation profile shared by all homes can outrank a home&#39;s own sign-in.</li>
 <li>On Linux an agent outlives a restart only where systemd gives it a scope of its own;
 <code>ttasks doctor</code> warns where it cannot.</li>
+<li>On macOS, Open finds Terminal, and Ghostty in Applications. Another terminal, or a copy kept
+elsewhere, needs <code>app = &quot;custom&quot;</code> under <code>[terminal]</code> in <code>machine.toml</code>, with a <code>custom</code> command
+that takes <code>{shim}</code> as separate arguments.</li>
+<li>On macOS, the first Open in a folder in Documents, Desktop or Downloads waits until you answer
+the question macOS asks about access to that folder.</li>
 <li>A thread made in T3 Code itself is not the task&#39;s.</li>
 <li>A folder TTasks cannot write to gets no marker, and opens without that check.</li>
 </ul>
