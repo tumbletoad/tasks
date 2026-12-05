@@ -46,7 +46,7 @@ for the whole space.
 
 ## Let it work in the background
 
-With Claude Code or Codex set up, **Run with Claude Code** beside Open lets the agent work on the
+With Claude Code or Codex set up, **Run** beside Open lets the agent work on the
 task in the background while you do something else. See
 [Let an agent work in the background](./background-runs.md).
 

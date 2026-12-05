@@ -9,13 +9,14 @@ and each task has its own as **Knowledge** in its window.
 
 ## What a Library holds
 
-- **Details**: a brief, the text **For agents**, which every agent working below it follows, and a
-  description. Each has a pen.
+- **Details**: the text **For agents**, which every agent working below it follows, and a
+  description, each with a pen. The space's Library holds the space's brief here too; a project's
+  brief stands above its tabs.
 - **Pages**: what was learned, one subject a page.
 - **Sources**: a mail, a ticket, a document or a web page the work depends on.
 - **Linked here**: pages and sources that live elsewhere and matter here too.
 - **From above**: the pages of the projects above, and of the space, folded. An agent on a task
-  reads these too.
+  sees their titles too, and opens those that matter for its work.
 
 ## Pages
 

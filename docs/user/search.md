@@ -5,12 +5,13 @@ searches the whole space as you type: projects, open tasks, finished ones, and t
 sources of the Library. A task whose notes hold the words says **In its notes**.
 
 Press ↓ to go into the results, and Esc to close the search. **Add "…" as a task**, above the
-results, adds what you typed as a task instead.
+results, puts what you typed in New task, unless a draft is there already: press Enter there to add
+it.
 
 ## Words
 
-Every word must be in the task, its notes or its log, in any order. The last word also finds
-longer words that start with it.
+Every word must be in the task, its notes or its log, in any order. The last word, when it has two
+letters or more and no quotes, also finds longer words that start with it.
 
 - `"time zones"` finds those words side by side.
 - `fence OR gate` finds either.
@@ -27,7 +28,7 @@ A filter narrows the search. Put it beside words or alone.
 | `p:1`, `p<=2` | That priority, or higher. |
 | `due<7d`, `due:today`, `due:none` | Due within seven days (late ones too), today, or without a date. |
 | `is:overdue`, `is:inbox`, `is:completed` | Late tasks, tasks in the Inbox, finished tasks. |
-| `has:questions`, `has:notes` | Tasks with a question that waits, or with notes. |
+| `has:questions`, `has:notes` | Tasks with a question in their log, answered or not, or with notes. The questions that still wait for you are in the Agents view. |
 | `effort:s` | That effort level. |
 | `sort:effort` | The smallest work first. `sort:-effort` puts the largest first. |
 
@@ -36,4 +37,5 @@ read as words: TTasks names the filter you meant.
 
 A project's screen links to **Completed in this project**, a search you can change.
 
-From a terminal, `ttasks find` takes the same words and filters.
+From a terminal, `ttasks find "fence OR gate"` takes the same words and filters, in quotes as one
+argument.

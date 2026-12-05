@@ -12,7 +12,7 @@ session: an agent cannot run them.
 | Command | Does |
 |---|---|
 | `ttasks open` | Open TTasks in its window. `--browser` opens it in your browser, `--task M-14` on a task. |
-| `ttasks find <words>` | Search the open tasks, with the same words and filters as the page. `--scope all` adds finished ones. See [Search](./search.md). |
+| `ttasks find "<words>"` | Search the open tasks, with the same words and filters as the page. `--scope all` adds finished ones. See [Search](./search.md). |
 | `ttasks doctor` | Check the install, the service, your spaces and your agent apps, and name the command that fixes what it finds. |
 | `ttasks version` | Print the version. |
 
@@ -27,7 +27,7 @@ session: an agent cannot run them.
 | `ttasks space use <space>` | Make it the space a new window and a command open. |
 | `ttasks space backup`, `backups` | Make a backup now, or list them. See [Backups and restore](./backups.md). |
 | `ttasks space export` | Write a copy to keep off this computer into the space's `exports/` folder. |
-| `ttasks space restore` | Restore a backup into a new folder, or in place. |
+| `ttasks space restore latest --to restored-space` | Restore the newest backup into a new folder, as a read-only copy. Going back in place is in [Backups and restore](./backups.md). |
 | `ttasks view rebuild` | Refresh the space's readable files in `view/`. |
 
 ## Agents
@@ -53,6 +53,6 @@ session: an agent cannot run them.
 
 ## What agents use
 
-`add`, `show`, `set`, `done`, `log`, `tree`, `read`, `page` and the other commands in the first
-group of `ttasks help` do what the TTasks tools do, for an agent that works from a shell. Each
-asks for what an agent must give, such as an outcome when it finishes a task.
+`add`, `show`, `set`, `done`, `log`, `tree`, `read` and `page` do what the TTasks tools do, for an
+agent that works from a shell. Each asks for what an agent must give, such as an outcome when it
+finishes a task.
