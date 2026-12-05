@@ -23,7 +23,11 @@ the way back.
 
 **Look for new versions** in Settings > About turns the six-hourly look off; **Check now** looks
 once. For a computer without a network, download its archive, `SHA256SUMS` and `SHA256SUMS.sig`
-from the same release into one folder, and run `ttasks update --from <archive>`.
+from the same release into one folder, and run:
+
+```sh
+ttasks update --from <archive>
+```
 
 ## Go back
 
@@ -39,15 +43,22 @@ which version you have.
 
 Choose how much goes before you start: once TTasks is removed, the `ttasks` command is gone too.
 
-- `ttasks uninstall` removes the program and its command, the window, the service, and TTasks's
-  entries in your agent apps and your apps (on Windows the Start menu, Path and Settings > Apps
-  entries). It keeps all your data: settings, skills, spaces and backups.
-- `ttasks uninstall --delete-settings` also removes TTasks's settings and working files
-  (`config/`, `state/` and `cache/` in `~/.ttasks`). It keeps your skills, the agent work folders
-  that hold files, this computer's identity, your spaces and their backups.
-- `ttasks uninstall --delete-data` also removes your skills, the agent work folders, each space in
-  `~/.ttasks/spaces` and that space's backups. Anything else you put in `~/.ttasks` is named, not
-  deleted.
+```sh
+ttasks uninstall
+ttasks uninstall --delete-settings
+ttasks uninstall --delete-data
+```
+
+The first removes the program and its command, the window, the service, and TTasks's entries in
+your agent apps and your apps (on Windows the Start menu, Path and Settings > Apps entries). It
+keeps all your data: settings, skills, spaces and backups.
+
+The second also removes TTasks's settings and working files (`config/`, `state/` and `cache/` in
+`~/.ttasks`). It keeps your skills, the agent work folders that hold files, this computer's
+identity, your spaces and their backups.
+
+The third also removes your skills, the agent work folders, each space in `~/.ttasks/spaces` and
+that space's backups. Anything else you put in `~/.ttasks` is named, not deleted.
 
 Whichever you choose, a space in a folder elsewhere stays with its backups, and so does a backups
 folder you chose. Each command names what it will remove and asks once. On Windows, uninstalling

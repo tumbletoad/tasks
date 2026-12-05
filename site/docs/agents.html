@@ -59,7 +59,9 @@ reopen.</p>
 <p>From a terminal, <code>ttasks setup agents</code> shows what it would change, and <code>ttasks setup instances</code>
 shows the apps Open can start; each prints the command that applies it. <code>ttasks setup t3</code> pairs
 TTasks with T3 Code. For another app that speaks MCP, such as Cursor, Gemini CLI, OpenCode, Zed or
-VS Code, <code>ttasks setup agents print --app &lt;name&gt;</code> prints the entry to add by hand.</p>
+VS Code, this prints the entry to add by hand:</p>
+<pre><code class="language-sh">ttasks setup agents print --app &lt;name&gt;
+</code></pre>
 <h2 id="what-an-agent-can-do-with-the-tools">What an agent can do with the tools</h2>
 <p>An agent with the tools works in the space it was given and can:</p>
 <ul>
@@ -74,7 +76,7 @@ VS Code, <code>ttasks setup agents print --app &lt;name&gt;</code> prints the en
 <h2 id="see-what-agents-did">See what agents did</h2>
 <p>Activity lists every change an agent made, one line each, with the agent that made it, and the
 Agents view shows what they work on now. A task&#39;s notes and log show what an agent wrote on it.
-See <a href="agents-at-work.html">See what agents do</a>.</p>
+More is in <a href="agents-at-work.html">See what agents do</a>.</p>
 <h2 id="how-agents-work-your-tasks">How agents work your tasks</h2>
 <p>Agents follow skills: short instructions on how you want tasks written, sized, sorted and worked
 on. TTasks has its own, and you can change them. <code>ttasks skills</code> lists them, and

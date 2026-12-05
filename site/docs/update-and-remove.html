@@ -56,7 +56,9 @@ then it asks whether to stop them or give the update up.</p>
 the way back.</p>
 <p><strong>Look for new versions</strong> in Settings &gt; About turns the six-hourly look off; <strong>Check now</strong> looks
 once. For a computer without a network, download its archive, <code>SHA256SUMS</code> and <code>SHA256SUMS.sig</code>
-from the same release into one folder, and run <code>ttasks update --from &lt;archive&gt;</code>.</p>
+from the same release into one folder, and run:</p>
+<pre><code class="language-sh">ttasks update --from &lt;archive&gt;
+</code></pre>
 <h2 id="go-back">Go back</h2>
 <pre><code class="language-sh">ttasks update --rollback
 </code></pre>
@@ -65,17 +67,18 @@ undone when the service starts again, or by <code>ttasks update --repair</code>;
 which version you have.</p>
 <h2 id="remove-ttasks">Remove TTasks</h2>
 <p>Choose how much goes before you start: once TTasks is removed, the <code>ttasks</code> command is gone too.</p>
-<ul>
-<li><code>ttasks uninstall</code> removes the program and its command, the window, the service, and TTasks&#39;s
-entries in your agent apps and your apps (on Windows the Start menu, Path and Settings &gt; Apps
-entries). It keeps all your data: settings, skills, spaces and backups.</li>
-<li><code>ttasks uninstall --delete-settings</code> also removes TTasks&#39;s settings and working files
-(<code>config/</code>, <code>state/</code> and <code>cache/</code> in <code>~/.ttasks</code>). It keeps your skills, the agent work folders
-that hold files, this computer&#39;s identity, your spaces and their backups.</li>
-<li><code>ttasks uninstall --delete-data</code> also removes your skills, the agent work folders, each space in
-<code>~/.ttasks/spaces</code> and that space&#39;s backups. Anything else you put in <code>~/.ttasks</code> is named, not
-deleted.</li>
-</ul>
+<pre><code class="language-sh">ttasks uninstall
+ttasks uninstall --delete-settings
+ttasks uninstall --delete-data
+</code></pre>
+<p>The first removes the program and its command, the window, the service, and TTasks&#39;s entries in
+your agent apps and your apps (on Windows the Start menu, Path and Settings &gt; Apps entries). It
+keeps all your data: settings, skills, spaces and backups.</p>
+<p>The second also removes TTasks&#39;s settings and working files (<code>config/</code>, <code>state/</code> and <code>cache/</code> in
+<code>~/.ttasks</code>). It keeps your skills, the agent work folders that hold files, this computer&#39;s
+identity, your spaces and their backups.</p>
+<p>The third also removes your skills, the agent work folders, each space in <code>~/.ttasks/spaces</code> and
+that space&#39;s backups. Anything else you put in <code>~/.ttasks</code> is named, not deleted.</p>
 <p>Whichever you choose, a space in a folder elsewhere stays with its backups, and so does a backups
 folder you chose. Each command names what it will remove and asks once. On Windows, uninstalling
 TTasks in Settings &gt; Apps is the plain <code>ttasks uninstall</code>.</p>

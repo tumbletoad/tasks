@@ -38,7 +38,7 @@ the task is sorted. A task's window changes its status at any time.
 
 - **Routines**: tasks that come back on a schedule. See [Routines](./routines.md).
 - **Completed**: finished tasks, newest first. **Back to open** reopens one.
-- **Agents**: what agents work on now, and what needs you. See
+- **Agents**: what agents work on now, and what needs you:
   [See what agents do](./agents-at-work.md).
 - **Activity**: what agents and routines did, one line per change, newest first.
 - **Library**: what was learned, for the whole space. See [The Library](./library.md).
