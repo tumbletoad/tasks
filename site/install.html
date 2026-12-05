@@ -49,8 +49,9 @@
       ><code>curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh</code></pre>
       <p>
         It puts TTasks in your app grid and the command <code>ttasks</code> in
-        <code>~/.local/bin</code>, starts its service when you sign in, and opens TTasks when it is
-        done. For x64 and Arm computers; it needs <code>curl</code> or <code>wget</code>.
+        <code>~/.local/bin</code>, starts its service at sign-in where systemd runs a user manager,
+        and opens TTasks when there is a display. For x64 and Arm64 with glibc; the line needs
+        <code>curl</code>.
       </p>
 
       <h2 id="windows">Windows</h2>
@@ -60,7 +61,7 @@
       ><code>irm https://github.com/tumbletoad/tasks/releases/latest/download/install.ps1 | iex</code></pre>
       <p>
         It adds TTasks to the Start menu and to Settings &gt; Apps, the command <code>ttasks</code>
-        with one entry on your Path, and opens TTasks when it is done. For 64-bit Windows.
+        with one entry on your Path, and opens TTasks when there is a display. For 64-bit Windows.
       </p>
       <p>
         Or put the files of
@@ -76,7 +77,7 @@
       </p>
 
       <h2 id="macos">macOS</h2>
-      <p>Not yet. There is no build for macOS.</p>
+      <p>Not yet. There is no macOS installer.</p>
 
       <h2 id="phone">Your phone</h2>
       <p>
@@ -88,8 +89,9 @@
       <p>
         The line runs the release's short bootstrap as GitHub serves it. The bootstrap takes the
         installer only when its SHA-256 is the one it names, and the installer checks the release's
-        signature and the archive before anything from the archive runs, changing nothing when a
-        check fails.
+        signature and the archive before TTasks itself starts, changing nothing when a check fails.
+        On Windows without OpenSSH, the archive's own Node checks that signature, and only once
+        Windows has confirmed it is the OpenJS Foundation's signed program.
       </p>
       <p>
         So the line trusts GitHub's release page for the bootstrap it runs. To see what it will run

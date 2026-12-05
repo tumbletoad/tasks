@@ -200,6 +200,7 @@ A2.3.12.6.update.verify
 A2.3.12.6.update.way-back
 A2.3.12.8.build.release-ci-sign
 A2.3.12.8.build.release-files
+A2.3.12.8.build.release-notes
 A2.3.12.8.build.release-rehearsal
 A2.3.12.8.build.release-script
 A2.3.12.8.build.release-settings
