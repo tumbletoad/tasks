@@ -14,7 +14,7 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - `docs/user/`: the docs for the person who uses TTasks, one short page per question. A change
   that makes a sentence there untrue changes it in the same pull request, and any change there
   runs `pnpm site` and commits `site/docs/`.
-- `docs/planning/PLAN.md`: what is not built yet, in the order it comes. The plan is a direction,
+- `docs/PLAN.md`: what is not built yet, in the order it comes. The plan is a direction,
   never a reason to build or keep something you would not defend.
 
 ## How we work

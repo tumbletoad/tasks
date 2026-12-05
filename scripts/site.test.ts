@@ -271,13 +271,13 @@ describe("[A7.site.docs] the user docs are pages of the site, in the order the i
     const dead = repository(
       {
         ...DOCS,
-        "agents.md": "# Agents\n\nSee [the plan](../planning/PLAN.md).\n",
-        "../planning/PLAN.md": "# The plan\n",
+        "agents.md": "# Agents\n\nSee [the plan](../PLAN.md).\n",
+        "../PLAN.md": "# The plan\n",
       },
       PROMISES,
     );
     expect(() => docsPages(dead)).toThrow(
-      "docs/user/agents.md: the link ../planning/PLAN.md leads to docs/planning/PLAN.md, which the site does not have",
+      "docs/user/agents.md: the link ../PLAN.md leads to docs/PLAN.md, which the site does not have",
     );
   });
 

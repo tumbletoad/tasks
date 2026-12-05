@@ -1,6 +1,6 @@
 # Plan
 
-What TTasks still becomes, in the order it is built. [`VISION.md`](../../VISION.md) says how it
+What TTasks still becomes, in the order it is built. [`VISION.md`](../VISION.md) says how it
 should feel. What is built is in the code, its tests and the history; this file holds only
 what is not.
 
