@@ -1,5 +1,6 @@
-// rpc mode (A2 3.6.4) and the line limit after the handshake (A2 3.6.2), plus mcp mode's line
-// passing. A3's errors travel in a JSON-RPC error's `data`. Protocol failures are JSON-RPC errors.
+// rpc mode and the line limit after the handshake, plus mcp mode's line
+// passing. Registry errors travel in a JSON-RPC error's `data`. Protocol failures are JSON-RPC
+// errors.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import net from "node:net";
@@ -268,7 +269,7 @@ describe("[A2.3.6.local.rpc] rpc mode", () => {
     },
   );
 
-  test("results, A3 errors and internal errors", SLOW, async () => {
+  test("results, registry errors and internal errors", SLOW, async () => {
     const handlers: RpcHandlers = {
       "op/list": (params) => ({ ops: ["task.add"], echo: params }),
       "op/call": () => {
@@ -330,7 +331,7 @@ describe("[A2.3.6.local.rpc] rpc mode", () => {
 
       const unknown = await session.call("no/such").catch((e: unknown) => e);
       expect(unknown).toMatchObject({ code: RPC_ERROR.methodNotFound });
-      // A method of A2's table without a handler in this service is not found either.
+      // A method of the protocol's table without a handler in this service is not found either.
       const missing = await session.call("ui/mint_code").catch((e: unknown) => e);
       expect(missing).toMatchObject({ code: RPC_ERROR.methodNotFound });
       session.close();

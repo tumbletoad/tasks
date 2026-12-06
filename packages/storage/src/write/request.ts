@@ -1,13 +1,13 @@
-// What the writer accepts and returns (A1 3.5 to 3.7, 3.21). A request names its A1
-// operations, the credential fields A2 takes from the connection, an optional base and a reason.
+// What the writer accepts and returns. A request names its operations, the credential fields the
+// service takes from the connection, an optional base and a reason.
 // These are the writer's internal interface, behind the registry entries of packages/contracts:
-// a handler expands an entry's input into these operations (A3 3.2.1), and the service sends them
+// a handler expands an entry's input into these operations, and the service sends them
 // to the space's writer worker. Everything here is checked before the writer's transaction starts,
 // because a request crosses a thread boundary as plain data.
 //
-// Text is normalised as A1 3.7 asks (NFC, LF line endings, NUL and the other C0 controls except tab
+// Text is normalised (NFC, LF line endings, NUL and the other C0 controls except tab
 // and newline removed) before any limit is checked, so the limit holds for the stored text. The
-// registry's SafeText (A3 3.10) normalises more at the boundary, and normalising again is harmless.
+// registry's SafeText normalises more at the boundary, and normalising again is harmless.
 import {
   EFFORT_KEY,
   EFFORT_KEY_MAX,
@@ -49,7 +49,7 @@ import { isFolderForm } from "./folders.ts";
 import { RUN_USAGE_KEYS, type RunEvidence, type RunLimitsRow, type RunResultRow } from "./runs.ts";
 
 // ---------------------------------------------------------------------------------------------
-// Limits (A1 3.7)
+// Limits
 
 export const WRITE_LIMITS = {
   /** Commands per request: one transaction holds the space's writer. */
@@ -73,7 +73,7 @@ export const WRITE_LIMITS = {
    * never refuses what a finish stored. A caller's is the schema's, in characters.
    */
   outcome: 64 * 1024,
-  /** Characters of a free one-line field A1 does not limit (owner, waiting on), and of a reason. */
+  /** Characters of a free one-line field without a limit of its own, and of a reason. */
   line: 300,
   reason: 1_000,
   /** Characters of a status or effort key and of a writer scope. */
@@ -82,11 +82,11 @@ export const WRITE_LIMITS = {
   /** UTF-8 bytes of a note's and a log entry's body. */
   note: 64 * 1024,
   log: 16 * 1024,
-  /** Characters of a source's title and URL, and of a source key (A1 3.6). */
+  /** Characters of a source's title and URL, and of a source key. */
   sourceTitle: 300,
   url: 2_048,
   sourceKey: 512,
-  /** Characters of a place's relative path (A1 3.15). */
+  /** Characters of a place's relative path. */
   path: 1_024,
   /** Characters of a slug of an area or a project. */
   slug: 64,
@@ -100,7 +100,7 @@ export const WRITE_LIMITS = {
 // Errors and results
 
 /**
- * The write path's error codes (A1 3.7). M1.05 maps them to the registry's error codes. A problem
+ * The write path's error codes, which the service maps to the registry's. A problem
  * names the operation and the field, never a value: it can reach a log through the service.
  */
 export const WRITE_ERROR_CODES = [
@@ -119,12 +119,12 @@ export const WRITE_ERROR_CODES = [
   "REQUEST_ID_REUSED",
   "REQUEST_ID_INVALID",
   "SPACE_READ_ONLY",
-  // Undo and redo (A1 3.10.1, 3.10.4).
+  // Undo and redo.
   "UNDO_CONFLICT",
   "NOTHING_TO_UNDO",
   "NOTHING_TO_REDO",
   "UNDO_BEFORE_FLOOR",
-  /** A preference whose declaration does not list the actor as a writer (A1 3.16, A3 3.8.3). */
+  /** A preference whose declaration does not list the actor as a writer. */
   "PREFERENCE_FORBIDDEN",
   /** A write only a person makes: the text for agents on a node (step 1). */
   "USER_ONLY",
@@ -140,11 +140,11 @@ export interface WriteProblem {
   field?: string;
   /** One fixed sentence. It never quotes a value. */
   message: string;
-  /** REQUEST_ID_REUSED: when the request that holds the ID was decided (A3 3.5). */
+  /** REQUEST_ID_REUSED: when the request that holds the ID was decided. */
   at?: number;
   /**
-   * SPACE_READ_ONLY: why the space takes no write, a word A3 3.5's `read_only` passes on:
-   * `not_authority` (A2 3.1) now, `held` and `transfer_pending` with their steps (A1 3.6, 3.18).
+   * SPACE_READ_ONLY: why the space takes no write, a word the registry's `read_only` passes on:
+   * `not_authority` now, `held` and `transfer_pending` with their steps.
    * NOT_FOUND of a `task.restore`: `creation_undone`, a task whose creation an earlier version
    * undid, which is not in the Trash.
    */
@@ -175,7 +175,7 @@ export const TASK_DELETED = "The task is deleted";
 export const OTHER_SPACE_TASK = "The reference has another space's prefix";
 
 /**
- * A request marked `active` changes active tasks only (A3 3.4.6), decided on the task as the
+ * A request marked `active` changes active tasks only, decided on the task as the
  * request finds it: the refusal both writers give, or undefined when the change may go on.
  */
 export function notActive(
@@ -186,7 +186,7 @@ export function notActive(
   return { code: "TASK_NOT_ACTIVE", message: "Only an active task changes here", field: "task" };
 }
 
-/** A1 3.5: an `as_of` is the triple (epoch, incarnation, last_seq) of one read. */
+/** An `as_of` is the triple (epoch, incarnation, last_seq) of one read. */
 export interface AsOf {
   epoch: number;
   incarnation: Id<"ai">;
@@ -195,7 +195,7 @@ export interface AsOf {
 
 /**
  * The tree's tables whose existing rows a request can change, and so conflict on. Undo and redo
- * also name the child rows that block a create's inversion (A1 3.10).
+ * also name the child rows that block a create's inversion.
  */
 export type ConflictEntity =
   | "nodes"
@@ -212,10 +212,10 @@ export type ConflictEntity =
   | "occurrences";
 
 /**
- * One field that changed after the caller's base, or the link version the caller named (A1 3.5).
+ * One field that changed after the caller's base, or the link version the caller named.
  * A revival without a link version or a base lists the removed link here too, with who removed it.
- * An undo or redo lists each field whose provenance is not the one its inversion needs (A1 3.10.1:
- * the value the commit wrote, the value now, who changed it and when), and a live child row of
+ * An undo or redo lists each field whose provenance is not the one its inversion needs
+ * (the value the commit wrote, the value now, who changed it and when), and a live child row of
  * another actor that keeps a create from being undone, as its tombstone field.
  */
 export interface FieldConflict {
@@ -242,7 +242,7 @@ export interface FieldConflict {
   version: number;
   /**
    * Who wrote that commit's content, and when, with the commit's origin: text the user applied
-   * through an import is labelled as an import, not as the user (A3 3.10). A receipt stored before
+   * through an import is labelled as an import, not as the user. A receipt stored before
    * the origin was recorded has none.
    */
   by: { actor: Id<"ac">; kind: string; label: string; origin?: string };
@@ -268,7 +268,7 @@ export interface NewerWork {
 export interface OpResult {
   i: number;
   /**
-   * `existing`: a `task.create` whose draft matched a task by source key (A1 3.6), or a later
+   * `existing`: a `task.create` whose draft matched a task by source key, or a later
    * operation of that draft left out by the rebinding rules. It names the matched task.
    */
   status: "created" | "updated" | "unchanged" | "existing";
@@ -277,11 +277,11 @@ export interface OpResult {
   /** The task the operation acts on or under, with its reference such as `M-14`. */
   task?: Id<"t">;
   ref?: string;
-  /** A note's or log entry's reference within its task, such as `n2` (A1 3.3). */
+  /** A note's or log entry's reference within its task, such as `n2`. */
   entry?: string;
   /** The row's version after the request: for `source.add`, the link's version. */
   version: number;
-  /** `source.add` on an existing source: the fields the input gives otherwise (A1 3.6). */
+  /** `source.add` on an existing source: the fields the input gives otherwise. */
   differs?: string[];
   /**
    * `source.add` of a new draft whose key another active task holds: that task's reference. The
@@ -342,7 +342,7 @@ export interface OpResult {
     left: InsideFolder[];
   };
   /**
-   * A matched `task.create`: how it matched, and the matched task's lifecycle (A1 3.6). The
+   * A matched `task.create`: how it matched, and the matched task's lifecycle. The
    * lifecycle of `task.complete`, `task.archive` and `task.reopen` is the task's after the request.
    */
   matched_by?: "source_key";
@@ -413,7 +413,7 @@ export function insideKept(list: readonly InsideFolder[]): InsideFolder[] {
   return [...list].sort(byFolder((a, b) => byText(a.owner, b.owner))).slice(0, INSIDE_KEPT);
 }
 
-/** A task's lifecycle (A1 3.11). */
+/** A task's lifecycle. */
 export type TaskLifecycle = "active" | "completed" | "archived";
 
 export type WriteStatus = "applied" | "unchanged" | "conflict" | "rejected";
@@ -445,7 +445,7 @@ export interface WriteResult {
   warnings: string[];
   /** The request's `answer`: from the receipt on a replay. */
   answer?: Record<string, unknown>;
-  /** A retry with the same intent got the stored result of the first decision (A1 3.8). */
+  /** A retry with the same intent got the stored result of the first decision. */
   replayed?: true;
 }
 
@@ -457,9 +457,9 @@ export type ActorKind = (typeof ACTOR_KINDS)[number];
 const ORIGINS = ["ui", "cli", "mcp", "http", "import", "system", "migration"] as const;
 export type Origin = (typeof ORIGINS)[number];
 
-/** The credential fields A2 takes from the connection (A1 3.21). */
+/** The credential fields the service takes from the connection. */
 export interface Credential {
-  /** The writer scope (A3 3.7.9): receipts, rate limits and audit are keyed by it. */
+  /** The writer scope: receipts, rate limits and audit are keyed by it. */
   scope_id: string;
   principal_id: Id<"ac">;
   actor_kind: ActorKind;
@@ -482,7 +482,7 @@ export interface Base {
 
 export type Due = { date: string } | { at: number; tz: string };
 
-/** A1 3.4's source kinds, an open set that the writer checks (A1 3.4). */
+/** The source kinds, an open set that the writer checks. */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
@@ -493,7 +493,7 @@ export type PageOwner =
   | { kind: "project"; project: string }
   | { kind: "task"; task: string };
 
-/** A source's own fields (A1 3.4). `key` is `<namespace>:<id>` (A1 3.6). */
+/** A source's own fields. `key` is `<namespace>:<id>`. */
 export interface SourceFields {
   kind: SourceKind;
   title: string;
@@ -509,7 +509,7 @@ export interface SourceFields {
 export type LaunchEvidence = Record<string, string | number | boolean>;
 
 /**
- * `launch.create` (A4 3.9.1 Prepared): a click, as IDs and codes. The machine is the request's.
+ * `launch.create`, Prepared: a click, as IDs and codes. The machine is the request's.
  * The writer gives it its `la_` ID and launch reference. A second click on the same task and
  * instance while an intent of it is still opening on that machine returns that intent instead.
  */
@@ -533,10 +533,11 @@ export interface LaunchCreate {
 }
 
 /**
- * `launch.transition` (A4 3.9.1, 3.16.1): one compare-and-set step of a launch. The launch must be
+ * `launch.transition`: one compare-and-set step of a launch. The launch must be
  * in `expect`, and, when `expect_version` is given, still at that version: the record the caller
  * decided on, so a decision on a record that has changed since (a claim landed, evidence grew)
- * moves nothing. `expect → next` must be an edge of A4's machine. Evidence only grows: a key the
+ * moves nothing. `expect → next` must be an edge of the launch machine. Evidence only grows: a key
+ * the
  * record holds keeps its value.
  */
 export interface LaunchTransition {
@@ -551,7 +552,7 @@ export interface LaunchTransition {
 }
 
 /**
- * `run.create` (A4 3.11.2 `queued`): a run, written before anything spawns. The machine is the
+ * `run.create`, `queued`: a run, written before anything spawns. The machine is the
  * request's. The writer gives it its `ru_` ID. `request` is the person's instruction, the one text
  * a run takes when it is queued.
  */
@@ -573,8 +574,9 @@ export interface RunCreate {
 }
 
 /**
- * `run.transition` (A4 3.11.2, 3.16.1): one compare-and-set step of a run. The run must be in
- * `expect` and at `expect_version`, both required; `expect → next` must be an edge of A4's machine;
+ * `run.transition`: one compare-and-set step of a run. The run must be in
+ * `expect` and at `expect_version`, both required; `expect → next` must be an edge of the run
+ * machine;
  * evidence only grows; a result goes in once, entering a final state.
  */
 export interface RunTransition {
@@ -590,9 +592,9 @@ export interface RunTransition {
 }
 
 /**
- * `pref.set` (A1 3.16): sets a space preference the registry declares, or resets it with null.
+ * `pref.set`: sets a space preference the registry declares, or resets it with null.
  * The value is checked against the key's declared shape before the transaction; whether the actor
- * may write the key is decided in it, so a refusal has its receipt (A3 3.8.3). A reset keeps the
+ * may write the key is decided in it, so a refusal has its receipt. A reset keeps the
  * row with the value null, so history and the base work as for any other value.
  */
 export interface PrefSet {
@@ -627,7 +629,7 @@ export interface OffList {
 }
 
 /**
- * What the caller asked for, as A3 3.4.1 and A1 3.8 define the intent: the registry entry and its
+ * What the caller asked for, the intent: the registry entry and its
  * input as the caller sent it, after SafeText and the schema's normalisation, before relative
  * dates, references, dedupe and expansion. The service sends it with the commands it built from
  * the input, and the receipt's fingerprint covers it instead of them.
@@ -640,14 +642,14 @@ export interface Intent {
 export interface WriteRequest {
   /** The space the caller means: a request for another space is refused (SPACE_MISMATCH). */
   space_id: Id<"sp">;
-  /** 16 to 64 characters from `[A-Za-z0-9_-]`, unique within the writer scope (A1 3.8). */
+  /** 16 to 64 characters from `[A-Za-z0-9_-]`, unique within the writer scope. */
   request_id: string;
   actor: Credential;
-  /** Required when the request changes fields of rows that existed before it (A1 3.5). */
+  /** Required when the request changes fields of rows that existed before it. */
   base?: Base | string;
   reason?: string;
   /**
-   * Every task the request changes must be active: A3 3.4.6's `update_task` changes an active
+   * Every task the request changes must be active: `update_task` changes an active
    * task. A completed or archived one refuses the request with TASK_NOT_ACTIVE, decided in the
    * request's transaction.
    */
@@ -661,8 +663,8 @@ export interface WriteRequest {
   intent?: Intent;
   /**
    * What the caller found before the writer and says with the result, such as a place bound
-   * without a remote check (A3 3.4.6). An applied or unchanged result carries them and its
-   * receipt stores them, so a replay says what the first answer said (A3 3.4.1); a retry's own
+   * without a remote check. An applied or unchanged result carries them and its
+   * receipt stores them, so a replay says what the first answer said; a retry's own
    * findings never replace them. Not part of the intent's fingerprint. At most
    * `WRITE_LIMITS.warnings` lines of at most 500 characters, without controls; never task text.
    */
@@ -706,7 +708,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * A1 3.7's normalisation: LF line endings, NUL and the C0 controls but tab and newline removed,
+ * The text normalisation: LF line endings, NUL and the C0 controls but tab and newline removed,
  * NFC. A lone surrogate becomes U+FFFD first, as SQLite's UTF-8 would store it, so the row and the
  * history hold the same text.
  */
@@ -725,7 +727,7 @@ const codePoints = (text: string): number => Array.from(text).length;
 
 const utf8Bytes = (text: string): number => Buffer.byteLength(text, "utf8");
 
-/** A1 3.8: a request ID is 16 to 64 characters from [A-Za-z0-9_-]. */
+/** A request ID is 16 to 64 characters from [A-Za-z0-9_-]. */
 export const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
 export const REQUEST_ID_RULE = "A request ID is 16 to 64 characters from A-Z, a-z, 0-9, _ and -";
 const KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -735,7 +737,7 @@ const SOURCE_NAMESPACE = /^[a-z0-9.-]+$/;
 export const SYSTEM_SCOPE = "system";
 
 /**
- * A source key as A1 3.6 stores it, or undefined: trimmed, `<namespace>:<id>` with the namespace
+ * A source key as it is stored, or undefined: trimmed, `<namespace>:<id>` with the namespace
  * lower-cased and from `[a-z0-9.-]`, an ID that is not empty, kept as given, and at most 512
  * characters in all. The text is normalised first, like every text the writer stores.
  */
@@ -770,7 +772,7 @@ function isDate(text: unknown): text is string {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-/** Parses the wire form of an `as_of`, `<epoch>.<seq>.<tag>` (A1 3.5), or returns undefined. */
+/** Parses the wire form of an `as_of`, `<epoch>.<seq>.<tag>`, or returns undefined. */
 function parseAsOf(text: unknown): Base | undefined {
   if (typeof text !== "string") return undefined;
   const match = AS_OF.exec(text);
@@ -1051,7 +1053,7 @@ const LAUNCH_EVIDENCE_EXPECTED = `Expected evidence with only these keys, each w
 ).join(", ")}`;
 
 /**
- * A run's evidence (A4 3.16): A4's keys only, each with a value of its kind, refused under the
+ * A run's evidence: the run keys only, each with a value of its kind, refused under the
  * object's name as a launch's is.
  */
 function runEvidence(f: Fields, key: string): RunEvidence {
@@ -1075,7 +1077,7 @@ function runEvidence(f: Fields, key: string): RunEvidence {
 }
 
 /**
- * A run's limits (A4 3.11.3, 3.11.7): whole numbers within their bounds, a budget in dollars. A
+ * A run's limits: whole numbers within their bounds, a budget in dollars. A
  * time limit that is absent is none.
  */
 function runLimits(f: Fields): RunLimitsRow {
@@ -1105,7 +1107,7 @@ function runLimits(f: Fields): RunLimitsRow {
 const SIGNAL = /^SIG[A-Z0-9]{1,12}$/;
 
 /**
- * A run's final outcome (A4 3.11.5): the verdict, codes, counts, the native ID, usage, the agent's
+ * A run's final outcome: the verdict, codes, counts, the native ID, usage, the agent's
  * answer (at most 1 MiB, with whether it was cut and whether it is final) and its error (at most
  * 8 KiB), normalised like every text the writer stores. Never a folder.
  */
@@ -1163,7 +1165,7 @@ function runResult(f: Fields): RunResultRow {
   return result;
 }
 
-/** Every string of plain JSON data, normalised as the writer stores text (A1 3.7). */
+/** Every string of plain JSON data, normalised as the writer stores text. */
 function normaliseJson(value: unknown): unknown {
   if (typeof value === "string") return normaliseStored(value);
   if (Array.isArray(value)) return value.map(normaliseJson);
@@ -1174,7 +1176,7 @@ function normaliseJson(value: unknown): unknown {
 }
 
 /**
- * `pref.set`'s fields (A1 3.16): a key this build declares for the space, and a value of its
+ * `pref.set`'s fields: a key this build declares for the space, and a value of its
  * declared shape, or null to reset it. The problem never quotes the key or the value.
  */
 export function prefSet(f: Fields): PrefSet {
@@ -1226,14 +1228,14 @@ function prefValue(f: Fields): PrefSet {
   return { kind: "pref.set", key, value: value as PrefValue };
 }
 
-/** An instance's key in machine.toml (A4 3.2). */
+/** An instance's key in machine.toml. */
 const INSTANCE_KEY = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
-/** A fixed code: a reason. Never a sentence. The writer's stage checks it against A4's lists. */
+/** A fixed code: a reason. Never a sentence. The writer's stage checks it against its lists. */
 const CODE = /^[a-z][a-z0-9_]{0,39}$/;
 
 /**
- * A launch's evidence (A4 3.16): A4's keys only, each with a value of its kind. A key outside the
+ * A launch's evidence: the launch keys only, each with a value of its kind. A key outside the
  * list or a value of another kind is refused under the object's name, never the key's own: both
  * are input, and a key could carry text.
  */
@@ -1255,7 +1257,7 @@ function launchEvidence(f: Fields, key: string): LaunchEvidence {
   return evidence;
 }
 
-/** A source's fields (A1 3.4, 3.6, 3.7). */
+/** A source's fields. */
 export function sourceFields(f: Fields): SourceFields {
   const line = { chars: WRITE_LIMITS.line, line: true };
   const source: SourceFields = {
@@ -1288,7 +1290,7 @@ export function sourceFields(f: Fields): SourceFields {
 
 function checkCredential(value: unknown): Credential {
   const f = fields(value, "actor");
-  // A writer scope is an opaque line (A1 3.8). `system` is the writer's own, whose commits
+  // A writer scope is an opaque line. `system` is the writer's own, whose commits
   // have no receipts, so no request may use it.
   const scope = f.raw("scope_id");
   if (!isScope(scope)) f.fail("VALIDATION_FAILED", "Expected a writer scope", "scope_id");
@@ -1322,7 +1324,7 @@ function checkBase(value: unknown): Base {
 
 /**
  * The caller's intent: an entry name and plain JSON data, which the fingerprint hashes as it is.
- * The registry normalised the input before (A3 3.10), so the writer neither reads nor changes it.
+ * The registry normalised the input before, so the writer neither reads nor changes it.
  */
 export function checkIntent(value: unknown): Intent {
   const f = fields(value, "intent");
@@ -1342,7 +1344,7 @@ export function checkIntent(value: unknown): Intent {
 export type Envelope = Omit<WriteRequest, "base" | "intent"> & { base?: Base };
 
 /**
- * Checks what every writer's request holds the same way, before any transaction (A1 3.7, 3.8): its
+ * Checks what every writer's request holds the same way, before any transaction: its
  * size as JSON, its request ID, its space, its credential (the writer's own scope refused), its
  * base, reason, `active` mark, preview flag, warnings and the caller's answer, text normalised.
  * Returns them, and the request's fields for the writer to read the rest from and then refuse any
@@ -1393,7 +1395,7 @@ export function checkEnvelope(value: unknown): { envelope: Envelope; fields: Fie
 }
 
 /**
- * An undo or a redo (A1 3.10.1): from a human, guarded by provenance rather than a base, and with
+ * An undo or a redo: from a human, guarded by provenance rather than a base, and with
  * no `active` mark (it changes back whatever the commit changed).
  */
 export function checkHistoryEnvelope(f: Fields, envelope: Envelope): void {
@@ -1438,8 +1440,8 @@ export function checkExecutionEnvelope(
   request: Envelope & { readonly intent?: Intent | undefined; readonly entry?: string | undefined },
 ): void {
   const { actor } = request;
-  // R7: launches are the user's. The service writes them for the person who clicked, or as the
-  // space's system for what it observes. No agent, routine or import writes one (A3 3.2.3).
+  // Launches are the user's. The service writes them for the person who clicked, or as the
+  // space's system for what it observes. No agent, routine or import writes one.
   if (actor.actor_kind !== "human" && actor.actor_kind !== "system") {
     f.fail("VALIDATION_FAILED", "Launching is a user action", "actor.actor_kind");
   }
@@ -1456,7 +1458,7 @@ export function checkExecutionEnvelope(
   if (request.entry !== undefined) {
     f.fail("VALIDATION_FAILED", "A launch request takes no entry", "entry");
   }
-  // `active` marks the tasks a request changes (A3 3.4.6), and a launch changes no task.
+  // `active` marks the tasks a request changes, and a launch changes no task.
   if (request.active !== undefined) {
     f.fail("VALIDATION_FAILED", "A launch request changes no task: it takes no active", "active");
   }
@@ -1468,7 +1470,7 @@ export function checkExecutionEnvelope(
   }
 }
 
-/** A1 3.5: a base from another epoch or incarnation, or from the future, is refused. */
+/** A base from another epoch or incarnation, or from the future, is refused. */
 export function checkBaseOf(base: Base, asOf: AsOf): void {
   const incarnation = isId(base.incarnation, "ai")
     ? base.incarnation === asOf.incarnation
@@ -1511,7 +1513,7 @@ const reasonOf = (f: Fields): string => {
 type In<T, P> = Omit<T, "kind" | "place"> & { place: P };
 
 /**
- * A launch as the tree reads one (A4 3.9), with the place it opens in read by
+ * A launch as the tree reads one, with the place it opens in read by
  * `where`. The keys keep their order: a commit stores the operation as read. The caller refuses
  * keys left unread.
  */
@@ -1532,7 +1534,7 @@ export function launchCreateFields<P>(f: Fields, where: (f: Fields) => P): In<La
   return create;
 }
 
-/** One compare-and-set step of a launch, as both writers read it (A4 3.9.1, 3.16.1). */
+/** One compare-and-set step of a launch, as both writers read it. */
 export function launchTransitionFields(f: Fields): Omit<LaunchTransition, "kind"> {
   const transition: Omit<LaunchTransition, "kind"> = {
     launch: f.id("launch", "la"),
@@ -1547,7 +1549,7 @@ export function launchTransitionFields(f: Fields): Omit<LaunchTransition, "kind"
   return transition;
 }
 
-/** A run as both writers read one (A4 3.11.2), with the place it runs in read by `where`. */
+/** A run as both writers read one, with the place it runs in read by `where`. */
 export function runCreateFields<P>(f: Fields, where: (f: Fields) => P): In<RunCreate, P> {
   const instance = instanceOf(f);
   const place = where(f);

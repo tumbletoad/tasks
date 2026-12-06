@@ -1,11 +1,11 @@
-// `ttasks setup agents print --app <name>` (A3 3.13.1, 3.13.7) and the `approve-tools` part: what
+// `ttasks setup agents print --app <name>` and the `approve-tools` part: what
 // a person adds by hand, and where. Nothing here reads a home or writes anything: a snippet is the
 // entry this machine would run, and the file it belongs in.
 //
 // The apps setup manages (Claude Code, Codex, Claude Desktop) print their entry for a managed target
-// that setup leaves to its source (A3 3.12: `delegated`). The others (Cursor, Gemini CLI, OpenCode,
+// that setup leaves to its source (`delegated`). The others (Cursor, Gemini CLI, OpenCode,
 // Zed, VS Code with Copilot) get their own format: each becomes a managed integration when a person
-// asks for it (A3 3.13.7).
+// asks for it.
 //
 // A printed entry is a hand-made one: no `--instance`. Setup keeps no agent-home row for a file it
 // does not write, and the grant gate refuses an instance without a live row, so an entry that named
@@ -14,8 +14,8 @@
 // to change, rather than working in the new default, where the same task reference can name
 // another task.
 //
-// `approve-tools` (A3 3.13.2, 3.13.4) would approve TTasks's tools in the app's settings. Setup never
-// changes another app's approval settings (A3 3.13.1), so the part is only ever shown as a change
+// `approve-tools` would approve TTasks's tools in the app's settings. Setup never
+// changes another app's approval settings, so the part is only ever shown as a change
 // to make by hand: it writes nothing.
 //
 // Every app gets its entry and the file it goes in, never a command: a pasted command runs in
@@ -27,7 +27,7 @@ import { keyText, valueText } from "../config/edit.ts";
 import { CODEX_STARTUP_TIMEOUT_SEC } from "./agents.ts";
 import { claudeDesktopFolders, DESKTOP_FILE } from "./hosts.ts";
 
-/** The apps `print` knows: setup's own, then the ones it only prints for (A3 3.13.7). */
+/** The apps `print` knows: setup's own, then the ones it only prints for. */
 export const PRINT_APPS = [
   "claude-code",
   "codex",
@@ -58,7 +58,7 @@ export interface PrintInput {
   readonly platform: NodeJS.Platform;
   readonly userHome: string;
   readonly env: Env;
-  /** TTasks's stable command (A2 3.12). */
+  /** TTasks's stable command. */
   readonly tasks: string;
 }
 
@@ -204,7 +204,7 @@ export function snippetFor(
   }
 }
 
-/** Claude Desktop's documented folder when none is there yet (A3 3.13.3). */
+/** Claude Desktop's documented folder when none is there yet. */
 function desktopDefault(input: PrintInput): string {
   const p = pathOf(input.platform);
   if (input.platform === "win32") return p.join(appData(input), "Claude", DESKTOP_FILE);

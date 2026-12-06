@@ -1,4 +1,4 @@
-// complete_task through the request path (A3 3.4.8; A1 3.11; A7 3.10 M3.04): done and dropped,
+// complete_task through the request path: done and dropped,
 // the wrap-up of a task the user checked off, a task wrapped already, follow-ups after a wrap-up,
 // and replays, with the outcome read back in get_task's outcome section. A service in this process,
 // fixture text and temporary folders only.
@@ -232,7 +232,7 @@ describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped and the wrap-up
       } while (before !== undefined && texts.length < 20);
       expect(before).toBeUndefined();
       expect(parts.join("")).toBe(outcome);
-      // A page fits the agent's budget whole (A3 3.4.4): nothing it holds is cut.
+      // A page fits the agent's budget whole: nothing it holds is cut.
       for (const text of texts) expect(text).not.toMatch(/cut to fit|\(\+\d+ chars\)|not shown/);
     },
     LONG,

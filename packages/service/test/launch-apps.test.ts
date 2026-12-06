@@ -1,4 +1,4 @@
-// Open in the best-effort apps through the service (A4 3.4.4, 3.4.5, 3.9.2; A7 3.14 M6.11): a
+// Open in the best-effort apps through the service: a
 // person's `launch.open` on a Claude Desktop or Codex app instance, the hub's launch machine, the
 // link opened through a recording spawner (no real opener runs, no app starts), and the bridge's
 // binding through the launch reference as an agent's MCP connection makes it, in this process. The

@@ -1,5 +1,5 @@
 // `ttasks service start`, `status` and `stop` against the product's real service on Linux and macOS,
-// on the routes that start it by hand (A2 3.3.3): without a user manager, and on Linux with one but
+// on the routes that start it by hand: without a user manager, and on Linux with one but
 // no unit of this install. Start runs the launcher detached, then waits for a service that
 // completes the ttasks-local/1 handshake, and stop asks it over the socket. The launcher is a
 // stand-in script that runs `ttasks serve` from this checkout. systemctl and loginctl are played by
@@ -78,7 +78,7 @@ function context(userManager = false): ServiceContext {
   root = join(dir, "kh");
   const program = join(root, "current", "bin", "ttasks");
   mkdirSync(join(program, ".."), { recursive: true });
-  // The stand-in launcher: the real one finds TTASKS_HOME from home.marker (A2 3.12.3).
+  // The stand-in launcher: the real one finds TTASKS_HOME from home.marker.
   writeFileSync(
     program,
     `#!/bin/sh\nexport TTASKS_HOME='${root}'\nexec '${process.execPath}' '${MAIN}' "$@"\n`,

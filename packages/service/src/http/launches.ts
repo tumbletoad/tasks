@@ -1,9 +1,9 @@
-// The page's launch tiles and receipts (A5 3.6 launch tile, 3.9 receipts; A7 3.9 M2.13, M2.10).
+// The page's launch tiles and receipts.
 //
-// Open and Copy are A4's `launch.open`, a registry entry the page calls like every other
+// Open and Copy are `launch.open`, a registry entry the page calls like every other
 // (`POST /api/v1/op/launch.open`), on the hub's one launch machine per space: the page's click,
-// the shim's claim, recovery after a restart and the sweep all act on the same machine (A4
-// 3.9.1's section rule holds across them). This module keeps what the page needs besides: the
+// the shim's claim, recovery after a restart and the sweep all act on the same machine, so
+// its rules hold across them. This module keeps what the page needs besides: the
 // instances it draws a tile for, from the hub's launch service, which agent apps are busy with a
 // task on this machine, and a task's last receipts, its history, which the page refetches when the
 // change feed names a launch. And Run: the page's click starts a
@@ -213,7 +213,7 @@ export function uiRun(run: RunRecord, live: UiRunLive = {}, continuable = false)
   };
 }
 
-/** A launch receipt as the page shows it (A5 3.9). IDs, states, instants and codes only. */
+/** A launch receipt as the page shows it. IDs, states, instants and codes only. */
 export interface UiReceipt {
   readonly id: string;
   readonly reference: string;
@@ -450,7 +450,7 @@ export class UiLaunches {
   }
 
   /**
-   * The served space a request names (its `TTasks-Space`): an ID or a name (A2 3.10.5). `copy`, the
+   * The served space a request names (its `TTasks-Space`): an ID or a name. `copy`, the
    * copy the page loaded, must be the one served (copies.ts copyGone).
    */
   #space(ref: string | undefined, copy: string | undefined): ServedSpace {
@@ -544,7 +544,7 @@ export class UiLaunches {
   }
 
   /**
-   * T3 Code from the page (A4 3.4.1): `t3_start` starts it, `t3_pair` opens its approval page for
+   * T3 Code from the page: `t3_start` starts it, `t3_pair` opens its approval page for
    * a pairing, `t3_open` brings a launch's thread up. Each answers whether it opened, or for
    * Pair, `not_running` when T3 does not run.
    */

@@ -1,4 +1,4 @@
-// Lines printed for a person to paste (A3 3.13.7; launch's shell-line.ts): each line is fed to the
+// Lines printed for a person to paste (launch's shell-line.ts): each line is fed to the
 // real shell it is for, and a harmless stub in place of the command reports the argv it received. Windows: PowerShell 7 when it is on the PATH and Windows
 // PowerShell 5.1, each through an npm-style `.ps1` shim and an npm-style `.cmd` shim (which
 // PowerShell runs through cmd). Elsewhere: /bin/sh. Nothing real is run or configured: the stubs

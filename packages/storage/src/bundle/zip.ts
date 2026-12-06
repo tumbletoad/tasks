@@ -1,4 +1,4 @@
-// The archive format of export bundles (A1 3.18): ZIP as APPNOTE 6.3 describes it, written and read
+// The archive format of export bundles: ZIP as APPNOTE 6.3 describes it, written and read
 // here, so one BundlePolicy bounds both sides and no third-party parser meets untrusted input.
 //
 // WRITING. Every entry is a regular file, deflated, with a UTF-8 name (flag bit 11), Unix mode
@@ -7,7 +7,7 @@
 // written afterwards at their position, so there is no data descriptor. A name the reader would
 // refuse is refused here first.
 //
-// READING (A1 3.18 "Restore and import of a bundle", step 1). Nothing a header claims is trusted
+// READING. Nothing a header claims is trusted
 // to allow anything: a claim can only make the reader refuse sooner.
 // - The file is a regular file, the same one before and after it is opened (never a link).
 // - One end record, at the very end; one disk; ZIP64 only through its locator; the central

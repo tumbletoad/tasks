@@ -1,5 +1,5 @@
-// Rows as JSON lines (A1 3.18): an export's optional `data.jsonl`, every table for other tools, and
-// the rescue of a space whose check failed (A1 3.2), which keeps the rows that can still be read.
+// Rows as JSON lines: an export's optional `data.jsonl`, every table for other tools, and
+// the rescue of a space whose check failed, which keeps the rows that can still be read.
 //
 // One record per line: `{"table": <name>, "row": {<column>: <value>}}`, tables by name, rows in the
 // table's own order. Text and numbers are themselves, an integer past 2^53 is its decimal text, and
@@ -66,7 +66,7 @@ class WriteFailed extends Error {
  * and returns what it wrote. `tolerant` (the rescue) goes on past a table whose rows fail to READ,
  * keeping the rows read before the failure; otherwise the first failure is thrown. A failure to
  * write the file always ends it. `maxBytes` is what the file may hold (the writer's share of the
- * free disk space less the reserve, A1 3.18 "Bundle limits"): a write past it is
+ * free disk space less the reserve): a write past it is
  * BUNDLE_LIMIT_EXCEEDED, counted as the bytes go out, never estimated. `seeText` sees every text
  * value (the export's secret scan); it may throw to stop.
  */

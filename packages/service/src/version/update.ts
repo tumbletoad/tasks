@@ -144,9 +144,9 @@ import {
   type LauncherPoint,
 } from "./switch.ts";
 
-/** How long a second update waits for the first (A7 3.13 M6.12: "a second concurrent update waits"). */
+/** How long a second update waits for the first ("a second concurrent update waits"). */
 export const LOCK_WAIT_MS = 10 * 60_000;
-/** How long the update waits for the restarted service to name the new version (A2 3.12.6 step 12). */
+/** How long the update waits for the restarted service to name the new version. */
 export const RESTART_WAIT_MS = 30_000;
 /**
  * How long the update waits, once the restarted service names the new version, for every space
@@ -162,7 +162,7 @@ export const RUNS_WAIT_MS = 15 * 60_000;
 /** The self-test's bound: a space, an endpoint and the bridge, each in a folder of its own. */
 export const SELF_TEST_MS = 180_000;
 
-/** The doctor rows a candidate must pass (A2 3.12.6 step 6). */
+/** The doctor rows a candidate must pass. */
 export const SELF_TEST_ROWS = [
   "integrity",
   "runtime",
@@ -236,7 +236,7 @@ export interface RunningService {
 }
 
 /**
- * How an update reaches this install's service: through the service install's context (M1.12),
+ * How an update reaches this install's service: through the service install's context,
  * whose places and tools tests replace with stand-ins, so no test restarts a real service.
  */
 export interface ServiceControl {
@@ -266,7 +266,7 @@ const pause = (ms: number) =>
 /** The service control of the service install's context: systemd, ttasksw.exe, launchd or none. */
 export function osServiceControl(ctx: ServiceContext, env: Env): ServiceControl {
   // A service started by hand on Linux, where no unit of this install is installed, is started
-  // by hand again: `ttasks service start` does that itself (A2 3.3.3).
+  // by hand again: `ttasks service start` does that itself.
   const start = async (): Promise<void> => {
     await startService(ctx);
   };
@@ -354,7 +354,7 @@ export type SelfTest = (versionFolder: string) => Promise<SelfTestResult>;
 /**
  * The self-test through the candidate's own version-local launcher: `doctor --self-test --json`,
  * so the candidate's runtime and bundle check themselves, with `current` still naming the old
- * version (A2 3.12.3, 3.12.6 step 6). The launcher sets TTASKS_HOME from its own location.
+ * version. The launcher sets TTASKS_HOME from its own location.
  */
 export function launcherSelfTest(env: Env, platform: NodeJS.Platform): SelfTest {
   return (folder) =>
@@ -540,7 +540,7 @@ const NOT_AGREED =
   "Restarting the service was not agreed, so the update stopped before the switch. Nothing was changed. Run it again; with --yes it restarts the service without a question.";
 
 /**
- * Takes update.lock, waiting while another update holds it (A7 3.13 M6.12): one line says whose it
+ * Takes update.lock, waiting while another update holds it: one line says whose it
  * is, from that update's journal. After `waitMs` it gives up with nothing changed.
  */
 async function lockForUpdate(install: Install, options: UpdateOptions): Promise<HeldLock> {
@@ -610,7 +610,7 @@ function sayRepair(options: UpdateOptions, repair: RepairOutcome): void {
   }
 }
 
-/** Whether a journal records a change of ttasksw.exe, the Windows supervisor (A2 3.12.6 step 11). */
+/** Whether a journal records a change of ttasksw.exe, the Windows supervisor. */
 const supervisorIn = (journal: Journal): boolean =>
   journal.launchers.some((l) => l.name === WINDOWS_LAUNCHERS[1]);
 
@@ -765,7 +765,7 @@ function checkSelf(install: Install, options: UpdateOptions, from: string): void
 
 /**
  * Whether another account could change anything in `folder`, or anything in it is not this user's
- * plain folder or file (Linux, macOS; A2 3.12.4): every folder and file judged by the
+ * plain folder or file (Linux, macOS): every folder and file judged by the
  * state folder's rule (hub/permissions.ts), no link followed. A link (the macOS app's frameworks)
  * changes only through its folder, judged here, and checkVersionFolder compares it with the
  * manifest.
@@ -791,7 +791,7 @@ function othersCanChange(folder: string): boolean {
 
 /**
  * Unpacks checked entries into the new folder `dir`, creating every folder and file exclusively
- * with exactly its mode, whatever the umask (@ttasks/files, A2 3.2.2 rule 5). The links its
+ * with exactly its mode, whatever the umask (@ttasks/files). The links its
  * manifest.json lists come after, from placeLinks.
  */
 export function unpack(
@@ -821,7 +821,7 @@ export function unpack(
 
 /**
  * Puts the verified staging folder in place as `versions/<v>`, or, when that folder is there
- * already, requires it to be exactly this release (A2 3.12.4 step 7): a plain folder no other
+ * already, requires it to be exactly this release: a plain folder no other
  * account can change, its manifest.json byte for byte the staged one, every file checked against
  * it. The staging folder is gone afterwards either way. True when this update put the folder there.
  */
@@ -1164,7 +1164,7 @@ async function switchTo(run: Switch): Promise<UpdateResult> {
     launchers = launcherChanges(root, target, platform);
     // The candidate passed its self-test before switchTo (an update's, or --rollback's own).
     write({ ...run.journal, phase: "staged", tested: true, launchers });
-    // A2 3.12.6 step 8: each changed launcher is staged beside the stable one, checked and
+    // Each changed launcher is staged beside the stable one, checked and
     // flushed, all before current changes.
     try {
       for (const launcher of launchers) {
@@ -1201,8 +1201,8 @@ async function switchTo(run: Switch): Promise<UpdateResult> {
     await at(options, "current");
     write({ ...run.journal, phase: "switched" });
     await at(options, "switched");
-    // One at a time, ttasks.exe first: at every instant at least one stable launcher exists
-    // (A2 3.12.6 step 10), and where Windows allows it (a launcher that is not running) its path
+    // One at a time, ttasks.exe first: at every instant at least one stable launcher exists,
+    // and where Windows allows it (a launcher that is not running) its path
     // never goes missing. The old one can be found again in its version folder, so a rollback
     // needs no aside copy of it. Linux and macOS: the stable link names current and never
     // changes; one that is missing is made again.
@@ -1292,7 +1292,7 @@ const codeOf = (error: unknown): string => {
 };
 
 /**
- * Rolls a failed switch back (A2 3.12.6 step 13) with the repair's own steps: phase
+ * Rolls a failed switch back with the repair's own steps: phase
  * `rolling_back` first, then current and the launchers, then the old service again. The journal
  * goes only after the service was brought back, so a kill before that leaves the next run what it
  * needs to bring it back (repairFirst).

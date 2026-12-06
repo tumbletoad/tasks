@@ -1,10 +1,10 @@
-// Launching in the service (A4 3.6.3, 3.9): one LaunchMachine per space open as this
+// Launching in the service: one LaunchMachine per space open as this
 // machine's, on the space database's execution store, and the shim host over this install's launch
 // folders. It answers the shim's rpc methods, recovers each space's open launches when the space
 // opens, and every 30 s sweeps them and checks the attached shims by PID and start time.
 //
 // What it gives the steps after it: `open` (a click, with the terminal's spawn plan), `dispatch`
-// (the person confirmed), `read`, and the terminal's start as one seam (`TerminalStart`): M2.09's
+// (the person confirmed), `read`, and the terminal's start as one seam (`TerminalStart`): the
 // terminal adapters replace the tests' direct start of `ttasks shim <ticket>`.
 //
 // Each connection that claimed or attached holds its attachment (a WeakMap on the connection the
@@ -144,7 +144,7 @@ import {
   type OpenTaskResult,
 } from "./open.ts";
 
-/** An instance as the page draws its tile (A5 3.6): a key, a label, a monogram and a ring slot. */
+/** An instance as the page draws its tile: a key, a label, a monogram and a ring slot. */
 /**
  * An agent app that is busy with a task on this machine: an Open of it is on its way, or a session
  * of it runs. The page holds Open while one is opening and offers another while one runs.
@@ -164,7 +164,7 @@ export interface LaunchInstance {
   readonly label: string;
   /** A neutral monogram: "Cx". */
   readonly glyph: string;
-  /** One of the eight ring slots of A5 3.19. */
+  /** One of the eight ring slots. */
   readonly ring: number;
   /** How Open opens it here; absent when it cannot, and it only runs in the background. */
   readonly route?: Route;
@@ -204,7 +204,7 @@ export interface TerminalView {
 /** A reference of a launch reference's length, for deciding a brief's budget before the click. */
 const REFERENCE_LENGTH_STAND_IN = "L00000";
 
-/** A4 3.6.3: shims are checked by PID and start time every 30 s; the sweep runs with it. */
+/** Shims are checked by PID and start time every 30 s; the sweep runs with it. */
 const CHECK_MS = 30_000;
 
 /**
@@ -218,10 +218,10 @@ type Env = Readonly<Record<string, string | undefined>>;
 /**
  * Starts the terminal that runs `ttasks shim <ticket>` for a terminal launch, after Dispatching is
  * durable, the folder resolved, the environment's snapshot brought up to date and the ticket
- * issued. The default is the terminal adapters (M2.09, `TerminalLauncher`); tests of the shim pass
+ * issued. The default is the terminal adapters (`TerminalLauncher`); tests of the shim pass
  * a direct start. The terminal starts with `folder` as its working directory, and the shim enters
- * that real path itself before its check (A4 3.3). Its answer is the adapter's acceptance
- * rule (A4 3.6.2); `tickets` lets it revoke a ticket a failed direct terminal carried and give the
+ * that real path itself before its check. Its answer is the adapter's acceptance
+ * rule; `tickets` lets it revoke a ticket a failed direct terminal carried and give the
  * next terminal a new one.
  */
 export type TerminalStart = (start: {
@@ -278,7 +278,7 @@ export interface LaunchOptions {
    * would be. Tests only; `environment` wins when both are given.
    */
   readonly baseEnv?: () => Env;
-  /** Where the agent's environment comes from (A4 3.8). Default: this machine's account. */
+  /** Where the agent's environment comes from. Default: this machine's account. */
   readonly environment?: EnvironmentSource;
   /** The machine state. Default: the install's launch folders. */
   readonly records?: RecordStore;
@@ -296,9 +296,9 @@ export interface LaunchOptions {
 export interface LaunchServiceOptions extends LaunchOptions {
   /** This machine (`m_` ID). */
   readonly machine: string;
-  /** The install's launch folders (A2 3.2.1). */
+  /** The install's launch folders. */
   readonly root: string;
-  /** The install's machine state folder, which holds the spaces' work folders (A4 3.3). */
+  /** The install's machine state folder, which holds the spaces' work folders. */
   readonly stateDir: string;
   readonly platform: NodeJS.Platform;
   readonly env: Env;
@@ -306,17 +306,17 @@ export interface LaunchServiceOptions extends LaunchOptions {
   readonly log: Logger;
   /** machine.toml's `[terminal]`. Default: DEFAULT_TERMINAL. */
   readonly terminalSettings?: TerminalSettings;
-  /** The install ID: scope unit names carry it (A4 3.7). */
+  /** The install ID: scope unit names carry it. */
   readonly install?: string;
   /**
-   * The install's command folder (A2 3.2.1, the layout's `bin`: `~/.local/bin`, or `<root>/bin` of
+   * The install's command folder (the layout's `bin`: `~/.local/bin`, or `<root>/bin` of
    * a TTASKS_HOME install): its stable launcher is the shim's program.
    */
   readonly commandFolder?: string;
   /** The account's home folder. */
   readonly home?: string;
   /**
-   * machine.toml's `[[instance]]` (A4 3.2): what Open can open a task in. Default: none. A function
+   * machine.toml's `[[instance]]`: what Open can open a task in. Default: none. A function
    * is asked at each use, so instances `ttasks setup instances` writes are used at once.
    */
   readonly instances?: readonly Instance[] | (() => readonly Instance[]);
@@ -326,7 +326,7 @@ export interface LaunchServiceOptions extends LaunchOptions {
   readonly registeredElsewhere?: RegisteredElsewhere;
   /** The background runs a Continue opens again (runs/service.ts). None: no run continues. */
   readonly runs?: ContinueRuns;
-  /** T3 Code's paired route (A4 3.4.1). None: a T3 instance opens nothing. */
+  /** T3 Code's paired route. None: a T3 instance opens nothing. */
   readonly t3?: T3Route;
 }
 
@@ -390,14 +390,14 @@ const answer = (reason: HostRefusal): AppError =>
       })
     : refusal();
 
-/** A best-effort app's folder check, as `launch.folder_check` logs it (A4 3.4.4). */
+/** A best-effort app's folder check, as `launch.folder_check` logs it. */
 type FolderCheck = "same" | "other" | "unknown";
 
 export class LaunchService {
   readonly host: ShimHost;
-  /** Where the agent's environment comes from (A4 3.8). */
+  /** Where the agent's environment comes from. */
   readonly environment: EnvironmentSource;
-  /** The terminal adapters (A4 3.6.2, 3.7). */
+  /** The terminal adapters. */
   readonly terminals: TerminalLauncher;
   readonly #options: LaunchServiceOptions;
   readonly #hosted = new Map<string, Hosted>();
@@ -419,7 +419,7 @@ export class LaunchService {
   /**
    * A link launch's brief and folder, from its click to its dispatch step, which builds the URL
    * with the folder resolved right then. In memory only: a click is dispatched in the same call,
-   * and an intent whose service restarted before it was dispatched expires (A4 3.9.1).
+   * and an intent whose service restarted before it was dispatched expires.
    */
   readonly #links = new Map<
     string,
@@ -428,14 +428,14 @@ export class LaunchService {
       readonly brief: string;
       readonly folder: PlanFolder | null;
       readonly at: number;
-      /** The instance's link template (A4 3.4.2, 3.4.4, 3.4.5). */
+      /** The instance's link template. */
       readonly url: string;
       /** A best-effort app's link: the folder's identity is recorded for the binding's check. */
       readonly confirmFolder: boolean;
     }
   >();
   /**
-   * Codex launches' reference match (A4 3.4.3): what their home's session folders held at
+   * Codex launches' reference match: what their home's session folders held at
    * dispatch, so only newer files are read; the watch runs from the agent's start.
    */
   readonly #matches = new Map<
@@ -600,7 +600,7 @@ export class LaunchService {
   }
 
   /**
-   * `doctor/launch` (A3 3.14; A4 3.7, 3.8): whether terminals start in scopes, asked through the
+   * `doctor/launch`: whether terminals start in scopes, asked through the
    * very probe and environment a terminal launch uses (Linux only, else null), and how the agent's
    * environment stands (null for a source doctor does not check): with `take` (`doctor --live`)
    * the login shell's snapshot is taken now. The facts are words and times only; `env` is the
@@ -695,7 +695,7 @@ export class LaunchService {
   }
 
   /**
-   * The instances that can do something for a task of `space` on this machine (A5 3.6's tiles), in
+   * The instances that can do something for a task of `space` on this machine (the tiles), in
    * machine.toml's order: the ones for the space (servesSpace) that Open has a route for here now
    * (chooseRoute), or that can run in the background. Copy is not an instance.
    */
@@ -729,12 +729,12 @@ export class LaunchService {
   }
 
   /**
-   * A click on Open or Copy (`launch.open`, A4 3.4, 3.15; A5 3.8): the route its instance takes
+   * A click on Open or Copy (`launch.open`): the route its instance takes
    * now, the brief for that route, the Prepared intent, then the route's one external call. A
-   * repeated request returns the same intent and starts nothing (A1 3.8, A4 3.9.1).
+   * repeated request returns the same intent and starts nothing.
    *
    * Throws LaunchUnavailable when no route of the instance can open the task here, and
-   * LaunchFolderUnavailable when the task's folder does not resolve (A4 3.3 step 5): no intent is
+   * LaunchFolderUnavailable when the task's folder does not resolve: no intent is
    * made either way. Copy is always available.
    *
    * Calls with the same request ID in a space run one after the other: a retry that arrives while
@@ -768,7 +768,7 @@ export class LaunchService {
       clicked.continues === undefined ? undefined : await this.#continued(space, clicked);
     const request =
       continued === undefined ? clicked : { ...clicked, instance: continued.run.instance };
-    // A repeated request (A1 3.8) replays the intent it made, read from its receipt before the
+    // A repeated request replays the intent it made, read from its receipt before the
     // task or machine.toml is read again: an edit to the task since the click never turns a retry
     // into a conflict, and a retry saves, prepares and dispatches nothing.
     const replayed = await hosted.store.replayed(requestId);
@@ -1003,11 +1003,11 @@ export class LaunchService {
           return after;
         })
         .catch((error: unknown) => {
-          // The machine recorded what it could; the sweep settles the rest (A4 3.9.3).
+          // The machine recorded what it could; the sweep settles the rest.
           this.#failed("dispatch", error);
           return undefined;
         });
-      // Copy is Dispatched at once (A4 3.4.6): its one external step is the page's own copy.
+      // Copy is Dispatched at once: its one external step is the page's own copy.
       if (choice.route === "clipboard") intent = (await dispatching) ?? intent;
     }
     return {
@@ -1021,7 +1021,7 @@ export class LaunchService {
   }
 
   /**
-   * Open in T3 Code (A4 3.4.1): T3 runs and is paired; the task's folder is bound to a T3 project,
+   * Open in T3 Code: T3 runs and is paired; the task's folder is bound to a T3 project,
    * registered as one of its own when it is no project's root or worktree; then the click records
    * its intent, makes the idle thread under the pairing's grant, checks the thread's folder, and
    * opens the thread with the brief in its composer, unsent. The click waits for all of it, so the
@@ -1266,7 +1266,7 @@ export class LaunchService {
   }
 
   /**
-   * Pair with T3 Code from the page (A4 3.4.1 "Pairing"): T3's approval page opens in the
+   * Pair with T3 Code from the page: T3's approval page opens in the
    * browser, where the person approves; the pairing is kept when T3 answers. `not_running` when
    * no T3 server answers.
    */
@@ -1288,7 +1288,7 @@ export class LaunchService {
     return (await this.openLink(attempt.url)) ? "opened" : "not_opened";
   }
 
-  /** Opens a URL with the OS's opener (A4 3.6.5): true when the opener took it. */
+  /** Opens a URL with the OS's opener: true when the opener took it. */
   async openLink(url: string): Promise<boolean> {
     if (this.#options.openLink !== undefined) return this.#options.openLink(url);
     const opened = await openUrl(url, await this.#openerOptions());
@@ -1545,8 +1545,8 @@ ${instance}`;
   }
 
   /**
-   * The brief of a click on a route, for any launch reference (A4 3.15). Copy's pointer brief
-   * has the folder line: where the task works here, as far as it resolves (A4 3.15.4).
+   * The brief of a click on a route, for any launch reference. Copy's pointer brief
+   * has the folder line: where the task works here, as far as it resolves.
    */
   async #briefOf(
     space: string,
@@ -1578,7 +1578,7 @@ ${instance}`;
     const names = briefNames();
     const pack = request.pack;
     if (choice.route === "clipboard" && pack !== undefined && folder !== undefined) {
-      // Shift+Copy (A4 3.15.5): the context pack in place of the pointer brief. The person's words
+      // Shift+Copy: the context pack in place of the pointer brief. The person's words
       // are part of it, whole, so they never become a note.
       const shown = folder;
       const words = request.composer === undefined ? undefined : sanitiseComposer(request.composer);
@@ -1619,7 +1619,7 @@ ${instance}`;
   }
 
   /**
-   * A repeated `launch.open` (A1 3.8): the intent its request made, as it is now. A request ID
+   * A repeated `launch.open`: the intent its request made, as it is now. A request ID
    * names one click, so another task or instance under it is refused as reused, whatever the
    * rest says. The text for the clipboard is rendered again for the intent's reference with the
    * task as it is now, while the instance still takes the intent's route here. Nothing is prepared
@@ -1747,7 +1747,7 @@ ${instance}`;
       this.#failed("check", error);
     });
     this.#pruneMatches();
-    // A link click whose dispatch never ran: its intent expires in Prepared (A4 3.9.1).
+    // A link click whose dispatch never ran: its intent expires in Prepared.
     for (const [id, link] of this.#links) {
       if (performance.now() - link.at > PREPARED_TTL_MS) this.#links.delete(id);
     }
@@ -1782,13 +1782,13 @@ ${instance}`;
   }
 
   /**
-   * A click (A4 3.9.1): the Prepared intent, or the one a repeated request or a second click
+   * A click: the Prepared intent, or the one a repeated request or a second click
    * returns. A terminal launch keeps its spawn plan in machine state. Before a new intent is made,
    * its folder must resolve now, or the click is refused with the reason
    * (`LaunchFolderUnavailable`) and no intent is made; it is resolved again right before the
    * launch.
    *
-   * A repeated request (the same request ID, A1 3.8) is a replay: the store returns the intent it
+   * A repeated request (the same request ID) is a replay: the store returns the intent it
    * made the first time, as it is now, or refuses the ID for another click. No new intent can come
    * from it, so nothing that guards only a new intent stands in front of it: the folder may have
    * gone since the first call succeeded and its answer was lost, and the replay still returns that
@@ -1855,7 +1855,7 @@ ${instance}`;
     return intent;
   }
 
-  /** The person confirmed (A4 3.9.1): Dispatching, then the route's one external call. */
+  /** The person confirmed: Dispatching, then the route's one external call. */
   async dispatch(
     space: string,
     launch: string,
@@ -1872,7 +1872,7 @@ ${instance}`;
   }
 
   /**
-   * An agent read a launch's task by its reference (A4 3.9.1): `confirmed` with `bound_at`, in
+   * An agent read a launch's task by its reference: `confirmed` with `bound_at`, in
    * the launch's section, which also settles an Unknown launch. Only through `writer`, the open
    * writable copy the read used: when that writer no longer serves the space, nothing is marked.
    * Returns the launch as it is after: one that took no mark (it failed, or a terminal launch no
@@ -1927,8 +1927,8 @@ ${instance}`;
   }
 
   /**
-   * What an agent's read by the reference tells about a launch (A4 3.9.2): Confirmed, except for a
-   * best-effort app's link (A4 3.4.4, 3.4.5), whose session may have started in another folder than
+   * What an agent's read by the reference tells about a launch: Confirmed, except for a
+   * best-effort app's link, whose session may have started in another folder than
    * the link named. That one is Confirmed only when the bridge's working folder has the identity the
    * link's folder had at its dispatch; otherwise the read is recorded as evidence and the launch
    * stays Dispatched ("Opened · not confirmed"). It is decided in the launch's section on the record
@@ -1960,7 +1960,7 @@ ${instance}`;
     };
   }
 
-  /** The rpc methods of the shim class (A2 3.6.4): the hub registers these in its handler table. */
+  /** The rpc methods of the shim class: the hub registers these in its handler table. */
   handlers(): RpcHandlers {
     const report =
       (method: ReportMethod) =>
@@ -2052,7 +2052,7 @@ ${instance}`;
   }
 
   /**
-   * Codex's reference match (A4 3.4.3), from the agent's start for two minutes: the thread ID of
+   * Codex's reference match, from the agent's start for two minutes: the thread ID of
    * the session file that names this launch's folder and reference becomes the launch's `thread`
    * evidence. No match leaves the launch as its shim's reports make it: no native ID, no Resume.
    */
@@ -2136,7 +2136,7 @@ ${instance}`;
     const writer = served.writer;
     if (writer === undefined) throw new Error("The space has no writer");
     const { machine: id, now, elapsed } = this.#options;
-    // A4 3.16: `created_by = user`. The launch path writes as the space's human, in a scope of
+    // `created_by = user`. The launch path writes as the space's human, in a scope of
     // its own.
     const human = await writer.actor("human", "user");
     const store = new SpaceExecutionStore({
@@ -2169,11 +2169,11 @@ ${instance}`;
 
   /**
    * The route's external call. Terminal only so far: right before the launch the folder is
-   * resolved again (A4 3.3); a folder that no longer resolves fails the launch before anything
+   * resolved again; a folder that no longer resolves fails the launch before anything
    * external, with the folder's own reason as the launch's. Then the environment's
-   * snapshot is brought up to date (A4 3.8: before the terminal, so the claim never waits for a
+   * snapshot is brought up to date (before the terminal, so the claim never waits for a
    * shell), the ticket is issued with the folder's check, and the terminal adapters start the
-   * terminal in that folder by their acceptance rules (A4 3.6.2).
+   * terminal in that folder by their acceptance rules.
    */
   async #dispatchStep(intent: LaunchIntent): Promise<DispatchOutcome> {
     switch (intent.route) {
@@ -2182,7 +2182,7 @@ ${instance}`;
       case "link":
         return this.#dispatchLink(intent);
       case "clipboard":
-        // Copy (A4 3.4.6): the page copies the pointer brief in the person's click. The launch is
+        // Copy: the page copies the pointer brief in the person's click. The launch is
         // Dispatched at once and Confirmed once an agent reads its task by its reference.
         return { kind: "accepted" };
       case "t3-mcp":
@@ -2194,8 +2194,8 @@ ${instance}`;
   }
 
   /**
-   * A link route's one external call (A4 3.4.2 `claude-cli://`, 3.6.5): the folder resolved again
-   * right before (A4 3.3), the URL with that folder and the click's brief, each value
+   * A link route's one external call (`claude-cli://`): the folder resolved again
+   * right before, the URL with that folder and the click's brief, each value
    * encoded once, opened through the OS's opener. Each opener outcome is a defined state: opened
    * is Dispatched, a definite "nothing opened" Failed, anything else Unknown ("it may have
    * opened"); a fallback opener runs only when the one before never started (opener.ts).
@@ -2223,7 +2223,7 @@ ${instance}`;
     switch (opened.result) {
       case "opened":
         // A best-effort app's link records the identity of the folder it named: the bridge's
-        // binding confirms the launch only from that folder (A4 3.4.4, 3.4.5).
+        // binding confirms the launch only from that folder.
         return pending.confirmFolder
           ? { kind: "accepted", evidence: { folder_id: identityKey(where.identity) } }
           : { kind: "accepted" };
@@ -2258,9 +2258,9 @@ ${instance}`;
       this.host.release(intent.id);
       return { kind: "refused", reason: where.reason };
     }
-    // `via_login_shell` (A4 3.8): the person's login shell runs now, in the task's folder, and its
+    // `via_login_shell`: the person's login shell runs now, in the task's folder, and its
     // environment is this launch's base. The agent still starts directly from the shim, after its
-    // folder check and A4's scrub: no profile runs between them (A4 3.8).
+    // folder check and the environment scrub: no profile runs between them.
     const loginShell = record.plan.loginShell === true && this.#options.platform !== "win32";
     const fresh = loginShell
       ? await this.environment.inFolder(where.folder, where.check).catch(() => undefined)
@@ -2268,7 +2268,7 @@ ${instance}`;
     // What it gave, for its claims: a failed one means the stored snapshot, brought up to date.
     if (loginShell) this.#keepFresh(intent.id, fresh);
     if (fresh === undefined) await this.environment.prepare().catch(() => undefined);
-    // Codex's reference match (A4 3.4.3): what its home's session folders hold before anything
+    // Codex's reference match: what its home's session folders hold before anything
     // can start, so only newer files are ever read.
     const match = record.plan.match;
     if (match !== undefined) {
@@ -2321,7 +2321,7 @@ ${instance}`;
 
   /**
    * The base a claim builds the agent's environment from. A via_login_shell launch gets the base
-   * its dispatch step took in its folder (or, when that snapshot failed, the stored one, as A4's
+   * its dispatch step took in its folder (or, when that snapshot failed, the stored one, as the
    * fallback). When its dispatch's result is not here at all (a restart between the dispatch and
    * the claim, or no room), the claim takes the snapshot again in the launch's resolved folder: a
    * launch never silently runs without its folder's environment.
@@ -2432,8 +2432,8 @@ ${instance}`;
 
 /**
  * Where a click's words went, as the launch it got says: an Open route's words are its request only
- * when the launch names their note. A second click that got the launch of an earlier one (A4
- * 3.9.1) leaves them a note of the person's.
+ * when the launch names their note. A second click that got the launch of an earlier one
+ * leaves them a note of the person's.
  */
 function composerOf(
   kind: BriefComposer,
@@ -2494,7 +2494,7 @@ const noBrief = (): Brief => NO_BRIEF;
 const isOpen = (space: ServedSpace): boolean =>
   space.state === "open" && space.writer !== undefined && space.id !== undefined;
 
-/** The environment a start without one gets: this machine's account (A4 3.8). */
+/** The environment a start without one gets: this machine's account. */
 function defaultEnvironment(options: LaunchServiceOptions): EnvironmentSource {
   const fixed = options.baseEnv;
   if (fixed !== undefined) {
@@ -2522,7 +2522,7 @@ function defaultEnvironment(options: LaunchServiceOptions): EnvironmentSource {
 }
 
 /**
- * The product's command a terminal runs (A4 3.6.1 `{shim}`), so the shim is the service's own
+ * The product's command a terminal runs (`{shim}`), so the shim is the service's own
  * build: for a service run from source (`pnpm ttasks serve`), the Node that runs it with its entry
  * script; otherwise the install's stable launcher in its command folder (`ttasks`, `ttasks.exe`),
  * which follows the current version. Undefined when neither is there: a terminal launch is then
@@ -2567,7 +2567,7 @@ function helperEnv(env: Env): Record<string, string> {
 
 /**
  * Windows: the folder where Windows keeps the account's app execution aliases (Windows Terminal's
- * `wt.exe`, A4 3.6.2 detection). Read only; TTasks never writes there.
+ * `wt.exe`, for detection). Read only; TTasks never writes there.
  */
 function windowsAppsOf(env: Env): string | undefined {
   // eslint-disable-next-line no-restricted-syntax -- where Windows keeps app aliases, never a path TTasks writes

@@ -1,4 +1,4 @@
-// Reading the start tags of a served page the way a browser reads them (A2 3.8.3, 3.13): the one
+// Reading the start tags of a served page the way a browser reads them: the one
 // reader that both the service's check of a built `index.html` (page.ts) and doctor's self-test of
 // the live page use, so the two cannot read one page differently.
 //

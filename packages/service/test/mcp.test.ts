@@ -1,5 +1,5 @@
 // The MCP endpoint of a running service, over real ttasks-local/1 mcp mode connections in this
-// process (A3 3.3, A7 3.9 M2.02): one tool list on every connection and offline, both protocol
+// process: one tool list on every connection and offline, both protocol
 // eras' envelopes, tool calls on the request path as the connection's principal, the offline
 // cache, and the contract suite and the grant gate's refusal over MCP for both eras.
 import { readFileSync, statSync } from "node:fs";
@@ -114,7 +114,7 @@ describe("[A3.3.3.mcp.tool-list] one tool list on every connection, online and o
         }),
       );
       legacy.add((await replayed.request("tools/list")).result ?? "");
-      // M4.01: connections that read a task, in both eras. The list is asked for after the call,
+      // Connections that read a task, in both eras. The list is asked for after the call,
       // so nothing of the call can reach it.
       await grantHome(w.home, w.path, { instance: "test-agent", space: w.space });
       const user = await classSession(w.home, w.path, "cli-interactive");
@@ -242,7 +242,7 @@ describe("[A3.3.3.mcp.eras] the envelopes of both eras", () => {
       ).toMatchObject({ code: -32022, data: { supported: ["2026-07-28"] } });
       expect((await a.request("ping", modern())).error).toMatchObject({ code: -32601 });
       // The bridge's offline responder answers each of these as the live endpoint does, so an
-      // agent app cannot tell the two apart (A2 3.7.4).
+      // agent app cannot tell the two apart.
       // A claim that is there but is not a version string.
       const claim = (value: unknown): Json => ({
         _meta: { ...(modern()["_meta"] as Json), [VERSION_META]: value },
@@ -349,7 +349,7 @@ describe("[A3.3.3.mcp.calls] a tool call on the request path, as the connection'
       expect(textOf(JSON.parse(third.result ?? "{}"))).toMatch(/^logged l1 on M-1 .*\(replayed\)$/);
 
       // An entry without a valid instance writes as agent:manual, in the machine's default space
-      // (here the one space served, A3 3.7.4).
+      // (here the one space served).
       const c = await raw(w, bridgeContext({ instance: "Not An Instance!" }));
       await c.initialize();
       await c.request("tools/call", {
@@ -390,7 +390,7 @@ describe("[A3.3.3.mcp.calls] a tool call on the request path, as the connection'
       expect(here["isError"]).toBeUndefined();
       expect(textOf(here)).toContain("Space: Mira (M)");
 
-      // A field only the user may set is refused, in A3 3.5's text form, as a tool result.
+      // A field only the user may set is refused, in the text form, as a tool result.
       const forAgents = JSON.parse(
         (
           await a.request("tools/call", {
@@ -539,8 +539,8 @@ function mcpContract(era: "legacy" | "modern"): () => Promise<ContractTransport>
 }
 
 /**
- * The grant gate over MCP (A3 3.7.8): a real mcp mode connection whose entry names a home no row
- * names, through the SDK's client in `era`. A tool's refusal is A3's text form of the body; an
+ * The grant gate over MCP: a real mcp mode connection whose entry names a home no row
+ * names, through the SDK's client in `era`. A tool's refusal is the text form of the body; an
  * entry without a tool in this build goes to the request path as the same connection.
  */
 function mcpGrant(era: "legacy" | "modern"): () => Promise<GrantTransport> {

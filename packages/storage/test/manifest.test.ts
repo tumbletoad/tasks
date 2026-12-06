@@ -1,4 +1,4 @@
-// space.json's reader (A1 3.1, 3.17): each safety field read on its own, the damaged
+// space.json's reader: each safety field read on its own, the damaged
 // state, the bounded read, and SemVer precedence for min_reader and min_writer.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

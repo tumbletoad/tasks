@@ -1,14 +1,15 @@
-// The request path for operations (A2 3.6.4 `op/call` and `op/list`; A3 3.2, 3.4, 3.5, 3.7.9;
-// A1 3.8). One function per M1 registry entry. It is independent of the transport: the
-// local endpoint calls it now, MCP (M2.02, M2.03) and HTTP (M2.12) call the same functions with
+// The request path for operations (`op/call` and `op/list`). One function per registry entry. It is
+// independent of the transport: the
+// local endpoint calls it now, MCP and HTTP call the same functions with
 // their own caller. For every call:
 //
 //   entry → exposure (the class may call it) → principal (audience, actor, writer scope)
 //   → the space, and for a write its request's receipt: a request the writer accepted is a retry,
-//     answered from that receipt (A3 3.4.1), marked `replayed`, before any rule reads its input;
+//     answered from that receipt, marked `replayed`, before any rule reads its input;
 //     a receipt another version of TTasks wrote is answered as applied earlier, and nothing more
 //   → the caller's input parsed with the contract (SafeText, defaults, the audience's limits)
-//   → reads through the space's reader, writes expanded into A1 operations and sent to the space's
+//   → reads through the space's reader, writes expanded into storage operations and sent to the
+//   space's
 //     writer with the scope and the intent
 //   → the contract's result, checked against the entry's output schema, or the error body.
 //
@@ -345,12 +346,12 @@ export interface OpsHost {
    */
   readonly sessions?: SessionPort;
   /**
-   * machine.toml's `[service] default_space` as it is now (A2 3.1): what an unbound call of the
+   * machine.toml's `[service] default_space` as it is now: what an unbound call of the
    * person and a new tab use. Default: none.
    */
   readonly defaultSpace?: () => string | undefined;
   /**
-   * The agent homes' grant rows (grant.ts, A3 3.7.8): which spaces an agent home's calls may use.
+   * The agent homes' grant rows (grant.ts): which spaces an agent home's calls may use.
    * Without it, every agent home's call is refused.
    */
   readonly homes?: HomeGate;
@@ -380,7 +381,7 @@ interface LaunchPort {
   ): Promise<unknown>;
 }
 
-/** `op/call`'s params (A2 3.6.4). */
+/** `op/call`'s params. */
 export interface OpCallParams {
   readonly space?: unknown;
   readonly op?: unknown;
@@ -471,7 +472,7 @@ const opUnknown = (): AppError =>
     hint: `Update ${PRODUCT_NAME}, or restart the service: ${CLI_NAME} service restart.`,
   });
 
-/** `op/list` (A2 3.6.4): the registry's metadata for help and completion. */
+/** `op/list`: the registry's metadata for help and completion. */
 export function opList(): {
   entries: { name: string; kind: string; actors: string; summary: string }[];
 } {
@@ -487,7 +488,7 @@ export function opList(): {
   };
 }
 
-/** `op/call` (A2 3.6.4): one registry operation for `caller`. Throws AppError. */
+/** `op/call`: one registry operation for `caller`. Throws AppError. */
 export async function opCall(
   host: OpsHost,
   caller: Caller,
@@ -538,7 +539,7 @@ function callAs(
 
 /**
  * A mixed entry's write action needs `request_id`, and `base` when every operation the entry may
- * emit needs one (A3 3.2.3). A read action needs neither and ignores both: it writes nothing and
+ * emit needs one. A read action needs neither and ignores both: it writes nothing and
  * stores no receipt, so an agent that sends a request ID with every call loses nothing. Both are
  * input rules, so a refusal stores nothing and a corrected call may reuse the ID.
  */
@@ -682,8 +683,8 @@ async function decideCall(
     // A write takes the space's turn as it arrives, and its handler reads in that turn: the writer
     // commits a space's writes in the order they came, which is the order Undo takes them back in,
     // and two never both create one name or bind one folder by two spellings. An operation that
-    // waits on another program or makes its own writes through this path takes no turn, a launch
-    // (R7): its writes take theirs.
+    // waits on another program or makes its own writes through this path takes no turn, a launch:
+    // its writes take theirs.
     const turned =
       entry.kind === "write" &&
       !readsOnly(entry, call.input) &&
@@ -773,14 +774,15 @@ function intentPrint(space: string, entry: string, input: Record<string, unknown
 }
 
 // ---------------------------------------------------------------------------------------------
-// The space (A2 3.10.5, A3 3.7.8)
+// The space
 
 /**
  * The space a call uses: `space` (a folder, an ID or a name), else TTASKS_SPACE from the connection,
- * else the machine's default (`service.default_space`, M5.01), else the one space this service
+ * else the machine's default (`service.default_space`), else the one space this service
  * serves. A default that is set but not served is `space_unavailable`, never another space in its
- * place. An agent's CLI gets no default (A2 3.10.5: A3 may forbid step 4 for agent classes, so an
- * unbound agent never writes into the default space by accident).
+ * place. An agent's CLI gets no default, so an
+ * unbound agent never writes into the default space by
+ * accident.
  *
  * Only spaces that are not closed are candidates: a closed space serves no call. One folder serves
  * a space at a time, so an ID or a name means that folder (copies.ts).
@@ -996,7 +998,7 @@ export function personSpace(host: OpsHost, named: string | undefined): UsableSpa
 
 function pickByRule(host: OpsHost, caller: Caller, named: string | undefined): UsableSpace {
   const live = host.spaces().filter((s) => s.state !== "closed");
-  // A bridge's environment is not passed (A3 3.7.2: TTASKS_SPACE never chooses its space).
+  // A bridge's environment is not passed (TTASKS_SPACE never chooses its space).
   const fromEnv = caller.binding === undefined ? caller.env["TTASKS_SPACE"] : undefined;
   const wanted = named ?? (fromEnv === "" ? undefined : fromEnv);
   if (wanted !== undefined) {
@@ -1045,7 +1047,7 @@ function writerOf(space: ServedSpace): SpaceWriterHandle {
 
 const actors = new WeakMap<SpaceWriterHandle, Map<string, Promise<Id<"ac">>>>();
 
-/** The principal's actor in this space, added on its first act (A3 3.7.4). */
+/** The principal's actor in this space, added on its first act. */
 function actorOf(writer: SpaceWriterHandle, principal: Principal): Promise<Id<"ac">> {
   let known = actors.get(writer);
   if (known === undefined) {
@@ -1071,7 +1073,7 @@ function resolvesCwd(value: unknown): boolean {
 }
 
 /**
- * The input as the receipt's fingerprint covers it (A3 3.4.1): the input as the
+ * The input as the receipt's fingerprint covers it: the input as the
  * caller sent it, without `cwd` when nothing in it resolves against that folder. The CLI fills
  * `cwd` itself, like the base, so a retry from another folder is the same intent; a folder given as
  * "cwd" makes the folder part of what the caller asked for.
@@ -1086,7 +1088,7 @@ function intentInput(input: Record<string, unknown>): Record<string, unknown> {
 /**
  * Sends one request to the space's writer: the tree's commands, the credential from the
  * connection, the base and reason the caller gave, and the intent, whose fingerprint the receipt
- * keeps (A1 3.8). A conflict or refusal becomes its error body. `warnings` and `answer` are what
+ * keeps. A conflict or refusal becomes its error body. `warnings` and `answer` are what
  * the handler decided before the writer (a place bound without a remote check, the group a create
  * found, where each operation came from in the input): the writer keeps them with an accepted
  * result, so they come back in `result.warnings` and `result.answer` and the answer is built from
@@ -1129,8 +1131,9 @@ async function submit(
     return stood.length > 0 ? stood : [one.command];
   });
   // A handler sends only the operations its entry declares, so contracts' rules on an entry's
-  // operations hold on this path: an entry an agent may call never declares one of R7's launches,
-  // runs or routines (check.ts, A1 3.6), and a launch request carries no registry intent,
+  // operations hold on this path: an entry an agent may call never declares one of the user's
+  // launches,
+  // runs or routines (check.ts), and a launch request carries no registry intent,
   // which every request here does. A broken handler writes nothing.
   if (kinds.some((kind) => !call.entry.ops.includes(kind))) {
     throw new AppError({
@@ -1140,7 +1143,7 @@ async function submit(
   }
   let result: WriteResult;
   try {
-    // The grant again before anything reaches the space (A3 3.7.8): a row revoked while this call
+    // The grant again before anything reaches the space: a row revoked while this call
     // read and staged stops it before its actor is registered, and once more (below) before the
     // writer gets the request.
     checkGrant(call.host, call.caller, call.space.id);
@@ -1332,7 +1335,7 @@ const listed = (refs: readonly string[]): string =>
 
 /**
  * What a source the request added keeps or shares, from the writer's result, so a replay warns the
- * same, by the input path of the source. A1's `source_differs` (A3 3.4.6): a source that exists
+ * same, by the input path of the source. `source_differs`: a source that exists
  * already keeps its metadata, and the warning names the fields the input gave otherwise, never a
  * value. `shared_key`: other active tasks hold the source's key too, so a capture of it asks which.
  */
@@ -1508,7 +1511,7 @@ const refOf = (op: OpResult): string => {
   return op.ref;
 };
 
-/** At most this many candidate rows in an error (A3 3.5). */
+/** At most this many candidate rows in an error. */
 const CANDIDATES = 3;
 
 /**
@@ -2231,8 +2234,8 @@ async function draftFolders(
 }
 
 /**
- * What happened to a draft (A3 3.4.5), from the writer's result for its task.create at `first`:
- * `created`, or `exists` when its source keys matched a task (A1 3.6), with how it matched and the
+ * What happened to a draft, from the writer's result for its task.create at `first`:
+ * `created`, or `exists` when its source keys matched a task, with how it matched and the
  * task's lifecycle. Several active matches name no task: their references are listed, and the
  * caller picks one. From the result alone, so a replay says the same.
  */
@@ -2262,15 +2265,15 @@ function draftOutcome(
 }
 
 /**
- * Where an agent's draft goes without a group (A3 3.4.5, 3.8.1): the Inbox, unless it says
- * `inbox: false`. The user's own faces decide where a capture lands themselves (A5).
+ * Where an agent's draft goes without a group: the Inbox, unless it says
+ * `inbox: false`. The user's own faces decide where a capture lands themselves.
  */
 function toInbox(draft: Record<string, unknown>, agent: boolean): boolean {
   if (typeof draft["inbox"] === "boolean") return draft["inbox"];
   return agent && draft["under"] === undefined;
 }
 
-/** A draft's project and Inbox flag, as the writer will place its task (A1 3.6). */
+/** A draft's project and Inbox flag, as the writer will place its task. */
 function destinationOf(draft: Record<string, unknown>, agent: boolean): Destination {
   return {
     project: typeof draft["under"] === "string" ? draft["under"] : null,
@@ -2398,7 +2401,7 @@ function ownResults(result: WriteResult): WriteResult {
 }
 
 /**
- * The `possible duplicate` warnings of the drafts (similar.ts, A3 3.4.5): one per draft whose
+ * The `possible duplicate` warnings of the drafts (similar.ts): one per draft whose
  * title is close to an active task's in the group it lands in, or to an earlier draft's of the
  * same call, which it names by its path. They go with the request, so the receipt keeps them; a
  * draft that matched an existing task drops its warning in the answer (`draftWarnings`).
@@ -2433,8 +2436,8 @@ async function duplicateWarnings(
 }
 
 /**
- * A task draft (A3 3.4.5) as the tree's block takes it: its fields in the tree's names, its log
- * entry and its sources. A draft with a keyed source upserts by it (A1 3.6): `on_existing` says what
+ * A task draft as the tree's block takes it: its fields in the tree's names, its log
+ * entry and its sources. A draft with a keyed source upserts by it: `on_existing` says what
  * a match takes. An agent's draft without a project goes to the Inbox (`toInbox`).
  */
 function draftOf(
@@ -2534,17 +2537,17 @@ const FINISH_FIELDS: Readonly<Record<string, string | undefined>> = {
   at: "finished",
 };
 
-/** Status values that mean a finished task: complete_task's, never update_task's (A3 3.4.6). */
+/** Status values that mean a finished task: complete_task's, never update_task's. */
 const FINISHED: ReadonlySet<string> = new Set(["done", "completed", "dropped"]);
 
 /** A link's URL: a scheme, then no blank, control, format character, quote or angle bracket. */
 const LINK_URL = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"\p{Cc}\p{Cf}]+$/u;
 
 /**
- * An entry's text with its links (A3 3.4.7) as a list below it, one `- title: <url>` line each.
+ * An entry's text with its links as a list below it, one `- title: <url>` line each.
  * Schema 0.1 stores no link rows for notes and log entries, so the links are part of the entry's
  * Markdown, where every face and the projection show them. A URL that would break the line is
- * refused; TTasks never fetches one (A3 3.10).
+ * refused; TTasks never fetches one.
  */
 function withLinks(text: string, links: unknown): string {
   const list = Array.isArray(links) ? (links as Record<string, unknown>[]) : [];
@@ -3195,7 +3198,7 @@ const isRoutineRecord = (stored: WriteResult): boolean =>
   typeof stored.answer?.["routine"] === "string";
 
 // ---------------------------------------------------------------------------------------------
-// Answers: what a write did, from what it stored (A3 3.4.1)
+// Answers: what a write did, from what it stored
 
 /**
  * A write's answer, from what the write stored: the writer's result, with the record its handler
@@ -3253,7 +3256,7 @@ const sourcesOf = (drafts: readonly Draft[]): Map<number, string> =>
   new Map(drafts.flatMap((d) => [...d.sources]));
 
 /**
- * What became of a draft's log entry (A1 3.6): added to a created task or to its one active match,
+ * What became of a draft's log entry: added to a created task or to its one active match,
  * which the writer reports as created, unchanged when that task has it already, and left out
  * (existing) when several match or the match is finished. Left out, the answer must say so: this
  * request added it nowhere, and the caller may hold the only copy.
@@ -3462,7 +3465,7 @@ const finishAnswer: Answer = async (view, stored) => {
     lifecycle: done.lifecycle,
     ...(done.wrap_state === undefined ? {} : { wrap_state: done.wrap_state }),
     ...(stored.answer?.["library"] === undefined ? {} : { library: stored.answer["library"] }),
-    // A follow-up upserts by its source keys as task.add's drafts do (A3 3.4.5, 3.4.8).
+    // A follow-up upserts by its source keys as task.add's drafts do.
     follow_ups: rows.map((row) => ({
       result: row["result"],
       ...(row["ref"] === undefined ? {} : { ref: row["ref"] }),
@@ -3550,7 +3553,7 @@ const historyAnswer: Answer = async (view, stored) => {
   const undo = view.entry.name === "history.undo";
   const kept = stored.kept === true;
   const done = opAt(stored, 0);
-  // A3 3.7.4: a script of the same person (`cli-script` on this machine) writes as `script`, whose
+  // A script of the same person (`cli-script` on this machine) writes as `script`, whose
   // changes are on no undo stack. When one changed the space after the change undone, the answer
   // names it, so the person knows this undo did not take it back. That is history between the two
   // changes: it is read here, never stored, and does not date the answer.
@@ -4676,7 +4679,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const parts: Part[] = [];
     const fields: string[] = [];
     const set = isRecord(input["set"]) ? input["set"] : {};
-    // A3 3.4.6: a finished task is not a status. The input alone decides it, so no receipt.
+    // A finished task is not a status. The input alone decides it, so no receipt.
     if (typeof set["status"] === "string" && FINISHED.has(set["status"].toLowerCase())) {
       throw new AppError({
         code: "wrong_tool",
@@ -4740,7 +4743,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         },
       });
     }
-    // An append needs no base and commutes with another (A1 3.5, A3 3.4.6).
+    // An append needs no base and commutes with another.
     const appended = append ? description["text"] : undefined;
     if (typeof appended === "string") {
       parts.push({
@@ -4852,7 +4855,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const dismisses = (part: Part): boolean =>
       part.command.command === "task.patch" &&
       Object.keys(part.command.input["set"] as object).join() === "reviewed_at";
-    // update_task changes an active task (A3 3.4.6): the writer refuses a completed or archived
+    // update_task changes an active task: the writer refuses a completed or archived
     // one with TASK_NOT_ACTIVE (wrong_tool), in the request's transaction. A
     // request that only detaches or puts back sources also corrects a finished task, which still
     // catches captures of its sources for a while, and a dismissal of its questions sets aside
@@ -5012,7 +5015,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       throw invalid("finished", "A dropped task keeps no time it was done", "Leave out finished.");
     }
     const finishedAt = pastAt(call, input["finished"], "finished");
-    // A3 3.4.8, decided by the writer on the task as it finds it: an active task is completed
+    // Decided by the writer on the task as it finds it: an active task is completed
     // (done) or archived (dropped), one the user finished first is left as it is (`if_active`),
     // and the outcome is its wrap-up, `once`: a task wrapped already is no change with the same
     // outcome and a conflict otherwise. The commands follow from the input alone, so a replay's
@@ -5291,7 +5294,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       }
       text = body;
     }
-    // Shift+Copy (A4 3.15.5): the context pack is a Copy, so it takes no instance.
+    // Shift+Copy: the context pack is a Copy, so it takes no instance.
     let pack: PackContent | undefined;
     if (input["pack"] === true) {
       if (instance !== undefined) {
@@ -5367,7 +5370,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     };
   },
 
-  // A1 3.10.1: the user's one stack, shared by every tab and the user's CLI. Guarded in the
+  // The user's one stack, shared by every tab and the user's CLI. Guarded in the
   // writer by others' newer work, so no base; newer work keeps the step, as `kept`.
   "history.undo": async (call) => {
     const { input } = call;
@@ -5396,7 +5399,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   },
 
   "task.search": async (call) => {
-    // A read through the reader (A3 3.9): a read-only space answers too.
+    // A read through the reader: a read-only space answers too.
     const reader = readerOf(call.space);
     if (call.input["scope"] === "library") {
       const query = parseQuery(typeof call.input["q"] === "string" ? call.input["q"] : "");
@@ -5435,7 +5438,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       const withBeside = (page: SearchResult) => ({ ...page, ...beside });
       const found = await runSearch(reader, input, {
         cursors: cursorsOf(host),
-        // A cursor serves the binding it was issued to (A3 3.9.5): the scope the call acts in.
+        // A cursor serves the binding it was issued to: the scope the call acts in.
         owner: call.principal.scope,
         space,
         audience: call.principal.audience,
@@ -5478,8 +5481,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const { input } = call;
     const action = String(input["action"]);
     if (action !== "list") {
-      // The input rules of a write come first, so the agent fixes its call once (A3 3.4.10): every
-      // write names its group, and a change to an existing one needs base (A1 3.5).
+      // The input rules of a write come first, so the agent fixes its call once: every
+      // write names its group, and a change to an existing one needs base.
       if (input["path"] === undefined) {
         throw invalid("path", `Required to ${action}`, "Name the project by its path.");
       }
@@ -5541,7 +5544,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// group.manage (A3 3.4.10) and prefs.manage (A3 3.4.11)
+// group.manage and prefs.manage
 
 // ---------------------------------------------------------------------------------------------
 // folder.manage: a project's or a task's folder on this machine (folders.ts)
@@ -6172,10 +6175,9 @@ interface Place {
 }
 
 /**
- * The keys the `preferences` tool shows (A3 3.4.11), sorted: the registry's space keys whose value
+ * The keys the `preferences` tool shows, sorted: the registry's space keys whose value
  * is one of the tool's kinds, a word, a whole number, true or false, or a list of keys. An object
- * has no form in the schema grammar's outputs yet, and a machine key lives in machine.toml (A1
- * 3.16).
+ * has no form in the schema grammar's outputs yet, and a machine key lives in machine.toml.
  */
 const TOOL_PREFERENCES: readonly PreferenceSpec[] = PREFERENCES.filter(
   (p) =>
@@ -6188,7 +6190,7 @@ const TOOL_PREFERENCES: readonly PreferenceSpec[] = PREFERENCES.filter(
       isKeyList(p.shape)),
 ).toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
-/** The declarations `keys` names (A3 3.4.11): exact keys or prefixes ending in `.*`, else all. */
+/** The declarations `keys` names: exact keys or prefixes ending in `.*`, else all. */
 function prefsAsked(keys: unknown, shown: readonly PreferenceSpec[]): PreferenceSpec[] {
   if (!Array.isArray(keys) || keys.length === 0) return [...shown];
   const wanted = new Set<string>();
@@ -6221,7 +6223,7 @@ function unknownPref(path: string, key: string, shown: readonly PreferenceSpec[]
 }
 
 /**
- * Whether the caller may set the key here (A1 3.16): a key this build lets be set, by its
+ * Whether the caller may set the key here: a key this build lets be set, by its
  * writers, and only for a caller who may set at all (user-only.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
@@ -6286,7 +6288,7 @@ interface PrefChange {
 }
 
 /**
- * `set` (A3 3.4.11): the keys' new values through A1's `pref.set`, in one request. None is a step
+ * `set`: the keys' new values through `pref.set`, in one request. None is a step
  * on the person's undo stack: setting the earlier value again changes it back. The answer says
  * what changed.
  */
@@ -6416,7 +6418,7 @@ const scaleKeysOf = (value: unknown): string[] =>
       )
     : [];
 
-/** One key's row: its value as the registry reads it (the default unless it fits), A1 3.16. */
+/** One key's row: its value as the registry reads it (the default unless it fits). */
 function prefRow(
   p: PreferenceSpec,
   action: string,
@@ -6439,7 +6441,7 @@ function prefRow(
 
 /**
  * The commit an undo or redo names, checked here: a malformed one depends on the input alone, so
- * it is refused before the writer and stores nothing (A3 3.4.1).
+ * it is refused before the writer and stores nothing.
  */
 function namedCommit(input: Record<string, unknown>): { commit?: Id<"op"> } {
   const commit = input["commit"];
@@ -6499,7 +6501,7 @@ async function refuseBehindScript(call: Call): Promise<void> {
   });
 }
 
-/** The search cursors of one service run (A3 3.9.5): a restart drops them with the host. */
+/** The search cursors of one service run: a restart drops them with the host. */
 const searchCursors = new WeakMap<OpsHost, SearchCursors>();
 
 function cursorsOf(host: OpsHost): SearchCursors {
@@ -6538,7 +6540,7 @@ function launchReceipt(intent: LaunchIntent): Record<string, unknown> {
   };
 }
 
-/** Why a click opened nothing, as A3's error: a fixed reason word, never a path or a command. */
+/** Why a click opened nothing, as a registry error: a fixed reason word, no path or command. */
 /** At most this many notes the user addressed to agents are read for a pack; it counts the rest. */
 const PACK_NOTES = 200;
 
@@ -6572,10 +6574,10 @@ function packLevel(level: InstructedLevel): PackLevel {
 }
 
 /**
- * What the context pack takes of a task (A4 3.15.5), from one read: its row, the notes the user
+ * What the context pack takes of a task, from one read: its row, the notes the user
  * addressed to agents (oldest first), the user's instructions on the levels above it (`trail`,
- * as get_task reads them), its sources and its newest log entries. Related learnings come with
- * A3's retrieval (M4.03): until then the pack has none.
+ * as get_task reads them), its sources and its newest log entries. The pack holds no related
+ * learnings yet.
  */
 function packOf(read: TaskRead, trail: readonly InstructedLevel[]): PackContent {
   const row = taskRow(read.row, read.space.refPrefix);

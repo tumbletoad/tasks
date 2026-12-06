@@ -252,7 +252,7 @@ export function registerSpaces(
   writeFileSync(join(configOf(home), "machine.toml"), `${result.text}${extra}`, { mode: 0o600 });
 }
 
-/** One `[[instance]]` table of machine.toml (A4 3.2), its values written as TOML basic strings. */
+/** One `[[instance]]` table of machine.toml, its values written as TOML basic strings. */
 export function instanceToml(
   fields: Readonly<
     Record<string, string | boolean | readonly string[] | Readonly<Record<string, string>>>
@@ -341,7 +341,7 @@ export const keyOf = (home: string): Buffer =>
 
 /**
  * A CLI's rpc session with the service of `home` at `path`: a full ttasks-local/1 handshake with
- * the key from ipc.key (M1.09's client). Not a TTY and no agent marker: the `cli-script` class.
+ * the key from ipc.key (the client). Not a TTY and no agent marker: the `cli-script` class.
  */
 export function openSession(home: string, path: string, ms = 10_000): Promise<RpcSession> {
   return within(
@@ -399,8 +399,9 @@ export function removeRuntimeDir(
 }
 
 /**
- * Linux: the per-user runtime folder of the install whose home is `home`, under `base` (A2 3.2.1:
- * `<base>/<uid>/ttasks-<install ID>`), by its full name, whether or not a service of it ran or still
+ * Linux: the per-user runtime folder of the install whose home is `home`, under `base`
+ * (`<base>/<uid>/ttasks-<install ID>`), by its full name, whether or not a service of it ran or
+ * still
  * has its service.json. Undefined on other systems and for a home without a state folder.
  */
 export function runtimeDirOf(home: string, base: string = RUN_USER_BASE): string | undefined {
@@ -426,7 +427,7 @@ export function removeRuntimeDirOf(home: string, base: string = RUN_USER_BASE): 
 }
 
 /**
- * A runtime base of the test's own that stands in for `/run/user` (A2 3.2.1), given to a service
+ * A runtime base of the test's own that stands in for `/run/user`, given to a service
  * through its `runUserBase` start option: `<temp>/<uid>/` is made 0700, so on Linux the service
  * takes its per-user runtime folder there, in WSL and on CI too. Elsewhere the base is never used
  * (Windows has a pipe, macOS the state folder). `leftovers()` lists what is under `<base>/<uid>`;

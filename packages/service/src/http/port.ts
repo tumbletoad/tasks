@@ -1,4 +1,4 @@
-// The UI port (A2 3.8.2), as a decision over injected facts, so every case is tested with injected
+// The UI port, as a decision over injected facts, so every case is tested with injected
 // owners and none needs a second account:
 //
 //   1. `[http] port` set in machine.toml: that port.
@@ -14,9 +14,9 @@
 //      and the persisted port tried again every 60 s with the check each time.
 import { HolderCheckFailed, type ForeignHolder, type HolderCheck } from "./holders.ts";
 
-/** A2 3.8.2: the ports a first start tries, in order. */
+/** The ports a first start tries, in order. */
 export const PORT_RANGE: readonly number[] = Array.from({ length: 21 }, (_, i) => 7713 + i);
-/** A2 3.8.2 step 6: the persisted port is tried again this often while moved. */
+/** The persisted port is tried again this often while moved. */
 export const PORT_RETRY_MS = 60_000;
 
 /** A bound listener, as the decision sees it. */
@@ -103,7 +103,7 @@ async function fallback(facts: PortFacts): Promise<BoundListener> {
   return listener;
 }
 
-/** A2 3.8.2's choice at start. */
+/** The choice at start. */
 export async function choosePort(
   configured: number | undefined,
   facts: PortFacts,
@@ -157,7 +157,7 @@ export async function choosePort(
   return { kind: "moved", listener: await fallback(facts), persisted: undefined };
 }
 
-/** What a retry of the persisted port found (A2 3.8.2 step 6). */
+/** What a retry of the persisted port found. */
 export type RetryOutcome =
   | { readonly kind: "kept" }
   | { readonly kind: "moved_back"; readonly listener: BoundListener }

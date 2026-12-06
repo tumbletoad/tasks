@@ -1,4 +1,4 @@
-// Immutable IDs (A1 3.3): `<prefix>_<26 characters>`. The characters are Crockford base32 in lower
+// Immutable IDs: `<prefix>_<26 characters>`. The characters are Crockford base32 in lower
 // case and encode 128 bits from the OS random source (crypto.getRandomValues). 26 characters hold
 // 130 bits and the top two are zero, so the first character is 0 to 7 and every ID has exactly one
 // spelling. There is no timestamp, counter or machine code, and an ID is never derived from a
@@ -14,7 +14,7 @@ const ID_BYTES = 16;
 /** Characters in an ID body. */
 const ID_BODY_LENGTH = 26;
 
-/** A1 3.3's prefixes, by entity. */
+/** The ID prefixes, by entity. */
 export const ID_PREFIXES = {
   space: "sp",
   actor: "ac",
@@ -54,7 +54,7 @@ export type Id<P extends IdPrefix = IdPrefix> = `${P}_${string}`;
 /** Fills the given bytes with random bits. The default is the OS source. */
 export type RandomSource = (bytes: Uint8Array<ArrayBuffer>) => void;
 
-/** crypto.getRandomValues, the OS random source A1 3.3 names. */
+/** crypto.getRandomValues, the OS random source. */
 export const osRandom: RandomSource = (bytes) => {
   globalThis.crypto.getRandomValues(bytes);
 };

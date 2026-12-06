@@ -1,5 +1,5 @@
-// When a daily backup is due, and which backups to keep (A1 3.18). These are pure functions of a
-// listing and the clock, so the scheduler that calls them (the service's maintenance worker, M1.08)
+// When a daily backup is due, and which backups to keep. These are pure functions of a
+// listing and the clock, so the scheduler that calls them (the service's maintenance worker)
 // stays a thin loop.
 //
 // - EACH HISTORY ON ITS OWN (list.ts backupHistories): a history is one incarnation's backups, one
@@ -20,7 +20,7 @@
 //   space's backups (a machine-local backup.dir set to one folder twice): those are neither kept,
 //   removed nor counted. A backup the listing could not verify is never removed here: a person
 //   looks at it first, and one whose sidecar does not read belongs to no history.
-// - A1's "never the newest verified backup" means a backup that restores, in each history: before
+// - "Never the newest verified backup" means a backup that restores, in each history: before
 //   applyRetention removes anything of a history, it verifies that history's newest complete
 //   backups, one by one, by a trial restore (the restore's own steps, its first write included, on
 //   a scratch copy: verifyBackup), until one passes, and keeps that one. Nothing else makes a backup
@@ -66,7 +66,7 @@ export interface RetentionRules {
   dailyHour: number;
 }
 
-/** A1 3.18's rules. */
+/** The retention rules. */
 export const RETENTION: Readonly<RetentionRules> = Object.freeze({
   daily: 7,
   weekly: 4,
@@ -328,7 +328,7 @@ async function newestThatRestores(
 
 /**
  * Removes the backups a plan names, history by history, each once that history's newest backup
- * that verifies in full is known and kept (A1 3.18: never the newest verified backup). A history
+ * that verifies in full is known and kept: the newest verified backup is never removed. A history
  * with nothing to remove is trial restored only when it is the copy's own (`options.history`), for
  * the result. Each removal deletes the sidecar first: a backup without its sidecar is no longer
  * one, so a crash in between leaves a leftover `.db.gz`, never a sidecar without its data. When a

@@ -1,5 +1,5 @@
-// The commits a space makes of its own accord outside its writer's requests: a claim's (A1 3.18)
-// and a schema step's (A1 3.17), each written in its caller's IMMEDIATE transaction as the space's
+// The commits a space makes of its own accord outside its writer's requests: a claim's
+// and a schema step's, each written in its caller's IMMEDIATE transaction as the space's
 // system actor in the system scope. Their `commits.ops` entry names the operation and its target.
 import type { Connection } from "../driver.ts";
 import { misuse, StorageError } from "../errors.ts";
@@ -22,7 +22,7 @@ interface OpsEntry {
 export interface SystemCommit {
   kind: "ops" | "migration";
   origin: "system" | "migration";
-  /** Unique in the system scope (A1 3.8: 16 to 64 characters from [A-Za-z0-9_-]). */
+  /** Unique in the system scope: 16 to 64 characters from [A-Za-z0-9_-]. */
   request: string;
   ops: readonly OpsEntry[];
   /** The authority it is written under. A claim's commit carries the new one. */
@@ -68,7 +68,7 @@ export function writeSystemCommit(
   if (!inRange(seq, "seq")) {
     throw new StorageError("STORAGE_CONSTRAINT", "The space has used every commit number");
   }
-  // The commit's instant: `now`, or the newest commit's when the clock stepped back (A1 3.9).
+  // The commit's instant: `now`, or the newest commit's when the clock stepped back.
   if (!inRange(commit.now, "instant")) throw misuse("The clock gave an instant outside its range");
   const previous = conn.prepare(SQL.lastAt).get()?.["at"] ?? 0;
   if (!inRange(previous, "instant")) throw invalidValue("commits", "at");

@@ -1,4 +1,4 @@
-// Explicit edits to machine.toml (A2 3.2.4: "one module that keeps comments and unknown keys").
+// Explicit edits to machine.toml ("one module that keeps comments and unknown keys").
 // The file is the person's: TTasks never rewrites it whole. Each edit is one splice in the file's
 // own style (its line breaks, a byte order mark kept), placed by scan.ts, and is accepted only when
 // the edited text parses to exactly the document before it plus the intended change. Anything
@@ -8,8 +8,8 @@
 // Writing: the bytes are read, edited, read again just before the write and compared, so a change
 // the person saved meanwhile is never overwritten (`changed_meanwhile`), then replaced atomically.
 //
-// Who may edit: approvals and instances are user-only operations (A4 3.2 step 4, R7). The caller
-// (the UI session or an interactive CLI, A2 3.6.5) checks that; this module only writes.
+// Who may edit: approvals and instances are user-only operations. The caller
+// (the UI session or an interactive CLI) checks that; this module only writes.
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -825,7 +825,7 @@ export interface CommitOptions {
  * created 0600 and put in place only where nothing is (StagedFile.create, which says what a volume
  * without hard links loses), and missing folders are made 0700. The folder and the file are judged again first, as the service
  * judges them: machine.toml is never written into a folder that fails the rule, and never through a
- * link (A2 3.2.4; the reader refuses one, so a link that appeared meanwhile is a change). A caller
+ * link (the reader refuses one, so a link that appeared meanwhile is a change). A caller
  * that edits another file with the same editor (the instruction block, setup/block.ts) passes its own
  * rule for that file: machine.toml's rule is about the product's own configuration folder and
  * refuses group write, which is the norm for files other apps make.

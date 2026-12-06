@@ -1,4 +1,4 @@
-// The launch shim end to end (A7 3.9 M2.08, A4 3.6.3, 3.9.3, A4 5.1 "Shim re-attachment"): a real
+// The launch shim end to end: a real
 // service in this process, `ttasks shim <ticket>` as a real child process started the way a
 // terminal would, and a fake agent as the shim's child. Fixture data and temporary folders only.
 import { spawn } from "node:child_process";
@@ -181,7 +181,7 @@ describe("[A4.5.shim.claim] what the service cannot decide yet is no refusal", (
 
 describe("[A4.5.shim.environment] the agent sees exactly the expected environment", () => {
   test(
-    "an allow-list of the base, the instance's env and A4's additions, plus the terminal's own TERM; never the shim's or the service's other variables",
+    "an allow-list of the base, the instance's env and the launch's additions, plus the terminal's own TERM; never the shim's or the service's other variables",
     { timeout: 300_000 },
     async () => {
       // The base the service picks from: what a process needs to run on this OS, the home

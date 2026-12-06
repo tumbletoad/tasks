@@ -1,8 +1,8 @@
-// The `grants` table (A2 3.2.5, A6 3.3): one table for every credential and registration on this
-// machine. UI sessions (`ui`), A3's agent-home registrations (`agent_home`) and, from L1, A6's
-// device grants (`device`). This module defines the interface and an in-memory implementation.
+// The `grants` table: one table for every credential and registration on this
+// machine. UI sessions (`ui`), agent-home registrations (`agent_home`) and, later, device grants
+// (`device`). This module defines the interface and an in-memory implementation.
 // The durable table lives in `<state>/service.sqlite` and arrives with the first step that needs
-// rows to survive a restart (M2.12, UI tokens), behind this same interface.
+// rows to survive a restart (UI tokens), behind this same interface.
 //
 // Raw secrets are never stored: a row keeps the SHA-256 of its token, and a lookup hashes the
 // presented token and compares it with every row in constant time. Revoking a row tells every
@@ -13,21 +13,21 @@ import { encodeIdBody } from "@ttasks/storage";
 export const GRANT_KINDS = ["ui", "agent_home", "device"] as const;
 export type GrantKind = (typeof GRANT_KINDS)[number];
 
-/** A `ui` grant expires this long after its last use (A2 3.8.4, S15). */
+/** A `ui` grant expires this long after its last use. */
 export const UI_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 /** A `ui` grant expires this long after its creation at the latest. */
 export const UI_MAX_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** One row of the grants table, with A2 3.2.5's column names. Times are ISO 8601 UTC. */
+/** One row of the grants table, with the column names. Times are ISO 8601 UTC. */
 export interface Grant {
-  /** `gr_` and 128 random bits in A1 3.3's ID alphabet. Stable for the row's life. */
+  /** `gr_` and 128 random bits in the ID alphabet. Stable for the row's life. */
   readonly grant_id: string;
   readonly kind: GrantKind;
-  /** The human principal the row acts for (A3). */
+  /** The human principal the row acts for. */
   readonly principal: string;
   /** Space IDs the row may use. A `ui` row covers every space on this machine. */
   readonly spaces: readonly string[];
-  /** Empty for `ui` and `agent_home` in v1. A6 fills it for devices. */
+  /** Empty for `ui` and `agent_home` in v1. Devices will fill it. */
   readonly scopes: readonly string[];
   /** SHA-256 hex of the bearer secret, or null when the row has none (`agent_home`). */
   readonly token_hash: string | null;
@@ -45,7 +45,7 @@ export interface NewGrant {
   readonly spaces?: readonly string[];
   readonly scopes?: readonly string[];
   readonly attrs?: Readonly<Record<string, unknown>>;
-  /** For `device` rows: A6's expiry. `ui` rows compute theirs, `agent_home` rows have none. */
+  /** For `device` rows: their expiry. `ui` rows compute theirs, `agent_home` rows have none. */
   readonly expiresAt?: Date;
 }
 

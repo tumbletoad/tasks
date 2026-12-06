@@ -1,4 +1,4 @@
-// The start-up sequence for spaces (A2 3.1, M1.08): an
+// The start-up sequence for spaces: an
 // interrupted restore finished before the open, the writer's migration, the read-only states, the
 // backup upkeep, and a restore in place and a claim through the space manager. Services run in
 // this process on temporary homes; fixture spaces only.
@@ -113,7 +113,7 @@ const events = (home: string, ev: string) => readLog(home).filter((e) => e["ev"]
 
 /**
  * Writes this machine's settings for a space, as a later step would (space-settings.ts): its folder
- * 0700 and the file 0600, as the product makes them, whatever the umask (A2 3.2.2 rule 5).
+ * 0700 and the file 0600, as the product makes them, whatever the umask.
  */
 function writeSettings(home: string, spaceId: Id<"sp">, value: object): void {
   mkdirSync(join(stateOf(home), "spaces"), { recursive: true, mode: 0o700 });
@@ -122,7 +122,7 @@ function writeSettings(home: string, spaceId: Id<"sp">, value: object): void {
   });
 }
 
-describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () => {
+describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
   test("a registered space an older version made is unavailable(format_too_old) at start, and not a byte of its folder changes, while the tree beside it opens", async () => {
     const machine = newId("m");
     const { home, spaces } = setUp("older", machine);
@@ -169,7 +169,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces (A2 3.1)", () =>
     await migrating.stop();
 
     // A build whose 1.2 fails midway, after it made its table: the space stays at its revision,
-    // read-only, with A1 3.17's message and how it is
+    // read-only, with the message and how it is
     // tried again, which status shows and the log never holds.
     const failing = await start(home, [bad.folder], {
       spaceOptions: { startWorker: () => workerWithSteps("midway") },

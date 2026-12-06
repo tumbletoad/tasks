@@ -1,5 +1,5 @@
-// The exit codes of `ttasks serve` (A2 3.3.1). The service managers act on them: systemd's unit, the
-// Windows supervisor in ttasksw.exe (A2 3.3.2) and the macOS wrapper map each one, so they are
+// The exit codes of `ttasks serve`. The service managers act on them: systemd's unit, the
+// Windows supervisor in ttasksw.exe and the macOS wrapper map each one, so they are
 // exactly these numbers and nothing else.
 
 export const EXIT = {
@@ -23,7 +23,7 @@ export const REFUSALS = [
   "elevated",
   "packaged",
   "unsafe_permissions",
-  /** A umask that takes away the person's own access to new files (A2 3.2.2 rule 5). */
+  /** A umask that takes away the person's own access to new files. */
   "unsafe_umask",
   "invalid_config",
   /** service.sqlite is in a format a newer version wrote (http/service-db.ts NewerServiceDb). */

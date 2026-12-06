@@ -1,4 +1,4 @@
-// The optional instruction-file block (A3 3.12; M4.04): a few lines in an agent app's own
+// The optional instruction-file block: a few lines in an agent app's own
 // instruction file that state the rule there, for people who want it in their global file and for
 // apps where the server instructions may not reach the model. Off by default: `--parts block`.
 //
@@ -13,7 +13,7 @@
 // (`<state>/setup/blocks.json`, beside the entries' record) holds the block as written and the
 // bytes setup put around it, never the person's text, so removal gives back the file as it was.
 //
-// - Where the file may be written is decided once, by the rules the MCP entries use (A3 3.12):
+// - Where the file may be written is decided once, by the rules the MCP entries use:
 //   setup's own reader refuses a link (the file, or the home folder) and on Linux and macOS another
 //   user's or a world-writable file or folder (agents.ts `readText`); a generator's notice in the
 //   first 20 lines (generated.ts `generatorNotice`), a path machine.toml lists, or a file another git
@@ -382,7 +382,7 @@ export interface BlockView {
   readonly bom?: boolean;
 }
 
-/** The byte at which `head`, the text up to the block's end, ends in the file (A3 3.12's cap). */
+/** The byte at which `head`, the text up to the block's end, ends in the file (the cap). */
 const endByte = (bom: boolean, head: string): number =>
   Buffer.byteLength(`${bom ? BOM : ""}${head}`, "utf8");
 
@@ -642,7 +642,7 @@ export function applyBlock(input: SetupInput, item: BlockItem): BlockOutcome {
   const { view, change } = item;
   if (change === undefined) return leftAlone(view);
   if (typeof change === "string") return { view, result: "left", reason: change };
-  // A3 3.12: re-read the file and stop when it changed since the plan read it.
+  // Re-read the file and stop when it changed since the plan read it.
   const now = readNow(view);
   const nowHash = now.kind === "text" ? now.sha256 : null;
   if (now.kind === "refused" || nowHash !== view.sha256) {

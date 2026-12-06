@@ -1,6 +1,6 @@
 // What the listener serves to a browser: the app shell, its hashed files, and nothing else.
 //
-// The UI itself is M2.13's. Until it exists the service serves a minimal shell of its own that
+// Until the UI is built in, the service serves a minimal shell of its own that
 // proves the parts this step owns: the style nonce (its one `<style>` carries the nonce from the
 // meta tag), the token hand-over (fragment code, redeem, `localStorage`, the fragment removed),
 // and the change feed (a WebSocket ticket, `subscribe`, the snapshot and the batches). It writes
@@ -8,7 +8,7 @@
 //
 // The built UI arrives as a folder (`loadUiFolder`): its `index.html` carries the placeholder
 // `__TTASKS_NONCE__` wherever the per-response nonce goes, and its files sit under `assets/` with
-// hashed names. Every script and stylesheet the shell loads carries an integrity hash (A2 3.8.3).
+// hashed names. Every script and stylesheet the shell loads carries an integrity hash.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
@@ -42,7 +42,7 @@ const UI_TYPES: Readonly<Record<string, string>> = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
 };
 
-/** The localStorage key of the token (A2 3.8.4). */
+/** The localStorage key of the token. */
 export const TOKEN_KEY = `${PRODUCT_ID}.token`;
 
 /** `sha384-<base64>`, the integrity value of a file. */
@@ -52,7 +52,7 @@ export function integrity(body: Buffer | string): string {
 
 // The shell's script. Plain JavaScript for the browser: it reads the fragment, removes it before
 // any request, redeems a code, keeps the token, opens the feed and shows what arrives. Values read
-// back from localStorage are untrusted (A5 3.24): a token is used only when it has the token shape.
+// back from localStorage are untrusted: a token is used only when it has the token shape.
 const BOOT = `"use strict";
 const TOKEN_KEY = ${JSON.stringify(TOKEN_KEY)};
 const TOKEN = /^ttasks_u_[A-Za-z0-9_-]{43}$/;
@@ -121,7 +121,7 @@ const STYLE =
   "main{max-width:40rem;margin:20vh auto;padding:0 1.5rem}" +
   "h1{font-size:1.25rem;font-weight:600;margin:0 0 .5rem}#detail{color:#9a978f}";
 
-/** The minimal shell this step serves until M2.13's UI replaces it. */
+/** The minimal shell served until the UI replaces it. */
 export function builtinUi(build: { version: string; build: string }): UiBundle {
   const boot = Buffer.from(BOOT, "utf8");
   const bootPath = `/assets/boot-${createHash("sha256").update(boot).digest("hex").slice(0, 12)}.js`;
@@ -176,8 +176,8 @@ export function shellFor(index: string, nonce: string, theme: string): string {
 }
 
 /**
- * What is wrong with a built `index.html` against its files (A2 3.8.3 "Asset integrity", A5
- * 3.26): every script is a file of the bundle with the integrity hash of its bytes, and so is every
+ * What is wrong with a built `index.html` against its files: every script is a file of the bundle
+ * with the integrity hash of its bytes, and so is every
  * stylesheet and module preload; no inline script, and no inline style without the nonce; the
  * nonce's meta tag, as a browser reads it. One line per problem; none means the page loads nothing
  * the CSP and SRI do not cover. The tags are read by tags.ts, as doctor's self-test reads them.
@@ -211,7 +211,7 @@ export function indexProblems(index: string, files: ReadonlyMap<string, UiFile>)
 }
 
 /**
- * Reads a built UI folder once (M2.13): `index.html` with the nonce placeholder, the files under
+ * Reads a built UI folder once: `index.html` with the nonce placeholder, the files under
  * `assets/`, and the plain files at the root. Only regular files of a known type are served. A
  * folder whose `index.html` would load anything without an integrity hash is refused, and its
  * build placeholders become this service's build, which the page sends back as `TTasks-Build`, and

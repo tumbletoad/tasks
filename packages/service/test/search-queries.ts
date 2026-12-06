@@ -1,4 +1,4 @@
-// Query strings for the search property tests (A3 5): random strings, and soups of fragments that
+// Query strings for the search property tests: random strings, and soups of fragments that
 // reach every branch of the tokenizer, every key and its values, FTS5's own syntax words and
 // characters an FTS5 string cannot hold. Tests only.
 import fc from "fast-check";

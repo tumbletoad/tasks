@@ -1,6 +1,6 @@
 // One member added to or taken out of a JSON object, as a splice in the file's own text: the JSON
 // counterpart of machine.toml's editor (config/edit.ts applyEdits), for TTasks's entry in Claude
-// Code's and Claude Desktop's files (A3 3.13.2, 3.13.3). Everything else stays byte for byte: other
+// Code's and Claude Desktop's files. Everything else stays byte for byte: other
 // members, their order, the file's indentation and line endings (the caller keeps a byte order
 // mark, and config/edit.ts commitEdit writes the file with its mode, refusing a file that changed
 // meanwhile). An insertion into an empty object replaces the whitespace inside it, which addEntry

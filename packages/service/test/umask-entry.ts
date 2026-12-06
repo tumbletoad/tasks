@@ -9,11 +9,11 @@
 //   config editor), a manual backup (the space admin worker), a start that opens the space (its
 //   writer.lock and writer.json, the database's sidecars), the per-user runtime folder and socket
 //   (under `<root>/run/<uid>`, which the test made), a crash file (the crash writer);
-// - a pairing with a fake T3 server, whose token goes to `<state>/t3/pairing.json` (M2.11);
-// - a terminal launch of a task without a place through `ttasks shim` with a fake agent (M2.08):
+// - a pairing with a fake T3 server, whose token goes to `<state>/t3/pairing.json`;
+// - a terminal launch of a task without a place through `ttasks shim` with a fake agent:
 //   the launch root and the launch's folder with launch.json, the space's work folder; with the
 //   service stopped at the agent's end, the shim's exit.json;
-// - an install's own writes into `<root>/inst` (M1.14), on a fixture version folder the test makes
+// - an install's own writes into `<root>/inst`, on a fixture version folder the test makes
 //   (the install scripts' part needs a signed build): the candidate's temporary space in
 //   `<state>/tmp`, then `install --finish`'s update.lock, current, bin and its stable command, and
 //   install.json.
@@ -23,7 +23,7 @@
 // Prints one JSON line: every file and folder under the product's own folders with its type and
 // mode, and what the second start could do. A first start the service refuses (a umask that takes
 // away the person's own bits) prints the refusal and whether anything was made.
-// First, as in the product's entries: this script ends through process.exit (A2 3.12.1).
+// First, as in the product's entries: this script ends through process.exit.
 import "@ttasks/bridge/safe-exit";
 import { spawn } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -93,7 +93,7 @@ function walk(top: string, into: Map<string, Entry>): void {
 // Every shim this run started, stopped by PID when the run ends early.
 const shims: Child[] = [];
 const terminal: NonNullable<LaunchOptions["terminal"]> = ({ ticket, folder: cwd }) => {
-  // As a terminal starts it (A4 3.3): `ttasks shim <ticket>` in the folder the service
+  // As a terminal starts it: `ttasks shim <ticket>` in the folder the service
   // resolved, with this run's umask.
   const child = spawn(process.execPath, [CLI_BIN, "shim", ticket], {
     cwd,
@@ -111,7 +111,7 @@ const start = () =>
     identity,
     say: (line) => process.stderr.write(`${line}\n`),
     runUserBase: join(root, "run"),
-    // The UI listener (M2.12) on a port the OS chooses, persisted to machine.toml as a first start
+    // The UI listener on a port the OS chooses, persisted to machine.toml as a first start
     // does; no other user's sightings are looked for.
     http: { ports: [0], persist: true, holders: () => [] },
     launch: { terminal },
@@ -182,7 +182,7 @@ try {
   session.close();
   const user = await classSession(home, first.endpoint.path, "cli-interactive");
 
-  // A pairing with T3 (M2.11): its token goes to `<state>/t3/pairing.json`.
+  // A pairing with T3: its token goes to `<state>/t3/pairing.json`.
   fake = await FakeT3.start(t3home);
   const pair = (await user.call("t3/pair", {}, { timeoutMs: 30_000 })) as {
     attempt: string;
@@ -195,7 +195,7 @@ try {
     { timeoutMs: 60_000 },
   )) as { paired?: boolean };
 
-  // A terminal launch of a task without a place (M2.08): its work folder, launch folder and
+  // A terminal launch of a task without a place: its work folder, launch folder and
   // launch.json; the shim claims and starts the fake agent there.
   const added = (await user.call(
     "op/call",
@@ -248,7 +248,7 @@ try {
   const shimExit = await within(shim.exit, LONG_MS, "the shim's exit");
   for (const top of tops) walk(top, entries);
 
-  // An install's own writes (M1.14), on a fixture version folder: the candidate's temporary space,
+  // An install's own writes, on a fixture version folder: the candidate's temporary space,
   // then install --finish.
   const version = "0.1.0";
   const versionFolder = join(inst, "versions", version);

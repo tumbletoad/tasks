@@ -1,4 +1,4 @@
-// T3 Code's provider instances read as T3 writes them (A3 3.13.6): `driver`, `config.homePath` with
+// T3 Code's provider instances read as T3 writes them: `driver`, `config.homePath` with
 // `~` expanded, a home variable in `environment`, `enabled`, the default instances the file does not
 // list, the legacy `providers` key, and entries passed over with why. The settings are fixture
 // documents (no file is read), on a fixture home of each OS's path form, and a Codex shadow home is

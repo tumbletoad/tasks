@@ -1,13 +1,13 @@
-// Connection classes (A2 3.6.5) and which rpc methods each may call (A2 3.6.4). The service
+// Connection classes and which rpc methods each may call. The service
 // decides the class from the authenticated bind frame. The client never names a class or a
-// principal. A3 maps classes to principals and actors.
+// principal. The request path maps classes to principals and actors.
 //
 // This is a guard for well-behaved agents, not a security boundary: same-user code can fake a
-// TTY or drop the markers (A2 3.6.5, A6 3.15).
+// TTY or drop the markers.
 import { CLI_NAME } from "@ttasks/brand";
 import { isAgentMarker, isObject, type ClientInfo, type Mode } from "@ttasks/bridge/protocol";
 
-/** A2 3.6.5's classes. `ui` comes from the HTTP transport, never from the socket or pipe. */
+/** The classes. `ui` comes from the HTTP transport, never from the socket or pipe. */
 export const CONNECTION_CLASSES = [
   "ui",
   "cli-interactive",
@@ -18,7 +18,7 @@ export const CONNECTION_CLASSES = [
 ] as const;
 export type ConnectionClass = (typeof CONNECTION_CLASSES)[number];
 
-/** Whether the bind context carries an agent marker in `context.env` (A3 3.7.2 keeps the list). */
+/** Whether the bind context carries an agent marker in `context.env` (contracts keeps the list). */
 export function hasAgentMarker(context: unknown): boolean {
   if (!isObject(context)) return false;
   const env = context["env"];
@@ -54,13 +54,13 @@ export function classify(
 
 const CLI: readonly ConnectionClass[] = ["cli-interactive", "cli-script", "cli-agent"];
 const OPERATOR: readonly ConnectionClass[] = ["cli-interactive", "cli-script"];
-/** A person at a terminal: the user-only operations of A2 3.6.5 (the UI reaches them over HTTP). */
+/** A person at a terminal: the user-only operations (the UI reaches them over HTTP). */
 const USER: readonly ConnectionClass[] = ["cli-interactive"];
 const SHIM: readonly ConnectionClass[] = ["shim"];
 
 /**
- * rpc mode's methods (A2 3.6.4) and the classes that may call each. A shim may call only A4's
- * methods, and each of those checks its own credential in its handler (A4 3.6.3, 3.17).
+ * rpc mode's methods and the classes that may call each. A shim may call only the launch
+ * methods, and each of those checks its own credential in its handler.
  */
 export const RPC_METHODS = {
   "op/call": CLI,
@@ -79,7 +79,7 @@ export const RPC_METHODS = {
   "runs/show": OPERATOR,
   "runs/stop": OPERATOR,
   "ui/mint_code": OPERATOR,
-  // `ttasks service port <n> [--reuse]` (A2 3.8.2 step 5): the person resolves a foreign holder.
+  // `ttasks service port <n> [--reuse]`: the person resolves a foreign holder.
   "service/port": USER,
   // `ttasks space`: what only reads (the list, a space's backups) for every CLI, the rest for the
   // user only.
@@ -90,31 +90,31 @@ export const RPC_METHODS = {
   "space/forget": USER,
   "space/backup": USER,
   "space/backups": CLI,
-  // `ttasks space export` (A1 3.18, M3.07): a bundle of the space, for the user only.
+  // `ttasks space export`: a bundle of the space, for the user only.
   "space/export": USER,
   "space/restore": USER,
-  // `ttasks space rescue` (A1 3.2, M3.07): the readable rows of a space, for the user only.
+  // `ttasks space rescue`: the readable rows of a space, for the user only.
   "space/rescue": USER,
   "space/claim": USER,
   "space/recover": USER,
-  // `ttasks space use` (A2 3.1, M5.01): the machine's default space, for the user only.
+  // `ttasks space use`: the machine's default space, for the user only.
   "space/use": USER,
-  // `ttasks view rebuild` (A1 3.13, M3.10): a space's projection checked and rendered again.
+  // `ttasks view rebuild`: a space's projection checked and rendered again.
   "view/rebuild": USER,
-  // `ttasks setup instances` (A4 3.2): writing and taking back [[instance]] entries, for the user.
+  // `ttasks setup instances`: writing and taking back [[instance]] entries, for the user.
   "instances/add": USER,
   "instances/remove": USER,
-  // `ttasks setup t3` (A4 3.4.1, M2.11): the status for every CLI, pairing for the user only.
+  // `ttasks setup t3`: the status for every CLI, pairing for the user only.
   "t3/status": CLI,
   "t3/pair": USER,
   "t3/pair_wait": USER,
-  // `ttasks setup agents` (A3 3.13, M2.14): the rows for every CLI, granting and revoking for the user.
+  // `ttasks setup agents`: the rows for every CLI, granting and revoking for the user.
   "setup/homes": CLI,
   "setup/home_grant": USER,
   "setup/home_revoke": USER,
-  // `ttasks doctor --live` (A3 3.14, M4.05): which instances' tool calls this start saw.
+  // `ttasks doctor --live`: which instances' tool calls this start saw.
   "setup/seen": CLI,
-  // `ttasks doctor` (A3 3.14, M4.05b): the launch rows' facts (with --live a login-shell snapshot
+  // `ttasks doctor`: the launch rows' facts (with --live a login-shell snapshot
   // taken now, as a launch takes it) and the sessions row's counts.
   "doctor/launch": CLI,
   "doctor/sessions": CLI,

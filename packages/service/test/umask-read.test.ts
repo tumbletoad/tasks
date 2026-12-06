@@ -1,4 +1,4 @@
-// How the umask is read (A2 3.2.2 rule 5): never by setting it. Node's
+// How the umask is read: never by setting it. Node's
 // process.umask() without an argument sets the mask to 0 and back, so a file a worker thread creates
 // in between gets its whole requested mode; the product never calls it (a lint rule refuses it,
 // scripts/lint-rules.test.ts). Linux reads /proc/self/status. Where that is missing, a short-lived

@@ -9,11 +9,11 @@ import type { Binding, Session } from "./binding.ts";
 
 export interface Caller {
   readonly class: ConnectionClass;
-  /** The bind context's environment: the agent markers and TTASKS_SPACE (A2 3.6.4). */
+  /** The bind context's environment: the agent markers and TTASKS_SPACE. */
   readonly env: Readonly<Record<string, string>>;
   /**
-   * The UI's grant row (A2 3.2.5), for the `ui` class: its writer scope is the grant's (A3
-   * 3.7.9 "`ui`: the user's UI scope, A2's UI grant"), so each browser session has its own.
+   * The UI's grant row, for the `ui` class: its writer scope is the grant's, so each browser
+   * session has its own.
    */
   readonly grant?: string;
   /**
@@ -59,16 +59,16 @@ export interface Caller {
 }
 
 export interface Principal {
-  /** Which input an entry parses (A3 3.2.1): agents and routines get the agent input. */
+  /** Which input an entry parses: agents and routines get the agent input. */
   readonly audience: "user" | "agent";
-  /** A1's actor kind of the principal. */
+  /** The principal's actor kind. */
   readonly actorKind: "human" | "agent";
-  /** The actor's label: `user` for the space's human, else A3 3.7.4's name. */
+  /** The actor's label: `user` for the space's human, else the name. */
   readonly label: string;
   /** The writer scope: receipts are keyed by it. Stable across processes. */
   readonly scope: string;
   readonly origin: "cli" | "ui" | "mcp";
-  /** The session (`se_` ID): A1's credential carries it into every commit and log entry. */
+  /** The session (`se_` ID): the credential carries it into every commit and log entry. */
   readonly session?: string;
   /**
    * The background run (`ru_` ID) the session acts for, when TTasks started its agent: the
@@ -80,7 +80,7 @@ export interface Principal {
 }
 
 /**
- * The principal of an unbound connection of `cls` on machine `machine` (A3 3.7.4, 3.7.9). Each
+ * The principal of an unbound connection of `cls` on machine `machine`. Each
  * scope names the machine: receipts live in the space, which can move between machines.
  */
 export function principalOf(cls: ConnectionClass, machine: string, grant?: string): Principal {
@@ -121,7 +121,8 @@ export function principalOf(cls: ConnectionClass, machine: string, grant?: strin
       };
     case "bridge":
     case "shim":
-      // The bridge's tools pass their own (Caller.principal, mcp/principal.ts); A4's shim calls no
+      // The bridge's tools pass their own (Caller.principal, mcp/principal.ts); the launch shim
+      // calls no
       // operation.
       throw new AppError({
         code: "forbidden",
@@ -151,7 +152,7 @@ export function sessionPrincipal(
   };
 }
 
-/** Whether the class may call user-only entries: `ui` and `cli-interactive` (A2 3.6.5, A3 3.2.3). */
+/** Whether the class may call user-only entries: `ui` and `cli-interactive`. */
 export const isUserClass = (cls: ConnectionClass): boolean =>
   cls === "ui" || cls === "cli-interactive";
 
@@ -181,7 +182,7 @@ const USER_ONLY_WORDS: Readonly<Record<string, { message: string; hint: string }
 };
 
 /**
- * Whether `cls` may call `entry` at all (A3 3.2.3): user-only entries refuse every class but `ui`
+ * Whether `cls` may call `entry` at all: user-only entries refuse every class but `ui`
  * and `cli-interactive`, UI-only ones every class but `ui`. Each refusal comes before the call
  * reads its input or a space, so it writes nothing.
  */
@@ -220,7 +221,7 @@ function present(value: unknown, steps: readonly string[]): boolean {
 }
 
 /**
- * Refuses a user-only field that an agent sent (A3 3.2.1: `agentProjection()` drops it, and the
+ * Refuses a user-only field that an agent sent (`agentProjection()` drops it, and the
  * handler rejects it from agent actors with `forbidden`, rule `user_only`).
  */
 export function checkHiddenFields(entry: AnyEntry, input: unknown, audience: "user" | "agent") {

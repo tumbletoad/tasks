@@ -1,5 +1,6 @@
-// Spaces in synced folders and on network file systems (A1 3.2), as the service serves them: the
-// read-only modes the service decides, with A1's words; and the person's confirmation, per
+// Spaces in synced folders and on network file systems, as the service serves them: the
+// read-only modes the service decides, with the read-only state's words; and the person's
+// confirmation, per
 // machine and per path. Services run in this process on temporary homes, with a fixture host for
 // the folder check: nothing outside the test's tree is looked at.
 import {
@@ -150,7 +151,7 @@ async function existingSpace(world: World, folder: string) {
   });
 }
 
-describe("[A1.5.sync.read-only] the service serves a synced or network space read-only, in A1's words", () => {
+describe("[A1.5.sync.read-only] the service serves a synced or network space read-only, in the read-only state's words", () => {
   test(
     "a synced folder is read-only until the person confirms it is excluded; per machine and per path",
     async () => {
@@ -274,7 +275,7 @@ describe("[A1.5.sync.read-only] the service serves a synced or network space rea
         [synced, SYNCTHING],
         [onNet, NETWORK],
       ] as const) {
-        // A backup is a file of its own, which A1 3.2 lets go to a synced folder.
+        // A backup is a file of its own, which may go to a synced folder.
         const made = (await call(s, "space/backup", { space: folder }))["backup"] as {
           name: string;
           folder: string;

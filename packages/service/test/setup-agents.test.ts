@@ -1,10 +1,10 @@
-// `ttasks setup agents` (A3 3.13.1, 3.13.2, 3.13.4; A7 3.9 M2.14): on scratch homes, apply then
+// `ttasks setup agents`: on scratch homes, apply then
 // remove gives back every file byte for byte, and the preview shows the exact entry and its diff.
 // Setup writes each entry itself: no app's command runs (setup-fixtures.test.ts has the table of
 // files and events for every app).
 //
 // Every home here is a folder this test made under the OS's temporary folder. No test reads or
-// changes a real agent home (A3 3.13.1).
+// changes a real agent home.
 import {
   chmodSync,
   existsSync,

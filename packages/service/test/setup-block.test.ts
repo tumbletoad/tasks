@@ -1,4 +1,4 @@
-// The optional instruction block (A3 3.12; A7 3.11 M4.04): on scratch homes, the preview's plan,
+// The optional instruction block: on scratch homes, the preview's plan,
 // apply and remove leave every byte outside the block as it was, a managed or linked file is never
 // written, an edited block is never overwritten or removed, and a newer version replaces an older
 // one in place. Every home here is a folder this test made under the OS's temporary folder; no test

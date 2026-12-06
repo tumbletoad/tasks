@@ -1,13 +1,13 @@
-// The machine's default space (A2 3.1, 3.2.4, 3.10.5; A5 3.3): `[service] default_space` in
+// The machine's default space: `[service] default_space` in
 // machine.toml. It decides only what a new browser tab (`/`) and an unbound CLI call use. A tab
 // that names its space, a bridge, a shim and a bound CLI call never look at it.
 //
 // Only an explicit act of the person changes it: "Make default" in the UI (`POST
 // /api/v1/space/default`, the UI's grant is the person) or `ttasks space use <space>` (`space/use`,
-// the user's classes only). Both come here. The edit goes through `prepareEdit`/`commitEdit`
-// (A2 3.2.4): one key set in `[service]`, every other byte of the file kept, written only if
+// the user's classes only). Both come here. The edit goes through `prepareEdit`/`commitEdit`:
+// one key set in `[service]`, every other byte of the file kept, written only if
 // the file is still the one checked. The service holds the value it read at start and each value it
-// wrote since (reloading the whole file on change is not built, A2 3.2.4).
+// wrote since (reloading the whole file on change is not built).
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { isId, type Id } from "@ttasks/storage";

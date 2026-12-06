@@ -1,4 +1,4 @@
-// The undo stack as the service reads it before an undo (A1 3.10.1): the step an undo takes and
+// The undo stack as the service reads it before an undo: the step an undo takes and
 // when its commit was last applied, by Undo's one rule (undo-rule.ts) over the tree's change rows,
 // with the service's own kinds. They differ from the writer's (tree/steps.ts): a routine's time
 // done or skipped and a source removed are no step here, and a link removed with a task's deletion

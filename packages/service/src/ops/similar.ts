@@ -1,6 +1,6 @@
-// Possible duplicates by title (A3 3.4.5): a new task whose title is close to an active task's in
+// Possible duplicates by title: a new task whose title is close to an active task's in
 // the group it lands in comes back with a `possible duplicate` warning. It never blocks: a source
-// key decides what is the same item (A1 3.6), and a title only hints at it.
+// key decides what is the same item, and a title only hints at it.
 //
 // Close means a Dice coefficient of at least 0.7 over the character trigrams of the two titles,
 // folded (NFKC, lower case, letters and digits only, one space between words): word order and a
@@ -8,7 +8,7 @@
 // are never close: "Invoice 12" and "Invoice 13" are a series, not a duplicate.
 import type { Destination, Sibling } from "./read.ts";
 
-/** A3 3.4.5: the Dice coefficient at which two titles are a possible duplicate. */
+/** The Dice coefficient at which two titles are a possible duplicate. */
 const SIMILAR_DICE = 0.7;
 
 /** At most this many tasks named in one draft's warning. */

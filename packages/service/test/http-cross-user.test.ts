@@ -1,6 +1,6 @@
-// The cross-user cases of A2 5 for the UI's port, with a real second account (A7 3.9 M2.12: "On
-// Linux CI with a second account holding the port: no UI, every UI token revoked, the socket still
-// working"). AGENTS.md: such tests run only on throwaway CI runners, where the test creates the
+// The cross-user cases for the UI's port, with a real second account: on Linux CI with a second
+// account holding the port, no UI, every UI token revoked, the socket still working. AGENTS.md:
+// such tests run only on throwaway CI runners, where the test creates the
 // extra user itself, and never on a developer's machines. So they run only on a GitHub-hosted Linux
 // runner (GITHUB_ACTIONS and RUNNER_ENVIRONMENT=github-hosted), where `sudo -n` works; anywhere
 // else they are skipped. The same cases run everywhere with injected identities (http.test.ts).

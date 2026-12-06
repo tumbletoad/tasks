@@ -18,7 +18,7 @@ import {
 import { checkedDriver } from "./mira.ts";
 
 /** The machine of the launch fixture space: its authority. */
-export const LAUNCH_MACHINE: MachineInfo = {
+const LAUNCH_MACHINE: MachineInfo = {
   id: "m_3q7k9d2xw8f4r6t1c5v0b2n8a7",
   name: "mira-desktop",
   os: "linux",

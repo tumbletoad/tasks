@@ -1,5 +1,5 @@
-// The request path for operations, independent of the transport (A2 3.6.4, A3 3.2): the local
-// endpoint registers it as `op/call` and `op/list`; MCP (M2.02, M2.03) and HTTP (M2.12) call the
+// The request path for operations, independent of the transport: the local
+// endpoint registers it as `op/call` and `op/list`; MCP and HTTP call the
 // same functions with their own caller.
 export {
   defaultOf,

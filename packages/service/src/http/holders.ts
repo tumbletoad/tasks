@@ -1,5 +1,5 @@
-// Who holds a TCP port, and who is on the other end of an accepted connection (A2 3.8.2 step 3,
-// 3.8.4). Each OS's facts come from a parser over the text the OS gives, so every parser is tested
+// Who holds a TCP port, and who is on the other end of an accepted connection. Each OS's facts come
+// from a parser over the text the OS gives, so every parser is tested
 // on every OS against captured samples, and the service's decisions take the facts as values
 // (port.ts), so the other-user cases are tested with injected identities. No account is ever made.
 //
@@ -7,10 +7,10 @@
 //   state that still has a socket (`inode` not 0: a TIME_WAIT row has none).
 // - Windows: `netstat.exe -ano` lists each socket's PID without admin rights, and `tasklist /v`
 //   names the account each PID runs as, read from its token. Another account's process counts, and
-//   so does one whose account this user cannot read (A2: "a process this user cannot open counts
-//   as another user"). Being able to open a process proves nothing: its owner may have opened it
-//   to everyone. A2 names `ttasks.exe --port-owner`, which reads the same table and token natively:
-//   until that launcher mode exists, netstat and tasklist stand in (A2 3.8.2).
+//   so does one whose account this user cannot read: a process this user cannot open counts
+//   as another user's. Being able to open a process proves nothing: its owner may have opened it
+//   to everyone. A planned `ttasks.exe --port-owner` reads the same table and token natively:
+//   until that launcher mode exists, netstat and tasklist stand in.
 //   Both run without blocking the service.
 // - macOS: `lsof -nP -iTCP:<port> -F pu`. A non-root lsof may not see another user's socket, so a
 //   port whose bind failed and that lsof does not give to one of this user's processes counts as
@@ -200,7 +200,7 @@ export function macForeignHolders(
  * How a PID relates to this account, from the account tasklist reads off its token. A process
  * this user can open is not therefore this user's (its owner may have opened it to everyone), so
  * the account names are compared: `me` is whoami's `DOMAIN\user`. A process whose account cannot
- * be read counts as another user's (A2 3.8.2 step 3).
+ * be read counts as another user's.
  */
 export function windowsPidOwner(text: string, pid: number, me: string): PidOwner {
   const owner = parseTasklistOwner(text, pid);
@@ -247,7 +247,7 @@ export type HolderCheck = (
 
 export class HolderCheckFailed extends Error {}
 
-/** The real check of this OS (A2 3.8.2 step 3). */
+/** The real check of this OS. */
 export function osHolderCheck(platform: NodeJS.Platform = process.platform): HolderCheck {
   if (platform === "linux") {
     return (port) => {
@@ -297,7 +297,7 @@ export function osHolderCheck(platform: NodeJS.Platform = process.platform): Hol
 }
 
 // ---------------------------------------------------------------------------------------------
-// The other end of an accepted connection (A2 3.8.4, "the cross-user code leak and its fix")
+// The other end of an accepted connection ("the cross-user code leak and its fix")
 
 /**
  * Linux: the UID that owns the client's end of a loopback connection: the row whose local end is
@@ -339,7 +339,7 @@ export function macPeerIsMine(
 export type PeerCheck = (peerPort: number, ourPort: number) => boolean;
 
 /**
- * Linux: the client's end is looked up in `/proc/net/tcp` and `/proc/net/tcp6` (A2 3.8.4), since
+ * Linux: the client's end is looked up in `/proc/net/tcp` and `/proc/net/tcp6`, since
  * a client's IPv6 socket reaches 127.0.0.1 as `::ffff:127.0.0.1` and is listed in tcp6. A table
  * that cannot be read adds no rows; a peer found in neither is refused.
  */
@@ -361,7 +361,7 @@ export function linuxPeerCheck(
   };
 }
 
-/** The real check: Linux reads /proc; elsewhere every peer passes here (A2 3.8.4). */
+/** The real check: Linux reads /proc; elsewhere every peer passes here. */
 export function osPeerCheck(platform: NodeJS.Platform = process.platform): PeerCheck {
   if (platform !== "linux") return () => true;
   return linuxPeerCheck(process.getuid?.());

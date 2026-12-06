@@ -1,4 +1,4 @@
-// The secret patterns of A6 3.16.4 (A6 5: "The secret scanner, with true and false positives").
+// The secret patterns, with true and false positives.
 // Every token is built from parts at run time, so this file holds no string shaped like a secret.
 import { describe, expect, test } from "vitest";
 import { findSecret, SECRET_OVERLAP } from "./secrets.ts";

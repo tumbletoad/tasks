@@ -1,4 +1,4 @@
-// The one tool list (A3 3.3, X3): contracts' generated `mcp-tools.json`, served as it is on every
+// The one tool list: contracts' generated `mcp-tools.json`, served as it is on every
 // connection, bound or not, in both eras, and copied into the offline file from the same import.
 // Nothing about a connection changes it, so no `list_changed` is ever needed.
 import { findEntry, registry, type AnyEntry, type McpTool } from "@ttasks/contracts";

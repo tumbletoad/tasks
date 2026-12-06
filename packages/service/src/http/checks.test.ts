@@ -1,4 +1,4 @@
-// A2 3.8.3's request checks and A2 5's HTTP check matrix: every combination of Host, Origin,
+// The request checks and the HTTP check matrix: every combination of Host, Origin,
 // Sec-Fetch-Site, method, content type and token presence, on every kind of route, with the
 // expected status. The server applies this function to every request before anything else
 // (server.test.ts runs a slice of the same matrix over real sockets).
@@ -73,7 +73,7 @@ const PATHS = {
   unknownMachine: "/api/v1/machine/name",
   apiOther: "/api/v1/nothing",
   other: "/nothing",
-  // The page's own routes (A5 3.3) are the shell; a path of another shape is not.
+  // The page's own routes are the shell; a path of another shape is not.
   app: "/s/sp_0123456789abcdefghjkmnpqrs",
   appTask: "/s/sp_0123456789abcdefghjkmnpqrs/area/ar_1/project/pj_2/library",
   notApp: "/s/sp_0123456789abcdefghjkmnpqrs/area/ar_1/project/pj_2/library/x",
@@ -135,7 +135,7 @@ const GOOD_ORIGIN = new Set(["own", "ownName"]);
 const JSON_TYPES = new Set(["json", "jsonCharset"]);
 
 describe("[A2.3.8.http.matrix] the request checks", () => {
-  test("every combination gets the status of the first rule it breaks, in A2's order", () => {
+  test("every combination gets the status of the first rule it breaks, in order", () => {
     let passed = 0;
     let total = 0;
     for (const c of everyCase()) {

@@ -1,17 +1,17 @@
-// Synced folders and network file systems (A1 3.2). A sync client can copy space.db without its
+// Synced folders and network file systems. A sync client can copy space.db without its
 // -wal, or replace it mid-transaction, and SQLite's WAL needs shared memory on one host, so the
 // service checks a space's folder and every folder above it at create and open, and decides how
 // the space is served (spaces.ts):
 //
 //   synced    read-only until the person confirms the folder is excluded from sync (per machine and
-//             per path, "It is excluded, open anyway"), with A1's words
+//             per path, "It is excluded, open anyway"), with the read-only state's words
 //   network   never writable
 //
 // Either way the person can take the space out of the folder with a backup restored into a new
 // local folder (`ttasks space backup`, `ttasks space restore --to`, then `ttasks space claim`); the
-// old folder stays where it is (A1 3.2).
+// old folder stays where it is.
 //
-// The signals, one per row of A1 3.2's table (A1 3.2 names where Windows keeps them):
+// The signals, one per row of the table:
 // - Syncthing: `.stfolder` in an ancestor.
 // - Dropbox: `.dropbox` in an ancestor, or a root listed in `~/.dropbox/info.json`.
 // - OneDrive: under `%OneDrive%`, `%OneDriveConsumer%` or `%OneDriveCommercial%` (a stale one still
@@ -32,7 +32,7 @@
 // (a new space's folder) is judged from its nearest existing ancestor. The path is checked as
 // given and as its real path, so a link into a synced folder counts.
 //
-// LOCAL ONLY FROM POSITIVE EVIDENCE (A1 3.2 lists the chain of steps on each platform). The check
+// LOCAL ONLY FROM POSITIVE EVIDENCE. The check
 // runs as a fixed list of steps (CHECK_STEPS), each through `Evidence.run`: a step is done only
 // when its body returned. Every look of the host throws when it fails and answers "nothing there"
 // only for a name that is not there, so a look that failed, a step that stopped because it cannot
@@ -44,7 +44,7 @@
 // or leaves the folder unchecked. Signals found before a step stopped still count.
 //
 // The runner proves completion, not that what a step read was whole and current, so three rules
-// hold for that (A1 3.2, "How the code holds it"):
+// hold for that ("How the code holds it"):
 // - A decoder answers only from input it read whole, never from the part before a point it could
 //   not read. The SyncTargets value is judged by its bytes: every path in them must be a field the
 //   walk read.
@@ -54,7 +54,7 @@
 //   it not there yet), and on Linux not through a bind mount's other name.
 import { basename, dirname, join, posix, resolve } from "node:path";
 
-/** The sync clients and folder kinds A1 3.2 names. */
+/** The sync clients and folder kinds the check knows. */
 export type SyncProvider =
   | "syncthing"
   | "dropbox"
@@ -79,7 +79,7 @@ type SyncRule =
   | "unchecked";
 
 /**
- * The steps of the check, in order (A1 3.2 says what each one reads and when it cannot see). A
+ * The steps of the check, in order. A
  * folder is local only when every one of them completed and no signal was found. `check` is the
  * run as a whole, within its bound.
  */
@@ -122,7 +122,7 @@ export interface FolderCheck {
   readonly exists: boolean;
 }
 
-/** What Windows keeps about sync clients and drives (A1 3.2), read in one go. */
+/** What Windows keeps about sync clients and drives, read in one go. */
 export interface WindowsSyncFacts {
   /** `UserFolder` of each account under HKCU\Software\Microsoft\OneDrive\Accounts. */
   readonly oneDriveAccounts: readonly string[];
@@ -155,7 +155,7 @@ export type PathKind = "directory" | "other" | "absent";
  */
 export interface SyncHost {
   readonly platform: NodeJS.Platform;
-  /** The account's home folder (A2 3.2.2 rule 1). */
+  /** The account's home folder. */
   readonly home: string;
   /** The environment values the check reads: OneDrive's three variables. */
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -236,7 +236,7 @@ interface Root {
   readonly rule: SyncRule;
 }
 
-/** OneDrive's environment variables (A1 3.2). A stale one still counts (A6 3.16.6). */
+/** OneDrive's environment variables. A stale one still counts. */
 const ONEDRIVE_VARIABLES = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] as const;
 
 /** The provider a Cloud Files sync root's key names (`OneDrive!S-1-5-…!Personal|…`). */
@@ -394,7 +394,7 @@ function pathStarts(bytes: Uint8Array): number[] {
 }
 
 /**
- * The folders inside Drive for desktop's SyncTargets value (A1 3.2). As seen on Windows 11, it is
+ * The folders inside Drive for desktop's SyncTargets value. As seen on Windows 11, it is
  * a protobuf message: each target holds the account, the virtual drive's letter and the mirror
  * root as length-delimited fields, so each field is read on its own, as UTF-8 or UTF-16. Only
  * drive and UNC paths count.
@@ -403,7 +403,7 @@ function pathStarts(bytes: Uint8Array): number[] {
  * every place in the value where a drive or UNC path starts, in UTF-8 or UTF-16 at any offset,
  * lies in a field the walk read as a whole path. A root inside bytes the walk could not read (a
  * malformed message, one nested too deep, one past the field budget, a value of another shape)
- * makes it false, so a folder judged by the value is unchecked, never local (A1 3.2: a decoder
+ * makes it false, so a folder judged by the value is unchecked, never local (a decoder
  * answers only from input it read whole). A value not read whole is also searched as UTF-8 text,
  * so a root found there still counts as a signal.
  */
@@ -503,7 +503,7 @@ async function providerRoots(
   return roots;
 }
 
-/** macOS's cloud folders under the home folder (A1 3.2): iCloud Drive, and File Provider roots. */
+/** macOS's cloud folders under the home folder: iCloud Drive, and File Provider roots. */
 function macCloudFolder(host: SyncHost, path: string): SyncSignal | undefined {
   if (host.platform !== "darwin") return undefined;
   const mobile = join(host.home, "Library", "Mobile Documents");
@@ -1200,7 +1200,7 @@ async function check(target: string, host: SyncHost, evidence: Evidence): Promis
 }
 
 // ---------------------------------------------------------------------------------------------
-// What a person reads (A1 3.2)
+// What a person reads
 
 const WHERE: Readonly<Record<SyncProvider, string>> = {
   syncthing: "a Syncthing folder",
@@ -1222,12 +1222,12 @@ export const isUnchecked = (check: FolderCheck): boolean =>
 
 const CORRUPTED = "A live database there can be corrupted.";
 const ACTIONS = "Move it, or confirm that this folder is excluded from sync.";
-/** Why a space in an unchecked folder is read-only (A1 3.2's words, for a folder it cannot see). */
+/** Why a space in an unchecked folder is read-only (the words, for a folder it cannot see). */
 const UNCHECKED_WORDS =
   "This space's folder could not be checked for sync clients and network drives. A live database in a synced folder or on a network drive can be corrupted. Move it, or confirm that this folder is local and excluded from sync.";
 
 /**
- * Why a space in this folder is read-only, in A1 3.2's words: "This space is inside a Syncthing
+ * Why a space in this folder is read-only, in the words: "This space is inside a Syncthing
  * folder. A live database there can be corrupted. Move it, or confirm that this folder is excluded
  * from sync." Conflict copies are named. Undefined for a local folder.
  */

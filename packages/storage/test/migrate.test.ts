@@ -1,4 +1,4 @@
-// The migration runner behind its barrier backup, on tree spaces this build made (1.1), with a
+// The migration runner behind its barrier backup, on tree spaces this build made, with a
 // made-up 1.2 that lives in the test tree only (stand-in-steps.ts), in the calling thread and on
 // open in the storage worker, where the space's writer migrates it under its own claim before the
 // write path attaches. "This build" is the real one; "the next build" knows the 1.2.
@@ -55,7 +55,7 @@ async function treeSpace(commits = 3): Promise<string> {
   return folder;
 }
 
-/** A storage worker of the next build (1.2), or of a build with failing stand-in steps. */
+/** A storage worker of the next build, or of a build with failing stand-in steps. */
 async function worker(set?: keyof typeof STEP_SETS): Promise<StorageWorker> {
   const started = await workerWithSteps(set ?? "1.2");
   workers.push(started);
@@ -141,12 +141,12 @@ describe("[A1.5.migration.barrier] a migration whose backup fails never starts",
       );
       expect(outcome.stage, point).toBe("backup");
       expect(outcome.error.code, point).toBe("BACKUP_FAILED");
-      // The state it was tried on, so the next build does not try it again by itself (A1 3.17).
+      // The state it was tried on, so the next build does not try it again by itself.
       expect(outcome.error.attempt, point).toMatchObject({ from: 1001, to: 1002 });
       expect(outcome.backup, point).toBeUndefined();
       expect(await state(folder), point).toEqual(before);
-      // A failure after the sidecar was published leaves the pair to the reader's checks (A1
-      // 3.18): a backup of the state before, though no migration stands behind it.
+      // A failure after the sidecar was published leaves the pair to the reader's checks:
+      // a backup of the state before, though no migration stands behind it.
       expect(
         listBackups(backupsBeside(folder)).backups.map((b) => [b.state, b.sidecar?.kind]),
         point,
@@ -417,7 +417,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.1 to a ma
     const reader = openSpace(checked, folder, { role: "reader" });
     expect(reader.readOnlyReasons).toEqual(["newer_revision"]);
     reader.conn.close();
-    // The downgrade is a restore of the pre-migration backup (A1 3.17).
+    // The downgrade is a restore of the pre-migration backup.
     const restored = await restoreBackup(
       checked,
       outcome.backup.file,
@@ -476,7 +476,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.1 to a ma
       const backup = listBackups(backupsBeside(folder)).backups[0];
       expect(backup?.state).toBe("ok");
       expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1001, seq: 4 });
-      // A1 3.17's message: the revision, the cause, the data unchanged and the barrier backup.
+      // The message: the revision, the cause, the data unchanged and the barrier backup.
       expect(error.message).toBe(
         `Migration to 1.2 failed (${cause}). Your data is unchanged. The space stays at 1.1. ` +
           `Backup: ${backup?.name ?? "?"}`,
@@ -491,7 +491,7 @@ describe("[A1.5.migration.stand-in-steps] the runner from the tree's 1.1 to a ma
       expect(info.lastSeq).toBe(4);
       await conn.close();
       // The error names the state it was tried on, across the worker's boundary, so the service
-      // can tell a later open on the same state (A1 3.17): the state the reader reads now.
+      // can tell a later open on the same state: the state the reader reads now.
       expect(error.attempt).toEqual({
         from: 1001,
         to: 1002,

@@ -1,4 +1,4 @@
-// Machine preferences (A1 3.16, A2 3.2.4; A7 3.10 M3.11): machine.toml's `[preferences]`, read with
+// Machine preferences: machine.toml's `[preferences]`, read with
 // the registry's validation, and set or reset by one splice that keeps every other byte.
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

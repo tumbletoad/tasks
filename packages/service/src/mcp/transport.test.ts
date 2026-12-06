@@ -1,5 +1,5 @@
-// The endpoint's transport over one mcp mode connection (A2 3.6.4's McpChannel, A2 3.7.4's
-// mcp_init): back-pressure, bounded waiting, in-flight bounds, version checks and the
+// The endpoint's transport over one mcp mode connection (McpChannel, mcp_init): back-pressure,
+// bounded waiting, in-flight bounds, version checks and the
 // replay of the bridge's opening request. A fake channel stands in for the local server.
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { describe, expect, test, vi } from "vitest";

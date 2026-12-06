@@ -1,5 +1,5 @@
 // A unified diff of one contiguous change, as setup's preview shows the instruction block's change
-// to a person's file (A3 3.12). Setup changes one place in a file (the block appended, replaced or
+// to a person's file. Setup changes one place in a file (the block appended, replaced or
 // taken out), so one hunk with three lines of context around it is the whole diff. A carriage
 // return at a line's end is not shown, and a last line without a newline is marked as diff marks it.
 

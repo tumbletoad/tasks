@@ -67,7 +67,7 @@ export interface InstallFacts {
   readonly names: ServiceNames;
   /** The program the OS entry starts (render.ts defaultProgram, or the build's own path). */
   readonly program: string;
-  /** The user's home folder by A2 3.2.2 rule 1. */
+  /** The user's home folder. */
   readonly home: string;
   /** The user's UID on Linux and macOS (launchd's `gui/<uid>` domain, loginctl). */
   readonly uid: number | undefined;
@@ -78,7 +78,7 @@ export interface InstallFacts {
  * - `not_running`: no service.json, or one whose process has ended, or no endpoint to connect to;
  * - `starting`: service.json says starting, its process lives, and it has no endpoint yet;
  * - `stopping`: service.json says draining and its process lives;
- * - `restart_session`, `service_too_old`: the service speaks another protocol (A2 3.6.6);
+ * - `restart_session`, `service_too_old`: the service speaks another protocol;
  * - `unreachable`, `untrusted_endpoint`, `other_install`: as the transport and service.json say.
  */
 export type ProbeReason =
@@ -99,7 +99,7 @@ export type Probe =
 /** What `service/shutdown {restart: false}` got. */
 export type ShutdownResult = "stopping" | "not_running" | "forbidden" | "failed";
 
-/** The fields of service.json (A2 3.2.3) a service command reads. Never trusted without a check. */
+/** The fields of service.json a service command reads. Never trusted without a check. */
 export interface ServiceRecord {
   readonly pid: number;
   readonly instance: string;
@@ -152,7 +152,7 @@ export interface ServiceContext extends InstallFacts {
   readonly umask?: () => UmaskRead;
   /**
    * Whether this command runs in an agent's shell: an agent marker in its environment, which the
-   * service would class `cli-agent` (A2 3.6.5). Such a shell may read status and start the service,
+   * service would class `cli-agent`. Such a shell may read status and start the service,
    * not change whether and how it runs.
    */
   readonly agentShell: boolean;
@@ -171,7 +171,7 @@ export interface ServiceContext extends InstallFacts {
   /** `service/shutdown {restart: false}`, taking at most about `budgetMs`. */
   readonly shutdown: (budgetMs?: number) => Promise<ShutdownResult>;
   readonly sleep: (ms: number) => Promise<void>;
-  /** How long start waits for a ready service: A2 3.3.5, 15 s (20 s on Windows). */
+  /** How long start waits for a ready service: 15 s (20 s on Windows). */
   readonly readyTimeoutMs: number;
   /** How long stop waits for the service to end. */
   readonly stopTimeoutMs: number;
@@ -234,7 +234,7 @@ export function describeInstall(facts: HostFacts, program?: string): InstallFact
 export const isTty = (stream: { readonly isTTY?: boolean | undefined }): boolean =>
   stream.isTTY === true;
 
-/** The client a service command presents in its bind frame (A2 3.6.3): the CLI. */
+/** The client a service command presents in its bind frame: the CLI. */
 function cliClient(env: Env): ClientInfo {
   return {
     kind: "cli",
@@ -410,7 +410,7 @@ export async function probeService(
   }
 }
 
-/** `service/shutdown {restart: false}` (A2 3.3.5): how a stop reaches a service on Windows. */
+/** `service/shutdown {restart: false}`: how a stop reaches a service on Windows. */
 export async function shutdownService(
   state: string,
   id: string,
@@ -441,7 +441,7 @@ export async function shutdownService(
 export type RestartResult = "restarting" | "not_running" | "forbidden" | "failed";
 
 /**
- * `service/shutdown {restart: true}` (A2 3.12.6 step 11): the service drains and exits 75, and
+ * `service/shutdown {restart: true}`: the service drains and exits 75, and
  * its manager (ttasksw.exe, systemd, the launchd wrapper) starts it again at once, from what
  * `current` names then. A service nobody supervises just ends.
  */
@@ -626,7 +626,7 @@ function windowsTools(): WindowsTools | undefined {
 
 export interface DefaultContextOptions {
   readonly env?: Env;
-  /** The program the OS entry starts. The default follows A2's layout (render.ts defaultProgram). */
+  /** The program the OS entry starts. The default is render.ts defaultProgram. */
   readonly program?: string;
 }
 
@@ -652,7 +652,7 @@ export function defaultServiceContext(options: DefaultContextOptions = {}): Serv
     registry,
     windows,
     identity: () => detectIdentity(env, install.platform),
-    // What the service would see in the bind context (A2 3.6.5).
+    // What the service would see in the bind context.
     agentShell: Object.keys(rpcContextEnv(env)).some(isAgentMarker),
     record: () => readServiceRecord(install.layout.state),
     alive: processAlive,

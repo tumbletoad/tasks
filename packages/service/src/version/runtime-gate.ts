@@ -1,7 +1,7 @@
-// The runtime gate (A2 3.12.1): the Node this process runs on is the build's pinned runtime, and
+// The runtime gate: the Node this process runs on is the build's pinned runtime, and
 // its SQLite can hold a space. The build runs it inside every version folder it makes, through the
-// version's own launcher, and blocks the build when it fails (A2 3.12.8); doctor runs it as its
-// `runtime` row (A2 3.13), and the candidate's self-test of an install or update with it (A2 3.12.6).
+// version's own launcher, and blocks the build when it fails; doctor runs it as its
+// `runtime` row, and the candidate's self-test of an install or update with it.
 //
 //   node-version         the runtime is the pinned Node
 //   sqlite-version       process.versions.sqlite is the pinned SQLite
@@ -22,7 +22,7 @@ import {
   type SqliteDriver,
 } from "@ttasks/storage";
 
-/** The flags both launchers put before the entry (A2 3.12.3). */
+/** The flags both launchers put before the entry. */
 export const LAUNCHER_FLAGS: readonly string[] = ["--report-exclude-env"];
 
 export const GATE_CHECKS = [

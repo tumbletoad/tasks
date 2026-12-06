@@ -1,7 +1,6 @@
-// Positions inside a group (A1 3.4): `position TEXT` is a fractional index, so a move writes one
+// Positions inside a group: `position TEXT` is a fractional index, so a move writes one
 // row. The format is David Greenspan's fractional indexing ("Implementing Fractional Indexing",
-// 2020), the scheme of the CC0 `fractional-indexing` package, written here from its description
-// (A1 3.4).
+// 2020), the scheme of the CC0 `fractional-indexing` package, written here from its description.
 //
 // A position is an integer part followed by a fraction part, in base 62 with the digits
 // `0-9A-Za-z`, which sort in ASCII order. The integer part's first character gives its length:

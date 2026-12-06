@@ -1,5 +1,5 @@
-// The tools M4.01 lists, through the request path (A3 3.2.3, 3.4.3, 3.4.5, 3.4.10, 3.4.11; A7
-// 3.11 M4.01): add_tasks with projects by name, the Inbox and possible duplicates; organize's list
+// The later tools, through the request path: add_tasks with projects by name, the Inbox and
+// possible duplicates; organize's list
 // and the rule for mixed read and write actions; preferences over the declared keys; search's
 // text; and the user-only class refused to every agent actor. Each fixture is a tree space with
 // Lumen and Home at the top and Lumen/Portal (tree-host.ts), served in this thread. Fixture data
@@ -786,7 +786,7 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
     const described = PrefsReadResult.parse(
       await call(fx, script, "prefs.manage", { action: "describe" }),
     );
-    // The registry's space keys whose value is one of the tool's kinds, sorted (A3 3.4.11). A
+    // The registry's space keys whose value is one of the tool's kinds, sorted. A
     // machine key is not shown.
     expect(described.prefs.map((p) => p.key)).toEqual([
       "tasks.dedupe_window_days",
@@ -889,7 +889,7 @@ describe("[A3.3.4.search.damaged] a tree whose search table is gone", () => {
   }
 });
 
-describe("[A3.3.2.3.exposure.user-only] the user-only class and R7 refusals for every agent actor", () => {
+describe("[A3.3.2.3.exposure.user-only] the user-only class and launch refusals for every agent actor", () => {
   /** A host with nothing in it: the gate refuses before any space is consulted. */
   const empty: OpsHost = { machine: { id: MACHINE.id }, spaces: () => [] };
   const bridge: Caller = {
@@ -921,7 +921,7 @@ describe("[A3.3.2.3.exposure.user-only] the user-only class and R7 refusals for 
     }
   });
 
-  test("a user-only field is forbidden to agents, and no agent-allowed entry emits a user-only or R7 kind", async () => {
+  test("a user-only field is forbidden to agents, and no agent-allowed entry emits a user-only or launch kind", async () => {
     for (const [label, caller] of agents) {
       const body = await refusal(
         opCall(empty, caller, {

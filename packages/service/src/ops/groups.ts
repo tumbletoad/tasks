@@ -2,7 +2,7 @@
 // a typo of a known one rather than a new one: within edit distance 2 and less than half the
 // name's length from it, so "Client wrok" is a typo of "Client work", while "UX" is none of "QA".
 
-/** A3 3.4.5: an unknown name this close to an existing one is a typo, not a new group. */
+/** An unknown name this close to an existing one is a typo, not a new group. */
 const TYPO_DISTANCE = 2;
 
 /** Whether `wanted` is a typo of `name`: within TYPO_DISTANCE, and under half of `name`'s length. */

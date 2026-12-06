@@ -1,4 +1,4 @@
-// A3 3.2.5's result budgets over a corpus (A7 3.9 M2.03's Verify line): spaces of up to 200 tasks
+// The result budgets over a corpus: spaces of up to 200 tasks
 // whose text is long and odd (controls, lone surrogates, very long lines, CJK, emoji, bidirectional
 // and tag characters, and planted marker strings) are read and written through the five tools as
 // MCP renders them. Every result and every error fits its budget, keeps its data blocks and markers
@@ -90,7 +90,7 @@ function clamp(text: string, chars: number, bytes = Infinity): string {
 }
 
 /**
- * A field's limit less a margin: limits hold on the normalised text (A1 3.7), and NFC can lengthen
+ * A field's limit less a margin: limits hold on the normalised text, and NFC can lengthen
  * text (U+FB1D, for one, becomes two code points), so a text clamped to the limit itself could be
  * refused, which is right but not what these writes are for.
  */
@@ -159,7 +159,7 @@ function checkWayOn(text: string, what: string): void {
   }
 }
 
-/** A3 3.2.5's budget of a tool's result. */
+/** The budget of a tool's result. */
 function budgetOf(tool: string, args: Json, isError: boolean): number {
   if (isError) return ERROR_TOKENS;
   switch (tool) {

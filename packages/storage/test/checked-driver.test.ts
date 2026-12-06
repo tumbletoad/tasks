@@ -1,4 +1,4 @@
-// The start-up check's gate (A1 3.19): a space connection opens only through a CheckedDriver that
+// The start-up check's gate: a space connection opens only through a CheckedDriver that
 // CheckedDriver.check() produced. Neither the type system nor JavaScript may forge one.
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

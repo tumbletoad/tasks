@@ -1,5 +1,5 @@
-// What `ttasks service install` writes (A2 3.3.2 to 3.3.4): the systemd user unit, the HKCU Run
-// value and the LaunchAgent, each named with the install ID (A2 3.2.2 rule 3), and the launchd
+// What `ttasks service install` writes: the systemd user unit, the HKCU Run
+// value and the LaunchAgent, each named with the install ID, and the launchd
 // wrapper that the build places in a macOS version folder (LAUNCHD_PROGRAM). Pure functions of their
 // inputs, so the golden files of every OS are checked on every OS.
 //
@@ -30,7 +30,7 @@ export interface ServiceNames {
   readonly label: string;
 }
 
-/** A placeholder until the naming effort picks a reverse-DNS prefix (A2 3.3.4, A2 6 item 6). */
+/** A placeholder until the naming effort picks a reverse-DNS prefix. */
 export const LABEL_PREFIX = "local";
 
 /** The names of an install's OS entries: plain for the daily install, with the ID for a separate one. */
@@ -50,13 +50,13 @@ export function serviceNames(installId: string, separate: boolean): ServiceNames
 }
 
 /**
- * The program an install's OS entry starts, by A2's layout (3.12.2): the version-following
+ * The program an install's OS entry starts, by the install layout: the version-following
  * launcher, never a version folder, so an update needs no new entry.
  * - Linux: `<root>/current/bin/ttasks`, run as `ttasks serve`.
  * - Windows: `ttasksw.exe` in the command folder (`%USERPROFILE%\.local\bin`, or `<root>\bin` of a
  *   TTASKS_HOME install), the stable supervisor, with no arguments.
  * - macOS: `<root>/current/bin/launchd/TTasks`, the wrapper (LAUNCHD_PROGRAM), with no arguments.
- * The build (M1.13) and the installer (M1.14) may pass another path.
+ * The build and the installer may pass another path.
  */
 export function defaultProgram(
   platform: ServicePlatform,
@@ -93,7 +93,7 @@ function checkPath(path: string, platform: ServicePlatform, what: string): void 
 }
 
 // ---------------------------------------------------------------------------------------------
-// Linux: the systemd user unit (A2 3.3.3)
+// Linux: the systemd user unit
 
 /**
  * The comment that opens a unit or plist this command wrote, for the person who reads the file.
@@ -120,7 +120,7 @@ const unitValue = (text: string): string => text.replaceAll("%", "%%");
 export interface UnitInput {
   /** `<root>/current/bin/ttasks`: the launcher, run as `ttasks serve`. */
   readonly program: string;
-  /** TTASKS_HOME of a separate install, named in the description (A2 3.2.2 rule 3). */
+  /** TTASKS_HOME of a separate install, named in the description. */
   readonly tasksHome?: string | undefined;
 }
 
@@ -134,7 +134,7 @@ const SYSTEMD_UNSAFE = /["'\\]/;
 const DELEGATE_COMMENT =
   "# Background runs: each in a child cgroup of this unit, which the service manages itself.";
 
-/** The systemd user unit of A2 3.3.3. */
+/** The systemd user unit. */
 export function renderUnit(input: UnitInput): string {
   checkPath(input.program, "linux", "launcher");
   if (SYSTEMD_UNSAFE.test(input.program)) {
@@ -428,7 +428,7 @@ export const unitProgram = (text: string): string | undefined =>
   startWords(unitDirectives(text))[0];
 
 // ---------------------------------------------------------------------------------------------
-// Windows: the HKCU Run value (A2 3.3.2)
+// Windows: the HKCU Run value
 
 /** The key under HKCU that holds Run and Explorer\StartupApproved\Run. */
 export const REGISTRY_ROOT = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion";
@@ -447,7 +447,7 @@ export interface RunValue {
   readonly data: string;
 }
 
-/** The Run value of A2 3.3.2: `"<root>\bin\ttasksw.exe"`, quoted, absolute, no arguments. */
+/** The Run value: `"<root>\bin\ttasksw.exe"`, quoted, absolute, no arguments. */
 export function renderRunValue(name: string, program: string): RunValue {
   checkPath(program, "win32", "supervisor");
   return { name, type: "REG_SZ", data: `"${program}"` };
@@ -475,7 +475,7 @@ export const runDataProgram = (data: string): string | undefined => /^"([^"]+)"$
 export const isOwnRunData = (data: string): boolean => runDataNotOurs(data) === undefined;
 
 /**
- * Task Manager's record of a Run entry (A2 3.3.2): a REG_BINARY whose first byte is even when the
+ * Task Manager's record of a Run entry: a REG_BINARY whose first byte is even when the
  * entry is on and odd when the user turned it off (0x03 is what Task Manager writes; 0x02 and 0x06
  * mean on). No record means on: Windows writes one only when the user changes it.
  */
@@ -485,7 +485,7 @@ export function startupApproved(bytes: Uint8Array | undefined): "on" | "off" | "
 }
 
 // ---------------------------------------------------------------------------------------------
-// macOS: the LaunchAgent (A2 3.3.4)
+// macOS: the LaunchAgent
 
 const xml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -500,7 +500,7 @@ export interface PlistInput {
   readonly logs: string;
 }
 
-/** The LaunchAgent of A2 3.3.4. */
+/** The LaunchAgent. */
 export function renderPlist(input: PlistInput): string {
   for (const [path, what] of [
     [input.program, "wrapper"],
@@ -727,17 +727,18 @@ export function plistProgram(text: string): string | undefined {
 }
 
 /**
- * `bin/launchd/TTasks` (A2 3.3.4): runs `ttasks serve` as its child and turns the exit codes into
+ * `bin/launchd/TTasks`: runs `ttasks serve` as its child and turns the exit codes into
  * what launchd's `KeepAlive.SuccessfulExit = false` understands. 0, 64 and 73 exit 0, so launchd
  * does not restart a clean stop or a permanent refusal. 75 starts the service again at once. Any
  * other code is passed on, and launchd restarts after `ThrottleInterval`. A TERM or INT is
  * forwarded to the service, and a stop always ends in 0, so `launchctl kill TERM` stops it for good.
  *
- * Three additions to A2's text: a stop that arrives before the child's PID is known is still
+ * Three additions to the plain wrapper: a stop that arrives before the child's PID is known is
+ * still
  * forwarded; `child` is cleared once the child is reaped, so a late signal never reaches a reused
  * PID; and more than 5 restarts on 75 within 10 minutes exit 75 instead, so launchd's throttle
- * bounds a service that always asks for a restart, as ttasksw.exe and systemd bound it (A2
- * 3.3.1). The build writes this text to `versions/<v>/bin/launchd/TTasks`, mode 0755.
+ * bounds a service that always asks for a restart, as ttasksw.exe and systemd bound it.
+ * The build writes this text to `versions/<v>/bin/launchd/TTasks`, mode 0755.
  */
 export const LAUNCHD_WRAPPER = `#!/bin/sh
 # ${PRODUCT_NAME}: runs \`ttasks serve\` for launchd. Generated at build time. Do not edit.

@@ -1,9 +1,9 @@
-// A space's backup upkeep (A1 3.18), in a worker thread of its own for each run
-// (maintenance-entry.ts): the main thread holds no SQLite connection (A1 3.9), and a backup of a
+// A space's backup upkeep, in a worker thread of its own for each run
+// (maintenance-entry.ts): the main thread holds no SQLite connection, and a backup of a
 // large space takes a while. A run removes backup leftovers, takes the daily backup when one is
-// due and applies retention, in that order (A1 3.18).
+// due and applies retention, in that order.
 //
-// Leftovers are removed only in a backups folder this service alone writes (A1 3.18): a
+// Leftovers are removed only in a backups folder this service alone writes: a
 // leftover looks exactly like the files of a backup in progress, and only one cleaner per folder
 // closes the window the age rule leaves. That is the default `<backups>/<space ID>`, while this
 // service holds the space's writer.lock: every backup of the space is taken by its writer's
@@ -27,7 +27,7 @@ export interface MaintenanceJob {
   readonly backupDir: string;
   /** Remove leftovers: only in a folder this service alone writes (above). */
   readonly cleanup: boolean;
-  /** The service's start: a daily backup over 24 hours old is due at once (A1 3.18). */
+  /** The service's start: a daily backup over 24 hours old is due at once. */
   readonly atStart: boolean;
   readonly now: number;
   /** Minutes east of UTC at `now`. */
@@ -120,7 +120,7 @@ export class Maintenance {
 
   /**
    * Ends every run still going. A backup cut off leaves temporary files, which the next run's
-   * leftover removal takes once they are an hour old (A1 3.18).
+   * leftover removal takes once they are an hour old.
    */
   async stop(): Promise<void> {
     this.#stopped = true;

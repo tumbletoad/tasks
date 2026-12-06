@@ -1,14 +1,14 @@
-// machine.toml (A2 3.2.4): one machine-local file, `<config>/machine.toml`, never synced or exported.
+// machine.toml: one machine-local file, `<config>/machine.toml`, never synced or exported.
 // It is the person's file. TTasks reads it strictly into typed values and content-free problems
 // (the key and a fixed code, never the value), never rewrites it on its own, and changes it only
 // through edit.ts, which keeps every other byte.
 //
-// Sections have owners. This appendix (A2) owns `[service]`, `[http]`, `[ui]`, `[updates]`, `[log]`
-// and `[[spaces]]`, checked here. A4 owns `[terminal]`, `[[instance]]` and `[approvals]`:
-// @ttasks/launch checks those. `[runs]`, background runs' guidelines, is checked here. A1 owns
-// `[preferences]` (3.16), checked here with the preferences registry of @ttasks/contracts.
-// `[[custom_target]]`, `[override.*]` (A4) and `[remote]`,
-// `[security]` (A6) are reserved: the steps that use them check them, and until then they are
+// Sections have owners. The service owns `[service]`, `[http]`, `[ui]`, `[updates]`, `[log]`
+// and `[[spaces]]`, checked here. Launching owns `[terminal]`, `[[instance]]` and `[approvals]`:
+// @ttasks/launch checks those. `[runs]`, background runs' guidelines, is checked here, and
+// `[preferences]` with the preferences registry of @ttasks/contracts.
+// `[[custom_target]]`, `[override.*]`, `[remote]` and `[security]` are reserved: the steps that use
+// them check them, and until then they are
 // passed by without a problem. Any other top-level key, like any key no reader takes, is an
 // `unknown_key` warning: it drops nothing.
 //
@@ -65,7 +65,7 @@ export const RESERVED_SECTIONS: readonly Section[] = [
 export const LOG_LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
 
 export interface SpaceRegistration {
-  /** A1's immutable space ID. */
+  /** The immutable space ID. */
   readonly id: Id<"sp">;
   readonly path: string;
   readonly enabled: boolean;
@@ -81,15 +81,15 @@ export interface MachineConfig {
   readonly spaces: readonly SpaceRegistration[];
   readonly terminal: TerminalSettings;
   readonly instances: readonly Instance[];
-  /** `[approvals]`: approval hash to verdict (A4 3.2). */
+  /** `[approvals]`: approval hash to verdict. */
   readonly approvals: ReadonlyMap<string, Verdict>;
   /**
-   * `[setup.managed] paths` (A3 3.12 rule 4): files, or folders of files, that another source
+   * `[setup.managed] paths`: files, or folders of files, that another source
    * generates. Setup writes nothing there and prints the change instead.
    */
   readonly setup: { readonly managedPaths: readonly string[] };
   /**
-   * `[preferences]` (A1 3.16): this machine's preferences that are set, by their whole name, each
+   * `[preferences]`: this machine's preferences that are set, by their whole name, each
    * a value of its declared shape. A key not here takes the registry's default.
    */
   readonly preferences: ReadonlyMap<string, PrefValue>;
@@ -155,7 +155,7 @@ export const DEFAULT_CONFIG: MachineConfig = {
 };
 
 /**
- * `[preferences]` (A1 3.16): each key is a machine preference's whole name, quoted
+ * `[preferences]`: each key is a machine preference's whole name, quoted
  * (`"ui.theme" = "washi"`), checked by the registry as the writer checks a space preference. A bad
  * entry drops itself; a name the registry does not know is a warning, as a newer build may know it.
  */
@@ -188,7 +188,7 @@ function readMachinePreferences(doc: TomlDocument, problems: Problems): Map<stri
   return out;
 }
 
-/** `[setup]` (A3 3.12): `[setup.managed] paths`, each an absolute path. A bad path drops itself. */
+/** `[setup]`: `[setup.managed] paths`, each an absolute path. A bad path drops itself. */
 function readSetup(doc: TomlDocument, platform: NodeJS.Platform, problems: Problems): string[] {
   const setup = tableOf(doc, "setup", problems);
   if (setup === undefined) return [];
@@ -402,7 +402,7 @@ const sameObject = (a: Stats, b: Stats) =>
 /**
  * Reads `<config>/machine.toml`. Never writes, never creates it.
  *
- * Linux and macOS (A2 3.2.2 rule 5, permissions.ts): the config folder and the file must each be a
+ * Linux and macOS (permissions.ts): the config folder and the file must each be a
  * real folder and a real file (configuration is never read through a link), belong to this user,
  * and be writable by no one else (the person's own private group counts as no one else). The file
  * names commands TTasks runs as this user, so a file that

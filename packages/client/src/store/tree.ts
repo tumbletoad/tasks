@@ -5,7 +5,7 @@ import type { NodeRow, TaskRow } from "./rows.ts";
 export type Nodes = ReadonlyMap<string, NodeRow>;
 
 /** Siblings in their order: by position, then by ID. */
-export const byNodeOrder = (a: NodeRow, b: NodeRow): number => {
+const byNodeOrder = (a: NodeRow, b: NodeRow): number => {
   const x = a.position ?? "";
   const y = b.position ?? "";
   if (x !== y) return x < y ? -1 : 1;

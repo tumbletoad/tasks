@@ -1,4 +1,4 @@
-// Who else can change a file or folder of this install, and what fixes it (A2 3.2.2 rule 5).
+// Who else can change a file or folder of this install, and what fixes it.
 // Linux and macOS only: on Windows the profile's ACL is
 // doctor's to check.
 //
@@ -10,7 +10,7 @@
 // for certain (a directory service adds accounts no local file lists), and this rule lists no
 // members. Its limits: whoever can add a member to a person's private group administers the
 // machine, and ACLs are not read, so a write a person grants another user by ACL on a folder of
-// their private group is not seen (A2 3.2.2 rule 5). macOS's primary group `staff` is shared, so
+// their private group is not seen. macOS's primary group `staff` is shared, so
 // group write stays refused there. The install script (scripts/install/install.sh) applies the same
 // rule to the install root and the folders above it, launch applies it to T3's files
 // (t3-client.ts), and the script and this file run one table of cases (test/fixtures/
@@ -349,7 +349,7 @@ export function repairOf(facts: PathFacts, problem: Unsafe, person = thisPerson(
 
 /**
  * A path as a person types it in a POSIX shell: `~/` for the home folder, quoted when needed by
- * launch's shell-line.ts (the rule for every line setup and doctor print to paste, A3 3.13.7).
+ * launch's shell-line.ts (the rule for every line setup and doctor print to paste).
  * Undefined when no quoting keeps it literal (a control character other than a newline). POSIX
  * paths only (the rule
  * applies on Linux and macOS), so the separator is `/` on every OS.
@@ -465,7 +465,7 @@ export const unsafeReason = (thing: UnsafeThing, person = thisPerson()): string 
 /**
  * The one line a person pastes to make every thing pass, or undefined when no command can: also
  * when a path in it holds a character no line to paste keeps literal, or the line would be longer
- * than a line to paste can be (launch's MAX_LINE_BYTES, A3 3.13.7).
+ * than a line to paste can be (launch's MAX_LINE_BYTES).
  */
 export function fixCommand(
   things: readonly Pick<UnsafeThing, "facts" | "problem">[],

@@ -154,7 +154,7 @@ export class FakeService {
   /** How old service.json is, as its file time says. */
   recordAgeMs = 0;
   installId = "";
-  /** The UI listener as `service/status` reports it (M2.12). */
+  /** The UI listener as `service/status` reports it. */
   http: NonNullable<ServiceStatus["http"]> | null = null;
   pid = 4120;
   instance = "9c4e1f07a2d35b8e6f10c2a94d7b3e51";
@@ -162,7 +162,7 @@ export class FakeService {
   version = "0.0.0-test";
   /** What `current` names: a start from now on runs that version. */
   current: string | undefined;
-  /** The drain removes service.json before the process ends (A2 3.3.1 step 4): a probe then finds none. */
+  /** The drain removes service.json before the process ends: a probe then finds none. */
   recordGoesFirst = false;
   /** The OS gives process start times (Linux); off, processStart gives none (Windows, macOS). */
   startTimes = true;
@@ -484,7 +484,7 @@ export function testLayout(platform: NodeJS.Platform, root: string): Layout {
 }
 
 /**
- * The daily install's layout for the home folder `home` (A2 3.2.1): the program in
+ * The daily install's layout for the home folder `home`: the program in
  * `.local/share/ttasks`, the command in `.local/bin`, the data in `.ttasks`.
  */
 export function dailyLayout(platform: NodeJS.Platform, home: string): Layout {

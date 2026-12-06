@@ -1,5 +1,5 @@
-// Search against a tree space (A3 3.9; A7 3.10 M3.05 Verify): random query strings never raise an
-// SQLite error, the ranking and filters of A3 3.9.2–3.9.4, and cursor pages under random writes,
+// Search against a tree space: random query strings never raise an
+// SQLite error, the ranking and filters, and cursor pages under random writes,
 // deletions and a new authority with no gaps or duplicates and no old text. An agent's search that
 // nothing holds whole answers with what holds some of its words. The space's tasks are written
 // through the tree's writer; a claim's new authority is written on its space row as a claim writes
@@ -260,7 +260,7 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     send("note.add", { on: done, body: "Rankword learnings stay findable.", kind: "learning" });
   });
 
-  test("a task appears once, ranked by its best document with A3 3.9.3's boosts", async () => {
+  test("a task appears once, ranked by its best document with its boosts", async () => {
     const found = await search({ q: "rankword", scope: "all", limit: 50 });
     const order = ids(found);
     expect(new Set(order).size).toBe(order.length);

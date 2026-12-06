@@ -1,4 +1,4 @@
-// The Windows facts run of the synced-folder check (A1 3.2, sync-host.ts): how often it runs, and,
+// The Windows facts run of the synced-folder check (sync-host.ts): how often it runs, and,
 // on Windows, the real script through the real Windows PowerShell. The real run reads this
 // machine's drives and sync-client keys; the test looks only at the drive that holds the system
 // folder and prints nothing it read.
@@ -195,7 +195,7 @@ describe("[A1.5.sync.windows-facts] the Windows facts run: .NET only, shared whi
     },
   );
 
-  // A1 3.2: a key or a value that is not there is no fact, but a read that fails is not "not
+  // A key or a value that is not there is no fact, but a read that fails is not "not
   // there". Each section of the real script is made to fail in turn: the run still ends normally,
   // and its output is no facts, so the folder is unchecked, never local.
   test.runIf(process.platform === "win32")(
@@ -244,7 +244,7 @@ describe("[A1.5.sync.windows-facts] the Windows facts run: .NET only, shared whi
     }
   });
 
-  test("a second line for one drive, or a second Drive for desktop value, is output of another shape: no facts, never one line replacing another (review round 2)", () => {
+  test("a second line for one drive, or a second Drive for desktop value, is output of another shape: no facts, never one line replacing another", () => {
     const b64 = (text: string): string => Buffer.from(text, "utf8").toString("base64");
     const drive = (root: string, label: string) =>
       `drive ${b64(root)} ${b64("Fixed")} ${b64("NTFS")} ${b64(label)}\n`;

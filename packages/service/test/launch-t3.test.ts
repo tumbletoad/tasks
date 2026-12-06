@@ -1,4 +1,4 @@
-// Open in T3 Code through the service (A4 3.4.1, A7 M2.10t's Verify line): a person's
+// Open in T3 Code through the service: a person's
 // `launch.open` over the socket, the hub's launch machine, the paired T3 route against testkit's
 // fake T3 server, and a recording spawner as the OS opener, so no link is really opened and no
 // real T3 Code is reached. Fixture data and temporary folders only.

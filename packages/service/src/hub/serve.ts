@@ -1,10 +1,10 @@
-// `ttasks serve` as a process (A2 3.3.1, 3.13): runs the service until it stops and returns the exit
+// `ttasks serve` as a process: runs the service until it stops and returns the exit
 // code. This is the one place that touches process-wide state: the crash handlers, the signal
 // handlers and Node's fatal-error reports. startService() itself stays free of them, so tests can
 // run it in-process.
 //
 // - SIGTERM (systemd, launchd's wrapper), SIGINT, SIGHUP and on Windows SIGBREAK drain the service
-//   and exit 0. On Windows a stop comes as `service/shutdown` over the pipe (A2 3.3.5).
+//   and exit 0. On Windows a stop comes as `service/shutdown` over the pipe.
 // - An uncaught exception or an unhandled rejection writes a content-free crash file and exits 70
 //   at once: the locks are released by the OS, and the next start recovers the rest.
 import { PRODUCT_NAME } from "@ttasks/brand";
@@ -68,7 +68,7 @@ export async function runServe(options: StartOptions = {}): Promise<ExitCode> {
   try {
     const service = await startService({
       ...options,
-      // `ttasks serve` always runs the UI's listener with the product's settings (A2 3.8).
+      // `ttasks serve` always runs the UI's listener with the product's settings.
       http: options.http ?? {},
       attach: (value) => {
         attached = value;

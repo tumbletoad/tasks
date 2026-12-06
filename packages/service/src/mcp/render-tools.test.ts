@@ -1,5 +1,6 @@
-// The texts of the tools M4.01 lists (A3 3.4.3, 3.4.5, 3.4.9 to 3.4.11, 3.9.4, 3.10): A3's example
-// results read as A3 shows them, every name a user or an agent can edit stays inside the data
+// The texts of the later tools: the example
+// results read as the registry shows them, every name a user or an agent can edit stays inside the
+// data
 // block, and the longest results stay within their budgets and say what was cut.
 import {
   findEntry,
@@ -49,7 +50,7 @@ const cjk = (chars: number) =>
     .join("");
 
 describe("[A3.3.4.tools.eleven] the texts of search, add_tasks, reopen_task, organize and preferences", () => {
-  test("A3's example results read as A3 shows them", () => {
+  test("the example results read as the registry shows them", () => {
     const search = split(renderResult("task.search", example("task.search", 0)));
     expect(search.outside).toEqual(["1-2 of 2 · scope all"]);
     expect(search.inside).toEqual([

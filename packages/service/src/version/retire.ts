@@ -1,4 +1,4 @@
-// Removing old version folders (A2 3.12.6). A version folder goes only when the pass can show it
+// Removing old version folders. A version folder goes only when the pass can show it
 // is the installer's and that nothing needs it; where it cannot, the folder stays whole and doctor
 // says why. Spaces, backups and every file outside `versions/` are never looked at.
 //

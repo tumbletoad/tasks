@@ -1,4 +1,4 @@
-// The path rules for a space folder (A1 3.1). A space folder is `<spaces root>/<slug>/` (A1 3.1).
+// The path rules for a space folder. A space folder is `<spaces root>/<slug>/`.
 //
 // - The path is absolute. It is resolved, so `.` and `..` segments go.
 // - The folder name is the space's slug: 1 to 64 characters from a-z, 0-9 and `-`, starting and
@@ -14,7 +14,7 @@
 //   `nul.tar.gz` and `con .txt` are devices. COM0 and LPT0 are not on the list. Windows 11 creates
 //   such folders in a subfolder, older Windows and other tools do not, so they are refused anyway.
 //   Device namespace paths (`\\?\`, `\\.\`) are refused: the driver adds `\\?\` itself where a
-//   path needs it (A1 3.19). UNC paths pass here. A1 3.2's network check refuses to write
+//   path needs it. UNC paths pass here. The network check refuses to write
 //   to them when it arrives.
 // - On Linux and macOS, components may hold anything but NUL, as the OS allows. The parent folder
 //   is machine-local, so only the slug has to travel.

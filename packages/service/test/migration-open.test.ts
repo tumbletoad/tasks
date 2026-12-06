@@ -1,5 +1,5 @@
-// A migration that fails, and an open that runs past its bound, as the service serves them (M3.01,
-// A1 3.17). Every migration attempt takes its own new barrier backup and verifies it, so the
+// A migration that fails, and an open that runs past its bound, as the service serves them.
+// Every migration attempt takes its own new barrier backup and verifies it, so the
 // copies are bounded by acts: a failure is recorded in the space's machine-local settings, and the
 // same build does not try the same state of the database again until something changed that could
 // change the outcome (another build, another state, the person's retry). Services run in this
@@ -62,7 +62,7 @@ afterEach(async () => {
 /** The machine of every service here: the fixture writer's (writeCommits), so it may write. */
 const MACHINE = FIXTURE_MACHINE.id;
 
-/** What a failed migration's message ends with: how it is tried again (A1 3.17). */
+/** What a failed migration's message ends with: how it is tried again. */
 const TRIED_AGAIN = `It is tried again after an update, or now with: ${RETRY_MIGRATION}`;
 
 /** A temporary root, a home whose machine.json names MACHINE, and a folder for spaces. */
@@ -85,7 +85,7 @@ function setUp(label: string): { home: string; spaces: string } {
   return { home, spaces };
 }
 
-/** A tree space as the build before made it (1.1), with this machine as its authority. */
+/** A tree space as the build before made it, with this machine as its authority. */
 async function treeSpace(folder: string) {
   return createSpace(await checkedDriver(), folder, {
     name: "Work",
@@ -247,7 +247,7 @@ const failure = (
   backup,
 });
 
-describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by itself (A1 3.17)", () => {
+describe("[A2.3.1.hub.failed-migration] a failed migration is not tried again by itself", () => {
   test(
     "ten opens of a space whose migration fails leave one barrier backup and one record, and the nine later opens write nothing",
     async () => {

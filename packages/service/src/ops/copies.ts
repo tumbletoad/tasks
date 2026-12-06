@@ -1,4 +1,4 @@
-// Which space an ID, a name or a folder means (A2 3.10.5). A restored copy keeps its original's
+// Which space an ID, a name or a folder means. A restored copy keeps its original's
 // space ID and name, but one folder serves a space at a time (hub/spaces.ts, ONE COPY AT A TIME), so
 // nothing chooses between copies: every lookup by ID or name (an unbound call's space and
 // `--space`, the machine's default, a bridge's pin, the page's feed and routes, the space verbs)
@@ -170,7 +170,7 @@ export function sessionReplaced(): AppError {
   });
 }
 
-/** `ambiguous` (A3 3.5) for several spaces with one name. */
+/** `ambiguous` for several spaces with one name. */
 export function ambiguousError(hint?: string): AppError {
   return new AppError({
     code: "ambiguous",

@@ -1,4 +1,4 @@
-// The candidate's own checks (A2 3.12.6; A7 3.8 M1.14), from source: a temporary
+// The candidate's own checks, from source: a temporary
 // space through the worker threads, a temporary endpoint with a handshake, and a bridge answering
 // tools/list from its offline file, each in a folder of its own below `<state>/tmp/` that is gone
 // afterwards. The installed version's run of them is in scripts/install/install-script.test.ts.
@@ -66,7 +66,7 @@ describe("[A2.3.12.6.candidate.checks] the candidate's checks: a temporary space
   }, 120_000);
 
   test.skipIf(process.platform === "win32")(
-    "a check writes nothing into a state or tmp folder another user can change (A2 3.2.2 rule 5)",
+    "a check writes nothing into a state or tmp folder another user can change",
     async () => {
       const o = options();
       const tmp = join(o.state, "tmp");

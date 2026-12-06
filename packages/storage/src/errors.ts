@@ -4,14 +4,14 @@
 // No data reaches an error (AGENTS.md: no task text in logs). A binding's own message can carry a
 // bound value (a trigger's RAISE(ABORT, NEW.title), an FTS5 query, an out-of-range integer) or SQL
 // text, so a driver never passes it on: the message is a fixed text per SQLite result code with
-// the codes as numbers, and the binding's error is not kept as a cause (A1 3.19). The SPACE_
+// the codes as numbers, and the binding's error is not kept as a cause. The SPACE_
 // codes come from the space folder (space.ts) and name schema identifiers at most, never a value
 // or a path.
 
 export const STORAGE_ERROR_CODES = [
-  /** SQLITE_BUSY or SQLITE_LOCKED after the busy timeout. Retryable with the same request (A1 3.9). */
+  /** SQLITE_BUSY or SQLITE_LOCKED after the busy timeout. Retryable with the same request. */
   "STORAGE_BUSY",
-  /** SQLITE_FULL or SQLITE_IOERR: the transaction did not become durable (A1 3.7). */
+  /** SQLITE_FULL or SQLITE_IOERR: the transaction did not become durable. */
   "DURABILITY_FAILED",
   /** SQLITE_CORRUPT or SQLITE_NOTADB. */
   "STORAGE_CORRUPT",
@@ -21,7 +21,7 @@ export const STORAGE_ERROR_CODES = [
   "STORAGE_READ_ONLY",
   /** SQLITE_CONSTRAINT or SQLITE_MISMATCH, STRICT type errors included. */
   "STORAGE_CONSTRAINT",
-  /** The start-up check refused the SQLite build, or a required pragma did not take (A1 3.19). */
+  /** The start-up check refused the SQLite build, or a required pragma did not take. */
   "STORAGE_UNSUPPORTED",
   /** The API was used wrongly: a closed connection, a nested transaction, a bad argument. */
   "STORAGE_MISUSE",
@@ -39,13 +39,13 @@ export const STORAGE_ERROR_CODES = [
   "SPACE_INVALID",
   /** A newer space format or schema revision than this build may read, or write as the writer. */
   "SPACE_TOO_NEW",
-  /** A schema revision this build never had (A1 3.17). */
+  /** A schema revision this build never had. */
   "SPACE_VERSION_UNKNOWN",
-  /** space.json names another space than the database does, so the space opens read-only (A1 3.1). */
+  /** space.json names another space than the database does, so the space opens read-only. */
   "SPACE_ID_MISMATCH",
   /**
    * space.json exists but is not a manifest, or a safety field (space_id, format, min_reader,
-   * min_writer) is missing or invalid. The writer refuses and never rewrites it (A1 3.1).
+   * min_writer) is missing or invalid. The writer refuses and never rewrites it.
    */
   "SPACE_MANIFEST_DAMAGED",
   /**
@@ -56,27 +56,26 @@ export const STORAGE_ERROR_CODES = [
   /**
    * A rollback journal (space.db-journal) lies beside the space's database. A space database is in
    * WAL mode, so the journal comes from a crash or another tool, and open refuses before SQLite
-   * could play it back. Recovering the space is M1.06's (A1 3.18).
+   * could play it back. Recovering the space is restore/recover.ts's.
    */
   "SPACE_NEEDS_RECOVERY",
   /**
    * The schema revision is older than this build's and known to it. The writer opens only after
-   * the migration runner moved the space to the latest revision (A1 3.17, migrate/runner.ts).
+   * the migration runner moved the space to the latest revision (migrate/runner.ts).
    */
   "SPACE_NEEDS_MIGRATION",
   /**
    * The space is a read-only copy, a backup restored into a new folder: it opens for readers, and
-   * a writer is refused until the copy is claimed with a new epoch and incarnation (A1 3.18, A6
-   * 3.5's `read_only_copy`).
+   * a writer is refused until the copy is claimed with a new epoch and incarnation.
    */
   "SPACE_READ_ONLY_COPY",
   /** A migration step failed. The transaction rolled back: the space stays at its revision. */
   "MIGRATION_FAILED",
   /**
-   * A backup, or its verification, failed. A barrier backup's change did not start (A1 3.18).
+   * A backup, or its verification, failed. A barrier backup's change did not start.
    */
   "BACKUP_FAILED",
-  /** A backup file or its sidecar does not verify: it is not restored (A1 3.18). */
+  /** A backup file or its sidecar does not verify: it is not restored. */
   "BACKUP_INVALID",
   /**
    * A sound backup of an older schema that this build's steps could not bring to its own, so it
@@ -84,33 +83,33 @@ export const STORAGE_ERROR_CODES = [
    * the build that made it. Never a reason to take an older backup instead.
    */
   "BACKUP_NOT_BROUGHT_FORWARD",
-  /** An archive passed a limit of the shared BundlePolicy (A1 3.18). The message names it. */
+  /** An archive passed a limit of the shared BundlePolicy. The message names it. */
   "BUNDLE_LIMIT_EXCEEDED",
   /**
    * An export bundle breaks a rule of the archive or of its layout (an absolute path, `..`, a link,
-   * an unknown file), or its content does not verify against its export.json (A1 3.18).
+   * an unknown file), or its content does not verify against its export.json.
    */
   "BUNDLE_INVALID",
   /**
-   * An export found a string shaped like a secret (A6 3.16.4), or a file from the secrets folder,
+   * An export found a string shaped like a secret, or a file from the secrets folder,
    * and wrote nothing. The message names the kind and the table and column, never the text.
    */
   "EXPORT_SECRET_FOUND",
   /**
    * A database has tables, indexes or views that the schema steps up to its revision do not create
-   * (A1 3.18's exact-schema rule): an export refuses it before it writes anything, because a restore
+   * (the exact-schema rule): an export refuses it before it writes anything, because a restore
    * would refuse its bundle. The message names no object.
    */
   "SPACE_SCHEMA_FOREIGN",
   /**
    * The space already has a writer in this process: the same database file by any name (its real
    * path, or its identity on its volume, before the open or as SQLite opened it), or the same
-   * space ID in another folder (A1 3.9). Across processes, A2's
+   * space ID in another folder. Across processes,
    * writer.lock refuses with SPACE_LOCKED_ELSEWHERE.
    */
   "SPACE_WRITER_TAKEN",
   /**
-   * Another process holds the space's writer.lock (A2 3.4): a service of any state folder or OS
+   * Another process holds the space's writer.lock: a service of any state folder or OS
    * account, or a tool that opened the space for writing. Its writer.json names the holder.
    */
   "SPACE_LOCKED_ELSEWHERE",
@@ -120,7 +119,7 @@ export const STORAGE_ERROR_CODES = [
    * a -wal beside each name: such a space is never opened for writing.
    */
   "SPACE_DATABASE_LINKED",
-  /** The writer's queue is full (A1 3.9: at most 1,000 requests wait). Retryable later. */
+  /** The writer's queue is full: at most 1,000 requests wait. Retryable later. */
   "STORAGE_OVERLOADED",
   /**
    * SQLite is recovering the space's WAL after a crash: another connection runs the recovery
@@ -137,7 +136,7 @@ export type StorageErrorCode = (typeof STORAGE_ERROR_CODES)[number];
  * with its error (migrate/runner.ts): its revision and the one it was to reach (each as
  * user_version), the authority's epoch and incarnation, last_seq, and the barrier backup's name
  * when one was taken. The service records it, so that the same build does not try the same state
- * again by itself (A1 3.17). Numbers, an ID and a backup's name: no path, no value.
+ * again by itself. Numbers, an ID and a backup's name: no path, no value.
  */
 export interface MigrationAttempt {
   from: number;
@@ -184,7 +183,7 @@ export class StorageError extends Error {
     this.backup = options.backup;
   }
 
-  /** Whether the same request may be retried unchanged (A1 3.9). */
+  /** Whether the same request may be retried unchanged. */
   get retryable(): boolean {
     return (
       this.code === "STORAGE_BUSY" ||
@@ -216,7 +215,7 @@ export class StorageError extends Error {
  * SPACE_ID_MISMATCH for a writer that named the space it is for (`SpaceWriterOptions.spaceId`):
  * the folder holds another space. It is refused before anything is claimed, locked or written. Its
  * own class, because SPACE_ID_MISMATCH also means a space.json that names another space than its
- * database (A1 3.1).
+ * database.
  */
 export class UnexpectedSpace extends StorageError {
   constructor() {
@@ -270,9 +269,10 @@ const CONSTRAINT_KINDS: Partial<Record<number, string>> = {
 
 /**
  * The extended codes of a crash recovery that can still reach a caller, which their primary codes
- * would report as STORAGE_READ_ONLY and STORAGE_BUSY (A1 3.19). A hot
- * rollback journal that appears after open's check (SQLITE_READONLY_ROLLBACK) needs M1.06's
- * recovery, as open's own check says. A WAL that needs its recovery is a passing state.
+ * would report as STORAGE_READ_ONLY and STORAGE_BUSY. A hot
+ * rollback journal that appears after open's check (SQLITE_READONLY_ROLLBACK) needs
+ * restore/recover.ts's recovery, as open's own check says. A WAL that needs its recovery is a
+ * passing state.
  */
 const EXTENDED: Partial<Record<number, [StorageErrorCode, string, string]>> = {
   [5 | (1 << 8)]: ["STORAGE_RECOVERING", "SQLITE_BUSY_RECOVERY", "database is being recovered"],

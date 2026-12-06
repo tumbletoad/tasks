@@ -1,6 +1,7 @@
-// The launchd wrapper bin/launchd/TTasks (A2 3.3.4) with a stub service, under the POSIX shells at hand: /bin/sh
+// The launchd wrapper bin/launchd/TTasks with a stub service, under the POSIX shells at hand:
+// /bin/sh
 // (dash on Ubuntu) and bash in POSIX mode, which is what macOS's /bin/sh is. launchd itself is not
-// here: it waits for a Mac (A2 6 item 5). Linux and macOS hosts only.
+// here: it waits for a Mac. Linux and macOS hosts only.
 import { spawn } from "node:child_process";
 import {
   chmodSync,

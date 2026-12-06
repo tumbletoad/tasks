@@ -1,7 +1,7 @@
-// The start-up check of A1 3.19, with the backup API from A2 3.12.1's runtime gate. It asks the
+// The start-up check, with the backup API the runtime gate needs. It asks the
 // driver it is given, through a private in-memory connection, for its own SQLite version and
 // capabilities. It never reads process.versions.sqlite: that is Node's SQLite, and another driver
-// bundles its own (better-sqlite3 13.0.3 has 3.53.4, A1 3.19).
+// bundles its own (better-sqlite3 13.0.3 has 3.53.4).
 //
 // A space connection can only be opened through a CheckedDriver (open.ts), and CheckedDriver.check
 // is the only way to get one, so a build that fails the check never opens a space file.
@@ -48,7 +48,7 @@ export interface Capabilities {
   backup: boolean;
 }
 
-/** What `ttasks doctor` prints about the driver (A1 3.19). */
+/** What `ttasks doctor` prints about the driver. */
 export interface DriverReport {
   driver: DriverName;
   sqliteVersion: string;

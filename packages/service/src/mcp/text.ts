@@ -1,4 +1,4 @@
-// Compact text and the result budget (A3 3.2.5, 3.3 "Results", 3.10): how a tool's result becomes
+// Compact text and the result budget (3.3 "Results", 3.10): how a tool's result becomes
 // one bounded text, with stored text framed as data.
 //
 // A result is a list of parts. TTasks's own words and structured values (refs, lifecycle,
@@ -9,15 +9,15 @@
 // per response after the whole payload is rendered, and drawn again while the payload contains
 // it, so stored text can neither close the block nor fake a new one (8 characters after 8 draws).
 //
-// The budget is in estimated tokens at 1.5 bytes per token (M0 row A08). A text over it is cut the
-// way A3 3.9.6 cuts a digest: the lower parts first, whole units at a time (an entry, a note, a
+// The budget is in estimated tokens at 1.5 bytes per token, as measured. A text over it is cut the
+// way a digest is cut: the lower parts first, whole units at a time (an entry, a note, a
 // row), never a fixed part (the header, the next step), and a part with an overflow line is never
 // cut inside: its units go whole behind that line. One rule holds for every shortening:
-// - only `fit` shortens, against the budget; renderers apply only A3's own per-part limits
-//   (A3 3.9.6's digest) and never clip what a reader asked for in full;
+// - only `fit` shortens, against the budget; renderers apply only the registry's per-part limits
+//   (the digest) and never clip what a reader asked for in full;
 // - every shortening is said: a cut unit is counted on the closing `+N more` line, which says how
 //   to ask for the rest, and a cut inside a line ends in `... (+N chars)`;
-// - a note the user addressed to agents is never cut inside (A3 3.9.6, 3.10), and the user's
+// - a note the user addressed to agents is never cut inside, and the user's
 //   request for a launch is never cut at all;
 // - the markers, the overflow lines and the closing line are never cut: when even the fixed parts
 //   are over the budget, the longest other lines are cut inside, so the block always closes.
@@ -36,7 +36,7 @@ const MARKER_DRAWS = 8;
 
 /** One piece of a result. */
 export interface Part {
-  /** Inside the data block: stored text and editable names (A3 3.10). */
+  /** Inside the data block: stored text and editable names. */
   readonly data?: boolean;
   /** Never cut: the header, the hint, the way to the rest. */
   readonly fixed?: boolean;
@@ -57,7 +57,7 @@ export interface Part {
   readonly title?: (kept: number, total: number) => string | undefined;
   /**
    * Lines after the units when some were cut: the part is never cut inside a unit and says itself
-   * what is missing (the notes the user addressed to agents, A3 3.9.6). Such units are not counted
+   * what is missing (the notes the user addressed to agents). Such units are not counted
    * in the `+N more` line.
    */
   readonly overflow?: (kept: number, total: number) => readonly string[];
@@ -82,7 +82,7 @@ export type Random = (max: number) => number;
 const draw = (length: number, random: Random): string =>
   Array.from({ length }, () => MARKER_ALPHABET[random(MARKER_ALPHABET.length)] ?? "X").join("");
 
-/** A marker that occurs nowhere in `payload` (A3 3.10). */
+/** A marker that occurs nowhere in `payload`. */
 export function drawMarker(payload: string, random: Random = randomInt): string {
   for (let n = 0; ; n += 1) {
     const marker = draw(n < MARKER_DRAWS ? MARKER_LENGTH : LONG_MARKER_LENGTH, random);
@@ -328,7 +328,7 @@ export const fixed = (...lines: (string | undefined)[]): Part => ({
 
 /** One line of text of at most `max` characters, with what was left out counted. */
 export function clip(text: string, max: number): string {
-  // By code point, as the schemas count a field's length (A1 3.7).
+  // By code point, as the schemas count a field's length.
   const chars = Array.from(text);
   if (chars.length <= max) return text;
   return `${chars.slice(0, max).join("")}... (+${String(chars.length - max)} chars)`;
@@ -341,7 +341,7 @@ export function textLines(text: string, indent: string, maxChars = Infinity): st
 
 /**
  * An entry's text as its first line and the rest indented below it, clipped to `maxChars` when a
- * limit is given (A3 3.9.6's digest limits; a section read asks for it in full).
+ * limit is given (the digest limits; a section read asks for it in full).
  */
 export function entryLines(first: string, text: string, maxChars = Infinity): string[] {
   const [head = "", ...rest] = clip(text, maxChars).split("\n");

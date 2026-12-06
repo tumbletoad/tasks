@@ -1,4 +1,4 @@
-// A change made only behind a backup that is proven to restore (A1 3.17, 3.18): an upgrade of a
+// A change made only behind a backup that is proven to restore: an upgrade of a
 // space's data format (migrate/runner.ts). The backup is taken, then trial restored (restore.ts
 // trialRestore), before the change's transaction starts. A backup that does not restore stops the
 // change: BACKUP_FAILED, or BUNDLE_LIMIT_EXCEEDED for a full disk, and nothing is written to the

@@ -21,7 +21,7 @@ import { classSession, errorOf } from "./ops-helpers.ts";
 
 contractSuite("[A3.3.2.ops.contract] the contract suite, over HTTP as the UI", async () => {
   // The UI is the user: every example runs as one browser session, the `ui` class with its
-  // grant's writer scope (A3 3.7.9). Every entry with a UI face goes over HTTP as the page sends
+  // grant's writer scope. Every entry with a UI face goes over HTTP as the page sends
   // it; `receipt.get`, which has none, reads the same scope through the request path.
   const w = await contractWorld("ch", { http: {} });
   const sessions: RpcSession[] = [];
@@ -68,7 +68,7 @@ contractSuite("[A3.3.2.ops.contract] the contract suite, over HTTP as the UI", a
   return transport;
 });
 
-// The grant gate (A3 3.7.8) on the faces here that carry an agent home's call. HTTP carries none:
+// The grant gate on the faces here that carry an agent home's call. HTTP carries none:
 // it is the UI's, and the UI is the user. An MCP connection's is mcp.test.ts's.
 grantSuite(
   "the grant gate over ttasks-local/1, for a CLI call acting as a session of a revoked home",

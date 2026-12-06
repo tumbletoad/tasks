@@ -1,4 +1,4 @@
-// A restore's first write on a copy in its staging folder (A1 3.18), in one place (firstWrite):
+// A restore's first write on a copy in its staging folder, in one place (firstWrite):
 // - into a new folder, the read-only mark (markReadOnlyCopy), with a claim of the copy run and taken
 //   back before it, and the copy first brought to the build's schema;
 // - in place, the claim itself (claim.ts, restore.ts).
@@ -6,9 +6,10 @@
 // (prepareCopy).
 //
 // The mark is `space.transfer` = `{state: "restored_copy", at, backup}`: every open of the copy is
-// then read-only with the reason `read_only_copy` until it is claimed (A6 3.5), and a person reads
-// when it was restored and from which backup file. It writes no commit: the space row has no history
-// (A1 3.4), and the copy's history stays the backup's.
+// then read-only with the reason `read_only_copy` until it is claimed, and a person reads
+// when it was restored and from which backup file. It writes no commit: the space row has no
+// history,
+// and the copy's history stays the backup's.
 //
 // THE TRIAL CLAIM. A copy is of use only once it is claimed (`ttasks space claim`, or the restore in
 // place's own claim), and a claim writes more than the mark: a commit by the space's system actor,
@@ -28,14 +29,14 @@ import { migrateCopy } from "../migrate/apply.ts";
 import { claimInTransaction } from "./claim.ts";
 import { backupFault } from "./fault.ts";
 
-/** The state `space.transfer` holds for a read-only copy (A6 3.5's `read_only_copy`). */
+/** The state `space.transfer` holds for a read-only copy. */
 export const READ_ONLY_COPY = "restored_copy";
 
 /**
  * Drops, inside the caller's write transaction, every object of a copied database that the
  * exact-schema rule leaves out (backup/snapshot.ts isDropped): each trigger, which would run on the
- * restore's own writes and could clear the read-only mark or undo a claim (TTasks's schema has none,
- * A1 3.4), and SQLite's statistics tables. A restore runs it before its first write, an export on
+ * restore's own writes and could clear the read-only mark or undo a claim (TTasks's schema has
+ * none), and SQLite's statistics tables. A restore runs it before its first write, an export on
  * its private snapshot. Names are only quoted here, never shown.
  */
 function dropUnchecked(conn: Connection): void {

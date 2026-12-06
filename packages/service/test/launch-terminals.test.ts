@@ -1,4 +1,4 @@
-// Terminals end to end (A7 3.9 M2.09, A4 3.6.2, 3.7; SL-09): a real service in this process with
+// Terminals end to end (SL-09): a real service in this process with
 // its own terminal adapters, testkit's fake terminals and fake systemd-run in place of the real
 // programs (a recording spawner stands in for the service's), a real `ttasks shim` inside them, and
 // testkit's fake interactive agent. Nothing starts a real terminal, agent or systemd-run. Fixture
@@ -814,8 +814,9 @@ describe("[A4.5.terminal.hostile] hostile titles and folders reach the fake agen
 });
 
 /**
- * A person's environment whose login shell, run in a folder, exports FROM_FOLDER and names A4
- * scrubs or only an instance may set. It records the folders and identities it was asked for.
+ * A person's environment whose login shell, run in a folder, exports FROM_FOLDER and names
+ * launching scrubs or only an instance may set. It records the folders and identities it was asked
+ * for.
  */
 function folderEnvironment(): {
   environment: EnvironmentSource;

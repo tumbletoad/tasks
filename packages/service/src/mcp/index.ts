@@ -1,4 +1,4 @@
-// The MCP endpoint of the service (A3 3.3, A7 3.9 M2.02): one SDK server per bridge connection,
+// The MCP endpoint of the service: one SDK server per bridge connection,
 // both protocol eras, the generated tool list, the server instructions, compact text results
 // within their budgets, and the offline file built from the same endpoint.
 export {
