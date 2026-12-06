@@ -35,7 +35,7 @@ import { lstat, readlink, realpath, stat } from "node:fs/promises";
 import { posix, win32 } from "node:path";
 import type { BigIntStats } from "node:fs";
 import { readGitRemote, type GitRemote } from "./git-remote.ts";
-import { RESOLVE_REASONS, type ResolveReason } from "./intents.ts";
+import { RESOLVE_REASONS, type ResolveReason } from "@ttasks/contracts/launches";
 
 type PlatformPath = typeof posix;
 

@@ -1,7 +1,8 @@
 // The launch state machine's rules one by one, on the in-memory store
 // with stub external steps. The property test covers their combinations under crashes.
 import { beforeEach, describe, expect, test } from "vitest";
-import { CLAIM_WINDOW_MS, PREPARED_TTL_MS, type Route } from "../src/intents.ts";
+import { type Route } from "@ttasks/contracts/launches";
+import { CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../src/timing.ts";
 import {
   LaunchMachine,
   type DispatchOutcome,

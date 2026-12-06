@@ -22,7 +22,7 @@ import {
   type BuiltInTargetId,
   type RouteDef,
 } from "../catalogue.ts";
-import { isLaunchRef } from "../intents.ts";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import type { Instance } from "../sections.ts";
 import { encodeUrlValue } from "../t3-route.ts";
 import { isLaunchOn } from "../brief/render.ts";

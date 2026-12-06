@@ -5,6 +5,7 @@
 import { join } from "node:path";
 import { CLI_NAME, envVar, MCP_SERVER_KEY } from "@ttasks/brand";
 import { cliFaces, findEntry } from "@ttasks/contracts";
+import { type ResolveReason, type Route } from "@ttasks/contracts/launches";
 import {
   instanceHome,
   isBuiltInTarget,
@@ -21,8 +22,6 @@ import {
   type PackInput,
   PERMISSIONS,
   type Permission,
-  type ResolveReason,
-  type Route,
   type RouteDef,
   SETTINGS,
   type Setting,

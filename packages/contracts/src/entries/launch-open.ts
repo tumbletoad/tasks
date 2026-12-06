@@ -8,6 +8,7 @@
 // own conversation again in a terminal, once nothing of the run runs, and takes no words or brief.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
+import { MAX_INSTANT } from "../launches.ts";
 import { safeText } from "../safe-text.ts";
 import { idPattern, patterns, RequestId, TaskRefInput, USER_LIMITS } from "../schemas.ts";
 import { requestId } from "./fixture.ts";
@@ -18,7 +19,7 @@ const LaunchRef = z
   .regex(/^L[0-9A-HJKMNP-TV-Z]{5}$/u)
   .describe("The launch reference in the brief");
 /** A wall-clock instant in milliseconds, within the stored integer's domain. */
-const Millis = z.int().min(0).max(253_402_300_799_999);
+const Millis = z.int().min(0).max(MAX_INSTANT);
 
 const LaunchOpenInput = z.strictObject({
   task: TaskRefInput.describe("Task ref (M-14) or ID; or on, not both").optional(),

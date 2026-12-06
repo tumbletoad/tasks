@@ -15,7 +15,7 @@
 // same contract suite.
 import fc from "fast-check";
 import { describe, test } from "vitest";
-import { ROUTES } from "../src/intents.ts";
+import { ROUTES } from "@ttasks/contracts/launches";
 import {
   World,
   type Event,
