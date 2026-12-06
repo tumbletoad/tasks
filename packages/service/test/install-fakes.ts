@@ -479,7 +479,7 @@ function dataFolders(data: string) {
 }
 
 /** A test install's layout (TTASKS_HOME): program, command and data under `root`. */
-export function testLayout(platform: NodeJS.Platform, root: string): Layout {
+function testLayout(platform: NodeJS.Platform, root: string): Layout {
   return { platform, root, bin: join(root, "bin"), ...dataFolders(root), home: root };
 }
 
@@ -487,7 +487,7 @@ export function testLayout(platform: NodeJS.Platform, root: string): Layout {
  * The daily install's layout for the home folder `home`: the program in
  * `.local/share/ttasks`, the command in `.local/bin`, the data in `.ttasks`.
  */
-export function dailyLayout(platform: NodeJS.Platform, home: string): Layout {
+function dailyLayout(platform: NodeJS.Platform, home: string): Layout {
   return {
     platform,
     root: join(home, ".local", "share", "ttasks"),

@@ -178,7 +178,7 @@ export function defaultSpaceFolder(
 // The install ID
 
 /** Characters in an install ID: 10 base32 characters, 50 bits of the hash. */
-export const INSTALL_ID_LENGTH = 10;
+const INSTALL_ID_LENGTH = 10;
 
 const INSTALL_ID = new RegExp(`^[${ID_ALPHABET}]{${String(INSTALL_ID_LENGTH)}}$`);
 
@@ -223,9 +223,9 @@ export function installId(canonicalState: string): string {
 /** The longest Unix socket path in bytes: ttasks-local/1's bound, which its serve refuses past. */
 export { MAX_SOCKET_PATH_BYTES };
 
-export const SOCKET_FILE = `${PRODUCT_ID}.sock`;
+const SOCKET_FILE = `${PRODUCT_ID}.sock`;
 
-export type UnixEndpointPlan = {
+type UnixEndpointPlan = {
   readonly kind: "unix";
   /** The 0700 folder that holds the socket. */
   readonly dir: string;

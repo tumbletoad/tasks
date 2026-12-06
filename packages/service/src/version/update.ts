@@ -145,25 +145,25 @@ import {
 } from "./switch.ts";
 
 /** How long a second update waits for the first ("a second concurrent update waits"). */
-export const LOCK_WAIT_MS = 10 * 60_000;
+const LOCK_WAIT_MS = 10 * 60_000;
 /** How long the update waits for the restarted service to name the new version. */
-export const RESTART_WAIT_MS = 30_000;
+const RESTART_WAIT_MS = 30_000;
 /**
  * How long the update waits, once the restarted service names the new version, for every space
  * it served before to open or fail to: a migration behind its backup can take a while.
  */
-export const SETTLE_MS = 120_000;
+const SETTLE_MS = 120_000;
 /** How often the update asks the restarted service how its spaces are while it waits. */
 const SETTLE_POLL_MS = 500;
 /** After this long waiting for the spaces, the update says that it waits, and how long at most. */
 const SETTLE_TELL_MS = 5_000;
 /** How long the update waits for running background runs before it asks what to do. */
-export const RUNS_WAIT_MS = 15 * 60_000;
+const RUNS_WAIT_MS = 15 * 60_000;
 /** The self-test's bound: a space, an endpoint and the bridge, each in a folder of its own. */
-export const SELF_TEST_MS = 180_000;
+const SELF_TEST_MS = 180_000;
 
 /** The doctor rows a candidate must pass. */
-export const SELF_TEST_ROWS = [
+const SELF_TEST_ROWS = [
   "integrity",
   "runtime",
   "candidate-space",
@@ -172,8 +172,7 @@ export const SELF_TEST_ROWS = [
 ] as const;
 
 /** Why an update was reverted, as install.json and doctor name it. A closed list. */
-export const UPDATE_FAILURES = ["interrupted", "switch_failed", "restart_failed"] as const;
-export type UpdateFailure = (typeof UPDATE_FAILURES)[number];
+type UpdateFailure = "interrupted" | "switch_failed" | "restart_failed";
 
 /** Where an update can be cut off, for the crash tests (tests/update/). Off in the product. */
 export type UpdatePoint =
@@ -196,7 +195,7 @@ export type UpdatePoint =
  * The seams of an update: its own steps, the repair's, and each launcher's (`staged` once its
  * `.new` is written, then the swap's `aside` and `placed`, with the launcher's name).
  */
-export interface UpdateSeams extends Partial<RepairSeams> {
+interface UpdateSeams extends Partial<RepairSeams> {
   readonly update?: (point: UpdatePoint) => void | Promise<void>;
 }
 
@@ -343,7 +342,7 @@ export function spaceNotes(value: unknown): SpaceNote[] {
 // ---------------------------------------------------------------------------------------------
 // The candidate's self-test
 
-export interface SelfTestResult {
+interface SelfTestResult {
   readonly ok: boolean;
   /** The rows that did not pass, with doctor's words. */
   readonly failed: readonly string[];
@@ -456,7 +455,7 @@ export interface UpdateOptions {
 }
 
 /** How a space is at the end of an update, by what the service says of it then. */
-export type SpaceVerdict =
+type SpaceVerdict =
   /** Open, or read-only as it is meant to be: a restored copy, another machine's space. */
   | "usable"
   /** Not usable, and so already, for the same reason, in the note from right before the switch. */
@@ -1528,7 +1527,7 @@ function needAttention(report: SpacesReport | undefined): number {
 }
 
 /** The folder in `<state>` that holds a downloaded release until it is installed. */
-export const DOWNLOADS = "downloads";
+const DOWNLOADS = "downloads";
 
 /** `ttasks update --from <archive>`. */
 export async function updateFromArchive(

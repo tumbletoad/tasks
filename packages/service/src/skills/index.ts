@@ -18,10 +18,10 @@ import { isSkillName, kib, parseSkill, SKILL_BYTES, SKILL_FILE } from "./format.
 import { TTASKS_PARTS, type SpaceFacts } from "./ttasks-part.ts";
 
 export { decodeSkill, isSkillName, SKILL_BYTES, SKILL_FILE } from "./format.ts";
-export { taught, TTASKS_PARTS, type SpaceFacts, type Taught } from "./ttasks-part.ts";
+export { taught, TTASKS_PARTS, type SpaceFacts } from "./ttasks-part.ts";
 
 /** How long reading the person's skills may take before an answer goes on without them. */
-export const SKILLS_WITHIN_MS = 2_000;
+const SKILLS_WITHIN_MS = 2_000;
 /** The most folders of the skills folder one list reads, besides those with a default's name. */
 export const SKILL_FOLDERS = 64;
 /** The skill files read at the same time. */

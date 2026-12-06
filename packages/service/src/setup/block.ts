@@ -113,7 +113,7 @@ function there(path: string): boolean {
  * (Claude Desktop). For Codex an override file that is there wins, a link too: Codex reads it, so
  * writing AGENTS.md would change nothing, and the reader then refuses the link.
  */
-export function blockTarget(
+function blockTarget(
   platform: NodeJS.Platform,
   home: Pick<AgentHome, "app" | "home">,
 ): { readonly file: string; readonly for: BlockFor } | undefined {
@@ -335,7 +335,7 @@ function withoutBlock(
 // ---------------------------------------------------------------------------------------------
 // A home's block as it is now
 
-export type BlockState =
+type BlockState =
   /** No block, and setup wrote none: apply adds it. */
   | "absent"
   /** Setup's block, the current version. */
@@ -538,7 +538,7 @@ export interface BlockItem {
 }
 
 /** What applying a home's block would write, or why it cannot. Reads nothing. */
-export function planBlock(view: BlockView): BlockChange | BlockRefusal | undefined {
+function planBlock(view: BlockView): BlockChange | BlockRefusal | undefined {
   const text = view.text ?? "";
   const bom = view.bom === true;
   let change: Omit<BlockChange, "diff">;

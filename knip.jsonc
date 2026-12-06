@@ -25,6 +25,7 @@
     "packages/projection": { "includeEntryExports": true },
     "packages/cli": { "entry": ["src/entry.ts"] },
     "packages/launcher-win": { "entry": ["test/stub/ttasks.mjs"] },
+    "packages/service": { "includeEntryExports": true },
     "packages/runs": {
       "entry": ["test/fake-agent.ts", "test/stand-ins/{harness,run-service,stand-in}.ts"],
     },

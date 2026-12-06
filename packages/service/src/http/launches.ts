@@ -257,7 +257,7 @@ const NOTE_REF = /^n[1-9][0-9]{0,5}$/u;
 const MONOGRAM = /^[A-Za-z0-9]{1,2}$/;
 
 /** The port's instances, checked: an entry that is not one is left out, never guessed. */
-export function checkInstances(list: readonly UiInstance[]): UiInstance[] {
+function checkInstances(list: readonly UiInstance[]): UiInstance[] {
   const seen = new Set<string>();
   const out: UiInstance[] = [];
   for (const item of list) {

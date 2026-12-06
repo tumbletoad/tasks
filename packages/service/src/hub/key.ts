@@ -14,11 +14,10 @@ import { join } from "node:path";
 import { KEY_BYTES, parseKey } from "@ttasks/bridge/protocol";
 import { atomicWrite } from "./files.ts";
 
-export { KEY_BYTES };
 export const KEY_FILE = "ipc.key";
 
 /** The 32 bytes a key file's text encodes, or undefined when it is not exactly that. */
-export function decodeKey(text: string): Buffer | undefined {
+function decodeKey(text: string): Buffer | undefined {
   try {
     return parseKey(text);
   } catch {

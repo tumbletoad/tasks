@@ -31,7 +31,7 @@ import {
 export type EditValue =
   string | number | boolean | readonly string[] | Readonly<Record<string, string>>;
 
-export type Entries = ReadonlyMap<string, EditValue> | Readonly<Record<string, EditValue>>;
+type Entries = ReadonlyMap<string, EditValue> | Readonly<Record<string, EditValue>>;
 
 export type Edit =
   /** Sets `key` in the standard table `[table…]`, adding the table at the end when it is absent. */

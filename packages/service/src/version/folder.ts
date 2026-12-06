@@ -31,7 +31,7 @@ import { HOME_MARKER } from "../hub/paths.ts";
 export const MANIFEST_FILE = "manifest.json";
 
 /** The manifest's format. A later format gets a new number, so an old checker refuses it. */
-export const MANIFEST_FORMAT = 1;
+const MANIFEST_FORMAT = 1;
 
 export interface VersionManifest {
   readonly format: typeof MANIFEST_FORMAT;

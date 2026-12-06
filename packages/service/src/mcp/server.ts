@@ -27,7 +27,7 @@ export type ToolCall = (
 ) => Promise<ToolResult>;
 
 /** The implementation the server names in `initialize`, `server/discover` and 2026 results. */
-export const SERVER_INFO = { name: PRODUCT_ID, version: BUILD.version } as const;
+const SERVER_INFO = { name: PRODUCT_ID, version: BUILD.version } as const;
 
 /**
  * Tells the connection's transport that a tool call's work starts; the returned function says it

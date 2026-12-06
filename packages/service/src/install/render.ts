@@ -31,7 +31,7 @@ export interface ServiceNames {
 }
 
 /** A placeholder until the naming effort picks a reverse-DNS prefix. */
-export const LABEL_PREFIX = "local";
+const LABEL_PREFIX = "local";
 
 /** The names of an install's OS entries: plain for the daily install, with the ID for a separate one. */
 export function serviceNames(installId: string, separate: boolean): ServiceNames {
@@ -202,7 +202,7 @@ export type NotOurs =
  * The most a unit or plist of this install can hold. Install writes under 1 KiB (a path is at most
  * a few KiB); systemd refuses a line over 1 MiB, so a file of this size never reaches that rule.
  */
-export const ENTRY_MAX_BYTES = 64 * 1024;
+const ENTRY_MAX_BYTES = 64 * 1024;
 
 // Every control character but the line feed: install writes no other into a unit, plist or value.
 // eslint-disable-next-line no-control-regex
@@ -214,7 +214,7 @@ const UNWRITTEN_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
  * systemd skips it. Text that is not UTF-8 is caught where bytes are decoded (commands.ts); a
  * string that is not well formed is caught here.
  */
-export function unusualText(text: string, options: { readonly bom?: boolean } = {}): boolean {
+function unusualText(text: string, options: { readonly bom?: boolean } = {}): boolean {
   const body = options.bom === true && text.startsWith("\uFEFF") ? text.slice(1) : text;
   return (
     UNWRITTEN_CONTROL.test(body) ||
@@ -291,7 +291,7 @@ function unitLines(text: string): UnitLine[] {
 }
 
 /** The assignments of a unit file, in order (see unitLines). */
-export function unitDirectives(text: string): { section: string; key: string; value: string }[] {
+function unitDirectives(text: string): { section: string; key: string; value: string }[] {
   return unitLines(text).filter(
     (line): line is { section: string; key: string; value: string } => "key" in line,
   );

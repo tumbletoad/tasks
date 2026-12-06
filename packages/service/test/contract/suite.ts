@@ -46,7 +46,7 @@ const requestIdOf = (n: number): string =>
   `7f3c2a10-5d4e-4b8a-9c61-2e0f3a7b${String(n).padStart(4, "0")}`;
 
 /** Who calls: the example's actor. The transport maps it to a connection class of its face. */
-export type Actor = "agent" | "user";
+type Actor = "agent" | "user";
 
 /** A transport's failure with the registry's error body. */
 export class ContractError extends Error {
@@ -150,11 +150,10 @@ export interface WorldLaunch {
  * - `other-space`: registered for the world's second space (`other()`), while the launch is in the
  *   world's own.
  */
-export const WORLD_HOMES = ["registered", "no-app", "no-row", "revoked", "other-space"] as const;
-export type WorldHome = (typeof WORLD_HOMES)[number];
+type WorldHome = "registered" | "no-app" | "no-row" | "revoked" | "other-space";
 
 /** How far a world launch goes, and on which home: claimed, started and registered by default. */
-export interface LaunchAsks {
+interface LaunchAsks {
   readonly claimed?: boolean;
   readonly started?: boolean;
   readonly home?: WorldHome;
@@ -165,7 +164,7 @@ export interface LaunchAsks {
 }
 
 /** Who writes in between two sends of an example (`ContractWorld.aside`). */
-export type Aside = "agent" | "person";
+type Aside = "agent" | "person";
 
 /** The agent that writes in between: on nobody's undo stack. */
 const ASIDE: Principal = {
@@ -177,7 +176,7 @@ const ASIDE: Principal = {
 };
 
 /** The start time the world's process probe reports for every process. */
-export const WORLD_START = "windows:1";
+const WORLD_START = "windows:1";
 
 /** The plan of a world launch: nothing is ever started from it. */
 const WORLD_PLAN: SpawnPlan = {
@@ -1011,7 +1010,7 @@ async function partsNow(t: ContractTransport, entry: string, answer: Value): Pro
 // The grant gate on every face that carries an agent home's call
 
 /** The body for a space the agent home is not granted: one body, whatever the face. */
-export const GRANT_BODY: ErrorBody = {
+const GRANT_BODY: ErrorBody = {
   code: "forbidden",
   message: "This agent is not registered for this space.",
   hint: `Ask the user to run: ${CLI_NAME} setup agents`,

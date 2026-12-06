@@ -128,7 +128,7 @@ function readLink(path: string): string {
 }
 
 /** The outermost folder on the way to `path` (the path itself left out) that is a link. */
-export function linkAbove(path: string): PathFacts["linkAbove"] {
+function linkAbove(path: string): PathFacts["linkAbove"] {
   const parts: string[] = [];
   for (let at = dirname(resolve(path)); dirname(at) !== at; at = dirname(at)) parts.unshift(at);
   for (const at of parts) {
@@ -457,10 +457,6 @@ function reasons(thing: UnsafeThing, person: Person): readonly [string, string] 
   }
   return REASONS[thing.problem];
 }
-
-/** What is wrong with one file or folder, in words: "belongs to another user". */
-export const unsafeReason = (thing: UnsafeThing, person = thisPerson()): string =>
-  reasons(thing, person)[0];
 
 /**
  * The one line a person pastes to make every thing pass, or undefined when no command can: also

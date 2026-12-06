@@ -55,7 +55,7 @@ export function send(port: number, sent: Sent): Promise<Reply> {
 }
 
 /** The headers Firefox and Chromium send on the page's own `fetch` POST. */
-export function pageHeaders(port: number, token?: string): Record<string, string> {
+function pageHeaders(port: number, token?: string): Record<string, string> {
   return {
     origin: `http://127.0.0.1:${String(port)}`,
     "sec-fetch-site": "same-origin",
