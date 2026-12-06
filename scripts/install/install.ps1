@@ -89,7 +89,7 @@ function Join-Arguments([string[]]$Arguments) {
 # Runs an executable with a file as its standard input and returns its exit code and output.
 # Windows PowerShell 5.1 (.NET Framework) wraps the child's standard input in a StreamWriter with
 # [Console]::InputEncoding and writes that encoding's preamble first: on a UTF-8 console (65001) the
-# child read a byte order mark before the file (lab row R09). So the console encoding
+# child read a byte order mark before the file. So the console encoding
 # is swapped for UTF-8 without a preamble while the process starts, and restored at once.
 function Invoke-WithInput([string]$Exe, [string[]]$Arguments, [string]$InputFile, [hashtable]$Environment = @{}, [string[]]$Remove = @()) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo

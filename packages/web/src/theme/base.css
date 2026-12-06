@@ -6,7 +6,7 @@
  */
 
 :root {
-  /* Bundled faces first, then the fallbacks A5 names. */
+  /* Bundled faces first, then each platform's own. */
   --k-font-ui: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --k-font-mono: "Fira Code Variable", ui-monospace, "Cascadia Code", monospace;
   /*

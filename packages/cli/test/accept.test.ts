@@ -92,7 +92,7 @@ const errorOf = (stdout: string) =>
   (json(stdout) as { error: { code: string; class: string; data?: Record<string, unknown> } })
     .error;
 
-describe("[A2.3.10.cli.accept] the M1 acceptance of the CLI", () => {
+describe("[A2.3.10.cli.accept] the acceptance of the CLI", () => {
   test("the service and the CLI are the build under test: the source, or the built folder", async () => {
     // Against a build (pnpm accept --installed), both report the build label its manifest names.
     const build =

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// The card of a task in the Trash is for reading (A5's Trash), with the real live store, rendered
+// The card of a task in the Trash is for reading, with the real live store, rendered
 // by React into a DOM (happy-dom): every control a live task's card offers, pressed on a removed
 // one, leaves the stored draft, the task and the requests as they were. Only reads reach the
 // service. Fixture text only.

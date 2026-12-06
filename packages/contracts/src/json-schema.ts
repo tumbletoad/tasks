@@ -1,4 +1,4 @@
-// JSON Schema draft 2020-12 from the Zod schemas (A3 decision 2: `z.toJSONSchema`), the MCP tool
+// JSON Schema draft 2020-12 from the Zod schemas (`z.toJSONSchema`), the MCP tool
 // definition and the token estimator.
 import { z } from "zod";
 import {

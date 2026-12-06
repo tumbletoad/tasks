@@ -57,7 +57,7 @@ async function open(page: Page, world: World, path: string, space = world.mira):
   await showsSpace(page, space.name);
 }
 
-/** No heading in the view names it (U3): the sidebar's item and the tab's title do. */
+/** No heading in the view names it: the sidebar's item and the tab's title do. */
 async function noViewHeading(page: Page, name: string): Promise<void> {
   await expect(page.locator("main h1")).toHaveCount(0);
   const headings = await page.locator("main h1, main h2, main h3, main h4").allTextContents();

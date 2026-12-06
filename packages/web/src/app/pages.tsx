@@ -1,6 +1,6 @@
 // The content of each route: Today's sections (views/Today.tsx), each status view's list grouped
 // by `VIEW_LIST`, Completed (views/Completed.tsx),
-// Agents (views/Agents.tsx) and Activity (views/Activity.tsx). No view has a heading (U3); the
+// Agents (views/Agents.tsx) and Activity (views/Activity.tsx). No view has a heading; the
 // sidebar's active item and the tab's title name it.
 //
 // A view shows a task in a window over its list, named in the URL (`?task=<ref>`,
@@ -119,7 +119,7 @@ const isNotFound = (error: unknown): boolean =>
   typeof error === "object" && error !== null && (error as { code?: unknown }).code === "not_found";
 
 /**
- * A task link (U26): the task's host view, with the task's window open. A task in the live rows is
+ * A task link: the task's host view, with the task's window open. A task in the live rows is
  * placed at once; another is read with `task.get` (a completed or archived task). One that is not
  * in the space (purged, or never was) lands on the space's landing view with a toast.
  */

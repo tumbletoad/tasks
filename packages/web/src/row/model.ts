@@ -136,7 +136,7 @@ export interface SourceFact {
   readonly url?: string;
 }
 
-/** Where the task's folder is on this machine (A4 place resolution). */
+/** Where the task's folder is on this machine (place resolution). */
 export type PlaceFact =
   | { readonly kind: "here" }
   | { readonly kind: "missing" }

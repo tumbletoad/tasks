@@ -67,7 +67,7 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
     expect([...views].sort()).toEqual(["digest", "sections"]);
   });
 
-  test("a result accepts every value A1 can store, not only what an agent may write", () => {
+  test("a result accepts every value storage can keep, not only what an agent may write", () => {
     // log_entries.kind and sources.kind.
     const storedLogKinds = ["progress", "evidence", "blocker", "decision", "question", "handoff"];
     const storedSourceKinds = [
@@ -117,7 +117,7 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
     expect(sourceKinds).toEqual([]);
   });
 
-  test("a task's due is A1's date-only or timed commitment, never a bare offset time", () => {
+  test("a task's due is a date-only or timed commitment, never a bare offset time", () => {
     // due_date, never shifted to UTC, or due_at with its IANA zone due_tz.
     const [digest] = taskGet.examples;
     if (digest?.output.view !== "digest") throw new Error("the first example is a digest");
@@ -133,7 +133,7 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
       true,
       true,
     ]);
-    // An offset time loses the zone, and a timed due without its zone is not what A1 stores.
+    // An offset time loses the zone, and a timed due without its zone is not what storage keeps.
     for (const due of [
       "2026-11-13T09:30:00+00:00",
       { at: "2026-11-13T09:30:00Z" },
@@ -152,7 +152,7 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
       expect(SCOPES).toContain(entry.scope);
       expect(REMOTE_CLASSES).toContain(entry.remote);
       expect(["caller", "none"]).toContain(entry.audience);
-      // R7: nothing an agent can call executes on a machine.
+      // Nothing an agent can call executes on a machine.
       expect(entry.remote).not.toBe("execute");
     }
   });

@@ -2,10 +2,10 @@
 // the counts are unit tests. Today's numbers are `dayNumbersOf`, its sections `todayOf`; each status
 // view's grouping is `VIEW_LIST`.
 //
-// - Status views are disjoint (U5): Inbox holds the tasks with the inbox flag, and Open, Waiting,
+// - Status views are disjoint: Inbox holds the tasks with the inbox flag, and Open, Waiting,
 //   Review and Backlog hold the other active tasks by status (Open also a status with no view of
 //   its own). So the counts add up, and every open task is in one view.
-// - Counts appear on Inbox, Open, Waiting, Review and Backlog only (U2), and only in the sidebar.
+// - Counts appear on Inbox, Open, Waiting, Review and Backlog only, and only in the sidebar.
 // - Every view is always in the sidebar, in its fixed place, whatever it holds.
 // - Completed, Agents, Activity and the Trash read data the live store does not hold (completed and
 //   removed tasks are never in it): Completed and the Trash are paged queries, Agents the tab's
@@ -82,7 +82,7 @@ export function countedViewOf(task: TaskRow): CountedView {
   return status === null ? "inbox" : (STATUS_VIEWS.find((view) => view === status) ?? "open");
 }
 
-/** The views of the default statuses (A1 `tasks.statuses`: open, waiting, review, backlog). */
+/** The views of the default statuses (`tasks.statuses`: open, waiting, review, backlog). */
 const STATUS_VIEWS = ["open", "waiting", "review", "backlog"] as const;
 
 /** The sidebar's counts, from the open tasks. */
@@ -205,7 +205,7 @@ export const TODAY_LABEL: { readonly [S in TodaySection]: `today.${S}` } = {
   changes: "today.changes",
 };
 
-/** Next's length until the preference `today.next_limit` reaches the page (A5 open item 5). */
+/** Next's length until the preference `today.next_limit` reaches the page. */
 const NEXT_LIMIT = 3;
 /** Changes shows at most this many lines. */
 export const CHANGES_LIMIT = 5;

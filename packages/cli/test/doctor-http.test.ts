@@ -90,7 +90,7 @@ describe("[A2.3.13.cli.doctor-http] doctor's accounts and HTTP rows", () => {
   });
 
   test(
-    "the http row: the live listener's self-test passes; a blocked UI fails with A2's message",
+    "the http row: the live listener's self-test passes; a blocked UI fails with the service's message",
     SLOW,
     async () => {
       const w = await httpWorld("dh");
@@ -123,7 +123,7 @@ describe("[A2.3.13.cli.doctor-http] doctor's accounts and HTTP rows", () => {
   );
 
   test(
-    "a moved port warns with A2's line, and so does a port that could not be saved; a listener without the policy fails its self-test",
+    "a moved port warns with the service's line, and so does a port that could not be saved; a listener without the policy fails its self-test",
     SLOW,
     async () => {
       expect(

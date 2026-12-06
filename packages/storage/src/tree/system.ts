@@ -5,7 +5,7 @@ import type { Connection } from "../driver.ts";
 import { misuse, StorageError } from "../errors.ts";
 import { isId, newId, type Id, type RandomSource } from "../ids.ts";
 import { decodeSpaceRow, inRange, invalidValue } from "../rows.ts";
-import { REQUEST_ID, SYSTEM_SCOPE } from "../write/request.ts";
+import { REQUEST_ID, REQUEST_ID_RULE, SYSTEM_SCOPE } from "../write/request.ts";
 
 /** One entry of a system commit's `commits.ops`. */
 interface OpsEntry {
@@ -57,7 +57,7 @@ export function writeSystemCommit(
 ): { seq: number; id: Id<"op">; at: number } {
   if (!conn.inTransaction) throw misuse("A system commit is written inside a write transaction");
   if (!REQUEST_ID.test(commit.request)) {
-    throw misuse("A system commit's request ID breaks A1 3.8's pattern");
+    throw misuse(`A system commit's request ID is invalid. ${REQUEST_ID_RULE}.`);
   }
   const space = decodeSpaceRow(conn.prepare(SQL.space).get());
   const system = conn.prepare(SQL.systemActor).get()?.["id"];

@@ -71,7 +71,7 @@ describe("[A7.3.9.m2-13.web.build] the built page under SRI and the strict CSP",
     expect(index).not.toMatch(/%[A-Z_]+%/);
   });
 
-  test("no service worker, no eval, no remote URL, and the initial JavaScript fits A5's budget", () => {
+  test("no service worker, no eval, no remote URL, and the initial JavaScript fits its budget", () => {
     const files = readdirSync(join(built.out, "assets"));
     expect(files.every((f) => /^[A-Za-z0-9._-]+\.(js|css|woff2)$/.test(f))).toBe(true);
     // Judged on the name without its content hash: a hash such as `B_SWr00U` names no worker.
@@ -201,7 +201,7 @@ describe("[A7.3.12.m5-01.web.build] the shell's build: one script, the themes' t
     expect(css).toMatch(/prefers-color-scheme:\s*light/);
   });
 
-  test("Inter and Fira Code are files of the build, Latin within A5's font budget, with their licences", () => {
+  test("Inter and Fira Code are files of the build, Latin within the font budget, with their licences", () => {
     const fonts = assets().filter((f) => f.endsWith(".woff2"));
     const latin = fonts.filter((f) => /^(inter|fira-code)-latin-wght-normal-/.test(f));
     expect(latin).toHaveLength(2);

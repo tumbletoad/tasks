@@ -216,7 +216,7 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     await expect(chosen("Priority")).toHaveText("P1");
     await expect(chosen("Effort")).toHaveText("M");
     await expect(fact("Project")).toHaveText("Lumen › Lumen portal");
-    // Created today: "today" alone, so today's date stays the strip's (A5 U1).
+    // Created today: "today" alone, so today's date stays the strip's.
     await expect(fact("Created")).toHaveText("today");
     await expect(fact("Due")).not.toHaveText("");
     // The folder is the last of them, labelled as the others are.

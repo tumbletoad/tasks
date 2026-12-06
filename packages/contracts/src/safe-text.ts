@@ -38,7 +38,7 @@ export const normaliseText = normaliser((text: string): string =>
 );
 
 /**
- * SafeText for one-line fields such as titles (A1 keeps them to one line): every line break and
+ * SafeText for one-line fields such as titles (stored on one line): every line break and
  * the spaces around it become one space. Idempotent, and it never rejects.
  */
 export const normaliseLine = normaliser((text: string): string => joinLines(normaliseText(text)));

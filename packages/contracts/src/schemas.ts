@@ -89,20 +89,20 @@ export const Cwd = z.string().max(4096).describe("Your working folder, as an abs
 
 export const Priority = z.int().min(1).max(4);
 
-/** A one-line title: A1's 300 characters for the user. Entries give agents A3's 200. */
+/** A one-line title: 300 characters for the user. Entries give agents 200. */
 export const TitleInput = safeLine(USER_LIMITS.title);
 
-/** A one-line brief: A1's 400 characters for the user. Entries give agents A3's 240. */
+/** A one-line brief: 400 characters for the user. Entries give agents 240. */
 export const BriefInput = safeLine(USER_LIMITS.brief);
 
-/** A Markdown description: A1's 64 KiB for the user. Entries give agents A3's 8,000 characters. */
+/** A Markdown description: 64 KiB for the user. Entries give agents 8,000 characters. */
 export const DescriptionInput = safeText(USER_LIMITS.description);
 
-/** A log entry: A1's 16 KiB for the user. Entries give agents A3's 2,000 characters. */
+/** A log entry: 16 KiB for the user. Entries give agents 2,000 characters. */
 export const LogInput = safeText(USER_LIMITS.log);
 
 /**
- * The source kinds a caller may write. Outputs take every kind A1 stores
+ * The source kinds a caller may write. Outputs take every kind storage keeps
  * (`SOURCE_KINDS`).
  */
 export const SOURCE_KINDS_IN = [
@@ -214,8 +214,8 @@ export const DRAFT_AGENT_MAX: Pairs<number> = [
 ];
 
 /**
- * What `entry.add` writes: A1's log kinds except `handoff`, which A3 does not offer,
- * and `note`. Outputs take every log kind A1 stores (`LOG_KINDS`).
+ * What `entry.add` writes: the log kinds except `handoff`, which no tool offers,
+ * and `note`. Outputs take every log kind storage keeps (`LOG_KINDS`).
  */
 export const ENTRY_KINDS_IN = [
   "progress",
@@ -228,9 +228,9 @@ export const ENTRY_KINDS_IN = [
 
 // ---------------------------------------------------------------------------------------------
 // Outputs. Results are plain values: no transforms and no defaults. A field that carries a stored value
-// accepts every value A1 can store, not only what a caller may write.
+// accepts every value storage can keep, not only what a caller may write.
 
-/** The log kinds A1 stores (`log_entries.kind`). */
+/** The log kinds storage keeps (`log_entries.kind`). */
 export const LOG_KINDS = [
   "progress",
   "evidence",
@@ -241,7 +241,7 @@ export const LOG_KINDS = [
 ] as const;
 
 /**
- * The source kinds A1 stores (`sources.kind`). A1 lists them without a CHECK
+ * The source kinds storage keeps (`sources.kind`), without a CHECK
  * constraint, so the writer refuses any other kind.
  */
 export const SOURCE_KINDS = [

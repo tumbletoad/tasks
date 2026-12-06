@@ -1,5 +1,5 @@
 // The remote command envelope: types in the registry's type
-// package, exposed by no transport until linked machines arrive (L1).
+// package, exposed by no transport until linked machines arrive.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import { registry } from "./registry.ts";
@@ -27,7 +27,7 @@ describe("[A6.3.3.remote-envelope] the remote envelope types are the registry's 
     for (const seconds of Object.values(REMOTE_VALIDITY_S)) {
       expect(seconds).toBeLessThanOrEqual(REMOTE_MAX_VALIDITY_S);
     }
-    // R10: the request carries no executable, argv, environment or absolute path.
+    // The request carries no executable, argv, environment or absolute path.
     expectTypeOf<
       Extract<keyof RemoteRequest, "argv" | "env" | "path" | "executable" | "folder">
     >().toEqualTypeOf<never>();

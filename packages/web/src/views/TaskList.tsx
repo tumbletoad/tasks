@@ -896,7 +896,7 @@ export function TaskList({
     const { openInT3 } = answers;
     return {
       show,
-      // Open (A4's `launch.open`). A link whose app may drop the brief (Claude Desktop, the Codex
+      // Open (`launch.open`). A link whose app may drop the brief (Claude Desktop, the Codex
       // app) puts it on the clipboard too.
       // A folder whose marker says it may be another one opens only when the person says so: the
       // toast asks, and its action opens it there and marks it. The composer's words stay in its

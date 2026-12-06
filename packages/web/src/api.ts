@@ -6,7 +6,7 @@
 // WebSocket gets a single-use ticket instead (live.ts).
 //
 // Registry entries go through contracts' generated client (`/api/v1/op/<entry>`): Open and Copy
-// are A4's `launch.open`. The agent apps busy here, a task's receipts, and Run, a task's runs and
+// are `launch.open`. The agent apps busy here, a task's receipts, and Run, a task's runs and
 // Stop, have routes of their own (`/api/v1/launch/…`).
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
@@ -644,7 +644,7 @@ export class Api {
   }
 
   /**
-   * A click on a tile, or on Copy without an instance (A4's `launch.open`): the launch's receipt,
+   * A click on a tile, or on Copy without an instance (`launch.open`): the launch's receipt,
    * and for Copy (or a link whose app may drop the brief) the text for the clipboard.
    * `text` is what the person typed in the composer: the agent's request, which Open saves on the
    * task; `request` opens again with a note of theirs already there.

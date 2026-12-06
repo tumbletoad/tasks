@@ -21,7 +21,7 @@ export type ExitClass = keyof typeof EXIT_CODES;
 export type ErrorClass = Exclude<ExitClass, "success" | "partial" | "interrupted">;
 
 export interface ErrorSpec {
-  /** The A2 class, which sets the CLI's exit code. */
+  /** The error class, which sets the CLI's exit code. */
   readonly class: ErrorClass;
   /** The HTTP status of the UI's API. */
   readonly http: number;
@@ -31,7 +31,7 @@ export interface ErrorSpec {
 
 /**
  * Every error code an entry may return, with its class and HTTP status.
- * A3 names the status of the common codes. The others take their class's status.
+ * The registry names the status of the common codes. The others take their class's status.
  */
 export const ERROR_CODES = {
   invalid_input: { class: "usage", http: 400, when: "Schema or rule violation" },

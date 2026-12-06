@@ -2,7 +2,7 @@
 // overlay that shows it at once, and the words the toast says. Every hand edit is one of these, so
 // the star, the title and the facts all take one path (edits.ts).
 //
-// Fields are A1's logical fields as the feed names them (`due` covers the three due columns,
+// Fields are the logical fields as the feed names them (`due` covers the three due columns,
 // `under` where the task sits, `focus` the star), so a conflict and a remote change name the same
 // field the edit does.
 import type { Client } from "@ttasks/contracts/generated/client.ts";

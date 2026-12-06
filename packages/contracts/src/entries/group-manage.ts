@@ -1,6 +1,6 @@
 // group.manage: list and shape the space's projects, at any depth, so agents can sort the user's work.
 // `list` reads; `create`, `rename`, `move`, `archive`, `unarchive`, `set_folder` and
-// `clear_folder` write through A1's `area.*` and `project.*` operations. Names are text a person or
+// `clear_folder` write through the `area.*` and `project.*` operations. Names are text a person or
 // an agent wrote, so every face frames them as data.
 import { z } from "zod";
 import { defineEntry } from "../define.ts";

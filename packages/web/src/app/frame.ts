@@ -27,7 +27,7 @@ export const ToastContext = createContext<
 >(() => undefined);
 export const useToast = () => useContext(ToastContext);
 
-/** Names the view in the tab's title (U3): "<view> · <space>". */
+/** Names the view in the tab's title: "<view> · <space>". */
 export function useTitle(view: string): void {
   const t = useT();
   const name = useLive().space?.name;
