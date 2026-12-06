@@ -28,11 +28,25 @@ Knowledge has a place in the same tree. Pages hold what was worked out. Sources 
 
 One space is open at a time, and nothing passes between spaces.
 
+## The hourglass
+
+Work passes through TTasks in the shape of an hourglass.
+
+Above is everything that might bear on your work: your inboxes, the state of each project on your computer and elsewhere, a message that changes a plan. It is an ocean, and most of it is noise. Agents go through it for you: on a routine that comes back each day, as part of work already under way, or when you ask.
+
+The narrow middle is what reaches you. Every task and every view is pressed down to what you need in order to understand the work and to decide on it, and no more. Your attention is spent here, so this is where the product is most careful with it.
+
+Below, the work widens again, and agents carry it out.
+
 ## The relationship with agents
 
 Agents are capable collaborators. They help keep the list current, carry context into the work, record what happened and notice what still needs doing. Their usefulness should be felt in fewer loose ends and fewer repeated explanations.
 
+You direct the work as an air traffic controller directs a sky. You see which flights are up and where each is heading, from a height at which the whole is readable. The agents fly, and are expected to need little help. Every flight keeps its log, in the agent app where the work was done, and you open one only when something truly calls for it. What a flight found that later work will need does not stay in the log: it goes into a page.
+
 An agent that takes up a task is handed what is known above it: the title and brief of every level from the space down, and what each level holds. It reads the pages that matter for its work and leaves the rest. As it works, it keeps the library true: it corrects a page that was wrong, adds what the next task will need, and puts it at the level where it belongs. An agent is never made to invent a lesson. When nothing reusable came of the work, it says so.
+
+Unlike aircraft, the work talks to itself. Agents and tasks leave word for each other in the space, and tasks, sources and pages are linked to what they bear on, wherever in the tree it sits. The measure is the same for an agent as for you: the whole of what matters for the work at hand, and as little as possible of what does not.
 
 The person sets the direction and decides what agents may do, through their own agent setup and through what they start. Agents write directly. There is no queue of changes waiting for approval. Confidence comes from seeing every change, understanding it, and taking it back when it was wrong, rather than from supervising every small action in advance.
 
@@ -48,7 +62,7 @@ Activity and achievement are different. Starting work is not finishing it. When 
 
 **Keeping the list true.** As work progresses, the agent records useful developments and captures the follow-up it discovered. Changes are noticeable without becoming a stream of interruptions. You can tell what changed and who changed it.
 
-**Watching the work.** One screen shows, line by line and as it happens, what each agent did and to what.
+**Watching the work.** One screen shows which agents are at work, and on what. Another lists, line by line and as it happens, what each did and to what. How an agent got there stays in its own session, for the day you need it.
 
 **Letting work continue.** You ask an agent to work in the background, or set work that comes back on a schedule, and turn your attention elsewhere. When you return, you can understand what ran, what it found, what remains and whether it needs you.
 
@@ -111,6 +125,7 @@ Before accepting a design, ask:
 - Does knowledge sit at the level where the next task will find it?
 - Can the person reach important actions without hunting?
 - Does the person understand what agents may do and what they actually did?
+- Does each reader, a person or an agent, get the whole of what matters for the work and little of what does not?
 - Are uncertainty and the limits of recovery visible?
 - Can people use it comfortably with different ways of seeing, reading and interacting?
 - Does it still make sense for research, writing or a personal task, not just code?
