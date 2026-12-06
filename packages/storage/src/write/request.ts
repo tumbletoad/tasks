@@ -727,6 +727,7 @@ const utf8Bytes = (text: string): number => Buffer.byteLength(text, "utf8");
 
 /** A1 3.8: a request ID is 16 to 64 characters from [A-Za-z0-9_-]. */
 export const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
+export const REQUEST_ID_RULE = "A request ID is 16 to 64 characters from A-Z, a-z, 0-9, _ and -";
 const KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const ENTRY_NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
 const SOURCE_NAMESPACE = /^[a-z0-9.-]+$/;
@@ -1361,11 +1362,7 @@ export function checkEnvelope(value: unknown): { envelope: Envelope; fields: Fie
   const f = fields(value, "");
   const requestId = f.raw("request_id");
   if (typeof requestId !== "string" || !REQUEST_ID.test(requestId)) {
-    return fail(
-      "REQUEST_ID_INVALID",
-      "A request ID is 16 to 64 characters from A-Z, a-z, 0-9, _ and -",
-      "request_id",
-    );
+    return fail("REQUEST_ID_INVALID", REQUEST_ID_RULE, "request_id");
   }
   const spaceId = f.raw("space_id");
   if (!isId(spaceId, "sp")) return fail("VALIDATION_FAILED", "Expected a space ID", "space_id");

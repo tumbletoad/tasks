@@ -1716,7 +1716,7 @@ describe("[A3.5.registry.lint-rules] the registry check rejects each rule on a f
       expect(check(variant)).toEqual([
         'fixture.note: operation kind "note.add" needs scope "space:write", not "launch:run"',
         'fixture.note: an agent-allowed entry cannot have remote class "execute": launching is the user\'s',
-        'fixture.note: an agent-allowed entry cannot need scope "launch:run": launching is the user\'s',
+        'fixture.note: an agent-allowed entry cannot need scope "launch:run"',
       ]);
     });
 

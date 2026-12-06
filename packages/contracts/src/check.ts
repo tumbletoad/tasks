@@ -188,7 +188,7 @@ function checkMetadata(entry: AnyEntry, say: Say): void {
       say('an agent-allowed entry cannot have remote class "execute": launching is the user\'s');
     }
     if (AGENT_FORBIDDEN_SCOPES.has(entry.scope)) {
-      say(`an agent-allowed entry cannot need scope "${entry.scope}": launching is the user's`);
+      say(`an agent-allowed entry cannot need scope "${entry.scope}"`);
     }
     const budget = entry.budget;
     if (budget === undefined) say("an agent-allowed entry declares a budget");

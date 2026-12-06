@@ -166,13 +166,14 @@ export function repositoryFiles(root: string): string[] {
     },
   );
   if (listed.status !== 0) throw new Error(`git ls-files failed: ${listed.stderr}`);
-  return [...new Set(listed.stdout.split("\0"))].filter((f) => f !== "" && !SKIPPED.has(f));
+  return [...new Set(listed.stdout.split("\0"))].filter((f) => f !== "");
 }
 
 /** The machine facts in every file of the repository at `root`. */
 export function scanRepository(root: string): Finding[] {
   const findings: Finding[] = [];
   for (const file of repositoryFiles(root)) {
+    if (SKIPPED.has(file)) continue;
     let bytes: Buffer;
     try {
       bytes = readFileSync(join(root, file));

@@ -1,7 +1,7 @@
 // Finds a citation of the plan outside it: a section of a plan document ("A1 3.18"), a milestone
-// ("M1.07"), a plan document named as the source ("A4's order") or a row of a lab or a review. The
-// plan changes and its numbers go with it, so text gives the reason itself. A test ID keeps its
-// plan number: it is a name, not a citation.
+// ("M1.07"), a plan document named as the source ("A4's order"), or a numbered lab row or review
+// round. The plan changes and its numbers go with it, so text gives the reason itself. A test ID
+// keeps its plan number: it is a name, not a citation.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryFiles } from "./machine-facts.ts";
@@ -14,11 +14,12 @@ export interface Citation {
 
 const CITATION = new RegExp(
   [
-    // Not an ID: `[A1.5.x]` and `A5.3.4.web.today-disjoint` pass, and so does SVG path data.
-    String.raw`(?<![[\w.-])[AM]\d{1,2}(?: \d+(?:\.\d+)*|(?:\.\d+)+)(?!\w|\.\w| -?\d)`,
+    // A section, "A1 3.18". Not an ID such as `[A1.5.x]`, nor an SVG arc's numbers.
+    String.raw`(?<![[\w.-])A[1-7] \d+(?:\.\d+)*(?!\w|\.\w| -?\d)`,
+    // A milestone, "M3.07". Not a coordinate pair such as an SVG move's `M12.25 8`.
+    String.raw`(?<![[\w.-])M\d{1,2}\.\d{2}(?![\w.]|[ ,]-?\d)`,
     String.raw`(?<![\w.-])A[1-7]['’]s\b`,
-    String.raw`§ ?\d`,
-    String.raw`\b[Ll]ab rows?\b|\b[Rr]eview rounds?\b`,
+    String.raw`\b[Ll]ab rows? [A-Z]\d|\b[Rr]eview rounds? \d`,
     String.raw`\b(?:MIL|DA)-\d+\b`,
     // A plan row in parentheses, "(R7)" or "(U3: …)"; not a call such as `may(S1)` or a key (F2).
     String.raw`(?<![\w$.])\([ADLRSUX]\d{1,2}[:)]`,
