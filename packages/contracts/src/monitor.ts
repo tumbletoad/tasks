@@ -27,21 +27,21 @@ export const MONITOR_ACTIVITIES = [
   "suspended",
   "unknown",
 ] as const;
-export type MonitorActivity = (typeof MONITOR_ACTIVITIES)[number];
+type MonitorActivity = (typeof MONITOR_ACTIVITIES)[number];
 
 /** `session`: a conversation's own agent; the others are agents inside one. */
 export const MONITOR_ROW_KINDS = ["session", "subagent", "workflow_agent", "unknown"] as const;
-export type MonitorRowKind = (typeof MONITOR_ROW_KINDS)[number];
+type MonitorRowKind = (typeof MONITOR_ROW_KINDS)[number];
 
 /** `confirmed`: a live process owns the row. `reported`: its parent says it runs. */
 export const MONITOR_LIVENESS = ["confirmed", "reported", "unknown"] as const;
-export type MonitorLiveness = (typeof MONITOR_LIVENESS)[number];
+type MonitorLiveness = (typeof MONITOR_LIVENESS)[number];
 
 export const MONITOR_WINDOW_KINDS = ["session", "weekly", "monthly", "other", "unknown"] as const;
-export type MonitorWindowKind = (typeof MONITOR_WINDOW_KINDS)[number];
+type MonitorWindowKind = (typeof MONITOR_WINDOW_KINDS)[number];
 
 export const MONITOR_USAGE = ["cached", "live", "unknown"] as const;
-export type MonitorUsage = (typeof MONITOR_USAGE)[number];
+type MonitorUsage = (typeof MONITOR_USAGE)[number];
 
 /** One provider storage location, such as `~/.claude`. */
 export interface MonitorHome {

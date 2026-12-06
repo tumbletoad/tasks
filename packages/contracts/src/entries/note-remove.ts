@@ -18,12 +18,12 @@ import { EntryOn, EntryOnAnswer } from "../pages.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
 /** A note's number as the person reads it in the thread: `3`, or its reference `n3`. */
-export const NoteNumber = z
+const NoteNumber = z
   .string()
   .max(7)
   .regex(/^n?[1-9][0-9]{0,5}$/u);
 
-export const NoteRemoveInput = z.strictObject({
+const NoteRemoveInput = z.strictObject({
   task: SessionTask,
   on: EntryOn.optional(),
   remove: NoteNumber.describe("Take back this note: its number, such as 3 or n3").optional(),
@@ -32,7 +32,7 @@ export const NoteRemoveInput = z.strictObject({
   request_id: RequestId,
 });
 
-export const NoteRemoveResult = z.strictObject({
+const NoteRemoveResult = z.strictObject({
   result: z
     .enum(["removed", "put_back", "no_change"])
     .describe("removed, put back, or the note was that way already"),

@@ -16,7 +16,6 @@ export {
   type ProcessExit,
   type ProgressLabel,
   type RunEvent,
-  type RunEventKind,
   type RunOutcome,
   type StreamCounts,
   type Usage,

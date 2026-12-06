@@ -26,7 +26,7 @@ import {
 import { AS_OF, AS_OF_NEXT, M14, requestId } from "./fixture.ts";
 import { LUMEN, M180, TIME_ZONES } from "./page-read.ts";
 
-export const PAGE_ACTIONS = [
+const PAGE_ACTIONS = [
   "create",
   "edit",
   "append",
@@ -40,7 +40,7 @@ export const PAGE_ACTIONS = [
 
 const { user, agent } = PAGE_LIMITS;
 
-export const PageWriteInput = z.strictObject({
+const PageWriteInput = z.strictObject({
   action: z.enum(PAGE_ACTIONS).describe("restore: back from the Trash"),
   target: z
     .string()
@@ -77,7 +77,7 @@ export const PageWriteInput = z.strictObject({
   request_id: RequestId,
 });
 
-export const PAGE_RESULTS = [
+const PAGE_RESULTS = [
   "created",
   "edited",
   "appended",

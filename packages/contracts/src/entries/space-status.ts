@@ -30,7 +30,7 @@ const STATUS_COUNTS = [
   { status: "backlog", count: 1 },
 ];
 
-export const SpaceStatusInput = z.strictObject({
+const SpaceStatusInput = z.strictObject({
   cwd: Cwd.optional(),
   include: z.array(z.enum(INCLUDE)).max(6).describe("Extra sections, up to 8 rows each").optional(),
   since: z

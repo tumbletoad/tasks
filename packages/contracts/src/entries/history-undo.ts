@@ -50,7 +50,7 @@ export const HistoryResultFields = {
   replayed: Replayed.optional(),
 };
 
-export const HistoryUndoInput = z.strictObject({
+const HistoryUndoInput = z.strictObject({
   commit: CommitInput.describe(
     "The change you mean: refused when a newer one of yours stands before it",
   ).optional(),

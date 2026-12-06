@@ -19,11 +19,11 @@ import { parseArgs } from "node:util";
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** The one C source of both launchers. */
-export const launcherSource = join(here, "launcher.c");
+const launcherSource = join(here, "launcher.c");
 /** The source of ttasks-run.exe, which holds a background run's job object. */
-export const runHelperSource = join(here, "run.c");
+const runHelperSource = join(here, "run.c");
 /** Where a build writes by default (git-ignored). */
-export const defaultOut = resolve(here, "..", "dist");
+const defaultOut = resolve(here, "..", "dist");
 
 export interface Msvc {
   cl: string;

@@ -46,10 +46,10 @@ import type { PlanFolder } from "./records.ts";
  * The root ID the work folder resolves under, in a list of its own: the machine state folder.
  * No root ID can have it: a root ID has no `<`.
  */
-export const WORK_ROOT = "<state>";
+const WORK_ROOT = "<state>";
 
 /** The work folder's path below the machine state folder. */
-export const workFolderPath = (space: string): string => `workdirs/space-${space}`;
+const workFolderPath = (space: string): string => `workdirs/space-${space}`;
 
 export interface LaunchFolderOptions {
   /** The install's machine state folder (`<state>`), which holds the work folders. */
@@ -58,7 +58,7 @@ export interface LaunchFolderOptions {
 }
 
 /** Whether the work folder may be used: made when missing, and checked. */
-export type WorkFolderCheck =
+type WorkFolderCheck =
   { readonly status: "ok" } | { readonly status: "failed"; readonly reason: ResolveReason };
 
 /** One folder of the work folder's path as it is now. */
@@ -143,7 +143,7 @@ function look(
  * set on the folder itself so the umask cannot loosen it; on Windows the state folder's user-only
  * ACL is inherited. A folder that is there is never changed: it passes or is refused.
  */
-export function ensureWorkFolder(stateDir: string, space: string): WorkFolderCheck {
+function ensureWorkFolder(stateDir: string, space: string): WorkFolderCheck {
   // The file system's own rules, whatever OS's path rules a caller resolves places with.
   const platform = process.platform;
   let parentId: FolderIdentity | undefined;

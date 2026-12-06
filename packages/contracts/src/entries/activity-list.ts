@@ -11,14 +11,14 @@ import { M14 } from "./fixture.ts";
 
 const Seq = z.int().min(0).max(Number.MAX_SAFE_INTEGER);
 
-export const ActivityListInput = z.strictObject({
+const ActivityListInput = z.strictObject({
   before: Seq.describe("Lines of changes before this commit number").optional(),
   after: Seq.describe("Lines of changes after this commit number").optional(),
   limit: z.int().min(1).max(200).describe("Lines per page; default 50").optional(),
 });
 
 /** A value a line shows: a field's value that is no free text, or the name of a project. */
-export const ActivityValue = z.union([
+const ActivityValue = z.union([
   z.string().max(300),
   z.number().min(-8_640_000_000_000_000).max(8_640_000_000_000_000),
   z.boolean(),
@@ -26,7 +26,7 @@ export const ActivityValue = z.union([
 ]);
 
 /** One thing a change did to its target: an operation, and for a field the value before and after. */
-export const ActivityAct = z.strictObject({
+const ActivityAct = z.strictObject({
   op: z.string().max(60).describe("The operation, such as task.patch or note.add"),
   field: z.string().max(60).describe("The field of the target it set").optional(),
   from: ActivityValue.describe("The value before, when it is no free text").optional(),
@@ -36,7 +36,7 @@ export const ActivityAct = z.strictObject({
 });
 
 /** A thing a change touched, as it is now, with what the change did to it. */
-export const ActivityTarget = z.strictObject({
+const ActivityTarget = z.strictObject({
   kind: z.enum(["task", "project", "page", "routine"]).describe("What it is"),
   id: z.string().max(40).describe("Its ID"),
   name: z.string().max(1000).describe("Its title or name now"),
@@ -50,7 +50,7 @@ export const ActivityTarget = z.strictObject({
   acts: z.array(ActivityAct).max(40).describe("What the change did to it, in order"),
 });
 
-export const ActivityLine = z.strictObject({
+const ActivityLine = z.strictObject({
   seq: Seq.describe("The change's commit number"),
   at: z.int().min(0).max(8_640_000_000_000_000).describe("When, milliseconds since 1970"),
   actor: z.enum(["agent", "routine"]).describe("Who made it: an agent or a routine"),

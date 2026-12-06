@@ -34,7 +34,7 @@ import {
 import type { ChainEntry } from "./detect.ts";
 
 /** How long a direct terminal is watched for an early, non-zero exit. */
-export const DIRECT_WATCH_MS = 2_000;
+const DIRECT_WATCH_MS = 2_000;
 
 /** One process to start, exactly as built: argv[0] is the program. Never through a shell. */
 export interface SpawnRequest {
@@ -89,7 +89,7 @@ export const ATTEMPT_RESULTS = [
   "claimed_meanwhile",
   ...COMMAND_REFUSALS,
 ] as const;
-export type AttemptResult = (typeof ATTEMPT_RESULTS)[number];
+type AttemptResult = (typeof ATTEMPT_RESULTS)[number];
 
 /** What happened with one terminal of the chain, for the service's log. Codes only. */
 export interface Attempt {
@@ -207,7 +207,7 @@ export async function acceptTerminal(
 }
 
 /** A start file: the account's own, and runnable. */
-export const START_FILE_MODE = 0o700;
+const START_FILE_MODE = 0o700;
 
 /**
  * A command's environment: the terminal's, with the command's own variables on top. A command

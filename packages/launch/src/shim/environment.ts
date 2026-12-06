@@ -44,7 +44,7 @@ export const SCRUB_NAMES = [
 ] as const;
 
 /** The scrub, by prefix: agent sessions' own variables and every one of the product's. */
-export const SCRUB_PREFIXES = ["CLAUDE_CODE_", "CODEX_SANDBOX", "T3CODE_", ENV_PREFIX] as const;
+const SCRUB_PREFIXES = ["CLAUDE_CODE_", "CODEX_SANDBOX", "T3CODE_", ENV_PREFIX] as const;
 
 /** Whether the scrub removes `name` (Windows names compared without case). */
 export function scrubbed(name: string, platform: NodeJS.Platform): boolean {

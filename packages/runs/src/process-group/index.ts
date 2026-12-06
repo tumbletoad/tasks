@@ -16,10 +16,10 @@ import { WindowsProcessGroups } from "./windows.ts";
 
 export * from "./types.ts";
 export { windowsCommandLine, quoteWindowsArg } from "./command-line.ts";
-export { JOIN_FAILED_EXIT, LinuxProcessGroups, type LinuxOptions } from "./linux.ts";
-export { MAIN_CGROUP, placement, RUN_HELPER, unavailableMessage } from "./placement.ts";
-export { descendants, UngroupedProcesses, type UngroupedOptions } from "./ungrouped.ts";
-export { jobName, WindowsProcessGroups, type WindowsOptions } from "./windows.ts";
+export { LinuxProcessGroups } from "./linux.ts";
+export { placement, RUN_HELPER } from "./placement.ts";
+export { UngroupedProcesses } from "./ungrouped.ts";
+export { jobName, WindowsProcessGroups } from "./windows.ts";
 
 export interface ProcessGroupsOptions {
   readonly platform?: NodeJS.Platform;

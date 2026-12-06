@@ -48,7 +48,7 @@ export interface T3Pairing extends Grant {
 }
 
 /** A plan is kept this long after it was written, then dropped. */
-export const PLAN_KEEP_MS = 7 * 24 * 60 * 60_000;
+const PLAN_KEEP_MS = 7 * 24 * 60 * 60_000;
 
 /** The largest T3 state file read back: the service's reader takes nothing larger (hub/t3.ts). */
 export const T3_FILE_MAX_BYTES = 1024 * 1024;

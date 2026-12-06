@@ -20,7 +20,7 @@ export const RESOLVING = envVar("RESOLVING_ENVIRONMENT");
  * The session variables layer 1 takes: the display, the bus, XDG's session variables, the
  * X authority, the SSH agent and the person's chosen terminal.
  */
-export const SESSION_NAMES =
+const SESSION_NAMES =
   /^(DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS|XDG_[A-Z0-9_]+|XAUTHORITY|SSH_AUTH_SOCK|TERMINAL)$/;
 
 /**
@@ -28,7 +28,7 @@ export const SESSION_NAMES =
  * its working folder, its depth, its last command, the marker variable, and a terminal's own
  * variables (the shim's terminal sets those, wire.ts TERMINAL_ENV). Left out of the snapshot.
  */
-export const SNAPSHOT_DROPPED: readonly string[] = [
+const SNAPSHOT_DROPPED: readonly string[] = [
   "PWD",
   "OLDPWD",
   "SHLVL",
@@ -231,7 +231,7 @@ export function expandWindows(value: string, env: Readonly<Env>): string {
  * built at the logon). The machine's: before the system's values, which may replace them (the
  * processor and OS names are usually among those values too).
  */
-export const CORE_SYSTEM_NAMES = [
+const CORE_SYSTEM_NAMES = [
   "ALLUSERSPROFILE",
   "ProgramData",
   "PUBLIC",
@@ -247,7 +247,7 @@ export const CORE_SYSTEM_NAMES = [
 ] as const;
 
 /** The account's profile and the program folders: after the system's values, before the user's. */
-export const CORE_USER_NAMES = [
+const CORE_USER_NAMES = [
   // eslint-disable-next-line no-restricted-syntax -- a variable Windows sets for the account, not a path TTasks writes
   "APPDATA",
   "COMPUTERNAME",
@@ -266,7 +266,7 @@ export const CORE_USER_NAMES = [
  * The account's logon names: after the user's own environment, so a registry value of the same
  * name never replaces them.
  */
-export const ACCOUNT_NAMES = [
+const ACCOUNT_NAMES = [
   "USERDNSDOMAIN",
   "USERDOMAIN",
   "USERNAME",

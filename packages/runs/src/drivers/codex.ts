@@ -83,7 +83,7 @@ export function sameFolder(
 }
 
 /** TTasks's own MCP server for the thread: the bridge, with the run's ticket in its environment. */
-export interface CodexTools {
+interface CodexTools {
   readonly command: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
@@ -114,7 +114,7 @@ const POLICY: Readonly<Record<RunPermission, { approvalPolicy: string; sandbox: 
 };
 
 /** The thread's configuration: TTasks's tools under their own name, beside the person's. */
-export function threadConfig(tools: CodexTools | undefined): Json | undefined {
+function threadConfig(tools: CodexTools | undefined): Json | undefined {
   if (tools === undefined) return undefined;
   return {
     [`mcp_servers.${MCP_SERVER_KEY}`]: {

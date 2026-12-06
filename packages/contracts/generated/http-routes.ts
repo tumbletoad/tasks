@@ -31,5 +31,3 @@ export const httpRoutes = [
   { entry: "task.trash", method: "POST", path: "/api/v1/op/task.trash" },
   { entry: "task.update", method: "POST", path: "/api/v1/op/task.update" },
 ] as const;
-
-export type HttpRoute = (typeof httpRoutes)[number];

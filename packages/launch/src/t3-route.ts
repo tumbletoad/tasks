@@ -85,7 +85,7 @@ export type T3Prepared =
   | { readonly kind: "unavailable"; readonly reason: T3Unavailable };
 
 /** An instance's permission as T3's runtime mode. `inherit` sends none. */
-export const T3_RUNTIME_MODES: Readonly<Record<Permission, string | undefined>> = {
+const T3_RUNTIME_MODES: Readonly<Record<Permission, string | undefined>> = {
   inherit: undefined,
   "full-access": "full-access",
   "auto-edit": "auto-accept-edits",
@@ -120,7 +120,7 @@ const T3_WORKING: ReadonlySet<unknown> = new Set([
 ]);
 
 /** A thread link's brief may hold this many characters (T3's limit). */
-export const T3_PROMPT_LIMIT = 8_000;
+const T3_PROMPT_LIMIT = 8_000;
 
 /** A token this close to running out is not used: a request would reach T3 after it ran out. */
 const EXPIRY_MARGIN_MS = 60_000;
@@ -581,7 +581,7 @@ export const encodeUrlValue = (value: string): string =>
   );
 
 /** `t3code://threads/<environment>/<thread>`, with `?prompt=` when a brief is given. */
-export function t3ThreadLink(environment: string, thread: string, brief?: string): string {
+function t3ThreadLink(environment: string, thread: string, brief?: string): string {
   const base = `t3code://threads/${encodeUrlValue(environment)}/${encodeUrlValue(thread)}`;
   return brief === undefined ? base : `${base}?prompt=${encodeUrlValue(brief)}`;
 }

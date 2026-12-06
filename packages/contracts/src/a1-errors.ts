@@ -127,7 +127,7 @@ export const A1_ERRORS = {
   SPACE_SCHEMA_FOREIGN: { code: "invalid_input" },
 } as const satisfies Record<string, A1ErrorMapping>;
 
-export type A1ErrorCode = keyof typeof A1_ERRORS;
+type A1ErrorCode = keyof typeof A1_ERRORS;
 
 /** The mapping of a write path or storage code. An unknown code is a bug: `internal`. */
 export function a1Mapping(cause: string): A1ErrorMapping {

@@ -48,14 +48,14 @@ import {
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** The snapshot's hard deadline. */
-export const SNAPSHOT_TIMEOUT_MS = 10_000;
+const SNAPSHOT_TIMEOUT_MS = 10_000;
 /** The most a snapshot's shell may print. */
-export const SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024;
+const SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024;
 /** The session layer's and the registry's deadlines. */
-export const SESSION_TIMEOUT_MS = 3_000;
-export const REGISTRY_TIMEOUT_MS = 5_000;
+const SESSION_TIMEOUT_MS = 3_000;
+const REGISTRY_TIMEOUT_MS = 5_000;
 /** A snapshot is taken again once it is this old. */
-export const SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60_000;
+const SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60_000;
 export const SNAPSHOT_FILE = "env-snapshot.json";
 
 /** What a launch reads of the environment: the base at the claim, the session for a terminal. */
@@ -232,7 +232,7 @@ export function findOnPosixPath(name: string, path: string | undefined): string 
 }
 
 /** The account's login shell: SHELL when absolute, else the account's entry, else /bin/sh. */
-export function loginShellOf(env: Env): string {
+function loginShellOf(env: Env): string {
   const fromEnv = env["SHELL"];
   if (fromEnv !== undefined && posix.isAbsolute(fromEnv)) return fromEnv;
   try {
@@ -255,7 +255,7 @@ const hashOf = (env: Readonly<Record<string, string>>): string =>
     .digest("hex");
 
 /** A stored snapshot, checked; undefined when the file is missing, damaged or too large. */
-export function readStoredSnapshot(path: string): StoredSnapshot | undefined {
+function readStoredSnapshot(path: string): StoredSnapshot | undefined {
   let fd: number;
   try {
     fd = openSync(path, "r");

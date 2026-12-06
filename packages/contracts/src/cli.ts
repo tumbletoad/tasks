@@ -33,7 +33,7 @@ export const AGENT_BASE_WORDS: readonly string[] = Object.entries(AGENT_BASE).fl
   ([verb, rule]) => (rule === true ? [verb] : rule.map((action) => `${verb} ${action}`)),
 );
 
-export type ScalarType = "string" | "integer" | "number" | "boolean";
+type ScalarType = "string" | "integer" | "number" | "boolean";
 
 export interface FieldInfo {
   /** The field name, as faces and flags refer to it. */
@@ -57,7 +57,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The scalar type a JSON Schema allows, or undefined for objects, arrays and unions. */
-export function scalarOf(json: JsonSchema): ScalarType | undefined {
+function scalarOf(json: JsonSchema): ScalarType | undefined {
   const type = json["type"];
   if (type === "string" || type === "integer" || type === "number" || type === "boolean")
     return type;

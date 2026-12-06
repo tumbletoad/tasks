@@ -52,11 +52,11 @@ export const PACK_CEILING = 200_000;
 /** The last five log entries. */
 export const PACK_LOG = 5;
 /** Up to three related learnings, cut to one first. */
-export const PACK_LEARNINGS = 3;
+const PACK_LEARNINGS = 3;
 /** Sources beyond this many go before any learning. */
-export const PACK_SOURCES = 10;
+const PACK_SOURCES = 10;
 
-export interface PackNote {
+interface PackNote {
   /** The day it was written, `YYYY-MM-DD`. */
   readonly day: string;
   readonly text: string;
@@ -74,21 +74,21 @@ export interface PackLevel {
   readonly more: number;
 }
 
-export interface PackSource {
+interface PackSource {
   readonly kind: string;
   readonly title: string;
   readonly key?: string | undefined;
   readonly who?: string | undefined;
 }
 
-export interface PackLearning {
+interface PackLearning {
   readonly text: string;
   /** The task it was learned on, such as `M-3`, and the day it completed. */
   readonly task?: string | undefined;
   readonly day?: string | undefined;
 }
 
-export interface PackLogEntry {
+interface PackLogEntry {
   readonly day: string;
   readonly kind: string;
   readonly author: string;
@@ -131,7 +131,7 @@ export interface PackInput {
 }
 
 /** What a trim left out to fit the budget. */
-export interface PackLeftOut {
+interface PackLeftOut {
   readonly log: number;
   readonly sources: number;
   readonly learnings: number;

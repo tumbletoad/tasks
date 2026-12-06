@@ -165,7 +165,7 @@ export async function restoreLatest(
 }
 
 /** The folder of rescued rows, inside the space folder. */
-export const RESCUED_FOLDER = ["exchange", "rescued"] as const;
+const RESCUED_FOLDER = ["exchange", "rescued"] as const;
 
 /** The prefix of a rescue's private scratch folder in RESCUED_FOLDER, before its random tag. */
 const RESCUE_TEMP_PREFIX = ".rescue.tmp-";

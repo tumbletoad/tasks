@@ -3,7 +3,7 @@
 // LocalError into contracts' AppError with `toBody()`.
 
 /** The transport reasons that the local client reports, with `retryable` from its table. */
-export const TRANSPORT_REASONS = {
+const TRANSPORT_REASONS = {
   /** No endpoint: the socket or pipe does not exist, or the connection was refused. */
   not_running: { retryable: false },
   /** The endpoint exists but cannot be reached, for example from inside a sandbox (`EPERM`). */

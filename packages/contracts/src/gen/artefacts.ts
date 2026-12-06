@@ -213,8 +213,6 @@ function httpRoutesTs(entries: readonly AnyEntry[]): string {
     ...routes,
     "] as const;",
     "",
-    "export type HttpRoute = (typeof httpRoutes)[number];",
-    "",
   ].join("\n");
 }
 
