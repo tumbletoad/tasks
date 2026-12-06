@@ -28,9 +28,11 @@ on:
 permissions:
   contents: read
 
+# A pull request's next push cancels its run. A run on main finishes: of the merges that come
+# while it runs, only the newest waits its turn, so main's newest state is always proven next.
 concurrency:
   group: phone-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   android:
