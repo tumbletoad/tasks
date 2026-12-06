@@ -324,7 +324,7 @@ export type RowType = "task" | "node" | "page" | "routine";
 
 export type AnyRow = TaskRow | NodeRow | PageRow | RoutineRow;
 
-export interface FeedEntity {
+interface FeedEntity {
   readonly type: string;
   readonly id: string;
   /** The task a child entity (a note, a log entry, a launch) belongs to. */
@@ -453,14 +453,14 @@ export interface BatchMessage {
   readonly events: readonly FeedEvent[];
 }
 
-export interface ErrorMessage {
+interface ErrorMessage {
   readonly type: "error";
   readonly code: string;
   /** `replaced`: the tab was opened for another copy of the space than the one served. */
   readonly reason?: string;
 }
 
-export interface HelloMessage {
+interface HelloMessage {
   readonly type: "hello";
   readonly build: string;
   /** The service's version. */
@@ -470,7 +470,7 @@ export interface HelloMessage {
 }
 
 /** The install's version changed while the service runs: undefined when it is the service's again. */
-export interface InstalledMessage {
+interface InstalledMessage {
   readonly type: "installed";
   readonly version: string | undefined;
 }
@@ -572,7 +572,7 @@ export function taskRow(value: unknown): TaskRow | undefined {
   return v as unknown as TaskRow;
 }
 
-export function nodeRow(value: unknown): NodeRow | undefined {
+function nodeRow(value: unknown): NodeRow | undefined {
   if (!isRecord(value)) return undefined;
   const v = value;
   if (
@@ -595,7 +595,7 @@ export function nodeRow(value: unknown): NodeRow | undefined {
 const isPageTask = (v: unknown): boolean =>
   isRecord(v) && isString(v["ref"]) && isString(v["title"]) && isString(v["lifecycle"]);
 
-export function pageRow(value: unknown): PageRow | undefined {
+function pageRow(value: unknown): PageRow | undefined {
   if (!isRecord(value)) return undefined;
   const v = value;
   if (
@@ -691,7 +691,7 @@ export function routineWait(row: RoutineRow): RoutineWait | undefined {
   return "unfinished";
 }
 
-export function routineRow(value: unknown): RoutineRow | undefined {
+function routineRow(value: unknown): RoutineRow | undefined {
   if (!isRecord(value)) return undefined;
   const v = value;
   if (
@@ -748,16 +748,13 @@ export function inWorkingSet(type: RowType, row: AnyRow): boolean {
   return type !== "task" || (row as TaskRow).lifecycle === "active";
 }
 
-export function cursorOf(value: unknown): Cursor | undefined {
+function cursorOf(value: unknown): Cursor | undefined {
   if (!isRecord(value)) return undefined;
   const { epoch, incarnation, seq } = value;
   return isSeq(epoch) && isString(incarnation) && isSeq(seq)
     ? { epoch, incarnation, seq }
     : undefined;
 }
-
-export const sameAuthority = (a: Cursor, b: Cursor): boolean =>
-  a.epoch === b.epoch && a.incarnation === b.incarnation;
 
 function instancesOf(value: unknown): Instance[] {
   if (!Array.isArray(value)) return [];

@@ -77,7 +77,7 @@ export type Chip =
   /** A schedule in words: the capture is a routine you do. `rule` is its stored form. */
   | (Span & { readonly kind: "repeat"; readonly rule: string });
 
-export type ChipKind = Chip["kind"];
+type ChipKind = Chip["kind"];
 
 /** What `task.add` gets for one capture. */
 export interface CaptureDraft {

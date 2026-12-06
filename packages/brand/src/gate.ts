@@ -21,7 +21,7 @@ export const GATE_COLORS = {
 } as const;
 
 /** The sun between the poles: half a disc on a waterline, and its reflection under it. */
-export interface SunMeasures {
+interface SunMeasures {
   /** How far the disc stays in from the poles' inner sides. */
   readonly inset: number;
   /** Each reflected line's share of the disc's width, top down. */
@@ -92,10 +92,10 @@ export const SMALL: GateMeasures = {
 };
 
 /** The cut for an icon shown `px` large. */
-export const cutFor = (px: number): GateMeasures => (px <= 40 ? SMALL : REGULAR);
+const cutFor = (px: number): GateMeasures => (px <= 40 ? SMALL : REGULAR);
 
 /** Below 24 px the sun is a blot, and the tile carries the gate alone. */
-export const sunFor = (px: number): boolean => px >= 24;
+const sunFor = (px: number): boolean => px >= 24;
 
 const r = (n: number): string => String(Math.round(n * 10) / 10);
 

@@ -5,13 +5,12 @@
 export { mdLine, yamlValue } from "./text.ts";
 export { codeOf, type Act } from "./files/disk.ts";
 // The readable files of a tree space: its snapshot, the one calculation of a path, and the files.
-export { layoutOf, nodePath, type Layout, type Level, type Place } from "./files/layout.ts";
+export { nodePath, type Level } from "./files/layout.ts";
 export { renderTree } from "./files/render.ts";
-export { readSnapshot, type Snapshot } from "./files/snapshot.ts";
+export { readSnapshot } from "./files/snapshot.ts";
 export {
   FilesProjector,
-  type FilesOptions,
   type PassReport,
   type StartReport as FilesStartReport,
 } from "./files/pass.ts";
-export { runFiles, type FilesLoopOptions, type Rebuilt } from "./files/loop.ts";
+export { runFiles, type Rebuilt } from "./files/loop.ts";

@@ -196,8 +196,7 @@ export function underFilter(nodes: Nodes, node: string): (task: TaskRow) => bool
 // `planned_for`) and decides nothing about it. Focus and This week are day.ts's Today and week,
 // the rule an agent's status follows too.
 
-export const TODAY_SECTIONS = ["focus", "week", "next", "changes"] as const;
-export type TodaySection = (typeof TODAY_SECTIONS)[number];
+export type TodaySection = "focus" | "week" | "next" | "changes";
 
 export const TODAY_LABEL: { readonly [S in TodaySection]: `today.${S}` } = {
   focus: "today.focus",
@@ -207,7 +206,7 @@ export const TODAY_LABEL: { readonly [S in TodaySection]: `today.${S}` } = {
 };
 
 /** Next's length until the preference `today.next_limit` reaches the page (A5 open item 5). */
-export const NEXT_LIMIT = 3;
+const NEXT_LIMIT = 3;
 /** Changes shows at most this many lines. */
 export const CHANGES_LIMIT = 5;
 /** A change older than this drops off Changes. */
@@ -227,7 +226,7 @@ export interface TodayOptions {
   readonly routines?: Iterable<RoutineRow>;
 }
 
-export interface TodaySectionRows {
+interface TodaySectionRows {
   readonly key: TodaySection;
   readonly tasks: readonly TaskRow[];
   /** Focus's and This week's routines, in the day's order, when it has any. */

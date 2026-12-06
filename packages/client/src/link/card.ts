@@ -6,7 +6,7 @@
 import type { Keep } from "./outbox.ts";
 
 /** A note or a log entry: its words, who wrote it, when. */
-export interface CardEntry {
+interface CardEntry {
   readonly kind: "note" | "log";
   readonly ref: string;
   readonly text: string;
@@ -26,7 +26,7 @@ export interface PageLink {
 }
 
 /** A level above the task (its project, its area, the space) and its pages. */
-export interface Level {
+interface Level {
   readonly kind: string;
   readonly title: string;
   readonly pages: readonly PageLink[];
@@ -372,7 +372,7 @@ export const RUNS_READ = {
 } as const;
 
 /** A task's step as the task's read names it. */
-export interface StepRow {
+interface StepRow {
   readonly ref: string;
   readonly title: string;
   readonly lifecycle: string;
