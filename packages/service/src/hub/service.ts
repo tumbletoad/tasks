@@ -201,10 +201,10 @@ export function afterRepair(
 }
 
 export const SERVICE_FILE = "service.json";
-export const SERVICE_LOCK = "service.lock";
+const SERVICE_LOCK = "service.lock";
 const SERVICE_FORMAT = 1;
 /** In-flight work gets up to 5 s when the service drains. */
-export const DRAIN_MS = 5_000;
+const DRAIN_MS = 5_000;
 /** After the drain's grace, the connections still open are destroyed: this long at most. */
 const ENDPOINT_CLOSE_MS = 2_000;
 /** A taken pipe name gets a new instance ID, three tries in all, then exit 70. */
@@ -217,7 +217,7 @@ const ENDPOINT_TRIES = 3;
  */
 const LOST_SPACE_CLOSE_MS = 2_000;
 
-export const TTASKS_SERVICE_MANAGER = envVar("SERVICE_MANAGER");
+const TTASKS_SERVICE_MANAGER = envVar("SERVICE_MANAGER");
 
 export { BUILD };
 

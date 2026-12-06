@@ -56,7 +56,7 @@ import {
 export type KeptFor = "current" | "rollback" | "newer" | "pinned";
 
 /** What a pass makes of one version install.json names. */
-export type VersionVerdict =
+type VersionVerdict =
   | { readonly version: string; readonly kind: "kept"; readonly why: KeptFor }
   | { readonly version: string; readonly kind: "in_use" }
   /** The folder is not as the installer left it, or cannot be read: `problem` says how. */
@@ -70,7 +70,7 @@ export interface RetirePlan {
 }
 
 /** Whether a process may run a program of the version folder. Any doubt is true. */
-export type InUse = (folder: string, platform: NodeJS.Platform) => boolean;
+type InUse = (folder: string, platform: NodeJS.Platform) => boolean;
 
 export interface RetireOptions {
   readonly root: string;
@@ -127,7 +127,7 @@ export function runsFrom(programs: readonly string[], folder: string): boolean {
  * `.exe`, `.dll` and `.node` files on Windows, the files with an execute bit on Linux. macOS
  * refuses neither, so there one `ps` lists what runs.
  */
-export const osInUse: InUse = (folder, platform) => {
+const osInUse: InUse = (folder, platform) => {
   if (platform === "darwin") {
     const programs = runningPrograms();
     return programs === undefined || runsFrom(programs, folder);

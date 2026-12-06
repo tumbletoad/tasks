@@ -101,7 +101,7 @@ export interface ServerLimits {
   readonly outputStallMs: number;
 }
 
-export const DEFAULT_LIMITS: ServerLimits = {
+const DEFAULT_LIMITS: ServerLimits = {
   maxLineBytes: MAX_LINE_BYTES,
   helloMaxBytes: HELLO_MAX_BYTES,
   bindMaxBytes: BIND_MAX_BYTES,
@@ -126,7 +126,7 @@ export interface ConnectionInfo {
 }
 
 /** The hub's answer to a bind. */
-export interface BindAnswer {
+interface BindAnswer {
   /** The spaces and their states, for the bind result. */
   readonly spaces?: readonly unknown[];
   /** mcp mode: `{space, state}`, who the connection is (binding/). rpc mode: null. */
@@ -139,7 +139,7 @@ export interface BindAnswer {
   readonly grant?: string;
 }
 
-export type BindHook = (connection: ConnectionInfo) => BindAnswer | Promise<BindAnswer>;
+type BindHook = (connection: ConnectionInfo) => BindAnswer | Promise<BindAnswer>;
 
 export interface RpcContext {
   readonly connection: ConnectionInfo;
@@ -233,8 +233,7 @@ type RefusalReason = (typeof BIND_REFUSALS)[number];
  * before a refused handshake closes, the grace an ending connection gets to send what it wrote,
  * the output deadline, and the server's own grace when it closes with `graceMs`.
  */
-export const TIMER_KINDS = ["handshake", "refusal", "close", "output", "grace"] as const;
-export type TimerKind = (typeof TIMER_KINDS)[number];
+export type TimerKind = "handshake" | "refusal" | "close" | "output" | "grace";
 
 /** One timer the server holds. */
 export interface ServerTimer {
@@ -245,17 +244,17 @@ export interface ServerTimer {
 }
 
 /** A timer the server asks for: what it is for, whose it is (undefined: the server's) and how long. */
-export interface TimerSpec {
+interface TimerSpec {
   readonly kind: TimerKind;
   readonly conn: number | undefined;
   readonly ms: number;
 }
 
 /** Starts a timer that calls `fire` once, `spec.ms` after it starts or was last refreshed. */
-export type StartTimer = (spec: TimerSpec, fire: () => void) => ServerTimer;
+type StartTimer = (spec: TimerSpec, fire: () => void) => ServerTimer;
 
 /** The server's timers: Node's own. */
-export const nodeTimers: StartTimer = (spec, fire) => {
+const nodeTimers: StartTimer = (spec, fire) => {
   const timer = setTimeout(fire, spec.ms);
   return {
     refresh: () => {

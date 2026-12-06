@@ -212,7 +212,7 @@ function stepText(ctx: ServiceContext, step: Step): string {
 }
 
 /** The preview: every step the plan takes, in order, with the text of what it writes. */
-export function previewText(ctx: ServiceContext, plan: Plan): string {
+function previewText(ctx: ServiceContext, plan: Plan): string {
   const lines = [`${CLI_NAME} service ${plan.verb}, for ${whichInstall(ctx)}.`];
   if (plan.steps.length === 0) {
     lines.push(
@@ -392,7 +392,7 @@ function uiText(http: Extract<ServiceAnswer, { answers: true }>["http"]): string
 }
 
 /** `ttasks service status` for people. */
-export function statusText(ctx: ServiceContext, report: StatusReport): string {
+function statusText(ctx: ServiceContext, report: StatusReport): string {
   const entry = report.entry;
   const where =
     entry.kind === "run-value" ? `the value "${entry.name}" in ${entry.where}` : entry.where;

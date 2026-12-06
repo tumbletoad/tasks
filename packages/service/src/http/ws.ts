@@ -69,7 +69,7 @@ import type { HttpLimits } from "./limits.ts";
 import type { HttpTimerKind, StartHttpTimer } from "./timers.ts";
 
 /** The feed protocol's own version, in `hello`. */
-export const FEED_PROTOCOL = 1;
+const FEED_PROTOCOL = 1;
 
 /** Close codes the page reads. */
 export const WS_CLOSE = { revoked: 4401, shutdown: 1001, badMessage: 1008 } as const;

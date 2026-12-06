@@ -109,7 +109,7 @@ export function startTags(html: string): StartTag[] {
 }
 
 /** The start tags of one element name (lowercase), in order. */
-export const tagsNamed = (html: string, name: string): StartTag[] =>
+const tagsNamed = (html: string, name: string): StartTag[] =>
   startTags(html).filter((tag) => tag.name === name);
 
 /**

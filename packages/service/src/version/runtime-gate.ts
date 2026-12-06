@@ -23,7 +23,7 @@ import {
 } from "@ttasks/storage";
 
 /** The flags both launchers put before the entry. */
-export const LAUNCHER_FLAGS: readonly string[] = ["--report-exclude-env"];
+const LAUNCHER_FLAGS: readonly string[] = ["--report-exclude-env"];
 
 export const GATE_CHECKS = [
   "node-version",
@@ -31,7 +31,7 @@ export const GATE_CHECKS = [
   "sqlite-capabilities",
   "launcher-flags",
 ] as const;
-export type GateCheckName = (typeof GATE_CHECKS)[number];
+type GateCheckName = (typeof GATE_CHECKS)[number];
 
 export interface GateCheck {
   readonly check: GateCheckName;
@@ -56,7 +56,7 @@ export interface GateFacts {
   readonly reportExcludesEnv: () => boolean;
 }
 
-export function processFacts(): GateFacts {
+function processFacts(): GateFacts {
   return {
     nodeVersion: process.version,
     sqliteVersion: process.versions.sqlite,

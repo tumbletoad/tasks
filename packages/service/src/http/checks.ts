@@ -34,9 +34,9 @@ import type { Refusal, Route } from "./events.ts";
 /** The API's own prefix. Every path under it is checked as an API path. */
 const API_PREFIX = "/api/";
 export const PROBE_PATH = "/api/v1/auth/probe";
-export const REDEEM_PATH = "/api/v1/auth/redeem";
-export const WS_TICKET_PATH = "/api/v1/ws-ticket";
-export const WS_PATH = "/api/v1/ws";
+const REDEEM_PATH = "/api/v1/auth/redeem";
+const WS_TICKET_PATH = "/api/v1/ws-ticket";
+const WS_PATH = "/api/v1/ws";
 export const OP_PREFIX = "/api/v1/op/";
 /**
  * The page's launch receipts, runs, a task's folder in the file manager, and T3 Code's Start, Pair
@@ -202,12 +202,12 @@ const isApi = (route: Route): boolean =>
   route === "api_other";
 
 /** The origins this listener belongs to. `ttasks open` always uses the first. */
-export function originsOf(port: number): readonly string[] {
+function originsOf(port: number): readonly string[] {
   return [`http://127.0.0.1:${String(port)}`, `http://localhost:${String(port)}`];
 }
 
 /** The Host values this listener answers. */
-export function hostsOf(port: number): readonly string[] {
+function hostsOf(port: number): readonly string[] {
   return [`127.0.0.1:${String(port)}`, `localhost:${String(port)}`];
 }
 

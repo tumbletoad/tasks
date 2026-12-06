@@ -76,15 +76,7 @@ import {
   type Undo,
 } from "./switch.ts";
 
-export {
-  HOME_MARKER,
-  INSTALL_FILE,
-  INSTALL_FORMAT,
-  InstallError,
-  UPDATE_LOCK,
-  type InstallRecord,
-  type Undo,
-} from "./switch.ts";
+export { InstallError, type InstallRecord } from "./switch.ts";
 
 /** What the install script may say it created in this run. */
 export function scriptCreations(version: string): readonly string[] {

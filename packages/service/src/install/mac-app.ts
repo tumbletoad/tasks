@@ -32,7 +32,7 @@ import { readVersionManifest, sha256File } from "../version/folder.ts";
 import { runningPrograms, runsFrom } from "../version/retire.ts";
 
 /** The app's folder name, in a version folder's `app/` and in `~/Applications`. */
-export const MAC_APP = `${PRODUCT_NAME}.app`;
+const MAC_APP = `${PRODUCT_NAME}.app`;
 
 /** Where the daily install's copy goes: `~/Applications/TTasks.app`. */
 export const macAppPath = (home: string): string => join(home, "Applications", MAC_APP);
@@ -85,7 +85,7 @@ export function treeDigest(folder: string): string {
 }
 
 /** The version and build an app was made for, from its own package.json; undefined if unreadable. */
-export function appBuild(app: string): string | undefined {
+function appBuild(app: string): string | undefined {
   try {
     const pkg = JSON.parse(
       readFileSync(join(app, "Contents", "Resources", "app", "package.json"), "utf8"),
@@ -99,7 +99,7 @@ export function appBuild(app: string): string | undefined {
 }
 
 /** The version and build of a version folder, from its manifest; undefined if unreadable. */
-export function folderBuild(versionFolder: string): string | undefined {
+function folderBuild(versionFolder: string): string | undefined {
   try {
     const manifest = readVersionManifest(versionFolder);
     return `${manifest.version} (${manifest.build})`;

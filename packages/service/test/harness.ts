@@ -34,7 +34,7 @@ import { applyEdits, type Edit } from "../src/config/edit.ts";
 import { canonicalStatePath, installId, RUN_USER_BASE } from "../src/hub/paths.ts";
 
 export const MAIN = fileURLToPath(new URL("../src/hub/main.ts", import.meta.url));
-export const ENTRY = fileURLToPath(new URL("./serve-entry.ts", import.meta.url));
+const ENTRY = fileURLToPath(new URL("./serve-entry.ts", import.meta.url));
 
 /** A space's reader as the service holds it, answered at once in this thread. */
 export function readerOf(conn: Connection): WorkerConnection {

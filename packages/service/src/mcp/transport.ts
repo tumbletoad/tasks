@@ -60,7 +60,7 @@ export interface TransportLimits {
   readonly initTimeoutMs: number;
 }
 
-export const TRANSPORT_LIMITS: TransportLimits = {
+const TRANSPORT_LIMITS: TransportLimits = {
   maxInFlight: MAX_IN_FLIGHT,
   maxInFlightBytes: 2 * MAX_LINE_BYTES,
   maxQueuedBytes: 2 * MAX_LINE_BYTES,
@@ -69,18 +69,16 @@ export const TRANSPORT_LIMITS: TransportLimits = {
 };
 
 /** Why a request was answered here instead of by the SDK, or a line was dropped. */
-export const TRANSPORT_REASONS = [
-  "in_flight",
-  "duplicate_id",
-  "unsupported_version",
-  "missing_version",
-  "not_a_message",
-  "slow_reader",
-  "held_too_much",
-  "init_ignored",
-  "init_replayed",
-] as const;
-export type TransportReason = (typeof TRANSPORT_REASONS)[number];
+export type TransportReason =
+  | "in_flight"
+  | "duplicate_id"
+  | "unsupported_version"
+  | "missing_version"
+  | "not_a_message"
+  | "slow_reader"
+  | "held_too_much"
+  | "init_ignored"
+  | "init_replayed";
 
 /** A JSON-RPC server error: what a refused request gets, as the bridge's own busy answer. */
 const BUSY_CODE = -32000;

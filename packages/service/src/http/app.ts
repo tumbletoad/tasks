@@ -85,7 +85,7 @@ import { MonitorPace, type HeldSession, type Monitor } from "../monitor/index.ts
 import { FeedHub, WS_CLOSE } from "./ws.ts";
 
 /** The protocol `/.well-known/ttasks` names. */
-export const WELL_KNOWN = { app: PRODUCT_ID, protocol: 1 } as const;
+const WELL_KNOWN = { app: PRODUCT_ID, protocol: 1 } as const;
 
 /** The header that names the tab's space on an API call: every call names its space. */
 export const SPACE_HEADER = httpHeader("space");
@@ -101,7 +101,7 @@ export const COPY_HEADER = httpHeader("copy");
 const COPY = /^[0-9a-f]{24}$/u;
 
 /** A grant store whose writes can be awaited (grants.ts). The in-memory store needs none. */
-export type AppGrants = GrantStore & { flush?(): Promise<void> };
+type AppGrants = GrantStore & { flush?(): Promise<void> };
 
 export interface AppOptions {
   readonly key: Uint8Array;
@@ -268,7 +268,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** A short label for a session's browser: a user-agent label, never the header. */
-export function agentLabel(userAgent: string | undefined): string {
+function agentLabel(userAgent: string | undefined): string {
   const ua = userAgent ?? "";
   if (/Edg\//.test(ua)) return "Edge";
   if (/Firefox\//.test(ua)) return "Firefox";

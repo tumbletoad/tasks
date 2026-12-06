@@ -37,7 +37,7 @@ export const USE_WRITE_MS = 60_000;
 const hashOf = (token: string): Buffer => createHash("sha256").update(token, "utf8").digest();
 
 /** The expiry of a `ui` row used at `use`: 7 days on, and never past 30 days from creation. */
-export function uiExpiry(createdAt: string, use: Date): string {
+function uiExpiry(createdAt: string, use: Date): string {
   return new Date(
     Math.min(use.getTime() + UI_IDLE_MS, Date.parse(createdAt) + UI_MAX_MS),
   ).toISOString();

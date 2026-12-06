@@ -441,7 +441,7 @@ function homeOf(
 }
 
 /** The app whose entry an agent of this catalogue target reads: Claude Code's or Codex's. */
-export const agentAppOf = (target: string): AgentApp | undefined =>
+const agentAppOf = (target: string): AgentApp | undefined =>
   AGENT_APPS.find((a) => a !== "claude-desktop" && APPS[a].target === target);
 
 /**
@@ -579,7 +579,7 @@ function hostsOf(
  * own: the home it links to is offered in its place, with the shadow named on it, and its ID comes
  * from that home's folder.
  */
-export async function agentHomes(
+async function agentHomes(
   input: SetupInput,
   found: Discovered = discover(input),
 ): Promise<AgentHome[]> {
@@ -678,7 +678,7 @@ export async function agentHomes(
 }
 
 /** The app's own command as detection found it, when it can be run. */
-export function commandOf(detection: Detection, app: AgentApp): readonly string[] | undefined {
+function commandOf(detection: Detection, app: AgentApp): readonly string[] | undefined {
   const found = detection.commands.find((c) => c.target === APPS[app].target);
   return found !== undefined && found.unusable === undefined && found.exec.length > 0
     ? found.exec
@@ -960,7 +960,7 @@ function whoseIn(home: AgentHome, read: FileRead, record: HomeRecord): "own" | "
  * A settings file of a home as it is now, judged against setup's record of it. A record a run left
  * midway is judged by what settling it leaves: an entry the person changed meanwhile is theirs.
  */
-export function inspectHome(home: AgentHome, record: HomeRecord | undefined): HomeView {
+function inspectHome(home: AgentHome, record: HomeRecord | undefined): HomeView {
   const read = readHomeFile(home);
   const base = {
     home,
@@ -1313,7 +1313,7 @@ export function commandEnv(
 }
 
 /** The entry's argv: TTasks's command with the bridge's arguments. */
-export function entryArgv(tasks: string, home: AgentHome, space: string): string[] {
+function entryArgv(tasks: string, home: AgentHome, space: string): string[] {
   return [tasks, "mcp", "--space", space, "--instance", home.instance, "--app", home.app];
 }
 

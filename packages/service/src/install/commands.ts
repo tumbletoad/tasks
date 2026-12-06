@@ -79,7 +79,7 @@ import {
 // ---------------------------------------------------------------------------------------------
 // The entry and what install would write
 
-export type EntryKind = "systemd-unit" | "run-value" | "launch-agent";
+type EntryKind = "systemd-unit" | "run-value" | "launch-agent";
 
 /** This install's OS entry as it stands. */
 export interface EntryInfo {
@@ -104,7 +104,7 @@ type StartupApps = "on" | "off" | "not_set";
  * What is at the entry, exactly, as a plan compares it. A plan keeps what it saw; its apply reads
  * the entry again before and after each step that touches it (applyPlan).
  */
-export interface Observed {
+interface Observed {
   /** The unit or plist file (`absent`, its exact bytes, or a link or folder), or the Run value. */
   readonly entry: string;
   /** Linux: the drop-ins systemd applies to the unit, with their bytes ("" for none). */
@@ -259,7 +259,7 @@ const valueText = (value: RegValue | undefined): string =>
  * `service.d/` is the person's setting for every service and is left out; so are drop-ins in
  * system folders.
  */
-export function unitDropIns(unitDir: string, unit: string): string {
+function unitDropIns(unitDir: string, unit: string): string {
   const stem = unit.endsWith(".service") ? unit.slice(0, -".service".length) : unit;
   const folders = [`${unit}.d`];
   for (let at = stem.indexOf("-"); at !== -1; at = stem.indexOf("-", at + 1)) {
@@ -450,7 +450,7 @@ const sameEntry = (now: Observed, expected: Observed): boolean =>
  * never in it, so uninstall never removes one; a lost note leaves empty folders, never removes
  * more.
  */
-export const CREATED_FILE = "service-entry.json";
+const CREATED_FILE = "service-entry.json";
 
 interface Created {
   readonly folders: readonly string[];
@@ -746,13 +746,13 @@ const launchctl = (...args: string[]): RunStep => ({ do: "run", file: LAUNCHCTL,
  * Whether a systemd user manager answers (some WSL setups and containers have none). `call` runs
  * the tool; start passes one bounded by its deadline, which throws rather than answer "none".
  */
-export async function userManager(ctx: ServiceContext, call: Runner = ctx.run): Promise<boolean> {
+async function userManager(ctx: ServiceContext, call: Runner = ctx.run): Promise<boolean> {
   const result = await call(SYSTEMCTL, ["--user", "show", "--property=Version"]);
   return result.code === 0;
 }
 
 /** loginctl's Linger for this user: read only. TTasks never enables it. */
-export async function linger(
+async function linger(
   ctx: ServiceContext,
   options: RunOptions = {},
 ): Promise<"yes" | "no" | "unknown"> {
@@ -1738,7 +1738,7 @@ export async function restartService(ctx: ServiceContext): Promise<RestartOutcom
  * The version `current` names in this install, or null where there is none (a run from source),
  * as the service started next would run it.
  */
-export function installedVersion(ctx: Pick<ServiceContext, "layout" | "platform">): string | null {
+function installedVersion(ctx: Pick<ServiceContext, "layout" | "platform">): string | null {
   return currentVersion(ctx.layout.root, ctx.platform) ?? null;
 }
 

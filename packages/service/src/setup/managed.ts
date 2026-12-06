@@ -60,7 +60,7 @@ export function listedAsManaged(
 }
 
 /** How long one git run may take. */
-export const GIT_MS = 10_000;
+const GIT_MS = 10_000;
 /** At most this much of git's output is read: more is no answer. */
 const GIT_OUTPUT_CHARS = 64 * 1024;
 
@@ -115,7 +115,7 @@ function resolved(path: string): string {
 }
 
 /** The environment git runs in: the person's, without the GIT_ variables, with setup's own. */
-export function gitEnv(platform: NodeJS.Platform, env: Env): Record<string, string> {
+function gitEnv(platform: NodeJS.Platform, env: Env): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined) continue;

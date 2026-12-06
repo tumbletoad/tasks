@@ -45,7 +45,7 @@ export interface TrialInput {
 }
 
 /** One space's verdict. `failed` carries why, in the new build's words, and a code. */
-export interface TrialVerdict {
+interface TrialVerdict {
   readonly id: string;
   readonly verdict: "ok" | "rehearsed" | "failed";
   readonly code?: string;
