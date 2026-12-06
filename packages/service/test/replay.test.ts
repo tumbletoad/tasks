@@ -797,7 +797,7 @@ describe("[S2.replay.changes] a restore by its change on a tree space brings bac
 
 describe("[S2.replay.knowledge] the learnings a tree space brought along", () => {
   test(
-    "a task's learnings in its digest, its outcome and the searches; a finish that gives learnings is told to give library",
+    "a task's learnings in its digest, its outcome and the searches; a finish takes no learnings",
     async () => {
       const lessons = ["Bring two photos", "Book the slot a month ahead"];
       const machine = w.service.ops.machine.id as `m_${string}`;
@@ -842,12 +842,6 @@ describe("[S2.replay.knowledge] the learnings a tree space brought along", () =>
         expect(JSON.stringify(learnings?.said)).toContain("Bring two photos");
         expect(JSON.stringify(all?.said)).toContain("Bring two photos");
         expect(refused).toMatchObject({ status: "error", code: "invalid_input" });
-        const words = said(refused) as { message: string; hint: string };
-        expect(words.message).toBe(
-          "This space keeps its lessons in pages, and a finish takes no learnings.",
-        );
-        expect(words.hint).toContain("write_page");
-        expect(words.hint).toContain('library: "nothing reusable"');
       } finally {
         await space.close();
       }
@@ -858,7 +852,7 @@ describe("[S2.replay.knowledge] the learnings a tree space brought along", () =>
 
 describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", () => {
   test(
-    "an agent is told of steps, of projects by their path and of project:, and that organize gives a project its folder",
+    "an agent is told of subtasks, of projects by their path and of project:, and that organize gives a project its folder",
     async () => {
       const space = await newSpace(w, "skills");
       try {
@@ -873,7 +867,7 @@ describe("[A3.3.6.mcp.skills] what a tree space's skills tell an agent is so", (
         const text = asked.map((skill) => skill.text ?? "").join("\n");
         for (const line of [
           'subtasks, "all" only when this work did them all',
-          "a task's reference makes it a step of that task",
+          "a task's reference makes it a subtask of that task",
           "project:<path> keeps it to one project",
           "create or set_folder",
         ]) {

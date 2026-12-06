@@ -1,4 +1,4 @@
-// Forwarder conformance: what the forwarder sends before the service has proved
+// The bridge end to end: what it sends before the service has proved
 // itself, and what it does with an endpoint that fails the handshake. The bytes before server
 // authentication are one hello line with only protocol, mode, nonce and proof: no context,
 // ticket, cwd, environment, client details or mcp_init.

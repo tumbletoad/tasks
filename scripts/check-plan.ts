@@ -73,7 +73,6 @@ const EVERYTHING = [
   /^pnpm-lock\.yaml$/,
   /^pnpm-workspace\.yaml$/,
   /(^|\/)package\.json$/,
-  /^\.node-version$/,
   /(^|\/)tsconfig[^/]*\.json$/,
   /^vitest\.config\.ts$/,
 ];

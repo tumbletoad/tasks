@@ -11,9 +11,7 @@ import {
   Cwd,
   FolderInput,
   InsideFolders,
-  Mode,
   Priority,
-  ProposalId,
   Replayed,
   RepeatWords,
   RequestId,
@@ -45,7 +43,7 @@ export const TaskUpdateInput = z.strictObject({
   set: z
     .strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
-      brief: BriefInput.describe("One line: the next step").optional(),
+      brief: BriefInput.describe("One line: where it stands and the next step").optional(),
       status: safeLine(40).describe("A status of the space").optional(),
       inbox: z
         .boolean()
@@ -99,14 +97,11 @@ export const TaskUpdateInput = z.strictObject({
   base: Base.optional(),
   reason: safeText(200).describe("Why, shown in history").optional(),
   request_id: RequestId,
-  mode: Mode,
   cwd: Cwd.optional(),
 });
 
 export const TaskUpdateResult = z.strictObject({
-  result: z
-    .enum(["updated", "no_change", "review", "proposed"])
-    .describe("updated, or nothing changed"),
+  result: z.enum(["updated", "no_change", "review"]).describe("updated, or nothing changed"),
   task: TaskRef,
   fields: z.array(z.string()).describe("The fields the call changed"),
   description: z
@@ -114,7 +109,6 @@ export const TaskUpdateResult = z.strictObject({
     .describe("How it changed the description")
     .optional(),
   as_of: WriteAsOf,
-  proposal: ProposalId.optional(),
   ...InsideFolders,
   warnings: Warnings,
   replayed: Replayed.optional(),
@@ -151,7 +145,6 @@ export const taskUpdate = defineEntry({
       ...under("add_sources[]", SOURCE_AGENT_MAX),
     ],
   },
-  defaults: [["mode", "apply"]],
   output: TaskUpdateResult,
   faces: {
     ui: true,
@@ -165,10 +158,8 @@ export const taskUpdate = defineEntry({
       tool: "update_task",
       title: "Update a task",
       description:
-        "Use to change a task's fields, brief, description, under or sources. Pass base: the " +
-        "as_of of your last get_task that showed those fields, the add_tasks that made it or " +
-        "your update_task that set them; an append needs none, nor is one. Set focus or " +
-        "priority only when the user asks.",
+        "Use to change a task's fields, brief, description, under or sources. Pass base, except " +
+        "for a description append alone. Set focus or priority only when the user asks.",
     },
   },
   budget: { typical: 80, max: 400 },

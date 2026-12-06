@@ -38,7 +38,7 @@ export const ReceiptGetInput = z.strictObject({
 const ReceiptOpResult = z.strictObject({
   i: OpIndex,
   status: z
-    .enum(["created", "updated", "unchanged", "existing", "proposed"])
+    .enum(["created", "updated", "unchanged", "existing"])
     .describe("What the operation did"),
   id: z.union([RowId, PreferenceKey]).describe("The row it acted on, or a preference's key"),
   task: TaskId.optional(),
@@ -134,7 +134,7 @@ export const ReceiptGetResult = z.union([
     found: z.literal(true).describe("The write was decided: its stored result follows"),
     request: z.string().regex(patterns.requestId).describe("The request ID"),
     status: z
-      .enum(["applied", "proposed", "unchanged", "conflict", "rejected"])
+      .enum(["applied", "unchanged", "conflict", "rejected"])
       .describe("The overall outcome"),
     decided_at: Instant.describe("When it was decided"),
     as_of: AsOf,

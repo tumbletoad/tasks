@@ -76,8 +76,20 @@ export const entryAdd = defineEntry({
   faces: {
     ui: true,
     cli: [
-      { verb: "log", positional: ["task", "text"], exclude: ["for_agents"] },
-      { verb: "note", positional: ["task", "text"], fixed: { kind: "note" }, exclude: ["at"] },
+      {
+        verb: "log",
+        summary:
+          "Record work in a task's log: progress, evidence, a decision, a blocker or a question.",
+        positional: ["task", "text"],
+        exclude: ["for_agents"],
+      },
+      {
+        verb: "note",
+        summary: "Leave a note on a task for people and its agents to read, or take one back.",
+        positional: ["task", "text"],
+        fixed: { kind: "note" },
+        exclude: ["at"],
+      },
     ],
     mcp: {
       tool: "add_entry",

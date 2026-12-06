@@ -138,12 +138,8 @@ export interface BuildOptions {
   readonly work: string;
   /** Sign SHA256SUMS with a throwaway test key (CI and tests). */
   readonly testSign?: boolean;
-  /** Run the runtime gate when the platform is this machine's. Default true. */
-  readonly gate?: boolean;
   /** Build a second time elsewhere and compare. */
   readonly checkReproducible?: boolean;
-  /** zlib level of the archive: 9 for a release, 0 keeps tests quick. */
-  readonly level?: number;
   readonly log?: (line: string) => void;
 }
 
@@ -221,9 +217,9 @@ async function makeVersionFolder(
 }
 
 /** Step 5's archive of a version folder, as bytes. */
-function packFolder(made: MadeFolder, dir: string, platform: Platform, level: number): Buffer {
+function packFolder(made: MadeFolder, dir: string, platform: Platform): Buffer {
   const entries = folderEntries(dir, platform, made.programs);
-  return platform === "win-x64" ? writeZip(entries, { level }) : writeTarGz(entries, { level });
+  return platform === "win-x64" ? writeZip(entries) : writeTarGz(entries);
 }
 
 /**
@@ -313,8 +309,7 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
   const { manifest } = made;
   log(`version folder: ${versionFolder} (${String(Object.keys(manifest.files).length + 1)} files)`);
 
-  const level = options.level ?? 9;
-  const data = packFolder(made, versionFolder, platform, level);
+  const data = packFolder(made, versionFolder, platform);
   const entries = folderEntries(versionFolder, platform, made.programs);
   const back = platform === "win-x64" ? readZip(data) : readTarGz(data);
   for (const entry of entries) {
@@ -366,18 +361,16 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
   }
 
   let gate: GateRun | undefined;
-  if (options.gate !== false) {
-    if (hostPlatform() === platform) {
-      gate = runBuiltGate(versionFolder, work, identity);
-      for (const row of gate.rows) log(`gate: ${row.status} ${row.id}: ${row.detail}`);
-      if (!gate.ok)
-        throw new Error(
-          `the runtime gate failed in ${versionFolder}:\n  ${gate.problems.join("\n  ")}`,
-        );
-      log("gate: passed");
-    } else {
-      log(`gate: not run, ${platform} is not this machine's platform`);
-    }
+  if (hostPlatform() === platform) {
+    gate = runBuiltGate(versionFolder, work, identity);
+    for (const row of gate.rows) log(`gate: ${row.status} ${row.id}: ${row.detail}`);
+    if (!gate.ok)
+      throw new Error(
+        `the runtime gate failed in ${versionFolder}:\n  ${gate.problems.join("\n  ")}`,
+      );
+    log("gate: passed");
+  } else {
+    log(`gate: not run, ${platform} is not this machine's platform`);
   }
 
   let reproducible: boolean | undefined;
@@ -391,7 +384,7 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
     });
     const second = await makeVersionFolder(options, runtime, join(work, "second"), again);
     const differences = compareFolders(versionFolder, again);
-    if (!packFolder(second, again, platform, level).equals(data))
+    if (!packFolder(second, again, platform).equals(data))
       differences.push(`differs: ${archiveName(identity.version, platform)}`);
     if (differences.length > 0) {
       throw new Error(`the build is not reproducible:\n  ${differences.join("\n  ")}`);

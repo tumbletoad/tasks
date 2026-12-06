@@ -8,7 +8,6 @@ import {
   type AnyEntry,
   type EntryKind,
 } from "./define.ts";
-import { isOffered } from "./later.ts";
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -35,7 +34,7 @@ export function inputJsonSchema(entry: AnyEntry): JsonSchema {
 
 /**
  * The input agents see: hidden fields gone, required fields required, agent limits applied, and
- * nothing a later step builds (later.ts).
+ * nothing only the user may give (user-only.ts).
  */
 export function agentInputJsonSchema(entry: AnyEntry): JsonSchema {
   return toJsonSchema(shownSchemaFor(entry, "agent"), "input");
@@ -81,10 +80,10 @@ export interface McpTool {
   readonly _meta?: { readonly [ALWAYS_LOAD_META]: true };
 }
 
-/** The tool of an entry, or undefined for an entry with no MCP face or none offered yet. */
+/** The tool of an entry, or undefined for an entry with no MCP face. */
 export function mcpTool(entry: AnyEntry): McpTool | undefined {
   const face = entry.faces.mcp;
-  if (face === undefined || !isOffered(entry.name)) return undefined;
+  if (face === undefined) return undefined;
   return {
     name: face.tool,
     title: face.title,

@@ -11,7 +11,8 @@
 // invariants can be checked after every event. The model's rules are its own: it imports no table
 // of the implementation's.
 import { expect } from "vitest";
-import { CLAIM_WINDOW_MS, PREPARED_TTL_MS, type Route } from "../src/intents.ts";
+import type { Route } from "@ttasks/contracts/launches";
+import { CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../src/timing.ts";
 import {
   LaunchMachine,
   type DispatchOutcome,

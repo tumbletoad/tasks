@@ -660,11 +660,11 @@ export interface HomesRemoved {
   readonly outcomes: readonly Outcome[];
   readonly blocks: readonly BlockOutcome[];
   readonly notes: readonly string[];
-  /** No service answered, so the homes' grant rows stay. */
+  /** No service answered, so the homes keep their access. */
   readonly rowsStay: boolean;
 }
 
-const ROWS_STAY = `${PRODUCT_NAME}'s service is not running, so the homes' grant rows stay. Run ${CLI_NAME} setup agents --remove again once it runs.`;
+const ROWS_STAY = `${PRODUCT_NAME}'s service is not running, so the homes keep their access in the service. Run ${CLI_NAME} setup agents --remove again once it runs.`;
 
 /**
  * Takes back the selected homes' entries and blocks under the setup lock. `withoutService`: when no
@@ -970,8 +970,8 @@ async function status(
       rows === undefined
         ? ""
         : row === undefined
-          ? ", no grant row"
-          : `, grant row ${row.grant ?? "(no ID)"}`;
+          ? ", no access of its own"
+          : `, access ${row.grant ?? "(no ID)"}`;
     const live = rows === undefined ? undefined : row !== undefined;
     io.stdout(`${title(first.view)}\n`);
     const said = ready[i];
@@ -990,7 +990,7 @@ async function status(
   }
   unreadableRecords(io, input, homes.flat());
   if (rows === undefined) {
-    io.stdout(`${PRODUCT_NAME}'s service is not running: the grant rows are not shown.\n`);
+    io.stdout(`${PRODUCT_NAME}'s service is not running: the homes' access is not shown.\n`);
   }
   return 0;
 }
@@ -1170,7 +1170,7 @@ async function preview(
     !anything
       ? "Nothing was changed.\n"
       : changes === 0
-        ? `Nothing was changed. To renew the registered homes' grant rows, run: ${line}\n`
+        ? `Nothing was changed. To give the registered homes their access again, run: ${line}\n`
         : `Nothing was changed. To make ${changes === 1 ? "this change" : `these ${String(changes)} changes`}, run: ${line}\n`,
   );
   return 0;

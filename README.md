@@ -37,7 +37,6 @@ The other commands are in `package.json`.
 ## More to read
 
 - [`docs/promises-and-limits.md`](docs/promises-and-limits.md): what a person can count on, and where the protection stops.
-- [`docs/protocol/ttasks-local-1.md`](docs/protocol/ttasks-local-1.md): the local protocol between the service and its clients.
 - [`skills/`](skills/): the skills TTasks gives agents.
 - [`AGENTS.md`](AGENTS.md): how to work on the code and which commands to run, for people and coding agents alike.
 

@@ -54,7 +54,7 @@ import {
   type ServiceStatus,
 } from "./endpoint.ts";
 import { writeOfflineCache } from "../mcp/offline.ts";
-import { BUILD } from "./build.ts";
+import { BUILD, fromSource } from "./build.ts";
 import { errorCode, errorType } from "./crash.ts";
 import { EXIT, ServiceExit, type ExitCode, type Refusal } from "./exit.ts";
 import {
@@ -189,7 +189,7 @@ export function afterRepair(
       : { outcome: outcome.kind, from: outcome.journal.from, to: outcome.journal.to },
   );
   // The build stamps its own label (scripts/build/bundle.ts); from source it stays "source".
-  if (build.build === "source") return false;
+  if (fromSource(build.build)) return false;
   if (running && (outcome.kind === "kept" || !outcome.journal.service)) return false;
   if (outcome.current !== build.version) {
     log.log("update.restart", { version: outcome.current, why: "version" });
@@ -815,6 +815,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           nodeDetectHost({ platform, env: found, home: monitorHome }),
           monitorHome,
           env[MONITOR_VARIABLE],
+          !fromSource(),
         ),
       );
     const monitorCommand = async (): Promise<MonitorCommand> => {
@@ -1543,14 +1544,12 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     // Ready, this version is seen working, which keeps it the way back after a later switch
     // (install.json `seen_working`). While an update holds update.lock, or after a write that
     // failed, the next 10 s check tries again. From source there is no version to note.
-    const built: string = BUILD.build;
-    const noteSeen =
-      built === "source"
-        ? () => Promise.resolve()
-        : noteWorkingUntilDone({ ...updateRepair, version: BUILD.version }, (error) => {
-            const code = errorCode(error);
-            log.log("update.repair_failed", code === undefined ? {} : { code });
-          });
+    const noteSeen = fromSource()
+      ? () => Promise.resolve()
+      : noteWorkingUntilDone({ ...updateRepair, version: BUILD.version }, (error) => {
+          const code = errorCode(error);
+          log.log("update.repair_failed", code === undefined ? {} : { code });
+        });
     void noteSeen();
 
     // Old versions go once the service is ready (retire.ts), not before it binds. While an update

@@ -64,7 +64,6 @@ export const SpaceStatusResult = z.strictObject({
   time_zone: z
     .string()
     .describe("IANA time zone of the service's machine; the page uses the browser's"),
-  autonomy: z.enum(["full", "review", "suggest"]).describe("Autonomy level for this session"),
   space: z
     .strictObject({
       id: z.string().regex(idPattern("sp")).describe("Space ID"),
@@ -86,7 +85,6 @@ export const SpaceStatusResult = z.strictObject({
       instance: z.string().describe("Agent instance").optional(),
       app: z.string().describe("Agent app").optional(),
       notes_for_agents: Count.describe("Notes from the user to agents on the task").optional(),
-      proposals_rejected: Count.describe("Proposals rejected since the last call").optional(),
     })
     .describe("This session"),
   here: z
@@ -107,7 +105,6 @@ export const SpaceStatusResult = z.strictObject({
         )
         .describe("Per status, in the space's order; the sidebar counts custom statuses in Open"),
       inbox: Count.describe("Tasks in the Inbox"),
-      proposals: Count.describe("Pending proposals"),
     })
     .describe("Counts of active tasks"),
   sections: z
@@ -166,8 +163,7 @@ const SIZING = {
 
 export const spaceStatus = defineEntry({
   name: "space.status",
-  summary:
-    "Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts.",
+  summary: "Orientation: date, whether this is a task's session, a folder's tasks, counts.",
   kind: "read",
   actors: "agent",
   scope: "space:read",
@@ -184,7 +180,7 @@ export const spaceStatus = defineEntry({
       title: "Orientation and session status",
       description:
         "Call first when a session did not start from a task, and again later. Gives the " +
-        "date, autonomy, whether this is a task's session, the tasks for cwd, counts, the " +
+        "date, whether this is a task's session, the tasks for cwd, counts, the " +
         "user's skills. include adds sections; skills returns their text instead. You cannot " +
         "open or run agents: ask the user.",
       alwaysLoad: true,
@@ -200,7 +196,6 @@ export const spaceStatus = defineEntry({
         as_of: AS_OF,
         date: "2026-11-12",
         time_zone: "Europe/Lisbon",
-        autonomy: "full",
         space: { id: SPACE_ID, name: "Mira", ref_prefix: "M" },
         session: { state: "unbound", instance: "claude-code", app: "claude-code" },
         here: [
@@ -231,7 +226,6 @@ export const spaceStatus = defineEntry({
         counts: {
           statuses: STATUS_COUNTS,
           inbox: 0,
-          proposals: 0,
         },
         skills: [
           SIZING,
@@ -250,13 +244,11 @@ export const spaceStatus = defineEntry({
         as_of: AS_OF,
         date: "2026-11-12",
         time_zone: "Europe/Lisbon",
-        autonomy: "full",
         space: { id: SPACE_ID, name: "Mira", ref_prefix: "M" },
         session: { state: "unbound", instance: "codex-work", app: "codex" },
         counts: {
           statuses: STATUS_COUNTS,
           inbox: 0,
-          proposals: 0,
         },
         sections: [
           {
@@ -284,13 +276,11 @@ export const spaceStatus = defineEntry({
         as_of: AS_OF,
         date: "2026-11-12",
         time_zone: "Europe/Lisbon",
-        autonomy: "full",
         space: { id: SPACE_ID, name: "Mira", ref_prefix: "M" },
         session: { state: "unbound", instance: "claude-code", app: "claude-code" },
         counts: {
           statuses: STATUS_COUNTS,
           inbox: 0,
-          proposals: 0,
         },
         asked: [
           {

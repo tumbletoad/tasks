@@ -51,7 +51,17 @@ import { DESKTOP_APP_ID, envVar, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand"
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { commandFolder, readVersionManifest } from "@ttasks/service/version-folder";
-import { buildArgument, OPEN, RESTART, SCALE, SCALED, SIGN_IN, THEME } from "./channels.ts";
+import {
+  buildArgument,
+  OPEN,
+  RESTART,
+  SCALE,
+  SCALED,
+  SETTINGS,
+  SIGN_IN,
+  THEME,
+} from "./channels.ts";
+import { appMenu } from "./menu.ts";
 import {
   boundsToOpen,
   checkedTarget,
@@ -524,7 +534,12 @@ const scaleItem = (
  */
 function macMenu(): Menu {
   return Menu.buildFromTemplate([
-    { role: "appMenu" },
+    appMenu(PRODUCT_NAME, () => {
+      // Only the page has Settings: the window's own status page has none.
+      if (win !== undefined && onOrigin(win.webContents.getURL(), origin)) {
+        win.webContents.send(SETTINGS);
+      }
+    }),
     { label: "File", submenu: [{ role: "close" }] },
     { role: "editMenu" },
     {

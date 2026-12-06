@@ -28,7 +28,7 @@ export function hasAgentMarker(context: unknown): boolean {
 /**
  * The class of a local connection, or undefined when the mode and client kind do not fit
  * together, which the service refuses at bind:
- * - mcp mode from a bridge or a native forwarder: `bridge`;
+ * - mcp mode from the bridge: `bridge`;
  * - rpc mode from a shim: `shim`;
  * - rpc mode from the CLI: `cli-agent` with any agent marker, else `cli-interactive` when any of
  *   its standard streams is a terminal, else `cli-script`.
@@ -43,7 +43,7 @@ export function classify(
   context: unknown,
 ): ConnectionClass | undefined {
   if (mode === "mcp") {
-    return client.kind === "bridge" || client.kind === "forwarder" ? "bridge" : undefined;
+    return client.kind === "bridge" ? "bridge" : undefined;
   }
   if (client.kind === "shim") return "shim";
   if (client.kind !== "cli") return undefined;

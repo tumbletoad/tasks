@@ -157,6 +157,17 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
       ctx("completed", "flat"),
     );
     expect(loose.prefix).toEqual({ text: "Import the CSV" });
+    // Indented under its task in the list: that row names the place, so this one names none.
+    const under = renderRow(
+      row(task({ title: "Map the columns", above: "t_parent" }), {
+        ...LUMEN,
+        above: { title: "Import the CSV" },
+        nested: true,
+      }),
+      ctx("today", "flat"),
+    );
+    expect(under.prefix).toBeUndefined();
+    expect(under.description.map(say)).not.toContain("Lumen Health › Import the CSV");
   });
 
   test("Today: a waiting task carries its person's chip", () => {

@@ -2,12 +2,11 @@ packages:
   - apps/*
   - packages/*
 
-# Supply chain (A6 L6, A7 3.3). pnpm 12 reads these settings only from this file, not from .npmrc.
-# Dependency install scripts never run unless a package is listed here with `true`.
-# The allow-list is empty. better-sqlite3 joins it with the testkit package (A7 3.3).
+# Supply chain. pnpm 12 reads these settings only from this file, not from .npmrc.
+# Dependency install scripts never run unless a package is listed here with `true`, and none is.
 # `false` records a reviewed script that stays off: esbuild's postinstall (install.js) only checks
 # and links the platform binary that its @esbuild/<platform> optional dependency already holds,
-# and the build (M1.13) runs esbuild through its JavaScript API without it. Electron's postinstall
+# and the build runs esbuild through its JavaScript API without it. Electron's postinstall
 # (install.js) downloads its binary unverified: apps/desktop takes the package for its types only,
 # and the build fetches the pinned, hashed zip itself (apps/desktop/build.ts).
 allowBuilds:

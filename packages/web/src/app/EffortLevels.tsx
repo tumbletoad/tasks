@@ -146,7 +146,7 @@ function useHeld(
   const read = useCallback(() => {
     reads.current += 1;
     const read = reads.current;
-    api.client.prefs.manage({ action: "get", keys: [KEY], mode: "apply" }).then(
+    api.client.prefs.manage({ action: "get", keys: [KEY] }).then(
       (answer) => {
         if (read === reads.current) setHeld(answer.prefs?.find((p) => p.key === KEY)?.held ?? []);
       },
@@ -231,7 +231,6 @@ export function EffortLevels() {
             ],
             ...(sent === undefined ? {} : { base: sent }),
             request_id: request,
-            mode: "apply",
           }),
         (result) => savedMsg(edit, result),
         { overlay: overlayOf(write, live.getState().tasks) },

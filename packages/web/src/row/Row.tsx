@@ -359,6 +359,7 @@ function RowView({
       ...(area === undefined ? {} : { area: { title: area.title, slot: slot ?? 1 } }),
       ...(project === undefined ? {} : { project: { title: project.title } }),
       ...(above === undefined ? {} : { above: { title: above } }),
+      ...(depth > 0 ? { nested: true } : {}),
       instances,
       last,
       ...(busy === undefined ? {} : { busy }),

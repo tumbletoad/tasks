@@ -7,9 +7,8 @@
 # Dependencies and build output.
 node_modules/
 dist/
-coverage/
+# What a hand-run `tsc -b` leaves; no command of the repository writes one.
 *.tsbuildinfo
-.eslintcache
 
 # Agent worktrees and local agent state.
 .claude/

@@ -1,6 +1,6 @@
-// Launch intents and their states. Pure: the states, the routes, the edges of the state
-// machine, the fixed reason codes, and the evidence a record may hold. Every backend of the
-// execution store and the state machine read these, so there is one table of legal transitions.
+// A launch record's vocabulary: its states and routes, the edges of its state machine, its fixed
+// reason codes, the evidence it may hold and its reference. Every backend of the execution store,
+// the state machine and the space's writer read these, so there is one table of legal transitions.
 //
 // A launch record holds IDs, states, instants and fixed codes only: never a brief, a prompt, a
 // composer text, a title or a path (AGENTS.md). The absolute folder, the composer
@@ -372,43 +372,3 @@ export function isLaunchRef(text: unknown): text is string {
   if (typeof text !== "string" || text.length !== 6 || !text.startsWith("L")) return false;
   return launchRefCheck(text.slice(1, 5)) === text.charAt(5);
 }
-
-// ---------------------------------------------------------------------------------------------
-// Timing
-
-/** A Prepared intent is closed as `expired` after 10 minutes. */
-export const PREPARED_TTL_MS = 10 * 60_000;
-
-/**
- * A terminal launch's claim window: no claim within it means no agent started. It runs
- * from Dispatching, when the ticket first leaves the service.
- */
-export const CLAIM_WINDOW_MS = 120_000;
-
-/**
- * How far in this clock's future a click may be recorded and still be placed on the monotonic
- * clock: a wall clock that stepped back a little.
- */
-export const CLICK_SLACK_MS = 5_000;
-
-/**
- * How long the launch machine waits for one call to the execution store. A call still unanswered
- * then has an open outcome: the machine's call on that intent ends without it.
- */
-export const STORE_DEADLINE_MS = 15_000;
-
-/**
- * How long the launch machine waits for one external step: a dispatch, T3's repeat, a claim's
- * reply, an observation or the grant. A step still unanswered then is a timeout, which the machine
- * records as not knowing; its call on that intent then ends.
- */
-export const STEP_DEADLINE_MS = 30_000;
-
-/**
- * Whether two instants lie at least `limit` apart, in either direction: how a window is judged
- * from the wall clock alone, for a record this service has no monotonic mark of (machine.ts). A
- * wall clock that stepped back then ends a window instead of stretching it: the safe side,
- * because ending a window starts nothing, and no agent starts without a claim.
- */
-export const apart = (now: number, since: number, limit: number): boolean =>
-  Math.abs(now - since) >= limit;

@@ -568,3 +568,10 @@ export function checkPreferences(list: readonly PreferenceSpec[] = PREFERENCES):
   }
   return problems;
 }
+
+/**
+ * Keys no caller changes through prefs.manage: a change of them needs more than its value. A
+ * space's statuses: the page's Open and the finished statuses assume `open`, and search tells
+ * statuses apart that differ only in case.
+ */
+export const FIXED_PREFERENCES: ReadonlySet<string> = new Set(["tasks.statuses"]);

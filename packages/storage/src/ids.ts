@@ -28,7 +28,6 @@ export const ID_PREFIXES = {
   routine: "ro",
   occurrence: "oc",
   note: "n",
-  proposal: "pr",
   log: "l",
   commit: "op",
   learning: "lr",

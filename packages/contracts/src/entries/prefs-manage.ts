@@ -1,6 +1,6 @@
-// prefs.manage: read and change the space's preferences. `describe` and
-// `get` read; `set` writes through `pref.set`, for the user only until agents get it
-// (later.ts). The keys and their value schemas are contracts' declarations (preferences.ts).
+// prefs.manage: read and change the space's preferences. `describe` and `get` read; `set` writes
+// through `pref.set`, for the user only (user-only.ts). The keys and their value schemas are
+// contracts' declarations (preferences.ts).
 import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import {
@@ -10,7 +10,7 @@ import {
   EFFORT_NAME_MAX,
   EFFORT_UNITS,
 } from "../preferences.ts";
-import { AsOf, Base, Mode, ProposalId, Replayed, RequestId } from "../schemas.ts";
+import { AsOf, Base, Replayed, RequestId } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
 /** The longest string and the longest list a value the tool shows has. */
@@ -138,7 +138,6 @@ export const PrefsManageInput = z.strictObject({
     .optional(),
   base: Base.optional(),
   request_id: RequestId.optional(),
-  mode: Mode,
 });
 
 const PrefRow = z.strictObject({
@@ -165,7 +164,7 @@ export const PrefsManageResult = z.strictObject({
     .array(PrefRow)
     .describe("The keys asked for, sorted; absent on a set when they could not be read")
     .optional(),
-  result: z.enum(["updated", "no_change", "proposed"]).describe("What a change did").optional(),
+  result: z.enum(["updated", "no_change"]).describe("What a change did").optional(),
   changed: z
     .array(
       z.strictObject({
@@ -178,7 +177,6 @@ export const PrefsManageResult = z.strictObject({
     .optional(),
   moved: Moved.optional(),
   off_list: OffList.optional(),
-  proposal: ProposalId.optional(),
   replayed: Replayed.optional(),
 });
 
@@ -198,7 +196,6 @@ export const prefsManage = defineEntry({
   ops: ["pref.set"],
   actions: { field: "action", reads: ["describe", "get"] },
   input: PrefsManageInput,
-  defaults: [["mode", "apply"]],
   output: PrefsManageResult,
   faces: {
     ui: true,

@@ -269,7 +269,7 @@ describe("[A2.3.9.cli.open] ttasks open", () => {
         main: { ask: () => Promise.resolve(true) },
       });
       expect(reuse.code).toBe(0);
-      expect(reuse.stdout).toContain(`UI port is now ${String(port)}`);
+      expect(reuse.stdout).toContain(`page is now on port ${String(port)}`);
       expect(await w.service.exited).toBe(75);
     },
   );

@@ -29,7 +29,7 @@ const CITATION = new RegExp(
 /** The plan itself, the list of test IDs, and this check with its examples. */
 function skipped(file: string): boolean {
   return (
-    file.startsWith("docs/planning/") ||
+    file === "docs/PLAN.md" ||
     file === "tests/ids.txt" ||
     file === "pnpm-lock.yaml" ||
     file === "scripts/plan-citations.ts" ||

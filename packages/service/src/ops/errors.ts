@@ -9,7 +9,7 @@ import {
   cliFaces,
   defOf,
   findEntry,
-  laterIn,
+  userOnlyIn,
   ReceiptGetResult,
   receiptResult,
   type ErrorBody,
@@ -21,25 +21,15 @@ import { USER_ONLY, type CliSurface, type Surface } from "./caller.ts";
 export type { CliSurface, Surface } from "./caller.ts";
 
 /**
- * Refuses a call that uses what a later step builds (contracts' later.ts), naming the step, on
- * every face. The same list keeps it out of the MCP tool list and docs/agents/tools.md; the
- * command line's help still offers it. What the person has already and agents do not yet is
- * refused to an agent as anything else only the user may do.
+ * Refuses an agent's call that uses what only the user may give (contracts' user-only.ts), as
+ * anything else only the user may do. The same list keeps it out of the MCP tool list.
  */
-export function refuseLater(
+export function refuseUserOnly(
   entry: string,
   input: Readonly<Record<string, unknown>>,
   audience: "user" | "agent",
 ): void {
-  const row = laterIn(entry, input, audience);
-  if (row === undefined) return;
-  if (row.audience === "agent") throw USER_ONLY();
-  throw new AppError({
-    code: "invalid_input",
-    message: "This service does not support that field yet.",
-    hint: `It arrives with ${row.step}.`,
-    data: { issues: [{ path: row.field, message: "Not supported by this service yet" }] },
-  });
+  if (userOnlyIn(entry, input, audience) !== undefined) throw USER_ONLY();
 }
 
 /** One field the handler refuses: a fixed sentence at a path. */
@@ -483,8 +473,7 @@ export function refusalFor(body: ErrorBody, surface: CliSurface): ErrorBody {
 
 /** A conflict's `reason` when complete_task's wrap-up was held (A3 3.4.8). */
 const ALREADY_WRAPPED = "already_wrapped";
-const WRAPPED =
-  "The task is already wrapped up with another outcome or other learnings, so nothing was changed.";
+const WRAPPED = "The task is already wrapped up with another outcome, so nothing was changed.";
 
 /** What to do about a task wrapped up already: log on it, or reopen it and finish it again. */
 function wrappedHint(face: Face, task: string | undefined): string {
@@ -541,7 +530,7 @@ export function resultFailure(
 ): AppError {
   const problem = result.error;
   const op = problem?.op === undefined ? undefined : own(problem.op);
-  // complete_task on a task wrapped up already with another outcome or other learnings: the
+  // complete_task on a task wrapped up already with another outcome: the
   // writer holds the wrap-up whatever the base, so a fresh read changes nothing. The message says
   // what happened, `reason` names it for a script, and the hint says what the person can do.
   const wrapped = heldWrapUp(result, wrapUp);

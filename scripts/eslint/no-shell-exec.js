@@ -61,10 +61,10 @@ function isCreateRequireCall(/** @type {any} */ node) {
 export default {
   meta: {
     type: "problem",
-    docs: { description: "Refuse exec and execSync from child_process (A4)." },
+    docs: { description: "Refuse exec and execSync from child_process." },
     schema: [],
     messages: {
-      exec: "exec and execSync run a shell (A4). Use execFile or spawn with an argument array.",
+      exec: "exec and execSync run a shell. Use execFile or spawn with an argument array.",
     },
   },
   create(context) {

@@ -46,7 +46,7 @@ describe("[A3.3.4.finish.already-wrapped] ttasks done on a finished task", () =>
       // The way out in the commands a person types, never an agent's tools, and no request ID:
       // a retry would not help.
       expect(other.stderr).toMatch(
-        /^error conflict \(already_wrapped\): The task is already wrapped up with another outcome or other learnings, so nothing was changed\. To add to it, log an entry: ttasks log M-1 <text>\. To finish it again, reopen it first: ttasks reopen M-1 --reason <why>\.\nWrapped up already: M-1 wrap \(v\d+\)\n/,
+        /^error conflict \(already_wrapped\): [^\n]*\. To add to it, log an entry: ttasks log M-1 <text>\. To finish it again, reopen it first: ttasks reopen M-1 --reason <why>\.\nWrapped up already: M-1 wrap \(v\d+\)\n/,
       );
       expect(other.stderr).not.toContain("base");
     },

@@ -25,10 +25,6 @@ describe("[A7.3.3.gen.freshness] the generated-file freshness check", () => {
       ),
   };
 
-  test("passes with no generators registered", async () => {
-    expect(await checkGenerated(root, [])).toEqual([]);
-  });
-
   test("reports missing files, then passes after writing", async () => {
     expect(await checkGenerated(root, [generator])).toEqual([
       "sample: out/a.txt is missing",

@@ -600,8 +600,20 @@ describe("[A3.cli.service-text] a write's answer is the tool's, its next steps a
       const said = async (args: readonly string[]) => (await shell(args)).stdout;
       const toolSkill = await tool("status", { skills: ["working-a-task"] });
       const shellSkill = await said(["status", "--skill", "working-a-task"]);
+      // The tools say where a base comes from in the base field; a shell has only the skill.
+      expect(toolSkill).toContain("update_task with base.");
+      const update = TOOLS.find((t) => t.name === "update_task");
+      const base =
+        (update?.inputSchema.properties as Record<string, { description?: string }>)["base"]
+          ?.description ?? "";
+      // Each names all three: the read that showed the field, the add that made the task, and the
+      // reader's own write of that field.
+      for (const text of [base, shellSkill]) {
+        expect(text).toMatch(/\bread\b[^.]*\bfield\b/u);
+        expect(text).toMatch(/\badd\b/u);
+        expect(text).toMatch(/\byour (?:own )?write\b/u);
+      }
       for (const text of [toolSkill, shellSkill]) {
-        expect(text).toMatch(/that showed the (?:field|brief), of the .+ that created the task/u);
         expect(text).not.toContain("last change of it");
         // After a conflict the person's newer value stands where it contradicts the change.
         expect(text).toContain(

@@ -55,7 +55,7 @@ import {
   type IntentState,
   type Reason,
   type Route,
-} from "./intents.ts";
+} from "@ttasks/contracts/launches";
 
 /** What a click records (Prepared). IDs and codes only. */
 export interface NewIntent {

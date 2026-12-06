@@ -90,7 +90,7 @@ export const TaskDeleteResult = z.strictObject({
   restored: z.array(RestoredTask).max(RESTORE_MAX).describe("Where each is back").optional(),
   along: z
     .strictObject({
-      steps: Count.describe("Subtasks below the tasks"),
+      subtasks: Count.describe("Subtasks below the tasks"),
       pages: Count.describe("Pages on the tasks and their subtasks"),
     })
     .describe("What went to the Trash with the tasks, or came back with them")
@@ -114,15 +114,26 @@ export const taskDelete = defineEntry({
   faces: {
     ui: true,
     cli: [
-      { verb: "delete", positional: ["tasks"], exclude: ["restore", "change"] },
-      { verb: "restore", positional: ["tasks"], fixed: { restore: true } },
+      {
+        verb: "delete",
+        summary: "Move tasks to the Trash. Nothing is deleted for good: restore brings them back.",
+        positional: ["tasks"],
+        exclude: ["restore", "change"],
+      },
+      {
+        verb: "restore",
+        summary:
+          "Bring tasks back from the Trash as they were, or all that one change moved there.",
+        positional: ["tasks"],
+        fixed: { restore: true },
+      },
     ],
     mcp: {
       tool: "delete_tasks",
       title: "Move tasks to the Trash",
       description:
-        "Move tasks to the Trash, where the person can restore them, only for tasks you know are " +
-        "mistakes or duplicates: 'clean up' means organise. For work that will not be done, use " +
+        "Move tasks to the Trash, where the user can restore them, only for tasks you know are " +
+        "mistakes or duplicates: 'clean up' means organize. For work that will not be done, use " +
         "complete_task with dropped. restore: true brings tasks back. Pass base, except with change.",
     },
   },

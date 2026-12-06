@@ -13,6 +13,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { clockPaused } from "./fixture.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /**
@@ -292,6 +293,34 @@ export async function atRest(page: Page): Promise<void> {
         .map((a) => a.finished.catch(() => undefined)),
     ).then(() => undefined),
   );
+}
+
+/** An `as_of`'s place in the space's history: its epoch, then its sequence number. */
+const placeOf = (asOf: string): readonly [number, number] => {
+  const [epoch = "", seq = ""] = asOf.split(".");
+  return [Number(epoch), Number(seq)];
+};
+
+/**
+ * Waits until the page's rows show everything the service holds in `space`, so a press lands on
+ * the list as it stands. On a paused page clock it moves the clock a frame at a time, which is
+ * what lets the page draw.
+ */
+export async function caughtUp(page: Page, world: World, space: string): Promise<void> {
+  const { as_of } = (await world.op(space, "space.status", {})) as { as_of: string };
+  const [epoch, seq] = placeOf(as_of);
+  await expect
+    .poll(
+      async () => {
+        if (clockPaused(page.clock)) await page.clock.runFor(16);
+        const shown = await page.locator("#main").getAttribute("data-as-of");
+        if (shown === null) return false;
+        const [shownEpoch, shownSeq] = placeOf(shown);
+        return shownEpoch > epoch || (shownEpoch === epoch && shownSeq >= seq);
+      },
+      { message: `the page shows the space as of ${as_of}`, timeout: SLOW_MS },
+    )
+    .toBe(true);
 }
 
 /** Stops the page's clock, installed before, where it is now: its timers wait for `resume`. */

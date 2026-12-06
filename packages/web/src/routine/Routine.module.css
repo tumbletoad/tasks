@@ -93,6 +93,22 @@
   content: " · ";
 }
 
+/* Where a routine is filed, on a view that mixes projects: the area's dot and the project, as a
+   task's row starts its line (row/Row.module.css). */
+.place {
+  color: var(--k-text-2);
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--k-slot);
+}
+
 /* A routine's card: a task card's two columns (task/Task.module.css), what it is and when
    beside, its words and notes in the content. */
 .card {

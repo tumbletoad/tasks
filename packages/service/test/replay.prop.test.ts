@@ -433,7 +433,7 @@ const reads = fc.oneof(
 );
 
 /**
- * What a space knows: its tasks by their notes, questions and learnings, its pages and lessons
+ * What a space knows: its tasks by their notes, questions and learnings, its pages and learnings
  * searched by words, and a finish that names the pages it updated, or says there were none.
  */
 const knowledge = fc.oneof(

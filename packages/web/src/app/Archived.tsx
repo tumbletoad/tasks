@@ -52,7 +52,6 @@ export function useUnarchive(): (group: Pick<NodeRow, "id" | "title">) => Promis
           api.client.group.manage({
             action: "unarchive",
             path: group.id,
-            mode: "apply",
             request_id: request,
             ...(base === undefined ? {} : { base }),
           }),
@@ -101,7 +100,6 @@ export function useArchive(): (group: Pick<NodeRow, "id" | "title">) => Promise<
           api.client.group.manage({
             action: "archive",
             path: group.id,
-            mode: "apply",
             request_id: request,
             ...(base === undefined ? {} : { base }),
           }),

@@ -27,9 +27,9 @@ describe("[A4.3.11.run.brief-asks-in-log] a run is told to log a decision it lea
 });
 
 const ASKED =
-  "An earlier run on this task stopped to ask the person, quoted between the lines of tildes:";
-const REPLY = "The person's reply:";
-const REQUEST = "The person's request:";
+  "An earlier run on this task stopped to ask the user, quoted between the lines of tildes:";
+const REPLY = "The user's reply:";
+const REQUEST = "The user's request:";
 
 /** The questions and the person's words a brief holds, read as an agent would read them. */
 function recover(brief: string): { questions: string[]; words: string | null } {
@@ -105,9 +105,9 @@ describe("[A4.3.11.run.brief-node] a run on a project or the space is told what 
     const space = runBrief("space", "Fixture home", "Fixture reply", ["Fixture which?"]);
     expect(space.split("\n")[0]).toBe(`${PRODUCT_NAME} space "Fixture home".`);
     expect(space).toContain(
-      "An earlier run on the space stopped to ask the person, quoted between the lines of tildes:",
+      "An earlier run on the space stopped to ask the user, quoted between the lines of tildes:",
     );
-    expect(space.endsWith("The person's reply:\n\nFixture reply")).toBe(true);
+    expect(space.endsWith("The user's reply:\n\nFixture reply")).toBe(true);
     // A task's brief is as it was.
     expect(runBrief("M-1", "Fixture", null).split("\n")[0]).toBe(
       `${PRODUCT_NAME} task M-1 "Fixture".`,

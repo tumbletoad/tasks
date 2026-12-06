@@ -20,7 +20,6 @@ import { TaskGetInput } from "./entries/task-get.ts";
 import { receiptGet, ReceiptGetInput } from "./entries/receipt-get.ts";
 import { taskUpdate, TaskUpdateInput } from "./entries/task-update.ts";
 import { mcpTools } from "./gen/artefacts.ts";
-import { isOffered } from "./later.ts";
 import { agentInputJsonSchema, inputJsonSchema, toJsonSchema } from "./json-schema.ts";
 import { registry, type ParsedInputOf } from "./registry.ts";
 
@@ -115,7 +114,6 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     });
     const parsed = parseInput(taskFinish, "user", { base: "1.1046.5n0w8k3q", request_id });
     expect(parsed.data?.status).toBe("done");
-    expect(parsed.data?.mode).toBe("apply");
     // A handler's input type has each top-level default filled (checked by tsc).
     expectTypeOf<ParsedInputOf<"task.finish">["status"]>().toEqualTypeOf<"done" | "dropped">();
     expectTypeOf<ParsedInputOf<"task.finish">["outcome"]>().toEqualTypeOf<string | undefined>();
@@ -168,7 +166,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
         // @ts-expect-error under() takes pairs, not a record.
         () => under("items[]", table),
         // @ts-expect-error Defaults are pairs too.
-        (): Defaults => ({ mode: "apply" }),
+        (): Defaults => ({ status: "done" }),
       ];
       expect(misuses).toHaveLength(5);
       expectTypeOf<NonNullable<AgentRules["max"]>>().toEqualTypeOf<
@@ -212,10 +210,10 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     });
   });
 
-  test("mcp-tools.json holds exactly the agent-allowed entries with an MCP face that are offered", () => {
+  test("mcp-tools.json holds exactly the agent-allowed entries with an MCP face", () => {
     const { tools } = mcpTools(registry);
     const expected = registry
-      .filter((e) => isAgentAllowed(e) && e.faces.mcp !== undefined && isOffered(e.name))
+      .filter((e) => isAgentAllowed(e) && e.faces.mcp !== undefined)
       .map((e) => e.faces.mcp?.tool)
       .sort();
     expect(tools.map((t) => t.name)).toEqual(expected);
@@ -287,20 +285,6 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
         (n) => ({ kind: "note", text: x(n), request_id }),
       ],
       ["task.finish outcome", taskFinish, 4_096, 600, (n) => ({ outcome: x(n), base, request_id })],
-      [
-        "task.finish learnings[]",
-        taskFinish,
-        1_024,
-        300,
-        (n) => ({ outcome: "o", learnings: [x(n)], base, request_id }),
-      ],
-      [
-        "task.finish learnings count",
-        taskFinish,
-        20,
-        8,
-        (n) => ({ outcome: "o", learnings: Array<string>(n).fill("l"), base, request_id }),
-      ],
       [
         "task.finish follow_ups[].log",
         taskFinish,

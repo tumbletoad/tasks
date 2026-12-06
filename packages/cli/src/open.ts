@@ -367,7 +367,7 @@ export async function openCommand(
       task = args[i + 1];
       i += 1;
       if (task === undefined || !/^[A-Za-z0-9_-]{1,64}$/.test(task)) {
-        return printUsage(io, globals.json, "ttasks open --task takes a task reference");
+        return printUsage(io, globals.json, `${CLI_NAME} open --task takes a task reference`);
       }
     } else if (!arg.startsWith("-") && given === undefined) {
       given = arg;
@@ -375,7 +375,7 @@ export async function openCommand(
       return printUsage(
         io,
         globals.json,
-        "ttasks open takes one <space>, --space, --task, --browser, --no-sandbox, --sandbox and --print-url",
+        `${CLI_NAME} open takes one <space>, --space, --task, --browser, --no-sandbox, --sandbox and --print-url`,
       );
     }
   }
@@ -384,7 +384,7 @@ export async function openCommand(
     return printUsage(
       io,
       globals.json,
-      `ttasks open --${sandbox ? "" : "no-"}sandbox is for ${PRODUCT_NAME}'s window, which this install does not have`,
+      `${CLI_NAME} open --${sandbox ? "" : "no-"}sandbox is for ${PRODUCT_NAME}'s window, which this install does not have`,
     );
   }
   // An agent's shell never starts the window or brings one to the front: that is the person's.
@@ -502,7 +502,7 @@ export async function openCommand(
       return printError(io, globals.json, {
         code: "service_unavailable",
         message: `${PRODUCT_NAME}'s key cannot be read.`,
-        hint: "Run: ttasks doctor",
+        hint: `Run: ${CLI_NAME} doctor`,
         data: { reason: "unreachable", retryable: false },
       });
     }
@@ -510,7 +510,7 @@ export async function openCommand(
       return printError(io, globals.json, {
         code: "service_unavailable",
         message: `Something other than ${PRODUCT_NAME}'s service answers on port ${String(minted.port)}. No sign-in code was sent to it.`,
-        hint: "Run: ttasks doctor",
+        hint: `Run: ${CLI_NAME} doctor`,
         data: { reason: "untrusted_endpoint", retryable: false },
       });
     }
@@ -574,7 +574,7 @@ export async function servicePortCommand(
     return serviceUsage(
       io,
       globals.json,
-      "ttasks service port takes a port number, and --reuse with --yes to confirm without asking",
+      `${CLI_NAME} service port takes a port number, and --reuse with --yes to confirm without asking`,
     );
   }
   const port = Number(value);
@@ -587,7 +587,7 @@ export async function servicePortCommand(
       return serviceUsage(
         io,
         globals.json,
-        "ttasks service port --reuse asks for a yes in a terminal; add --yes once every tab and app window is closed",
+        `${CLI_NAME} service port --reuse asks for a yes in a terminal; add --yes once every tab and app window is closed`,
       );
     }
     const closed = await ask(
@@ -609,7 +609,7 @@ export async function servicePortCommand(
     io.stdout(
       globals.json
         ? `${JSON.stringify(result)}\n`
-        : `${PRODUCT_NAME}'s UI port is now ${String(port)}. The service restarts.\n`,
+        : `${PRODUCT_NAME}'s page is now on port ${String(port)}. The service restarts.\n`,
     );
     return 0;
   } catch (error) {

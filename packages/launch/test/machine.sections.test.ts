@@ -5,7 +5,7 @@
 // external step runs while its record changes under it, and that a call that never answers owns
 // its intent only until its deadline. Model time: the machine's timers and clocks are the test's.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { type Evidence, type Route } from "../src/intents.ts";
+import { type Evidence, type Route } from "@ttasks/contracts/launches";
 import {
   LaunchMachine,
   type DispatchOutcome,

@@ -49,36 +49,5 @@ export {
   type LaunchSpaceFolder,
   type WorkerLaunchSpace,
 } from "./launch-space.ts";
-/**
- * Storage's copies of the launch rules, which the launch package's tests compare with its own:
- * launch code never imports storage, and the writer checks the same rules again.
- */
-export {
-  isLaunchRef as storageIsLaunchRef,
-  LAUNCH_EDGES as STORAGE_LAUNCH_EDGES,
-  LAUNCH_EVIDENCE_FIELDS as STORAGE_LAUNCH_EVIDENCE_FIELDS,
-  LAUNCH_EVIDENCE_ID as STORAGE_LAUNCH_EVIDENCE_ID,
-  LAUNCH_FAIL_REASONS as STORAGE_LAUNCH_FAIL_REASONS,
-  LAUNCH_STATES as STORAGE_LAUNCH_STATES,
-  LAUNCH_UNKNOWN_REASONS as STORAGE_LAUNCH_UNKNOWN_REASONS,
-  OPEN_LAUNCH_STATES as STORAGE_OPEN_LAUNCH_STATES,
-  OPEN_SETS as STORAGE_OPEN_SETS,
-} from "@ttasks/storage";
-/** Storage's copies of the run rules, which the launch package's tests compare with contracts'. */
-export {
-  normaliseStored as storageNormaliseText,
-  FINAL_RUN_STATES as STORAGE_FINAL_RUN_STATES,
-  OPEN_RUN_STATES as STORAGE_OPEN_RUN_STATES,
-  RUN_APP_TOOLS as STORAGE_RUN_APP_TOOLS,
-  RUN_EDGES as STORAGE_RUN_EDGES,
-  RUN_EVIDENCE_FIELDS as STORAGE_RUN_EVIDENCE_FIELDS,
-  RUN_EVIDENCE_ID as STORAGE_RUN_EVIDENCE_ID,
-  RUN_LIMIT_BOUNDS as STORAGE_RUN_LIMIT_BOUNDS,
-  RUN_OUTCOMES as STORAGE_RUN_OUTCOMES,
-  RUN_PERMISSIONS as STORAGE_RUN_PERMISSIONS,
-  RUN_REASONS as STORAGE_RUN_REASONS,
-  RUN_REQUEST_MAX_BYTES as STORAGE_RUN_REQUEST_MAX_BYTES,
-  RUN_STATES as STORAGE_RUN_STATES,
-  RUN_RESULT_TEXT_MAX_BYTES as STORAGE_RUN_RESULT_TEXT_MAX_BYTES,
-  RUN_TEXT_MAX_BYTES as STORAGE_RUN_TEXT_MAX_BYTES,
-} from "@ttasks/storage";
+/** Storage's normalisation of a stored text, which the launch package's tests compare with its own. */
+export { normaliseStored as storageNormaliseText } from "@ttasks/storage";
