@@ -124,7 +124,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/gate.sh
           sparse-checkout-cone-mode: false
-      # 14 is the number of part jobs: one added or removed without changing it fails the gate.
+      # 13 is the number of part jobs: one added or removed without changing it fails the gate.
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/gate.sh check 14
+        run: bash .github/gate.sh check 13
