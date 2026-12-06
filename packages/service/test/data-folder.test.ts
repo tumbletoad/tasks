@@ -1,7 +1,7 @@
-// A2 3.2.1: the person's data and configuration live in ~/.ttasks, the program elsewhere, and
+// The person's data and configuration live in ~/.ttasks, the program elsewhere, and
 // removing or updating the program never removes anything in ~/.ttasks. On this tree the commands
 // that remove anything outside a space are `ttasks service uninstall` and its clean-up of what
-// install made; the program's own install, update and uninstall (M1.14, M6.12) extend this test
+// install made; the program's own install, update and uninstall extend this test
 // when they arrive. Each case fills a daily install's data folder under a stand-in home, runs
 // service install and uninstall through the entries the CLI uses, and compares the folder file by
 // file. Nothing here touches the real home, PATH, registry or autostart places (install-fakes.ts).
@@ -29,7 +29,7 @@ const run = async (fake: FakeContext, verb: "install" | "uninstall") => {
 
 /**
  * A data folder in use: configuration, two spaces, logs, a cache and an empty folder. Its folders
- * are user-only, as the product makes them whatever the umask (A2 3.2.2 rule 5), so service install
+ * are user-only, as the product makes them whatever the umask, so service install
  * finds a state folder it may write to.
  */
 function fill(data: string, withLogs: boolean): void {

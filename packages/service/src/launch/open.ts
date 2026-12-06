@@ -1,4 +1,4 @@
-// Open and Copy for a task (A4 3.4.2, 3.4.3, 3.4.6, 3.15; A5 3.8 `launch.open`): what the service
+// Open and Copy for a task (`launch.open`): what the service
 // needs around the launch machine to turn a click into an intent and its route's one external
 // call. The choice of route per instance, the facts a launch reads about its task, the names the
 // brief takes from the registry, and the one fact a Codex launch reads from its home.
@@ -34,7 +34,7 @@ import type { TaskFolder } from "../ops/read.ts";
 
 /** Why an instance cannot open a task here: one word, which the page and the CLI word for people. */
 export const UNAVAILABLE_REASONS = [
-  /** No such enabled instance on this machine (A4 3.2 "Not set up on this machine"). */
+  /** No such enabled instance on this machine: "Not set up on this machine". */
   "not_set_up",
   /** The instance's target has no route this build opens (T3 through its own route, apps later). */
   "no_route",
@@ -46,9 +46,9 @@ export const UNAVAILABLE_REASONS = [
   "not_for_space",
   /** The task's folder, or its project's, is on another machine only: it opens there. */
   "other_machine",
-  /** `claude-cli://` refuses a UNC folder (A4 3.3 step 4). */
+  /** `claude-cli://` refuses a UNC folder. */
   "unc",
-  /** The brief does not fit the route's budget (A4 3.15.3). */
+  /** The brief does not fit the route's budget. */
   "too_long",
   /** The agent's home is registered for another space: its agent could not use TTasks here. */
   "other_space",
@@ -163,10 +163,10 @@ export interface OpenTaskRequest {
    */
   readonly writer: SpaceWriterHandle;
   readonly task: LaunchTask;
-  /** The instance's key; undefined is Copy (A4 3.4.6). */
+  /** The instance's key; undefined is Copy. */
   readonly instance: string | undefined;
   /**
-   * The person's own words for the agent (A5 3.8): an Open route saves them on the task as the
+   * The person's own words for the agent: an Open route saves them on the task as the
    * launch's request (`saveNote`), Copy puts them on the clipboard.
    */
   readonly composer: string | undefined;
@@ -175,17 +175,17 @@ export interface OpenTaskRequest {
    * request path read it, and `composer` holds its text. Nothing new is saved.
    */
   readonly requestNote?: string;
-  /** The click's request ID (A1 3.8): a repeat replays the same intent. */
+  /** The click's request ID: a repeat replays the same intent. */
   readonly requestId: string;
   /**
    * Saves the person's words as a note of theirs on the task, before the intent is recorded, and
-   * gives its entry reference: an Open route's request, or Copy's words over its budget addressed to
-   * agents (A4 3.15.3). The request path saves it under a request ID the click's derives, so a
+   * gives its entry reference: an Open route's request, or Copy's words over its budget addressed
+   * to agents. The request path saves it under a request ID the click's derives, so a
    * repeated click gets the same note.
    */
   readonly saveNote: (text: string, forAgents: boolean) => Promise<string>;
   /**
-   * Shift+Copy (A4 3.15.5): the task's text as the request path read it, for the context pack in
+   * Shift+Copy: the task's text as the request path read it, for the context pack in
    * place of the pointer brief. Only with Copy (no instance).
    */
   readonly pack?: PackContent;
@@ -215,7 +215,7 @@ export type Continuable =
       readonly why: "conversation" | "machine" | "folder" | "instance" | "home";
     };
 
-/** What the context pack takes of the task (A4 3.15.5); the launch adds its reference and folder. */
+/** What the context pack takes of the task; the launch adds its reference and folder. */
 export type PackContent = Omit<
   PackInput,
   "task" | "title" | "reference" | "folder" | "budget" | "composer"
@@ -230,7 +230,7 @@ export interface OpenTaskResult {
   readonly composer: BriefComposer;
   /** The note that holds the words, for `request` and `note`. */
   readonly note?: string;
-  /** The sanitiser removed something from the composer text (A4 3.15.6's quiet notice). */
+  /** The sanitiser removed something from the composer text (the quiet notice). */
   readonly removed: boolean;
   /** T3 Code: whether the thread came up; false when it exists and its link did not open. */
   readonly linkOpened?: boolean;
@@ -242,7 +242,7 @@ export interface OpenTaskResult {
 export interface Choice {
   readonly route: Route;
   readonly kind: BriefKind;
-  /** The route's budget (A4 3.15.3). */
+  /** The route's budget. */
   readonly budget: number;
   /** The brief goes on the clipboard as well (Copy, a link whose app may drop it). */
   readonly copy: boolean;
@@ -274,7 +274,7 @@ export function leftOutOf(evidence: Readonly<Record<string, unknown>>): LeftOut[
   return kept.split(".").filter((code): code is LeftOut => LEFT_OUT.includes(code));
 }
 
-/** Copy (A4 3.4.6): the pointer brief on the clipboard, a launch with route `clipboard`. */
+/** Copy: the pointer brief on the clipboard, a launch with route `clipboard`. */
 export const COPY: Choice = {
   route: "clipboard",
   kind: "pointer",
@@ -287,7 +287,7 @@ export const COPY: Choice = {
 export const COPY_INSTANCE = "clipboard";
 
 /**
- * The route a click takes on an instance (A4 3.4), the one place that decides it for the tiles and
+ * The route a click takes on an instance, the one place that decides it for the tiles and
  * for Open: the first of its target's routes usable here that carries everything the instance sets
  * (settingsOf). When none carries it all, the usable route that leaves the prompt unsent and leaves
  * out the least, naming what it leaves out: the person reads that before anything reaches the
@@ -363,11 +363,11 @@ export function chooseRoute(
   };
 }
 
-/** The glyph a target shows on its tile (A4 3.2: a neutral monogram). */
+/** The glyph a target shows on its tile (a neutral monogram). */
 export const glyphOf = (instance: Instance): string =>
   isBuiltInTarget(instance.target) ? targetDef(instance.target).glyph : "Cu";
 
-/** The names the brief takes from the registry (A4 3.15.1): the read tool and its CLI verb. */
+/** The names the brief takes from the registry: the read tool and its CLI verb. */
 export function briefNames(): BriefNames {
   const entry = findEntry("task.get");
   const tool = entry?.faces.mcp?.tool ?? "get_task";
@@ -388,7 +388,7 @@ export function codexHomeOf(
 }
 
 /**
- * Whether TTasks's MCP entry in a Codex home declares the ticket in `env_vars` (A4 3.4.3): read
+ * Whether TTasks's MCP entry in a Codex home declares the ticket in `env_vars`: read
  * only, one key of `<home>/config.toml`, through the bounded reader machine.toml uses. Nothing of
  * the file is kept or logged but the names the entry lists, which the override must repeat (a
  * `-c` override replaces the whole list). `unknown` when it cannot be read, or lists something

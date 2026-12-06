@@ -1,5 +1,5 @@
-// A space switch in a UI tab changes nothing for a session or for another tab (A7 3.9 M2.04's Verify
-// line; A2 3.10.5 step 4, A5's per-tab space). Through the real service in this process: its UI
+// A space switch in a UI tab changes nothing for a session or for another tab:
+// each tab has its own space. Through the real service in this process: its UI
 // listener with two signed-in tabs, each with its feed, and a launched agent's real ttasks-local/1
 // mcp mode connection, the session of its task. Fixture text and temporary folders only.
 import { join } from "node:path";

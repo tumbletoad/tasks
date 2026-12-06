@@ -1,4 +1,4 @@
-// The query language (A3 3.9.2) and A3 5's parser property: "Random strings never produce an
+// The query language and the parser property: "Random strings never produce an
 // SQLite or FTS5 syntax error. The result is always rows or invalid_input. Parsing, printing
 // parsed: and parsing again gives the same query." This file holds the parsing half; the space
 // half (rows or invalid_input against a real index) is packages/service/test/search.test.ts.
@@ -19,7 +19,7 @@ function refusal(fn: () => unknown): AppError {
 }
 
 describe("[A3.5.search.parser] the query language", () => {
-  test("A3 3.9.2's examples parse into words, phrases, OR groups and filters", () => {
+  test("the query syntax's examples parse into words, phrases, OR groups and filters", () => {
     const q = parseQuery(
       'timezone "time zone" OR dst status:open,waiting project:client-work p<=2 due<7d',
     );
@@ -173,7 +173,7 @@ describe("[A3.5.search.parser] the query language", () => {
       ["clinic"],
       ["a&b"],
       ["report"],
-      // Not a separator for certain: the index keeps some symbols (A3 3.9.2).
+      // Not a separator for certain: the index keeps some symbols.
       ["🧪"],
     ]);
     expect(printQuery(q)).toBe('zone clinic "a&b" report 🧪');

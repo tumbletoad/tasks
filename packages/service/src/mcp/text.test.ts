@@ -1,5 +1,4 @@
-// Compact text: framing stored text as data (A3 3.10) and fitting a result to its budget (A3
-// 3.2.5, 3.9.6).
+// Compact text: framing stored text as data and fitting a result to its budget.
 import { BYTES_PER_TOKEN, resultTokens } from "@ttasks/contracts";
 import { describe, expect, test } from "vitest";
 import {

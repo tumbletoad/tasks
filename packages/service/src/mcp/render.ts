@@ -58,7 +58,7 @@ export const TRAIL_TOKENS = 700;
 type Status = OutputOf<"space.status">;
 type TaskGet = OutputOf<"task.get">;
 
-/** The fields of A3's task row (contracts' TaskRow) a line shows. */
+/** The fields of the task row (contracts' TaskRow) a line shows. */
 interface RowLike {
   readonly ref: string;
   readonly title: string;
@@ -2949,7 +2949,7 @@ const CONFLICT_LEADS: ReadonlyMap<unknown, string> = new Map([
   ["key_held", "Holds the key"],
 ]);
 
-/** An error body as the text a tool result carries, within A3's error budget. */
+/** An error body as the text a tool result carries, within the error budget. */
 export function renderError(body: ErrorBody, random?: Random): string {
   const data = body.data ?? {};
   const reason =

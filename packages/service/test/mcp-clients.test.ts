@@ -1,6 +1,5 @@
-// Official MCP clients of both eras against the real service through `ttasks mcp` (A3 3.3, A3 5's
-// M0 item 7, A7 3.9 M2.02's Verify line). Every client is the SDK's own, as the lab ran them (M0
-// row A07): SDK 1.x (2025-11-25), and SDK 2.x in its legacy mode, its auto mode (which probes
+// Official MCP clients of both eras against the real service through `ttasks mcp`. Every client is
+// the SDK's own: SDK 1.x (2025-11-25), and SDK 2.x in its legacy mode, its auto mode (which probes
 // with server/discover) and pinned to 2026-07-28. Each starts the bridge as a real process the way
 // an agent app does, through the CLI's entry and through the bridge's direct entry, against a real
 // service process in a temporary TTASKS_HOME whose space comes from machine.toml. No agent app is

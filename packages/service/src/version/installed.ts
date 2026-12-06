@@ -65,7 +65,7 @@ export function openInstall(facts: HostFacts): Install {
     );
   }
   if (record["method"] !== "script") {
-    // A2 3.12.5: another channel's updater owns the install.
+    // Another channel's updater owns the install.
     throw new InstallError(
       `This install came through ${String(record["method"])}: update it there, so two updaters never fight.`,
       5,

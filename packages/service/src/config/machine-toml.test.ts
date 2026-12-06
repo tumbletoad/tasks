@@ -1,4 +1,4 @@
-// machine.toml read strictly (A2 3.2.4, A4 3.2, A4 3.6.1, A1 3.15): one fixture and one golden file
+// machine.toml read strictly: one fixture and one golden file
 // per OS, each OS's path rules checked on every OS, and a fixture with every kind of problem whose
 // values hold sentinels that no problem may carry. Fixture paths only.
 import { spawnSync } from "node:child_process";
@@ -105,7 +105,7 @@ describe("[A2.3.2.4.config.golden] machine.toml read strictly into typed values 
     expect(fatalProblems(parseMachineConfig(windows, "win32").problems)).toHaveLength(1);
   });
 
-  test("an instance may not be called manual: the word is the hand-made MCP entry's (A3 3.7.4)", () => {
+  test("an instance may not be called manual: the word is the hand-made MCP entry's", () => {
     const text = (id: string) =>
       `[[instance]]\nid = "${id}"\ntarget = "codex-cli"\nlabel = "Codex"\n`;
     const manual = parseMachineConfig(text("manual"), "linux");
@@ -299,7 +299,7 @@ describe("[A2.3.2.4.config.golden] machine.toml read strictly into typed values 
       const file = join(dir, MACHINE_TOML);
       writeFileSync(file, '[log]\nlevel = "warn"\n', { mode: 0o600 });
       // Group write is refused unless the group is the person's own private group, which a new
-      // file's group is when this account has one (permissions.ts, A2 3.2.2 rule 5).
+      // file's group is when this account has one (permissions.ts).
       const own = currentPerson()?.ownGroup();
       const ownGroup = (path: string) => own !== undefined && own === statSync(path).gid;
       expect(loadMachineConfig(dir, "linux").config.log.level).toBe("warn");

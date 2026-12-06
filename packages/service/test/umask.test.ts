@@ -1,4 +1,4 @@
-// The umask guard (A2 3.2.2 rule 5): the mode a file or folder is created
+// The umask guard: the mode a file or folder is created
 // with is masked by the process's umask, which differs per system (002 on a desktop with user
 // private groups, 022 on CI runners, 077 on a hardened one). Every file and folder the product
 // creates must have exactly its planned mode whatever the umask, and a file the product made must
@@ -60,14 +60,14 @@ interface Refused {
 }
 
 /**
- * The planned mode of every file and folder the product makes (A2 3.2.2 rule 5, 3.2.3; A1: space
- * folders 0700 and their files 0600; A6 3.16.6; A4 3.6.3: launch folders 0700, launch.json and
- * exit.json 0600): folders 0700, files 0600, except service.lock and update.lock, which A2 3.2.3
- * makes 0644. The socket's own mode is listen's 0777 masked by the umask: its 0700 folder is what
- * keeps every other user from it, so no mode is set on it by path (A2 3.2.2 rule 5). A link has no
+ * The planned mode of every file and folder the product makes: folders 0700, files 0600, except
+ * service.lock and update.lock, which are 0644. The socket's own mode is listen's 0777 masked by
+ * the umask: its 0700 folder is what
+ * keeps every other user from it, so no mode is set on it by
+ * path. A link has no
  * mode of its own on Linux; the install's `current` and stable command are the only ones. The
- * projection's files in the space's `view/`, and their temporary files, are read-only, 0400, from their
- * creation (A1 3.13); its record and journal, in the state's `spaces/`, are 0600 like every other file.
+ * projection's files in the space's `view/`, and their temporary files, are read-only, 0400, from
+ * their creation; its record and journal, in the state's `spaces/`, are 0600 like every other file.
  */
 function planned(entry: Entry, umask: number): number {
   if (entry.type === "folder") return 0o700;
@@ -78,7 +78,7 @@ function planned(entry: Entry, umask: number): number {
   return 0o600;
 }
 
-/** The links the product makes: the install's `current` and its stable command (A2 3.12.2). */
+/** The links the product makes: the install's `current` and its stable command. */
 const LINKS = [`inst/bin/${PRODUCT_ID}`, "inst/current"];
 
 const cleanups: (() => void)[] = [];
@@ -135,7 +135,7 @@ function checkModes(report: Report, umask: number): void {
     "h/state/ipc.key",
     "h/state/machine.json",
     "h/state/logs/service.log",
-    // T3's pairing (M2.11).
+    // T3's pairing.
     "h/state/t3",
     "h/state/t3/pairing.json",
     // The space: its folder, the folder for spaces above it, and the files its writer keeps.
@@ -148,7 +148,7 @@ function checkModes(report: Report, umask: number): void {
     // The spaces' backups, beside the home: the space's own folder there.
     "h-backups",
     `h-backups/${report.space}`,
-    // A launch through the shim (M2.08): its work folder, launch folder and files.
+    // A launch through the shim: its work folder, launch folder and files.
     "h/state/workdirs",
     `h/state/workdirs/space-${report.space}`,
     report.runtime ?? "",
@@ -156,7 +156,7 @@ function checkModes(report: Report, umask: number): void {
     launch,
     `${launch}/launch.json`,
     `${launch}/exit.json`,
-    // An install's own writes (M1.14).
+    // An install's own writes.
     "inst/state",
     "inst/state/tmp",
     "inst/state/update.lock",

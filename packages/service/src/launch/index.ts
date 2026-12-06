@@ -1,6 +1,6 @@
-// Launching in the service (A4 3.6.3, 3.9): the launch machines of the open spaces, the shim's rpc
-// methods and the shim host's checks, the terminal adapters and the agent's environment (M2.09),
-// and Open and Copy for a task (`launch.open`): the routes, the brief and the opener (M2.10).
+// Launching in the service: the launch machines of the open spaces, the shim's rpc
+// methods and the shim host's checks, the terminal adapters and the agent's environment,
+// and Open and Copy for a task (`launch.open`): the routes, the brief and the opener.
 export {
   defaultShimCommand,
   LaunchService,

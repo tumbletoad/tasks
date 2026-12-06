@@ -120,7 +120,7 @@ export async function httpWorld(
 
 /**
  * Persists `[http] port` in the home's machine.toml, as a first start would have: the folder 0700
- * and the file 0600, as the product makes them (A2 3.2.2 rule 5: a folder or file the group can
+ * and the file 0600, as the product makes them (a folder or file the group can
  * write, as a umask of 002 would leave them, is refused).
  */
 export function persistPort(home: string, port: number): void {

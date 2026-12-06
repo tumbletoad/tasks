@@ -1,5 +1,5 @@
 // The thin entries of `ttasks service install|uninstall|start|stop|restart|status`: they print and
-// return the exit code. The CLI (packages/cli/src/service.ts, A2 3.10.1) parses the command
+// return the exit code. The CLI (packages/cli/src/service.ts) parses the command
 // line and calls serviceEntry with the verb and its flags.
 //
 // install and uninstall print their plan, the preview, and ask once before they change anything.
@@ -48,7 +48,7 @@ export const isServiceVerb = (value: string): value is ServiceVerb =>
   (SERVICE_VERBS as readonly string[]).includes(value);
 
 export interface ServiceFlags {
-  /** One JSON document on stdout (A2 3.10.2). */
+  /** One JSON document on stdout. */
   readonly json?: boolean | undefined;
   /** install and uninstall: apply the plan without asking. */
   readonly yes?: boolean | undefined;
@@ -379,7 +379,7 @@ function runsText(runs: Extract<ServiceAnswer, { answers: true }>["runs"]): stri
 }
 
 /**
- * The UI line of status: the listener's address, or A2 3.8.2's moved line or blocked message, and
+ * The UI line of status: the listener's address, or the moved line or blocked message, and
  * the address with the line that its port could not be saved.
  */
 function uiText(http: Extract<ServiceAnswer, { answers: true }>["http"]): string {
@@ -532,7 +532,7 @@ async function changeEntry(
 }
 
 /**
- * Runs one `ttasks service` verb and returns its exit code (A2 3.10.3). `context` gives the install
+ * Runs one `ttasks service` verb and returns its exit code. `context` gives the install
  * and the places it writes: the real ones by default. Tests pass their own.
  */
 export async function serviceEntry(

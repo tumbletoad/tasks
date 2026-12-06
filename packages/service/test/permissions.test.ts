@@ -1,4 +1,4 @@
-// The permission rule (A2 3.2.2 rule 5): who else can write
+// The permission rule: who else can write
 // a file or folder, what the service tells the person when it refuses (stderr names the path and
 // the fix; the log names only the code), and the one place that turns a path's facts into the words
 // and the command (permissions.ts).
@@ -216,7 +216,7 @@ describe("[A2.3.2.2.permissions.rule] who else can write a file or folder", () =
     expect(shellPath("/srv/a b/it's", "/home/ada")).toBe(`'/srv/a b/it'\\''s'`);
     expect(shellPath("/home/ada x/f", "/home/ada")).toBe(`'/home/ada x/f'`);
     expect(shellPath("/srv/$(id)\n`x`", "/home/ada")).toBe(`'/srv/$(id)\n\`x\`'`);
-    // Any other control character: no line to paste shows it as it is (A3 3.13.7), so the
+    // Any other control character: no line to paste shows it as it is, so the
     // sentence shows it escaped and no command is given.
     expect(shellArg("/srv/a\rb", "/home/ada")).toBeUndefined();
     expect(shellPath("/srv/a\rb", "/home/ada")).toBe(`"/srv/a\\rb"`);
@@ -234,7 +234,7 @@ describe("[A2.3.2.2.permissions.rule] who else can write a file or folder", () =
         P,
       ),
     ).toBeUndefined();
-    // A line longer than a line to paste can be (A3 3.13.7): no command, and the message says why.
+    // A line longer than a line to paste can be: no command, and the message says why.
     const fits = `/srv/${"d".repeat(MAX_LINE_BYTES - "chmod go-w /srv/".length)}`;
     const long = `${fits}d`;
     const world = (path: string) => [
@@ -517,7 +517,7 @@ describe("[A2.3.2.2.permissions.repair] one place turns a path's facts into the 
     "a launch folder another user can change refuses the start before a launch is read from it; the one command fixes it",
     async () => {
       const h = join(temp("lr"), "h");
-      // No per-user runtime folder here: the launch folders are `<state>/launch` (A2 3.2.1).
+      // No per-user runtime folder here: the launch folders are `<state>/launch`.
       const launch = join(stateOf(h), "launch");
       mkdirSync(launch, { recursive: true, mode: 0o700 });
       chmodSync(stateOf(h), 0o700);

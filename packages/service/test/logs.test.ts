@@ -1,4 +1,4 @@
-// A7 3.8 M1.08's Verify line: a grep of the logs for fixture strings finds nothing (A2 3.13).
+// A grep of the logs for fixture strings finds nothing.
 //
 // A service runs with everything a log could leak in reach: a seeded fixture space (task titles,
 // summaries, notes, log entries, sources, names) in a folder whose path is itself a fixture

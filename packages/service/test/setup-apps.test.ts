@@ -1,4 +1,4 @@
-// `ttasks setup agents` for the remaining apps (A3 3.13.3, 3.13.5, 3.13.6; A7 3.11 M4.05): Claude
+// `ttasks setup agents` for the remaining apps: Claude
 // Desktop's entry spliced in and out, the Codex app as a host of the default Codex home, and T3
 // Code's provider instances' homes, with T3's settings only read. Apply and remove on scratch homes
 // leave every file key-identical (byte-identical here).
@@ -56,7 +56,7 @@ const BOM = "\u{FEFF}";
 const SENTINEL = "sentinel-secret-5b1c";
 
 let base: string;
-/** The git on this test's PATH, which rule 3 of A3 3.12 asks (the fakes' PATH has none). */
+/** The git on this test's PATH, which the managed-file check asks (the fakes' PATH has none). */
 let gitCommand: readonly string[];
 beforeAll(() => {
   base = mkdtempSync(join(tmpdir(), "ttasks-setup-apps-"));
@@ -375,7 +375,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       const t3 = join(w.home, ".t3", "userdata");
       mkdirSync(t3, { recursive: true, mode: 0o700 });
       const settings = join(t3, "settings.json");
-      // T3's own shape (A3 3.13.6): a renamed default, added instances with config.homePath, one
+      // T3's own shape: a renamed default, added instances with config.homePath, one
       // turned off, and an agent that is not TTasks's.
       writeFileSync(
         settings,

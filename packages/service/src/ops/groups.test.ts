@@ -1,4 +1,4 @@
-// Names as people type them, and possible duplicates by title (A3 3.4.5): the pure rules.
+// Names as people type them, and possible duplicates by title: the pure rules.
 import { describe, expect, test } from "vitest";
 import { editDistance } from "./groups.ts";
 import { duplicateWarning, similarTitles } from "./similar.ts";

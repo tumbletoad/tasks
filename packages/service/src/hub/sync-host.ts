@@ -1,4 +1,4 @@
-// The real machine's facts for the synced-folder check (sync-folders.ts, A1 3.2).
+// The real machine's facts for the synced-folder check (sync-folders.ts).
 //
 // Every look throws when it fails (sync-folders.ts's SyncHost): "nothing there" is an answer only
 // for ENOENT and ENOTDIR, the codes for a name that is not there. A look that fails in any other
@@ -6,7 +6,7 @@
 // - Files: lstat, stat, realpath and readdir through node:fs/promises, so a slow network folder
 //   never blocks the service's thread. A volume's identity is `stat`'s `dev`, which libuv fills
 //   with the volume's serial number on Windows.
-// - Windows (A1 3.2): one Windows PowerShell 5.1 run (System32's, found the way identity.ts
+// - Windows: one Windows PowerShell 5.1 run (System32's, found the way identity.ts
 //   finds whoami.exe: never through SystemRoot) reads the drives (type, label, format), OneDrive's
 //   accounts, the Cloud Files sync roots registered for this user's SID, and Drive for desktop's
 //   SyncTargets value through .NET alone, and writes them in base64 of UTF-8, so no console code
@@ -86,9 +86,9 @@ const SECTIONS = [
  *   root <SyncRootManager key> <path>
  *   drivefs <SyncTargets>            (its bytes, base64 once)
  * It calls .NET only, never a cmdlet: Windows PowerShell finds a cmdlet by searching the modules on
- * its module path, whose cost depends on the modules a machine has (A1 3.2's pitfalls).
+ * its module path, whose cost depends on the modules a machine has.
  *
- * It reads every fact or gives none (A1 3.2): `end` is written only when every section finished.
+ * It reads every fact or gives none: `end` is written only when every section finished.
  * A section that throws ends in its own catch, and the run still ends normally, without `end`, so
  * a read that failed is never taken for a key that is not there. Counting the finished sections,
  * rather than noting a failure, also covers a line PowerShell did not run at all: `-Command -`
@@ -252,7 +252,7 @@ async function readSmall(path: string, maxBytes: number): Promise<string | undef
 export interface RealSyncHostOptions {
   readonly platform?: NodeJS.Platform;
   readonly env?: Readonly<Record<string, string | undefined>>;
-  /** The account's home; default: the OS account's (A2 3.2.2 rule 1). */
+  /** The account's home; default: the OS account's. */
   readonly home?: string;
   /** Windows' facts; default: windowsFactsOnce(). Tests and the test entry pass their own. */
   readonly windowsFacts?: (fresh?: boolean) => Promise<WindowsSyncFacts | undefined>;
@@ -282,7 +282,7 @@ const volumeIdOf = async (path: string): Promise<string> =>
 
 /**
  * The facts with each local drive's volume identity, read right after the run, so a kept answer
- * counts only for the volumes it describes (A1 3.2): a volume that took a drive's letter since has
+ * counts only for the volumes it describes: a volume that took a drive's letter since has
  * another identity. A network drive's root is never read (it may wait for the network's
  * time-out). A drive whose identity cannot be read within the bound is kept without one, and a
  * folder on it is unchecked.

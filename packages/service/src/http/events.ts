@@ -1,5 +1,5 @@
-// The HTTP listener's words: its routes, its refusals and its events (A2 3.8.3 "Logging: method,
-// route, status, duration, connection class. Never bodies, tokens or task text").
+// The HTTP listener's words: its routes, its refusals and its events: method,
+// route, status, duration, connection class. Never bodies, tokens or task text.
 //
 // Every word is from a closed list here, and the hub's log catalogue (hub/log.ts `http.*`) takes
 // these lists as the only values its fields accept, so a request's path, query, headers or body
@@ -15,7 +15,7 @@ export const ROUTES = [
   "asset",
   /** A file of the UI's build at the root, such as `/manifest.webmanifest`. */
   "file",
-  /** `/healthz`: `ok`, for doctor and for other local users (A2 3.8.5). */
+  /** `/healthz`: `ok`, for doctor and for other local users. */
   "healthz",
   /** `/.well-known/ttasks`: `{"app":"ttasks","protocol":1}`. */
   "well_known",
@@ -80,7 +80,7 @@ export const REFUSALS = [
   "capacity",
   "blocked",
   "timeout",
-  /** Not HTTP/1.1 (A2 3.8.1). */
+  /** Not HTTP/1.1. */
   "version",
   /** A header the checks read came twice. */
   "repeated",
@@ -98,7 +98,7 @@ export type HttpClass = (typeof HTTP_CLASSES)[number];
 /** The registry entries, the only names an `op` route's `entry` field may carry. */
 export const ENTRY_NAMES: readonly string[] = registry.map((entry) => entry.name);
 
-/** How the listener's port was chosen (A2 3.8.2). */
+/** How the listener's port was chosen. */
 export const PORT_OUTCOMES = ["persisted", "first", "moved", "blocked", "none"] as const;
 type PortOutcome = (typeof PORT_OUTCOMES)[number];
 
@@ -143,7 +143,7 @@ export type HttpEvent =
   | { readonly ev: "http.feed_failed"; readonly stage: "snapshot" | "batch" | "poll" }
   | { readonly ev: "http.grants_failed"; readonly stage: "load" | "write" }
   | { readonly ev: "http.holder_check_failed"; readonly os: "linux" | "windows" | "macos" }
-  /** A sighting (A2 3.8.2 step 3) or a first start's port could not be written. */
+  /** A sighting or a first start's port could not be written. */
   | { readonly ev: "http.port_write_failed"; readonly stage: "sighting" | "persist" }
   /** A request answered 500: the error's class and code (hub/crash.ts), never its message. */
   | {

@@ -1,4 +1,4 @@
-// The JSON splice of TTasks's entry (A3 3.13.2, 3.13.3, M4.05): one member in, the same member
+// The JSON splice of TTasks's entry: one member in, the same member
 // out, and every other byte as it was, in each layout a person or an app writes.
 import { describe, expect, test } from "vitest";
 import { addEntry, removeEntry } from "./json-edit.ts";

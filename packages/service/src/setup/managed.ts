@@ -1,4 +1,4 @@
-// Managed targets (A3 3.12): a file another tool generates or keeps, which setup must not edit,
+// Managed targets: a file another tool generates or keeps, which setup must not edit,
 // because the next reinstall or checkout would overwrite the change, or the change would land in
 // that tool's source. Rules 1 (a link) and 2 (a "generated" mark near the top) are judged where the
 // file is read (agents.ts). This file holds the other two:

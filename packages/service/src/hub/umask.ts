@@ -1,4 +1,4 @@
-// The process's umask at a start (A2 3.2.2 rule 5). TTasks gives every file
+// The process's umask at a start. TTasks gives every file
 // and folder it creates an exact mode, but a new folder is made first and opened again to set its
 // mode: a umask that takes away one of the person's own bits (0400, 0200, 0100) breaks that half-way
 // and leaves a folder the person cannot use. That is no configuration worth supporting, so the

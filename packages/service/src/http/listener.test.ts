@@ -1,6 +1,6 @@
-// The UI listener over real sockets on ephemeral ports (A2 3.8.1, 3.8.3, 3.8.4; A2 5 "HTTP check
-// matrix", "CSP", "DNS rebinding simulation"; A7 3.9 M2.12 "No response registers a service
-// worker"). Node clients send exactly what a browser sends, and requests a browser never sends.
+// The UI listener over real sockets on ephemeral ports: the HTTP check matrix, CSP, DNS
+// rebinding, and no response registers a service worker. Node clients send exactly what a browser
+// sends, and requests a browser never sends.
 // The listener's own timers are virtual (test/clock.ts), so no test waits on wall-clock time.
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, test } from "vitest";
@@ -142,7 +142,7 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
         expect(file.status).toBe(200);
         expect(file.headers["cache-control"]).toContain("immutable");
         expect(file.headers["content-security-policy"]).not.toContain("nonce");
-        // v1 registers no service worker (A2 3.8.6): the shell never asks for one.
+        // v1 registers no service worker: the shell never asks for one.
         expect(file.body).not.toContain("serviceWorker");
         const digest = createHash("sha384").update(file.body, "utf8").digest("base64");
         expect(integrity).toBe(`sha384-${digest}`);
@@ -686,7 +686,7 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
       }
       for (const c of silent) expect(await c.closed).toBe("");
       await expect.poll(() => s.app.connectionCount, { timeout: 30_000 }).toBe(0);
-      // Node's own deadlines are the configured ones (A2 3.8.1).
+      // Node's own deadlines are the configured ones.
       expect(s.listener.deadlines).toEqual({
         headersMs: 10_000,
         requestMs: 30_000,

@@ -1,4 +1,4 @@
-// A query planned against a space (A3 3.9.1–3.9.3): the ranked list of at most SEARCH_IDS IDs as one
+// A query planned against a space: the ranked list of at most SEARCH_IDS IDs as one
 // statement, with every value bound as a parameter.
 //
 // Safe execution. The statement is built from this module's fragments only; every value of the
@@ -12,11 +12,11 @@
 //   stays within one text. A learning is one text: there the groups are ANDed in one expression.
 //   The last term gets FTS5's prefix `*` when it is an unquoted word of at least two characters,
 //   the shortest prefix the index keeps (`prefix = '2 3'`): a one-letter prefix would rank most of
-//   the space, the broad case A1 3.12 warns about.
+//   the space, the broad case.
 // - Negated words exclude every task (or learning) with a matching document: a NOT IN over its
 //   own MATCH, so `-word` works alone, where FTS5's binary NOT cannot.
 // - With text, a task's score is its best document's `-bm25(10, 3, 2)` (×1.2 for the task's own
-//   document) times A3 3.9.3's boosts; ties go to the most recent change, then the ID. Without
+//   document) times the boosts; ties go to the most recent change, then the ID. Without
 //   text, the order is due date (none last), priority, most recent change, ID. `sort:effort` puts
 //   the effort scale's order before either, tasks without an effort last.
 // - Agents see documents with audience `all` only, in matches, negations, snippets and `has:notes`.
@@ -434,7 +434,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
         case "inbox":
           return "t.inbox = 1";
         case "focus":
-          // Starred for today or a day before, as the Focus view shows it (A5 3.4).
+          // Starred for today or a day before, as the Focus view shows it.
           return `t.focus_on IS NOT NULL AND t.focus_on <= ${b.bind(ctx.today)}`;
         case "overdue":
           return `t.lifecycle = 'active' AND ${dueAgainst("<", ctx.today, ctx, b)}`;
@@ -495,7 +495,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       const creator = "EXISTS (SELECT 1 FROM actors x WHERE x.id = t.created_by AND ";
       if (value === "user") return `${creator}x.kind = 'human')`;
       if (value === "agent") return `${creator}x.kind IN ('agent', 'routine'))`;
-      // agent:<instance>: an actor of that instance, unbound or in one of its sessions (A3 3.7.4).
+      // agent:<instance>: an actor of that instance, unbound or in one of its sessions.
       const label = `agent:${term.value.slice("agent:".length)}`;
       return (
         `${creator}x.kind IN ('agent', 'routine') AND (x.label = ${b.bind(label)} ` +
@@ -535,7 +535,7 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
     case "id": {
       if (term.value.startsWith("t_")) return `t.id = ${b.bind(term.value)}`;
       const [prefix = "", number = "0"] = term.value.toUpperCase().split("-");
-      // Another space's prefix is never a task here (A1 3.3).
+      // Another space's prefix is never a task here.
       return `t.ref = ${b.bind(Number(number))} AND ${b.bind(prefix)} = ${b.bind(v.refPrefix)}`;
     }
   }
@@ -665,7 +665,7 @@ const LIFECYCLES: Readonly<Record<Scope, string | null>> = {
 const TASK_TEXT = "('task', 'note', 'log', 'learning')";
 const BM25 = "-bm25(search_fts, 10.0, 3.0, 2.0)";
 
-/** Plans `query` as the ranked list of the search's first page (A3 3.9.3). */
+/** Plans `query` as the ranked list of the search's first page. */
 export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
   const b = new Binder();
   const groups = positiveGroups(query);
@@ -725,7 +725,7 @@ export function planSearch(query: Query, ctx: PlanContext): SearchPlan {
     return { kind: "tasks", sql, params: b.params, match: null };
   }
 
-  // A3 3.9.3's boosts. A change in the last 7 days: commit instants never go back (A1 3.9), so
+  // The boosts. A change in the last 7 days: commit instants never go back, so
   // the newest commit before the cutoff splits the history once for every candidate.
   const boosts = [
     "CASE WHEN t.lifecycle = 'active' THEN 1.5 ELSE 1.0 END",

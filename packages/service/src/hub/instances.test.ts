@@ -1,4 +1,4 @@
-// The service's side of `ttasks setup instances` (A4 3.2, A2 3.2.4): only the user's class writes,
+// The service's side of `ttasks setup instances`: only the user's class writes,
 // an entry machine.toml's reader would drop is refused before anything is written, an ID the
 // machine has is refused, the record comes first and goes with the entry, and after every call,
 // one that failed on a full disk included, the live instances are the file's. Against a temporary
@@ -105,7 +105,7 @@ describe("[A4.3.2.setup.instances-service] the service writes and takes back [[i
     expect(existsSync(toml)).toBe(false);
     expect(existsSync(join(h.stateDir, INSTANCES_RECORD))).toBe(false);
 
-    // As the product makes it: 0600, whatever the umask (A2 3.2.2 rule 5).
+    // As the product makes it: 0600, whatever the umask.
     writeFileSync(toml, "# mine\n[http]\nport = 7713\n", { mode: 0o600 });
     expect(await add({ entries: [codex()] }, "cli-interactive")).toEqual({ added: ["codex"] });
     expect(h.live.map((i) => i.id)).toEqual(["codex"]);
@@ -126,7 +126,7 @@ describe("[A4.3.2.setup.instances-service] the service writes and takes back [[i
     expect(h.live).toEqual([]);
     expect(h.events).toEqual(["config.instances_changed", "config.instances_changed"]);
 
-    // The T3 instance as setup instances proposes it (A4 3.2): no profile or model of its own.
+    // The T3 instance as setup instances proposes it: no profile or model of its own.
     const t3 = {
       id: "t3",
       target: "t3",

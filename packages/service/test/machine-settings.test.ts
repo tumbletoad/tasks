@@ -1,4 +1,4 @@
-// Settings for this machine over the page's routes (A7 M5.11): the theme and the single-letter
+// Settings for this machine over the page's routes: the theme and the single-letter
 // keys are machine preferences in machine.toml, the person's own lines and comments kept; every
 // open tab's feed follows a change, a new tab gets them after `hello`, and the shell paints the
 // theme from the first byte. Open's terminal: which one and why, the ones found here, a choice

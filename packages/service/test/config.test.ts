@@ -1,4 +1,4 @@
-// The hub reads machine.toml (A2 3.2.4, M2.06): it hosts the enabled
+// The hub reads machine.toml: it hosts the enabled
 // [[spaces]], takes [log] level, leaves a section it does not read as it is, and refuses a file it cannot start
 // with (64) with a line that names the key and code but no value. Its problems are acted on after
 // service.lock, so a second start still exits 73. Temporary homes and fixture spaces only.
@@ -119,7 +119,7 @@ describe("[A2.3.2.4.hub.spaces] the hub hosts machine.toml's spaces and refuses 
       });
       running.push(service);
       await service.spacesSettled;
-      // A disabled entry is the person's closed space: listed closed, not opened (A2 3.1).
+      // A disabled entry is the person's closed space: listed closed, not opened.
       expect(service.spaces()).toEqual([
         { entry: 0, state: "closed" },
         { entry: 1, state: "open", id: work.space.spaceId },
@@ -241,7 +241,7 @@ function snapshot(dir: string): Record<string, string> {
 
 /**
  * `after` is `before` byte for byte, and nothing is new but the sidecars a read-only open of a
- * closed WAL space leaves (A1 3.1): an empty -wal and the -shm.
+ * closed WAL space leaves: an empty -wal and the -shm.
  */
 function expectUnchanged(before: Record<string, string>, after: Record<string, string>): void {
   const sidecars = ["space.db-wal", "space.db-shm"];
@@ -270,7 +270,7 @@ function homeWith(root: string, label: string, machine: Id<"m">): string {
 const spacesToml = (entries: readonly { id: string; path: string }[]): string =>
   entries.map((e) => `[[spaces]]\nid = "${e.id}"\npath = ${lit(e.path)}\n`).join("\n");
 
-describe("[A2.3.2.4.hub.space-id] a [[spaces]] entry opens only the space its ID names (review R2-5)", () => {
+describe("[A2.3.2.4.hub.space-id] a [[spaces]] entry opens only the space its ID names", () => {
   test(
     "the right ID opens; another ID is unavailable(other_space), the folder as it was and its writer.lock free",
     async () => {

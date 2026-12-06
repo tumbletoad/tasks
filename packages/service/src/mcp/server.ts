@@ -1,8 +1,8 @@
-// The MCP server of one connection (A3 3.3): the official SDK's low-level server, built fresh for
-// each connection from one factory, as M0 qualified it (row A07: one server object cannot answer
-// both eras; one factory, one server per connection can). It serves precompiled JSON: the tool
+// The MCP server of one connection: the official SDK's low-level server, built fresh for
+// each connection from one factory: one server object cannot answer
+// both eras; one factory, one server per connection can. It serves precompiled JSON: the tool
 // list from contracts' generated file and the server instructions, the same for every connection.
-// Tools only (A3 3.3 "Methods"): no resources, prompts, sampling, elicitation, roots or
+// Tools only: no resources, prompts, sampling, elicitation, roots or
 // `list_changed`. A tool call goes to `call`, which the endpoint wires to the request path.
 import { PRODUCT_ID } from "@ttasks/brand";
 import {
@@ -15,7 +15,7 @@ import { BUILD } from "../hub/build.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
 import { TOOLS, toolEntry } from "./tools.ts";
 
-/** A tool result: one text item, an error flagged (A3 3.3 "Results"). */
+/** A tool result: one text item, an error flagged. */
 export type ToolResult = CallToolResult & {
   readonly content: [{ readonly type: "text"; readonly text: string }];
 };
@@ -37,7 +37,7 @@ export type Working = (id: string | number) => () => void;
 
 /**
  * Builds the server of one connection. Its answers depend on nothing about the connection. It is
- * the SDK's low-level server: A3 3.3 serves precompiled JSON through request handlers, while the
+ * the SDK's low-level server: it serves precompiled JSON through request handlers, while the
  * high-level McpServer the SDK steers to registers each tool with its own schema and builds the
  * list itself, which would make the served list the SDK's rather than the generated one.
  */

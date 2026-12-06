@@ -1,5 +1,5 @@
-// history.undo and history.redo through the request path (A1 3.10.1, A3 3.2.3, 3.5; A5 3.12; A7
-// 3.10 M3.02): the user's only, the tasks a change changed back, A1's undo codes as the registry's,
+// history.undo and history.redo through the request path: the user's only, the tasks a change
+// changed back, storage's undo codes as the registry's,
 // and a change someone else's newer work keeps, named with who. A service in this process,
 // fixture text and temporary folders only.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";

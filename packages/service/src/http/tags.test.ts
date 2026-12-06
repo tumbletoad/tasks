@@ -1,4 +1,4 @@
-// The page's tags as a browser reads them (A2 3.8.3, 3.13): the one reader of the service's check
+// The page's tags as a browser reads them: the one reader of the service's check
 // of a built page and doctor's self-test. Every spelling a build may write gives the same value.
 import { describe, expect, test } from "vitest";
 import { metaContent, startTags } from "./tags.ts";

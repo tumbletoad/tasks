@@ -1,4 +1,4 @@
-// `ttasks service install|uninstall|start|stop|restart|status` (A2 3.3.5) as functions over a
+// `ttasks service install|uninstall|start|stop|restart|status` as functions over a
 // ServiceContext.
 //
 // install and uninstall first make a plan: the exact steps, which the entry shows as the preview
@@ -13,7 +13,7 @@
 // before it acts, with nothing else read in between, and reads it again afterwards (applyPlan).
 // What that prevents and what it only detects is the decision's "guarantee".
 //
-// start goes through the OS (A2 3.3.5, 3.5 rule 5) and never runs `ttasks serve` in this process's
+// start goes through the OS and never runs `ttasks serve` in this process's
 // tree, except where nothing else can start it: Linux without this install's unit (no user manager,
 // or no unit installed: setsid), and Windows without Explorer in this session (detached). Both wait
 // for a ready service that completes a handshake. A Linux install takes over a service started by
@@ -491,7 +491,7 @@ const WANTS = "default.target.wants";
  * inside the home folder, systemd's `default.target.wants` (enable creates it), and the Run key
  * with the keys above it below `HKCU\Software\<name>`. Never a folder of the data folder: on macOS
  * install makes `<state>/logs` when launchd needs it, but does not note it, so uninstall leaves it
- * (A2 3.2.1: nothing in the data folder is removed unasked).
+ * (nothing in the data folder is removed unasked).
  */
 function creatable(ctx: ServiceContext): { folders: Set<string>; keys: Set<string> } {
   const folders = new Set<string>();
@@ -571,7 +571,7 @@ function remember(ctx: ServiceContext, made: Partial<Created>): void {
     folders: [...new Set([...now.folders, ...folders])],
     keys: [...new Set([...now.keys, ...keys])],
   };
-  // Never written into a state folder another user could change (A2 3.2.2 rule 5).
+  // Never written into a state folder another user could change.
   refuseUnsafeState(
     ensurePrivateDir(ctx.layout.state),
     `${verbFor("install")} does not write its note of what it created there`,
@@ -633,7 +633,7 @@ export type Step =
   | { readonly do: "start" }
   /**
    * `startedByHand`: install takes over a service that runs without the unit, when one runs as the
-   * step runs (A2 3.3.3).
+   * step runs.
    */
   | { readonly do: "stop"; readonly startedByHand?: true };
 
@@ -653,7 +653,7 @@ export interface Plan {
 }
 
 /**
- * Refusals before anything is read or changed (A2 3.5 rule 4, 3.6.5; A6 3.16.1): root; an agent's
+ * Refusals before anything is read or changed: root; an agent's
  * shell for a command that changes whether and how the service runs (`operator`); an elevated or
  * uncheckable token and package identity for one that writes an OS entry (`entry`).
  */
@@ -751,7 +751,7 @@ export async function userManager(ctx: ServiceContext, call: Runner = ctx.run): 
   return result.code === 0;
 }
 
-/** loginctl's Linger for this user: read only. TTasks never enables it (A2 3.3.3). */
+/** loginctl's Linger for this user: read only. TTasks never enables it. */
 export async function linger(
   ctx: ServiceContext,
   options: RunOptions = {},
@@ -790,7 +790,7 @@ const createdNote = (ctx: ServiceContext) =>
 export async function planInstall(ctx: ServiceContext): Promise<Plan> {
   refuseIdentity(ctx, "install", { operator: true, entry: true });
   // Install creates folders and files in this process: a umask that takes away the person's own
-  // bits would leave them unusable (A2 3.2.2 rule 5). The service checks its own umask at its
+  // bits would leave them unusable. The service checks its own umask at its
   // start, which a service manager may set differently, so `start` does not judge this shell's.
   const umaskLine = umaskRefusal(
     (ctx.umask ?? (() => readUmask(ctx.platform)))(),
@@ -830,7 +830,7 @@ export async function planInstall(ctx: ServiceContext): Promise<Plan> {
       const wants = join(ctx.roots.unitDir, WANTS);
       const enable = systemctl("enable", ctx.names.unit);
       const wantsMissing = !existsSync(wants);
-      // A service of this install that runs without the unit, started by hand (A2 3.3.3), is
+      // A service of this install that runs without the unit, started by hand, is
       // stopped right before the unit starts: the unit takes it over, and its own start would
       // otherwise meet the running one's lock and exit 73. Whether one runs is decided when the
       // step runs, not at the preview: it may start, or still be starting, in between.
@@ -1344,7 +1344,7 @@ const VERSION_TEXT = {
   service_too_old: `A newer ${PRODUCT_NAME} is installed than the running service, so this command cannot talk to it. Restart the service (on Windows: sign out and in again).`,
 } as const;
 
-/** A probe that met a service of another protocol (A2 3.6.6): exit 7, the CLI's version class. */
+/** A probe that met a service of another protocol: exit 7, the CLI's version class. */
 function refuseVersion(probe: Probe): void {
   if (probe.answers) return;
   if (probe.reason === "restart_session" || probe.reason === "service_too_old") {
@@ -1365,7 +1365,7 @@ function unreachable(probe: Probe): ServiceCommandError {
 
 /**
  * Probes until the service answers ready, or the deadline passed. Each probe gets only the time
- * that is left, so the wait ends at the deadline (A2 3.3.5).
+ * that is left, so the wait ends at the deadline.
  */
 async function waitReady(
   ctx: ServiceContext,
@@ -1382,7 +1382,7 @@ async function waitReady(
   }
 }
 
-/** Probes while the service is starting without an endpoint yet (A2 3.3.6), until the deadline. */
+/** Probes while the service is starting without an endpoint yet, until the deadline. */
 async function waitAnswer(ctx: ServiceContext, deadline: number): Promise<Probe> {
   for (;;) {
     const probe = await ctx.probe(Math.max(1, deadline - Date.now()));
@@ -1400,7 +1400,7 @@ const csvRows = (text: string): string[][] =>
 
 /**
  * Whether Explorer runs in this process's session, so `explorer.exe <program>` starts the program
- * as the Run value does at sign-in (A2 3.5 rule 5). Session 0 (services, SSH) has none. `call`
+ * as the Run value does at sign-in. Session 0 (services, SSH) has none. `call`
  * runs tasklist; start passes one bounded by its deadline.
  */
 export async function explorerInSession(
@@ -1459,7 +1459,7 @@ function stillRunning(ctx: ServiceContext, what: string): ServiceCommandError {
 }
 
 /**
- * `ttasks service start` (A2 3.3.5): through the OS, then up to 15 s (20 s on Windows) for a ready
+ * `ttasks service start`: through the OS, then up to 15 s (20 s on Windows) for a ready
  * service that completes a handshake. It succeeds only with a ready service. One of this install
  * that is already ready is left as it is, one that is starting is waited for, and one that is
  * stopping is let end first, so a second service never starts only to exit 73.
@@ -1535,7 +1535,7 @@ export async function startService(ctx: ServiceContext, guard?: EntryGuard): Pro
         }
         via = "systemd";
       } else {
-        // No user manager, or no unit of this install (A2 3.3.3): a detached service in a session
+        // No user manager, or no unit of this install: a detached service in a session
         // of its own, which the end of this terminal or SSH session does not reach. Nothing
         // restarts it, and nothing starts it at sign-in.
         needProgram(ctx);
@@ -1608,10 +1608,10 @@ export async function startService(ctx: ServiceContext, guard?: EntryGuard): Pro
 const SYSTEMD_RUNNING = new Set(["active", "activating", "reloading", "deactivating"]);
 
 /**
- * `ttasks service stop` (A2 3.3.5): through the manager where one runs it (systemctl stop,
+ * `ttasks service stop`: through the manager where one runs it (systemctl stop,
  * launchctl kill TERM), else `service/shutdown {restart: false}` over the endpoint, which every
  * manager treats as a clean stop that it does not restart. A service still starting is waited for
- * until it can be asked (A2 3.3.6). Then it waits until the service's process has ended, not only
+ * until it can be asked. Then it waits until the service's process has ended, not only
  * its endpoint: a drain closes the endpoint first, removes service.json and exits last.
  *
  * The process to wait for is taken before anything is asked to stop, with its start time where
@@ -1743,7 +1743,7 @@ export function installedVersion(ctx: Pick<ServiceContext, "layout" | "platform"
 }
 
 /**
- * Install's takeover on Linux (A2 3.3.3), decided when its step runs: a service of this install
+ * Install's takeover on Linux, decided when its step runs: a service of this install
  * that the unit does not run (started by hand, or still starting so) is stopped, so that the unit's
  * own start, the next step, never meets its lock. The unit runs it only when systemd reports the
  * unit running with the service's own PID as its main process: a unit started while a service by
@@ -1995,9 +1995,9 @@ export type ServiceAnswer =
       readonly manager: string;
       readonly uptime_ms: number;
       readonly endpoint: "unix" | "pipe" | null;
-      /** The spaces as the service reports them (A2 3.3.5). */
+      /** The spaces as the service reports them. */
       readonly spaces: ServiceStatus["spaces"];
-      /** The UI's listener (A2 3.8.2): its port, whether it moved or is blocked; null: none. */
+      /** The UI's listener: its port, whether it moved or is blocked; null: none. */
       readonly http: NonNullable<ServiceStatus["http"]> | null;
       /** Whether background runs can be grouped, and why not; null from a service that hosts none. */
       readonly runs: NonNullable<ServiceStatus["runs"]> | null;

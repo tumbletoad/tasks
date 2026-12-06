@@ -1,4 +1,4 @@
-// `get_task`'s two views (A3 3.4.4, 3.9.6): the digest v0, bounded by A3's limits per part, and a
+// `get_task`'s two views: the digest v0, bounded by the registry's limits per part, and a
 // page of the sections asked for (pages.ts). Both are built by the request path from one snapshot,
 // so every face returns the same result; MCP's text is its rendering (mcp/render.ts).
 import { INSTRUCTIONS_SHOWN, isStarred, REQUEST_CHARS } from "@ttasks/contracts";
@@ -28,7 +28,7 @@ import {
   type TaskRead,
 } from "./read.ts";
 
-/** A3 3.9.6's limits of the digest, per part. The summary has none: it is one line, whole. */
+/** The limits of the digest, per part. The summary has none: it is one line, whole. */
 const DIGEST_LIMITS = {
   title: 200,
   /** Notes the user addressed to agents, each whole up to 1,000 characters. */
@@ -41,7 +41,7 @@ const DIGEST_LIMITS = {
   logChars: 240,
   sources: 5,
   sourceTitle: 100,
-  /** Not in A3's table: the agent's limit of an outcome (A3 3.4.8). */
+  /** Not in the registry's table: the agent's limit of an outcome. */
   outcome: 600,
   /** The first learnings, each whole up to the length an agent may write one. */
   learnings: 3,
@@ -81,7 +81,7 @@ export function requestText(body: string): { text: string; cut?: number } {
   return clipped(body, REQUEST_CHARS);
 }
 
-/** What the digest reads of the lists: A3 3.9.6's newest few. */
+/** What the digest reads of the lists: the newest few. */
 export const DIGEST_RANGES: {
   readonly instructions: EntryRange;
   readonly notes: EntryRange;
@@ -122,7 +122,7 @@ function subtasksOf(read: TaskRead): Record<string, unknown> {
   };
 }
 
-/** The digest of A3 3.9.6, v0, with where the task opens on this machine. */
+/** The digest, v0, with where the task opens on this machine. */
 export function digestOf(
   read: TaskRead,
   today: string,
@@ -135,7 +135,7 @@ export function digestOf(
     if (c.cut !== undefined) cut[name] = c.cut;
     return c.text;
   };
-  // Newest first, each whole: the digest stops at the first longer one (A3 3.9.6).
+  // Newest first, each whole: the digest stops at the first longer one.
   const instructions = wholeUpTo(
     read.instructions,
     (note) => text(note["body"]),
@@ -315,7 +315,7 @@ export function sectionsOf(
         break;
       case "outcome": {
         // The outcome's text (item 0), then the task's own learnings, each whole and keyed by its
-        // rank, so they page like a list and each comes back once (A3 3.4.4).
+        // rank, so they page like a list and each comes back once.
         const items: PageItem<unknown>[] =
           here?.kind === "after"
             ? []

@@ -1,4 +1,4 @@
-// The bridge imports only Node built-ins and its own package (A2 3.7.1), so it carries the few
+// The bridge imports only Node built-ins and its own package, so it carries the few
 // product names and folder rules it needs to find the service. This checks them against the
 // product's names (packages/brand) and the hub's own layout, so a rename or a layout change that
 // misses the bridge fails here.
@@ -55,7 +55,8 @@ describe("[A2.3.7.bridge.discovery] the bridge's names and folders are the produ
     expect(SERVICE_FILE).toBe(HUB_SERVICE_FILE);
     expect(KEY_FILE).toBe(HUB_KEY_FILE);
     expect(BRIDGE_BUILD).toEqual(BUILD);
-    // Every name the bridge copies is one of A3's markers or TTASKS_SPACE, under the product prefix.
+    // Every name the bridge copies is one of the agent markers or TTASKS_SPACE, under the product
+    // prefix.
     for (const name of MCP_CONTEXT_ENV) {
       expect([...AGENT_MARKERS, envVar("SPACE")]).toContain(name);
     }

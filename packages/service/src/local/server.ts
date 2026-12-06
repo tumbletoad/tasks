@@ -1,7 +1,7 @@
-// The service side of `ttasks-local/1` (A2 3.6). `serve` listens on the socket or pipe the hub
+// The service side of `ttasks-local/1`. `serve` listens on the socket or pipe the hub
 // chose, sends each new connection a challenge and nothing else, verifies the hello, and only
 // then sends its proof. It verifies the bind frame's proof over the transcript before it reads the
-// context, classifies the connection (A2 3.6.5), and answers the bind with a result whose proof
+// context, classifies the connection, and answers the bind with a result whose proof
 // covers the same transcript. Then it serves rpc mode from a handler table or hands mcp mode's
 // lines to the hub.
 //
@@ -67,7 +67,7 @@ import {
 import { isLive, type GrantStore } from "./grants.ts";
 
 export interface ServerLimits {
-  /** Longest line after the bind (A2 3.6.2: 8 MiB). */
+  /** Longest line after the bind (8 MiB). */
   readonly maxLineBytes: number;
   /** Every byte read before the client's proof verifies. */
   readonly helloMaxBytes: number;
@@ -75,7 +75,7 @@ export interface ServerLimits {
   readonly bindMaxBytes: number;
   /** From accept to a verified bind frame. */
   readonly handshakeTimeoutMs: number;
-  /** A refused handshake closes after this fixed delay (A2 3.6.3: 200 ms). */
+  /** A refused handshake closes after this fixed delay (200 ms). */
   readonly refusalDelayMs: number;
   /** Connections not yet authenticated, refusals in their delay included. */
   readonly maxPending: number;
@@ -125,14 +125,14 @@ export interface ConnectionInfo {
   readonly context: JsonObject;
 }
 
-/** The hub's answer to a bind (A2 3.6.3, 3.6.4). */
+/** The hub's answer to a bind. */
 export interface BindAnswer {
   /** The spaces and their states, for the bind result. */
   readonly spaces?: readonly unknown[];
   /** mcp mode: `{space, state}`, who the connection is (binding/). rpc mode: null. */
   readonly binding?: unknown;
   /**
-   * The grants row this connection uses. Revoking the row closes the connection (A2 3.2.5). The
+   * The grants row this connection uses. Revoking the row closes the connection. The
    * service checks the row in `grants` when the hook returns, in the same step that ties it to
    * the connection, so a row revoked while the hook ran, or one that is not live, binds nothing.
    */
@@ -154,11 +154,11 @@ export interface RpcContext {
   drained(): Promise<void>;
 }
 
-/** One rpc method. Throw contracts' AppError for A3's errors, or RpcError for protocol errors. */
+/** One rpc method. Throw contracts' AppError for registry errors, RpcError for protocol ones. */
 export type RpcHandler = (params: JsonObject, context: RpcContext) => unknown;
 export type RpcHandlers = Partial<Record<RpcMethod, RpcHandler>>;
 
-/** An mcp mode connection after its bind: whole lines both ways (A2 3.6.4). */
+/** An mcp mode connection after its bind: whole lines both ways. */
 export interface McpChannel {
   readonly connection: ConnectionInfo;
   /** Set it before the mcp hook returns. Each line is one message from the bridge. */
@@ -193,7 +193,7 @@ export const HANDSHAKE_FAILURES = [
   "grant_not_live",
   "closed",
 ] as const;
-/** An authenticated refusal of a bind (A2 3.6.6). */
+/** An authenticated refusal of a bind. */
 export const BIND_REFUSALS = [
   "client_too_old",
   "service_too_old",
@@ -201,7 +201,7 @@ export const BIND_REFUSALS = [
   "mode_unsupported",
 ] as const;
 
-/** Content-free events for the service log (A2 3.13). Every word is from a closed list. */
+/** Content-free events for the service log. Every word is from a closed list. */
 export type LocalEvent =
   | {
       readonly ev: "local.handshake_failed";
@@ -268,14 +268,14 @@ export const nodeTimers: StartTimer = (spec, fire) => {
 };
 
 export interface ServeOptions {
-  /** The socket path or pipe name the hub chose (A2 3.2.1, 3.4). The hub protects its folder. */
+  /** The socket path or pipe name the hub chose. The hub protects its folder. */
   readonly path: string;
   /** The 32 bytes of `ipc.key`. */
   readonly key: Uint8Array;
   /** The instance ID from `service.json`, new at every start. */
   readonly instance: string;
   readonly service: { readonly version: string; readonly build: string };
-  /** Capability strings for the bind result (A2 3.6.6). */
+  /** Capability strings for the bind result. */
   readonly capabilities?: readonly string[];
   /** rpc mode's methods. A method without a handler answers "method not found". */
   readonly handlers?: RpcHandlers;
@@ -305,7 +305,7 @@ export interface LocalServer {
   readonly connectionCount: number;
   /**
    * Stops listening and closes every connection. Resolves when all are closed. With `graceMs`
-   * (the hub's drain, A2 3.3.1), connections first finish for up to that long: one that is not
+   * (the hub's drain), connections first finish for up to that long: one that is not
    * authenticated ends at once, an rpc connection reads no new request and ends once its requests
    * in flight are answered and sent, an mcp connection ends once its output is sent. What is still
    * open after the grace is destroyed.
@@ -364,7 +364,7 @@ interface Shared {
 
 /**
  * Listens on `options.path` and serves `ttasks-local/1`. Rejects when the path is in use (a live
- * socket or pipe of that name): the hub then picks a new name (A2 3.4).
+ * socket or pipe of that name): the hub then picks a new name.
  */
 export async function serve(options: ServeOptions): Promise<LocalServer> {
   checkListenPath(options.path);

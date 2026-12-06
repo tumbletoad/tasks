@@ -1,4 +1,4 @@
-// Dates in inputs (A3 3.4.1): an ISO date, or a short phrase in the space's time zone. The phrases
+// Dates in inputs: an ISO date, or a short phrase in the space's time zone. The phrases
 // of this build are the common ones: today, tomorrow, +3d, +2w and a weekday (the next one, today
 // included). A phrase this build does not know is `invalid_input`, never a guess. Until a space
 // has its own time zone preference, the space's time zone is this machine's.

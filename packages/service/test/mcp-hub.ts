@@ -1,4 +1,4 @@
-// A home for a real service process with one space from machine.toml (A2 3.2.4): Mira,
+// A home for a real service process with one space from machine.toml: Mira,
 // prefix M, created with this home's machine as its authority, so the service opens it for
 // writing; and the agent homes its bridges name, registered with that service. For the tests that
 // drive the MCP endpoint through real bridge processes. Tests only.

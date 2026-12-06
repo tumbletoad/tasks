@@ -1,9 +1,10 @@
-// The candidate's own checks (A2 3.12.6 step 6): what a version must manage on this
+// The candidate's own checks: what a version must manage on this
 // machine before it may become `current`, beyond its files (doctor's integrity row) and its runtime
-// (the runtime gate). `ttasks install --finish` runs them before it switches current (M1.14), and so
+// (the runtime gate). `ttasks install --finish` runs them before it switches current, and so
 // does `ttasks doctor --self-test` from a version folder, the build's gate included.
 //
-//   candidate-space     a temporary space through A1's adapter: created by the space-admin worker,
+//   candidate-space     a temporary space through the storage adapter: created by the space-admin
+//                       worker,
 //                       one task written through a writer in a storage worker, then a backup whose
 //                       copy passes its integrity check
 //   candidate-endpoint  a temporary ttasks-local/1 endpoint of this version (a socket beside the
@@ -13,8 +14,8 @@
 //                       service: initialize and tools/list must be answered from its
 //                       lib/mcp-offline.json, with MCP frames only on stdout
 //
-// Each check works in a folder of its own below `<state>/tmp/` (A2 3.2.1) and removes it. None
-// touches a running service, its socket, its spaces or its files, so an update (M6) can test its
+// Each check works in a folder of its own below `<state>/tmp/` and removes it. None
+// touches a running service, its socket, its spaces or its files, so an update can test its
 // candidate while the old version still serves. Details name codes and fixed sentences only, never
 // a path or a value of the environment.
 import { randomBytes } from "node:crypto";
@@ -69,8 +70,8 @@ export interface CandidateOptions {
 export const CANDIDATE_TIMEOUT_MS = 60_000;
 
 /**
- * The folder each check works in: `<state>/tmp/candidate-<random>`, exactly 0700 whatever the umask
- * (A2 3.2.2 rule 5). `<state>` and its `tmp` are made 0700 when missing and judged first: a check
+ * The folder each check works in: `<state>/tmp/candidate-<random>`, exactly 0700 whatever the
+ * umask. `<state>` and its `tmp` are made 0700 when missing and judged first: a check
  * writes nothing into a folder another user can change (`unsafe_permissions`; `ttasks install
  * --finish` has said which and how to fix it before it runs the checks).
  */
@@ -119,7 +120,7 @@ const OS: Readonly<Partial<Record<NodeJS.Platform, MachineInfo["os"]>>> = {
   darwin: "macos",
 };
 
-/** A temporary space through A1's adapter, in the version's own worker threads. */
+/** A temporary space through the storage adapter, in the version's own worker threads. */
 export async function spaceCheck(options: CandidateOptions): Promise<CandidateCheck> {
   const id = "candidate-space";
   let dir: string;
@@ -207,7 +208,7 @@ export async function spaceCheck(options: CandidateOptions): Promise<CandidateCh
 /**
  * Where the temporary endpoint listens: on Windows a pipe of this install's prefix with a random
  * name; on Linux and macOS a socket in a private folder beside the folder the service's own socket
- * uses (A2 3.2.1), so a path that would be too long for the service is too long here as well.
+ * uses, so a path that would be too long for the service is too long here as well.
  */
 function endpointPath(
   options: CandidateOptions,
@@ -245,7 +246,7 @@ export async function endpointCheck(options: CandidateOptions): Promise<Candidat
   const instance = randomBytes(16).toString("hex");
   try {
     const run = async (): Promise<CandidateCheck> => {
-      // Beside the service's socket folder, never above it: exactly 0700 (A2 3.2.2 rule 5).
+      // Beside the service's socket folder, never above it: exactly 0700.
       if (place.dir !== undefined) makeDir(place.dir, 0o700, { recursive: false });
       const server = await serve({
         path: place.path,
@@ -341,7 +342,7 @@ export async function bridgeCheck(options: CandidateOptions): Promise<CandidateC
   } catch (error) {
     return { id, status: "fail", detail: `No temporary folder for the check: ${codeOf(error)}.` };
   }
-  // A helper of the runner (@ttasks/launch helpers.ts, A3 3.14), as every program doctor starts: it
+  // A helper of the runner (@ttasks/launch helpers.ts), as every program doctor starts: it
   // ends with what it started at its deadline and when this process exits.
   let helper: Helper;
   try {

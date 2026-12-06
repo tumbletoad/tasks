@@ -1,12 +1,12 @@
-// Setup's record of what it did in each agent home (A3 3.13.1): `<state>/setup/agents.json`,
+// Setup's record of what it did in each agent home: `<state>/setup/agents.json`,
 // 0600 in a 0700 folder, replaced atomically. One record per settings file (Claude Code's default
 // folder has two): the app, the home and its file, the instance, account and space the entry
 // names, the entry TTasks writes there, what its write made beside it (the file, the servers'
 // table, the bytes around the entry), and the agent-home grant. setupRecords reads it, saveRecord
 // and dropRecord put a record in its place.
 //
-// No copy of a file and no other key's value: these files hold other servers' secrets, and A3 3.13.1
-// step 5 forbids whole-file backups. What the record holds is TTasks's own entry as it intended to
+// No copy of a file and no other key's value: these files hold other servers' secrets, so
+// whole-file backups are not allowed. What the record holds is TTasks's own entry as it intended to
 // write it, which `--remove` compares with the file to take back only what is still exactly
 // TTasks's.
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { atomicWrite, ensurePrivateDir, type Judged } from "../hub/files.ts";
 
 /**
- * The apps setup registers TTasks in, by the name the bridge's `--app` carries (A3 3.13.2-3.13.4).
+ * The apps setup registers TTasks in, by the name the bridge's `--app` carries.
  * The Codex app and T3 Code read these apps' homes, so they have no entry of their own.
  */
 export const AGENT_APPS = ["claude-code", "codex", "claude-desktop"] as const;
@@ -66,7 +66,7 @@ export interface HomeRecord {
     readonly spacing: string | null;
     readonly ended?: string;
   };
-  /** The agent-home row in the service's grants table (A2 3.2.5), when the service made one. */
+  /** The agent-home row in the service's grants table, when the service made one. */
   readonly grant: string | null;
   readonly at: string;
 }

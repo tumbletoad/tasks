@@ -1,5 +1,5 @@
-// A task's compact row: the form the change feed carries and the page's lists draw (A5 3.6,
-// 3.15), and the read of finished tasks behind the page's Completed view, which gives the same
+// A task's compact row: the form the change feed carries and the page's lists draw, and the read of
+// finished tasks behind the page's Completed view, which gives the same
 // rows and one line of how each task ended. A column that is null in the space is left out. No
 // context, outcome or other long text is in it: only what a row shows of the task's children,
 // its first three sources, where it opens on the machine that serves it, whether a background run
@@ -35,7 +35,7 @@ import { foldersAbove, levelsAbove } from "./read.ts";
 
 const PREFIX_SQL = "SELECT ref_prefix FROM space WHERE one = 1";
 
-/** A source as a task's row shows it: its kind and its own text, never a label (A5 3.6). */
+/** A source as a task's row shows it: its kind and its own text, never a label. */
 interface CompactSource {
   readonly id: string;
   readonly kind: string;
@@ -119,7 +119,7 @@ export interface FeedHere {
   readonly platform: NodeJS.Platform;
 }
 
-/** At most this many sources ride on a task's row: the row shows three, then "+2" (A5 3.6). */
+/** At most this many sources ride on a task's row: the row shows three, then "+2". */
 const ROW_SOURCES = 3;
 
 /** The task's own live folders as JSON, newest first, with their machine's name. */
@@ -247,7 +247,7 @@ export function taskColumns(): string {
     "AND u.field = 'status' AND w.seq <> t.created_seq) ELSE c.at END FROM main.commits c " +
     "WHERE c.seq = json_extract(t.fp, '$.status') AND c.seq <> t.created_seq), n.created_at) " +
     "END AS waiting_since, " +
-    // What the row shows of the task's children (A5 3.6), turned into `sources`, `sources_more`
+    // What the row shows of the task's children, turned into `sources`, `sources_more`
     // and `place` by `taskRows`.
     "(SELECT json_group_array(json_object('p', x.position, 'id', x.id, 'kind', x.kind, " +
     "'title', x.title, 'who', x.who, 'ref', x.ref, 'key', x.source_key, 'url', x.url)) FROM " +

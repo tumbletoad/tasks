@@ -1,6 +1,6 @@
-// The service install (A2 3.3): `ttasks service install|uninstall|start|stop|status` and what they
+// The service install: `ttasks service install|uninstall|start|stop|status` and what they
 // write: the systemd user unit, the HKCU Run value, the LaunchAgent and the launchd wrapper,
-// named with the install ID. The CLI (M1.10) routes the `service` verb group to serviceEntry().
+// named with the install ID. The CLI routes the `service` verb group to serviceEntry().
 export {
   isServiceVerb,
   parseServiceArgs,

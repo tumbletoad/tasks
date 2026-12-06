@@ -1,4 +1,4 @@
-// `ttasks setup instances` (A4 3.2 "Detection proposes, the user confirms"): the service's side, as
+// `ttasks setup instances` (detection proposes, the person confirms): the service's side, as
 // rpc methods registered in the handler table (endpoint.ts), like `roots/*`.
 //
 //   instances/add     [[instance]] entries the person confirmed, live at once     (the user only)
@@ -6,9 +6,9 @@
 //                     exactly as written                                          (the user only)
 //
 // Detection runs in the CLI, in the person's session, because the agents' commands must be the
-// ones on the person's PATH (A3 3.13.1); the CLI sends the entries the person saw in its preview.
+// ones on the person's PATH; the CLI sends the entries the person saw in its preview.
 // The service writes them, because every edit of machine.toml but the first start's port is a
-// user-only operation in the service under `service.lock` (A2 3.2.4). The method table lets only
+// user-only operation in the service under `service.lock`. The method table lets only
 // `cli-interactive` call them and each handler checks the class again.
 //
 // The edit is machine.toml's own splice editor (config/edit.ts): an `append` per entry, every other
@@ -21,7 +21,7 @@
 //
 // Every call ends, whether it succeeded or failed, by setting the service's instances to those
 // machine.toml holds then, read as at start (`follow`; reloading the rest of machine.toml is not
-// built, A2 3.2.4): what Open offers is always what the file holds, also after a write whose
+// built): what Open offers is always what the file holds, also after a write whose
 // bookkeeping failed, and a retry ends consistent. Open offers them at the page's next snapshot.
 // Nothing in any agent app changes here: registering TTasks's tools in an agent home is `ttasks setup
 // agents`.
@@ -62,7 +62,7 @@ const MAX_ENTRIES = 16;
 /** The targets detection proposes an instance for and this command writes. */
 const TARGETS = ["claude-cli", "codex-cli", "t3"] as const;
 
-/** The keys an entry may have, in the order they are written (A4 3.2, detect.ts instanceEntry). */
+/** The keys an entry may have, in the order they are written (detect.ts instanceEntry). */
 const KEYS = [
   "id",
   "target",
@@ -200,7 +200,7 @@ function entryOf(value: unknown, at: number): Map<string, EditValue> {
     }
     entry.set("env", Object.fromEntries(values));
   }
-  // Reserved for L1 (A6): a command from another machine never uses an instance this writes.
+  // Reserved: a command from another machine never uses an instance this writes.
   if (remote_allowed !== undefined && remote_allowed !== false) {
     throw invalid(`${path}.remote_allowed`, "Expected false");
   }

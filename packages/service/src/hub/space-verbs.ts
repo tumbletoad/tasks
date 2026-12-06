@@ -1,4 +1,4 @@
-// The service's side of `ttasks space` (A2 3.10.1, A1 3.18): rpc
+// The service's side of `ttasks space`: rpc
 // methods `space/*`, registered in the handler table (endpoint.ts). Every one but those that only
 // read (`space/list`, `space/backups`) is a user-only operation: the method table lets only
 // `cli-interactive` call them, and each checks the class again, so another transport that reaches
@@ -7,39 +7,39 @@
 //   space/list      the registered spaces with their state and folder, and the default space
 //   space/create    a new space folder, then served          (createSpace, in a worker)
 //   space/open      serve a space folder while the service runs; `retry_migration` tries a failed
-//                   migration again (A1 3.17)
-//   space/close     close one space while the service keeps running (A1 3.1)
+//                   migration again
+//   space/close     close one space while the service keeps running
 //   space/forget    take a closed space off the list and out of machine.toml; no file is touched
 //   space/backup    a manual backup                           (backupSpace, kind manual)
 //   space/backups   the backups and leftovers of a space      (listBackups)
 //   space/export    an export bundle in `<space>/exports`     (exportBundle, backup or fork mode;
-//                   transfer waits for M3.08's machine keys and states)
+//                   transfer waits for the machine keys and states)
 //   space/restore   a backup or a bundle into a new folder,   (restoreBackup, then served)
 //                   a read-only copy, or in place, claimed    (SpaceManager.restoreInPlace)
 //                   with a new epoch; `latest` of a space:    (restoreLatest)
-//                   its newest backup that verifies, into a new folder (A1 3.2)
+//                   its newest backup that verifies, into a new folder
 //   space/rescue    the rows that can still be read, into     (rescueSpace)
-//                   `exchange/rescued/` (A1 3.2)
+//                   `exchange/rescued/`
 //   space/claim     claim a read-only copy                    (SpaceManager.claim)
 //   space/recover   play a rollback journal back              (SpaceManager.recover)
 //   view/rebuild    the space's readable files refreshed: each project's folder gets its current
 //                   name and every file is rendered again (SpaceManager.rebuildView). Nothing
 //                   they cannot prove they wrote is removed. Settings' Refresh is the same verb.
 //
-// A1 3.2: a space in a synced folder opens read-only until the person confirms the folder is
+// A space in a synced folder opens read-only until the person confirms the folder is
 // excluded from sync (`space/open` with `excluded`), and one on a network file system is never
 // written. A new folder for a space (create, restore into a new folder) is checked first: a
 // network file system is refused, and a new space in a synced folder opens read-only.
 //
-// The service opens machine.toml's `[[spaces]]` at start (A2 3.1), and the verbs record what they
+// The service opens machine.toml's `[[spaces]]` at start, and the verbs record what they
 // do there (space-records.ts), so what a person last did to a space holds after a restart: create,
 // open, a restore and a claim leave the space's entry enabled, close leaves it `enabled = false`.
-// An entry opens only as the one space it names (A2 3.2.4).
+// An entry opens only as the one space it names.
 //
 // A space is named by its folder, its ID or its name. A restored copy has its original's ID, but one
 // folder serves a space at a time (spaces.ts): opening a copy while another is served is refused
 // with what is open and how to look at the copy instead, so an ID or a name always means the folder
-// that serves the space (ops/copies.ts, A2 3.10.5).
+// that serves the space (ops/copies.ts).
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
@@ -74,7 +74,7 @@ import type { SpaceManager, SpaceView } from "./spaces.ts";
 import type { FolderCheck } from "./sync-folders.ts";
 
 /**
- * A6 3.5's warning at a claim: the copy becomes this machine's, and another machine that still
+ * The warning at a claim: the copy becomes this machine's, and another machine that still
  * has the space goes on without it.
  */
 export const CLAIM_WARNING =
@@ -105,7 +105,7 @@ export interface SpaceVerbsHost {
   readonly settingsDir: string;
   /** The spaces' backups folder beside the TTasks home (paths.ts Layout.backups). */
   readonly backups: string;
-  /** The machine's default space (A2 3.1), which `space/list` names. */
+  /** The machine's default space, which `space/list` names. */
   readonly defaultSpace?: () => string | undefined;
   /** Unsets the default when it names this space, which `space/forget` took off the list. */
   readonly clearDefault?: (id: string) => Promise<void>;
@@ -236,7 +236,7 @@ function claimFailure(error: unknown): AppError {
   return failure(error);
 }
 
-/** A storage failure, or a worker's code, as A3's error body. */
+/** A storage failure, or a worker's code, as the registry's error body. */
 function failure(error: unknown): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof AdminFailed || error instanceof StorageError) {
@@ -260,7 +260,7 @@ function latestFailure(error: unknown): AppError {
 }
 
 /**
- * What a crash can leave beside a space or in it, by name (A1 3.1, 3.18): a create's
+ * What a crash can leave beside a space or in it, by name: a create's
  * `.<slug>.creating-*` folder, a restore's `.<slug>.restoring-*` staging folder, the
  * `<slug>.replaced-*` folder a restore in place keeps, `.space.json.tmp-*` files, an export's
  * `exports/.export.tmp-*` work folder and a rescue's `exchange/rescued/.rescue.tmp-*` scratch
@@ -459,7 +459,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
   };
 
   /**
-   * A space by folder, ID or name (ops/copies.ts, A2 3.10.5): an absolute path is a folder and only
+   * A space by folder, ID or name (ops/copies.ts): an absolute path is a folder and only
    * a folder, so a space whose name looks like a path never stands in for the space at that path;
    * an ID or a name means the folder that serves the space, else the first one listed. A space not
    * served yet is found by the ID its entry names; it has no name until it is served.
@@ -574,7 +574,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       return oneAtATime(async () => {
         const taken = listed().flatMap((v) => (v.ref_prefix === undefined ? [] : [v.ref_prefix]));
         try {
-          // A1 3.2: never written on a network file system. In a synced folder the new space
+          // Never written on a network file system. In a synced folder the new space
           // opens read-only, with the words that say why.
           refuseNetwork(await manager.checkFolder(folder), "path");
           const created = await runAdmin({
@@ -586,7 +586,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
             machineId: host.machine.id,
             ownerLabel: "user",
           });
-          // The entry opens only as the space just made (A2 3.2.4), from now on also after a
+          // The entry opens only as the space just made, from now on also after a
           // restart: the folder was not there, so an entry it had names this space now.
           const entry = await manager.open(folder, spaceOf(created));
           const view = viewOf(entry);
@@ -600,10 +600,10 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     "space/open": async (params, cls) => {
       userOnly(cls);
       const folder = absolute(params, "path");
-      // "It is excluded, open anyway" (A1 3.2): the person confirms this folder is excluded from
+      // "It is excluded, open anyway": the person confirms this folder is excluded from
       // sync, for this machine and this folder.
       const excluded = flag(params, "excluded");
-      // A migration that failed is tried again, now, behind a new barrier backup (A1 3.17).
+      // A migration that failed is tried again, now, behind a new barrier backup.
       // Only the person asks for it: every copy it makes is one act of theirs.
       const retryMigration = flag(params, "retry_migration");
       if (!existsSync(folder)) {
@@ -823,7 +823,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           folder: manager.folderOf(view.entry),
           mode: mode as "backup" | "fork",
           withJsonl: flag(params, "with_jsonl"),
-          // A6 3.16.4: no file of an export comes from the secrets folder.
+          // No file of an export comes from the secrets folder.
           secretFolders: [join(host.settingsDir, "secrets")],
         });
         return done.kind === "export" ? { export: done.export } : {};
@@ -841,7 +841,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
         throw invalid("to", "Give either a new folder or the space to restore in place");
       }
       // `latest`: the newest backup of the space `of` that verifies, into a new folder. The way
-      // out of a database that fails its check (A1 3.2), whose restore in place is refused.
+      // out of a database that fails its check, whose restore in place is refused.
       if (backup === "latest") {
         if (to === undefined || !isAbsolute(to)) {
           throw invalid("to", "The latest backup is restored into a new folder");
@@ -1015,7 +1015,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       }
       // The folder must still hold the space its entry names. Its database cannot be read before
       // the journal is played back, so its space.json is what is checked, when it is there; the
-      // open after the recovery checks the database (A2 3.10.1).
+      // open after the recovery checks the database.
       const folder = manager.folderOf(view.entry);
       let named: string | undefined;
       try {

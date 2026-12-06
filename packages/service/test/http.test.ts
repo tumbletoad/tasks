@@ -1,8 +1,8 @@
-// The UI listener inside the real service (A2 3.3.1 "endpoint + HTTP bound" before ready, 3.8.2,
-// 3.8.4; A7 3.9 M2.12): service.json and status report it, a foreign port holder leaves no UI,
+// The UI listener inside the real service, bound before ready: service.json and status report it, a
+// foreign port holder leaves no UI,
 // every UI token revoked and the socket working, a busy persisted port moves for the run and back,
-// and the change feed over WebSocket with snapshot, batches, coverage and the cursor (A1 3.7).
-// Foreign holders are injected identities: no account is ever made. Ports are the OS's choice or
+// and the change feed over WebSocket with snapshot, batches, coverage and the cursor. Foreign
+// holders are injected identities: no account is ever made. Ports are the OS's choice or
 // ports the test holds itself; the listener's own timers are virtual (clock.ts).
 import fs, { mkdirSync, readFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
@@ -210,7 +210,7 @@ describe("[A2.3.8.http.hub] the listener in the service", () => {
       const user = await w.user();
       await user.call("space/open", { path: join(w.root, "s", "mira") }, { timeoutMs: 120_000 });
       expect(await user.call("op/call", { op: "space.status", input: {} })).toHaveProperty("as_of");
-      // ttasks open is refused with A2's message.
+      // ttasks open is refused with the service's message.
       const refused = await user.call("ui/mint_code", {}).then(
         () => undefined,
         (e: unknown) => errorOf(e),
