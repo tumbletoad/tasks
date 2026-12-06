@@ -337,7 +337,7 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
 });
 
 describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that restores", () => {
-  test("backup and fork mode, the bundle restored into a new folder, a transfer and a script refused", async () => {
+  test("backup and fork mode, the bundle restored into a new folder, another mode and a script refused", async () => {
     const folder = join(world.root, "s", "exported");
     const made = await user(["space", "create", "Exported", "--path", folder, "--json"]);
     expect(made.code, made.stdout + made.stderr).toBe(0);
@@ -375,7 +375,7 @@ describe("[A2.3.10.cli.space-export] ttasks space export writes a bundle that re
     const transfer = await user(["space", "export", folder, "--mode", "transfer", "--json"]);
     expect(transfer.code, transfer.stdout).toBe(2);
     expect(parsed(transfer.stdout)).toMatchObject({
-      error: { code: "invalid_input", hint: "It arrives with M3.08." },
+      error: { code: "invalid_input", data: { issues: [{ path: "mode" }] } },
     });
     expect((await world.tasks(["space", "export", folder, "--json"])).code).toBe(5);
     expect((await user(["space", "close", folder, "--json"])).code).toBe(0);

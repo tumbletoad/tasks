@@ -645,7 +645,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     });
   });
 
-  test("a write action needs a request_id, a project and, to change one, a base; mode propose waits for M4.02", async () => {
+  test("a write action needs a request_id, a project and, to change one, a base", async () => {
     const missing = await refusal(
       call(fx, script, "group.manage", { action: "create", path: "Garden" }),
     );

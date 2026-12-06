@@ -540,13 +540,12 @@ export async function spaceCommand(
         return 0;
       }
       case "export": {
-        const o = options(rest, ["--mode", "--to"], ["--with-jsonl"]);
+        const o = options(rest, ["--mode"], ["--with-jsonl"]);
         if (o.positional.length > 1)
           throw new UsageError(`${CLI_NAME} space export takes one <space>`);
         const result = await call("space/export", {
           space: await which(o.positional[0]),
           ...(o.values.has("--mode") ? { mode: o.values.get("--mode") } : {}),
-          ...(o.values.has("--to") ? { to: o.values.get("--to") } : {}),
           ...(o.set.has("--with-jsonl") ? { with_jsonl: true } : {}),
         });
         out(result, () => {
