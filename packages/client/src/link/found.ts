@@ -13,7 +13,7 @@ export const SEARCH_ALL = {
 } as const;
 
 /** A task as the answer gives it. */
-export interface FoundEntry {
+interface FoundEntry {
   readonly id: string;
   readonly ref: string;
   readonly title: string;

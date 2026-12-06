@@ -45,7 +45,7 @@ const sleep = (ms: number): Promise<void> =>
  * Sets the mode of the file or folder open at `fd` to exactly `mode` (POSIX). Windows keeps the
  * ACL the object inherited, so nothing happens there.
  */
-export function setModeOf(fd: number, mode: number, platform: NodeJS.Platform = process.platform) {
+function setModeOf(fd: number, mode: number, platform: NodeJS.Platform = process.platform) {
   if (platform !== "win32") fchmodSync(fd, mode);
 }
 

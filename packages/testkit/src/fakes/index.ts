@@ -17,13 +17,13 @@ const here = (name: string): string => fileURLToPath(new URL(`./${name}`, import
 export const FAKE_TERMINAL = here("terminal.ts");
 export const FAKE_SYSTEMD_RUN = here("systemd-run.ts");
 export const FAKE_SHELL = here("shell.ts");
-export const FAKE_AGENT = here("agent.ts");
+const FAKE_AGENT = here("agent.ts");
 /** A fake Claude Code or Codex CLI: any argv, steered by its environment (cli-agent.ts). */
 export const FAKE_CLI_AGENT = here("cli-agent.ts");
 /** A fake clipboard tool: what it reads on stdin goes to a file (clipboard.ts). */
 export const FAKE_CLIPBOARD = here("clipboard.ts");
 /** A fake `ttam query` that replays one of TTAM's recorded conversations (ttam.ts). */
-export const FAKE_TTAM = here("ttam.ts");
+const FAKE_TTAM = here("ttam.ts");
 
 /** TTAM's recorded conversations: with usage queries on, and with them off in its configuration. */
 export const TTAM_CONVERSATIONS = {

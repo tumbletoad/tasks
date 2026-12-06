@@ -84,7 +84,7 @@ export function readSaved(json: string | null): Saved | undefined {
 }
 
 /** Whether `message` is the hello of this protocol for the space the phone was paired for. */
-export function helloFor(message: unknown, space: string): message is Hello {
+function helloFor(message: unknown, space: string): message is Hello {
   if (!isRecord(message) || message["type"] !== "hello" || !isRecord(message["link"])) return false;
   const link = message["link"];
   return (

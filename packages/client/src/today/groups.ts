@@ -12,7 +12,7 @@
 import type { NodeRow, TaskRow } from "../store/rows.ts";
 import { childrenOf, isUnder, topLevel, trail, type Nodes } from "../store/tree.ts";
 
-export interface Section {
+interface Section {
   readonly key: string;
   /** The project's title; none for an area's tasks without a project. */
   readonly title?: string;
@@ -20,7 +20,7 @@ export interface Section {
 }
 
 /** The key of the one heading these groupings name: each app maps it to its own words. */
-export type GroupLabel = "group.nobody";
+type GroupLabel = "group.nobody";
 
 /** A list's group. `Label` is the keys its heading may take: an app's own groups add theirs. */
 export interface Group<Label extends string = GroupLabel> {
@@ -70,8 +70,7 @@ const byPosition = (a: { position: string; id: string }, b: { position: string; 
 const byStatusThenPosition = (a: TaskRow, b: TaskRow) =>
   rank(a.status) - rank(b.status) || byPosition(a, b);
 
-export const newestFirst = (a: TaskRow, b: TaskRow) =>
-  b.created_at - a.created_at || byPosition(a, b);
+const newestFirst = (a: TaskRow, b: TaskRow) => b.created_at - a.created_at || byPosition(a, b);
 
 /** An area's slot: the stored one (1 to 8), else its place in the order, wrapping after 8. */
 export function slotOf(area: NodeRow, index: number): number {

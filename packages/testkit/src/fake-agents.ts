@@ -195,7 +195,7 @@ if (args[1] === "get") {
 process.exit(2);
 `;
 
-export interface FakeAgentCall {
+interface FakeAgentCall {
   readonly tool: "claude" | "codex";
   readonly args: readonly string[];
   readonly env: {

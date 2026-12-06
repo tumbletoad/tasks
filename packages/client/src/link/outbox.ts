@@ -182,7 +182,7 @@ function freed(entry: Entry, base: string): Entry {
   return copy as unknown as Entry;
 }
 
-export const wordsOf = (change: Change): string =>
+const wordsOf = (change: Change): string =>
   change.kind === "finish" || change.kind === "reopen" ? change.title : change.text;
 
 export class Outbox {

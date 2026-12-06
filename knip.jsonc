@@ -19,6 +19,10 @@
       // which the app does not use.
       "ignoreDependencies": ["babel-preset-expo", "expo-updates"],
     },
+    "packages/brand": { "includeEntryExports": true },
+    "packages/client": { "includeEntryExports": true },
+    "packages/files": { "includeEntryExports": true },
+    "packages/projection": { "includeEntryExports": true },
     "packages/cli": { "entry": ["src/entry.ts"] },
     "packages/launcher-win": { "entry": ["test/stub/ttasks.mjs"] },
     "packages/runs": {
@@ -26,6 +30,7 @@
     },
     "packages/testkit": {
       "entry": ["src/fakes/{agent,cli-agent,clipboard,shell,systemd-run,terminal,ttam}.ts"],
+      "includeEntryExports": true,
     },
   },
   // Two names for one value on purpose: the CLI's name is the product's ID today, and a test build
