@@ -1,11 +1,11 @@
-// Launch records in the space database (A4 3.9, 3.16; A1 3.4): the v1 backend of A4's execution
+// Launch records in the space database: the v1 backend of the execution
 // store writes them only through `launch.create` and `launch.transition`, two operations of the
 // write path, so a launch's record, its history and its request's receipt commit together. This
 // module holds what the writer needs beyond its generic machinery: the statements, the launch
 // reference, the compare-and-set and evidence rules, and the reads the execution store makes.
 //
 // A launch is not a child of its task: its changes carry no task, it moves neither the task's
-// `touched` nor its projection, and it is never on an undo stack (A1 3.6).
+// `touched` nor its projection, and it is never on an undo stack.
 import type { Connection, Row } from "../driver.ts";
 import { StorageError } from "../errors.ts";
 import { isId, isNodeId, type Id, type RandomSource } from "../ids.ts";

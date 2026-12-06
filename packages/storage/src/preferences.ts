@@ -1,4 +1,4 @@
-// A space's preferences as readers take them (A1 3.16): every stored row through the registry of
+// A space's preferences as readers take them: every stored row through the registry of
 // @ttasks/contracts, so a value that does not fit its declared shape, a reset one and a newer
 // build's read as the declaration says (the default, or what its `salvage` takes), and no reader
 // keeps a parsing rule of its own. A stored key this build does not declare is kept in the table
@@ -63,7 +63,7 @@ export function scaleKeys(value: unknown): string[] {
   );
 }
 
-/** The keys of `tasks.statuses` or `tasks.effort_scale` as the registry reads them (A1 3.16). */
+/** The keys of `tasks.statuses` or `tasks.effort_scale` as the registry reads them. */
 export function listPreference(conn: Connection, key: ScaleKey): string[] {
   return scaleKeys(readSpacePreference(conn, key).value);
 }

@@ -1,5 +1,5 @@
-// Simulated SQLite builds for the start-up check (A1 5: "the start-up check against a build
-// without FTS5 (simulated), which must refuse to open"). A simulated build wraps a real driver and
+// Simulated SQLite builds for the start-up check, which must refuse to open on a build without
+// FTS5. A simulated build wraps a real driver and
 // answers the probes the way a build that lacks one capability would. Nothing here imports
 // vitest, so a test worker entry can load it.
 import type {
@@ -18,7 +18,7 @@ import { PROBE_SQL } from "../src/startup-check.ts";
 export const MISSING = ["fts5", "version", "json", "strict", "backup"] as const;
 export type Missing = (typeof MISSING)[number];
 
-/** The SQLite version the "version" build reports: one below A1's minimum of 3.45.0. */
+/** The SQLite version the "version" build reports: one below the minimum of 3.45.0. */
 export const OLD_VERSION = "3.44.2";
 
 /** A statement that returns fixed rows. */

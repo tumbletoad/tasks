@@ -1,4 +1,4 @@
-// Reading a backup's two files for a restore (A1 3.18 "Restore", steps 1 and 2). A reader holds
+// Reading a backup's two files for a restore. A reader holds
 // what it reads: it opens BOTH files, the `.db.gz` and its sidecar, before it reads either, and
 // reads only through those descriptors until it is done. Retention or a person may remove the
 // files meanwhile: the reader still reads the files it opened (a removed file's data stays while a

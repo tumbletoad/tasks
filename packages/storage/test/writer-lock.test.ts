@@ -1,4 +1,4 @@
-// One writer per space across processes (A2 3.4): writer.lock and writer.json, taken by every
+// One writer per space across processes: writer.lock and writer.json, taken by every
 // StorageWorker route that opens a space for writing and held for the writer's life. The second
 // process is a real child (lock-holder.ts); each test records the PIDs it starts and stops them.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -334,7 +334,7 @@ describe("[A1.5.writer.cross-process] one writer per space across processes: wri
     const { folder, backup } = await spaceWithBackup();
     const other = await holder("writer", folder);
     expect(other.ready).toEqual({ ready: true });
-    // writer.json names the holder (A2 3.4).
+    // writer.json names the holder.
     expect(readWriterHolder(folder)).toEqual({
       machine: FIXTURE_MACHINE.name,
       pid: other.pid,

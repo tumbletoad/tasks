@@ -1,4 +1,4 @@
-// Creating and opening a space folder (A1 3.1, 3.4, 3.5, 3.17): the folder and space.json, schema
+// Creating and opening a space folder: the folder and space.json, schema
 // 0.1 with epoch 1 and a random authority incarnation, and every refusal open makes.
 import { createHash } from "node:crypto";
 import { copyFileSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -185,7 +185,7 @@ const SIDECARS = ["space.db-shm", "space.db-wal"];
 /**
  * Checks that a refused open left the folder as it was: every file's bytes and the journal mode.
  * On a WAL database the read-only inspection creates the 0-byte -wal and the -shm and cannot
- * remove them (A1 3.1): nothing else may appear.
+ * remove them: nothing else may appear.
  */
 async function expectUntouched(
   folder: string,
@@ -255,7 +255,7 @@ describe("[A1.5.space.create-open] creating a space", () => {
     expect(manifest.space_id).toBe(space.spaceId);
   });
 
-  test("space.json is A1 3.1's manifest, written from the database", async () => {
+  test("space.json is the manifest, written from the database", async () => {
     const { folder, space } = await createFixtureSpace(folders.make());
     const text = readFileSync(join(folder, MANIFEST_FILE), "utf8");
     expect(text.endsWith("}\n")).toBe(true);
@@ -414,7 +414,7 @@ describe("[A1.5.space.create-open] opening a space", () => {
     });
     expect(await reopen()).toBe(true);
     expect(readFileSync(join(folder, MANIFEST_FILE), "utf8")).toBe(good);
-    // A stale format, as a migration whose rewrite failed leaves it, is repaired (A1 3.1, 3.17).
+    // A stale format, as a migration whose rewrite failed leaves it, is repaired.
     rewriteManifest(folder, (json) => {
       json["format"] = { major: 0, minor: 0 };
     });
@@ -1012,7 +1012,7 @@ describe("[A1.5.space.atomic-write] create's cleanup keeps the first error", () 
     expect(() =>
       createSpaceWith(checked, join(parent, "mira"), options, { io: failingRemove }),
     ).toThrow("random source failed");
-    // The staging folder stays under the name M1.10's cleanup looks for.
+    // The staging folder stays under the name the start-up cleanup looks for.
     expect(readdirSync(parent)).toEqual([
       expect.stringMatching(/^\.mira\.creating-[0-9a-f]{16}$/) as unknown as string,
     ]);

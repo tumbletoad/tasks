@@ -1,4 +1,4 @@
-// Short references (A1 3.3): `M-14` from the space's prefix and counter, `n2` and `l1` from per-task
+// Short references: `M-14` from the space's prefix and counter, `n2` and `l1` from per-task
 // ordinals, in the same form as the wire patterns of packages/contracts.
 import { patterns } from "@ttasks/contracts";
 import fc from "fast-check";

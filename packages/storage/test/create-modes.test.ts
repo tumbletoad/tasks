@@ -1,4 +1,4 @@
-// What storage's creation helpers set a mode on (A2 3.2.2 rule 5): only
+// What storage's creation helpers set a mode on: only
 // what this call created. A folder that was there, or that another process made in between, keeps
 // its mode; a lock file is never created by SQLite, whose mode would follow the umask; a copy into
 // a file that cannot be created leaves no stream behind.

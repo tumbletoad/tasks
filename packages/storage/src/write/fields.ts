@@ -1,4 +1,4 @@
-// A task's logical fields (A1 3.4): each maps to one or more columns and changes as a unit. Field
+// A task's logical fields: each maps to one or more columns and changes as a unit. Field
 // versions (`fv`), provenance (`fp`), bases, conflicts and change rows are all per logical field.
 // The column names here are the only ones the write path puts into SQL text, so no input can reach
 // a statement's text.
@@ -28,8 +28,8 @@ export const TASK_FIELDS = {
 export type TaskField = keyof typeof TASK_FIELDS;
 
 /**
- * The tables whose rows hold an `ext` map: each key of it is one logical field `ext.<key>` (A1
- * 3.4), whose versions sit in `fv` and `fp` like any field's. Only the prototype import wrote one,
+ * The tables whose rows hold an `ext` map: each key of it is one logical field `ext.<key>`,
+ * whose versions sit in `fv` and `fp` like any field's. Only the prototype import wrote one,
  * so no operation writes them now, but a row it imported still holds their versions.
  */
 export const EXT_TABLES: ReadonlySet<string> = new Set(["tasks", "areas", "projects", "sources"]);

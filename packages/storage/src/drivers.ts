@@ -10,7 +10,6 @@ export async function loadDriver(name: DriverName): Promise<SqliteDriver> {
     case "node:sqlite":
       return (await import("./node-sqlite.ts")).nodeSqliteDriver;
     case "better-sqlite3":
-      // The fallback arrives behind the same contract suite in M3.13 (A7 3.10).
       throw new StorageError(
         "STORAGE_UNSUPPORTED",
         "The better-sqlite3 driver is not part of this build",

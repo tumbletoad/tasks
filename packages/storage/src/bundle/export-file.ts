@@ -1,4 +1,4 @@
-// `export.json`, the description an export bundle carries of itself (A1 3.18): its mode, the
+// `export.json`, the description an export bundle carries of itself: its mode, the
 // snapshot's identity and facts, and the size and SHA-256 of every other file in the archive. A
 // restore or an import checks every file against it, and the snapshot against its facts.
 //
@@ -6,12 +6,12 @@
 //   mode                  backup | fork | transfer
 //   space_id, epoch, incarnation, seq
 //                         the snapshot's space, authority and last commit
-//   user_version          the snapshot's schema revision (A1 3.17's encoding)
+//   user_version          the snapshot's schema revision
 //   counts                rows per table in the snapshot
 //   created_at            when the export began, in milliseconds since 1970
 //   written_by            the app version that wrote it
 //   files                 {path: {sha256, size}} for every other file
-//   transfer_statement    a transfer bundle's statement (A6 3.5): M3.08 signs and verifies it
+//   transfer_statement    a transfer bundle's statement, as the caller gave it
 import { isId, type Id } from "../ids.ts";
 import { isAppVersion } from "../manifest.ts";
 import { inRange } from "../rows.ts";
@@ -21,13 +21,13 @@ export const EXPORT_FILE = "export.json";
 export const EXPORT_MARKER = "tasks_export";
 export const EXPORT_VERSION = 1;
 
-/** What an export is for (A6 3.5). */
+/** What an export is for. */
 export const EXPORT_MODES = ["backup", "fork", "transfer"] as const;
 export type ExportMode = (typeof EXPORT_MODES)[number];
 
 /**
- * A transfer bundle's statement (A1 3.18 "Transfer states", A6 3.5). This step carries it as the
- * caller gives it; M3.08 builds and signs it with the machine key and verifies it on import. It
+ * A transfer bundle's statement. This step carries it as the
+ * caller gives it. It
  * names at least the transfer and the machine it is for.
  */
 export interface TransferStatement {

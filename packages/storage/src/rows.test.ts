@@ -1,4 +1,4 @@
-// The integer domain and the row decoders (A1 3.4): a stored value
+// The integer domain and the row decoders: a stored value
 // outside its column's domain is refused as SPACE_INVALID, naming the column and never the value.
 import { patterns } from "@ttasks/contracts";
 import { describe, expect, test } from "vitest";

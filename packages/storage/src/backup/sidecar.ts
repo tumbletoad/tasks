@@ -1,4 +1,4 @@
-// Backup names and sidecars (A1 3.18). A backup is two files in a space's backups folder:
+// Backup names and sidecars. A backup is two files in a space's backups folder:
 //
 //   <kind>-<utc>-e<epoch>-s<seq>.db.gz   the compressed snapshot of space.db
 //   <kind>-<utc>-e<epoch>-s<seq>.json    its sidecar
@@ -36,7 +36,7 @@ export interface BackupSidecar {
   incarnation: Id<"ai">;
   /** The snapshot's `space.last_seq`. */
   seq: number;
-  /** The snapshot's PRAGMA user_version (A1 3.17's encoding). */
+  /** The snapshot's PRAGMA user_version. */
   user_version: number;
   /** The uncompressed database. */
   size: number;
@@ -191,7 +191,7 @@ export type SidecarRead =
 
 /**
  * Reads a sidecar, at most `maxBytes` of it (the policy's limit for any other file). A link or
- * anything but a regular file is invalid: a restore never follows one (A1 3.18).
+ * anything but a regular file is invalid: a restore never follows one.
  */
 export function readSidecar(path: string, maxBytes: number, io: FileIo = NODE_IO): SidecarRead {
   let isFile: boolean;
