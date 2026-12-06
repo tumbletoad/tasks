@@ -276,10 +276,12 @@ jobs:
   # A fresh machine of each platform installs the signed files with the release's own install
   # script, upgrades the previous build with it (a rehearsal), and has the installed product check
   # the archive itself. Installs go into the runner's home folder: the install script refuses a
-  # root below a folder that another account may rename. On Linux the one line a person runs then
-  # installs from the same files: its bootstrap (a release's install.sh, a rehearsal's
-  # install-test.sh) makes a throwaway account's daily install with its launcher entry, opens the
-  # window, and `ttasks uninstall` takes it away again (tests/desktop/smoke.ts).
+  # root below a folder that another account may rename. On Linux and macOS the one line a person
+  # runs then installs from the same files: its bootstrap (a release's install.sh, a rehearsal's
+  # install-test.sh) makes a daily install with its launcher entry or Mac app and its login
+  # service, opens the window, and `ttasks uninstall` takes it away again (tests/desktop/smoke.ts
+  # on Linux, for a throwaway account; tests/desktop/smoke-mac-install.ts on macOS, for the
+  # runner's own).
   install:
     needs: [plan, rehearse, sign]
     if: always() && needs.plan.result == 'success' && (needs.rehearse.result == 'success' || needs.sign.result == 'success')
@@ -295,6 +297,7 @@ jobs:
           - { os: ubuntu-24.04, platform: linux-x64 }
           - { os: ubuntu-24.04-arm, platform: linux-arm64 }
           - { os: windows-2025, platform: win-x64 }
+          - { os: macos-15, platform: darwin-arm64 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -327,6 +330,12 @@ jobs:
         run: |
           bash .github/apt-install.sh xvfb x11-utils libnss-wrapper
           xvfb-run -a pnpm desktop-smoke "$DIST"
+
+      - name: The one line installs the Mac app and its login service, and uninstalls
+        if: matrix.platform == 'darwin-arm64'
+        env:
+          DIST: ${{ runner.temp }}/signed/current
+        run: pnpm desktop-smoke-mac-install "$DIST"
 
       # Windows' per-user install from the same files with their own install script: the Start
       # menu entry, the PATH entry and the Apps entry read back, the installed window says ready

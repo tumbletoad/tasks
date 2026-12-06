@@ -19,7 +19,7 @@ import {
   releaseAssets,
   verifyRelease,
 } from "../../packages/service/src/version/release.ts";
-import { archiveName, RELEASE_PLATFORMS } from "../build/platforms.ts";
+import { archiveName, PLATFORMS } from "../build/platforms.ts";
 import {
   parseOpensshPublicKey,
   RAW_SIGNATURE,
@@ -381,7 +381,7 @@ export function checkReleaseFolder(
   if (signer === undefined) {
     throw new Refusal(`${SUMS_FILE} is not signed in both formats by a pinned release key.`);
   }
-  for (const platform of RELEASE_PLATFORMS) {
+  for (const platform of PLATFORMS) {
     const archive = join(dist, archiveName(version, platform));
     try {
       verifyRelease(archive, pinned, platform);
