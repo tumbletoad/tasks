@@ -48,7 +48,13 @@ function run(
   file: string,
   args: readonly string[],
 ): { status: number; stdout: string; stderr: string } {
-  const result = spawnSync(file, args, { env, encoding: "utf8", input: "", timeout: 600_000 });
+  // stdin is /dev/null: Node's stdin pipe is a socket on macOS, which `script` stops on.
+  const result = spawnSync(file, args, {
+    env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: 600_000,
+  });
   return { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -159,7 +165,11 @@ try {
 
   // 4. The uninstall, at a terminal (`script` gives it one), with the window still open.
   const removed = run("script", ["-q", "/dev/null", command, "uninstall", "--yes"]);
-  check("ttasks uninstall finishes", removed.status === 0, removed.stdout);
+  check(
+    "ttasks uninstall finishes",
+    removed.status === 0,
+    `exit ${String(removed.status)}\n${removed.stdout}\n${removed.stderr}`,
+  );
   check("the window closed", windowGone());
   check(
     "the app, the command, the program and the login entry are gone",
