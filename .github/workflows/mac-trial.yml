@@ -1,0 +1,62 @@
+name: mac trial
+
+# An experiment, never merged: the macOS jobs of check.yml and build.yml on a self-hosted runner.
+# Only this repository's own branches are sent there; the runner's own job-started hook refuses
+# every other job whatever this file says.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  part:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    name: pnpm ${{ matrix.run }} (mac)
+    runs-on: [self-hosted, macOS, ARM64, ttasks-trial]
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - verify --part checks
+          - verify --part product --shard 1/2
+          - verify --part product --shard 2/2
+    steps:
+      - name: What the job can see
+        run: |
+          echo "jit config in the job's environment: ${ACTIONS_RUNNER_INPUT_JITCONFIG:+present}${ACTIONS_RUNNER_INPUT_JITCONFIG:-absent}"
+          echo "secrets: none are referenced by this workflow"
+          echo "cores: $(sysctl -n hw.ncpu)"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ${{ matrix.run }}
+
+  build:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    name: build (darwin-arm64, mac)
+    runs-on: [self-hosted, macOS, ARM64, ttasks-trial]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
+      - run: pnpm build --platform darwin-arm64 --sign test --check-reproducible --work "${{ runner.temp }}/ttasks-build"
+      - run: |
+          for node in dist/darwin-arm64/*/runtime/node; do
+            codesign --verify --strict --verbose=2 "$node"
+            codesign -dv --verbose=2 "$node" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+            grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/codesign.txt"
+          done
+      - run: pnpm desktop-smoke-mac dist
