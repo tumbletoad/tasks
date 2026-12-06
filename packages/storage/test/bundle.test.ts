@@ -1980,7 +1980,7 @@ describe("[A1.5.bundle.secret-scan] the export's secret scan", () => {
 });
 
 /**
- * The nightly deep job (.github/workflows/nightly.yml) sets TTASKS_DEEP=1: the stress corpus at
+ * The nightly deep job (.github/workflows/full.yml) sets TTASKS_DEEP=1: the stress corpus at
  * its full size, which only a cost that grows with size can fail. Every check runs the same corpus
  * a hundredth that size, so a corpus the schema no longer takes fails on a pull request.
  */

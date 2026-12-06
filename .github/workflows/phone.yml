@@ -24,12 +24,15 @@ on:
   push:
     branches: [main]
     paths: *paths
+  workflow_call:
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name when full.yml calls this workflow, so a full run has a
+# group of its own: it never waits behind main's runs, nor they behind it.
 concurrency:
-  group: phone-${{ github.event.pull_request.number || github.ref }}
+  group: phone-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

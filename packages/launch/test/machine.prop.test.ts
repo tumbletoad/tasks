@@ -187,7 +187,7 @@ async function play(world: World, events: readonly Event[]): Promise<void> {
 }
 
 /**
- * The nightly deep job (.github/workflows/nightly.yml) sets TTASKS_DEEP=1 and runs the property
+ * The nightly deep job (.github/workflows/full.yml) sets TTASKS_DEEP=1 and runs the property
  * at its full counts; every check runs it at a fifth (in memory) and a third (on the database),
  * with a new seed each time. fast-check prints the seed and path of a failure.
  */

@@ -1,7 +1,7 @@
 name: nightly
 
-# The nightly job, on main: the 30-minute crash run per OS (pnpm crash, tests/crash/harness.ts),
-# and the deep runs of the property and model tests that every check runs smaller. A failure opens an issue, or comments on the one still open (the report job).
+# The full run (full.yml) on main, every night. A failure opens an issue, or comments on the one
+# still open (the report job).
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -15,78 +15,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  crash:
-    name: crash (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    # 30 minutes of rounds and 10 on the tree's writer, the round that is running when each
-    # ends, and the set-up.
-    timeout-minutes: 55
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      # Without the phone app (apps/phone): this job never builds, checks or tests it.
-      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
-
-      # A violation fails the job and prints the seed, the round, the kill and the invariant,
-      # and the command that replays it.
-      - run: pnpm crash --minutes 30
-      - run: pnpm crash --tree --minutes 10
-
-  # The tests that run deeper with TTASKS_DEEP=1: the bundle stress corpus at full size, and every
-  # test file that uses fast-check (scripts/fast-check-tests.ts) with a new seed, some at a deeper
-  # size: the launch state machine at 50,000 runs in memory and 300 on the database, the tree's
-  # generated replay at 300 sequences, the phone's outbox at 100, the readable files' model. Every
-  # check runs them with the test kit's fixed seed. A failure prints the line that replays it.
-  deep:
-    name: deep (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025]
-    env:
-      TTASKS_DEEP: "1"
-      DEEP_TESTS: >-
-        packages/storage/test/bundle.test.ts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      # Without the phone app (apps/phone): this job never builds, checks or tests it.
-      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
-
-      - shell: bash
-        run: echo "FAST_CHECK_TESTS=$(pnpm --silent exec node scripts/fast-check-tests.ts)" >> "$GITHUB_ENV"
-
-      # Linux under umask 002, as check.yml runs verify and for its reason: the default of a
-      # desktop with user private groups, where every file a person or a test makes is
-      # group-writable.
-      - if: runner.os == 'Linux'
-        run: umask 002 && pnpm exec vitest run --project product $DEEP_TESTS $FAST_CHECK_TESTS
-      - if: runner.os != 'Linux'
-        shell: bash
-        run: pnpm exec vitest run --project product $DEEP_TESTS $FAST_CHECK_TESTS
+  full:
+    uses: ./.github/workflows/full.yml
+    permissions:
+      actions: read
+      contents: read
 
   # A failed night is told in one open issue, so it is seen before the next release: a new issue,
   # or a comment on the one still open.
   report:
-    needs: [crash, deep]
+    needs: full
     if: ${{ failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
