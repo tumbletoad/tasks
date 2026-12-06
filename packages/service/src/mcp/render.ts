@@ -1,6 +1,5 @@
-// The compact text of each tool's result and of every error (A3 3.3 "Results", 3.4's examples,
-// 3.5's text form, 3.9.6's digest, 3.10's framing). The text is the entry's rendering of the
-// structured result that `op/call` returns, so every face reports the same outcome: the MCP
+// The compact text of each tool's result and of every error. The text is the entry's rendering
+// of the structured result that `op/call` returns, so every face reports the same outcome: the MCP
 // contract suite holds the two equal. text.ts frames stored text and fits the budget.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
@@ -107,7 +106,7 @@ const replayed = (result: { readonly replayed?: boolean | undefined }): string =
   result.replayed === true ? " (replayed)" : "";
 
 // ---------------------------------------------------------------------------------------------
-// space.status (A3 3.4.2)
+// space.status
 
 function sessionLine(session: Status["session"]): string {
   const on = session.on === "space" ? "the space" : session.on;
@@ -223,14 +222,14 @@ function statusParts(result: Status, surface: Surface): Part[] {
         `${section.name} (${String(kept)} of ${String(total)}${section.more === true ? "+" : ""}${section.above === undefined ? "" : `, ${String(section.above)} listed above`}):`,
       units: section.tasks.map((row) => [`  ${rowLine(row)}`]),
     });
-    // A routine is no task: checking one off is the person's, and get_task of it says so.
+    // A routine is no task: checking one off is the user's, and get_task of it says so.
     const routines = section.routines ?? [];
     if (routines.length > 0) {
       parts.push({
         data: true,
         total: routines.length + (section.routines_more ?? 0),
         title: (kept, total) =>
-          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by the person:`,
+          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by ${surface.face === "cli" && surface.person ? "you" : "the user"}:`,
         units: routines.map((r) => [
           `  ${join(r.ref, r.due < result.date ? `late, due ${r.due}` : `due ${withWeekday(r.due)}${r.at === undefined ? "" : ` ${r.at}`}`, r.title)}`,
         ]),
@@ -248,7 +247,7 @@ const statusMore = (surface: Surface): string =>
     : `Run ${CLI_NAME} status from a deeper folder, or with fewer --include sections.`;
 
 // ---------------------------------------------------------------------------------------------
-// task.get (A3 3.4.4, 3.9.6)
+// task.get
 
 type Slice = { readonly from: number; readonly to: number; readonly of: number };
 type Note = {
@@ -288,10 +287,10 @@ type Source = {
 
 const day = (at: string): string => at.slice(0, 10);
 
-/** A note the user addressed to agents: the only stored text presented as instructions (A3 3.10). */
+/** A note the user addressed to agents: the only stored text presented as instructions. */
 const isInstruction = (note: Note): boolean => note.for_agents && note.author === "user";
 
-/** What the digest left out of a text, said where the text ends (A3 3.9.6). */
+/** What the digest left out of a text, said where the text ends. */
 const withCut = (text: string, cut: number | undefined): string =>
   cut === undefined ? text : `${text}... (+${String(cut)} chars)`;
 
@@ -303,7 +302,7 @@ const rangeOf = (slice: Slice | undefined): string =>
 
 /**
  * The digest's notes the user addressed to agents, outside the data block, each whole: the request
- * path took them whole or not at all (A3 3.9.6), and the budget leaves out whole notes only, behind
+ * path took them whole or not at all, and the budget leaves out whole notes only, behind
  * the overflow line, which counts every note the digest does not show.
  */
 function instructionsPart(notes: readonly Note[], total: number, calls: Calls, ref: string): Part {
@@ -414,7 +413,7 @@ function trashLine(
     readonly deleted?: { readonly at: string; readonly by: string } | undefined;
   },
   asOf: string,
-  stepOf: StepOf | undefined,
+  stepOf: SubtaskOf | undefined,
   calls: Calls,
 ): string | undefined {
   if (task.deleted === undefined) return undefined;
@@ -448,7 +447,7 @@ function headerLine(
   },
   asOf: string,
   calls: Calls,
-  stepOf?: StepOf,
+  stepOf?: SubtaskOf,
 ): string {
   const trash = trashLine(task, asOf, stepOf, calls);
   // A task in the Trash is not open: the header says where it is instead.
@@ -497,7 +496,7 @@ function folderLine(task: DigestTask): string | undefined {
 
 /**
  * The folder's path and the project it comes from, or the machine it is on, and the folders above
- * it: text someone wrote, so it stands inside the data block (A3 3.10).
+ * it: text someone wrote, so it stands inside the data block.
  */
 const storedFolder = ({ folder, other_folders: above = [] }: DigestTask): string[][] => [
   ...(folder === undefined
@@ -886,14 +885,14 @@ function trailParts(
   ];
 }
 
-type StepOf = NonNullable<Digest["step_of"]>;
+type SubtaskOf = NonNullable<Digest["subtask_of"]>;
 
 /**
- * The tasks a step is a step of, nearest first, each with its pages, then the calls that read
- * them, outside the titles' data: never cut, so an agent handed a step always sees what
+ * The tasks a subtask is a subtask of, nearest first, each with its pages, then the calls that
+ * read them, outside the titles' data: never cut, so an agent handed a subtask always sees what
  * commissioned it.
  */
-function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
+function subtaskOfPart(above: SubtaskOf | undefined, calls: Calls): Part[] {
   if (above === undefined) return [];
   const pages = (n: number) => `${String(n)} page${n === 1 ? "" : "s"}`;
   return [
@@ -911,10 +910,10 @@ function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
 }
 
 /**
- * The user's notes to agents on the tasks a step is a step of, nearest first, outside the data
- * block as a level's are: they hold for the step too.
+ * The user's notes to agents on the tasks a subtask is a subtask of, nearest first, outside the
+ * data block as a level's are: they hold for the subtask too.
  */
-function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
+function subtaskInstructions(above: SubtaskOf | undefined, calls: Calls): string[] {
   return (above ?? []).flatMap((task) => {
     const mine = (task.instructions ?? []).filter(isNodeInstruction);
     const more = task.instructions_more ?? 0;
@@ -927,12 +926,15 @@ function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
   });
 }
 
-/** The user's notes to agents from above a task: its tasks' if it is a step, then the levels'. */
+/** The user's notes to agents from above a task: its tasks' if it is a subtask, then the levels'. */
 const aboveInstructions = (
-  result: { readonly step_of?: StepOf | undefined; readonly trail?: readonly Level[] | undefined },
+  result: {
+    readonly subtask_of?: SubtaskOf | undefined;
+    readonly trail?: readonly Level[] | undefined;
+  },
   calls: Calls,
 ): string[] => [
-  ...stepInstructions(result.step_of, calls),
+  ...subtaskInstructions(result.subtask_of, calls),
   ...levelInstructions(result.trail ?? [], calls),
 ];
 
@@ -1247,7 +1249,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
   const forAgents = aboveInstructions(result, calls);
   const parts: Part[] = [
     fixed(
-      headerLine(task, result.as_of, calls, result.step_of),
+      headerLine(task, result.as_of, calls, result.subtask_of),
       folderLine(task),
       sessionOfRead(result.bound, task.ref, calls.surface),
     ),
@@ -1270,7 +1272,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
         ...(task.brief === "" ? [] : [[`Brief: ${task.brief}`]]),
       ],
     },
-    ...stepOfPart(result.step_of, calls),
+    ...subtaskOfPart(result.subtask_of, calls),
     {
       data: true,
       units: [
@@ -1362,10 +1364,10 @@ function overviewSession(result: Overview, calls: Calls): string | undefined {
   if (calls.surface.face !== "mcp") {
     return calls.surface.person
       ? undefined
-      : `This shell is no session: name the task in the commands about one, and ${it} to log on it`;
+      : `Name the task in the commands about one, and ${it} to log on it: this shell is not its session`;
   }
   return result.bound
-    ? `Session: ${it}'s. ${log} without task or on logs on it; a call about a task names the task`
+    ? `Session: ${it}'s, so ${log} without task or on logs on it; a call about a task names the task`
     : `Pass on "${key}" to log on ${it}, and task on the calls about a task: this connection is not its session`;
 }
 
@@ -1417,13 +1419,13 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
     title: () => (units.length === 0 ? `${title} none` : title),
     units,
   });
-  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.step_of))];
+  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.subtask_of))];
   parts.push(fixed(sessionOfRead(result.bound, task.ref, calls.surface)));
   parts.push(...requestPart(result.request, calls, task.ref));
   const forAgents = aboveInstructions(result, calls);
   let byOthers: Note[] = [];
   if (sections.instructions !== undefined) {
-    // Only what the user wrote stands outside the data block as instructions (A3 3.10).
+    // Only what the user wrote stands outside the data block as instructions.
     const mine = sections.instructions.filter(isInstruction);
     byOthers = sections.instructions.filter((note) => !isInstruction(note));
     // "None" only when no instruction is on screen: under those from above it would read as
@@ -1442,9 +1444,9 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   }
   // The task's own first, then the levels above it, nearest first, as the digest has them.
   if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
-  // The title only names the task: A3 3.9.6's 200 characters, the rest said.
+  // The title only names the task: 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
-  parts.push(...stepOfPart(result.step_of, calls));
+  parts.push(...subtaskOfPart(result.subtask_of, calls));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
   if (sections.description !== undefined) {
     parts.push({
@@ -1570,7 +1572,7 @@ function routineRendered(result: Extract<TaskGet, { view: "routine" }>, calls: C
 }
 
 // ---------------------------------------------------------------------------------------------
-// task.search (A3 3.4.3, 3.9.4)
+// task.search
 
 type Search = OutputOf<"task.search">;
 
@@ -1578,10 +1580,10 @@ type Search = OutputOf<"task.search">;
 const BESIDE_SHOWN = 5;
 type SearchRow = Search["rows"][number];
 
-/** A3 3.9.4: a title is cut at 90 characters, a snippet at 100, a learning at 200. */
+/** A title is cut at 90 characters, a snippet at 100, a learning at 200. */
 const SEARCH_CUTS = { title: 90, snippet: 100, learning: 200 } as const;
 
-/** One search row (A3 3.9.4): a task, a learning, or a placeholder for what went since. */
+/** One search row: a task, a learning, or a placeholder for what went since. */
 function searchLine(row: SearchRow): string {
   const changed = "changed" in row && row.changed === true ? " *" : "";
   switch (row.kind) {
@@ -1770,7 +1772,7 @@ function searchRendered(
 }
 
 // ---------------------------------------------------------------------------------------------
-// task.add (A3 3.4.5), task.reopen (A3 3.4.9)
+// task.add, task.reopen
 
 type Added = OutputOf<"task.add">["tasks"][number] | OutputOf<"task.finish">["follow_ups"][number];
 
@@ -1778,7 +1780,7 @@ type Added = OutputOf<"task.add">["tasks"][number] | OutputOf<"task.finish">["fo
 const AMBIGUOUS_SHOWN = 3;
 
 /**
- * What became of the draft at `path` (A3 3.2.5, 3.4.5): created, or matched by its source key,
+ * What became of the draft at `path`: created, or matched by its source key,
  * with its reference or the references it matched, and whether its log entry was added. Only the
  * product's words and references, so the line is never cut and needs no data block; the draft's
  * title is the caller's own and is not echoed.
@@ -1852,7 +1854,7 @@ function heldLines(rows: readonly { held?: Held }[], at: string): string[][] {
 }
 
 /**
- * `add_tasks`' text (A3 3.4.5): the counts and every draft's line, never cut, then the warnings,
+ * `add_tasks`' text: the counts and every draft's line, never cut, then the warnings,
  * then which task holds each key a draft's source was linked without. A cut takes from the end, so
  * the held lines go first: each draft's own line already says how many of its sources were held,
  * and the warnings (one line for every group the call made) say what nothing else does. A cut says
@@ -1895,7 +1897,7 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
 }
 
 // ---------------------------------------------------------------------------------------------
-// group.manage (A3 3.4.10): names are data, counts are not
+// group.manage: names are data, counts are not
 
 type Groups = OutputOf<"group.manage">;
 
@@ -2012,7 +2014,7 @@ function groupsNext(result: Groups, organize: string, surface: Surface, cursor: 
 }
 
 // ---------------------------------------------------------------------------------------------
-// prefs.manage (A3 3.4.11): keys are the product's words, values are data
+// prefs.manage: keys are the product's words, values are data
 
 type Prefs = OutputOf<"prefs.manage">;
 
@@ -2320,7 +2322,7 @@ const cappedLink = (link: NodeLink): NodeLink => ({
 function noteRow(note: NodeNote, target: string, calls: Calls): string[] {
   const head = nodeNoteHead({ ...note, by: clip(note.by, NODE_CHARS.by) });
   if (isNodeInstruction(note)) {
-    return [`${head}the user's note to agents, given with the instructions on the first answer`];
+    return [`${head}the user's note for agents, given with the instructions on the first answer`];
   }
   return entryLines(
     head,
@@ -2380,7 +2382,7 @@ function nodeInstructionLines(result: NodeView, target: string, calls: Calls): s
     ...nodeInstructions(result.instructions ?? [], on, calls, 0, target),
     ...(older === 0
       ? []
-      : [`+${String(older)} older notes to agents on ${on}, not shown: the newest are above`]),
+      : [`+${String(older)} older notes for agents on ${on}, not shown: the newest are above`]),
     ...levelInstructions(result.above, calls),
   ];
 }
@@ -2525,7 +2527,7 @@ const counted = (n: number, word: string): string | false =>
 /** What went to the Trash with the tasks, or came back with them: ` with 1 subtask and 2 pages`. */
 function alongText(along: OutputOf<"task.delete">["along"]): string {
   if (along === undefined) return "";
-  const said = [counted(along.steps, "subtask"), counted(along.pages, "page")].filter(
+  const said = [counted(along.subtasks, "subtask"), counted(along.pages, "page")].filter(
     (part): part is string => part !== false,
   );
   return said.length === 0 ? "" : ` with ${said.join(" and ")}`;
@@ -2722,9 +2724,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         result.map === undefined
           ? undefined
           : mapRendered(result.map, result.task.ref, result.as_of, calls, "subtasks");
-      // The notes on the tasks a step is a step of have room of their own too: a step reads its own
-      // texts as it did before a note stood on its task.
-      const inherited = stepInstructions(result.step_of, calls);
+      // The notes on the tasks a subtask is a subtask of have room of their own too: a subtask
+      // reads its own texts as it did before a note stood on its task.
+      const inherited = subtaskInstructions(result.subtask_of, calls);
       const room =
         (map === undefined ? 0 : Math.ceil(map.bytes / BYTES_PER_TOKEN.result) + 1) +
         (inherited.length === 0
@@ -2788,7 +2790,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         : result.result === "no_change"
           ? `no change ${result.task} (already ${done(result.lifecycle)})`
           : `review ${result.task} · waiting for the user's check-off`;
-    // Every follow-up by its input path, never cut, without the caller's own title (A3 3.2.5).
+    // Every follow-up by its input path, never cut, without the caller's own title.
     return {
       parts: [
         fixed(
@@ -2815,7 +2817,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     return {
       parts: [
         fixed(`${head} · as_of ${result.as_of}${replayed(result)}`),
-        // A status is a key of the space's own list (A1 3.16), which a person or an agent wrote.
+        // A status is a key of the space's own list, which a person or an agent wrote.
         ...(result.result === "reopened"
           ? [{ data: true, fixed: true, units: [[`Status: ${result.status}`]] }]
           : []),
@@ -2862,7 +2864,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
 /** Whether `entryName` has a compact rendering. Every MCP tool has one (render.test.ts). */
 export const hasRenderer = (entryName: string): boolean => Object.hasOwn(RENDERERS, entryName);
 
-/** An entry's result as its compact text, within the entry's result budget (A3 3.2.5). */
+/** An entry's result as its compact text, within the entry's result budget. */
 export function renderResult(
   entryName: string,
   result: unknown,
@@ -2922,7 +2924,7 @@ function rendered(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Errors (A3 3.5): `error <code> (<reason>): <one sentence>. <hint>`, then the issues, then the
+// Errors: `error <code> (<reason>): <one sentence>. <hint>`, then the issues, then the
 // current values of a conflict and any candidate rows inside a data block.
 
 const WORD = /^[a-z][a-z_]{0,39}$/;
@@ -2972,7 +2974,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
         ),
       conflicts.length === 0
         ? undefined
-        : // A wrap-up or a key held whatever the base did not change since it (A3 3.4.8).
+        : // A wrap-up or a key held whatever the base did not change since it.
           `${CONFLICT_LEADS.get(data["reason"]) ?? "Changed since your base"}: ${conflicts
             .slice(0, 5)
             .map((c) => `${where(c)} (v${asText(c.version)})`)
@@ -2997,7 +2999,7 @@ export function renderError(body: ErrorBody, random?: Random): string {
       units: candidates.slice(0, 3).map((row) => [`- ${join(rowLine(row), row.under)}`]),
     });
   }
-  // Close names from the space (A3 3.5: stored values only in data.suggestions), as data.
+  // Close names from the space (stored values only in data.suggestions), as data.
   const suggestions = Array.isArray(data["suggestions"])
     ? (data["suggestions"] as unknown[]).filter((s): s is string => typeof s === "string")
     : [];

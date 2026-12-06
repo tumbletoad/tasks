@@ -16,6 +16,7 @@ import { createRoot } from "react-dom/client";
 import { redeem } from "./api.ts";
 import { App } from "./app/App.tsx";
 import { router } from "./app/router.tsx";
+import { settingsFrom } from "./app/settings-address.tsx";
 import { setWindowNotice } from "./app/WindowNotice.tsx";
 import { desktop } from "./desktop.ts";
 import { I18n } from "./i18n/intl.tsx";
@@ -62,4 +63,8 @@ void start();
 desktop?.onOpen((route) => {
   const path = pagePath(route);
   if (path !== undefined) router.history.push(path);
+});
+desktop?.onSettings(() => {
+  const to = settingsFrom(router.state.location);
+  if (to !== undefined) router.history.push(to);
 });

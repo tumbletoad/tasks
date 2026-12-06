@@ -57,7 +57,7 @@ export const ELECTRON_PIN = JSON.parse(
 ) as ElectronPin;
 
 /** The Electron binary's name in the Linux and Windows app. */
-export const APP_BINARY = `${PRODUCT_ID}-app`;
+const APP_BINARY = `${PRODUCT_ID}-app`;
 
 /** A file of the window's `app/` folder: its bytes, and whether it is a program (the exec bit). */
 export interface AppFile {

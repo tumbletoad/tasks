@@ -963,7 +963,7 @@ describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in t
       { ref: daily, title: "Fixture count the proofs", due: "2027-02-15" },
     ]);
     expect(read.week).toEqual([{ ref: weekly, title: "Fixture oil the press", due: "2027-02-18" }]);
-    expect(read.text).toContain("today routines (1 of 1), each checked off by the person:");
+    expect(read.text).toContain("today routines (1 of 1), each checked off by the user:");
     expect(read.text).toContain(`${daily} · due 2027-02-15 (Mon) · Fixture count the proofs`);
 
     // Two days on, the time not checked off is late on Today.

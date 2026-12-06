@@ -5,7 +5,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { type MouseEvent } from "react";
 import { useIntl } from "react-intl";
-import { routineWait, type RoutineRow } from "@ttasks/client/store";
+import { routineWait, type Nodes, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
@@ -19,7 +19,7 @@ import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
 
 const { cue } = classes(priorityCss, ["cue"]);
-import { lastOf, lineOf, routineGroups, runOf, whenOf } from "./model.ts";
+import { lastOf, lineOf, routineGroups, runOf, whenOf, type RoutinePlace } from "./model.ts";
 
 const styles = classes(css, [
   "item",
@@ -33,6 +33,8 @@ const styles = classes(css, [
   "late",
   "skip",
   "group",
+  "place",
+  "dot",
 ]);
 
 /** A loop: work that comes back. */
@@ -86,9 +88,12 @@ export function RoutineItem({
   actions,
   onOpen,
   instances = [],
+  place,
 }: {
   readonly routine: RoutineRow;
   readonly clock: Clock;
+  /** Where it is filed, where the view does not say so already: first on its line. */
+  readonly place?: RoutinePlace | undefined;
   /** None: the row checks nothing off, and its title links to the routine's window. */
   readonly actions?: RoutineActions | undefined;
   /** This computer's agents: who does an agent's routine, by its label. */
@@ -157,6 +162,14 @@ export function RoutineItem({
           </button>
         )}
         <div className={styles.line}>
+          {place === undefined ? null : (
+            <span className={`${styles.part} ${styles.place}`} data-part="routine-place">
+              {place.slot === undefined ? null : (
+                <span className={`${styles.dot} slot-${String(place.slot)}`} aria-hidden="true" />
+              )}
+              <span dir="auto">{place.text}</span>
+            </span>
+          )}
           <span className={styles.part} data-part="routine-part">
             {line}
           </span>
@@ -224,15 +237,21 @@ export function RoutineLists({
   actions,
   instances = [],
   onOpen,
+  placeOf,
+  nodes,
 }: {
   readonly routines: Iterable<RoutineRow>;
   readonly clock: Clock;
   readonly actions: RoutineActions;
   readonly instances?: readonly Instance[];
   readonly onOpen?: (routine: RoutineRow) => void;
+  /** Where each is filed. */
+  readonly placeOf?: (routine: RoutineRow) => RoutinePlace | undefined;
+  /** The tree, whose order lists routines due at one time with one title. */
+  readonly nodes?: Nodes;
 }) {
   const t = useT();
-  const groups = routineGroups(routines, clock);
+  const groups = routineGroups(routines, clock, nodes);
   const section = (key: "due" | "coming" | "paused", rows: readonly RoutineRow[]) =>
     rows.length === 0 ? null : (
       <section key={key} data-part={`routines-${key}`}>
@@ -249,6 +268,7 @@ export function RoutineLists({
             actions={actions}
             instances={instances}
             onOpen={onOpen}
+            place={placeOf?.(routine)}
           />
         ))}
       </section>

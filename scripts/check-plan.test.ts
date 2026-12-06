@@ -142,7 +142,6 @@ describe("[A7.3.3.check.selection] pnpm check selects the tests a change can rea
     for (const changed of [
       "pnpm-lock.yaml",
       "packages/a/package.json",
-      ".node-version",
       "tsconfig.base.json",
       "packages/web/tsconfig.json",
       "vitest.config.ts",

@@ -23,6 +23,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { win32 } from "node:path";
+import { MAX_COUNT } from "@ttasks/contracts/launches";
 
 /** The OS could not tell, or this OS has no exact check: never read as "the process is gone". */
 export class ProcessCheckFailed extends Error {
@@ -45,7 +46,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 const BOOT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const validPids = (pids: readonly number[]): number[] =>
-  [...new Set(pids)].filter((pid) => Number.isSafeInteger(pid) && pid > 0 && pid <= 2_147_483_647);
+  [...new Set(pids)].filter((pid) => Number.isSafeInteger(pid) && pid > 0 && pid <= MAX_COUNT);
 
 /** Linux: `linux:<boot id>:<start ticks>`, or undefined for a process that is gone or a zombie. */
 export function linuxStartTime(pid: number, proc = "/proc"): string | undefined {

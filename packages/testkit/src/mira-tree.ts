@@ -9,6 +9,7 @@
 // agents' log entries, Mira's edits and check-offs, her wrap-up of the first task, the folders of
 // the portal project and of that task, two launches and two runs.
 import { join } from "node:path";
+import type { IntentState } from "@ttasks/contracts/launches";
 import {
   createSpace,
   isSearchObject,
@@ -18,7 +19,6 @@ import {
   type Credential,
   type Id,
   type IdPrefix,
-  type LaunchState,
   type RunResultRow,
   type WriteResult,
 } from "@ttasks/storage";
@@ -322,8 +322,8 @@ export async function seedMira(
       }) as Id<"la">;
     const step = (
       launch: Id<"la">,
-      expect: LaunchState,
-      next: LaunchState,
+      expect: IntentState,
+      next: IntentState,
       more: { reason?: string; evidence?: Record<string, string | number | boolean> } = {},
     ): void => {
       page("launch.transition", { launch, expect, next, ...more });

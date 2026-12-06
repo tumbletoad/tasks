@@ -15,9 +15,8 @@ async function open(page: Page, world: World, section: string): Promise<void> {
 }
 
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
-/** Where Settings is: the page its path ends with. */
-const where = (page: Page) =>
-  settings(page).locator('[data-part="window-path"] [aria-current="page"]');
+/** Where Settings is: the page its heading names. */
+const where = (page: Page) => settings(page).locator('[data-part="window-heading"]');
 const find = (page: Page) => page.getByRole("combobox", { name: "Search settings" });
 const found = (page: Page) => page.getByRole("listbox", { name: "Settings found" });
 const told = (page: Page) => settings(page).getByRole("status").first();
@@ -39,12 +38,16 @@ async function choose(group: ReturnType<Page["locator"]>, name: string): Promise
  */
 function windowBridge(): void {
   const listeners = new Set<(scale: number) => void>();
+  const asked = new Set<() => void>();
   const kept = { now: 1, set: [] as number[] };
   Object.assign(globalThis, {
     ttasksDesktop: {
       signIn: () => undefined,
       restart: () => undefined,
       onOpen: () => undefined,
+      onSettings: (listener: () => void) => {
+        asked.add(listener);
+      },
       scale: {
         steps: [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2],
         now: () => kept.now,
@@ -57,6 +60,10 @@ function windowBridge(): void {
           return () => listeners.delete(listener);
         },
       },
+    },
+    // The app menu's Settings…, or Command-comma.
+    windowSettings: () => {
+      for (const listener of asked) listener();
     },
     windowScale: {
       kept,
@@ -308,6 +315,42 @@ test.describe("[A7.3.12.settings.e2e.scale] The scale: a setting in TTasks's win
       await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
     } finally {
       await world.machine("ui.theme", null);
+      await context.close();
+    }
+  });
+});
+
+test.describe("[A7.3.12.settings.e2e.menu] The window's Settings… opens Settings over the view", () => {
+  test("from a view it opens Settings over it; again while open it stays where it is; closed, the view is as it was", async ({
+    browser,
+    world,
+  }) => {
+    const context = await browser.newContext();
+    await context.addInitScript(windowBridge);
+    const page = await context.newPage();
+    const menu = () =>
+      page.evaluate(() => {
+        (globalThis as unknown as { windowSettings: () => void }).windowSettings();
+      });
+    try {
+      await signIn(page, world, `/s/${world.mira.id}/open`);
+      await showsSpace(page, world.mira.name);
+      await expect(settings(page)).toHaveCount(0);
+
+      await menu();
+      await expect(settings(page)).toBeVisible();
+      await expect(where(page)).toHaveText("Appearance");
+      await expect(page).toHaveURL(/\/open\?settings=$/);
+      await settings(page).getByRole("link", { name: "Keyboard" }).click();
+      await expect(where(page)).toHaveText("Keyboard");
+
+      await menu();
+      await expect(where(page)).toHaveText("Keyboard");
+
+      await page.keyboard.press("Escape");
+      await expect(settings(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\/open$/);
+    } finally {
       await context.close();
     }
   });

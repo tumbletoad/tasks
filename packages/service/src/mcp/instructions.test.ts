@@ -1,7 +1,7 @@
 // The server instructions: their size, their alphabet, the start rule in the first 240
 // characters, and the tools and fields they name, checked against the registry itself.
 import { registry, type AnyEntry } from "@ttasks/contracts";
-import { isLaunchRef } from "@ttasks/launch";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import { describe, expect, test } from "vitest";
 import {
   INSTRUCTIONS,

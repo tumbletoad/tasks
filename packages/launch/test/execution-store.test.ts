@@ -1,36 +1,10 @@
 // The execution store's contract suite against each v1 backend, the space
-// database's through a storage worker as the service runs it, and the rules the writer keeps a
-// copy of, compared with the launch package's own.
+// database's through a storage worker as the service runs it.
 import fc from "fast-check";
 import { cutRunText, normaliseRunText, RUN_LIMITS } from "@ttasks/contracts/runs";
-import {
-  STORAGE_LAUNCH_EDGES,
-  STORAGE_LAUNCH_EVIDENCE_FIELDS,
-  STORAGE_LAUNCH_EVIDENCE_ID,
-  STORAGE_LAUNCH_FAIL_REASONS,
-  STORAGE_LAUNCH_STATES,
-  STORAGE_LAUNCH_UNKNOWN_REASONS,
-  STORAGE_OPEN_LAUNCH_STATES,
-  STORAGE_OPEN_SETS,
-  storageIsLaunchRef,
-  storageNormaliseText,
-  type LaunchSpace,
-  type WorkerLaunchSpace,
-} from "@ttasks/testkit";
+import { storageNormaliseText, type LaunchSpace, type WorkerLaunchSpace } from "@ttasks/testkit";
 import { describe, expect, test } from "vitest";
-import {
-  EDGES,
-  EVIDENCE_FIELDS,
-  EVIDENCE_ID,
-  FAIL_REASONS,
-  INTENT_STATES,
-  UNKNOWN_REASONS,
-  isLaunchRef,
-  launchRefCheck,
-  OPEN_STATES,
-  REF_ALPHABET,
-  ROUTES,
-} from "../src/intents.ts";
+import { isLaunchRef, launchRefCheck, REF_ALPHABET } from "@ttasks/contracts/launches";
 import { decodeLaunch, SpaceExecutionStore } from "../src/space-store.ts";
 import { ExecutionRefused } from "../src/store.ts";
 import { executionStoreContract } from "./execution-store-contract.ts";
@@ -226,25 +200,13 @@ describe("[A4.5.execution-store.contract] a launch row read back from the space"
   });
 });
 
-describe("[A4.5.execution-store.contract] the writer's copy of A4's launch rules", () => {
-  test("the states, edges, open states, routes, evidence and reasons are A4's", () => {
-    expect([...STORAGE_LAUNCH_STATES]).toEqual([...INTENT_STATES]);
-    expect(STORAGE_LAUNCH_EDGES).toEqual(EDGES);
-    expect([...STORAGE_OPEN_LAUNCH_STATES]).toEqual([...OPEN_STATES]);
-    expect([...STORAGE_OPEN_SETS["launches.route"]]).toEqual([...ROUTES]);
-    expect(STORAGE_LAUNCH_EVIDENCE_FIELDS).toEqual(EVIDENCE_FIELDS);
-    expect([...STORAGE_LAUNCH_FAIL_REASONS]).toEqual([...FAIL_REASONS]);
-    expect([...STORAGE_LAUNCH_UNKNOWN_REASONS]).toEqual([...UNKNOWN_REASONS]);
-    expect(STORAGE_LAUNCH_EVIDENCE_ID.source).toBe(EVIDENCE_ID.source);
-  });
-
-  test("both read a launch reference alike, and a changed symbol breaks its check", () => {
+describe("[A4.5.execution-store.contract] a launch reference", () => {
+  test("its check character holds, and a changed symbol breaks it", () => {
     let checked = 0;
     for (const a of REF_ALPHABET) {
       for (const b of "07KZ") {
         for (const check of REF_ALPHABET) {
           const reference = `L${a}${b}Q2${check}`;
-          expect(storageIsLaunchRef(reference), reference).toBe(isLaunchRef(reference));
           if (isLaunchRef(reference)) {
             checked += 1;
             for (const other of REF_ALPHABET) {
@@ -257,7 +219,6 @@ describe("[A4.5.execution-store.contract] the writer's copy of A4's launch rules
     expect(checked).toBe(32 * 4);
     for (const bad of ["L7KQ2", "M7KQ2M", "L7kq2m", "LIKQ2M", 42, null]) {
       expect(isLaunchRef(bad)).toBe(false);
-      expect(storageIsLaunchRef(bad)).toBe(false);
     }
   });
 });

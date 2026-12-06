@@ -27,8 +27,7 @@ import type { Globals } from "./args.ts";
 import { currentFolder, type Io } from "./io.ts";
 import { printUsage } from "./output.ts";
 
-const UPDATE_USAGE =
-  "ttasks update [--yes] [--stop-runs], ttasks update --check, ttasks update --from <archive> [--yes] [--stop-runs], ttasks update --rollback [--yes] [--stop-runs] or ttasks update --repair [--yes] [--stop-runs]";
+const UPDATE_USAGE = `${CLI_NAME} update [--yes] [--stop-runs], ${CLI_NAME} update --check, ${CLI_NAME} update --from <archive> [--yes] [--stop-runs], ${CLI_NAME} update --rollback [--yes] [--stop-runs] or ${CLI_NAME} update --repair [--yes] [--stop-runs]`;
 
 interface Answers {
   readonly yes: boolean;
@@ -130,7 +129,7 @@ async function runUpdate(
     return printUsage(
       io,
       globals.json,
-      "ttasks update runs in an installed version, through the install's own command. From source there is nothing to update.",
+      `${CLI_NAME} update runs in an installed version, through the install's own command. From source there is nothing to update.`,
     );
   }
   const install = await import("@ttasks/service/install");

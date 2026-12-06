@@ -152,7 +152,7 @@ export const NodeNote = z.strictObject({
   by: By.describe("Who wrote it"),
   at: At.describe("When it was written"),
   text: z.string().describe("Its words, in Markdown"),
-  for_agents: z.literal(true).describe("The user's note to agents: an instruction").optional(),
+  for_agents: z.literal(true).describe("The user's note for agents: an instruction").optional(),
   edited: z
     .strictObject({ at: At, by: By.describe("Who corrected it") })
     .describe("Its words were corrected since it was written")
@@ -214,10 +214,10 @@ export const TrailLevel = z.strictObject({
   instructions: z
     .array(NodeNote)
     .max(INSTRUCTIONS_SHOWN)
-    .describe("The user's notes to agents on it, newest first")
+    .describe("The user's notes for agents on it, newest first")
     .optional(),
   instructions_more: Count.describe(
-    "The user's notes to agents not here: read it for them",
+    "The user's notes for agents not here: read it for them",
   ).optional(),
   notes: z
     .array(NodeNote)

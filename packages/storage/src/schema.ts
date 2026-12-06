@@ -117,7 +117,5 @@ export const OPEN_SETS = {
     "web",
     "other",
   ],
-  // A4 3.1's routes. Later targets may add one (remote launches, A1 3.4's open-set rule).
-  "launches.route": ["terminal", "link", "t3-mcp", "t3-cli", "clipboard"],
   "runs.adapter": RUN_ADAPTERS,
 } as const;

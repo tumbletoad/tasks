@@ -96,7 +96,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
       AGENT,
     );
     const moved = await w.call("task.delete", { tasks: [refs["plates"]], base: w.seen() }, USER);
-    expect(moved).toMatchObject({ result: "moved", along: { steps: 1, pages: 1 } });
+    expect(moved).toMatchObject({ result: "moved", along: { subtasks: 1, pages: 1 } });
     expect(renderResult("task.delete", moved)).toMatch(
       new RegExp(`^moved to the Trash ${refs["plates"] ?? ""} with 1 subtask and 1 page · `, "u"),
     );
@@ -122,7 +122,7 @@ describe("[S2.tree.reads-on.service] an agent's read says what it holds and its 
       { tasks: [hint?.[1]], restore: true, base: hint?.[2] },
       AGENT,
     );
-    expect(restored).toMatchObject({ result: "restored", along: { steps: 1, pages: 1 } });
+    expect(restored).toMatchObject({ result: "restored", along: { subtasks: 1, pages: 1 } });
     expect(renderResult("task.delete", restored)).toMatch(
       /^restored \S+ with 1 subtask and 1 page · /u,
     );
