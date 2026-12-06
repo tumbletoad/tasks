@@ -15,9 +15,7 @@ import {
   Lifecycle,
   LogAdded,
   LogLeftOut,
-  Mode,
   PastInput,
-  ProposalId,
   Replayed,
   RequestId,
   SeveralMatch,
@@ -50,14 +48,11 @@ export const TaskFinishInput = z.strictObject({
   ).optional(),
   base: Base,
   request_id: RequestId,
-  mode: Mode,
   cwd: Cwd.optional(),
 });
 
 export const TaskFinishResult = z.strictObject({
-  result: z
-    .enum(["completed", "no_change", "review", "proposed"])
-    .describe("completed, or already so"),
+  result: z.enum(["completed", "no_change", "review"]).describe("completed, or already so"),
   task: TaskRef,
   lifecycle: Lifecycle,
   wrap_state: WrapState.optional(),
@@ -67,7 +62,7 @@ export const TaskFinishResult = z.strictObject({
   follow_ups: z
     .array(
       z.strictObject({
-        result: z.enum(["created", "exists", "proposed"]).describe("What happened to the draft"),
+        result: z.enum(["created", "exists"]).describe("What happened to the draft"),
         ref: TaskRef.optional(),
         title: z.string().describe("Its title now; absent when it could not be read").optional(),
         under: UnderOutput.optional(),
@@ -85,7 +80,6 @@ export const TaskFinishResult = z.strictObject({
     )
     .describe("One row per follow-up draft"),
   warnings: Warnings.optional(),
-  proposal: ProposalId.optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
 });
@@ -117,10 +111,7 @@ export const taskFinish = defineEntry({
     required: ["outcome"],
     max: [["outcome", AGENT_LIMITS.outcome], ...under("follow_ups[]", DRAFT_AGENT_MAX)],
   },
-  defaults: [
-    ["status", "done"],
-    ["mode", "apply"],
-  ],
+  defaults: [["status", "done"]],
   output: TaskFinishResult,
   faces: {
     ui: true,

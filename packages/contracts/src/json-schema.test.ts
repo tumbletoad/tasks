@@ -38,7 +38,7 @@ describe("[A3.5.registry.json-schema] generated JSON Schema and registry metadat
       properties: { sections: { items: { enum: string[] } } };
     };
     const offered = input.properties.sections.items.enum;
-    // sessions and proposals wait for the steps that define their records.
+    // sessions waits for the step that defines its records.
     expect(offered).toEqual([
       "instructions",
       "description",

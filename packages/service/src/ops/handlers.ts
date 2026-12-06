@@ -33,9 +33,8 @@ import {
   type EffortHeld,
   EFFORT_NAME_MAX,
   samePrefValue,
-  laterIn,
-  AUTONOMY_IN_FORCE,
-  LATER_SETS,
+  userOnlyIn,
+  FIXED_PREFERENCES,
   LIBRARY_BUDGET,
   mayWrite,
   newerWorkJson,
@@ -156,7 +155,7 @@ import {
   resultFailure,
   schemaFailure,
   spaceUnavailable,
-  refuseLater,
+  refuseUserOnly,
   storageFailure,
   act,
   way,
@@ -633,14 +632,14 @@ async function callWith(
  */
 const RECORD_VERSION = 1;
 
-/** The input after the entry's rules: hidden fields, later steps, the contract, action fields. */
+/** The input after the entry's rules: hidden fields, user-only input, the contract, action fields. */
 function checkedInput(
   entry: AnyEntry,
   principal: Principal,
   input: Record<string, unknown>,
 ): Record<string, unknown> {
   checkHiddenFields(entry, input, principal.audience);
-  refuseLater(entry.name, input, principal.audience);
+  refuseUserOnly(entry.name, input, principal.audience);
   const parsed = parseInput(entry, principal.audience, input);
   if (!parsed.success) {
     const shown = shownSchemaFor(entry, principal.audience);
@@ -2841,7 +2840,7 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
  */
 async function moveUnder(call: Call, place: unknown): Promise<Record<string, unknown>> {
   const { input } = call;
-  const alone = ["task", "set", "base", "request_id", "reason", "mode", "cwd"];
+  const alone = ["task", "set", "base", "request_id", "reason", "cwd"];
   const set = isRecord(input["set"]) ? input["set"] : {};
   const other = [
     ...Object.keys(input).filter((key) => !alone.includes(key)),
@@ -2876,7 +2875,6 @@ const MOVE_KEYS: ReadonlySet<string> = new Set([
   "base",
   "request_id",
   "reason",
-  "mode",
   "cwd",
 ]);
 
@@ -4415,7 +4413,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       as_of: status.space.asOf,
       date: call.today,
       time_zone: (call.host.timeZone ?? localTimeZone)(),
-      autonomy: AUTONOMY_IN_FORCE,
       space: { id: status.space.id, name: status.space.name, ref_prefix: status.space.refPrefix },
       session: sessionOf(call, status.bound),
       ...(here === undefined
@@ -4428,7 +4425,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             })),
             here_total: here.length,
           }),
-      counts: { statuses: status.statuses, inbox: status.inbox, proposals: 0 },
+      counts: { statuses: status.statuses, inbox: status.inbox },
       ...(include.length === 0 ? {} : { sections: status.sections }),
       ...skillFields,
       ...(hint === undefined ? {} : { hint }),
@@ -6223,17 +6220,13 @@ function unknownPref(path: string, key: string, shown: readonly PreferenceSpec[]
   );
 }
 
-/** The step that lets anyone set a key this build reads, if it is one. */
-const laterSet = (p: PreferenceSpec): string | undefined =>
-  LATER_SETS.find((later) => later.key === p.key)?.step;
-
 /**
  * Whether the caller may set the key here (A1 3.16): a key this build lets be set, by its
- * writers, and only for a caller who may set at all (later.ts).
+ * writers, and only for a caller who may set at all (user-only.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
-  laterIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
-  laterSet(p) === undefined &&
+  userOnlyIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
+  !FIXED_PREFERENCES.has(p.key) &&
   mayWrite(p, principal.actorKind);
 
 /**
@@ -6313,13 +6306,8 @@ async function prefsSet(call: Call): Promise<unknown> {
     const path = `set.${String(k)}`;
     const p = TOOL_PREFERENCES.find((spec) => spec.key === item.key);
     if (p === undefined) throw unknownPref(`${path}.key`, item.key, TOOL_PREFERENCES);
-    const setStep = laterSet(p);
-    if (setStep !== undefined) {
-      throw invalid(
-        `${path}.key`,
-        "This setting is fixed in this build",
-        `Changing it comes with ${setStep}.`,
-      );
+    if (FIXED_PREFERENCES.has(p.key)) {
+      throw invalid(`${path}.key`, "This setting is fixed in this build");
     }
     if (!prefWritable(p, call.principal)) {
       throw invalid(`${path}.key`, "Not a key this caller changes");
@@ -6444,7 +6432,7 @@ function prefRow(
     ...(action === "get" ? { value, is_default: samePrefValue(value, fallback) } : {}),
     default: fallback,
     writable: prefWritable(p, principal) && read?.state !== "newer",
-    ...(laterSet(p) === undefined ? {} : { fixed: true }),
+    ...(FIXED_PREFERENCES.has(p.key) ? { fixed: true } : {}),
     ...(action === "get" && p.key === EFFORT_SCALE_KEY && held !== undefined ? { held } : {}),
   };
 }

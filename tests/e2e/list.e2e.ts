@@ -198,7 +198,7 @@ test.describe("[A7.3.12.m5-03.e2e.scroll-5000] 5,000 rows in the real store", ()
       .locator(`[data-list] li[data-key="${middle?.key ?? ""}"] [data-part="title"]`)
       .focus();
     const before = (await topOf(page, middle?.key ?? "")) ?? Number.NaN;
-    // The person at a terminal: Mira's autonomy would turn an agent's edit into a proposal.
+    // The person at a terminal.
     const read = (await bulk.op(bulk.mira.id, "task.get", { task: middle?.key })) as {
       as_of: string;
     };

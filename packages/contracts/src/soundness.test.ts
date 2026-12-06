@@ -732,7 +732,7 @@ describe("[A3.5.registry.soundness] every agent rule and default the registry li
       required: count((e) => e.agent?.required?.length ?? 0),
       max: count((e) => e.agent?.max?.length ?? 0),
       defaults: count((e) => e.defaults?.length ?? 0),
-    }).toEqual({ hidden: 6, required: 3, max: 22, defaults: 13 });
+    }).toEqual({ hidden: 6, required: 3, max: 22, defaults: 7 });
   });
 
   test("a projection that skips a rule or is off by one fails the intent check", () => {
@@ -747,7 +747,7 @@ describe("[A3.5.registry.soundness] every agent rule and default the registry li
     }
     expect(missed).toEqual([]);
     // Each hidden field, each required one, each limit three ways and each default.
-    expect(caught).toBe(6 + 3 + 22 * 3 + 13);
+    expect(caught).toBe(6 + 3 + 22 * 3 + 7);
   });
 
   test("task.finish: outcome is required for agents in Zod and JSON Schema", () => {

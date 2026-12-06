@@ -1,9 +1,9 @@
-// What an agent's call meets for what a later step builds (contracts' later.ts): each row on a
-// field is refused naming its step and writes nothing, whatever else the call holds. What an
+// What an agent's call meets for what only the user may give (contracts' user-only.ts): each row
+// is refused as user-only and writes nothing, whatever else the call holds. What an
 // agent takes its base from never hides a person's change it was not shown. And a path that
 // matched no project says that it made one. A service in this process.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { AppError, LATER, type ErrorBody } from "@ttasks/contracts";
+import { AppError, USER_ONLY_INPUT, type ErrorBody } from "@ttasks/contracts";
 import { renderResult, toolCaller } from "../src/mcp/index.ts";
 import { opCall, type Binding, type Caller } from "../src/ops/index.ts";
 import { contractWorld, type ContractWorld } from "./contract/suite.ts";
@@ -56,13 +56,7 @@ async function refusal(op: string, input: Json): Promise<ErrorBody> {
 
 /** A call each entry would take, which a row's field then spoils. */
 const CALLS: Readonly<Record<string, (base: string) => Json>> = {
-  "task.add": () => ({ tasks: [{ title: "Fixture task" }], request_id: rid() }),
-  "task.update": (base) => ({ task: "M-1", set: { brief: "Fixture" }, base, request_id: rid() }),
-  "task.finish": (base) => ({ task: "M-1", outcome: "Fixture.", base, request_id: rid() }),
-  "task.reopen": (base) => ({ task: "M-1", reason: "Fixture.", base, request_id: rid() }),
-  "group.manage": () => ({ action: "create", path: "Fixture project", request_id: rid() }),
   "prefs.manage": () => ({ action: "get" }),
-  "space.status": () => ({}),
 };
 
 /** What a field without a listed value is given. */
@@ -70,14 +64,12 @@ const GIVEN: Readonly<Record<string, unknown>> = {
   set: [{ key: "tasks.statuses", value: ["open"] }],
 };
 
-describe("[A3.3.3.mcp.later] what a later step builds", () => {
+describe("[A3.3.3.mcp.later] what only the user may give", () => {
   test(
-    "every listed field or value is refused naming its step, and nothing is written",
+    "an agent is refused every listed field or value as user-only, and nothing is written",
     { timeout: LONG },
     async () => {
-      const rows = LATER.flatMap((row) => ("field" in row ? [row] : []));
-      expect(rows.length).toBeGreaterThan(5);
-      for (const row of rows) {
+      for (const row of USER_ONLY_INPUT) {
         const before = await asOf();
         const make = CALLS[row.entry];
         if (make === undefined) throw new Error(`no call for ${row.entry}`);
@@ -86,17 +78,7 @@ describe("[A3.3.3.mcp.later] what a later step builds", () => {
         const body = await refusal(row.entry, { ...make(before), [row.field]: value });
         const where = `${row.entry} ${row.field}`;
         expect(await asOf(), where).toBe(before);
-        if (row.audience === "agent") {
-          // The person has it already: an agent is refused it as anything only the user may do.
-          expect(body, where).toMatchObject({ code: "forbidden", data: { rule: "user_only" } });
-          continue;
-        }
-        expect(body.code, where).toBe("invalid_input");
-        expect(body.hint, where).toBe(`It arrives with ${row.step}.`);
-        expect(body.data?.["issues"], where).toEqual([
-          { path: row.field, message: "Not supported by this service yet" },
-        ]);
-        expect(await asOf(), where).toBe(before);
+        expect(body, where).toMatchObject({ code: "forbidden", data: { rule: "user_only" } });
       }
     },
   );

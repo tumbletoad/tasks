@@ -446,8 +446,7 @@ export class Forwarder {
       this.#failed(failure ?? unavailableOf(undefined));
     } else if (this.#mcpInit !== init) {
       // The client's initialize or server/discover was answered offline while this bind was on
-      // its way without it. Bind again, so the service starts the session from it. An older
-      // service's handle resumes the binding this bind made (its result was authenticated).
+      // its way without it. Bind again, so the service starts the session from it.
       if (this.#space === undefined) this.#space = spaceIn(session.bound.binding);
       session.close();
       this.#schedule(0);

@@ -533,12 +533,12 @@ describe("[S2.replay.reads] an agent's work on a task, as the person and the age
       const named = new Normaliser({ root: w.root }, ["sent"]);
       // An agent reads its status through its bridge, by the machine's own clock and time zone, and
       // each answer's data blocks are fenced by a word drawn anew for that answer.
-      const DAY = /\d{4}-\d{2}-\d{2} \([A-Z][a-z]{2}\) · [^·\n]+ ·/gu;
+      const DAY = /\d{4}-\d{2}-\d{2} \([A-Z][a-z]{2}\) · [^·\n]+(?=\n)/gu;
       const FENCE = /ttasks-data [0-9A-Z]{4,8}\b/gu;
       const record = (read: string, value: unknown): void => {
         const text = JSON.stringify(value, (_, v: unknown) =>
           typeof v === "string"
-            ? v.replace(DAY, "<unpinned> ·").replace(FENCE, "ttasks-data <fence>")
+            ? v.replace(DAY, "<unpinned>").replace(FENCE, "ttasks-data <fence>")
             : v,
         );
         transcript.add(named.value({ read, value: JSON.parse(text) as unknown }));
@@ -970,11 +970,11 @@ describe("[S2.replay.reads] a launch on a project and on the space, and its agen
       const named = new Normaliser({ root: w.root }, ["sent"]);
       const FENCE = /ttasks-data [0-9A-Z]{4,8}\b/gu;
       // A bound agent's status reads the machine's own day and zone.
-      const DAY = /\d{4}-\d{2}-\d{2} \([A-Z][a-z]{2}\) · [^·\n]+ ·/gu;
+      const DAY = /\d{4}-\d{2}-\d{2} \([A-Z][a-z]{2}\) · [^·\n]+(?=\n)/gu;
       const record = (read: string, value: unknown): void => {
         const text = JSON.stringify(value, (_, v: unknown) =>
           typeof v === "string"
-            ? v.replace(FENCE, "ttasks-data <fence>").replace(DAY, "<unpinned> ·")
+            ? v.replace(FENCE, "ttasks-data <fence>").replace(DAY, "<unpinned>")
             : v,
         );
         transcript.add(named.value({ read, value: JSON.parse(text) as unknown }));

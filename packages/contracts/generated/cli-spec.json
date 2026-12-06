@@ -109,17 +109,6 @@
       "entry": "task.add",
       "flags": [
         {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
-        },
-        {
           "field": "tasks[].brief",
           "flag": "--brief",
           "help": "One line: where it stands and the next step",
@@ -445,17 +434,6 @@
           "repeat": false,
           "required": false,
           "type": "string"
-        },
-        {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
         }
       ],
       "inputOnly": [
@@ -881,17 +859,6 @@
           "type": "string"
         },
         {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
-        },
-        {
           "field": "set[].reset",
           "flag": "--reset",
           "help": "Put the key back to its default, instead of a value",
@@ -983,17 +950,6 @@
           "repeat": false,
           "required": false,
           "type": "string"
-        },
-        {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
         }
       ],
       "inputOnly": [],
@@ -1134,17 +1090,6 @@
           "repeat": false,
           "required": false,
           "type": "string"
-        },
-        {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
         }
       ],
       "inputOnly": [],
@@ -1277,17 +1222,6 @@
           "repeat": false,
           "required": false,
           "type": "string"
-        },
-        {
-          "field": "mode",
-          "flag": "--mode",
-          "help": "Always apply in this build",
-          "repeat": false,
-          "required": false,
-          "type": "string",
-          "values": [
-            "apply"
-          ]
         }
       ],
       "inputOnly": [
@@ -1499,7 +1433,7 @@
       "inputOnly": [],
       "kind": "read",
       "positionals": [],
-      "summary": "Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts.",
+      "summary": "Orientation: date, whether this is a task's session, a folder's tasks, counts.",
       "verb": "status"
     },
     {

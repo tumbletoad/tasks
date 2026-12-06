@@ -35,7 +35,6 @@ export function useProjectWrites(): ProjectWrites {
         (request, sent) =>
           api.client.group.manage({
             ...input,
-            mode: "apply",
             request_id: request,
             ...(sent === undefined ? {} : { base: sent }),
           }),

@@ -22,7 +22,7 @@ import {
   toJsonSchema,
   type JsonSchema,
 } from "./json-schema.ts";
-import { laterIn } from "./later.ts";
+import { userOnlyIn } from "./user-only.ts";
 import { registry } from "./registry.ts";
 import { safeLine } from "./safe-text.ts";
 
@@ -121,7 +121,7 @@ function pairsFor(
   if (
     actor === "agent" &&
     isAgentAllowed(entry) &&
-    laterIn(entry.name, example as Record<string, unknown>, "agent") === undefined
+    userOnlyIn(entry.name, example as Record<string, unknown>, "agent") === undefined
   ) {
     input.push({
       label: "agent input",
