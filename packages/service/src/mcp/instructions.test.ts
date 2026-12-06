@@ -1,7 +1,7 @@
 // The server instructions: their size, their alphabet, the start rule in the first 240
 // characters, and the tools and fields they name, checked against the registry itself.
-import { isOffered, registry, type AnyEntry } from "@ttasks/contracts";
-import { isLaunchRef } from "@ttasks/launch";
+import { registry, type AnyEntry } from "@ttasks/contracts";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import { describe, expect, test } from "vitest";
 import {
   INSTRUCTIONS,
@@ -11,11 +11,11 @@ import {
 } from "./instructions.ts";
 import { TOOLS } from "./tools.ts";
 
-/** The registry's MCP tools this build offers: every entry with an MCP face that is not later's. */
+/** The registry's MCP tools: every entry with an MCP face. */
 const REGISTRY_TOOLS: ReadonlyMap<string, AnyEntry> = new Map(
   registry.flatMap((entry) => {
     const tool = entry.faces.mcp?.tool;
-    return tool === undefined || !isOffered(entry.name) ? [] : [[tool, entry] as const];
+    return tool === undefined ? [] : [[tool, entry] as const];
   }),
 );
 

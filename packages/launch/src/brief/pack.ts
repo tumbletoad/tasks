@@ -31,7 +31,7 @@
 import { createHash } from "node:crypto";
 import { PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { FROM_THE_USER } from "@ttasks/contracts";
-import { isLaunchRef } from "../intents.ts";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import {
   type BriefFolder,
   briefHash,

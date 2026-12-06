@@ -2,7 +2,6 @@
 // of a tool that has no place on a tree.
 import { AppError, type AnyEntry } from "@ttasks/contracts";
 import { parseQuery, termsOf } from "../search/query.ts";
-import { invalid } from "./errors.ts";
 
 /** The refusal of a field or a form the tree does not take. */
 const notOnTreeYet = (what: string): AppError =>
@@ -29,16 +28,6 @@ function searchGap(input: Record<string, unknown>): string | undefined {
 
 /** Refuses what of an entry's input a tree does not take. */
 export function checkInput(entry: AnyEntry, input: Record<string, unknown>): void {
-  // A tree space keeps its lessons in pages. A session on a skill older than the library still
-  // sends them with its finish, and is told what to send.
-  const lessons = entry.name === "task.finish" ? input["learnings"] : undefined;
-  if (Array.isArray(lessons) && lessons.length > 0) {
-    throw invalid(
-      "learnings",
-      "This space keeps its lessons in pages, and a finish takes no learnings",
-      'Write each lesson into a page with write_page, then finish with library: the pages you updated, such as library: ["<page-ref>"], or library: "nothing reusable".',
-    );
-  }
   const gap = entry.name === "task.search" ? searchGap(input) : undefined;
   if (gap !== undefined) throw notOnTreeYet(`${entry.name} with ${gap}`);
 }

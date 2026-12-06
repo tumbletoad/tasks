@@ -19,29 +19,34 @@ import {
   type PrefValue,
 } from "@ttasks/contracts/preferences";
 import { isTimeZone } from "@ttasks/contracts/day";
+import {
+  EVIDENCE_FIELDS,
+  INTENT_STATES,
+  isEvidenceValue,
+  ROUTES,
+  type EvidenceKey,
+  type IntentState,
+} from "@ttasks/contracts/launches";
+import {
+  ANSWER_CAP_BYTES,
+  APP_TOOLS_STATES,
+  OUTCOME_REASONS,
+  RUN_CLEANUPS,
+  RUN_EVIDENCE_FIELDS,
+  RUN_EVIDENCE_ID,
+  RUN_LIMIT_BOUNDS,
+  RUN_PERMISSIONS,
+  RUN_REQUEST_MAX_BYTES,
+  RUN_STATES,
+  TEXT_CAP_BYTES,
+  type RunState,
+} from "@ttasks/contracts/runs";
 import { isId, isNodeId, type Id } from "../ids.ts";
 import { inRange, RANGES } from "../rows.ts";
 import { OPEN_SETS } from "../schema.ts";
 import { canonicalJson, isJsonData } from "./canonical.ts";
 import { isFolderForm } from "./folders.ts";
-import {
-  RUN_APP_TOOLS,
-  RUN_CLEANUPS,
-  RUN_EVIDENCE_FIELDS,
-  RUN_EVIDENCE_ID,
-  RUN_LIMIT_BOUNDS,
-  RUN_OUTCOMES,
-  RUN_PERMISSIONS,
-  RUN_REQUEST_MAX_BYTES,
-  RUN_RESULT_TEXT_MAX_BYTES,
-  RUN_STATES,
-  RUN_TEXT_MAX_BYTES,
-  RUN_USAGE_KEYS,
-  type RunEvidence,
-  type RunLimitsRow,
-  type RunResultRow,
-  type RunState,
-} from "./runs.ts";
+import { RUN_USAGE_KEYS, type RunEvidence, type RunLimitsRow, type RunResultRow } from "./runs.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Limits (A1 3.7)
@@ -54,7 +59,7 @@ export const WRITE_LIMITS = {
   /**
    * Bytes of JSON per request: twice the longest line a connection carries (8 MiB), because the
    * intent and its commands each hold the input's text, so no call a connection carried and its
-   * entry accepted is refused for its size. A run's answer (RUN_RESULT_TEXT_MAX_BYTES), up to six
+   * entry accepted is refused for its size. A run's answer (ANSWER_CAP_BYTES), up to six
    * times longer as escaped JSON, fits too.
    */
   requestBytes: 16 * 1024 * 1024,
@@ -346,8 +351,6 @@ export interface OpResult {
   status_key?: string;
   /** `task.complete` and `task.archive`: the task's wrap-up state after the request, if it has one. */
   wrap_state?: "pending" | "wrapped";
-  /** `task.wrap_up`: how many learnings it recorded. */
-  learnings?: number;
   /**
    * `task.patch`, `task.context_append` and `task.move`: the task's logical fields it changed, a
    * move's as `area` and `project`.
@@ -502,84 +505,8 @@ export interface SourceFields {
   at?: number;
 }
 
-/** A launch's states (A4 3.9.1). */
-export const LAUNCH_STATES = [
-  "prepared",
-  "dispatching",
-  "dispatched",
-  "confirmed",
-  "failed",
-  "unknown",
-] as const;
-export type LaunchState = (typeof LAUNCH_STATES)[number];
-
-/**
- * A launch record's evidence (A4 3.9.1, 3.16): a flat map from one of A4's keys to a value of that
- * key's kind. A4 owns the list (packages/launch: EVIDENCE_FIELDS); the writer keeps this copy, as
- * it keeps A4's edges, and checks every key and value against it, so no caller of the write path
- * can store a key outside the list or a value of another kind. A launch test compares the copies.
- */
+/** A launch record's evidence: contracts' keys, each with a value of its kind. */
 export type LaunchEvidence = Record<string, string | number | boolean>;
-
-/** A4's evidence keys and the kind of each value: an ID, an instant, a count or a flag. */
-export const LAUNCH_EVIDENCE_FIELDS = {
-  folder_id: "id",
-  preset: "id",
-  grant: "id",
-  replayed_at: "instant",
-  thread: "id",
-  claim: "id",
-  claimed_at: "instant",
-  pid: "count",
-  pid_started_at: "instant",
-  folder_checked: "flag",
-  exit_code: "count",
-  ran_ms: "count",
-  lost_at: "instant",
-  restored_at: "instant",
-  bound_at: "instant",
-  terminal: "id",
-  terminal_source: "id",
-  request: "id",
-  home: "id",
-  left_out: "id",
-  resumes: "id",
-} as const satisfies Record<string, "id" | "instant" | "count" | "flag">;
-
-/** An ID in evidence: a native session or thread ID, a grant, a claim, a file identity. */
-export const LAUNCH_EVIDENCE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
-
-/** A4's reason codes of Failed (A4 3.9.1–3.9.3). A launch test compares them with launch's. */
-export const LAUNCH_FAIL_REASONS = [
-  "expired",
-  "cancelled",
-  "refused",
-  "not_claimed",
-  "verify_failed",
-  "agent_exited",
-  "folder_mismatch",
-  "model_unavailable",
-  "no_default_model",
-  "pairing_denied",
-  "interrupted",
-  "restored",
-  // The folder's own reason, when it no longer resolved right before the launch.
-  "invalid_path",
-  "root_missing",
-  "root_unavailable",
-  "path_missing",
-  "not_a_directory",
-  "not_a_file",
-  "escapes_root",
-  "identity_mismatch",
-  "identity_unavailable",
-  "folder_changed",
-  "unsafe_folder",
-  "not_answering",
-] as const;
-
-/** A4's reason codes of Unknown. */
-export const LAUNCH_UNKNOWN_REASONS = ["no_answer", "lost", "regranted"] as const;
 
 /**
  * `launch.create` (A4 3.9.1 Prepared): a click, as IDs and codes. The machine is the request's.
@@ -615,9 +542,9 @@ export interface LaunchCreate {
 export interface LaunchTransition {
   kind: "launch.transition";
   launch: Id<"la">;
-  expect: LaunchState;
+  expect: IntentState;
   expect_version?: number;
-  next: LaunchState;
+  next: IntentState;
   /** The reason code of Failed and Unknown. */
   reason?: string;
   evidence?: LaunchEvidence;
@@ -1183,7 +1110,7 @@ function runResult(f: Fields): RunResultRow {
   if (f.has("cleanup")) flags.cleanup = f.oneOf("cleanup", RUN_CLEANUPS);
   const result: RunResultRow = {
     ok: f.boolean("ok"),
-    outcome: f.oneOf("outcome", RUN_OUTCOMES),
+    outcome: f.oneOf("outcome", OUTCOME_REASONS),
     exit_code: nullable("exit_code", () => f.int("exit_code", -2_147_483_648, 4_294_967_295)),
     signal: nullable("signal", () => {
       const signal = f.raw("signal");
@@ -1199,9 +1126,9 @@ function runResult(f: Fields): RunResultRow {
       }
       return id;
     }),
-    text: text("text", RUN_RESULT_TEXT_MAX_BYTES),
+    text: text("text", ANSWER_CAP_BYTES),
     ...flags,
-    error: text("error", RUN_TEXT_MAX_BYTES),
+    error: text("error", TEXT_CAP_BYTES),
     usage: nullable("usage", () => {
       const usage = f.sub("usage");
       const out: Record<string, number> = {};
@@ -1216,7 +1143,7 @@ function runResult(f: Fields): RunResultRow {
       usage.done();
       return out;
     }),
-    app_tools: nullable("app_tools", () => f.oneOf("app_tools", RUN_APP_TOOLS)),
+    app_tools: nullable("app_tools", () => f.oneOf("app_tools", APP_TOOLS_STATES)),
     declined: count("declined"),
     permission_denials: count("permission_denials"),
     duration_ms: nullable("duration_ms", () => f.int("duration_ms", 0, RANGES.instant.max)),
@@ -1307,17 +1234,11 @@ function launchEvidence(f: Fields, key: string): LaunchEvidence {
   const evidence: LaunchEvidence = {};
   for (const [name, item] of Object.entries(value)) {
     if (item === undefined) continue;
-    if (!Object.hasOwn(LAUNCH_EVIDENCE_FIELDS, name)) {
+    if (!Object.hasOwn(EVIDENCE_FIELDS, name)) {
       f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
     }
-    const kind = LAUNCH_EVIDENCE_FIELDS[name as keyof typeof LAUNCH_EVIDENCE_FIELDS];
-    const fits =
-      kind === "flag"
-        ? typeof item === "boolean"
-        : kind === "id"
-          ? typeof item === "string" && LAUNCH_EVIDENCE_ID.test(item)
-          : inRange(item, kind);
-    if (!fits) f.fail("VALIDATION_FAILED", "Expected an ID, an instant, a count or a flag", key);
+    if (!isEvidenceValue(EVIDENCE_FIELDS[name as EvidenceKey], item))
+      f.fail("VALIDATION_FAILED", "Expected an ID, an instant, a count or a flag", key);
     evidence[name] = item as string | number | boolean;
   }
   return evidence;
@@ -1594,7 +1515,7 @@ export function launchCreateFields<P>(f: Fields, where: (f: Fields) => P): In<La
   const create: In<LaunchCreate, P> = {
     task: f.node("task"),
     instance,
-    route: f.oneOf("route", OPEN_SETS["launches.route"]),
+    route: f.oneOf("route", ROUTES),
     place,
     task_version: f.int("task_version", RANGES.seq.min, RANGES.seq.max),
     brief_hash: hash,
@@ -1608,8 +1529,8 @@ export function launchCreateFields<P>(f: Fields, where: (f: Fields) => P): In<La
 export function launchTransitionFields(f: Fields): Omit<LaunchTransition, "kind"> {
   const transition: Omit<LaunchTransition, "kind"> = {
     launch: f.id("launch", "la"),
-    expect: f.oneOf("expect", LAUNCH_STATES),
-    next: f.oneOf("next", LAUNCH_STATES),
+    expect: f.oneOf("expect", INTENT_STATES),
+    next: f.oneOf("next", INTENT_STATES),
   };
   if (f.has("expect_version")) {
     transition.expect_version = f.int("expect_version", RANGES.seq.min, RANGES.seq.max);

@@ -36,6 +36,7 @@ export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--wait
                      on the task.
   --input <file>     The start as JSON, - reads it from stdin: task, request, instance and
                      request_id. Arguments set their fields over it.
+
 A run has full access unless its instance names a narrower run_permission: it may do whatever
 your agent setup allows, without asking. Only you can start one, from a terminal.
 `;

@@ -43,7 +43,7 @@ import {
   REQUEST_LAUNCHES,
   type PreferenceRead,
 } from "@ttasks/contracts";
-import { sessionRecord } from "@ttasks/launch";
+import { sessionRecord } from "@ttasks/contracts/launches";
 import { byOf, FIND_TASK } from "./errors.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
 import {

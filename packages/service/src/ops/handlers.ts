@@ -34,9 +34,8 @@ import {
   type EffortHeld,
   EFFORT_NAME_MAX,
   samePrefValue,
-  laterIn,
-  AUTONOMY_IN_FORCE,
-  LATER_SETS,
+  userOnlyIn,
+  FIXED_PREFERENCES,
   LIBRARY_BUDGET,
   mayWrite,
   newerWorkJson,
@@ -98,9 +97,9 @@ import {
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
+import { isLaunchRef } from "@ttasks/contracts/launches";
 import {
   ExecutionRefused,
-  isLaunchRef,
   MANUAL_INSTANCE,
   PACK_LOG,
   T3_TEXT,
@@ -157,7 +156,7 @@ import {
   resultFailure,
   schemaFailure,
   spaceUnavailable,
-  refuseLater,
+  refuseUserOnly,
   storageFailure,
   act,
   way,
@@ -634,14 +633,14 @@ async function callWith(
  */
 const RECORD_VERSION = 1;
 
-/** The input after the entry's rules: hidden fields, later steps, the contract, action fields. */
+/** The input after the entry's rules: hidden fields, user-only input, the contract, action fields. */
 function checkedInput(
   entry: AnyEntry,
   principal: Principal,
   input: Record<string, unknown>,
 ): Record<string, unknown> {
   checkHiddenFields(entry, input, principal.audience);
-  refuseLater(entry.name, input, principal.audience);
+  refuseUserOnly(entry.name, input, principal.audience);
   const parsed = parseInput(entry, principal.audience, input);
   if (!parsed.success) {
     const shown = shownSchemaFor(entry, principal.audience);
@@ -1789,8 +1788,8 @@ const launchUnknown = (typo: boolean): AppError =>
     code: "launch_unknown",
     message: "No launch in this space has this reference.",
     hint: typo
-      ? "Its check character does not match: a symbol may be mistyped. Check the Brief."
-      : "Check the reference in the Brief, or pass task.",
+      ? "Its check character does not match: a symbol may be mistyped. Check the launch reference in your first message."
+      : "Check the launch reference in your first message, or pass task.",
   });
 
 /**
@@ -2844,7 +2843,7 @@ async function addSubtasks(call: Call): Promise<Record<string, unknown>> {
  */
 async function moveUnder(call: Call, place: unknown): Promise<Record<string, unknown>> {
   const { input } = call;
-  const alone = ["task", "set", "base", "request_id", "reason", "mode", "cwd"];
+  const alone = ["task", "set", "base", "request_id", "reason", "cwd"];
   const set = isRecord(input["set"]) ? input["set"] : {};
   const other = [
     ...Object.keys(input).filter((key) => !alone.includes(key)),
@@ -2879,7 +2878,6 @@ const MOVE_KEYS: ReadonlySet<string> = new Set([
   "base",
   "request_id",
   "reason",
-  "mode",
   "cwd",
 ]);
 
@@ -3056,7 +3054,7 @@ const ROUTINE_RUN = {
  */
 async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>> {
   const { input } = call;
-  const other = ["status", "finished", "learnings", "follow_ups"].find(
+  const other = ["status", "finished", "follow_ups"].find(
     (k) => input[k] !== undefined && !(k === "status" && input[k] === "done"),
   );
   if (other !== undefined) {
@@ -3101,7 +3099,7 @@ async function finishTime(call: Call, row: Row): Promise<Record<string, unknown>
   // The pages a run updated, each one the space shows, stand below its outcome as on a task;
   // "nothing reusable" adds nothing.
   const library = libraryOf(input["library"]);
-  await checkLibrary(call, []);
+  await checkLibrary(call);
   const given = typeof input["outcome"] === "string" ? input["outcome"] : undefined;
   const outcome = library === NOTHING_REUSABLE ? given : withLibrary(given, library);
   const sent = {
@@ -3125,7 +3123,6 @@ async function timeDone(view: View, stored: WriteResult): Promise<Record<string,
     result: marked ? "completed" : "no_change",
     task: said["ref"],
     lifecycle: "active",
-    learnings: 0,
     ...(stored.answer?.["library"] === undefined ? {} : { library: stored.answer["library"] }),
     follow_ups: [],
     ...(marked
@@ -3459,7 +3456,6 @@ const finishAnswer: Answer = async (view, stored) => {
   // The task's own operations come first: its finish, and its wrap-up when the call gave one.
   const own = drafts[0]?.first ?? result.results.length;
   const done = opAt(result, 0);
-  const wrap = own > 1 ? opAt(result, 1) : undefined;
   const changed = result.results.slice(0, own).some((op) => op.status !== "unchanged");
   const rows = await draftRows(view, result, drafts);
   const warnings = draftWarnings(stored, result, drafts, rows, own);
@@ -3468,7 +3464,6 @@ const finishAnswer: Answer = async (view, stored) => {
     task: refOf(done),
     lifecycle: done.lifecycle,
     ...(done.wrap_state === undefined ? {} : { wrap_state: done.wrap_state }),
-    learnings: result.status === "applied" ? (wrap?.learnings ?? 0) : 0,
     ...(stored.answer?.["library"] === undefined ? {} : { library: stored.answer["library"] }),
     // A follow-up upserts by its source keys as task.add's drafts do.
     follow_ups: rows.map((row) => ({
@@ -3527,15 +3522,15 @@ const deleteAnswer: Answer = (_view, stored) => {
           },
         ],
   );
-  // The steps the answer does not name already: a restore by its change names each task it
-  // brought back, its steps among them.
+  // The subtasks the answer does not name already: a restore by its change names each task it
+  // brought back, its subtasks among them.
   let tasks = 0;
-  const along = { steps: 0, pages: 0 };
+  const along = { subtasks: 0, pages: 0 };
   for (const op of moved) {
     tasks += op.along === undefined ? 0 : op.along.steps + 1;
     along.pages += op.along?.pages ?? 0;
   }
-  along.steps = Math.max(0, tasks - refs(moved).length);
+  along.subtasks = Math.max(0, tasks - refs(moved).length);
   return Promise.resolve({
     // Only a restore that brought a task back says where it is back.
     result: moved.length === 0 ? "no_change" : restored.length > 0 ? "restored" : "moved",
@@ -3543,7 +3538,7 @@ const deleteAnswer: Answer = (_view, stored) => {
     ...(already.length === 0 ? {} : { already: refs(already) }),
     ...(later.length === 0 ? {} : { later: refs(later) }),
     ...(restored.length === 0 ? {} : { restored }),
-    ...(along.steps + along.pages === 0 ? {} : { along }),
+    ...(along.subtasks + along.pages === 0 ? {} : { along }),
     ...(stored.commit === undefined ? {} : { commit: stored.commit }),
     as_of: stored.as_of,
     ...replayed(stored),
@@ -4421,7 +4416,6 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       as_of: status.space.asOf,
       date: call.today,
       time_zone: (call.host.timeZone ?? localTimeZone)(),
-      autonomy: AUTONOMY_IN_FORCE,
       space: { id: status.space.id, name: status.space.name, ref_prefix: status.space.refPrefix },
       session: sessionOf(call, status.bound),
       ...(here === undefined
@@ -4434,7 +4428,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             })),
             here_total: here.length,
           }),
-      counts: { statuses: status.statuses, inbox: status.inbox, proposals: 0 },
+      counts: { statuses: status.statuses, inbox: status.inbox },
       ...(include.length === 0 ? {} : { sections: status.sections }),
       ...skillFields,
       ...(hint === undefined ? {} : { hint }),
@@ -4593,7 +4587,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       read.row["deleted_at"] === null || read.row["deleted_at"] === undefined
         ? listed
         : { ...listed, pages: [], count: 0 };
-    const stepOf = listed.stepOf === undefined ? {} : { step_of: listed.stepOf };
+    const stepOf = listed.stepOf === undefined ? {} : { subtask_of: listed.stepOf };
     if (sections.length === 0) {
       const digest = digestOf(read, call.today, await digestFolder(call, read.folder));
       const more = digest["more"] as Record<string, unknown>;
@@ -5010,9 +5004,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const task = await taskOf(call);
     const routine = await readRoutine(readerOf(call.space), task);
     if (routine !== undefined) return finishTime(call, routine.row);
-    const learnings = Array.isArray(input["learnings"]) ? (input["learnings"] as string[]) : [];
     const dropped = input["status"] === "dropped";
-    const unnamed = await checkLibrary(call, learnings);
+    const unnamed = await checkLibrary(call);
     const library = libraryOf(input["library"]);
     const outcome = withLibrary(
       typeof input["outcome"] === "string" ? input["outcome"] : undefined,
@@ -6229,17 +6222,13 @@ function unknownPref(path: string, key: string, shown: readonly PreferenceSpec[]
   );
 }
 
-/** The step that lets anyone set a key this build reads, if it is one. */
-const laterSet = (p: PreferenceSpec): string | undefined =>
-  LATER_SETS.find((later) => later.key === p.key)?.step;
-
 /**
  * Whether the caller may set the key here: a key this build lets be set, by its
- * writers, and only for a caller who may set at all (later.ts).
+ * writers, and only for a caller who may set at all (user-only.ts).
  */
 const prefWritable = (p: PreferenceSpec, principal: Principal): boolean =>
-  laterIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
-  laterSet(p) === undefined &&
+  userOnlyIn("prefs.manage", { action: "set" }, principal.audience) === undefined &&
+  !FIXED_PREFERENCES.has(p.key) &&
   mayWrite(p, principal.actorKind);
 
 /**
@@ -6319,13 +6308,8 @@ async function prefsSet(call: Call): Promise<unknown> {
     const path = `set.${String(k)}`;
     const p = TOOL_PREFERENCES.find((spec) => spec.key === item.key);
     if (p === undefined) throw unknownPref(`${path}.key`, item.key, TOOL_PREFERENCES);
-    const setStep = laterSet(p);
-    if (setStep !== undefined) {
-      throw invalid(
-        `${path}.key`,
-        "This setting is fixed in this build",
-        `Changing it comes with ${setStep}.`,
-      );
+    if (FIXED_PREFERENCES.has(p.key)) {
+      throw invalid(`${path}.key`, "This setting is fixed in this build");
     }
     if (!prefWritable(p, call.principal)) {
       throw invalid(`${path}.key`, "Not a key this caller changes");
@@ -6450,7 +6434,7 @@ function prefRow(
     ...(action === "get" ? { value, is_default: samePrefValue(value, fallback) } : {}),
     default: fallback,
     writable: prefWritable(p, principal) && read?.state !== "newer",
-    ...(laterSet(p) === undefined ? {} : { fixed: true }),
+    ...(FIXED_PREFERENCES.has(p.key) ? { fixed: true } : {}),
     ...(action === "get" && p.key === EFFORT_SCALE_KEY && held !== undefined ? { held } : {}),
   };
 }
@@ -6832,9 +6816,8 @@ function hereHint(
 
 /**
  * complete_task's library: an agent names the pages its work updated, or "nothing reusable", so it
- * weighs what a later task should know before it leaves. One that names neither, nor gives the
- * lessons of a session that began before the library, still finishes, and is told so: a finish is
- * never lost at the end of the work. Every page it names is one the space shows. Returns the
+ * weighs what a later task should know before it leaves. One that names neither still finishes, and
+ * is told so: a finish is never lost at the end of the work. Every page it names is one the space shows. Returns the
  * warning for a finish that named nothing.
  */
 /** The pages a finish says it updated, as given: references, or "nothing reusable". */
@@ -6860,10 +6843,10 @@ function withLibrary(
 ${line}`;
 }
 
-async function checkLibrary(call: Call, learnings: readonly string[]): Promise<string[]> {
+async function checkLibrary(call: Call): Promise<string[]> {
   const library = call.input["library"];
   if (library === undefined) {
-    return call.principal.audience === "agent" && learnings.length === 0 ? [NO_LIBRARY] : [];
+    return call.principal.audience === "agent" ? [NO_LIBRARY] : [];
   }
   if (!Array.isArray(library)) return [];
   const reader = readerOf(call.space);

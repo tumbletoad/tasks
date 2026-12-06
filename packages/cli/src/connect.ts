@@ -94,15 +94,15 @@ const TEXT: Record<TransportReason | "starting", { message: string; hint?: strin
   },
   untrusted_endpoint: {
     message: `Something other than ${PRODUCT_NAME}'s service answers at its endpoint. Nothing was sent.`,
-    hint: "Run: ttasks doctor",
+    hint: `Run: ${CLI_NAME} doctor`,
   },
   connection_lost: {
     message: `The connection to ${PRODUCT_NAME}'s service was lost. The call may or may not have applied.`,
     hint: "Run the same command again with the same --request-id.",
   },
   restart_session: {
-    message: `The running ${PRODUCT_NAME} service is newer than this ttasks command.`,
-    hint: "Run the ttasks command of the current install.",
+    message: `The running ${PRODUCT_NAME} service is newer than this ${CLI_NAME} command.`,
+    hint: `Run the ${CLI_NAME} command of the current install.`,
   },
   service_too_old: {
     message: `A newer ${PRODUCT_NAME} is installed than the running service.`,
@@ -166,7 +166,7 @@ export async function connectService(io: Io, options: ConnectOptions = {}): Prom
     throw new AppError({
       code: "service_unavailable",
       message: `${PRODUCT_NAME}'s key cannot be read.`,
-      hint: "Run: ttasks doctor",
+      hint: `Run: ${CLI_NAME} doctor`,
       data: { reason: "unreachable", retryable: false, detail: "key" },
     });
   }

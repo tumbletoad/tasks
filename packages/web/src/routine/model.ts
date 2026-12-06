@@ -4,7 +4,13 @@
 import { localDate } from "@ttasks/contracts/day";
 import { parseRule } from "@ttasks/contracts/schedule";
 import { ROUTINE_RETRY_MS, type Instance } from "@ttasks/contracts/runs";
-import { routineWait, type RoutineRow } from "@ttasks/client/store";
+import {
+  childrenOf,
+  placeOf,
+  routineWait,
+  type Nodes,
+  type RoutineRow,
+} from "@ttasks/client/store";
 import { formatDay, formatInstant, type Clock } from "@ttasks/client/today";
 import type { MessageId, Translate } from "../i18n/intl.tsx";
 import { scheduleWords, type ScheduleWording } from "../row/schedule.ts";
@@ -17,13 +23,43 @@ export interface RoutineGroups {
   readonly paused: readonly RoutineRow[];
 }
 
-const byTime = (a: RoutineRow, b: RoutineRow): number =>
-  a.due_date.localeCompare(b.due_date) ||
-  (a.due_at ?? 0) - (b.due_at ?? 0) ||
-  a.title.localeCompare(b.title);
+/** Each node from `from` (the space by default) down, numbered in the side menu's order. */
+function treeOrder(nodes: Nodes, from?: string): Map<string, number> {
+  const order = new Map<string, number>();
+  const walk = (node: string) => {
+    order.set(node, order.size);
+    for (const child of childrenOf(nodes, node)) walk(child.id);
+  };
+  const root = from ?? [...nodes.values()].find((node) => node.kind === "space")?.id;
+  if (root !== undefined) walk(root);
+  return order;
+}
 
-/** The active routines by where the Routines page lists them; a finished one is in none. */
-export function routineGroups(routines: Iterable<RoutineRow>, clock: Clock): RoutineGroups {
+const before = (x: string, y: string): number => (x < y ? -1 : x > y ? 1 : 0);
+
+/** Where they are filed, in the side menu's order, then their order there. */
+const byPlace =
+  (order: ReadonlyMap<string, number>) =>
+  (a: RoutineRow, b: RoutineRow): number =>
+    (order.get(a.parent) ?? 0) - (order.get(b.parent) ?? 0) ||
+    before(a.position, b.position) ||
+    before(a.id, b.id);
+
+/**
+ * The active routines by where the Routines page lists them; a finished one is in none. Those due
+ * at one time with one title come in the order of their places in the tree of `nodes`.
+ */
+export function routineGroups(
+  routines: Iterable<RoutineRow>,
+  clock: Clock,
+  nodes: Nodes = new Map(),
+): RoutineGroups {
+  const place = byPlace(treeOrder(nodes));
+  const byTime = (a: RoutineRow, b: RoutineRow): number =>
+    a.due_date.localeCompare(b.due_date) ||
+    (a.due_at ?? 0) - (b.due_at ?? 0) ||
+    a.title.localeCompare(b.title) ||
+    place(a, b);
   const due: RoutineRow[] = [];
   const coming: RoutineRow[] = [];
   const paused: RoutineRow[] = [];
@@ -36,7 +72,7 @@ export function routineGroups(routines: Iterable<RoutineRow>, clock: Clock): Rou
   return {
     due: due.sort(byTime),
     coming: coming.sort(byTime),
-    paused: paused.sort((a, b) => a.title.localeCompare(b.title)),
+    paused: paused.sort((a, b) => a.title.localeCompare(b.title) || place(a, b)),
   };
 }
 
@@ -133,4 +169,44 @@ export function runOf(row: RoutineRow, clock: Clock): Said | undefined {
             ? "routine.retries"
             : "routine.unfinished",
   };
+}
+
+/** Where a routine is filed, as a task's row names it: the area's dot and the project, or the area. */
+export interface RoutinePlace {
+  readonly slot?: number | undefined;
+  readonly text: string;
+}
+
+/**
+ * A routine's place on a view that mixes projects; none for one filed in the space itself. `slots`
+ * are the areas' colour slots, as the task rows have them.
+ */
+export function routinePlace(
+  nodes: Nodes,
+  slots: ReadonlyMap<string, number>,
+  routine: Pick<RoutineRow, "parent">,
+): RoutinePlace | undefined {
+  const [area, project] = placeOf(nodes, routine.parent);
+  if (area === undefined) return undefined;
+  return { slot: slots.get(area.id), text: (project ?? area).title };
+}
+
+/**
+ * A project's routines and those of the projects in it, as its tasks are: its own first, then each
+ * project's in the tree's order, each of those naming the project it is filed in.
+ */
+export function projectRoutines(
+  nodes: Nodes,
+  routines: Iterable<RoutineRow>,
+  project: string,
+): { readonly routine: RoutineRow; readonly place: RoutinePlace | undefined }[] {
+  const order = treeOrder(nodes, project);
+  return [...routines]
+    .filter((r) => order.has(r.parent) && r.lifecycle === "active" && r.deleted_at === undefined)
+    .sort(byPlace(order))
+    .map((routine) => ({
+      routine,
+      place:
+        routine.parent === project ? undefined : { text: nodes.get(routine.parent)?.title ?? "" },
+    }));
 }

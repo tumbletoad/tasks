@@ -206,8 +206,7 @@ function spaceOf(result: AdminResult): Id<"sp"> {
   return result.spaceId;
 }
 
-/** The export modes a person can ask for now: not transfer. */
-const EXPORT_MODES = ["backup", "fork", "transfer"] as const;
+const EXPORT_MODES = ["backup", "fork"] as const;
 
 /**
  * A view rebuild of a space that is not open here: it needs the space open first, so a retry on
@@ -809,20 +808,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
       const view = find(required(params, "space"));
       const mode = text(params, "mode", 16) ?? "backup";
       if (!(EXPORT_MODES as readonly string[]).includes(mode)) {
-        throw invalid("mode", "Expected backup, fork or transfer");
-      }
-      // A transfer moves authority: it needs the machine key that signs its statement and the
-      // durable transfer states, which do not exist yet.
-      if (mode === "transfer") {
-        throw new AppError({
-          code: "invalid_input",
-          message: "This service does not support that field yet.",
-          hint: "It arrives with M3.08.",
-          data: { issues: [{ path: "mode", message: "Not supported by this service yet" }] },
-        });
-      }
-      if (text(params, "to", 64) !== undefined) {
-        throw invalid("to", "Only a transfer names the machine it is for");
+        throw invalid("mode", "Expected backup or fork");
       }
       if (view.state !== "open" && view.state !== "read_only") {
         throw new AppError({

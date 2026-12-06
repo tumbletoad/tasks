@@ -645,7 +645,7 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
     });
   });
 
-  test("a write action needs a request_id, a project and, to change one, a base; mode propose is not built yet", async () => {
+  test("a write action needs a request_id, a project and, to change one, a base", async () => {
     const missing = await refusal(
       call(fx, script, "group.manage", { action: "create", path: "Garden" }),
     );
@@ -669,15 +669,6 @@ describe("[A3.3.4.organize.list] organize: the list, one project, and writes tha
         action,
       ).toMatchObject({ code: "invalid_input", data: { issues: [{ path: "base" }] } });
     }
-    const propose = await refusal(
-      call(fx, script, "group.manage", {
-        action: "create",
-        path: "Garden",
-        request_id: rid(),
-        mode: "propose",
-      }),
-    );
-    expect(propose.hint).toContain("M4.02");
   });
 });
 
@@ -809,8 +800,8 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
       ["ui.theme", "machine", "enum"],
       ["ui.single_keys", "machine", "boolean"],
     ]);
-    // A script changes no key: the agents' set is a later step's (later.ts). The person does,
-    // all but the statuses, whose change is a later step's too.
+    // A script changes no key: setting is the user's (user-only.ts). The person changes every
+    // key but the statuses, which are fixed.
     expect(described.prefs.filter((p) => p.writable)).toEqual([]);
     const got = PrefsReadResult.parse(
       await call(fx, user, "prefs.manage", { action: "get", keys: ["tasks.*"] }),
@@ -824,11 +815,6 @@ describe("[A3.3.4.prefs.tool] preferences: the declared keys, their values, and 
       call(fx, script, "prefs.manage", { action: "get", keys: ["tasks.statuss"] }),
     );
     expect(unknown).toMatchObject({ code: "invalid_input", hint: "Did you mean tasks.statuses?" });
-  });
-
-  test("status answers autonomy full: no change waits for the user", async () => {
-    const status = await call(fx, script, "space.status", {});
-    expect((status as { autonomy: string }).autonomy).toBe("full");
   });
 
   test("a stored value its key's schema refuses reads as the default", async () => {

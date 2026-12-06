@@ -1,6 +1,5 @@
-// The compact text of each tool's result and of every error. The text is the entry's rendering of
-// the
-// structured result that `op/call` returns, so every face reports the same outcome: the MCP
+// The compact text of each tool's result and of every error. The text is the entry's rendering
+// of the structured result that `op/call` returns, so every face reports the same outcome: the MCP
 // contract suite holds the two equal. text.ts frames stored text and fits the budget.
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
@@ -119,8 +118,6 @@ function sessionLine(session: Status["session"]): string {
     session.app,
     session.notes_for_agents !== undefined &&
       `${String(session.notes_for_agents)} notes from the user for agents`,
-    session.proposals_rejected !== undefined &&
-      `${String(session.proposals_rejected)} proposals rejected`,
   )}`;
 }
 
@@ -170,7 +167,7 @@ function statusParts(result: Status, surface: Surface): Part[] {
   const counts = result.counts;
   // No as_of: a status row is no base (instructions.ts), so the text offers none.
   const header = fixed(
-    join(PRODUCT_NAME, withWeekday(result.date), result.time_zone, `autonomy ${result.autonomy}`),
+    join(PRODUCT_NAME, withWeekday(result.date), result.time_zone),
     sessionLine(result.session),
     // An agent's tools are told this as they start; an agent's shell, where it arrives.
     ...(surface.face === "cli" && !surface.person ? [INSTRUCTIONS_RULE, DATA_RULE] : []),
@@ -212,7 +209,6 @@ function statusParts(result: Status, surface: Surface): Part[] {
         `Counts: ${join(
           ...counts.statuses.map((s) => `${s.status} ${String(s.count)}`),
           `inbox ${String(counts.inbox)}`,
-          `proposals ${String(counts.proposals)}`,
         )}`,
       ],
     ],
@@ -226,14 +222,14 @@ function statusParts(result: Status, surface: Surface): Part[] {
         `${section.name} (${String(kept)} of ${String(total)}${section.more === true ? "+" : ""}${section.above === undefined ? "" : `, ${String(section.above)} listed above`}):`,
       units: section.tasks.map((row) => [`  ${rowLine(row)}`]),
     });
-    // A routine is no task: checking one off is the person's, and get_task of it says so.
+    // A routine is no task: checking one off is the user's, and get_task of it says so.
     const routines = section.routines ?? [];
     if (routines.length > 0) {
       parts.push({
         data: true,
         total: routines.length + (section.routines_more ?? 0),
         title: (kept, total) =>
-          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by the person:`,
+          `${section.name} routines (${String(kept)} of ${String(total)}), each checked off by ${surface.face === "cli" && surface.person ? "you" : "the user"}:`,
         units: routines.map((r) => [
           `  ${join(r.ref, r.due < result.date ? `late, due ${r.due}` : `due ${withWeekday(r.due)}${r.at === undefined ? "" : ` ${r.at}`}`, r.title)}`,
         ]),
@@ -417,7 +413,7 @@ function trashLine(
     readonly deleted?: { readonly at: string; readonly by: string } | undefined;
   },
   asOf: string,
-  stepOf: StepOf | undefined,
+  stepOf: SubtaskOf | undefined,
   calls: Calls,
 ): string | undefined {
   if (task.deleted === undefined) return undefined;
@@ -451,7 +447,7 @@ function headerLine(
   },
   asOf: string,
   calls: Calls,
-  stepOf?: StepOf,
+  stepOf?: SubtaskOf,
 ): string {
   const trash = trashLine(task, asOf, stepOf, calls);
   // A task in the Trash is not open: the header says where it is instead.
@@ -889,14 +885,14 @@ function trailParts(
   ];
 }
 
-type StepOf = NonNullable<Digest["step_of"]>;
+type SubtaskOf = NonNullable<Digest["subtask_of"]>;
 
 /**
- * The tasks a step is a step of, nearest first, each with its pages, then the calls that read
- * them, outside the titles' data: never cut, so an agent handed a step always sees what
+ * The tasks a subtask is a subtask of, nearest first, each with its pages, then the calls that
+ * read them, outside the titles' data: never cut, so an agent handed a subtask always sees what
  * commissioned it.
  */
-function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
+function subtaskOfPart(above: SubtaskOf | undefined, calls: Calls): Part[] {
   if (above === undefined) return [];
   const pages = (n: number) => `${String(n)} page${n === 1 ? "" : "s"}`;
   return [
@@ -914,10 +910,10 @@ function stepOfPart(above: StepOf | undefined, calls: Calls): Part[] {
 }
 
 /**
- * The user's notes to agents on the tasks a step is a step of, nearest first, outside the data
- * block as a level's are: they hold for the step too.
+ * The user's notes to agents on the tasks a subtask is a subtask of, nearest first, outside the
+ * data block as a level's are: they hold for the subtask too.
  */
-function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
+function subtaskInstructions(above: SubtaskOf | undefined, calls: Calls): string[] {
   return (above ?? []).flatMap((task) => {
     const mine = (task.instructions ?? []).filter(isNodeInstruction);
     const more = task.instructions_more ?? 0;
@@ -930,12 +926,15 @@ function stepInstructions(above: StepOf | undefined, calls: Calls): string[] {
   });
 }
 
-/** The user's notes to agents from above a task: its tasks' if it is a step, then the levels'. */
+/** The user's notes to agents from above a task: its tasks' if it is a subtask, then the levels'. */
 const aboveInstructions = (
-  result: { readonly step_of?: StepOf | undefined; readonly trail?: readonly Level[] | undefined },
+  result: {
+    readonly subtask_of?: SubtaskOf | undefined;
+    readonly trail?: readonly Level[] | undefined;
+  },
   calls: Calls,
 ): string[] => [
-  ...stepInstructions(result.step_of, calls),
+  ...subtaskInstructions(result.subtask_of, calls),
   ...levelInstructions(result.trail ?? [], calls),
 ];
 
@@ -1250,7 +1249,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
   const forAgents = aboveInstructions(result, calls);
   const parts: Part[] = [
     fixed(
-      headerLine(task, result.as_of, calls, result.step_of),
+      headerLine(task, result.as_of, calls, result.subtask_of),
       folderLine(task),
       sessionOfRead(result.bound, task.ref, calls.surface),
     ),
@@ -1273,7 +1272,7 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
         ...(task.brief === "" ? [] : [[`Brief: ${task.brief}`]]),
       ],
     },
-    ...stepOfPart(result.step_of, calls),
+    ...subtaskOfPart(result.subtask_of, calls),
     {
       data: true,
       units: [
@@ -1365,10 +1364,10 @@ function overviewSession(result: Overview, calls: Calls): string | undefined {
   if (calls.surface.face !== "mcp") {
     return calls.surface.person
       ? undefined
-      : `This shell is no session: name the task in the commands about one, and ${it} to log on it`;
+      : `Name the task in the commands about one, and ${it} to log on it: this shell is not its session`;
   }
   return result.bound
-    ? `Session: ${it}'s. ${log} without task or on logs on it; a call about a task names the task`
+    ? `Session: ${it}'s, so ${log} without task or on logs on it; a call about a task names the task`
     : `Pass on "${key}" to log on ${it}, and task on the calls about a task: this connection is not its session`;
 }
 
@@ -1420,7 +1419,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
     title: () => (units.length === 0 ? `${title} none` : title),
     units,
   });
-  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.step_of))];
+  const parts: Part[] = [fixed(headerLine(task, result.as_of, calls, result.subtask_of))];
   parts.push(fixed(sessionOfRead(result.bound, task.ref, calls.surface)));
   parts.push(...requestPart(result.request, calls, task.ref));
   const forAgents = aboveInstructions(result, calls);
@@ -1447,7 +1446,7 @@ function sectionsRendered(result: Extract<TaskGet, { view: "sections" }>, calls:
   if (forAgents.length > 0) parts.push({ fixed: true, whole: true, units: [forAgents] });
   // The title only names the task: 200 characters, the rest said.
   parts.push({ data: true, fixed: true, units: [[`Title: ${clip(task.title, 200)}`]] });
-  parts.push(...stepOfPart(result.step_of, calls));
+  parts.push(...subtaskOfPart(result.subtask_of, calls));
   if (byOthers.length > 0) parts.push(section("Notes for agents:", byOthers.map(noteLines)));
   if (sections.description !== undefined) {
     parts.push({
@@ -1652,7 +1651,7 @@ function searchRendered(
   // reads as nothing found.
   const beside =
     result.routines !== undefined || result.projects !== undefined || result.sources !== undefined;
-  const counted = !beside ? "" : result.scope === "library" ? " pages and lessons" : " tasks";
+  const counted = !beside ? "" : result.scope === "library" ? " pages and learnings" : " tasks";
   const sources = result.sources ?? [];
   return {
     parts: [
@@ -1746,7 +1745,7 @@ function searchRendered(
               // The routines, projects and sources listed hold every word: the line speaks of the rows.
               !beside
                 ? "Nothing holds every word; these hold some of them."
-                : `No ${result.scope === "library" ? "page or lesson" : "task"} holds every word; these rows hold some of them.`,
+                : `No ${result.scope === "library" ? "page or learning" : "task"} holds every word; these rows hold some of them.`,
             ),
           ]
         : []),
@@ -1761,7 +1760,7 @@ function searchRendered(
         ? []
         : [
             fixed(
-              `${result.some_words === true ? "Scope" : "No page or lesson holds every word: scope"} "${result.try_scope}" also searches finished tasks' logs and outcomes.`,
+              `${result.some_words === true ? "Scope" : "No page or learning holds every word: scope"} "${result.try_scope}" also searches finished tasks' logs and outcomes.`,
             ),
           ]),
     ],
@@ -1870,9 +1869,7 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
   // One task added says so first, plainly; a batch counts its drafts and gives each its line.
   const [only] = result.tasks;
   const one =
-    result.tasks.length === 1 &&
-    (only?.result === "created" || only?.result === "inbox") &&
-    result.proposal === undefined
+    result.tasks.length === 1 && (only?.result === "created" || only?.result === "inbox")
       ? only
       : undefined;
   const head =
@@ -1881,11 +1878,7 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
           `added ${one.ref}${one.result === "inbox" ? " to the Inbox" : ""}${inSpace(surface)}`,
           heldCount(one.held),
         )
-      : join(
-          `${String(created)} created`,
-          `${String(result.tasks.length - created)} existing`,
-          result.proposal !== undefined && `proposal ${result.proposal}`,
-        );
+      : join(`${String(created)} created`, `${String(result.tasks.length - created)} existing`);
   return {
     parts: [
       fixed(
@@ -1958,11 +1951,7 @@ function groupsRendered(result: Groups, organize: string, surface: Surface): Ren
   const done =
     result.result === undefined
       ? undefined
-      : join(
-          result.result,
-          result.project !== undefined && `project ${result.project.id}`,
-          result.proposal !== undefined && `proposal ${result.proposal}`,
-        );
+      : join(result.result, result.project !== undefined && `project ${result.project.id}`);
   // The request path sizes a page to show whole (Caller.shows); a project a unit all the same.
   return {
     parts: [
@@ -2061,7 +2050,6 @@ function prefsRendered(result: Prefs): Rendered {
       fixed(
         `${join(
           result.result,
-          result.proposal !== undefined && `proposal ${result.proposal}`,
           result.prefs === undefined
             ? "keys not read"
             : `${String(prefs.length)} key${prefs.length === 1 ? "" : "s"}`,
@@ -2334,7 +2322,7 @@ const cappedLink = (link: NodeLink): NodeLink => ({
 function noteRow(note: NodeNote, target: string, calls: Calls): string[] {
   const head = nodeNoteHead({ ...note, by: clip(note.by, NODE_CHARS.by) });
   if (isNodeInstruction(note)) {
-    return [`${head}the user's note to agents, given with the instructions on the first answer`];
+    return [`${head}the user's note for agents, given with the instructions on the first answer`];
   }
   return entryLines(
     head,
@@ -2394,7 +2382,7 @@ function nodeInstructionLines(result: NodeView, target: string, calls: Calls): s
     ...nodeInstructions(result.instructions ?? [], on, calls, 0, target),
     ...(older === 0
       ? []
-      : [`+${String(older)} older notes to agents on ${on}, not shown: the newest are above`]),
+      : [`+${String(older)} older notes for agents on ${on}, not shown: the newest are above`]),
     ...levelInstructions(result.above, calls),
   ];
 }
@@ -2539,7 +2527,7 @@ const counted = (n: number, word: string): string | false =>
 /** What went to the Trash with the tasks, or came back with them: ` with 1 subtask and 2 pages`. */
 function alongText(along: OutputOf<"task.delete">["along"]): string {
   if (along === undefined) return "";
-  const said = [counted(along.steps, "subtask"), counted(along.pages, "page")].filter(
+  const said = [counted(along.subtasks, "subtask"), counted(along.pages, "page")].filter(
     (part): part is string => part !== false,
   );
   return said.length === 0 ? "" : ` with ${said.join(" and ")}`;
@@ -2736,9 +2724,9 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         result.map === undefined
           ? undefined
           : mapRendered(result.map, result.task.ref, result.as_of, calls, "subtasks");
-      // The notes on the tasks a step is a step of have room of their own too: a step reads its own
-      // texts as it did before a note stood on its task.
-      const inherited = stepInstructions(result.step_of, calls);
+      // The notes on the tasks a subtask is a subtask of have room of their own too: a subtask
+      // reads its own texts as it did before a note stood on its task.
+      const inherited = subtaskInstructions(result.subtask_of, calls);
       const room =
         (map === undefined ? 0 : Math.ceil(map.bytes / BYTES_PER_TOKEN.result) + 1) +
         (inherited.length === 0
@@ -2761,9 +2749,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         ? `updated ${result.task}${fields}`
         : result.result === "no_change"
           ? `no change ${result.task}`
-          : result.result === "review"
-            ? `review ${result.task}${fields} (applied, marked for the user's review)`
-            : `proposed ${result.task}${fields}${result.proposal === undefined ? "" : ` · proposal ${result.proposal}`}`;
+          : `review ${result.task}${fields} (applied, marked for the user's review)`;
     // An append is no base: an answer that only appended offers none. A replace is a set, and is.
     const contextOnly =
       result.description === "appended" && result.fields.every((f) => f === "description");
@@ -2797,21 +2783,13 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         ? join(
             `${done(result.lifecycle)} ${result.task}${inSpace(surface)}`,
             wrapWords(result.wrap_state),
-            // Lessons now come only from a session that began before the library.
-            result.learnings > 0 &&
-              `${String(result.learnings)} learning${result.learnings === 1 ? "" : "s"}`,
             // References or the fixed words only: nothing an agent can write stands here.
             result.library !== undefined &&
               `library: ${typeof result.library === "string" ? result.library : result.library.join(", ")}`,
           )
         : result.result === "no_change"
           ? `no change ${result.task} (already ${done(result.lifecycle)})`
-          : result.result === "review"
-            ? `review ${result.task} · waiting for the user's check-off`
-            : join(
-                `proposed ${result.task}`,
-                result.proposal !== undefined && `proposal ${result.proposal}`,
-              );
+          : `review ${result.task} · waiting for the user's check-off`;
     // Every follow-up by its input path, never cut, without the caller's own title.
     return {
       parts: [
@@ -2835,12 +2813,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     const head =
       result.result === "reopened"
         ? `reopened ${result.task}`
-        : result.result === "no_change"
-          ? `no change ${result.task} (already ${result.lifecycle})`
-          : join(
-              `proposed ${result.task}`,
-              result.proposal !== undefined && `proposal ${result.proposal}`,
-            );
+        : `no change ${result.task} (already ${result.lifecycle})`;
     return {
       parts: [
         fixed(`${head} · as_of ${result.as_of}${replayed(result)}`),

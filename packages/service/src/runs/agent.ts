@@ -125,7 +125,7 @@ function readCommand(): string {
  * question puts the task under "Needs you", while one in the answer's prose reads as done.
  */
 export const ASK_IN_LOG =
-  "If the person must decide something before the work can go on, log it as a question before you end.";
+  "If the user must decide something before the work can go on, log it as a question before you end.";
 
 /**
  * What a routine's run is told: nobody watches it, the routine goes on after it, and its time is
@@ -203,7 +203,7 @@ function quoted(question: string, on: string): string[] {
   const fence = "~".repeat(Math.max(3, longest + 1));
   return [
     "",
-    `An earlier run on ${on} stopped to ask the person, quoted between the lines of tildes:`,
+    `An earlier run on ${on} stopped to ask the user, quoted between the lines of tildes:`,
     fence,
     text,
     fence,
@@ -229,7 +229,7 @@ export function runBrief(
   const tool = findEntry("task.get")?.faces.mcp?.tool ?? "get_task";
   const status = findEntry("space.status")?.faces.mcp?.tool ?? "status";
   const words = request === null ? "" : sanitiseComposer(request).text;
-  const heading = replied.length > 0 ? "The person's reply:" : "The person's request:";
+  const heading = replied.length > 0 ? "The user's reply:" : "The user's request:";
   const on = runOn(ref);
   const work = workOn(ref);
   const it = on === "task" ? "this task" : on === "project" ? "this project" : "the space";

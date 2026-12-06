@@ -81,7 +81,7 @@ async function staleReopen(): Promise<void> {
   expect(reopen.hint).not.toContain("reopen_task");
 }
 
-describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and the wrap-up", () => {
+describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped and the wrap-up", () => {
   test(STALE_REOPEN, staleReopen, LONG);
   test(
     "dropped archives the task and wraps it up; the user's drop without an outcome leaves no wrap-up",
@@ -93,7 +93,6 @@ describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and 
         result: "completed",
         lifecycle: "archived",
         wrap_state: "wrapped",
-        learnings: 0,
       });
       expect((await outcomeOf(task)).outcome).toMatchObject({
         outcome: "The clinic moved to the new system.",
@@ -101,7 +100,7 @@ describe("[A3.3.4.finish.lifecycle] complete_task: done, dropped, learnings and 
       });
       const mine = await add("Fixture task the user drops");
       const dropped = await finish({ task: mine, status: "dropped" }, USER);
-      expect(dropped).toMatchObject({ result: "completed", lifecycle: "archived", learnings: 0 });
+      expect(dropped).toMatchObject({ result: "completed", lifecycle: "archived" });
       expect(dropped.wrap_state).toBeUndefined();
       // Said as the caller sent it, not by the lifecycle it is stored as.
       expect(renderResult("task.finish", dropped)).toMatch(

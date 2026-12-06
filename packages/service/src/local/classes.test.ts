@@ -84,14 +84,12 @@ describe("[A2.3.6.local.classes] classification", () => {
     expect(classify("rpc", cli(true, true), { CLAUDECODE: "1" })).toBe("cli-interactive");
   });
 
-  test("shims, bridges and forwarders, and kinds that do not fit their mode", () => {
+  test("shims and bridges, and kinds that do not fit their mode", () => {
     expect(classify("rpc", clientInfo("shim", true), withEnv({ CLAUDECODE: "1" }))).toBe("shim");
     expect(classify("mcp", clientInfo("bridge"), {})).toBe("bridge");
-    expect(classify("mcp", clientInfo("forwarder", true), {})).toBe("bridge");
     expect(classify("mcp", clientInfo("cli", true), {})).toBeUndefined();
     expect(classify("mcp", clientInfo("shim"), {})).toBeUndefined();
     expect(classify("rpc", clientInfo("bridge"), {})).toBeUndefined();
-    expect(classify("rpc", clientInfo("forwarder"), {})).toBeUndefined();
   });
 
   test("rpcContextEnv copies only the markers and TTASKS_SPACE", () => {

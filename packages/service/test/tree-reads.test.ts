@@ -49,7 +49,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     const digest = await w.call("task.get", { task: refs["edge"] }, AGENT);
     const parsed = TaskGetResult.parse(digest);
     if (parsed.view !== "digest") throw new Error("not a digest");
-    expect(parsed.step_of).toEqual([
+    expect(parsed.subtask_of).toEqual([
       { ref: refs["margin"], title: "Inspect the margin", pages: 0 },
       { ref: refs["plates"], title: "Cut the plates", pages: 1 },
     ]);
@@ -63,14 +63,14 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
       { task: refs["edge"], sections: ["description"] },
       AGENT,
     );
-    expect(TaskGetResult.parse(sections)).toMatchObject({ step_of: parsed.step_of });
+    expect(TaskGetResult.parse(sections)).toMatchObject({ subtask_of: parsed.subtask_of });
     expect(renderResult("task.get", sections)).toContain(
       `Subtask of ${refs["margin"] ?? ""} Inspect the margin`,
     );
 
     // A task in a project is no step: its read names none.
     const top = TaskGetResult.parse(await w.call("task.get", { task: refs["plates"] }, AGENT));
-    expect(top).not.toHaveProperty("step_of");
+    expect(top).not.toHaveProperty("subtask_of");
     expect(await w.problems()).toEqual([]);
   });
 
@@ -159,7 +159,7 @@ describe("[S2.tree.reads.service] what an agent handed one reference reads on a 
     const found = await search("ink chart");
     expect(found.data.sources).toHaveLength(5);
     expect(found.data.sources_more).toBe(2);
-    expect(found.text.split("\n")[0]).toBe("0 of 0 pages and lessons · scope library");
+    expect(found.text.split("\n")[0]).toBe("0 of 0 pages and learnings · scope library");
     expect(found.text).toContain("Sources below: read each with read target.");
     expect(found.text).toContain("Sources (5 of 7):");
     expect(found.text).toContain(

@@ -1,6 +1,7 @@
 // The CLI's arguments: the global flags, then a generated verb's arguments
 // from `cli-spec.json`. Argv can hold task text, so a usage error names the option or the verb,
 // never a value it was given.
+import { CLI_NAME } from "@ttasks/brand";
 import { RequestId } from "@ttasks/contracts";
 import spec from "@ttasks/contracts/generated/cli-spec.json" with { type: "json" };
 
@@ -360,7 +361,7 @@ export async function parseVerb(
       const eq = token.indexOf("=");
       const name = token.startsWith("--") && eq > 0 ? token.slice(0, eq) : token;
       const flag = flags.get(name);
-      if (flag === undefined) throw unknownOption(`ttasks ${verb.verb}`, token, verb.verb);
+      if (flag === undefined) throw unknownOption(`${CLI_NAME} ${verb.verb}`, token, verb.verb);
       let raw: string | undefined =
         token.startsWith("--") && eq > 0 ? token.slice(eq + 1) : undefined;
       if (raw === undefined) {
@@ -394,7 +395,7 @@ export async function parseVerb(
     if (!ended && verb.keyValue !== undefined && name !== "") {
       const said = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/u.test(name) ? `no key ${name}=` : "no such key";
       throw new UsageError(
-        `ttasks ${verb.verb} has ${said}. It takes ${[...keys.keys()].map((k) => `${k}=`).join(", ")}; other fields go in --input`,
+        `${CLI_NAME} ${verb.verb} has ${said}. It takes ${[...keys.keys()].map((k) => `${k}=`).join(", ")}; other fields go in --input`,
         verb.verb,
       );
     }
@@ -405,7 +406,7 @@ export async function parseVerb(
   // task comes from the binding. A last positional that repeats takes every argument left.
   const specs = verb.positionals;
   if (tokens.length > specs.length && specs[specs.length - 1]?.repeat !== true) {
-    throw new UsageError(`ttasks ${verb.verb} takes no more arguments`, verb.verb);
+    throw new UsageError(`${CLI_NAME} ${verb.verb} takes no more arguments`, verb.verb);
   }
   let spare = tokens.length - specs.filter((s) => s.required).length;
   for (const spec of specs) {
@@ -421,7 +422,7 @@ export async function parseVerb(
     const token = tokens.shift();
     if (token === undefined) {
       if (spec.required && base === undefined) {
-        throw new UsageError(`ttasks ${verb.verb} needs <${spec.name}>`, verb.verb);
+        throw new UsageError(`${CLI_NAME} ${verb.verb} needs <${spec.name}>`, verb.verb);
       }
       continue;
     }
@@ -437,7 +438,7 @@ export async function parseVerb(
   if (base === undefined) {
     for (const flag of verb.flags) {
       if (flag.required && valueAt(input, flag.field) === undefined) {
-        throw new UsageError(`ttasks ${verb.verb} needs ${flag.flag}`, verb.verb);
+        throw new UsageError(`${CLI_NAME} ${verb.verb} needs ${flag.flag}`, verb.verb);
       }
     }
   }

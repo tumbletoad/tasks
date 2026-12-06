@@ -235,7 +235,6 @@ describe("[A3.3.6.mcp.skills] ttasks skills", () => {
       {
         date: "2026-11-23",
         time_zone: "UTC",
-        autonomy: "ask",
         session: { state: "unbound" },
         asked: [{ name: "huge", problem: "The user's file cannot be used: it is 17 KB." }],
       },

@@ -10,7 +10,7 @@ import {
   OPEN_STATES,
   type Evidence,
   type IntentState,
-} from "../src/intents.ts";
+} from "@ttasks/contracts/launches";
 import {
   FINAL_RUN_STATES,
   isOpenRun,

@@ -15,7 +15,7 @@ import {
   isUnknownReason,
   type EvidenceKey,
   type IntentState,
-} from "./intents.ts";
+} from "@ttasks/contracts/launches";
 import {
   APP_TOOLS_STATES,
   OUTCOME_REASONS,

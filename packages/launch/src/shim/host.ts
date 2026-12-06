@@ -22,7 +22,8 @@
 //   reads only tickets, and the attach reply carries nothing that starts an agent.
 // - The credential lives as long as the shim process: its record goes once the process ended (the
 //   exit report, `exit.json`, or the PID check), and with it the ticket's last use.
-import { apart, CLAIM_WINDOW_MS, MAX_COUNT, PREPARED_TTL_MS, type Evidence } from "../intents.ts";
+import { MAX_COUNT, MAX_INSTANT, type Evidence } from "@ttasks/contracts/launches";
+import { apart, CLAIM_WINDOW_MS, PREPARED_TTL_MS } from "../timing.ts";
 import type { LaunchMachine, Observation } from "../machine.ts";
 import type { FolderCheck, ResolveReason } from "../places.ts";
 import type { ProcessProbe } from "../process.ts";
@@ -168,9 +169,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isStartTime = (value: unknown): value is string =>
   typeof value === "string" && START_TIME.test(value);
 
-const INSTANT_MAX = 253_402_300_799_999;
 const isInstant = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= INSTANT_MAX;
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= MAX_INSTANT;
 
 /** The evidence of an exit code: a count when it fits one, else none (a Windows NTSTATUS). */
 const exitCode = (code: number | null): Evidence =>

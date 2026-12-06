@@ -114,7 +114,6 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
           api.client.group.manage({
             action: "create",
             path: title,
-            mode: "apply",
             request_id: request,
           }),
         () => undefined,

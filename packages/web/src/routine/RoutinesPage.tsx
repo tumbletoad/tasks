@@ -1,5 +1,7 @@
 // The Routines page: every routine that comes back, Due, Coming and Paused, each opening its window
 // over the page (RoutineCard.tsx).
+import { useMemo } from "react";
+import { areaSlots } from "@ttasks/client/today";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { useMakeRoutine, useRoutineActions } from "./actions.ts";
@@ -9,6 +11,7 @@ import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import css from "./Routine.module.css";
 import { RoutineItem, RoutineLists } from "./Routine.tsx";
+import { routinePlace } from "./model.ts";
 
 const styles = classes(css, ["aligned", "alignedHead"]);
 
@@ -18,9 +21,12 @@ export function RoutinesPage() {
   const actions = useRoutineActions();
   const make = useMakeRoutine();
   const windows = useRoutineWindow();
+  const slots = useMemo(() => areaSlots(state.nodes), [state.nodes]);
   return (
     <>
       <RoutineLists
+        placeOf={(routine) => routinePlace(state.nodes, slots, routine)}
+        nodes={state.nodes}
         routines={state.routines.values()}
         clock={clock}
         actions={actions}

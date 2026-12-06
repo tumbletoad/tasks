@@ -75,14 +75,14 @@ describe("[A3.3.6.mcp.skills] the shipped skills", () => {
     }
   });
 
-  test("an agent is told of steps, of projects at any depth and of how to file under one", () => {
+  test("an agent is told of subtasks, of projects at any depth and of how to file under one", () => {
     const said = (name: string) => {
       const skill = DEFAULTS.get(name);
       if (skill === undefined) throw new Error(`no ${name}`);
       return TTASKS_PARTS[name]?.(SCALE, skill.body, false).ttasks.join("\n") ?? "";
     };
     expect(said("working-a-task")).toContain('subtasks, "all" only when this work did them all');
-    expect(said("writing-tasks")).toContain("a task's reference makes it a step of that task");
+    expect(said("writing-tasks")).toContain("a task's reference makes it a subtask of that task");
     expect(said("organizing")).toContain("project:<path> keeps it to one project");
     expect(said("organizing")).toContain("create or set_folder gives a project one");
     // What an agent is told to send is what the service takes (replay.test.ts sends each).

@@ -31,7 +31,6 @@ const SENTINEL_CONTEXT: JsonObject = {
   space: "sp_SENTINEL-SPACE",
   cwd: "/home/mira/SENTINEL-CWD",
   env: { TTASKS_TICKET: "SENTINEL-TICKET" },
-  resume: { handle: "bh_SENTINEL-HANDLE" },
 };
 
 /** A server whose bind hook records each connection and whose mcp hook echoes lines. */

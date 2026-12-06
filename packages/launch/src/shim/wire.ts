@@ -13,6 +13,7 @@
 //   reply carries no argv, environment or brief, so an attachment can report and never start.
 // - The reports (`launch.started`, `settled`, `exited`, `failed`) go on a connection that claimed
 //   or attached, and only there: the connection holds the attachment, not the message.
+import { MAX_COUNT } from "@ttasks/contracts/launches";
 import type { FolderCheck, ResolveReason } from "../places.ts";
 
 /** The shim protocol's version, which the claim reply names and the shim checks. */
@@ -53,7 +54,7 @@ export const START_TIME =
 
 /** A PID a claim or a report may name: a positive count. */
 export const isPid = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 2_147_483_647;
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= MAX_COUNT;
 
 /** A remote as places record it (git-remote.ts): one printable ASCII word, 2,048 at most. */
 export const REMOTE = /^[\x21-\x7e]{1,2048}$/;
@@ -61,7 +62,7 @@ export const REMOTE = /^[\x21-\x7e]{1,2048}$/;
 /** A launch ID (store.ts LAUNCH_ID: a test compares them), for the shim, which loads no store. */
 export const LAUNCH_ID_FORM = /^la_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 
-/** A launch reference's form (intents.ts isLaunchRef also checks its check character). */
+/** A launch reference's form (isLaunchRef in @ttasks/contracts/launches also checks its check character). */
 export const LAUNCH_REF_FORM = /^L[0-9A-HJKMNP-TV-Z]{5}$/;
 
 /**

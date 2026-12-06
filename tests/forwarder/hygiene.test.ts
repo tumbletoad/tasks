@@ -1,4 +1,4 @@
-// Forwarder conformance: stdout carries MCP frames only, stderr is
+// The bridge end to end: stdout carries MCP frames only, stderr is
 // content-free, the context is the allow-list and nothing else, bad arguments fail loudly, a
 // closed stdin ends the forwarder with nothing left behind, and against the real hub a forwarder
 // newer than the service and a stopped service give their offline answers.

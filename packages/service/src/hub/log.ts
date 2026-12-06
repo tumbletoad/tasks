@@ -20,12 +20,12 @@ import { existsSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { getSystemErrorMap } from "node:util";
 import { CLIENT_KINDS, MODES } from "@ttasks/bridge/protocol";
+import { RESOLVE_REASONS } from "@ttasks/contracts/launches";
 import {
   ATTEMPT_RESULTS,
   HOST_REFUSALS,
   OPEN_RESULTS,
   PROBLEM_CODES,
-  RESOLVE_REASONS,
   SNAPSHOT_OUTCOMES,
   TERMINAL_APPS,
   TERMINAL_SOURCES,
