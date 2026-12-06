@@ -289,11 +289,6 @@ export {
   RequestProblem,
   formatAsOf,
   incarnationTag,
-  LAUNCH_EVIDENCE_FIELDS,
-  LAUNCH_EVIDENCE_ID,
-  LAUNCH_FAIL_REASONS,
-  LAUNCH_STATES,
-  LAUNCH_UNKNOWN_REASONS,
   normaliseSourceKey,
   normaliseStored,
   SOURCE_KINDS,
@@ -312,7 +307,6 @@ export {
   type Intent,
   type LaunchCreate,
   type LaunchEvidence,
-  type LaunchState,
   type LaunchTransition,
   type PageOwner,
   type OpResult,
@@ -332,31 +326,9 @@ export {
 } from "./write/request.ts";
 export { canonicalJson, isJsonData } from "./write/canonical.ts";
 export { readSpacePreference, readSpacePreferences, storedPreference } from "./preferences.ts";
-export {
-  isLaunchRef,
-  LAUNCH_EDGES,
-  launchRefCheck,
-  OPEN_LAUNCH_STATES,
-  type LaunchDetail,
-  type LaunchRecord,
-} from "./write/launches.ts";
+export { type LaunchDetail, type LaunchRecord } from "./write/launches.ts";
 export {
   decodeRun as decodeRunRow,
-  FINAL_RUN_STATES,
-  OPEN_RUN_STATES,
-  RUN_APP_TOOLS,
-  RUN_CLEANUPS,
-  RUN_EDGES,
-  RUN_EVIDENCE_FIELDS,
-  RUN_EVIDENCE_ID,
-  RUN_LIMIT_BOUNDS,
-  RUN_OUTCOMES,
-  RUN_PERMISSIONS,
-  RUN_REASONS,
-  RUN_REQUEST_MAX_BYTES,
-  RUN_RESULT_TEXT_MAX_BYTES,
-  RUN_STATES,
-  RUN_TEXT_MAX_BYTES,
   RUN_USAGE_KEYS,
   type RunDetail,
   type RunEvidence,
@@ -364,7 +336,6 @@ export {
   type RunResultRow,
   type RunRow,
   type RunSpec,
-  type RunState,
 } from "./write/runs.ts";
 export {
   decodeReceipt,

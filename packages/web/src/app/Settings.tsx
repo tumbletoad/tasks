@@ -1,6 +1,6 @@
 // Settings: how TTasks behaves for the person on this machine, in a window over the view, its
-// sections listed on the left under a search for any setting, and one shown at a time, its path in
-// the header. Every control changes something at once; a page whose settings differ from how they
+// sections listed on the left under a search for any setting, and one shown at a time under its
+// heading. Every control changes something at once; a page whose settings differ from how they
 // came offers Restore defaults in the header, with Undo after it. Only what works is here. The
 // agent apps are the one exception: switches that change other apps' settings wait for Apply. Each
 // section says where what it holds lives: this machine's file, this window, or the space. About
@@ -219,13 +219,8 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
   return (
     <WindowOverlay label={t("nav.settings")} onClose={settings.close}>
       <WindowFrame
-        path={
-          <>
-            <span>{t("nav.settings")}</span>
-            <span data-sep="" aria-hidden="true" />
-            <span aria-current="page">{page}</span>
-          </>
-        }
+        // The heading and the chosen section name the page: the path says only where it is.
+        path={<span>{t("nav.settings")}</span>}
         back={{
           label: t("nav.settings"),
           go: () => {

@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { CLI_NAME } from "@ttasks/brand";
-import { cliFaces, findEntry, LATER } from "@ttasks/contracts";
 import { SERVICE_VERBS } from "@ttasks/service/install";
 import { CLI_SPEC } from "./args.ts";
 import { LOCAL_COMMANDS, shortHelp, verbHelp } from "./help.ts";
@@ -60,6 +59,14 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     }
   });
 
+  test("[A2.3.10.cli.help.lines] each command in the list says what it does in a line of its own, so two that share an operation tell apart", () => {
+    const lines = shortHelp()
+      .split("\n")
+      .flatMap((line) => /^ {2}\S+ {2,}(.+)$/.exec(line)?.[1] ?? []);
+    expect(lines.length).toBe(new Set(COMMANDS).size);
+    expect(new Set(lines).size).toBe(lines.length);
+  });
+
   test("every command the router takes is in the table, so none is left without help", () => {
     // The router is main.ts's one switch: each of its cases is a command a person can type.
     const router = readFileSync(fileURLToPath(new URL("./main.ts", import.meta.url)), "utf8");
@@ -107,31 +114,6 @@ describe("[A2.3.10.cli.help] help for every command", () => {
     const lines = verbHelp(strict).split("\n");
     expect(lines[0]).toBe("Usage: ttasks reopen [<task>] --reason <reason> [options]");
     expect(lines.find((line) => line.startsWith("  --reason"))).toMatch(/ \(required\)$/);
-  });
-
-  test("no verb, flag or value a later step brings is offered in the help", async () => {
-    const rows = LATER.filter((row) => !("field" in row) || row.audience !== "agent");
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) {
-      const verbs = CLI_SPEC.verbs.filter((verb) => verb.entry === row.entry);
-      const faces = cliFaces(findEntry(row.entry) ?? { faces: {} });
-      if (!("field" in row)) {
-        expect(verbs, row.entry).toEqual([]);
-        for (const face of faces) {
-          expect(shortHelp(), face.verb).not.toMatch(new RegExp(`^ {2}${face.verb} `, "m"));
-        }
-        continue;
-      }
-      for (const verb of verbs) {
-        const flag = verb.flags.find((f) => f.field === row.field);
-        if (row.value === undefined) expect(flag, `${verb.verb} ${row.field}`).toBeUndefined();
-        else expect(flag?.values ?? [], `${verb.verb} ${row.field}`).not.toContain(row.value);
-        // What stays keeps working as it was typed: `--mode apply` is still a flag.
-        if (row.field === "mode") expect(flag?.values, verb.verb).toEqual(["apply"]);
-        const help = await helpOf(["help", verb.verb]);
-        expect(help, `${verb.verb} ${row.field}`).not.toContain(row.value ?? `--${row.field}`);
-      }
-    }
   });
 
   test("ttasks --version prints the version, as ttasks version does", async () => {

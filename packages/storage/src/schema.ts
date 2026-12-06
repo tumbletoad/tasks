@@ -4,6 +4,7 @@
 // integer, as major × 1000 + minor: 0.1 is 1, 0.2 is 2 and 1.0 would be 1000. A fresh SQLite
 // database reads 0, which is no revision: a file that never finished its create. The steps that
 // produce each revision live in migrations/NNNN-*.ts.
+import { RUN_ADAPTERS } from "@ttasks/contracts/runs";
 import type { Connection } from "./driver.ts";
 import type { SpaceFormat } from "./rows.ts";
 
@@ -117,22 +118,5 @@ export const OPEN_SETS = {
     "web",
     "other",
   ],
-  // The launch routes. Later targets may add one, such as remote launches.
-  "launches.route": ["terminal", "link", "t3-mcp", "t3-cli", "clipboard"],
-  // The run adapters and run states. `runs.state` has no CHECK, so
-  // a later adapter's state needs no table rebuild (packages/contracts: RUN_ADAPTERS, RUN_STATES).
-  "runs.adapter": ["claude-print", "codex"],
-  "runs.state": [
-    "queued",
-    "starting",
-    "running",
-    "waiting_for_input",
-    "cancelling",
-    "reconciling",
-    "succeeded",
-    "failed",
-    "timed_out",
-    "cancelled",
-    "unknown",
-  ],
+  "runs.adapter": RUN_ADAPTERS,
 } as const;

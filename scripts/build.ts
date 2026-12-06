@@ -1,5 +1,5 @@
 // pnpm build [--platform <p>] [--version <v>] [--build <label>] [--dist <folder>] [--work <folder>]
-//            [--sign test] [--check-reproducible] [--no-gate] [--level 0-9]
+//            [--sign test] [--check-reproducible]
 //
 // The version folder and archive of one platform in dist/: dist/<platform>/
 // <version>/, dist/ttasks-<version>-<platform>.tar.gz or .zip, and dist/SHA256SUMS. scripts/build/
@@ -16,7 +16,7 @@ import { repoRoot } from "./run.ts";
 
 const USAGE =
   "usage: pnpm build [--platform <p>] [--version <v>] [--build <label>] [--dist <folder>] " +
-  "[--work <folder>] [--sign test] [--check-reproducible] [--no-gate] [--level 0-9]";
+  "[--work <folder>] [--sign test] [--check-reproducible]";
 
 async function main(argv: readonly string[]): Promise<number> {
   let values;
@@ -31,8 +31,6 @@ async function main(argv: readonly string[]): Promise<number> {
         work: { type: "string" },
         sign: { type: "string" },
         "check-reproducible": { type: "boolean", default: false },
-        "no-gate": { type: "boolean", default: false },
-        level: { type: "string", default: "9" },
       },
       strict: true,
       allowPositionals: false,
@@ -52,11 +50,6 @@ async function main(argv: readonly string[]): Promise<number> {
     );
     return 2;
   }
-  const level = Number(values.level);
-  if (!Number.isInteger(level) || level < 0 || level > 9) {
-    console.error(`--level is 0 to 9\n${USAGE}`);
-    return 2;
-  }
   const dist = resolve(values.dist ?? join(repoRoot, "dist"));
   const result = await buildVersion({
     root: repoRoot,
@@ -65,9 +58,7 @@ async function main(argv: readonly string[]): Promise<number> {
     dist,
     work: resolve(values.work ?? join(dist, ".work")),
     testSign: values.sign === "test",
-    gate: !values["no-gate"],
     checkReproducible: values["check-reproducible"],
-    level,
     log: (line) => {
       console.log(line);
     },

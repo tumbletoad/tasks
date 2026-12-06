@@ -165,6 +165,8 @@ export interface RowInput {
   readonly project?: { readonly title: string };
   /** A subtask's task above it, when the page holds it. */
   readonly above?: { readonly title: string };
+  /** Drawn indented under its task in the list: that row names the place. */
+  readonly nested?: boolean;
   /** The instances for the space, in Settings' order. */
   readonly instances: readonly Instance[];
   /** The instances the space last opened a task in and ran one with here. */
@@ -560,7 +562,9 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
 
   // Line 2's prefix on views that mix areas: the area dot and the project, or the area alone.
   let prefix: RowModel["prefix"];
-  if (ctx.mixesAreas && row.area !== undefined) {
+  if (row.nested === true) {
+    // The row of the task it belongs to, just above, names the place.
+  } else if (ctx.mixesAreas && row.area !== undefined) {
     const text =
       row.project !== undefined && !ctx.implied.has("project") ? row.project.title : row.area.title;
     prefix = { slot: row.area.slot, text };
@@ -569,7 +573,7 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
   }
   // A subtask where its place is named: the task it belongs to, after the place, or alone for a
   // task in no project.
-  if (row.above !== undefined) {
+  if (row.above !== undefined && row.nested !== true) {
     if (prefix !== undefined) prefix = { ...prefix, text: `${prefix.text} › ${row.above.title}` };
     else if (ctx.mixesAreas || !ctx.implied.has("project")) prefix = { text: row.above.title };
   }

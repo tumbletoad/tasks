@@ -68,7 +68,7 @@ export function createClient(transport: ClientTransport) {
       manage: (input: InputOf<"routine.manage">): Promise<OutputOf<"routine.manage">> => call("routine.manage", input),
     },
     space: {
-      /** Orientation: date, autonomy, whether this is a task's session, a folder's tasks, counts. */
+      /** Orientation: date, whether this is a task's session, a folder's tasks, counts. */
       status: (input: InputOf<"space.status">): Promise<OutputOf<"space.status">> => call("space.status", input),
     },
     task: {

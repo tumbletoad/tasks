@@ -9,7 +9,7 @@
 // Every T3 intent records the grant it was dispatched under, and the one repeat allowed is
 // sent only while the pairing still holds that grant.
 import { randomBytes } from "node:crypto";
-import { EVIDENCE_ID } from "./intents.ts";
+import { EVIDENCE_ID } from "@ttasks/contracts/launches";
 import type { Grant } from "./t3-oauth.ts";
 
 /** The files of T3's machine state, by name: `<name>.json` in the T3 state folder. */

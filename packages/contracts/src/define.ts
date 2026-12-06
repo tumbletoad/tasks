@@ -3,7 +3,7 @@
 // the CLI verb, the HTTP route, the typed client and the docs.
 import { z } from "zod";
 import type { ErrorCode } from "./errors.ts";
-import { laterFields } from "./later.ts";
+import { userOnlyFields } from "./user-only.ts";
 
 /** "read": a query. "write": one A1 operation kind, or a fixed bundle of them, as one request. */
 export const ENTRY_KINDS = ["read", "write"] as const;
@@ -65,6 +65,11 @@ export interface CliFace {
   /** The verb: `ttasks <verb>`. Lower case, unique unless `when` is given. */
   readonly verb: string;
   /**
+   * Its line in the list of commands and its help, when two verbs share the entry: what this one
+   * does, so a person can tell them apart. Else the entry's summary.
+   */
+  readonly summary?: string;
+  /**
    * Fields whose flags send the verb to this entry, when another entry's face has the verb without
    * `when`: `ttasks note M-14 --remove 3` is `note.remove`, `ttasks note M-14 <text>` is `entry.add`.
    */
@@ -78,7 +83,7 @@ export interface CliFace {
   readonly keyValue?: string;
   /** An array-of-objects field whose single element the verb's arguments fill (`ttasks add`). */
   readonly item?: string;
-  /** Flag names that differ from the field name in kebab case, such as `{ learnings: "learning" }`. */
+  /** Flag names that differ from the field name in kebab case, such as `{ remove_sources: "remove-source" }`. */
   readonly flags?: Readonly<Record<string, string>>;
   /** One-letter flags, such as `{ priority: "p" }` for `-p`. */
   readonly short?: Readonly<Record<string, string>>;
@@ -414,10 +419,10 @@ export function inputSchemaFor(entry: Rules, audience: Audience): z.ZodType {
 const shown = new WeakMap<object, Partial<Record<Audience, z.ZodType>>>();
 
 /**
- * The input an audience is shown (later.ts): the audience's input without the fields and values a
- * later step builds. A field left with only its default says nothing and goes too, and so do
- * `request_id` and `base` of an entry whose every shown action only reads. The request path still
- * parses with `inputSchemaFor`, so a call that uses a listed field gets that row's refusal.
+ * The input an audience is shown: the audience's input without the fields and values only the
+ * user may give (user-only.ts). A field left with only its default says nothing and goes too, and
+ * so do `request_id` and `base` of an entry whose every shown action only reads. The request path
+ * still parses with `inputSchemaFor`, so a call that uses a listed field is refused as user-only.
  */
 export function shownSchemaFor(
   entry: Rules & Pick<AnyEntry, "name" | "actions">,
@@ -430,7 +435,7 @@ export function shownSchemaFor(
   }
   if (found[audience] !== undefined) return found[audience];
   const full = inputSchemaFor(entry, audience);
-  const rows = laterFields(entry.name, audience);
+  const rows = userOnlyFields(entry.name, audience);
   const shape: Record<string, z.ZodType> = {};
   for (const [key, field] of Object.entries(defOf(full)["shape"] as Record<string, z.ZodType>)) {
     let kept: z.ZodType | undefined = field;

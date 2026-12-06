@@ -138,6 +138,7 @@ A2.3.10.5.copies.words
 A2.3.10.cli.accept
 A2.3.10.cli.exit-codes
 A2.3.10.cli.help
+A2.3.10.cli.help.lines
 A2.3.10.cli.hints
 A2.3.10.cli.key
 A2.3.10.cli.parse
@@ -301,6 +302,7 @@ A2.desktop.build
 A2.desktop.mac-app
 A2.desktop.mac-bundle
 A2.desktop.mac-zip
+A2.desktop.menu
 A2.desktop.own-install
 A2.desktop.scale
 A2.desktop.theme
@@ -773,6 +775,7 @@ A5.routines.web.agent-line
 A5.routines.web.card
 A5.routines.web.lists
 A5.routines.web.new
+A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
 A5.source.detach
@@ -907,6 +910,7 @@ A7.3.12.settings.about
 A7.3.12.settings.about.page
 A7.3.12.settings.e2e.about
 A7.3.12.settings.e2e.find
+A7.3.12.settings.e2e.menu
 A7.3.12.settings.e2e.restore
 A7.3.12.settings.e2e.scale
 A7.3.12.settings.find
@@ -1014,6 +1018,7 @@ S2.tree.crash
 S2.tree.drafts
 S2.tree.e2e
 S2.tree.e2e.move-lands
+S2.tree.e2e.routines-under
 S2.tree.folders
 S2.tree.folders.generated
 S2.tree.keys

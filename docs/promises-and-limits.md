@@ -360,8 +360,9 @@ lists only what is built; each section ends with its limits.
   whose storage is blocked or full keeps it only until a reload.
 - The page counts days on the browser's calendar; agents and the command line count them on the
   service machine's.
-- Rows outside a view's list of tasks, such as a project's routines, the steps in a task's window
-  and the side menu, can still move under a press when an agent changes them.
+- Outside a view's list of tasks, such as a project's routines, the steps in a task's window, the
+  side menu and a library page, what you aim at can still move under a press when an agent changes
+  it: that press does nothing, or acts on what moved there.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's

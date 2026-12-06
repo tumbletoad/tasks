@@ -18,7 +18,7 @@ import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { atomicWrite, makeDir } from "@ttasks/files";
 import { isBuiltInTarget, type BuiltInTargetId } from "../catalogue.ts";
-import { isLaunchRef } from "../intents.ts";
+import { isLaunchRef, MAX_INSTANT } from "@ttasks/contracts/launches";
 import { RESOLVE_REASONS, type FolderCheck, type ResolveReason } from "../places.ts";
 import { LAUNCH_ID, SESSION_ID, SESSION_UUID, TASK_ID } from "../store.ts";
 import { isHash } from "./secrets.ts";
@@ -157,14 +157,13 @@ const MAX_FILE = 1024 * 1024;
  * always fits with its ticket, attachment and agent, and is always read back after a restart.
  */
 export const PLAN_MAX_BYTES = 256 * 1024;
-const INSTANT_MAX = 253_402_300_799_999;
 /** A space's ID. */
 export const SPACE_ID = /^sp_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isInstant = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= INSTANT_MAX;
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= MAX_INSTANT;
 const isText = isBoundedText;
 /** The instance's `env`: at most half of the names the reply may carry, the rest is the base's. */
 const isEnv = (value: unknown): value is Record<string, string> =>

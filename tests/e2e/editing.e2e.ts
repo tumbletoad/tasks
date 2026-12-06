@@ -265,12 +265,15 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await expect(toast(page)).toHaveText("Checked off");
     await expect(thing(page)).toHaveText(`Order the bookshelf (${tag})`);
     await expect.poll(async () => (await read(world, ref)).task.lifecycle).toBe("completed");
+    // The rows below move up once the redone check-off has left: the next press waits for that.
+    await expect(rowOf(page, ref)).toHaveCount(0, { timeout: SLOW_MS });
 
     // A priority chosen after a check-off takes the check-off's Undo away: Ctrl+Z then takes back
     // neither, and the person is told there is nothing to undo.
     const other = rowOf(page, next);
     await other.locator('[data-part="check"]').click();
     await expect(toast(page)).toHaveText("Checked off");
+    await expect(thing(page)).toHaveText(`Return the drill (${tag})`);
     await expect.poll(async () => (await read(world, next)).task.lifecycle).toBe("completed");
     // The rows below move up once the checked-off one has left: the next click waits for that.
     await expect(other).toHaveCount(0);

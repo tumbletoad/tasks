@@ -18,6 +18,13 @@ import type { JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { isOpenRun, type RunRecord } from "@ttasks/contracts/runs";
 import {
+  isOpening,
+  isOpenLaunch,
+  sessionRecord,
+  type Evidence,
+  type Route,
+} from "@ttasks/contracts/launches";
+import {
   agentSetup,
   appName,
   instanceNames,
@@ -38,7 +45,6 @@ import {
   identityKey,
   START_FILE,
   isBuiltInTarget,
-  isOpening,
   isUncPath,
   customReady,
   LaunchMachine,
@@ -68,9 +74,7 @@ import {
   instanceHome,
   instanceVersion,
   inTestedRange,
-  isOpenLaunch,
   sanitiseTitle,
-  sessionRecord,
   SHIM_METHODS,
   ShimHost,
   SpaceExecutionStore,
@@ -94,7 +98,6 @@ import {
   type ClaimReply,
   type ClickGiven,
   type DispatchOutcome,
-  type Evidence,
   type HostRefusal,
   type LaunchIntent,
   type NewIntent,
@@ -104,7 +107,6 @@ import {
   type ProcessProbe,
   type RecordStore,
   type ReportMethod,
-  type Route,
   type SpawnPlan,
   type T3Activity,
   type T3Route,

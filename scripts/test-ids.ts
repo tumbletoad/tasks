@@ -163,7 +163,7 @@ export function withCarried(
 /** A name that marks a file as a test in some runner: *.test.* or *.spec.*, or code in __tests__/. */
 const TEST_LIKE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)__tests__\/.*\.[cm]?[jt]sx?$/;
 /** Folders never searched for tests. The first three at any depth, the rest at the root only. */
-const SKIP_ANYWHERE = new Set(["node_modules", "dist", "coverage"]);
+const SKIP_ANYWHERE = new Set(["node_modules", "dist"]);
 const SKIP_AT_ROOT = new Set(["local", ".claude", ".git"]);
 
 /** Every file in the repository whose name marks it as a test, as a path relative to `root`. */

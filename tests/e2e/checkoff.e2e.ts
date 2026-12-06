@@ -6,7 +6,7 @@
 // page. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
+import { caughtUp, LINE_END, picture, showsSpace, signIn, stopClock, taskWindow } from "./page.ts";
 import { SLOW_MS, startWorld, type World } from "./world.ts";
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
@@ -286,12 +286,7 @@ test.describe("[A5.3.12.e2e.press-displaced] A press lands on the task it was ai
     /** An agent's task comes, newest first: at the top, where the person aims. */
     const arrives = async (title: string) => {
       const ref = await add(title, "agent");
-      await expect
-        .poll(async () => {
-          await page.clock.runFor(20);
-          return rowOf(page, ref).count();
-        })
-        .toBe(1);
+      await caughtUp(page, world, world.mira.id);
       expect(await under(check(ref), x, y)).toBe(true);
       return ref;
     };

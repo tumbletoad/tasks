@@ -4,9 +4,6 @@
   "private": true,
   "type": "module",
   "description": "The desktop window: Electron around the service's own page, a client of the service.",
-  "exports": {
-    "./build": "./build.ts"
-  },
   "dependencies": {
     "@ttasks/brand": "workspace:*",
     "@ttasks/files": "workspace:*",

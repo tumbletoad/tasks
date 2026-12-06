@@ -110,7 +110,6 @@ describe("[A5.archived.service.feed] an archived project reaches the page, keeps
       action: "unarchive",
       path: attic,
       base: await asOfOf(),
-      mode: "apply",
       request_id: rid(),
     });
     expect(back).toMatchObject({ result: "unarchived", project: { id: attic, path: "Attic" } });
@@ -152,7 +151,6 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
       const made = await call("group.manage", {
         action: "create",
         path: `${given}/Fixture planks ${given}`,
-        mode: "apply",
         request_id: rid(),
       });
       expect(made).toMatchObject({
@@ -163,7 +161,6 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
     const live = await call("group.manage", {
       action: "create",
       path: "Loft/Fixture beams",
-      mode: "apply",
       request_id: rid(),
     });
     expect(live).toMatchObject({ project: { path: "Loft/Fixture beams" } });

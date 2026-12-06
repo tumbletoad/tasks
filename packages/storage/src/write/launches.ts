@@ -10,28 +10,16 @@ import type { Connection, Row } from "../driver.ts";
 import { StorageError } from "../errors.ts";
 import { isId, isNodeId, type Id, type RandomSource } from "../ids.ts";
 import { invalidValue, RowReader } from "../rows.ts";
-import { OPEN_SETS } from "../schema.ts";
-import { LAUNCH_STATES, type LaunchEvidence, type LaunchState } from "./request.ts";
-
-/**
- * The launch edges. A self edge records evidence only. packages/launch owns this table
- * (EDGES), and every execution store checks it before it writes; the writer checks it again, so
- * no caller of the write path can move a launch along another edge. A test compares the two.
- */
-export const LAUNCH_EDGES: Readonly<Record<LaunchState, readonly LaunchState[]>> = {
-  prepared: ["dispatching", "failed"],
-  dispatching: ["dispatching", "dispatched", "confirmed", "failed", "unknown"],
-  dispatched: ["dispatched", "confirmed", "failed", "unknown"],
-  confirmed: ["confirmed"],
-  failed: [],
-  unknown: ["confirmed", "failed"],
-};
-
-/** The states recovery reads (`openWork`): not final. */
-export const OPEN_LAUNCH_STATES = ["prepared", "dispatching", "dispatched"] as const;
-
-/** The ID alphabet in upper case. */
-const REF_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+import {
+  INTENT_STATES,
+  isIntentState,
+  isLaunchRef,
+  isRoute,
+  launchRefCheck,
+  REF_ALPHABET,
+  type IntentState,
+} from "@ttasks/contracts/launches";
+import type { LaunchEvidence } from "./request.ts";
 
 /**
  * Tries for a reference no launch of the space ever held: 2^20 exist and launches are never
@@ -59,27 +47,6 @@ export const LAUNCH_SQL = {
 } as const;
 
 /**
- * The check character of four reference symbols: their values weighted 1, 3, 5 and 7, mod 32. Odd
- * weights are invertible mod 32, so a single changed symbol always changes the check.
- */
-export function launchRefCheck(symbols: string): string | undefined {
-  if (symbols.length !== 4) return undefined;
-  let sum = 0;
-  for (let i = 0; i < 4; i += 1) {
-    const value = REF_ALPHABET.indexOf(symbols.charAt(i));
-    if (value < 0) return undefined;
-    sum += value * (2 * i + 1);
-  }
-  return REF_ALPHABET.charAt(sum % 32);
-}
-
-/** Whether `text` is a launch reference, `L` and four symbols and their check, such as `L7KQ2M`. */
-export function isLaunchRef(text: unknown): text is string {
-  if (typeof text !== "string" || text.length !== 6 || !text.startsWith("L")) return false;
-  return launchRefCheck(text.slice(1, 5)) === text.charAt(5);
-}
-
-/**
  * A new launch reference that no launch of the space ever held, nor one this request made, so an
  * old brief never names a newer launch. Each symbol takes 5 bits of one random byte: 256 is a
  * multiple of 32, so none is favoured.
@@ -105,7 +72,7 @@ export function newLaunchRef(
 /** A launch's `detail`: its evidence and the time it entered each state. */
 export interface LaunchDetail {
   evidence: LaunchEvidence;
-  at: Partial<Record<LaunchState, number>>;
+  at: Partial<Record<IntentState, number>>;
 }
 
 /** The one spelling of a detail: keys in order, so the same detail is the same text. */
@@ -113,7 +80,7 @@ export function detailText(detail: LaunchDetail): string {
   const sorted = <T>(map: Record<string, T>): Record<string, T> =>
     Object.fromEntries(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1)));
   const at: Record<string, number> = {};
-  for (const state of LAUNCH_STATES) {
+  for (const state of INTENT_STATES) {
     const value = detail.at[state];
     if (value !== undefined) at[state] = value;
   }
@@ -132,16 +99,14 @@ export interface LaunchRecord {
   route: string;
   node_version: number | null;
   brief_hash: string | null;
-  state: LaunchState;
+  state: IntentState;
   reason: string | null;
   evidence: LaunchEvidence;
-  at: Partial<Record<LaunchState, number>>;
+  at: Partial<Record<IntentState, number>>;
   created_at: number;
   updated_at: number;
   version: number;
 }
-
-const ROUTES: readonly string[] = OPEN_SETS["launches.route"];
 
 /** Decodes a launch row, or SPACE_INVALID naming the column (never the value). */
 export function decodeLaunch(row: Row): LaunchRecord {
@@ -157,12 +122,12 @@ export function decodeLaunch(row: Row): LaunchRecord {
   if (typeof at !== "object" || at === null || Array.isArray(at)) {
     throw invalidValue("launches", "detail");
   }
-  const times: Partial<Record<LaunchState, number>> = {};
+  const times: Partial<Record<IntentState, number>> = {};
   for (const [state, value] of Object.entries(at)) {
-    if (!LAUNCH_STATES.includes(state as LaunchState) || typeof value !== "number") {
+    if (!isIntentState(state) || typeof value !== "number") {
       throw invalidValue("launches", "detail");
     }
-    times[state as LaunchState] = value;
+    times[state] = value;
   }
   return {
     id: r.id("id", "la"),
@@ -171,10 +136,10 @@ export function decodeLaunch(row: Row): LaunchRecord {
     session_id: r.optText("session_id", (v) => isId(v, "se")) as Id<"se"> | null,
     instance_id: r.text("instance_id"),
     machine_id: r.id("machine_id", "m"),
-    route: r.text("route", (v) => ROUTES.includes(v)),
+    route: r.text("route", isRoute),
     node_version: r.optInt("node_version", "seq"),
     brief_hash: r.optText("brief_hash"),
-    state: r.oneOf("state", LAUNCH_STATES),
+    state: r.oneOf("state", INTENT_STATES),
     reason: r.optText("reason"),
     evidence: evidence as LaunchEvidence,
     at: times,

@@ -12,8 +12,6 @@ export const USER_LIMITS = {
   note: 65_536,
   log: 16_384,
   outcome: 4_096,
-  learning: 1_024,
-  learnings: 20,
   sourceTitle: 300,
   url: 2_048,
   waitingOn: 80,

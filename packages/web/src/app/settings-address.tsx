@@ -46,6 +46,17 @@ export function settingsOf(search: Record<string, unknown>): Section | "" | unde
 const withSettings = (href: string, section: Section | "" | undefined): string =>
   withWindow(href, "settings", section);
 
+/**
+ * Where the window's Settings… goes from `location`: Settings over the view, or nowhere when it is
+ * open already, at whichever section.
+ */
+export function settingsFrom(location: {
+  readonly href: string;
+  readonly search: Record<string, unknown>;
+}): string | undefined {
+  return settingsOf(location.search) === undefined ? withSettings(location.href, "") : undefined;
+}
+
 export function useSettings(): {
   /** Opens Settings at `section` over the view, or goes there when Settings is open. */
   readonly open: (section?: Section | "") => void;

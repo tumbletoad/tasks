@@ -15,6 +15,7 @@
     "./repeat": "./src/repeat.ts",
     "./monitor": "./src/monitor.ts",
     "./runs": "./src/runs.ts",
+    "./launches": "./src/launches.ts",
     "./link": "./src/link.ts",
     "./pages": "./src/pages.ts",
     "./project-status": "./src/project-status.ts",

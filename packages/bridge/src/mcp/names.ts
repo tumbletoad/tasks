@@ -1,7 +1,6 @@
 // The fixed names the bridge needs before it can reach the service, and its own build identity.
 // The bridge imports only Node built-ins and its own package, so it cannot read the
-// product names from packages/brand. These are part of the forwarder contract: a
-// native forwarder hard-codes the same values. A test in packages/service checks each one against
+// product names from packages/brand. A test in packages/service checks each one against
 // the product's names and the hub's layout, so a rename that misses this file fails verify.
 
 /** The product's folder name: the data folder `~/.ttasks` and the program's folder. */

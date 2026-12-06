@@ -4,6 +4,7 @@
 // ranges below, so a decoder refuses a bigint, a fraction, a value of another type or a value out
 // of range: the space then holds data TTasks did not write, and it is SPACE_INVALID. The errors
 // name the table and column, never the value.
+import { MAX_COUNT, MAX_INSTANT } from "@ttasks/contracts/launches";
 import type { Row } from "./driver.ts";
 import { StorageError } from "./errors.ts";
 import { isId, type Id, type IdPrefix } from "./ids.ts";
@@ -26,9 +27,9 @@ export const RANGES = {
    * A millisecond instant in UTC, from 1970 to 9999-12-31T23:59:59.999Z: the contracts instant
    * pattern has a four-digit year, and Date writes a later instant with six digits and a sign.
    */
-  instant: { min: 0, max: 253_402_300_799_999 },
+  instant: { min: 0, max: MAX_INSTANT },
   /** A count, a flag or a small number such as a format version or a priority. */
-  count: { min: 0, max: 2_147_483_647 },
+  count: { min: 0, max: MAX_COUNT },
 } as const;
 
 export type RangeName = keyof typeof RANGES;

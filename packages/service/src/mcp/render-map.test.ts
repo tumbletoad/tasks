@@ -231,7 +231,7 @@ describe("[S2.tree.map.service] a step keeps its own texts beside the notes on i
     const alone = renderResult("task.get", own);
     const under = renderResult("task.get", {
       ...own,
-      step_of: [
+      subtask_of: [
         {
           ref: "M-60",
           title: "Build the shelf",
@@ -254,7 +254,7 @@ describe("[S2.tree.map.service] a step reads the person's notes to agents on the
   test("outside the data block, nearest first, before the levels above", () => {
     const text = renderResult("task.get", {
       ...base,
-      step_of: [
+      subtask_of: [
         {
           ref: "M-60",
           title: "Build the shelf",

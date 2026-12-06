@@ -56,13 +56,13 @@ export const NodeReadView = z.strictObject({
   instructions: z
     .array(NodeNote)
     .max(NODE_INSTRUCTIONS)
-    .describe("The user's notes to agents on it, newest first, on the first page")
+    .describe("The user's notes for agents on it, newest first, on the first page")
     .optional(),
   instructions_more: z
     .int()
     .min(1)
     .max(1_000_000)
-    .describe("The user's older notes to agents on it, not here")
+    .describe("The user's older notes for agents on it, not here")
     .optional(),
   archived: z
     .literal(true)

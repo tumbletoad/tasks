@@ -190,7 +190,7 @@ describe("[A2.3.12.4.build.signing] SHA256SUMS signed in raw and OpenSSH formats
   );
 
   test.runIf(process.platform === "linux" && existsSync("/usr/bin/openssl"))(
-    "openssl pkeyutl -verify -rawin accepts the raw signature (A2 3.12.4's Linux fallback)",
+    "openssl pkeyutl -verify -rawin accepts the raw signature (the install script's fallback)",
     () => {
       const { privateKey, publicKey } = generateKeyPairSync("ed25519");
       const dir = join(work, "openssl");

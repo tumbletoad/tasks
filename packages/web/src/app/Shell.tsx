@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -74,6 +75,9 @@ export function Shell({ space }: { readonly space: string }) {
   const t = useT();
   const state = useLive();
   const { live } = useContext(Session);
+  // How far the rows on screen reach in the space's history: a browser test presses only once the
+  // page shows what the service holds.
+  const shownAsOf = useSyncExternalStore(live.subscribe, () => live.store.asOf);
   const edits = useEdits();
   const [toast, setToast] = useState<Shown | undefined>(undefined);
   const toastHandle = useRef<ToastHandle | undefined>(undefined);
@@ -328,7 +332,7 @@ export function Shell({ space }: { readonly space: string }) {
                 </div>
               ) : null}
               <SpaceBar state={state} />
-              <main id="main" tabIndex={-1} className={styles.main}>
+              <main id="main" tabIndex={-1} className={styles.main} data-as-of={shownAsOf}>
                 {content}
               </main>
             </div>

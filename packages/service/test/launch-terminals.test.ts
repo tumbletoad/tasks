@@ -19,6 +19,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { envVar, PRODUCT_ID } from "@ttasks/brand";
 import { RpcError } from "@ttasks/bridge/protocol";
 import { defaultShimCommand, LaunchFolderUnavailable } from "../src/launch/service.ts";
+import { RESOLVE_REASONS } from "@ttasks/contracts/launches";
 import {
   REFUSED,
   startTimes,
@@ -29,7 +30,6 @@ import {
   type PlanFolder,
   type SpawnPlan,
   type TerminalHost,
-  RESOLVE_REASONS,
 } from "@ttasks/launch";
 import {
   FAKE_SYSTEMD_RUN,

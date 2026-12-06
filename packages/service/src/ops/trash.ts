@@ -1,6 +1,6 @@
 // The Trash: the tasks someone moved there on purpose (storage's trash.ts decides which), read a
 // page at a time, newest change first, each with the change that moved it there.
-import { heldAgentSql } from "@ttasks/launch";
+import { heldAgentSql } from "@ttasks/contracts/launches";
 import {
   inTrashSql,
   OPEN_RUN,

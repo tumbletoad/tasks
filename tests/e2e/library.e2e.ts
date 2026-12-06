@@ -5,7 +5,7 @@
 // through their own requests outside the page. Fixture text only.
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { axeFound, caughtUp, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 /** A world of its own: its agents make, change and trash pages no other file may meet. */
@@ -205,6 +205,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await page.locator('[data-part="version-show"]').first().click();
     await expect(page.locator('[data-part="page-version"]')).toContainText("Fixture step one.");
     await agentEdit(world, ref, "then two.", "then three.");
+    await caughtUp(page, world, world.mira.id);
     await page.locator('[data-part="restore-shown"]').click();
     await expect(page.locator('[data-part="page-version"]')).toHaveCount(0, { timeout: SLOW_MS });
     await expect(body(page)).toContainText("Fixture step one, then three.");

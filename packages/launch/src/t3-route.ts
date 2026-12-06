@@ -22,7 +22,7 @@
 // refresh token: a pairing that ran out is "Reconnect T3", and the person pairs again.
 import { PRODUCT_NAME, CLI_NAME } from "@ttasks/brand";
 import type { Permission } from "./catalogue.ts";
-import { EVIDENCE_ID, type FailReason } from "./intents.ts";
+import { EVIDENCE_ID, type FailReason } from "@ttasks/contracts/launches";
 import type { DispatchOutcome, Observation } from "./machine.ts";
 import type { FolderIdentity } from "./places.ts";
 import type { Instance } from "./sections.ts";

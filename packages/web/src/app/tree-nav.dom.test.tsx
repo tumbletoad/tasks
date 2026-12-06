@@ -266,7 +266,8 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(part("project-status")?.textContent).toBe(
       "5 open · 1 waiting · about 5 h · 2 not sized · next due Thu 3 Dec 2099",
     );
-    expect(part("node-tabs")?.textContent).toBe("Tasks5LibraryNotes");
+    // The status line counts the open tasks: the Tasks tab does not say it again.
+    expect(part("node-tabs")?.textContent).toBe("TasksLibraryNotes");
 
     const rows = () =>
       [...(main()?.querySelectorAll<HTMLElement>('[data-part="title"]') ?? [])].map(
@@ -419,7 +420,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(archive?.textContent).toBe("Archive");
     await click(archive);
     expect(manage).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "archive", path: PORTAL, mode: "apply" }),
+      expect.objectContaining({ action: "archive", path: PORTAL }),
     );
 
     // Archived, the screen offers the way back in Archive's place, and still the completed ones.

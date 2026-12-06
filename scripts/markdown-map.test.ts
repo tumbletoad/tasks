@@ -10,7 +10,6 @@ const PLACES: readonly { place: RegExp; reader: string }[] = [
   { place: /^docs\/user\/[^/]+\.md$/, reader: "the person who uses TTasks, also on the site" },
   { place: /^docs\/promises-and-limits\.md$/, reader: "the person: what TTasks promises" },
   { place: /^docs\/PLAN\.md$/, reader: "whoever builds what is not built yet" },
-  { place: /^docs\/protocol\/[^/]+\.md$/, reader: "a second implementation of a protocol" },
   { place: /^skills\/(README\.md|[^/]+\/SKILL\.md)$/, reader: "the agents TTasks gives skills" },
   { place: /^packages\/launcher-win\/README\.md$/, reader: "whoever builds the C programs" },
   { place: /^fixtures\/[^/]+\/README\.md$/, reader: "whoever records the fixtures again" },

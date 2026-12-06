@@ -35,19 +35,21 @@
 // write can change the record between that commit and the step. One service per machine owns its
 // launches (the service lock), so no other service runs a section on them.
 import {
-  apart,
-  CLAIM_WINDOW_MS,
-  CLICK_SLACK_MS,
   isOpening,
   isOpenLaunch,
-  PREPARED_TTL_MS,
-  STEP_DEADLINE_MS,
-  STORE_DEADLINE_MS,
   type Evidence,
   type FailReason,
   type IntentState,
   type Reason,
-} from "./intents.ts";
+} from "@ttasks/contracts/launches";
+import {
+  apart,
+  CLAIM_WINDOW_MS,
+  CLICK_SLACK_MS,
+  PREPARED_TTL_MS,
+  STEP_DEADLINE_MS,
+  STORE_DEADLINE_MS,
+} from "./timing.ts";
 import {
   ExecutionRefused,
   seen,
