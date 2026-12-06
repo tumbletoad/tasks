@@ -1,7 +1,7 @@
-// A claim (A1 3.18 "Claims and new incarnations", A6 3.5): a new random authority incarnation and a
+// A claim: a new random authority incarnation and a
 // new epoch, in one commit. The new epoch is one more than the highest epoch known on this machine:
 // the copy's own, every epoch in its lineage, and what the caller knows besides (the live space a
-// restore in place replaces, and `spaces_seen` once machine-local state exists, M1.08). The lineage
+// restore in place replaces, and the machine's `spaces_seen`). The lineage
 // gains `{incarnation, epoch, kind, parent: {incarnation, through_seq}, machine_id, at}`, whose
 // parent is the copy's incarnation at its last commit. So two claims of one backup make two
 // incarnations, and a base or cursor from before the claim no longer matches.

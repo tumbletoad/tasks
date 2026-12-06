@@ -1,8 +1,8 @@
 // Checking a copy of a space database: a backup's snapshot before it is compressed, and a restored
-// database before it is used (A1 3.18). The copy opens read-only, passes PRAGMA integrity_check, and
+// database before it is used. The copy opens read-only, passes PRAGMA integrity_check, and
 // gives the facts a sidecar records. Nothing here trusts the copy: every value is decoded.
 //
-// THE EXACT-SCHEMA RULE (A1 3.18 "Restore and import of a bundle", step 3), in one place
+// THE EXACT-SCHEMA RULE, in one place
 // (requireOwnSchema): a database a restore writes to, or an export writes out, has exactly the
 // tables, indexes and views that the schema steps up to its revision create. The comparison covers
 // every object of the main schema, those with SQLite's reserved prefix `sqlite_` included (the
@@ -23,7 +23,7 @@
 //
 // Every name a diagnostic gives comes from the product's own list of its tables and columns
 // (productTables), built from the schema steps, never from a name read out of the database being
-// inspected (A6 3.16.4).
+// inspected.
 import { lstatSync, statSync } from "node:fs";
 import { MEMORY, SINGLE_STEP, type Connection } from "../driver.ts";
 import { StorageError } from "../errors.ts";
@@ -39,7 +39,7 @@ import { checkDatabaseSize, type BundlePolicy } from "./policy.ts";
  * Copies the database on `source`, a read-only connection that holds no transaction, into the new
  * file `dest` with the driver's backup API in ONE step: one consistent snapshot taken inside one
  * read transaction, while WAL lets the writer go on (node:sqlite restarts a multi-step backup
- * whenever another connection writes, A1 3.18). The driver creates `dest` exclusively and
+ * whenever another connection writes). The driver creates `dest` exclusively and
  * owner-only. A database over the policy's limit is refused before and after the copy.
  */
 export async function copySnapshot(
@@ -48,7 +48,7 @@ export async function copySnapshot(
   dest: string,
   policy: BundlePolicy,
 ): Promise<void> {
-  // The driver's backup() does not check its connection (A1 3.19): a closed or invalidated
+  // The driver's backup() does not check its connection: a closed or invalidated
   // connection fails here instead.
   source.pragma("user_version");
   checkDatabaseSize(databaseBytes(source), policy);
@@ -356,8 +356,8 @@ function readSnapshotFacts(conn: Connection): SnapshotFacts {
 
 /**
  * Opens the database file `path` read-only, checks it and reads its facts, then closes it and
- * removes the empty `-wal` and the `-shm` that a read-only open of a WAL database leaves (A1
- * 3.1). The file must be a private copy: nothing else may have it open.
+ * removes the empty `-wal` and the `-shm` that a read-only open of a WAL database leaves.
+ * The file must be a private copy: nothing else may have it open.
  */
 export function checkSnapshot(
   checked: CheckedDriver,

@@ -1,4 +1,4 @@
-// Write requests for the M1.06 fixtures, through the write path (M1.04). Plain functions without
+// Write requests for the storage fixtures, through the write path. Plain functions without
 // vitest, so a writer thread can use them too. Fixture text only.
 import { newId, type Id } from "../src/ids.ts";
 import type { Credential } from "../src/write/request.ts";

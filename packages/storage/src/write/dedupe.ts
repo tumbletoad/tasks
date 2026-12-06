@@ -1,4 +1,4 @@
-// Dedupe by source key (A1 3.6, R4; A3 3.4.5, 3.11.1): which task a draft's keys name. The tree's
+// Dedupe by source key: which task a draft's keys name. The tree's
 // commands (tree/commands.ts) ask this module for each draft and tell it what the request itself
 // does, so a draft, and a link put back, see the request's earlier work the way execution will:
 //
@@ -12,7 +12,7 @@
 //   `task.delete` and `task.restore` its tombstone, so a task the request deletes no longer holds
 //   its keys and one it restores holds them again. A task the request itself completes, archives
 //   or wraps up finished last of all and is no match: a draft after it is new work, as
-//   complete_task's follow-up of the same ticket is (A3 3.4.8), so it is created, never matched
+//   complete_task's follow-up of the same ticket is, so it is created, never matched
 //   to an earlier finish either. That holds also when the operation finds the task finished or
 //   wrapped already (`if_active`, `once`): the request says it is done before the draft.
 // - One active holder is the match, and the draft's entries follow it. Several are ambiguous: the
@@ -22,12 +22,12 @@
 //
 // A task finished, for the window, when this space recorded it: at the instant of the commit whose
 // write its lifecycle holds, its provenance, so an undo or redo that sets a finish back keeps the
-// finish's own instant (A1 3.10). A completion dated earlier (an import, or work an agent recreates
+// finish's own instant. A completion dated earlier (an import, or work an agent recreates
 // from another tool) is recent here all the same, so sending the same work again finds it. Commit
 // instants never go back, so two finishes can share one: the later commit is the one finished
 // last. A removed link or a deleted task never matches, so an undone create holds no key.
 // Everything is read inside the writer's transaction, so two requests never both create a task for
-// one key: the single writer decides them one after the other (A1 3.9).
+// one key: the single writer decides them one after the other.
 //
 // The start-state read follows `task_sources` from each source, and `task_sources` has no index on
 // `source_id` in schema 0.2, so it scans the links once per request that names a key that exists.
@@ -54,7 +54,7 @@ export interface DedupeReads {
 /** When the commit `$seq` was made. */
 const COMMIT_AT = "SELECT at FROM commits WHERE seq = $seq";
 
-/** What a draft's keys matched (A1 3.6). */
+/** What a draft's keys matched. */
 export interface Match {
   /** The one active match, the first of several by reference, or the finished one. */
   task: Id<"t">;
@@ -66,7 +66,7 @@ export interface Match {
    * do is the caller's rule.
    */
   follows: boolean;
-  /** The draft's sources follow it too (`link_sources`, A3's `add_sources`). */
+  /** The draft's sources follow it too (`link_sources`, the registry's `add_sources`). */
   linkSources: boolean;
 }
 
@@ -78,7 +78,7 @@ interface Holder {
    * is active. A task the request completes finished at the request's instant, after every commit.
    */
   finished: { at: number; seq: number } | null;
-  /** The request completed, archived or wrapped it up: a draft after it is new work (A1 3.6). */
+  /** The request completed, archived or wrapped it up: a draft after it is new work. */
   here: boolean;
   /** Its tombstone, as the request has staged it: a deleted task holds no key. */
   deleted: boolean;
@@ -95,7 +95,7 @@ const byFinish = (a: Holder, b: Holder): number =>
   byRank(b, a);
 
 /**
- * The commit whose write a task's lifecycle holds: its provenance (`fp`, A1 3.10), else its
+ * The commit whose write a task's lifecycle holds: its provenance (`fp`), else its
  * create. Not the commit that last wrote it (`fv`): an undo of a reopen writes the lifecycle back,
  * and the task finished when the write it holds again was made.
  */
@@ -129,7 +129,7 @@ function finishedOf(conn: Connection, row: Row): { at: number; seq: number } {
 
 /**
  * `tasks.dedupe_window_days` in milliseconds, as the registry reads it: its default when unset,
- * reset or not a whole number of days from 0 to 3,650 (A1 3.16).
+ * reset or not a whole number of days from 0 to 3,650.
  */
 function dedupeWindowMs(conn: Connection): number {
   const days = readSpacePreference(conn, "tasks.dedupe_window_days").value;
@@ -137,7 +137,7 @@ function dedupeWindowMs(conn: Connection): number {
   return days * DAY_MS;
 }
 
-/** The fields of a source's input that the source the space holds has otherwise (A1 3.6). */
+/** The fields of a source's input that the source the space holds has otherwise. */
 export function sourceDiffers(row: Row, source: object): string[] {
   const given = source as Readonly<Record<string, unknown>>;
   return ["kind", "title", "who", "ref", "url", "at"].filter(
@@ -225,7 +225,7 @@ export class Dedupe {
     this.#finishedHere(holder);
   }
 
-  /** The request wraps `task` up: like a finish, a draft after it is new work (A3 3.4.8). */
+  /** The request wraps `task` up: like a finish, a draft after it is new work. */
   wrapped(task: Id<"t">): void {
     if (this.#keys.size === 0) return;
     this.#finishedHere(this.#holder(task));
@@ -243,8 +243,8 @@ export class Dedupe {
   }
 
   /**
-   * What the keys of a draft match: every active holder in reference order, and the match by A1
-   * 3.6's rules, if any. `linkSources` is the draft's `link_sources`.
+   * What the keys of a draft match: every active holder in reference order, and the match by the
+   * dedupe rules, if any. `linkSources` is the draft's `link_sources`.
    */
   match(keys: readonly string[], linkSources: boolean): { active: Id<"t">[]; match?: Match } {
     const found = new Set<Id<"t">>();

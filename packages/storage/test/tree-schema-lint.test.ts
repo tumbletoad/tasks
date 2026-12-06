@@ -1,5 +1,5 @@
-// The schema lint (A1 3.4, A1 5; A7 3.8 M1.03 Verify: "Schema lint (STRICT, forbidden column
-// names)") of the tree's schema, by the rules that hold for every table. It reads the real schema
+// The schema lint (STRICT, forbidden column names) of the tree's schema, by the rules that hold for
+// every table. It reads the real schema
 // from a space freshly created by this build: SQLite's own table list, column lists, foreign keys
 // and stored table definitions, never the SQL source text.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -69,12 +69,12 @@ const columnsOf = (table: string): ColumnInfo[] => columns.get(table) ?? [];
 const each = <T>(fn: (table: string, cols: ColumnInfo[]) => T[]): T[] =>
   tables.flatMap(({ name }) => fn(name, columnsOf(name)));
 
-describe("[A1.5.schema.lint] the tree's schema follows A1 3.4's rules for every table", () => {
+describe("[A1.5.schema.lint] the tree's schema follows the rules for every table", () => {
   test("every table is STRICT", () => {
     expect(tables.filter((t) => t.strict !== 1).map((t) => t.name)).toEqual([]);
   });
 
-  test("no column name holds a forbidden word (R10, A6 L4)", () => {
+  test("no column name holds a forbidden word", () => {
     const forbidden = new Set<string>(FORBIDDEN_COLUMN_WORDS);
     const offenders = each((table, cols) =>
       cols

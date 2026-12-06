@@ -1,10 +1,11 @@
-// The migration runner on PRAGMA user_version (A1 3.17), behind the barrier backup of A1 3.18.
+// The migration runner on PRAGMA user_version, behind a barrier backup.
 //
 // Where it runs. A space is migrated only by its own writer, before that writer takes any request:
 // the storage worker's openSpaceWriter (worker/client.ts, worker/host.ts) claims the space for its
 // process, opens the writer, and when the space's revision is older than the build's, runs
 // migrateOpened on that writer's connection before it attaches the write path. So a migration
-// never runs beside the space's writer, and M1.08's hub has one call that opens a space for writing
+// never runs beside the space's writer, and the service's hub has one call that opens a space for
+// writing
 // and migrates it first. migrateSpace opens its own writer in the calling thread, without a claim,
 // as openSpace does: for tests and tools that work on a closed space.
 //
@@ -26,12 +27,12 @@
 //    row decodes, its format is the last step's, last_seq is the newest commit). Any failure rolls
 //    the whole transaction back: the space stays at its revision, MIGRATION_FAILED.
 // 5. COMMIT, foreign_keys = ON, and space.json rewritten for the new revision. If that rewrite
-//    fails, the space is migrated anyway and the next writer's open rebuilds space.json (A1 3.1).
+//    fails, the space is migrated anyway and the next writer's open rebuilds space.json.
 //
 // Every attempt takes its own barrier backup: the runner never lists, reuses or removes one. A
 // failure's error carries the state it was tried on (`attempt`: the revisions, epoch, incarnation,
 // last_seq and the backup's name), so the service can leave that state alone until something that
-// could change the outcome has changed (A1 3.17).
+// could change the outcome has changed.
 //
 // All steps share one transaction, so a crash at any point inside it leaves the old revision: WAL
 // frames of an uncommitted transaction are never read. A crash after COMMIT leaves the new revision
@@ -64,7 +65,7 @@ export interface MigrateOptions {
   random?: RandomSource;
 }
 
-/** The points M1.07's crash harness kills at. Tests also throw there. */
+/** The points the crash harness kills at. Tests also throw there. */
 export type MigrationPoint =
   /** The barrier backup is complete and verified. Nothing has started. */
   | "backed-up"
@@ -104,8 +105,8 @@ export type MigrationOutcome =
       to: Revision;
       /**
        * BACKUP_FAILED, BUNDLE_LIMIT_EXCEEDED, MIGRATION_FAILED or SPACE_CHANGED. Its message names
-       * both revisions, the cause's code and, after the backup, the barrier backup's name (A1
-       * 3.17), never a path.
+       * both revisions, the cause's code and, after the backup, the barrier backup's name,
+       * never a path.
        */
       error: StorageError;
       /** The verified barrier backup, when it was taken. */
@@ -169,7 +170,7 @@ export async function migrateOpened(
   const to = last.revision;
   const stays = `The space stays at ${formatRevision(from)}`;
   // The state this attempt is tried on, read by the writer's open under the space's lock: a failure
-  // reports it, so the caller can tell a later open on the same state (A1 3.17).
+  // reports it, so the caller can tell a later open on the same state.
   const attempt = (backup?: BackupRecord): MigrationAttempt => ({
     from: encodeRevision(from),
     to: encodeRevision(to),

@@ -1,4 +1,4 @@
-// The schema steps applied on a writer's connection (A1 3.17), in one transaction, with the checks
+// The schema steps applied on a writer's connection, in one transaction, with the checks
 // after them, in one place (applySteps): what a space's writer runs behind its barrier backup
 // (runner.ts), what an update rehearses on a snapshot and takes back (rehearse.ts), and what a
 // restore runs on its copy in a staging folder (migrateCopy), whose barrier is the backup it came
@@ -28,7 +28,7 @@ export interface StepRun extends StepCommits {
   check?: (conn: Connection, start: SpaceRow) => void;
 }
 
-/** Runs the pending steps in one transaction (A1 3.17). Returns each commit's seq. */
+/** Runs the pending steps in one transaction. Returns each commit's seq. */
 export function runSteps(conn: Connection, pending: readonly SchemaStep[], run: StepRun): number[] {
   conn.pragma("foreign_keys", "OFF");
   try {
@@ -52,7 +52,7 @@ export function runSteps(conn: Connection, pending: readonly SchemaStep[], run: 
 }
 
 /**
- * The pending steps, the search index and the checks after them (A1 3.17), inside a transaction
+ * The pending steps, the search index and the checks after them, inside a transaction
  * the caller holds with foreign keys off. Returns each step's commit seq.
  */
 export function applySteps(
@@ -120,7 +120,7 @@ export function foreignKeysOn(conn: Connection): void {
   }
 }
 
-/** A1 3.17: the checks after every step ran, inside the transaction. */
+/** The checks after every step ran, inside the transaction. */
 function checkAfter(
   conn: Connection,
   pending: readonly SchemaStep[],

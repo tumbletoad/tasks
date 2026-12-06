@@ -1,5 +1,5 @@
 // A stand-in for a claim's change of the space's authority, played directly on a fixture space's
-// database for the search tests (A3 3.9.5): a cursor issued before it is refused after. Tests
+// database for the search tests: a cursor issued before it is refused after. Tests
 // only; fixture text only.
 import type { Connection } from "../src/driver.ts";
 import { newId } from "../src/ids.ts";
@@ -7,7 +7,7 @@ import { decodeSpaceRow } from "../src/rows.ts";
 
 /**
  * A new authority incarnation, in the next epoch or in the same one (two claims of one backup can
- * reach the same epoch, A1 3.5), with its lineage entry, as a claim writes them (A1 3.18).
+ * reach the same epoch), with its lineage entry, as a claim writes them.
  */
 export function changeAuthority(conn: Connection, what: "epoch" | "incarnation"): void {
   const space = decodeSpaceRow(conn.prepare("SELECT * FROM space WHERE one = 1").get());

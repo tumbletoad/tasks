@@ -1,4 +1,4 @@
-// The primary driver: node:sqlite in the pinned Node runtime (A1 3.19). The only
+// The primary driver: node:sqlite in the pinned Node runtime. The only
 // module in the repository that imports node:sqlite.
 //
 // Node 26 exports the class as `Database` and keeps `DatabaseSync` as a deprecated alias
@@ -8,7 +8,7 @@
 // authorizer keeps SQL from naming one (ATTACH, VACUUM INTO). Extension loading stays off, as
 // node:sqlite leaves it. Every statement reads integers as bigints, and the driver turns the
 // ones within ±(2^53 − 1) back into numbers, so no integer is rounded and no conversion fails
-// after a write (A1 3.19).
+// after a write.
 import * as sqlite from "node:sqlite";
 import {
   checkBackupOptions,
@@ -160,7 +160,7 @@ class NodeStatement implements Statement {
   }
 
   /* eslint-disable @typescript-eslint/no-unnecessary-type-parameters --
-     The generic methods of A1 3.19's Statement interface. */
+     The generic methods of the driver's Statement interface. */
   get<T = Row>(params?: Params): T | undefined {
     const bound = this.#bind(params);
     this.#execution += 1;
@@ -366,8 +366,8 @@ const FOLDER_PRAGMAS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The authorizer every connection gets before its first statement: SQL names no file (A1
- * 3.19). SQLite asks it while it prepares a statement, after its own parser
+ * The authorizer every connection gets before its first statement: SQL names no file.
+ * SQLite asks it while it prepares a statement, after its own parser
  * has read the statement, so case, comments, quotes and a string of several statements change
  * nothing. ATTACH is refused (SQLITE_AUTH) for every name but the empty one, SQLite's private
  * temporary database: a name in a string, an expression or a parameter (which the authorizer sees

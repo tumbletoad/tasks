@@ -1,4 +1,4 @@
-// Recovering a space that open refuses with SPACE_NEEDS_RECOVERY (A1 3.18): a rollback
+// Recovering a space that open refuses with SPACE_NEEDS_RECOVERY: a rollback
 // journal (`space.db-journal`) lies beside its database. A space database is in WAL mode, so the
 // journal comes from a crash while another tool had the database in a rollback mode, or from a
 // stray file. Open refuses before SQLite could play it back into the live file.
@@ -12,7 +12,7 @@
 // (space.ts judgeAsWriter): the same refusals for space.json's safety fields (a newer format,
 // min_reader, min_writer, the space ID, a damaged file), the revision and the format. Recovery is
 // not a way around a refusal that has nothing to do with the journal: a gate stays a gate, and a
-// damaged space.json stays the person's to repair (A1 3.1). Only an older known revision is
+// damaged space.json stays the person's to repair. Only an older known revision is
 // accepted, as the storage worker's writer accepts it and migrates it behind its barrier backup,
 // and a read-only copy, whose mark is in the database and so stays. Accepted, the copy gets the
 // space.json its database implies, as a writer's open writes it.
@@ -22,7 +22,7 @@
 // `<slug>.replaced-<utc>`. The space keeps its incarnation: this is its own last committed state,
 // not an older copy, so there is nothing to claim.
 //
-// One writer per space (A1 3.9): the only writable connection is the playback's, on the
+// One writer per space: the only writable connection is the playback's, on the
 // private copy in the new staging folder, which is not a space yet. The swap moves the live folder,
 // so the storage worker's recoverSpace (worker/client.ts) holds the space's claim for the whole
 // recovery: a writer of this process that has the space open refuses it, and none opens meanwhile.
@@ -65,7 +65,7 @@ export interface RecoverOptions {
   swap?: SwapHooks;
 }
 
-/** The points M1.07's crash harness kills at. */
+/** The points the crash harness kills at. */
 type RecoverPoint = "recovered" | SwapPoint;
 
 /** What tests inject. Not part of the package's interface. */

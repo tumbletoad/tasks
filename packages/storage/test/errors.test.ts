@@ -1,6 +1,6 @@
-// Storage's error codes and the registry's (A1 3.7 to 3.9; A3 3.5; A7 3.8 M1.05): every code the
+// Storage's error codes and the registry's: every code the
 // write path and the storage worker can raise maps to a registry code, the recovery-related SQLite
-// codes say what they are (A1 3.19), and the registry's SafeText and the writer
+// codes say what they are, and the registry's SafeText and the writer
 // agree on text. Fixture data only.
 import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -82,7 +82,7 @@ describe("[A1.5.errors.codes] storage's codes and the registry's", () => {
   });
 
   test("a hot journal found by a read-only connection is SPACE_NEEDS_RECOVERY, not a read-only space", async () => {
-    // Open refuses a journal it sees (A1 3.1). This one appears after that check.
+    // Open refuses a journal it sees. This one appears after that check.
     const db = await withHotJournal(temp.make());
     const { driver } = await checkedDriver();
     const reader = driver.open(db, { readOnly: true, busyTimeoutMs: 0 });

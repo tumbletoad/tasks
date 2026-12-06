@@ -1,5 +1,5 @@
 // What the Trash holds: the tasks someone removed on purpose. A task's tombstone holds the
-// provenance of the commit whose write it is (A1 3.10). A creation an earlier version undid holds
+// provenance of the commit whose write it is. A creation an earlier version undid holds
 // the undo of the very commit that created the task: that task is not in the Trash, as it was not
 // when it was undone. Undo of a restore writes its tombstone as an ordinary removal, so only the
 // undo of the creating commit counts. The Trash's listing and a read of one task decide it here.

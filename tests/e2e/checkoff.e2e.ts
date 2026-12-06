@@ -334,6 +334,7 @@ test.describe("[A5.3.12.e2e.press-held] A press holds the list still until it ha
       const check = (ref: string) => rowOf(page, ref).locator('[data-part="check"]');
       const other = await add(`Repot the fern (${where})`, "user");
       const aimed = await add(`Sweep the porch (${where})`, "user");
+      await page.clock.install();
       await signIn(page, world, `/s/${world.mira.id}/inbox`);
       await showsSpace(page, world.mira.name);
       await expect(rowOf(page, aimed)).toBeVisible({ timeout: SLOW_MS });
@@ -358,7 +359,12 @@ test.describe("[A5.3.12.e2e.press-held] A press holds the list still until it ha
       await expect(inbox).not.toHaveText(counted ?? "");
       await expect(rowOf(page, later)).toHaveCount(0);
       expect(await under(check(aimed), x, y)).toBe(true);
+      // The page's clock stops for the release: the checked row stays until the test moves it on,
+      // whatever the machine's speed.
+      await stopClock(page);
       await page.mouse.up();
+      // The list lets go in the task after the release.
+      await page.clock.runFor(1);
 
       await expect(check(aimed)).toBeChecked();
       await expect(rowOf(page, later)).toBeVisible();

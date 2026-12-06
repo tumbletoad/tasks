@@ -1,4 +1,4 @@
-// The chain of schema steps (A1 3.17): which registered step produced a revision,
+// The chain of schema steps: which registered step produced a revision,
 // and which steps take a space from its revision to the build's latest. Open (space.ts) and the
 // migration runner (runner.ts) both read the chain here, so they always agree on it.
 import { misuse } from "../errors.ts";

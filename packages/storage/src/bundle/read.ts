@@ -1,9 +1,9 @@
-// Reading an export bundle (A1 3.18 "Restore and import of a bundle", steps 1 and 2), the one way
+// Reading an export bundle, the one way
 // for every side: the exporter reads its own archive back with it before publishing it, and a
 // restore or an import unpacks with it. So TTasks never publishes a bundle it would refuse.
 //
 // 1. The archive passes the ZIP rules (zip.ts: paths, links, overlaps, the entry count).
-// 2. Every file has a path of A1 3.18's layout (bundleEntryKind) and claims at most its kind's
+// 2. Every file has a path of the bundle's layout (bundleEntryKind) and claims at most its kind's
 //    limit; a folder entry is one a bundle's files sit in.
 // 3. `export.json` is there, within the limit of any other file, and decodes. It lists every other
 //    file with the size its header claims, and every file it lists is there.
@@ -129,7 +129,7 @@ export async function readBundle(
       if (got.size !== digest.size || got.sha256 !== digest.sha256) {
         invalid("a file differs from export.json");
       }
-      // An attachment's blob is named by its content's hash (A1 3.18 "Attachments").
+      // An attachment's blob is named by its content's hash.
       if (kind === "attachment" && got.sha256 !== ATTACHMENT_ENTRY.exec(entry.name)?.[2]) {
         invalid("an attachment's content differs from its name");
       }

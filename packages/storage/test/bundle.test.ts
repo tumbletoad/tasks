@@ -1,4 +1,4 @@
-// Export bundles (A1 3.18, A6 3.5, A7 M3.07): the export and its restore, the shared BundlePolicy
+// Export bundles: the export and its restore, the shared BundlePolicy
 // on archives, the archive rules a restore enforces, and the export's secret scan. Fixture data
 // only: every archive a test needs to be refused is crafted here, byte by byte.
 import { createHash, randomBytes } from "node:crypto";
@@ -571,7 +571,7 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
       );
       expect(readdirSync(join(folder, "exports"))).toEqual([]);
     }
-    // Text-heavy data compresses far beyond a "bomb" ratio: no rule refuses it (A1 3.18).
+    // Text-heavy data compresses far beyond a "bomb" ratio: no rule refuses it.
     const bundle = await exportBundle(checked, folder, { mode: "backup", withJsonl: true });
     const expanded = Object.values(bundle.manifest.files).reduce((sum, f) => sum + f.size, 0);
     expect(expanded / bundle.size).toBeGreaterThan(20);
@@ -853,7 +853,7 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
       expect(facts.integrity, file).toBe("ok");
       expect(facts.space.lastSeq, file).toBe(live.space.lastSeq);
       expect(facts.counts, file).toEqual(live.counts);
-      // A copy of the restored folder is a read-only copy too (A6 K2).
+      // A copy of the restored folder is a read-only copy too.
       const copy = join(folders.make(), "mira");
       copyTree(restored.folder, copy);
       for (const where of [restored.folder, copy]) {
@@ -1532,7 +1532,7 @@ describe("[A1.5.restore.not-the-backup] a failure that is not the backup's is sa
   });
 });
 
-describe("[A1.5.rescue.damaged] rescue keeps the rows that can still be read (A1 3.2)", () => {
+describe("[A1.5.rescue.damaged] rescue keeps the rows that can still be read", () => {
   test("a rescue keeps the free-space reserve: refused before it copies anything when the database's files do not fit, and its rows file stops at its share", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());

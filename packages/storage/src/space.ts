@@ -1,20 +1,20 @@
-// Creating and opening a space folder (A1 3.1, 3.4, 3.17). These run where the connection lives:
+// Creating and opening a space folder. These run where the connection lives:
 // in a storage worker in the service, or directly in tests and scripts. They never run on the
-// service's event loop (A1 3.9).
+// service's event loop.
 //
 // Create builds the whole space in a hidden staging folder `.<slug>.creating-<random>` next to its
 // final place: the database with every schema step in one transaction, the space row with epoch 1
 // and a new random authority incarnation, the human and system actors, then space.json. Only then
 // is the folder renamed into place, so a space folder either exists complete or not at all. A
 // failure removes the staging folder. A crash, or a removal that fails, leaves it behind under that
-// name, for M1.10's cleanup (A1 3.1).
+// name, for the start-up cleanup.
 //
 // The rename does not replace an existing folder on Windows. On Linux and macOS, rename(2)
 // replaces an EMPTY folder, and Node has no rename that refuses to replace one, so an empty folder
 // that appears at the space's path between create's check and its rename is replaced by the new
 // space. A folder with anything in it, such as another space, makes the rename fail (SPACE_EXISTS).
 //
-// Open runs in two phases (A1 3.1).
+// Open runs in two phases.
 // 1. Inspection. space.json is read first: a newer manifest, or a valid min_reader above this
 //    build, is refused before SQLite opens the database. Then the file-system checks
 //    (checkFilesBeforeSqlite): a rollback journal beside the database is SPACE_NEEDS_RECOVERY, an
@@ -53,7 +53,7 @@
 //   connection only), rebuilds the -shm from a -wal, or deletes a -wal beside an empty file. When
 //   a refused writable connection closes, it checkpoints the -wal into the file and removes the
 //   -wal and -shm. Or it does nothing. Open cannot close these windows. One writer per space
-//   (M1.04's worker, A2's service lock) and no outside replacement of a live space do.
+//   (the storage worker, the service lock) and no outside replacement of a live space do.
 // Measured with node:sqlite (SQLite 3.54.1) on Windows, and by the tests on the Ubuntu CI runner.
 import {
   closeSync,
@@ -124,7 +124,7 @@ import {
 import { checkSpacePath } from "./space-path.ts";
 import type { CheckedDriver } from "./startup-check.ts";
 
-/** The app version of a build run from source, until release builds stamp theirs (M1.13). */
+/** The app version of a build run from source, until release builds stamp theirs. */
 export const SOURCE_APP_VERSION = "0.0.0";
 
 const LATEST_STEP: SchemaStep = (() => {
@@ -136,7 +136,7 @@ const LATEST_STEP: SchemaStep = (() => {
 /** The schema revision this build creates and writes. */
 export const LATEST_REVISION: Revision = LATEST_STEP.revision;
 
-/** Set on a new database before journal_mode, which fixes it (A1 3.4). */
+/** Set on a new database before journal_mode, which fixes it. */
 export const AUTO_VACUUM_INCREMENTAL: PragmaSetting = {
   name: "auto_vacuum",
   value: "INCREMENTAL",
@@ -149,13 +149,13 @@ const SYSTEM_LABEL = "System";
 export interface CreateSpaceOptions {
   /** The space's display name, such as "Mira". */
   name: string;
-  /** 1 to 6 upper-case letters. Default: from the name, avoiding `takenPrefixes` (A1 3.3). */
+  /** 1 to 6 upper-case letters. Default: from the name, avoiding `takenPrefixes`. */
   refPrefix?: string;
   /** The prefixes of the other spaces on this machine. */
   takenPrefixes?: Iterable<string>;
-  /** This machine's ID, from machine.json (A6 3.4). It becomes the authority. */
+  /** This machine's ID, from machine.json. It becomes the authority. */
   machineId: Id<"m">;
-  /** The label of the space's human actor, the `user` of A3 3.7.4. */
+  /** The label of the space's human actor, `user`. */
   ownerLabel: string;
   appVersion?: string;
   /** Milliseconds since 1970. Default: Date.now. */
@@ -179,26 +179,26 @@ export interface CreatedSpace {
 
 /** Why a space opens read-only on this build. */
 export type ReadOnlyReason =
-  /** The schema revision is newer than this build's (A1 3.17: an older build never writes it). */
+  /** The schema revision is newer than this build's: an older build never writes it. */
   | "newer_revision"
   /** space.json's min_writer is newer than this build. */
   | "newer_writer"
-  /** space.json names another space than the database (A1 3.1). */
+  /** space.json names another space than the database. */
   | "space_id_mismatch"
-  /** space.json is not a manifest, or a safety field is missing or invalid (A1 3.1). */
+  /** space.json is not a manifest, or a safety field is missing or invalid. */
   | "manifest_damaged"
   /**
-   * A read-only copy (A1 3.18 "Restore" step 3, A6 3.5's role `read_only_copy`): a backup restored
+   * A read-only copy: a backup restored
    * into a new folder holds no authority until it is claimed. The database itself carries the
    * mark, in `space.transfer` (restore/restore.ts), so a copy of the folder or of the database
    * keeps it, and space.json, which only describes the database, can neither add nor remove it. A
-   * claim (restore/claim.ts) clears it in the claim's own transaction. Until M3 adds the transfer
-   * states, any value in `space.transfer` makes a space read-only.
+   * claim (restore/claim.ts) clears it in the claim's own transaction. Until the transfer
+   * states exist, any value in `space.transfer` makes a space read-only.
    */
   | "read_only_copy"
   /**
-   * The schema revision is older than this build's: the writer waits for the migration runner
-   * (A1 3.17). A failed migration leaves the space here, readable (migrate/runner.ts).
+   * The schema revision is older than this build's: the writer waits for the migration runner.
+   * A failed migration leaves the space here, readable (migrate/runner.ts).
    */
   | "older_revision";
 
@@ -232,7 +232,7 @@ export interface SpaceSeams {
   io?: FileIo;
   /** Runs between open's inspection and the writer's open. */
   betweenPhases?: () => void;
-  /** The registered schema steps. Default: SCHEMA_STEPS. Tests pass stand-in steps (M1.06). */
+  /** The registered schema steps. Default: SCHEMA_STEPS. Tests pass stand-in steps. */
   steps?: readonly SchemaStep[];
   /**
    * Read-only reasons that do not refuse this writer, because the opener resolves them before
@@ -414,7 +414,8 @@ export function createSpaceWith(
     return { folder: dir, space, actors: { human: ids.human, system: ids.system }, manifest };
   } catch (error) {
     // Cleanup never replaces the error that got us here, and its own errors carry paths. A
-    // staging folder that cannot be removed stays for M1.10's cleanup, which finds it by its name.
+    // staging folder that cannot be removed stays for the start-up cleanup, which finds it by its
+    // name.
     if (conn !== undefined) closeQuietly(conn);
     removeQuietly(staging, io);
     throw error;
@@ -569,7 +570,7 @@ const olderBuilds = (): StorageError =>
     "An older build made this space, in a format this build does not open: that build still opens it",
   );
 
-/** The refusals space.json decides alone, before SQLite opens the database (A1 3.1, 3.17). */
+/** The refusals space.json decides alone, before SQLite opens the database. */
 function manifestRefusal(read: ManifestRead, appVersion: string): StorageError | undefined {
   if (read.state === "newer") {
     return new StorageError("SPACE_TOO_NEW", "space.json has a newer format than this build reads");
@@ -637,7 +638,8 @@ const sameRead = (a: ManifestRead, b: ManifestRead): boolean =>
  * - A rollback journal. A space database is created in WAL mode and stays there, so a
  *   space.db-journal beside it never belongs to a healthy space. At the first read, a writable
  *   connection plays a hot one back into the file and removes it, and a read-only connection
- *   fails on it. Any entry by that name is refused, an empty or cold one too. Recovery is M1.06's.
+ *   fails on it. Any entry by that name is refused, an empty or cold one too. Recovery is
+ *   restore/recover.ts's.
  * - An empty database file. A space database never is one: create writes its header. At the first
  *   read SQLite deletes a -wal beside an empty file, on a read-only connection too.
  * SQLite reaches a super-journal only through a rollback journal, so the first check covers it. A
@@ -795,8 +797,8 @@ function inspectSpace(
   const timeout =
     options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
 
-  // Phase 1, inspection. space.json first: a newer format is refused before SQLite opens the file
-  // (A1 3.1, 3.17), and so is a valid min_reader above this build, whatever else the file holds.
+  // Phase 1, inspection. space.json first: a newer format is refused before SQLite opens the file,
+  // and so is a valid min_reader above this build, whatever else the file holds.
   const read = readManifest(dir, io);
   const early = manifestRefusal(read, appVersion);
   if (early !== undefined) throw early;
@@ -875,7 +877,7 @@ function beginWriter(
           throw misuse("The writer opened without its inspection");
         }
         const { space } = again;
-        // The writer meets every safety field here, so the database wins on the rest (A1 3.1): a
+        // The writer meets every safety field here, so the database wins on the rest: a
         // missing manifest, an invalid description or a stale value is rebuilt from it.
         const current = read.state === "present" ? read.manifest : undefined;
         const fresh = manifestFor(space, step, appVersion);

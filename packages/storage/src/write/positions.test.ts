@@ -1,4 +1,4 @@
-// The fractional index of `position` (A1 3.4).
+// The fractional index of `position`.
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { StorageError } from "../errors.ts";

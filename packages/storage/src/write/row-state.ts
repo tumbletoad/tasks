@@ -1,4 +1,4 @@
-// A mutable row's versions as the write path reads them (A1 3.4, 3.5, 3.10): its created_seq, its
+// A mutable row's versions as the write path reads them: its created_seq, its
 // version, and its two maps over its logical fields, `fv` (each field's physical version) and `fp`
 // (its provenance), where a missing key means created_seq. The writer and the history engine
 // (history.ts) read every row they change through these.
@@ -28,7 +28,7 @@ function versionMap(
     throw invalidValue(table, column);
   }
   const map: Record<string, number> = {};
-  // A key of a row's `ext` map is a logical field of its own (A1 3.4: `ext.<key>`).
+  // A key of a row's `ext` map is a logical field of its own (`ext.<key>`).
   const ext = EXT_TABLES.has(table);
   for (const [field, seq] of Object.entries(value)) {
     const known = Object.hasOwn(fields, field) || (ext && isExtField(field));

@@ -1,4 +1,4 @@
-// Unpacking a backup or an export bundle into a new database file (A1 3.18 "Restore", steps 1 to 3),
+// Unpacking a backup or an export bundle into a new database file,
 // with every check a restore makes before its first write. Nothing is used before every check
 // passed. No space.json is written here: the restore writes it from the database after its first
 // write (restore.ts), because the database wins and a bundle's is checked, never kept.
@@ -240,7 +240,7 @@ const sameCounts = (a: Record<string, number>, b: Record<string, number>): boole
 };
 
 /**
- * The most a space row may hold for a restore to take it (A1 3.18 "Bundle limits"): the restore's
+ * The most a space row may hold for a restore to take it: the restore's
  * first write rewrites the row, twice with its trial claim, so the log and the growth of that write
  * stay a few MiB, which the free-space reserve covers. TTasks's own writes keep the row far smaller:
  * a name of at most 100 characters and about 260 bytes of lineage per claim.
