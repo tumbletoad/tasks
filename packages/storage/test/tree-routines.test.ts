@@ -574,7 +574,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     const [paused, late, finished] = [chore(), chore(), chore()];
     ok(send("routine.pause", { routine: paused }));
     stopAndUndo(paused);
-    expect(routine(paused)?.["paused"]).toBe(1);
+    expect(routine(paused)["paused"]).toBe(1);
     // A time outstanding stays the time it was, days after it came.
     now = t(9);
     stopAndUndo(late);
@@ -613,9 +613,10 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     const repeated = routine(id);
     ok(send("undo", {}));
     expect(task()).toEqual(before);
-    expect(routine(id)?.["paused"]).toBe(1);
+    expect(routine(id)["paused"]).toBe(1);
     ok(send("redo", {}));
-    const kept = ({ version: _v, fp: _p, fv: _f, ...rest }: Record<string, unknown> = {}) => rest;
+    const kept = (r: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(r).filter(([k]) => !["version", "fp", "fv"].includes(k)));
     expect(kept(routine(id))).toEqual(kept(repeated));
   });
 
