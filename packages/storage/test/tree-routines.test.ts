@@ -488,6 +488,78 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     expect(refused(plants)).toMatchObject({ code: "NOT_FOUND", field: "task" });
   });
 
+  test("Undo of a Repeat… makes it the task it was, with its date and Inbox place, and Redo a routine again", () => {
+    const made = ok(
+      send("tasks.add", {
+        tasks: [{ title: "Water the plants", due: { date: "2026-12-03" }, inbox: true }],
+      }),
+    ) as { tasks: { id: string }[] };
+    const id = made.tasks[0]?.id ?? "";
+    const task = () =>
+      fx.conn
+        .prepare(
+          "SELECT n.kind, t.due_date, t.inbox FROM nodes n JOIN tasks t ON t.id = n.id WHERE n.id = $id",
+        )
+        .get({ id });
+    ok(send("routine.set", { task: id, rule: "FREQ=WEEKLY;BYDAY=SA", tz: ZONE }));
+    expect(task()).toEqual({ kind: "routine", due_date: null, inbox: 0 });
+    ok(send("undo", {}));
+    expect(task()).toEqual({ kind: "task", due_date: "2026-12-03", inbox: 1 });
+    expect(send("routine.done", { routine: id }).error?.code).toBe("NOT_FOUND");
+    ok(send("redo", {}));
+    expect(task()).toEqual({ kind: "routine", due_date: null, inbox: 0 });
+    holds(id, "2026-12-05", []);
+    // A time done since keeps it a routine.
+    now = t(5);
+    ok(send("routine.done", { routine: id }));
+    ok(send("undo", {}));
+    const kept = send("undo", {});
+    expect(kept).toMatchObject({ status: "unchanged", result: { kept: {} } });
+    expect(task()).toMatchObject({ kind: "routine" });
+  });
+
+  test("a routine becomes a plain task again with its reference, notes and state; Refresh stays a routine", () => {
+    const id = chore();
+    ok(send("note.add", { on: id, body: "Use the blue can." }));
+    expect(send("routine.to_task", { routine: id }, { who: fx.agent }).error?.code).toBe(
+      "USER_ONLY",
+    );
+    const said = ok(send("routine.to_task", { routine: id })) as { task: { id: string } };
+    expect(said.task.id).toBe(id);
+    const kindOf = () =>
+      fx.conn.prepare("SELECT kind FROM nodes WHERE id = $id").get({ id })?.["kind"];
+    expect(kindOf()).toBe("task");
+    expect(
+      fx.conn.prepare("SELECT count(*) AS n FROM notes WHERE owner_id = $id").get({ id }),
+    ).toEqual({ n: 1 });
+    // A task like any other: it is checked off as one, and Undo takes that back.
+    ok(send("task.finish", { task: id }));
+    ok(send("undo", {}));
+    // Undo makes it a routine again, and Repeat… later takes a new schedule.
+    ok(send("undo", {}));
+    expect(kindOf()).toBe("routine");
+    ok(send("routine.to_task", { routine: id }));
+    ok(send("routine.set", { task: id, rule: "FREQ=DAILY", tz: ZONE }));
+    expect(kindOf()).toBe("routine");
+    expect(
+      fx.conn.prepare("SELECT rule, paused FROM routines WHERE id = $id").get({ id }),
+    ).toEqual({ rule: "FREQ=DAILY", paused: 0 });
+    const refresh = ok(
+      send("routine.set", {
+        title: "Refresh",
+        rule: "FREQ=DAILY",
+        tz: ZONE,
+        instance: "codex-work",
+        instruction: "Look at the inbox.",
+        role: "refresh",
+      }),
+    ) as { routine: { id: string } };
+    expect(send("routine.to_task", { routine: refresh.routine.id }).error).toMatchObject({
+      code: "INVALID_TRANSITION",
+      message: "Refresh stays a routine",
+    });
+  });
+
   test("an extra time is an entry without a due time, and the open time stays", () => {
     const id = chore();
     now = t(3);

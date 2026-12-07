@@ -21,6 +21,8 @@ const UNDO_KINDS = [
   "group",
   /** Questions set aside. */
   "dismissal",
+  /** A task that became a routine ("Repeat…"), or a routine a task again, with what came along. */
+  "repeat",
 ] as const;
 
 type UndoKind = (typeof UNDO_KINDS)[number];

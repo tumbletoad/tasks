@@ -65,6 +65,8 @@ const SQL = {
     "SELECT n.deleted_at, t.ref, t.lifecycle, p.kind AS above FROM nodes n JOIN tasks t " +
     "ON t.id = n.id JOIN nodes p ON p.id = n.parent_id WHERE n.id = $id",
   child: "SELECT 1 FROM nodes WHERE parent_id = $id AND kind = 'task' AND deleted_at IS NULL",
+  /** The routine's row a task keeps from when it was a routine. */
+  kept: "SELECT 1 FROM routines WHERE id = $id",
   refresh:
     "SELECT 1 FROM routines r JOIN nodes n ON n.id = r.id JOIN tasks t ON t.id = r.id " +
     "WHERE r.role = 'refresh' AND n.deleted_at IS NULL AND t.lifecycle = 'active'",
@@ -399,6 +401,7 @@ function fromTask(tx: Tx, input: Input) {
     );
   }
   const open = openFrom(tx, id, schedule, firstFrom(schedule, instance !== null, tx.at));
+  const enabledBy = instance === null ? null : tx.request.actor.principal_id;
   tx.guard("nodes", id, id);
   tx.guard("tasks", id, id);
   tx.set("nodes", id, id, { kind: "routine" });
@@ -408,24 +411,61 @@ function fromTask(tx: Tx, input: Input) {
     planned_for: null,
     inbox: 0,
   });
-  tx.create(
-    "routines",
-    {
+  // A task that was a routine before has its routine's row still: it takes the new schedule.
+  if (tx.get(SQL.kept, { id }) === undefined) {
+    tx.create(
+      "routines",
+      {
+        id,
+        rule: schedule.rule,
+        start: schedule.start,
+        tz: zone,
+        ...open,
+        instance,
+        instruction,
+        paused: 0,
+        enabled_by: enabledBy,
+      },
       id,
-      rule: schedule.rule,
-      start: schedule.start,
-      tz: zone,
-      ...open,
+    );
+  } else {
+    tx.set("routines", id, id, {
+      schedule: { rule: schedule.rule, start: schedule.start, tz: zone },
+      open: { ...open },
       instance,
       instruction,
-      paused: 0,
-      enabled_by: instance === null ? null : tx.request.actor.principal_id,
-    },
-    id,
-  );
+      paused: { paused: 0, enabled_by: enabledBy },
+    });
+  }
   tx.named.push({ entity: "node", id, status: "created" });
   return { routine: { id, ref: refText(tx, task["ref"]), due: open } };
 }
+
+/**
+ * A routine that becomes a plain task again: the same node, its reference, words, notes and
+ * lifecycle kept. Its routine's row stays, paused, with the times done; Undo of a "Repeat…" passes
+ * the task's date, plan and Inbox place as they were.
+ */
+const routineToTask: Run = (tx, input) => {
+  persons(tx);
+  const r = liveRoutine(tx, input["routine"]);
+  if (r["role"] !== null) problem("INVALID_TRANSITION", "Refresh stays a routine", "routine");
+  const id = String(r["id"]);
+  tx.guard("nodes", id, id);
+  tx.guard("tasks", id, id);
+  tx.guard("routines", id, id);
+  if (r["instance"] !== null) cancelQueued(tx, id, r["due_at"] as number | null);
+  tx.set("nodes", id, id, { kind: "task" });
+  const task: Record<string, SqlValue | Record<string, SqlValue>> = {};
+  if (input["due"] !== undefined) task["due"] = input["due"] as Record<string, SqlValue>;
+  if (input["planned_for"] !== undefined) task["planned_for"] = input["planned_for"] as SqlValue;
+  if (input["inbox"] !== undefined) task["inbox"] = input["inbox"] === true ? 1 : 0;
+  if (Object.keys(task).length > 0) tx.set("tasks", id, id, task);
+  if (r["paused"] === 0)
+    tx.set("routines", id, id, { paused: { paused: 1, enabled_by: r["enabled_by"] as SqlValue } });
+  tx.named.push({ entity: "node", id });
+  return { task: { id, ref: refText(tx, r["ref"]) } };
+};
 
 const routinePaused =
   (paused: boolean): Run =>
@@ -679,6 +719,26 @@ const oneRoutine: Check = (f) => {
   return read(f, { routine: (k) => f.name(k) });
 };
 
+/** The task's date, plan and Inbox place an Undo of a "Repeat…" writes back, as they were stored. */
+const checkToTask: Check = (f) => {
+  required(f, "routine");
+  return read(f, {
+    routine: (k) => f.name(k),
+    due: (k) => {
+      const due = f.sub(k);
+      const stored = {
+        due_date: due.dateOrNull("due_date"),
+        due_at: due.instantOrNull("due_at"),
+        due_tz: due.nullableText("due_tz", { chars: 64, line: true }) ?? null,
+      };
+      due.done();
+      return stored;
+    },
+    planned_for: (k) => f.dateOrNull(k),
+    inbox: (k) => f.boolean(k),
+  });
+};
+
 const checkDone: Check = (f) => {
   required(f, "routine");
   const out = read(f, {
@@ -739,6 +799,7 @@ export const ROUTINES: Readonly<Record<string, Command>> = {
   "routine.skip": { check: oneRoutine, run: routineSkip },
   "routine.finish": { check: oneRoutine, run: routineLifecycle(true) },
   "routine.reopen": { check: oneRoutine, run: routineLifecycle(false) },
+  "routine.to_task": { check: checkToTask, run: routineToTask },
   "routine.entry": { check: checkEntry, run: routineEntry },
   "routine.claim": { check: checkClaim, run: routineClaim, poll: true },
 };

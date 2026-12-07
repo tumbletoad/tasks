@@ -92,6 +92,12 @@ const KINDS: KindRows = {
     "OR (c.entity = 'folders' AND c.action = 'create' AND EXISTS (SELECT 1 FROM main.changes p " +
     `WHERE p.seq = c.seq AND p.action = 'create' AND ${project("p", true)}))`,
   dismissal: taskField("c", "reviewed_at"),
+  // As the writer takes it: the kind, and what changed with it on the same node.
+  repeat:
+    "(c.entity = 'nodes' AND c.field = 'kind') OR EXISTS (SELECT 1 FROM main.changes d " +
+    "WHERE d.seq = c.seq AND d.entity = 'nodes' AND d.field = 'kind' AND d.entity_id = c.node_id " +
+    "AND (c.entity IN ('routines', 'runs') OR (c.entity = 'tasks' " +
+    "AND c.field IN ('due', 'planned_for', 'inbox'))))",
 };
 
 const RULE = undoRule(KINDS);

@@ -67,6 +67,11 @@ const KINDS: KindRows = {
     "OR (c.entity = 'routines' AND c.field = 'paused' AND EXISTS (SELECT 1 FROM changes d " +
     "WHERE d.seq = c.seq AND d.entity = 'nodes' AND d.field = 'archived'))",
   dismissal: "c.entity = 'tasks' AND c.field = 'reviewed_at'",
+  repeat:
+    "(c.entity = 'nodes' AND c.field = 'kind') " +
+    `OR ((c.entity = 'routines' OR (c.entity = 'tasks' AND c.field IN ('due', 'planned_for', 'inbox'))) ` +
+    `AND ${sameNode("kind")}) ` +
+    `OR (c.entity = 'runs' AND c.field = 'state' AND ${sameNode("kind")})`,
 };
 
 const RULE = undoRule(KINDS);
@@ -85,6 +90,7 @@ const SQL = {
     "AND deleted_at IS NULL UNION ALL SELECT n.id FROM nodes n JOIN down ON n.parent_id = down.id " +
     "WHERE n.kind = 'task' AND n.deleted_at IS NULL) SELECT id FROM down",
   ref: "SELECT ref FROM tasks WHERE id = $id",
+  routine: "SELECT rule, start, tz, instance, instruction FROM routines WHERE id = $id",
   /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
   sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
@@ -167,6 +173,36 @@ export function oppositeName(conn: Connection, call: Call): { op?: string } {
   return op === undefined ? {} : { op };
 }
 
+/**
+ * The command that turns node `id` back to the kind it was before `changes`: a routine a task again,
+ * with the date, plan and Inbox place it had; a task a routine again, on the schedule it kept.
+ */
+function kindBack(conn: Connection, changes: readonly Stored[], id: string): Call {
+  const kind = changes.find((c) => c.entity === "nodes" && c.id === id && c.field === "kind");
+  if (parsed(kind?.before ?? null) === "task") {
+    const task: Record<string, unknown> = {};
+    for (const c of changes) {
+      if (c.entity !== "tasks" || c.id !== id || c.field === null) continue;
+      const was = parsed(c.before);
+      task[c.field] = c.field === "inbox" ? was === 1 : was;
+    }
+    return { command: "routine.to_task", input: { routine: id, ...task } };
+  }
+  const r = conn.prepare(SQL.routine).get({ id });
+  if (r === undefined) throw misuse("A task that was a routine has its routine's row");
+  return {
+    command: "routine.set",
+    input: {
+      task: id,
+      rule: r["rule"],
+      start: r["start"],
+      tz: r["tz"],
+      instance: r["instance"],
+      instruction: r["instruction"],
+    },
+  };
+}
+
 /** The ordinary commands that write back what `changes` held before, row by row. */
 function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
   const rows = new Map<string, Stored[]>();
@@ -177,10 +213,16 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     changes.filter((c) => c.entity === "nodes" && c.field === "deleted").map((c) => c.id),
   );
   const calls: Call[] = [];
+  // A kind changed: one command turns it back, with what came along with the change.
+  const kinds = new Set(
+    changes.filter((c) => c.entity === "nodes" && c.field === "kind").map((c) => c.id),
+  );
+  for (const id of kinds) calls.push(kindBack(conn, changes, id));
   for (const group of rows.values()) {
     const [first] = group;
     if (first === undefined) continue;
     const id = first.id;
+    if (kinds.has(id) || (first.node !== null && kinds.has(first.node))) continue;
     const of = (field: string) => group.find((c) => c.field === field);
     if (first.entity === "nodes") {
       const node = conn.prepare(SQL.node).get({ id });
@@ -390,6 +432,8 @@ function written(changes: readonly Stored[]): Stored[] {
   const finished = new Set(changes.filter((c) => c.field === "lifecycle").map((c) => c.id));
   return changes.filter((c) => {
     if (!isEntity(c.entity) || c.entity === "folders" || c.entity === "links") return false;
+    // A routine's row made by "Repeat…" is weighed whole in newerOn.
+    if (c.entity === "routines" && c.action === "create") return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";
     if (c.entity === "tasks" && finished.has(c.id))
       return c.field === "lifecycle" || c.field === "wrap";
@@ -522,6 +566,12 @@ function newerOn(
       field: c.action === "create" ? null : c.field,
       task: null,
     });
+  }
+  // A routine done, skipped or changed since its "Repeat…" keeps it a routine.
+  for (const c of changes) {
+    if (c.entity !== "nodes" || c.field !== "kind") continue;
+    const routine = { entity: "routines", id: c.id, field: null, task: null };
+    if (work.add({ since, principal, anyone: true, ...routine })) moved = true;
   }
   // A routine's open time written back under a schedule changed since would follow the old one.
   for (const c of changes) {
