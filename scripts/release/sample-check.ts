@@ -146,14 +146,23 @@ export async function openSample(root: string, build: Release): Promise<void> {
   if (served !== "open") throw new Error(`the sample opens ${String(served)}, not open`);
 }
 
-/** The sample is served for writing by the running service, as it was before it started. */
-export function sampleOpenHere(root: string): void {
-  const { spaces } = cli(root, ["space", "list"], false) as {
-    spaces: { folder?: unknown; state?: unknown }[];
-  };
-  const served = spaces.find((space) => space.folder === sampleOf(root))?.state;
-  if (served !== "open")
-    throw new Error(`the service serves the sample ${String(served)}, not open`);
+/**
+ * The running service serves the sample for writing, as it did before it started: once it has
+ * opened it, which on a new build may take a migration first.
+ */
+export async function sampleOpenHere(root: string): Promise<void> {
+  const end = Date.now() + 300_000;
+  for (;;) {
+    const { spaces } = cli(root, ["space", "list"], false) as {
+      spaces: { folder?: unknown; state?: unknown }[];
+    };
+    const served = spaces.find((space) => space.folder === sampleOf(root))?.state;
+    if (served === "open") return;
+    if (served !== "opening" || Date.now() > end) {
+      throw new Error(`the service serves the sample ${String(served)}, not open`);
+    }
+    await pause(500);
+  }
 }
 
 /** One of the installed command's reads, as JSON. */

@@ -158,8 +158,8 @@ async function upgradeKeepsSample(
   });
   readWhole(before);
   install(release);
-  const after = await withService(upgraded, release.version, () => {
-    sampleOpenHere(upgraded);
+  const after = await withService(upgraded, release.version, async () => {
+    await sampleOpenHere(upgraded);
     return readSample(upgraded);
   });
   const differ = differences(before, after);
