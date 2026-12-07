@@ -7,15 +7,15 @@
 // `--part checks|product` runs one slice and `--shard i/n` one shard of the product part's test
 // files, so CI can spread verify over several machines. With no part it runs every step.
 // `--base <rev>` runs only the product test files that the change since the merge base with <rev>
-// reaches, as `pnpm check` selects them but without its time budget; on Windows and macOS without
-// the property tests. What the selection cannot see runs every file.
+// reaches, as `pnpm check` selects them but without its time budget. What the selection cannot
+// see runs every file.
 //
 // safe-exit comes first: this script loads the product's generators and ends through
 // `process.exit`.
 import "../packages/bridge/src/safe-exit.ts";
 import { join } from "node:path";
 import { parseVerifyArgs, type VerifyOptions, type VerifyPart } from "./verify-base.ts";
-import { forSystem, shardOf } from "./check-plan.ts";
+import { shardOf } from "./check-plan.ts";
 import { productTestFiles, selectionSince } from "./selection.ts";
 import {
   binPath,
@@ -50,12 +50,8 @@ async function productFiles(): Promise<string[] | null> {
   let files = productTestFiles();
   if (options.base !== null) {
     const chosen = await selectionSince(options.base);
-    const selected = chosen.files ?? files;
-    files = forSystem(selected, process.platform);
-    const left = selected.length - files.length;
-    console.log(
-      left > 0 ? `${chosen.why}; ${String(left)} property test files left to Ubuntu` : chosen.why,
-    );
+    console.log(chosen.why);
+    files = chosen.files ?? files;
   }
   if (options.shard === null) return files;
   const [index = 1, count = 1] = options.shard.split("/").map(Number);

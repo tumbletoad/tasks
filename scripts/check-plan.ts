@@ -391,13 +391,6 @@ export function select(
   return { everything, unseen, reached, direct, run, deferred };
 }
 
-/** Pure logic, the same on every system: a run on Windows or macOS leaves them to Ubuntu. */
-const PROPERTY = "**/*.prop.test.ts";
-
-/** The files of a selection that run on this system. */
-export const forSystem = (files: readonly string[], platform: NodeJS.Platform): string[] =>
-  platform === "linux" ? [...files] : files.filter((f) => !matchesGlob(f, PROPERTY));
-
 /**
  * One of `count` shards of the files: the slow ones first, spread one to a shard, then the rest by
  * name, dealt out in turn, so that neighbours (often a package's own slow files) land apart.

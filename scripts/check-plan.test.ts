@@ -7,7 +7,6 @@ import {
   browserFilters,
   E2E_MAX,
   fitBudget,
-  forSystem,
   READS,
   repoFromCruise,
   select,
@@ -374,11 +373,11 @@ describe("[A7.3.3.check.browser] pnpm check runs a browser test when a change re
   });
 });
 
-describe("[A7.3.3.verify.selection] CI runs a selection in shards, and Windows and macOS leave the property tests to Ubuntu", () => {
+describe("[A7.3.3.verify.selection] CI runs a selection in shards", () => {
   const files = [
     "packages/a/test/b.test.ts",
     "packages/a/test/a.test.ts",
-    "packages/a/test/c.prop.test.ts",
+    "packages/a/test/c.test.ts",
     "packages/cli/test/doctor-agents.test.ts",
     "packages/service/test/launch-shim.test.ts",
     "scripts/x.test.ts",
@@ -394,12 +393,5 @@ describe("[A7.3.3.verify.selection] CI runs a selection in shards, and Windows a
     ]);
     expect(shardOf(files.slice(0, 1), 2, 4)).toEqual([]);
     expect(shardOf(files, 1, 1)).toHaveLength(files.length);
-  });
-
-  test("only Linux runs the property tests of a selection", () => {
-    expect(forSystem(files, "linux")).toEqual(files);
-    for (const platform of ["win32", "darwin"] as const) {
-      expect(forSystem(files, platform)).toEqual(files.filter((f) => !f.endsWith(".prop.test.ts")));
-    }
   });
 });
