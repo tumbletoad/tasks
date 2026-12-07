@@ -22,6 +22,7 @@
     "accept": "node scripts/accept.ts",
     "ids": "node scripts/test-ids.ts",
     "build": "node scripts/build.ts",
+    "bisect": "node scripts/bisect.ts",
     "build:web": "node packages/web/build.ts",
     "desktop": "node apps/desktop/dev.ts",
     "e2e": "playwright test --config tests/e2e/playwright.config.ts",

@@ -1,0 +1,204 @@
+name: bisect
+
+# Finds the merge on main from which a command fails. Start it with the last commit where the
+# command passed, the first where it failed, the system and the command; the night's failure issue
+# gives all four for each failed job:
+#
+#   gh workflow run bisect.yml -f good=<sha> -f bad=<sha> -f system=ubuntu-24.04 \
+#     -f command='FC_SEED=1 FC_RUNS=13 pnpm exec vitest run --project product packages/x.test.ts'
+#
+# The first run replays the command on the bad commit, up to three times. Three passes end it: the
+# failure is not reproduced, which does not make it an unstable test. Otherwise each run tries up to
+# eight commits of the range side by side (scripts/bisect.ts), each up to three times, and starts
+# the next run on what is left, until one merge is left. Each run's summary says what it found and
+# links the next run; the last names the pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      good:
+        description: A commit on main where the command passed
+        required: true
+      bad:
+        description: A later commit on main where it failed
+        required: true
+      system:
+        description: The runner to run it on
+        type: choice
+        options: [ubuntu-24.04, windows-2025, macos-15]
+      command:
+        description: The command, as typed in a terminal in the repository
+        required: true
+      replayed:
+        description: The bad commit failed its replay already (the workflow sets this itself)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      good: ${{ steps.plan.outputs.good }}
+      bad: ${{ steps.plan.outputs.bad }}
+      probes: ${{ steps.plan.outputs.probes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
+
+      - id: plan
+        env:
+          GOOD: ${{ inputs.good }}
+          BAD: ${{ inputs.bad }}
+          REPLAYED: ${{ inputs.replayed }}
+        run: |
+          good=$(git rev-parse --verify "$GOOD^{commit}")
+          bad=$(git rev-parse --verify "$BAD^{commit}")
+          if ! git merge-base --is-ancestor "$good" "$bad" || [ "$good" = "$bad" ]; then
+            echo "::error::$GOOD is not an earlier commit of $BAD's history."
+            exit 1
+          fi
+          if [ "$REPLAYED" = true ]; then
+            probes=$(pnpm --silent bisect probes "$good" "$bad")
+          else
+            probes="[\"$bad\"]"
+          fi
+          { echo "good=$good"; echo "bad=$bad"; echo "probes=$probes"; } >> "$GITHUB_OUTPUT"
+
+  # One job per commit, named by it, so the next job reads each commit's result from the jobs.
+  probe:
+    needs: plan
+    if: needs.plan.outputs.probes != '[]'
+    name: ${{ matrix.sha }}
+    runs-on: ${{ inputs.system }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(needs.plan.outputs.probes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ matrix.sha }}
+
+      # This workflow's own scripts, which an older commit may not have.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: bisect-tools
+          sparse-checkout: .github
+          sparse-checkout-cone-mode: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
+
+      - if: runner.os == 'Linux'
+        run: bash bisect-tools/.github/linux-tests.sh
+
+      - if: contains(inputs.command, 'pnpm e2e')
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then deps=--with-deps; else deps=; fi
+          pnpm exec playwright install $deps chromium firefox
+
+      # Under umask 002 on Linux, as check.yml runs the tests.
+      - name: The command, up to three times
+        shell: bash
+        env:
+          COMMAND: ${{ inputs.command }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then umask 002; fi
+          for try in 1 2 3; do
+            echo "::group::Run $try of 3"
+            if ! bash -c "$COMMAND"; then
+              echo "::endgroup::"
+              echo "Failed on run $try."
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
+          echo "Passed 3 times."
+
+  decide:
+    needs: [plan, probe]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+          REF: ${{ github.ref_name }}
+          GOOD: ${{ needs.plan.outputs.good }}
+          BAD: ${{ needs.plan.outputs.bad }}
+          SYSTEM: ${{ inputs.system }}
+          COMMAND: ${{ inputs.command }}
+          REPLAYED: ${{ inputs.replayed }}
+        run: |
+          gh api --paginate --slurp "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+            | jq '[.[].jobs[] | select(.name | test("^[0-9a-f]{40}$"))
+                | select(.conclusion == "success" or .conclusion == "failure")
+                | {key: .name, value: (if .conclusion == "success" then "passed" else "failed" end)}]
+                | from_entries' > "$RUNNER_TEMP/results.json"
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          name() { git log -1 --format='%h %s' "$1"; }
+          next() {
+            url=$(gh workflow run bisect.yml --repo "$REPO" --ref "$REF" -f good="$1" -f bad="$2" \
+              -f system="$SYSTEM" -f command="$COMMAND" -f replayed=true)
+            say "The next run: $url"
+          }
+          say "\`$COMMAND\` on $SYSTEM, after $(name "$GOOD") up to $(name "$BAD")."
+          if [ "$REPLAYED" != true ]; then
+            case "$(jq -r --arg bad "$BAD" '.[$bad] // "none"' "$RUNNER_TEMP/results.json")" in
+              failed) say "It fails on the bad commit. Narrowing."; next "$GOOD" "$BAD" ;;
+              passed) say "Not reproduced: it passed 3 times on the bad commit. Nothing is narrowed." ;;
+              *) say "The replay on the bad commit did not run to an end."; exit 1 ;;
+            esac
+            exit 0
+          fi
+          jq -r 'to_entries[] | "- \(.key[0:9]): \(.value)"' "$RUNNER_TEMP/results.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          before=$(git rev-list --count --first-parent "$GOOD..$BAD")
+          left=$(pnpm --silent bisect narrow "$GOOD" "$BAD" "$RUNNER_TEMP/results.json")
+          good=$(jq -r .good <<<"$left")
+          bad=$(jq -r .bad <<<"$left")
+          count=$(jq '.range | length' <<<"$left")
+          if [ "$count" -eq 1 ]; then
+            pr=$(gh api "repos/$REPO/commits/$bad/pulls" --jq '.[0].number // empty')
+            say "It fails from $(name "$bad")${pr:+: $GITHUB_SERVER_URL/$REPO/pull/$pr}. It passed on $(name "$good")."
+          elif [ "$count" -eq "$before" ]; then
+            say "No commit of this run gave a result, so nothing narrowed: start it again."
+            exit 1
+          else
+            say "$count commits left, after $(name "$good") up to $(name "$bad")."
+            next "$good" "$bad"
+          fi
