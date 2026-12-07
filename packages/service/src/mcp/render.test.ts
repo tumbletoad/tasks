@@ -98,6 +98,13 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         "follow_ups.0: created M-31",
       ].join("\n"),
     );
+    // A routine's time: marked done, and the routine goes on.
+    const { wrap_state: _, ...time } = example("task.finish", 0);
+    expect(
+      renderResult("task.finish", { ...time, task: "M-10", lifecycle: "active", follow_ups: [] }),
+    ).toBe(
+      "marked this time of M-10 done · the routine stays active · library: nothing reusable · as_of 1.1047.5n0w8k3q",
+    );
     expect(renderResult("entry.add", { ...example("entry.add", 0), replayed: true })).toMatch(
       / \(replayed\)$/,
     );
