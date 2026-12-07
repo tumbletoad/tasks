@@ -68,6 +68,7 @@
 .frame[data-resizing],
 .frame[data-resizing] * {
   cursor: col-resize;
+  -webkit-user-select: none;
   user-select: none;
 }
 

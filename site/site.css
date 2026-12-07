@@ -354,6 +354,7 @@ figcaption {
 
 /* A line to paste: one click selects all of it. */
 .prose pre.line code {
+  -webkit-user-select: all;
   user-select: all;
 }
 
