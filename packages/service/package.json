@@ -51,6 +51,7 @@
   "devDependencies": {
     "@ttasks/client": "workspace:*",
     "@ttasks/launcher-win": "workspace:*",
+    "@ttasks/sample": "workspace:*",
     "@ttasks/testkit": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",

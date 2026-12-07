@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
 import type { Instance } from "@ttasks/launch";
-import { seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
 import { AGENT_CHANGE_TASKS, readBatch, readSnapshot } from "../src/http/feed.ts";
 import { UiLaunches } from "../src/http/launches.ts";
 import { opCall, type OpsHost, type ServedSpace } from "../src/ops/index.ts";

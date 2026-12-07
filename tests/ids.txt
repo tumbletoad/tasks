@@ -934,7 +934,11 @@ A7.3.3.lint.known-keys
 A7.3.3.no-machine-facts
 A7.3.3.no-plan-citations
 A7.3.3.run-builds.once
+A7.3.3.seed.day
 A7.3.3.seed.deterministic
+A7.3.3.seed.fresh
+A7.3.3.seed.kinds
+A7.3.3.seed.whole
 A7.3.3.verify.base
 A7.3.3.verify.lint-complete
 A7.3.7.m0-runs.fixture-content

@@ -261,10 +261,10 @@ const sleepSync = (ms: number): void => {
 };
 
 /**
- * Renames the staging folder into place. On Windows a scanner can hold a file of a folder that
+ * Renames a staging folder into place, refusing a folder that is there already. On Windows a scanner can hold a file of a folder that
  * was just closed for a moment, so a sharing failure is retried for about half a second.
  */
-function moveIntoPlace(from: string, to: string): void {
+export function moveIntoPlace(from: string, to: string): void {
   for (let attempt = 0; ; attempt += 1) {
     try {
       renameSync(from, to);

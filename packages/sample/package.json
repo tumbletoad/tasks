@@ -1,0 +1,17 @@
+{
+  "name": "@ttasks/sample",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ttasks/contracts": "workspace:*",
+    "@ttasks/files": "workspace:*",
+    "@ttasks/storage": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "5.1.0"
+  }
+}

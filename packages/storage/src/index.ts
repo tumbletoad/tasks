@@ -43,6 +43,7 @@ export {
 export {
   createSpace,
   LATEST_REVISION,
+  moveIntoPlace,
   openSpace,
   SOURCE_APP_VERSION,
   type CreateSpaceOptions,

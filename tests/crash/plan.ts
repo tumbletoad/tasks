@@ -12,7 +12,7 @@
 // round first retries the requests the last kill left unanswered, and a few answered ones, whose
 // replays must match.
 import { newId } from "../../packages/storage/src/ids.ts";
-import type { Rng } from "../../packages/testkit/src/rng.ts";
+import type { Rng } from "../../packages/sample/src/rng.ts";
 import type { Ledger } from "./ledger.ts";
 import {
   POINTS,

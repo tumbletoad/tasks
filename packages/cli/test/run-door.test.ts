@@ -21,7 +21,7 @@ import { classSession } from "@ttasks/service/test/ops-helpers";
 import { FINAL_RUN_STATES, type RunRecord } from "@ttasks/contracts/runs";
 import { RunMachine, type RunEnd } from "@ttasks/runs";
 import { newId, type Id } from "@ttasks/storage";
-import { seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";
 import { runLine } from "../src/runs.ts";
