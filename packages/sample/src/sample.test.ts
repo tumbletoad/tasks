@@ -5,8 +5,8 @@
 // Fixture text only.
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { openSpace, type Connection } from "@ttasks/storage";
+import { basename, join } from "node:path";
+import { newId, openSpace, type Connection } from "@ttasks/storage";
 import { treeHistoryProblems } from "../../storage/test/tree-helpers.ts";
 import { afterAll, describe, expect, test } from "vitest";
 import { checkedDriver } from "../../storage/test/space-helpers.ts";
@@ -242,6 +242,31 @@ describe("[A7.3.3.seed.deterministic] the Mira sample on a tree space", () => {
       /a sample request was rejected/,
     );
     expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("[A7.3.3.seed.named] a sample under another name, as a given machine's, and without Odd corners", async () => {
+    const machine = {
+      id: newId("m"),
+      name: "test-box",
+      os: "macos" as const,
+    };
+    const sample = await seeded({ tasks: 3, name: "Sample", machine, oddCorners: false });
+    expect(basename(sample.folder)).toBe("sample");
+    expect(sample.machine).toBe(machine.id);
+    const held = await read(sample.folder, (conn) => ({
+      space: conn.prepare("SELECT name, ref_prefix FROM space").get(),
+      machines: all(conn, "SELECT id, name, os FROM machines"),
+      ...heldTree(conn),
+    }));
+    expect(held.space).toEqual({ name: "Sample", ref_prefix: "S" });
+    expect(held.machines).toEqual([machine]);
+    expect(held.projects.map((p) => p["path"])).not.toContain("Odd corners");
+    // Odd corners comes last: without it, the sample holds the same rows up to there.
+    const whole = await read((await seeded({ tasks: 3 })).folder, heldTree);
+    expect(held.pages).toEqual(whole.pages);
+    expect(held.tasks).toEqual(
+      whole.tasks.filter((t) => held.tasks.some((h) => h["id"] === t["id"])),
+    );
   });
 
   test("the same seed gives the same sample twice, and another seed another one", async () => {

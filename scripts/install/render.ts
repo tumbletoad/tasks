@@ -26,6 +26,7 @@ import {
 } from "../../packages/service/src/version/release-keys.ts";
 import { isVersionName } from "../../packages/service/src/version/folder.ts";
 import { bootstrapFile, installerFile } from "../../packages/service/src/version/release.ts";
+import { isTestVersion } from "../release/version.ts";
 
 export type InstallerKind = "sh" | "ps1";
 export const INSTALLER_KINDS: readonly InstallerKind[] = ["sh", "ps1"];
@@ -92,6 +93,8 @@ export function renderInstaller(
     HOME_VAR: `${ENV_PREFIX}HOME`,
     VERSION: options.version,
     BUILD_KIND: options.build,
+    INSTALLER: installerName(kind, options.version, options.build),
+    SAMPLE_BUILD: isTestVersion(options.version) ? "yes" : "no",
     // sh: one key per line inside single quotes. ps1: the items of @('…'), quoted.
     RELEASE_KEYS: kind === "sh" ? keys.join("\n") : keys.join("', '"),
   });

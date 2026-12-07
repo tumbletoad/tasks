@@ -245,8 +245,7 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
             : "linux";
       mkdirSync(join(w.root, "mira"), { recursive: true });
       const seeded = await seedMira(join(w.root, "mira"), {
-        machineId: w.service.ops.machine.id as `m_${string}`,
-        os,
+        machine: { id: w.service.ops.machine.id as `m_${string}`, os },
       });
       const person = await classSession(w.home, w.path, "cli-interactive");
       let id: string;

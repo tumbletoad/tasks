@@ -37,7 +37,7 @@ test("[A7.site.pictures] the site's pictures of the sample, in Washi and Sumi @o
   page,
 }) => {
   test.skip(test.info().project.name !== "chromium", "pictures are taken in Chromium");
-  const world = await startWorld(built(), { runs: true, codexLabel: "Codex" });
+  const world = await startWorld(built(), { runs: true, codexLabel: "Codex", oddCorners: false });
   try {
     const space = world.mira.id;
     await page.setViewportSize({ width: 1440, height: 900 });

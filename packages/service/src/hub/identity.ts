@@ -107,6 +107,10 @@ export function windowsElevated(): boolean | undefined {
   return level === undefined ? undefined : level >= INTEGRITY.high;
 }
 
+/** Whether the service refuses to run as `identity`: as root, or as an elevated Administrator. */
+export const tooPrivileged = (identity: Identity): boolean =>
+  identity.root || identity.elevated === true;
+
 /** The real identity of this process. Only the package identity comes from `env`. */
 export function detectIdentity(
   env: Readonly<Record<string, string | undefined>> = process.env,

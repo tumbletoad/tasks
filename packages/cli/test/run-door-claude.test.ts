@@ -82,7 +82,7 @@ beforeAll(async () => {
   );
   mkdirSync(join(root, "spaces"));
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
-  const seeded = await seedMira(join(root, "spaces"), { tasks: 1, machineId: machine, os });
+  const seeded = await seedMira(join(root, "spaces"), { tasks: 1, machine: { id: machine, os } });
   spaceId = (
     JSON.parse(readFileSync(join(seeded.folder, "space.json"), "utf8")) as { space_id: Id<"sp"> }
   ).space_id;

@@ -600,6 +600,8 @@ export interface RunOptions {
   /** Extra environment, for example TTASKS_HOME. */
   readonly env?: Record<string, string | undefined>;
   readonly verifier?: string;
+  /** --sample/-Sample: a test build makes the sample space too. */
+  readonly sample?: boolean;
   /** The folder of release files. Default: the release's dist. */
   readonly source?: string;
   /** Another install script, for example one copied into a tampered folder. */
@@ -679,6 +681,7 @@ export function runInstaller(release: Release, options: RunOptions): Ran {
       source,
       ...(options.root === undefined ? [] : ["-Root", options.root]),
       ...(options.verifier === undefined ? [] : ["-Verifier", options.verifier]),
+      ...(options.sample === true ? ["-Sample"] : []),
     ];
     result = spawnSync(options.powershell === "7" ? pwsh7() : powershell51(), args, {
       cwd: options.within,
@@ -700,6 +703,7 @@ export function runInstaller(release: Release, options: RunOptions): Ran {
         source,
         ...(options.root === undefined ? [] : ["--root", options.root]),
         ...(options.verifier === undefined ? [] : ["--verifier", options.verifier]),
+        ...(options.sample === true ? ["--sample"] : []),
       ],
       { cwd: options.within, env, encoding: "utf8", timeout: 600_000, maxBuffer: 64 * 1024 * 1024 },
     );

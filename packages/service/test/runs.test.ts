@@ -68,8 +68,7 @@ async function setUp(label: string, machineToml = "") {
   const os = windows ? "windows" : process.platform === "darwin" ? "macos" : "linux";
   const seeded = await seedMira(join(root, "spaces"), {
     tasks: 1,
-    machineId: machine,
-    os,
+    machine: { id: machine, os },
   });
   const manifest = JSON.parse(readFileSync(join(seeded.folder, "space.json"), "utf8")) as {
     space_id: Id<"sp">;

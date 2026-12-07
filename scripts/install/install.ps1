@@ -4,8 +4,8 @@
 # PowerShell 7, and uses only what both have: .NET's own classes, never a module cmdlet such as
 # Get-FileHash, and never the console's code page for the bytes it verifies.
 #
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File install-@@VERSION@@.ps1 -Source <folder>
-#          [-Root <folder>] [-Verifier ssh-keygen|node]
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File @@INSTALLER@@ -Source <folder>
+#          [-Root <folder>] [-Verifier ssh-keygen|node] [-Sample]
 #
 #   -Source    the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-win-x64.zip, SHA256SUMS,
 #              SHA256SUMS.sig and SHA256SUMS.sshsig.
@@ -22,6 +22,10 @@
 #              confirmed it is the OpenJS Foundation's signed binary, running a verifier that is
 #              part of this script. Default: ssh-keygen when it is there, else node. Each accepts
 #              only a signature by a key pinned below.
+#   -Sample    a test or rehearsal build also makes a space to try it on, "Sample" in
+#              spaces\sample of the data, unless that folder is there already. A release refuses
+#              it. A sample cut off halfway (the install killed) leaves a hidden
+#              .sample.creating-* folder there, which nothing opens or removes.
 #
 # The order is the point. Nothing from the archive is unpacked or run
 # until the Ed25519 signature of SHA256SUMS verifies against a pinned key and the archive's SHA-256
@@ -37,7 +41,8 @@
 param(
   [Parameter(Mandatory = $true)][string]$Source,
   [string]$Root = $env:@@HOME_VAR@@,
-  [string]$Verifier = ''
+  [string]$Verifier = '',
+  [switch]$Sample
 )
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -46,6 +51,8 @@ $Product = '@@PRODUCT@@'
 $ProductName = '@@PRODUCT_NAME@@'
 $Version = '@@VERSION@@'
 $BuildKind = '@@BUILD_KIND@@'
+# yes for a test or rehearsal build, whose version carries the sample; a release refuses -Sample.
+$SampleBuild = '@@SAMPLE_BUILD@@'
 $Platform = 'win-x64'
 $Archive = "$Product-$Version-$Platform.zip"
 $Namespace = "$Product-release"
@@ -350,6 +357,7 @@ try {
     Write-Said Yellow 'this installer was made by a test and trusts a throwaway key. Never use it for a real install.'
   }
   if (@('', 'ssh-keygen', 'node') -notcontains $Verifier) { throw '-Verifier is ssh-keygen or node.' }
+  if ($Sample -and $SampleBuild -ne 'yes') { throw 'This is a release, which makes no sample space: -Sample is for a test or rehearsal build. Nothing was installed.' }
 
   # ---- The keys this script trusts -------------------------------------------------------------
   if ($ReleaseKeys.Count -lt 1 -or $ReleaseKeys.Count -gt 2) { throw 'This install script pins no release key. Nothing was installed.' }
@@ -587,6 +595,7 @@ process.exitCode = verified ? 0 : 1;
   if ($versionsNew) { $finish += @('--created', 'versions') }
   if ($targetNew) { $finish += @('--created', "versions/$Version") }
   if ($markerNew) { $finish += @('--created', 'home.marker') }
+  if ($Sample) { $finish += @('--sample') }
   $finished = Invoke-Inherited $launcher $finish
   if ($finished -ne 0) { throw "The new version did not finish the install (exit $finished): see above." }
   # Done: nothing of this run is removed any more.
