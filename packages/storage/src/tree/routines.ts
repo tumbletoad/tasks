@@ -370,21 +370,27 @@ function make(tx: Tx, input: Input) {
   return { routine: { id, ref: refText(tx, ref), due: open } };
 }
 
+/** A task that can be a routine: out of the Trash, with no task above it and none below. */
+function fitsRoutine(tx: Tx, id: string): Row {
+  const task = tx.get(SQL.task, { id }) as Row;
+  if (task["deleted_at"] !== null) problem("DELETED", "The task is in the Trash", "task");
+  if (task["above"] === "task" || tx.get(SQL.child, { id }) !== undefined) {
+    problem("VALIDATION_FAILED", "A task with subtasks, or under one, stays a task", "task");
+  }
+  return task;
+}
+
 /**
  * A task that becomes a routine you do: the same node, its reference, words and notes kept, from
- * its first time from now. Only a live, open task with no task above it and none below.
+ * its first time from now. Only an open task that fits a routine.
  */
 function fromTask(tx: Tx, input: Input) {
   const found = findNode(tx, input["task"]);
   if (found?.["kind"] !== "task") return problem("NOT_FOUND", "The space has no such task", "task");
   const id = String(found["id"]);
-  const task = tx.get(SQL.task, { id }) as Row;
-  if (task["deleted_at"] !== null) problem("DELETED", "The task is in the Trash", "task");
+  const task = fitsRoutine(tx, id);
   if (task["lifecycle"] !== "active")
     problem("INVALID_TRANSITION", "Only an open task becomes a routine", "task");
-  if (task["above"] === "task" || tx.get(SQL.child, { id }) !== undefined) {
-    problem("VALIDATION_FAILED", "A task with subtasks, or under one, stays a task", "task");
-  }
   const zone = String(input["tz"]);
   const schedule: Schedule = {
     rule: String(input["rule"]),
@@ -476,12 +482,16 @@ type Kept = Record<string, SqlValue | Record<string, SqlValue>>;
  * task has stays paused, so nothing of it runs.
  */
 const routineKindBack: Run = (tx, input) => {
+  if (!tx.history) problem("VALIDATION_FAILED", "No command of that name", "command");
   persons(tx);
   const node = findNode(tx, input["node"]);
   if (node?.["kind"] !== "task" && node?.["kind"] !== "routine")
     return problem("NOT_FOUND", "The space has no such task", "node");
   const id = String(node["id"]);
   const kind = input["kind"] as "task" | "routine";
+  // A task nested or with subtasks since, or in the Trash, stays a task: the step leaves the stack.
+  // Its own kept state is written back as it was, a finished routine's included.
+  if (kind === "routine" && node["kind"] === "task") fitsRoutine(tx, id);
   tx.set("nodes", id, id, { kind });
   const tasks = (input["tasks"] ?? {}) as Kept;
   if (Object.keys(tasks).length > 0) tx.set("tasks", id, id, tasks);

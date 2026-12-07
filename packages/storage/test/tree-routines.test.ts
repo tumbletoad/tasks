@@ -593,6 +593,33 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     expect(taskRow(id)?.["due_date"]).toBe("2026-12-20");
   });
 
+  test("Undo of Stop repeating, and Redo of Repeat…, leave a task that has a subtask since a task", () => {
+    const stopped = chore();
+    ok(send("routine.to_task", { routine: stopped }));
+    ok(send("tasks.add", { tasks: [{ title: "Buy soil", under: stopped }] }, { who: fx.agent }));
+    expect(send("undo", {})).toMatchObject({ status: "unchanged", result: { kept: {} } });
+    expect(kindOf(stopped)).toBe("task");
+
+    const made = ok(send("tasks.add", { tasks: [{ title: "Water the plants" }] })) as {
+      tasks: { id: string }[];
+    };
+    const repeated = made.tasks[0]?.id ?? "";
+    ok(send("routine.set", { task: repeated, rule: "FREQ=WEEKLY;BYDAY=SA", tz: ZONE }));
+    ok(send("undo", {}));
+    ok(send("tasks.add", { tasks: [{ title: "Buy a can", under: repeated }] }, { who: fx.agent }));
+    expect(send("redo", {})).toMatchObject({ status: "unchanged", result: { kept: {} } });
+    expect(kindOf(repeated)).toBe("task");
+  });
+
+  test("a node's kind turns back only through Undo and Redo", () => {
+    const made = ok(send("tasks.add", { tasks: [{ title: "Water the plants" }] })) as {
+      tasks: { id: string }[];
+    };
+    const id = made.tasks[0]?.id ?? "";
+    expect(send("routine.kind_back", { node: id, kind: "routine" }).status).toBe("rejected");
+    expect(kindOf(id)).toBe("task");
+  });
+
   test("a finish read while the task was a routine is a conflict once it stopped repeating", () => {
     const id = chore();
     const seen = fx.asOf();
