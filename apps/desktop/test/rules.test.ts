@@ -5,6 +5,7 @@ import {
   currentOf,
   onOrigin,
   opensOutside,
+  refusalOf,
   readPlace,
   readSignIn,
   restartArgs,
@@ -159,6 +160,14 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
     ]) {
       expect(opensOutside(link), link).toBe(false);
     }
+  });
+
+  test("a refusal says the system's own words, or nothing when it gave none", () => {
+    expect(refusalOf(new Error("Failed to open: Application not found (0x483)"))).toBe(
+      "Application not found (0x483)",
+    );
+    expect(refusalOf(new Error("Failed to open URL"))).toBe("");
+    expect(refusalOf("no error")).toBe("");
   });
 
   test("the saved place comes back only on a display that is connected now", () => {

@@ -1,7 +1,8 @@
 // TTasks's window around the file's service, for the window's e2e tests: Electron from source, as
 // `pnpm desktop` runs it (apps/desktop/dev.ts), signed in with a fresh code from the world as
 // `ttasks open --print-url --json` gives one. The window's own profile is in a folder of its own.
-// What the window hands the person's default app is recorded instead of opened.
+// What the window hands the person's default app is recorded instead of opened; an address on
+// `refused.example` is refused, as a system with no app for it refuses it.
 //
 // It opens a window, so its tests run where there is a display (Windows, macOS, Linux with
 // DISPLAY), and only in the chromium project: the browser fixture plays no part.
@@ -27,7 +28,7 @@ export interface Window {
   readonly electron: ElectronApplication;
   /** The window's page, signed in and showing `to`. */
   readonly page: Page;
-  /** The links the window handed the person's default app so far. */
+  /** The links the window handed the person's default app so far, refused ones too. */
   opened(): Promise<string[]>;
   close(): Promise<void>;
 }
@@ -51,7 +52,9 @@ export async function openWindow(world: World, to: string): Promise<Window> {
     Object.assign(globalThis, { opened });
     main.shell.openExternal = (url: string) => {
       opened.push(url);
-      return Promise.resolve();
+      return new URL(url).hostname === "refused.example"
+        ? Promise.reject(new Error("Failed to open: Application not found"))
+        : Promise.resolve();
     };
   });
   const page = await electron.firstWindow();

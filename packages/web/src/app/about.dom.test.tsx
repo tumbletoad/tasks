@@ -127,6 +127,7 @@ function inWindow(build: { version: string; build: string } | undefined): void {
       },
       onOpen: () => undefined,
       onSettings: () => undefined,
+      onNotOpened: () => () => undefined,
       scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
       ...(build === undefined ? {} : { build }),
     },

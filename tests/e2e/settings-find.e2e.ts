@@ -48,6 +48,7 @@ function windowBridge(): void {
       onSettings: (listener: () => void) => {
         asked.add(listener);
       },
+      onNotOpened: () => () => undefined,
       scale: {
         steps: [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2],
         now: () => kept.now,

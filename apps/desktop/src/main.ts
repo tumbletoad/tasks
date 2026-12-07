@@ -26,7 +26,8 @@
 //
 // The page is the service's: the window shows that origin and its own status page only. Every other
 // navigation, redirect, subframe, popup, webview and permission is refused; a link opens in the
-// person's default app for it (rules.ts opensOutside).
+// person's default app for it (rules.ts opensOutside), and when the system refuses it the page says
+// why and offers its address to copy.
 //
 // The window shows everything at one scale of SCALES (scale.ts), kept in the window's profile, so
 // it is the same after a restart, and the same on the status page and whatever port the service
@@ -53,6 +54,7 @@ import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { commandFolder, readVersionManifest } from "@ttasks/service/version-folder";
 import {
   buildArgument,
+  NOT_OPENED,
   OPEN,
   RESTART,
   SCALE,
@@ -71,6 +73,7 @@ import {
   MIN_SIZE,
   onOrigin,
   opensOutside,
+  refusalOf,
   ownInstall,
   asksToQuit,
   QUIT_ARG,
@@ -338,7 +341,12 @@ function setScale(next: number, tell: boolean): void {
 }
 
 function openOutside(url: string): void {
-  if (opensOutside(url)) shell.openExternal(url).catch(() => undefined);
+  if (!opensOutside(url)) return;
+  shell.openExternal(url).catch((error: unknown) => {
+    if (win !== undefined && onOrigin(win.webContents.getURL(), origin)) {
+      win.webContents.send(NOT_OPENED, url, refusalOf(error));
+    }
+  });
 }
 
 function createWindow(target: Target): void {

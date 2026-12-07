@@ -294,6 +294,15 @@ export function opensOutside(url: string): boolean {
   return URL.canParse(url) && LINK_SCHEMES.includes(new URL(url).protocol);
 }
 
+/**
+ * Why the system refused to open an address, as `shell.openExternal` rejects with it, without
+ * Electron's own "Failed to open": the system's words, or "" when it gave none.
+ */
+export function refusalOf(error: unknown): string {
+  const said = error instanceof Error ? error.message : "";
+  return said.replace(/^Failed to open(?: URL)?\s*:?\s*/i, "").trim();
+}
+
 export interface Bounds {
   readonly x: number;
   readonly y: number;
