@@ -18,7 +18,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { hostFacts } from "../hub/paths.ts";
+import { PRODUCT_ID } from "@ttasks/brand";
+import { hostFacts, MAX_SOCKET_PATH_BYTES } from "../hub/paths.ts";
 import {
   bridgeCheck,
   candidateChecks,
@@ -95,6 +96,33 @@ describe("[A2.3.12.6.candidate.checks] the candidate's checks: a temporary space
     expect(leftovers(o.state)).toEqual([]);
     expect(readdirSync(o.state).filter((name) => name.includes("candidate"))).toEqual([]);
   });
+
+  test.skipIf(process.platform === "win32")(
+    "a socket path that fits the service's bound fits here; a longer one fails, saying how long",
+    async () => {
+      // Without a per-user runtime folder (no UID) the service's socket is <state>/run/<id>.sock.
+      const sized = (bytes: number): CandidateOptions => {
+        count += 1;
+        const base = join(work, `d${String(count)}-`);
+        const length = (home: string) =>
+          Buffer.byteLength(join(home, "state", "run", `${PRODUCT_ID}.sock`));
+        const home = base + "x".repeat(bytes - length(base));
+        const state = join(home, "state");
+        mkdirSync(state, { recursive: true, mode: 0o700 });
+        const facts = { ...hostFacts({ ...process.env, TTASKS_HOME: home }), uid: undefined };
+        return { ...options(), state, facts };
+      };
+      const fits = await endpointCheck(sized(MAX_SOCKET_PATH_BYTES));
+      expect(fits, fits.detail).toMatchObject({ status: "ok" });
+      const long = await endpointCheck(sized(MAX_SOCKET_PATH_BYTES + 1));
+      expect(long).toMatchObject({ status: "fail" });
+      expect(long.detail).toMatch(
+        new RegExp(
+          `is ${String(MAX_SOCKET_PATH_BYTES + 1)} bytes: a socket path holds at most ${String(MAX_SOCKET_PATH_BYTES)}\\.$`,
+        ),
+      );
+    },
+  );
 
   test("the bridge answers tools/list from its offline file in an empty home, with MCP frames only", async () => {
     const o = options({ entry: [process.execPath, CLI], offline: OFFLINE });
