@@ -1,7 +1,8 @@
 // The bundles: the build's edits match the sources exactly once, the guard refuses a
 // module URL a bundle could not keep, and a real bundle of this tree runs, turns on the compile
 // cache, maps every worker entry to a file it has, imports only Node built-ins, holds no path of
-// this machine and is the same bytes when built again elsewhere. In a temporary folder.
+// this machine and is the same bytes when built again elsewhere. A release's bundle carries no
+// sample generator and refuses `install --sample`. In a temporary folder.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -16,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as esbuild from "esbuild";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { ODD_CORNERS } from "../../packages/sample/src/text.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { repoRoot } from "../run.ts";
 import {
@@ -266,6 +268,32 @@ describe("[A2.3.12.2.build.bundle] the esbuild bundles of lib/", () => {
       ).toBe(true);
     }
     expect(second.thirdParty).toBe(first.thirdParty);
+  }, 120_000);
+
+  test("[A2.3.12.2.build.no-sample] a release's bundle holds none of the sample and refuses install --sample; a test build's holds it", async () => {
+    const release = { version: "0.1.0", build: "fixture0rel1" };
+    for (const edit of chunkEdits(release)) {
+      expect(count(readFileSync(join(repoRoot, edit.file), "utf8"), edit.find), edit.file).toBe(1);
+    }
+    await bundle({ root: repoRoot, out: join(work, "release"), identity: release });
+    expect(bundleText(join(work, "release"))).not.toContain(ODD_CORNERS);
+    expect(bundleText(join(work, "one"))).toContain(ODD_CORNERS);
+    const sample = (folder: string) =>
+      spawnSync(
+        process.execPath,
+        [join(work, folder, "lib", "ttasks.mjs"), "install", "--finish", "--sample"],
+        {
+          env: testEnv({ TTASKS_HOME: join(work, `home-${folder}`) }),
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 60_000,
+        },
+      );
+    const refused = sample("release");
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toMatch(/This is a release, which makes no sample space/);
+    // A test build takes the option: outside a version folder, it installs nothing.
+    expect(sample("one").stderr).toMatch(/runs only from an install script/);
   }, 120_000);
 
   test("the bundled entry runs the CLI and turns on the compile cache under the install's cache", () => {

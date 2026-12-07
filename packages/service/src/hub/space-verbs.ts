@@ -71,7 +71,7 @@ import {
 import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
 import type { SpaceManager, SpaceView } from "./spaces.ts";
-import type { FolderCheck } from "./sync-folders.ts";
+import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
 
 /**
  * The warning at a claim: the copy becomes this machine's, and another machine that still
@@ -155,11 +155,11 @@ const checkData = (check: FolderCheck): JsonObject => ({
 
 /** A new space folder on a network file system is refused: a space is never written there. */
 function refuseNetwork(check: FolderCheck, key: string): void {
-  if (check.verdict !== "network") return;
+  const message = newSpaceRefusal(check);
+  if (message === undefined) return;
   throw new AppError({
     code: "invalid_input",
-    message:
-      "That folder is on a network file system. A live database there can be corrupted, so a space is never written there. Choose a local folder.",
+    message,
     data: {
       issues: [{ path: key, message: "On a network file system" }],
       folder_check: checkData(check),

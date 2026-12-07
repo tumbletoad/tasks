@@ -994,6 +994,15 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
+ * Why a new space is never written where `check` looked, or undefined when it may be: on a network
+ * file system a live database can be corrupted. In a synced folder it is made, and opens read-only.
+ */
+export const newSpaceRefusal = (check: FolderCheck): string | undefined =>
+  check.verdict === "network"
+    ? "That folder is on a network file system. A live database there can be corrupted, so a space is never written there. Choose a local folder."
+    : undefined;
+
+/**
  * Checks the folder `target` and every folder above it (see the top of this file), within
  * `timeoutMs`. Never throws: a fault anywhere in it, or a look that hangs past the bound, gives an
  * unchecked folder, never a local one.
