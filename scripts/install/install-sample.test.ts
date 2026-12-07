@@ -1,16 +1,19 @@
 // The install's sample: with --sample (-Sample) a test build's install makes the space "Sample" in
 // <data>/spaces/sample, complete or not at all, beside the spaces that are there and touching none
 // of them; a later install with the option keeps the folder that is there; without the option
-// there is none. Every install goes into a root below this file's own temporary folder.
+// there is none. A release's script refuses the option before it changes anything. Every install
+// goes into a root below this file's own temporary folder.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe as suite, expect, test } from "vitest";
-import { HAS_INSTALLER, snapshot } from "./test/kit.ts";
+import { renderTestInstaller } from "./render.ts";
+import { HAS_INSTALLER, KIND, listing, snapshot } from "./test/kit.ts";
 import {
   expectInstalled,
   homes,
   install,
   output,
+  release,
   SLOW,
   useInstallFolder,
 } from "./test/install-file.ts";
@@ -54,4 +57,15 @@ describe("[A2.3.12.4.install.sample] the install's sample space, on request only
     },
     SLOW,
   );
+
+  test("a release's script refuses the option before it changes anything", () => {
+    const script = join(homes, `install-release.${KIND}`);
+    writeFileSync(script, renderTestInstaller(KIND, "0.1.0", release.publicKey));
+    const root = join(homes, "release");
+    const before = listing(homes);
+    const ran = install({ root, installer: script, sample: true });
+    expect(ran.status, output(ran)).not.toBe(0);
+    expect(ran.stderr).toMatch(/This is a release, which makes no sample space/);
+    expect(listing(homes)).toEqual(before);
+  });
 });

@@ -6,18 +6,27 @@
 // no product trusts its key, so nothing a rehearsal made can pass for a release.
 //
 // An install without --sample makes no sample space. A release's install refuses --sample. A
-// rehearsal's install with it makes the space "Sample", which the installed product opens and
-// reads a task from: through a service of that install's own, which the check starts with `serve`
-// (never through the OS) and stops again, because only a service opens a space. It asks that
-// service to open the sample as a person at a terminal does, then reads with the command.
+// rehearsal's install with it makes the space "Sample": complete, with its own files, as this
+// machine's. The installed product then opens it and reads a task from it, through a service of
+// that install's own, which the check starts with `serve` (never through the OS) and stops again,
+// because only a service opens a space. It asks that service to open the sample as a person at a
+// terminal does, then reads with the command. Where the service refuses to run (as root, or an
+// elevated Administrator, as Windows' CI runners are), the open and the read are left to the
+// systems that can run it, and the output says so.
 //
 // Every install goes into <work>, which must not exist. Nothing outside it is written: no PATH,
-// profile, start-up entry or registry value, and no other service is started.
+// profile, start-up entry or registry value, and no other service is started. The one exception is
+// the service's runtime folder on Linux, /run/user/<uid>/ttasks-<install ID>/, which it removes
+// when it stops.
+// safe-exit comes first: this script loads the product's code and ends through process.exit when
+// it is cancelled.
+import "../../packages/bridge/src/safe-exit.ts";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { openRpc, parseKey } from "../../packages/bridge/src/protocol/index.ts";
+import { detectIdentity, tooPrivileged } from "../../packages/service/src/hub/identity.ts";
 import { KEY_FILE } from "../../packages/service/src/hub/key.ts";
 import { canonicalStatePath, installId } from "../../packages/service/src/hub/paths.ts";
 import {
@@ -105,6 +114,24 @@ async function sampleReads(root: string, release: Release): Promise<void> {
     detached: true,
   });
   const exited = new Promise<number | null>((done) => service.once("exit", done));
+  // Asked to stop first, so that it removes what it made outside <work>; then killed. A check that
+  // is cancelled (Ctrl+C, a cancelled job) stops it the same way before it ends.
+  let stopping: Promise<void> | undefined;
+  const stop = () =>
+    (stopping ??= (async () => {
+      const pid = readServiceRecord(state)?.pid;
+      await shutdownService(state, id, env, 10_000);
+      const end = Date.now() + 20_000;
+      while (pid !== undefined && processAlive(pid) && Date.now() < end) await pause(100);
+      if (pid !== undefined && processAlive(pid)) process.kill(pid, "SIGKILL");
+      if (service.exitCode === null && service.signalCode === null) service.kill("SIGKILL");
+      await exited;
+    })());
+  const cancelled = (signal: NodeJS.Signals) => {
+    void stop().finally(() => process.exit(signal === "SIGINT" ? 130 : 143));
+  };
+  process.once("SIGINT", cancelled);
+  process.once("SIGTERM", cancelled);
   try {
     const end = Date.now() + 90_000;
     for (;;) {
@@ -130,22 +157,24 @@ async function sampleReads(root: string, release: Release): Promise<void> {
       },
       context: { env: {} },
     });
+    let opened: unknown;
     try {
-      await session.call("space/open", { path: sampleOf(root) });
+      opened = await session.call("space/open", { path: sampleOf(root) });
     } finally {
       session.close();
     }
+    // Open, not read-only: this machine writes it.
+    const served = (opened as { space?: { state?: unknown } } | undefined)?.space?.state;
+    if (served !== "open")
+      throw new Error(`the installed product opens the sample ${String(served)}`);
     const read = runProgram(stable, ["show", "S-1", "--space", "Sample", "--json"]);
     if (read.status !== 0 || !read.stdout.includes('"title"')) {
       throw new Error(`the installed product reads no task from the sample${shown(read)}`);
     }
   } finally {
-    const pid = readServiceRecord(state)?.pid;
-    await shutdownService(state, id, env, 10_000);
-    const end = Date.now() + 20_000;
-    while (pid !== undefined && processAlive(pid) && Date.now() < end) await pause(100);
-    if (pid !== undefined && processAlive(pid)) process.kill(pid, "SIGKILL");
-    if (service.exitCode === null && service.signalCode === null) service.kill("SIGKILL");
+    await stop();
+    process.off("SIGINT", cancelled);
+    process.off("SIGTERM", cancelled);
   }
 }
 
@@ -161,17 +190,35 @@ async function sampleChecked(release: Release, rehearsal: boolean, fresh: string
     if (ran.status === 0 || !/makes no sample space/.test(ran.stderr)) {
       throw new Error(`the release's install does not refuse --sample${shown(ran)}`);
     }
-    if (existsSync(sampleOf(refused))) throw new Error("the release's install made a sample");
-    return "the release's install refuses --sample";
+    if (existsSync(refused)) {
+      throw new Error("the release's install made its root before it refused");
+    }
+    return "the release's install refuses --sample before it changes anything";
   }
   const env = { [HOME_VAR]: fresh };
   checkInstalled(fresh, release, runInstaller(release, { env, within: work, sample: true }));
-  const manifest = JSON.parse(readFileSync(join(sampleOf(fresh), "space.json"), "utf8")) as {
+  const sample = sampleOf(fresh);
+  const manifest = JSON.parse(readFileSync(join(sample, "space.json"), "utf8")) as {
     name?: unknown;
+    authority?: { machine_id?: unknown };
   };
-  if (manifest.name !== "Sample") throw new Error("the install with --sample made no sample");
+  const machine = JSON.parse(readFileSync(join(fresh, "state", "machine.json"), "utf8")) as {
+    machine_id?: unknown;
+  };
+  if (manifest.name !== "Sample" || !existsSync(join(sample, "space.db"))) {
+    throw new Error("the install with --sample made no sample");
+  }
+  if (manifest.authority?.machine_id !== machine.machine_id) {
+    throw new Error("the sample is not this machine's");
+  }
+  const leftovers = readdirSync(join(fresh, "spaces")).filter((name) => name.startsWith("."));
+  if (leftovers.length > 0) throw new Error(`the sample left ${leftovers.join(", ")}`);
+  const made = "the install with --sample makes the sample, complete and this machine's";
+  if (tooPrivileged(detectIdentity())) {
+    return `${made}. The service does not run as this account (root or an elevated administrator), so opening it and reading a task are left to the systems that can run it`;
+  }
   await sampleReads(fresh, release);
-  return "the install with --sample makes the sample, which the installed product opens and reads";
+  return `${made}, and the installed product opens it and reads a task from it`;
 }
 
 export async function installCheck(options: InstallCheck): Promise<void> {

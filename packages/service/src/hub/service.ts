@@ -65,7 +65,7 @@ import {
   removeStaleTemps,
   type Judged,
 } from "./files.ts";
-import { detectIdentity, type Identity } from "./identity.ts";
+import { detectIdentity, tooPrivileged, type Identity } from "./identity.ts";
 import {
   clearSocketPath,
   socketBlockedMessage,
@@ -406,7 +406,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
 
   // --- starting: who runs, checked before anything is written
   const identity = (options.identity ?? (() => detectIdentity(env, platform)))();
-  if (identity.root || identity.elevated === true) {
+  if (tooPrivileged(identity)) {
     throw refuse(
       say,
       identity.root ? "root" : "elevated",

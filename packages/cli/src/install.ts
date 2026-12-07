@@ -65,21 +65,25 @@ type SampleMade =
 
 /**
  * Makes the space "Sample" in `<spaces>/sample`, as this machine's own, with history up to the day
- * before now. A folder of that name that is there already, whoever made it, stays as it is.
+ * before now, where the service would make a new space. A folder of that name that is there
+ * already, whoever made it, stays as it is.
  */
 async function makeSample(
   generator: NonNullable<typeof loadSample>,
   layout: Pick<Layout, "spaces" | "state">,
-  platform: NodeJS.Platform,
+  io: Pick<Io, "platform" | "env">,
   version: string,
 ): Promise<SampleMade> {
   const folder = join(layout.spaces, "sample");
   if (existsSync(folder)) return { folder, made: false };
   try {
+    const { newSpaceFolderProblem } = await import("@ttasks/service/new-space");
+    const problem = await newSpaceFolderProblem(folder, io.platform, io.env);
+    if (problem !== undefined) return { folder, failed: problem };
     const { seedMira } = await generator();
     const { loadOrCreateMachine } = await import("@ttasks/service/machine");
     makeDir(layout.spaces);
-    const { machine } = loadOrCreateMachine(layout.state, platform);
+    const { machine } = loadOrCreateMachine(layout.state, io.platform);
     await seedMira(layout.spaces, {
       name: "Sample",
       now: Date.now(),
@@ -192,7 +196,7 @@ export async function installCommand(
   // The install is done: a sample that cannot be made is said, and the install still succeeds.
   const sample =
     parsed.sample && loadSample !== undefined
-      ? await makeSample(loadSample, target.layout, io.platform, finished.version)
+      ? await makeSample(loadSample, target.layout, io, finished.version)
       : undefined;
   const running = await service?.running();
   const pending = running !== undefined && running !== finished.version;

@@ -3,7 +3,7 @@
 # Rendered from scripts/install/install.sh by scripts/install/render.ts (@@BUILD_KIND@@ build).
 # Do not edit it: the release keys below are what it trusts.
 #
-# Usage: sh install-@@VERSION@@.sh --source <folder> [--root <folder>] [--verifier <tool>] [--sample]
+# Usage: sh @@INSTALLER@@ --source <folder> [--root <folder>] [--verifier <tool>] [--sample]
 #
 #   --source <folder>  the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-<platform>.tar.gz,
 #                      SHA256SUMS, SHA256SUMS.sig and SHA256SUMS.sshsig.
@@ -57,6 +57,8 @@ PRODUCT='@@PRODUCT@@'
 PRODUCT_NAME='@@PRODUCT_NAME@@'
 VERSION='@@VERSION@@'
 BUILD_KIND='@@BUILD_KIND@@'
+# yes for a test or rehearsal build, whose version carries the sample; a release refuses --sample.
+SAMPLE_BUILD='@@SAMPLE_BUILD@@'
 NAMESPACE="$PRODUCT-release"
 # Path length: the Windows launchers' longest path below the root must stay under
 # MAX_PATH. The same limit holds here, in bytes, so a root works on both systems alike.
@@ -168,6 +170,7 @@ sample=''
 while [ $# -gt 0 ]; do
   case $1 in
     --sample)
+      [ "$SAMPLE_BUILD" = yes ] || fail 'This is a release, which makes no sample space: --sample is for a test or rehearsal build. Nothing was installed.'
       sample=1
       shift
       ;;
@@ -180,7 +183,7 @@ while [ $# -gt 0 ]; do
       esac
       shift 2
       ;;
-    *) fail "unknown argument (usage: sh install-$VERSION.sh --source <folder> [--root <folder>] [--verifier ssh-keygen|openssl] [--sample])" ;;
+    *) fail "unknown argument (usage: sh @@INSTALLER@@ --source <folder> [--root <folder>] [--verifier ssh-keygen|openssl] [--sample])" ;;
   esac
 done
 [ -n "$source_dir" ] || fail '--source <folder> is required: the folder with the release files.'

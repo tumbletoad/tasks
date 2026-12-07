@@ -4,7 +4,7 @@
 # PowerShell 7, and uses only what both have: .NET's own classes, never a module cmdlet such as
 # Get-FileHash, and never the console's code page for the bytes it verifies.
 #
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File install-@@VERSION@@.ps1 -Source <folder>
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File @@INSTALLER@@ -Source <folder>
 #          [-Root <folder>] [-Verifier ssh-keygen|node] [-Sample]
 #
 #   -Source    the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-win-x64.zip, SHA256SUMS,
@@ -51,6 +51,8 @@ $Product = '@@PRODUCT@@'
 $ProductName = '@@PRODUCT_NAME@@'
 $Version = '@@VERSION@@'
 $BuildKind = '@@BUILD_KIND@@'
+# yes for a test or rehearsal build, whose version carries the sample; a release refuses -Sample.
+$SampleBuild = '@@SAMPLE_BUILD@@'
 $Platform = 'win-x64'
 $Archive = "$Product-$Version-$Platform.zip"
 $Namespace = "$Product-release"
@@ -355,6 +357,7 @@ try {
     Write-Said Yellow 'this installer was made by a test and trusts a throwaway key. Never use it for a real install.'
   }
   if (@('', 'ssh-keygen', 'node') -notcontains $Verifier) { throw '-Verifier is ssh-keygen or node.' }
+  if ($Sample -and $SampleBuild -ne 'yes') { throw 'This is a release, which makes no sample space: -Sample is for a test or rehearsal build. Nothing was installed.' }
 
   # ---- The keys this script trusts -------------------------------------------------------------
   if ($ReleaseKeys.Count -lt 1 -or $ReleaseKeys.Count -gt 2) { throw 'This install script pins no release key. Nothing was installed.' }
