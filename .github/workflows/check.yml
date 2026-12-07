@@ -4,7 +4,8 @@ name: check
 # event, so that a pull request has its answer soon and main does not repeat it:
 # - A pull request runs everything on Ubuntu (the static checks, the product tests in 3 shards and
 #   the crash run) and, on Windows, the product tests its change reaches (scripts/selection.ts),
-#   one shard per 150 files up to four. Nothing runs on macOS.
+#   one shard per 150 files up to four, or every file when it changes the selection. Nothing runs
+#   on macOS.
 # - Main runs the product tests in full on Windows and macOS: what its pull requests did not.
 # - Called by full.yml, every night and for a release, it runs all of it, the static checks and the
 #   crash run on Windows included.
@@ -13,7 +14,7 @@ name: check
 #
 # A draft pull request runs nothing: drafts are pushed to many times a day, and a run on each push
 # would only queue. A pull request is checked when it is opened ready, marked ready, and on every
-# push after that. Main is checked on every push.
+# push after that. Main checks its recent merges: a newer waiting run replaces an older one.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -76,18 +77,37 @@ jobs:
           # macOS takes as few shards as keep a job under its limit: its runner's three cores give
           # Vitest two workers.
           product() {
-            for i in 1 2 3 4; do leg windows-2025 "verify --part product --shard $i/4"; done
+            windows
             for i in 1 2; do leg macos-15 "verify --part product --shard $i/2"; done
+          }
+          # Every Windows file, in the shards main runs: for a change to the selection itself, whose
+          # own choice would decide how well it is tested, and when the selection chooses every file.
+          windows() {
+            for i in 1 2 3 4; do leg windows-2025 "verify --part product --shard $i/4"; done
           }
           case "$SET" in
             pull_request)
               ubuntu
-              files=$(pnpm --silent exec node scripts/selection.ts HEAD^1)
-              if [ "$files" = all ]; then shards=4; else shards=$(( (files + 149) / 150 )); fi
-              if [ "$shards" -gt 4 ]; then shards=4; fi
-              for ((i = 1; i <= shards; i++)); do
-                leg windows-2025 "verify --part product --base HEAD^1 --shard $i/$shards"
-              done
+              # Anything but git's own "no difference" counts as a change to the selection.
+              if ! git diff --quiet --no-renames HEAD^1 HEAD -- scripts/selection.ts \
+                scripts/check-plan.ts scripts/verify.ts scripts/verify-base.ts scripts/steps.ts \
+                scripts/run.ts vitest.config.ts .dependency-cruiser.cjs .github/workflows/check.yml; then
+                windows
+              else
+                files=$(pnpm --silent exec node scripts/selection.ts HEAD^1)
+                if [ "$files" = all ]; then
+                  windows
+                elif [[ "$files" =~ ^[0-9]+$ ]]; then
+                  shards=$(( (files + 149) / 150 ))
+                  if [ "$shards" -gt 4 ]; then shards=4; fi
+                  for ((i = 1; i <= shards; i++)); do
+                    leg windows-2025 "verify --part product --base HEAD^1 --shard $i/$shards"
+                  done
+                else
+                  echo "::error::The selection answered '$files', neither all nor a number of files."
+                  exit 1
+                fi
+              fi
               ;;
             push) product ;;
             *)

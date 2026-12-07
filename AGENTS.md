@@ -105,11 +105,15 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Work in your own folder. Delete it by its full name, and stop only processes you started.
 
 ## Verify and merge
-- A pull request merges when its own checks pass: everything on Ubuntu, and on Windows the product
-  tests the change reaches. Main then tests its recent merges in full on Windows and macOS, and the
-  night and a release tag run everything on every system. UI work also runs `pnpm e2e` on Windows.
+- A pull request merges when its own checks pass: on Ubuntu the static checks, every product test,
+  the short crash run, the browser tests in Chromium and the Linux x64 build; on Windows the
+  product tests the change reaches. A change to the build, the install or the window builds every
+  platform.
+- Main then runs, on its recent merges, every product test on Windows and macOS, the browser tests
+  in Firefox on Windows and every build. The night runs everything, and a release is published
+  only when everything passed on its tag.
 - While you work, `pnpm check` runs what your change can affect, in about a minute, and lists what
-  it did not run. It is not a verify: push, and CI runs the rest.
+  it did not run. It is not a verify: push to run the pull request's checks.
 - A change to a behaviour changes its line in `docs/promises-and-limits.md` and the sentence in
   `docs/user/` it makes untrue, in the same pull request. A change in `docs/user/` runs
   `pnpm site` and commits `site/docs/`.
