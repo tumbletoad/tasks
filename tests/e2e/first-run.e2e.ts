@@ -958,8 +958,29 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await listed;
     await widths("close-menu");
     await page.keyboard.press("Escape");
+
+    // With background runs of the space working, Close asks first, and Cancel closes nothing. A
+    // browser test starts no agent, so the service's first answer is stood in for.
+    await page.route("**/api/v1/space/close", async (route) => {
+      const sent = route.request().postDataJSON() as { space: string; stop?: boolean };
+      if (sent.stop === true) return route.fallback();
+      return route.fulfill({ json: { result: { id: sent.space, closed: false, runs: 2 } } });
+    });
+    const asked = page.getByRole("alertdialog", { name: "Close Garden" });
     await close("Mira", "Garden");
+    await expect(asked).toContainText(
+      "2 background runs are working in Garden. Closing it stops them.",
+    );
+    await widths("close-runs");
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await expect(asked).toHaveCount(0);
+    await spaceSwitcher(page, "Mira").click();
+    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({ timeout: SLOW_MS });
+    await page.keyboard.press("Escape");
+    await close("Mira", "Garden");
+    await asked.getByRole("button", { name: "Close", exact: true }).click();
     await expect(toast).toHaveText("Closed Garden.");
+    await page.unroute("**/api/v1/space/close");
     await widths("close-toast");
     expect(readFileSync(join(fresh.spaces, "garden", "space.json"), "utf8")).not.toBe("");
     await again.click();

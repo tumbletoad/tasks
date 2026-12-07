@@ -33,6 +33,8 @@ import {
   tempRoot,
   waitFor,
 } from "./harness.ts";
+import { post } from "./http-client.ts";
+import { signIn } from "./http-world.ts";
 import { classSession } from "./ops-helpers.ts";
 
 const windows = process.platform === "win32";
@@ -881,4 +883,59 @@ describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings
       await service.close();
     }
   });
+});
+
+describe("[A7.3.12.page.close.runs] the page's Close of a space with background runs working asks first", () => {
+  test("Close answers with the space's runs and closes nothing; Close with stop closes it and its runs end", async () => {
+    const { home, spaceId } = await setUp("runs-page-close");
+    const boxes = fakeBoxes();
+    const service = await startService({
+      env: serviceEnv(home),
+      identity: () => ({ root: false, elevated: false, package: null }),
+      say: () => undefined,
+      http: { ports: [0], persist: false },
+      runs: { groups: boxes.groups },
+    });
+    running.push(service);
+    await service.spacesSettled;
+    const task = await addTask(home, service, 1);
+    const run = await service.runs.start(
+      spaceId,
+      input(task),
+      "runs-page-close-000001",
+      agent(ANSWERS, home),
+    );
+    await runUntil(service, spaceId, run.id, (r) => r.state === "running", "the run");
+
+    const user = await classSession(home, service.endpoint.path, "cli-interactive");
+    const { token } = await signIn({ user: () => Promise.resolve(user) });
+    user.close();
+    const port = service.status().http?.port ?? 0;
+    const page = async (path: string, body: unknown) =>
+      (JSON.parse((await post(port, path, body, { token })).body) as { result?: unknown }).result;
+    const listed = (await page("/api/v1/space/list", {})) as {
+      spaces: { id: string; copy?: string }[];
+    };
+    const copy = listed.spaces.find((s) => s.id === spaceId)?.copy;
+
+    expect(await page("/api/v1/space/close", { space: spaceId, copy })).toEqual({
+      id: spaceId,
+      closed: false,
+      runs: 1,
+    });
+    expect((await service.runs.read(spaceId, run.id))?.state).toBe("running");
+
+    const closed = (await page("/api/v1/space/close", { space: spaceId, copy, stop: true })) as {
+      id?: string;
+      folder?: unknown;
+    };
+    expect(closed.id).toBe(spaceId);
+    expect(typeof closed.folder).toBe("string");
+    await waitFor(
+      async () => ((await service.runs.blocking()).length === 0 ? true : undefined),
+      30_000,
+      "the closed space's run ends",
+      250,
+    );
+  }, 120_000);
 });

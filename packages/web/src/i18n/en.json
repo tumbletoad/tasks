@@ -56,6 +56,8 @@
   "space.default": "Default",
   "space.close": "Close",
   "space.closeFor": "Close {name}",
+  "space.closeRuns": "{count, plural, one {A background run is} other {# background runs are}} working in {name}. Closing it stops {count, plural, one {that run} other {them}}.",
+  "space.closeCancel": "Cancel",
   "space.closed": "Closed {name}.",
   "space.openAgain": "Open again",
   "space.closedLead": "Its folder and everything in it stay as they are.",

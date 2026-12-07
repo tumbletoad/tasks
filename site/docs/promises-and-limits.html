@@ -345,6 +345,8 @@ your words.</li>
 so two agents never write one conversation, and a Continue that cannot open stops nothing.</li>
 <li>Stop ends the agent and everything it started, and the run is called ended only once none of it is
 left; until then, the task&#39;s next run waits.</li>
+<li>Closing a space ends its background runs. Close in the space menu asks first when any are
+working.</li>
 <li>A run is done when its work is: work it left in the background holds it until the agent reported,
 and a server it left running holds it until you stop it.</li>
 <li>A Claude Code run gets TTasks&#39;s tools in a file in its folder, whose ticket opens your space only

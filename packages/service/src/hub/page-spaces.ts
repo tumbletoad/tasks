@@ -5,7 +5,8 @@
 // opened. Use it on this computer: `space/claim` of the copy the tab shows. Try again, Try the
 // upgrade again and Recover: `space/open` and `space/recover` of the folder the page shows, while
 // the space is still in the state the button is for. Close: `space/close` of the copy the page
-// shows; a closed space in the spaces folder is then offered again by name. And Settings' readable
+// shows, which first answers with the space's background runs it would cut short, as Update does,
+// and closes only with `stop`; a closed space in the spaces folder is then offered again by name. And Settings' readable
 // files: where they are, and their refresh, the same `view/rebuild` as the command line.
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
@@ -25,6 +26,8 @@ export interface PageSpacesHost {
   readonly spaces: SpaceVerbsHost;
   /** The copy a registered space is served as now (SpaceManager.copyOf). */
   readonly copyOf: (entry: number) => string | undefined;
+  /** The background runs working now, with their spaces (RunService.blocking). */
+  readonly blocking: () => Promise<readonly { readonly space: string }[]>;
 }
 
 type Verb = (params: JsonObject, cls: ConnectionClass) => Promise<unknown>;
@@ -323,6 +326,10 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
             : undefined
           : candidates.find((view) => host.copyOf(view.entry) === copy);
       if (shown === undefined) throw changed();
+      if (params["stop"] !== true) {
+        const runs = (await host.blocking()).filter((run) => run.space === space).length;
+        if (runs > 0) return { id: space, closed: false, runs };
+      }
       const folder = entryFolder(shown.entry);
       await run("space/close", { space: folder }, cls);
       // What Open folder takes to open it again.

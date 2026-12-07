@@ -192,3 +192,12 @@ a.pick:hover {
 .add[data-focus-visible] {
   background: var(--k-hover);
 }
+
+/* Close's question when background runs are working: its two buttons at the end, under the words. */
+.asked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
