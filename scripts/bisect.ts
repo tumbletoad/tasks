@@ -10,6 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 /** How many commits one round runs side by side. */
 export const PROBES = 8;
@@ -51,26 +52,21 @@ export function narrow(
   };
 }
 
-const SYSTEMS: Record<string, string> = {
-  "ubuntu-24.04": "ubuntu-24.04",
-  "windows-2025": "windows-2025",
-  "macos-15": "macos-15",
-  "linux-x64": "ubuntu-24.04",
-  "win-x64": "windows-2025",
-  "darwin-arm64": "macos-15",
-};
+/** The systems bisect.yml runs on, as a job name of a full run ends. A build job names its
+ * platform instead: its tests need the install it made, which no command outside it repeats. */
+const SYSTEMS = new Set(["ubuntu-24.04", "windows-2025", "macos-15"]);
 
 /**
  * What a failed job of a full run replays, read from its name and log: the crash run's own replay
  * line; the failed test files, with the seed a failed property printed; or the job's own command.
- * Null for a job whose failure no command repeats (a build on an arm64 runner, Android).
+ * Null for a job whose failure no command repeats (a build, Android).
  */
 export function replay(name: string, raw: string): { system: string; command: string } | null {
   // A job's log from the API: each line starts with a timestamp, and the tools print colours.
-  const log = raw.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z ?/gm, "").replace(/\x1b\[[\d;]*m/g, "");
+  const log = stripVTControlCharacters(raw).replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z ?/gm, "");
   const job = name.split(" / ").at(-1) ?? name;
-  const system = SYSTEMS[/\(([^()]+)\)$/.exec(job)?.[1] ?? ""];
-  if (system === undefined) return null;
+  const system = /\(([^()]+)\)$/.exec(job)?.[1] ?? "";
+  if (!SYSTEMS.has(system)) return null;
   const crash = /crash: replay with: (pnpm crash .+)$/m.exec(log);
   if (crash?.[1] !== undefined) return { system, command: crash[1].trim() };
   const browser = /^\s*\d+\) \[(\w+)\] › (\S+?):\d+:\d+ ›/gm;

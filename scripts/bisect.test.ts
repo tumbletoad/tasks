@@ -99,7 +99,12 @@ describe("[A7.3.3.bisect.replay] a failed job of the night names the command tha
       system: "windows-2025",
       command: "pnpm verify --part checks",
     });
-    expect(replay("full / build / build (linux-arm64)", "build FAILED")).toBeNull();
+    expect(
+      replay(
+        "full / build / build (linux-x64)",
+        " FAIL   product  packages/cli/test/installed-root.test.ts",
+      ),
+    ).toBeNull();
     expect(replay("full / phone / android (build and emulator)", "")).toBeNull();
   });
 });
