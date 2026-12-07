@@ -153,6 +153,7 @@ A2.3.12.1.build.runtime-gate
 A2.3.12.1.runtime.safe-exit
 A2.3.12.2.build.bundle
 A2.3.12.2.build.download
+A2.3.12.2.build.no-sample
 A2.3.12.2.build.version-folder
 A2.3.12.2.build.version-links
 A2.3.12.2.build.version-manifest
@@ -175,6 +176,7 @@ A2.3.12.4.install.replace
 A2.3.12.4.install.restart
 A2.3.12.4.install.restart-notice
 A2.3.12.4.install.root
+A2.3.12.4.install.sample
 A2.3.12.4.install.script
 A2.3.12.4.install.tamper
 A2.3.12.6.candidate.checks
@@ -941,6 +943,7 @@ A7.3.3.seed.day
 A7.3.3.seed.deterministic
 A7.3.3.seed.fresh
 A7.3.3.seed.kinds
+A7.3.3.seed.named
 A7.3.3.seed.whole
 A7.3.3.verify.base
 A7.3.3.verify.lint-complete

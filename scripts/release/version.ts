@@ -17,12 +17,16 @@ const REHEARSAL = /^\d{1,6}\.\d{1,6}\.\d{1,6}-rehearsal\.\d{1,9}\.\d{1,3}$/;
 const isBuildVersion = (version: string): boolean =>
   isAppVersion(version) && isVersionName(version) && LOG_VERSION.test(version);
 
+/** A development or rehearsal build's version, never a release's. */
+export const isTestVersion = (version: string): boolean =>
+  /-(?:dev|rehearsal)(?:\.|$)/i.test(version);
+
 /** Why `version` cannot be a release's, or undefined when it can. */
 export function releaseVersionProblem(version: string): string | undefined {
   if (!isBuildVersion(version)) {
     return `${version} is not a release version: major.minor.patch, with an optional -pre.release.`;
   }
-  if (/-(?:dev|rehearsal)(?:\.|$)/i.test(version)) {
+  if (isTestVersion(version)) {
     return `${version} is a development or rehearsal version, never a release's.`;
   }
   return undefined;

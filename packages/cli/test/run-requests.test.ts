@@ -56,7 +56,11 @@ beforeAll(async () => {
   const folders: string[] = [];
   for (const seed of ["first", "second"]) {
     mkdirSync(join(root, seed));
-    const seeded = await seedMira(join(root, seed), { seed, tasks: 1, machineId: machine, os });
+    const seeded = await seedMira(join(root, seed), {
+      seed,
+      tasks: 1,
+      machine: { id: machine, os },
+    });
     folders.push(seeded.folder);
   }
   const idOf = (folder: string) =>
