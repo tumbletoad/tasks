@@ -4,14 +4,19 @@
 // The static checks each use one core, so they run side by side, and each prints its output when it
 // ends. The tests run after them, so a typing or lint error is reported in about a minute.
 //
-// `--part checks|product` runs one slice and `--shard i/n` one Vitest shard of the product part,
-// so CI can spread verify over several machines. With no part it runs every step.
+// `--part checks|product` runs one slice and `--shard i/n` one shard of the product part's test
+// files, so CI can spread verify over several machines. With no part it runs every step.
+// `--base <rev>` runs only the product test files that the change since the merge base with <rev>
+// reaches, as `pnpm check` selects them but without its time budget. What the selection cannot
+// see runs every file.
 //
 // safe-exit comes first: this script loads the product's generators and ends through
 // `process.exit`.
 import "../packages/bridge/src/safe-exit.ts";
 import { join } from "node:path";
 import { parseVerifyArgs, type VerifyOptions, type VerifyPart } from "./verify-base.ts";
+import { shardOf } from "./check-plan.ts";
+import { productTestFiles, selectionSince } from "./selection.ts";
 import {
   binPath,
   LINT_NODE_FLAGS,
@@ -24,12 +29,6 @@ import { CRUISE_ROOTS, generated, runtime, typecheck } from "./steps.ts";
 
 /** Whether the step passed. A step that runs beside others returns its output, to print at its end. */
 type Step = () => boolean | Promise<boolean | Captured>;
-
-/** A dependency's command with the current Node, its output passed through as it comes. */
-const tool =
-  (pkg: string, bin: string, args: readonly string[]): Step =>
-  () =>
-    runNode(binPath(pkg, bin), args).status === 0;
 
 /** A dependency's command with the current Node, its output kept until it ends. */
 const quiet =
@@ -44,7 +43,34 @@ try {
   console.error(error instanceof Error ? error.message : error);
   process.exit(2);
 }
-const shard = options.shard === null ? [] : ["--shard", options.shard];
+
+/** The product test files this run takes, or null for all of them as Vitest finds them. */
+async function productFiles(): Promise<string[] | null> {
+  if (options.base === null && options.shard === null) return null;
+  let files = productTestFiles();
+  if (options.base !== null) {
+    const chosen = await selectionSince(options.base);
+    console.log(chosen.why);
+    files = chosen.files ?? files;
+  }
+  if (options.shard === null) return files;
+  const [index = 1, count = 1] = options.shard.split("/").map(Number);
+  return shardOf(files, index, count);
+}
+
+/** The product tests. Vitest reads each file given as a filter: a test file whose path contains it. */
+const productTests: Step = async () => {
+  const files = await productFiles();
+  if (files?.length === 0) {
+    console.log("no product test file to run here");
+    return true;
+  }
+  if (files !== null) console.log(`${String(files.length)} product test files`);
+  return (
+    runNode(binPath("vitest", "vitest"), ["run", "--project", "product", ...(files ?? [])])
+      .status === 0
+  );
+};
 
 type Named = [name: string, part: VerifyPart | "all", step: Step];
 
@@ -78,13 +104,7 @@ const allStages: Named[][] = [
       () => runNodeCaptured(join(repoRoot, "scripts", "test-ids.ts"), ["--check"]),
     ],
   ],
-  [
-    [
-      "product tests",
-      "product",
-      tool("vitest", "vitest", ["run", "--project", "product", ...shard]),
-    ],
-  ],
+  [["product tests", "product", productTests]],
 ];
 const stages = allStages
   .map((stage) =>

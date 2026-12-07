@@ -13,13 +13,15 @@ export type VerifyPart = (typeof VERIFY_PARTS)[number];
 export interface VerifyOptions {
   /** Null runs every part. */
   part: VerifyPart | null;
-  /** Vitest's `index/count`, for the product part. */
+  /** `index/count`: one of that many even slices of the product part's test files. */
   shard: string | null;
+  /** Run only the product test files the change since the merge base with this revision reaches. */
+  base: string | null;
 }
 
 /** The verify options. Throws on an argument it does not know, so a typo never skips anything. */
 export function parseVerifyArgs(args: readonly string[]): VerifyOptions {
-  const options: VerifyOptions = { part: null, shard: null };
+  const options: VerifyOptions = { part: null, shard: null, base: null };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--") continue;
@@ -45,12 +47,19 @@ export function parseVerifyArgs(args: readonly string[]): VerifyOptions {
         throw new Error(`--shard is given twice: ${options.shard} and ${value}`);
       }
       options.shard = value;
+    } else if (arg === "--base") {
+      const value = args[++i];
+      if (value === undefined || value.startsWith("-")) throw new Error("--base takes a revision");
+      options.base = value;
     } else {
-      throw new Error(`unknown argument ${JSON.stringify(arg)}. Use --part or --shard.`);
+      throw new Error(`unknown argument ${JSON.stringify(arg)}. Use --part, --shard or --base.`);
     }
   }
   if (options.shard !== null && options.part !== "product") {
     throw new Error("--shard needs --part product");
+  }
+  if (options.base !== null && options.part === "checks") {
+    throw new Error("--base chooses product tests: it needs --part product, or no part");
   }
   return options;
 }
