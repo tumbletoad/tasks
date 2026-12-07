@@ -13,29 +13,24 @@
 // safe-exit comes first: this script loads the product's generators and ends through
 // `process.exit`.
 import "../packages/bridge/src/safe-exit.ts";
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join, matchesGlob, relative, resolve } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { createVitest, type TestModule } from "vitest/node";
-import { SETUP_FILES, testFiles } from "../vitest.config.ts";
 import {
   browserFilters,
   E2E_DIR,
   E2E_MAX,
   fitBudget,
-  select,
   selectBrowser,
-  repoFromCruise,
   type BrowserSelection,
-  type Cruise,
   type Fit,
-  type Selection,
 } from "./check-plan.ts";
+import { cruise, listedFiles, mustGit, selectFor } from "./selection.ts";
 import { changedSince } from "./verify-base.ts";
 import { checkIdsQuickly, E2E_CONFIG, type Change, type CollectedTest } from "./test-ids.ts";
 import { binPath, LINT_NODE_FLAGS, repoRoot, runNodeCaptured, type Captured } from "./run.ts";
-import { CRUISE_ROOTS, generated, runtime, typecheck } from "./steps.ts";
+import { generated, runtime, typecheck } from "./steps.ts";
 
 /** Above this estimate of the tests' wall time, the change is left to CI unless --slow is given. */
 const BUDGET_S = 60;
@@ -70,20 +65,6 @@ function parseArgs(args: readonly string[]): Options {
     throw new Error("give --base or paths, not both");
   }
   return options;
-}
-
-/** Git's output. A git that fails stops the check: an empty answer would read as "nothing changed". */
-function mustGit(args: readonly string[]): string {
-  const result = spawnSync("git", args, {
-    cwd: repoRoot,
-    encoding: "utf8",
-    windowsHide: true,
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-  });
-  if (result.status === 0) return result.stdout;
-  const why = (result.stderr || result.error?.message || `exit ${String(result.status)}`).trim();
-  throw new Error(`git ${args.join(" ")} failed: ${why}`);
 }
 
 /**
@@ -145,30 +126,6 @@ function findChange(
   };
 }
 
-/** dependency-cruiser's rules and its import graph, from one run over the repository. */
-async function cruise(): Promise<{ ok: boolean; output: string; graph: Cruise | null }> {
-  const run = await runNodeCaptured(binPath("dependency-cruiser", "depcruise"), [
-    "--config",
-    ".dependency-cruiser.cjs",
-    "--output-type",
-    "json",
-    ...CRUISE_ROOTS,
-  ]);
-  let graph: Cruise;
-  try {
-    graph = JSON.parse(run.output) as Cruise;
-  } catch {
-    return { ok: false, output: run.output, graph: null };
-  }
-  const errors = graph.summary.violations.filter((v) => v.rule.severity === "error");
-  const output = errors.map((v) => `${v.rule.name}: ${v.from} → ${v.to}`).join("\n");
-  return { ok: graph.summary.error === 0, output, graph };
-}
-
-const isProductTest = (path: string) =>
-  testFiles.include.some((g) => matchesGlob(path, g)) &&
-  !testFiles.exclude.some((g) => matchesGlob(path, g));
-
 /** One line of the summary: a step, what it covered and how it went. */
 interface Result {
   name: string;
@@ -222,9 +179,7 @@ let change: { changed: string[]; label: string; since: Change };
 let files: string[];
 try {
   options = parseArgs(process.argv.slice(2));
-  const listed = mustGit(["ls-files", "-co", "--exclude-standard", "-z"])
-    .split("\0")
-    .filter((p) => p !== "");
+  const listed = listedFiles();
   files = listed.filter((p) => existsSync(join(repoRoot, p)));
   change = findChange(options, listed);
 } catch (error) {
@@ -297,19 +252,7 @@ pending.push(
     output: cruised.output,
   }),
 );
-// The changed files that are gone stay in the repository's file list: a module that names one
-// still selects its tests.
-const repo = repoFromCruise(cruised.graph, [...new Set([...files, ...changed])], (p) =>
-  readFileSync(join(repoRoot, p), "utf8"),
-);
-const tests = files.filter(isProductTest);
-const isTest = (p: string) => isProductTest(p) || (p.startsWith(E2E_DIR) && p.endsWith(".e2e.ts"));
-const selection: Selection = select(
-  changed,
-  repo,
-  { tests, setup: SETUP_FILES, isTest },
-  { slow: options.slow },
-);
+const { selection, tests } = selectFor(changed, files, cruised.graph, { slow: options.slow });
 const e2eFiles = files.filter((p) => p.startsWith(E2E_DIR) && p.endsWith(".e2e.ts"));
 
 const vitest = await createVitest(

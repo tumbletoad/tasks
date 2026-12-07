@@ -11,6 +11,7 @@ import {
   repoFromCruise,
   select,
   selectBrowser,
+  shardOf,
   SLOW,
   type Cruise,
 } from "./check-plan.ts";
@@ -72,6 +73,7 @@ const sources: Record<string, string> = {
   "packages/c/src/client.ts": 'import type { Message } from "./protocol.ts";',
   ".github/workflows/ci.yml": "",
   LICENSE: "",
+  "knip.jsonc": "",
 };
 const imports: Record<string, [string, string[]][]> = {
   "packages/a/src/use.ts": [["packages/a/src/core.ts", ["local", "import"]]],
@@ -196,10 +198,11 @@ describe("[A7.3.3.check.selection] pnpm check selects the tests a change can rea
     }
   });
 
-  test("prose, the licence and a file imported for its types only select nothing", () => {
+  test("prose, the licence, the unused-code step's own settings and a file imported for its types only select nothing", () => {
     for (const changed of [
       "docs/promises-and-limits.md",
       "LICENSE",
+      "knip.jsonc",
       "packages/c/src/protocol.ts",
     ]) {
       const s = select([changed], repo, set, { slow: true });
@@ -367,5 +370,25 @@ describe("[A7.3.3.check.browser] pnpm check runs a browser test when a change re
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("[A7.3.3.verify.selection] CI runs a selection in shards", () => {
+  const files = [
+    "packages/a/test/b.test.ts",
+    "packages/a/test/a.test.ts",
+    "packages/a/test/c.test.ts",
+    "packages/cli/test/doctor-agents.test.ts",
+    "packages/service/test/launch-shim.test.ts",
+    "scripts/x.test.ts",
+  ];
+
+  test("the shards together run every file once, cut as Vitest cuts them", () => {
+    const shards = [1, 2, 3, 4].map((i) => shardOf(files, i, 4));
+    expect(shards.flat().sort()).toEqual([...files].sort());
+    expect(shards.map((s) => s.length)).toEqual([2, 2, 1, 1]);
+    expect(shardOf(files, 2, 4)).toEqual(shardOf([...files].reverse(), 2, 4));
+    expect(shardOf(files.slice(0, 1), 2, 4)).toEqual([]);
+    expect(shardOf(files, 1, 1)).toHaveLength(files.length);
   });
 });

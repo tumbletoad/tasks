@@ -948,6 +948,7 @@ A7.3.3.seed.named
 A7.3.3.seed.whole
 A7.3.3.verify.base
 A7.3.3.verify.lint-complete
+A7.3.3.verify.selection
 A7.3.7.m0-runs.fixture-content
 A7.3.9.m2-10.e2e.copy
 A7.3.9.m2-13.e2e.open

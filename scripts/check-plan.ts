@@ -6,6 +6,7 @@
 // depends on those files as much as an importer does. The walk goes backwards from the changed
 // files over both kinds of edge. What neither can see is in READS. A changed file the walk connects
 // to no test selects every test: the check cannot tell that it affects none.
+import { createHash } from "node:crypto";
 import { matchesGlob } from "node:path";
 
 /** Paths are relative to the repository root, with forward slashes. */
@@ -81,7 +82,7 @@ const EVERYTHING = [
  * Kinds of file that no test reads, or that a step of the check covers in full: a change to one
  * that no test reaches affects nothing the check leaves out.
  */
-const INERT = [/\.md$/i, /(^|\/)LICENSE[^/]*$/, /^\.prettier(rc[^/]*|ignore)$/];
+const INERT = [/\.md$/i, /(^|\/)LICENSE[^/]*$/, /^\.prettier(rc[^/]*|ignore)$/, /^knip\.jsonc$/];
 
 /** A READS entry for every file: it does not connect a file to a test of what it does. */
 const ANY = "**";
@@ -389,6 +390,21 @@ export function select(
     (now ? run : deferred).push(test);
   }
   return { everything, unseen, reached, direct, run, deferred };
+}
+
+/**
+ * One of `count` shards of the files, as Vitest's own `--shard` cuts them: ordered by the SHA-1 of
+ * the path, then in even runs. The order is as good as random, which spreads the long files.
+ */
+export function shardOf(files: readonly string[], index: number, count: number): string[] {
+  const ordered = files
+    .map((file) => ({ file, key: createHash("sha1").update(`/${file}`).digest("hex") }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map((f) => f.file);
+  const size = Math.floor(ordered.length / count);
+  const larger = ordered.length % count;
+  const start = (index - 1) * size + Math.min(index - 1, larger);
+  return ordered.slice(start, start + size + (index <= larger ? 1 : 0));
 }
 
 export interface Fit {
