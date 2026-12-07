@@ -380,7 +380,11 @@ export function List({
       const element = elementOf(root.current, before.key);
       if (element !== undefined) top = restingTop(element);
     }
-    if (top !== undefined && Math.abs(top - before.top) > 0.5) window.scrollBy(0, top - before.top);
+    if (top === undefined) return;
+    // No further than the page's end: Safari would go past it, where the other browsers stop.
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const to = Math.min(window.scrollY + top - before.top, end);
+    if (Math.abs(to - window.scrollY) > 0.5) window.scrollTo(0, to);
   }, [shown, index, virtual, virtualizer]);
   // Once a change from elsewhere is in place, and the list kept its anchor: the scroll it stands at.
   useLayoutEffect(() => {
