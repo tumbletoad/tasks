@@ -112,7 +112,8 @@ export { restoreLatest, rescueSpace } from "./restore/rescue.ts";
 // Export bundles: the exporter, and the reader every side that opens a bundle shares.
 export { exportBundle, exportsFolder } from "./bundle/export.ts";
 export { TASK_FIELDS } from "./write/fields.ts";
-// The slug a new area or project gets, for a caller that names groups it stages.
+// A title as a folder name, which a path names a project by too.
+export { folderForm } from "./write/slugs.ts";
 // Folders (schema 0.5): their form on each OS, the case rule, and the folder a launch uses.
 export {
   carriedTo,

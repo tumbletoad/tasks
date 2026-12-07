@@ -1,7 +1,8 @@
 // A project of a tree space named by its path of any depth, as every tool names one, and organize's
 // list as the tree.
 // Each part of a path is a project's ID, or the name of a project in the level before it, ignoring
-// case; an ID after the first part lies in the level before it. To find a project, the
+// case, or that name as a folder name; an ID after the first part lies in the level before it. A
+// renamed project answers to its new name only. To find a project, the
 // first part may name one at any depth when none at the top has its name; a path that makes a
 // project is read from the top. Of several, the one named exactly wins, then a live one; still
 // several is ambiguous, with their paths in `data.suggestions`. A part that names nothing is not
@@ -9,7 +10,7 @@
 // Where a call makes a project, the parts after the last one found are new: a new one close to an
 // existing name is taken for a typo, except the last when the call asks for a project by that name.
 import { AppError, GROUP_PAGE, PLACE_MAX } from "@ttasks/contracts";
-import { isId } from "@ttasks/storage";
+import { folderForm, isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
 import { fold, typoOf } from "./groups.ts";
 
@@ -33,7 +34,8 @@ export interface ListedProject extends TreeProject {
 const SUGGESTIONS = 5;
 
 const named = (project: TreeProject, wanted: string): boolean =>
-  fold(project.title) === fold(wanted);
+  fold(project.title) === fold(wanted) ||
+  (folderForm(project.title) !== "" && folderForm(project.title) === fold(wanted));
 
 /** Of the projects a name matches, the one it names: exactly by its title, then a live one. */
 function narrowed(found: readonly TreeProject[], wanted: string): readonly TreeProject[] {

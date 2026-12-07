@@ -422,12 +422,12 @@ describe("[A3.3.4.folders.agent] search by folder", () => {
 });
 
 describe("[A3.3.4.folders.agent] names an earlier draft makes, and where a refusal points", () => {
-  test("a group an earlier draft makes is known by its name in any case", async () => {
+  test("a group an earlier draft makes is known by its name as a folder name too", async () => {
     const added = TaskAddResult.parse(
       await call(agent, "task.add", {
         tasks: [
           { title: "Fixture garden task", under: "Garden work" },
-          { title: "Fixture garden task two", under: "garden WORK" },
+          { title: "Fixture garden task two", under: "garden-work" },
         ],
         request_id: rid(),
       }),
