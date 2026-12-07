@@ -1,7 +1,7 @@
 // A project of a tree space named by its path of any depth, as every tool names one, and organize's
 // list as the tree.
-// Each part of a path is a project's ID, or the name or slug of a project in the level before it,
-// ignoring case; an ID after the first part lies in the level before it. To find a project, the
+// Each part of a path is a project's ID, or the name of a project in the level before it, ignoring
+// case; an ID after the first part lies in the level before it. To find a project, the
 // first part may name one at any depth when none at the top has its name; a path that makes a
 // project is read from the top. Of several, the one named exactly wins, then a live one; still
 // several is ambiguous, with their paths in `data.suggestions`. A part that names nothing is not
@@ -18,7 +18,6 @@ interface TreeProject {
   readonly id: string;
   /** The node it sits in: the space or another project. */
   readonly parent: string;
-  readonly slug: string;
   readonly title: string;
   readonly position: string;
   readonly archived: boolean;
@@ -34,7 +33,7 @@ export interface ListedProject extends TreeProject {
 const SUGGESTIONS = 5;
 
 const named = (project: TreeProject, wanted: string): boolean =>
-  project.slug === fold(wanted) || fold(project.title) === fold(wanted);
+  fold(project.title) === fold(wanted);
 
 /** Of the projects a name matches, the one it names: exactly by its title, then a live one. */
 function narrowed(found: readonly TreeProject[], wanted: string): readonly TreeProject[] {
@@ -87,7 +86,7 @@ const closeTo = (
 ): string[] =>
   namesOf(
     projects,
-    level.filter((p) => typoOf(fold(p.title), fold(wanted)) || typoOf(p.slug, fold(wanted))),
+    level.filter((p) => typoOf(fold(p.title), fold(wanted))),
   );
 
 function notFound(

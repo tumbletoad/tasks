@@ -3,7 +3,7 @@
 // what lies under one node; the task facts a search filters on are read from that node.
 //
 //   task      title | brief, description, outcome | sources' words, the parent's title, reference
-//   project   title | brief, description           | slug
+//   project   title | brief, description           |
 //   note      what it is on, by title | body       | author label
 //   page      title | brief, body                  | what holds it, by title, and its reference
 //
@@ -141,7 +141,7 @@ function nodeDocuments(conn: Connection, prefix: string, id: string): TreeDocume
       nodeId: id,
       title,
       body: lines([node["brief"], node["description"]]),
-      extra: str(node["slug"]),
+      extra: "",
     });
   }
   docs.push(...noteDocuments(conn, id, id, title));

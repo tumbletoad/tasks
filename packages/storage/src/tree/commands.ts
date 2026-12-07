@@ -67,7 +67,7 @@ const SQL = {
     "SELECT p.title FROM nodes p JOIN nodes g ON g.id = p.parent_id " +
     "WHERE p.id = $id AND p.kind = 'project' AND g.kind = 'project'",
   child:
-    "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND (slug = $slug OR lower(title) = $title)",
+    "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
   /** Another project in `$parent` of the name `$title`, both sides folded by SQLite alike. */
   titled:
     "SELECT archived_at FROM nodes WHERE parent_id = $parent AND kind = 'project' " +
@@ -141,12 +141,12 @@ export function findNode(tx: Tx, key: unknown): Row | undefined {
   if (key === "space") return tx.get(SQL.node, { id: tx.space.spaceId });
   const byId = tx.get(SQL.node, { id: key });
   if (byId !== undefined) return byId;
-  // A project path: each part is a project's slug or title, ignoring case and the spaces around
-  // it; a line break or a control character stays, and names no project.
+  // A project path: each part is a project's title, ignoring case and the spaces around it; a line
+  // break or a control character stays, and names no project. A slug names only a readable folder.
   let at: Row | undefined = tx.get(SQL.node, { id: tx.space.spaceId });
   for (const part of key.split("/")) {
     const wanted = part.replace(/^ +| +$/gu, "").toLowerCase();
-    at = tx.get(SQL.child, { parent: String(at?.["id"]), slug: wanted, title: wanted });
+    at = tx.get(SQL.child, { parent: String(at?.["id"]), title: wanted });
     if (at === undefined) return undefined;
   }
   return at;

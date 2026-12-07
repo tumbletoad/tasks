@@ -11,7 +11,6 @@
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, onTestFailed, test } from "vitest";
 import { AppError, findEntry } from "@ttasks/contracts";
-import { freeSlug } from "@ttasks/storage";
 import { AGENT, treeWorld, USER, type Json, type Space, type TreeWorld } from "./tree-world.ts";
 
 const LONG = 3_600_000;
@@ -91,7 +90,6 @@ const step: fc.Arbitrary<{ step: Step; sent: Sent }> = fc.record({
 interface Project {
   parent: string;
   title: string;
-  slug: string;
   archived: boolean;
 }
 
@@ -127,12 +125,11 @@ class Model {
   children(parent: string): string[] {
     return [...this.projects].filter(([, p]) => p.parent === parent).map(([id]) => id);
   }
-  /** Whether a project named `title` with `slug` is among `parent`'s, as the tree compares them. */
-  sameName(parent: string, title: string, slug: string, but?: string): boolean {
-    return this.children(parent).some((id) => {
-      const p = this.projects.get(id);
-      return id !== but && (p?.slug === slug || p?.title.toLowerCase() === title.toLowerCase());
-    });
+  /** Whether a project named `title` is among `parent`'s, as the tree compares them. */
+  sameName(parent: string, title: string, but?: string): boolean {
+    return this.children(parent).some(
+      (id) => id !== but && this.projects.get(id)?.title.toLowerCase() === title.toLowerCase(),
+    );
   }
   open(id: string): number {
     return this.tasks.filter((t) => t.open && this.above(t.under).includes(id)).length;
@@ -197,7 +194,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
       const found = (at: string, title: string) =>
         m.children(at).filter((id) => {
           const p = m.projects.get(id);
-          return p?.title.toLowerCase() === title.toLowerCase() || p?.slug === title.toLowerCase();
+          return p?.title.toLowerCase() === title.toLowerCase();
         });
       if (said instanceof AppError) {
         // Two of the same name where it looks: only a rename can make them.
@@ -225,10 +222,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
             : r["path"] === path && !m.projects.has(String(r["id"])),
         );
         const made = String(row?.["id"]);
-        // The slug the writer gives a new project: its title's, free among its siblings.
-        const held = new Set(m.children(at).map((c) => m.projects.get(c)?.slug));
-        const slug = freeSlug(title, "project", (x) => held.has(x));
-        m.projects.set(made, { parent: at, title, slug, archived: false });
+        m.projects.set(made, { parent: at, title, archived: false });
         m.made.push(made);
         at = made;
       }
@@ -260,7 +254,7 @@ async function run(s: Space, m: Model, step: Step, how: Sent, bases: string[]): 
         );
         return;
       }
-      if (p.parent !== target && m.sameName(target, p.title, p.slug, id)) {
+      if (p.parent !== target && m.sameName(target, p.title, id)) {
         expect((said as AppError).message).toBe("A project there has this name already");
         return;
       }

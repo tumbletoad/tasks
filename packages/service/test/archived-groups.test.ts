@@ -124,7 +124,7 @@ describe("[A5.archived.service.feed] an archived project reaches the page, keeps
 });
 
 describe("[A5.archived.service.where] a new project's answer says where it is: its path, and the archived level above it", () => {
-  test("a name that resolves to an archived project by slug or by an old slug: group.manage says the path and the archived level, folder.manage the path; under a live project no archived level", async () => {
+  test("a name that resolves to an archived project in any case: group.manage says the path and the archived level, folder.manage the path; under a live project no archived level", async () => {
     const archive = async (path: string) =>
       call("group.manage", { action: "archive", path, base: await asOfOf(), request_id: rid() });
     await call("group.manage", { action: "create", path: "Amber Deck", request_id: rid() });
@@ -145,8 +145,8 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
     await archive(idOf("Potting Shed"));
 
     for (const [given, top] of [
-      ["amber-deck", "Amber Deck"],
-      ["old-shed", "Potting Shed"],
+      ["amber deck", "Amber Deck"],
+      ["POTTING SHED", "Potting Shed"],
     ] as const) {
       const made = await call("group.manage", {
         action: "create",
@@ -170,7 +170,7 @@ describe("[A5.archived.service.where] a new project's answer says where it is: i
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     const added = await call("folder.manage", {
       action: "add_project",
-      under: "amber-deck",
+      under: "amber deck",
       folder,
       request_id: rid(),
     });

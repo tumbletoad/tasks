@@ -48,7 +48,7 @@ describe("[S2.tree.projects] projects at any depth on the tree's own commands", 
     expect(Number(fx.conn.prepare("SELECT last_seq FROM space").get()?.["last_seq"])).toBe(seq + 1);
   });
 
-  test("a rename changes the title and keeps the slug; the same title again changes nothing", () => {
+  test("a rename changes the title and keeps the folder's slug; the same title again changes nothing", () => {
     const home = project("Home");
     const renamed = fx.send("project.set", { project: home, title: "House" });
     expect(renamed.result).toEqual({ project: { id: home }, renamed: true });
@@ -56,7 +56,11 @@ describe("[S2.tree.projects] projects at any depth on the tree's own commands", 
     expect(
       fx.conn.prepare("SELECT slug FROM nodes WHERE id = $id").get({ id: home })?.["slug"],
     ).toBe("home");
-    expect(fx.send("project.set", { project: home, title: "House" }).status).toBe("unchanged");
+    expect(fx.send("project.set", { project: "house", title: "House" }).status).toBe("unchanged");
+    // The former name names no project, though the slug still has it.
+    expect(fx.send("project.set", { project: "Home", title: "Hut" }).error).toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 
   test("a move takes what is under it, to another project or to the top; a loop is refused", () => {
