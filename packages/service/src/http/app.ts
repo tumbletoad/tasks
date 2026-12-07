@@ -47,7 +47,7 @@ import {
 } from "@ttasks/contracts";
 import { hasControl } from "@ttasks/launch";
 import { WebSocketServer } from "ws";
-import { shownPath } from "../hub/agent-apps.ts";
+import { shownPath } from "../hub/paths.ts";
 import { errorCode, errorType } from "../hub/crash.ts";
 import { pageWayOf } from "../hub/space-ways.ts";
 import { copyOf } from "../ops/copies.ts";

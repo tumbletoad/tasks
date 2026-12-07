@@ -77,6 +77,7 @@ import {
   type SetupInput,
 } from "../setup/index.ts";
 import { agentHomeVerbs, type AgentHomesHost } from "./agent-homes.ts";
+import { shownPath } from "./paths.ts";
 import { instanceVerbs, readInstancesRecord, type InstancesHost } from "./instances.ts";
 
 export interface AgentAppsHost {
@@ -245,20 +246,6 @@ function isFolder(path: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** A path as the person reads it: the home folder as `~`. */
-export function shownPath(
-  platform: NodeJS.Platform,
-  home: string | undefined,
-  path: string,
-): string {
-  if (home === undefined || home === "") return path;
-  const p = pathOf(platform);
-  const relative = p.relative(home, path);
-  if (relative === "") return "~";
-  if (relative.startsWith("..") || p.isAbsolute(relative)) return path;
-  return `~${p.sep}${relative}`;
 }
 
 /** A home's plan, and whether it is one of several Claude Desktop files the person picks from. */
