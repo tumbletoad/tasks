@@ -759,7 +759,7 @@ export async function rootNaming(
   const platform = options.platform ?? process.platform;
   const own = await readRoot({ id: "", path: folder }, platform);
   if (own === "no_identity") return { status: "identity_unavailable" };
-  if (own === "unavailable") return { status: "unavailable" };
+  if (own === "unavailable" || own === "not_allowed") return { status: "unavailable" };
   for (const root of roots) {
     const base = await readRoot(root, platform);
     if (
