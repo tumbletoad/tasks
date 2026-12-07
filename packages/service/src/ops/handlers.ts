@@ -63,6 +63,7 @@ import {
   commandStands,
   folderKey,
   formatEntryRef,
+  folderForm,
   formatTaskRef,
   parseTaskRef,
   insideKept,
@@ -2351,7 +2352,8 @@ async function treeDrafts(
     const id = newId("p");
     groups.push({ id, title: to.title, ...(parent === space ? {} : { under: parent }) });
     made.push({ at });
-    projects.push({ id, parent, title: to.title, position: "", archived: false });
+    const slug = folderForm(to.title);
+    projects.push({ id, parent, title: to.title, slug, position: "", archived: false });
     return { ...draft, under: id };
   });
   return { list: resolved, groups, made, projects };
@@ -3605,12 +3607,10 @@ function nameNow(read: GroupRead | undefined, id: string): { name?: string } {
 /** A project's path now, as a call names it, and its name, from one read of the groups. */
 function pathNow(read: GroupRead | undefined, id: string): { path?: string; name?: string } {
   if (read === undefined) return {};
-  const tree = [...read.areas, ...read.projects].map((row): TreeProject => ({
+  const tree = [...read.areas, ...read.projects].map((row) => ({
     id: String(row["id"]),
     parent: typeof row["area_id"] === "string" ? row["area_id"] : "",
     title: String(row["title"]),
-    position: String(row["position"]),
-    archived: row["lifecycle"] !== "active",
   }));
   const project = tree.find((p) => p.id === id);
   return project === undefined ? {} : { path: projectPath(tree, project), name: project.title };

@@ -1,14 +1,15 @@
 // A project of a tree space named by its path of any depth, as every tool names one, and organize's
 // list as the tree.
 // Each part of a path is a project's ID, or the name of a project in the level before it, ignoring
-// case, or that name as a folder name; an ID after the first part lies in the level before it. A
-// renamed project answers to its new name only. To find a project, the
-// first part may name one at any depth when none at the top has its name; a path that makes a
-// project is read from the top. Of several, the one named exactly wins, then a live one; still
-// several is ambiguous, with their paths in `data.suggestions`. A part that names nothing is not
-// found, with the paths of close names in `data.suggestions` (stored names never reach a message).
-// Where a call makes a project, the parts after the last one found are new: a new one close to an
-// existing name is taken for a typo, except the last when the call asks for a project by that name.
+// case, or that name as a folder name; an ID after the first part lies in the level before it. To
+// find a project, the first part may name one at any depth when none at the top has its name; a
+// path that makes a project is read from the top. Of several, the one named exactly wins, then a
+// live one; still several is ambiguous, with their paths in `data.suggestions`. A part that names
+// nothing is not found, with the paths of close names in `data.suggestions` (stored names never
+// reach a message). A renamed project answers to its new name only: its former name, which its
+// folder keeps until a refresh, is answered with the project's path. Where a call makes a project, the parts
+// after the last one found are new: a new one that is a former name or close to an existing name is
+// refused, except the last when the call asks for a project by that name.
 import { AppError, GROUP_PAGE, PLACE_MAX } from "@ttasks/contracts";
 import { folderForm, isId } from "@ttasks/storage";
 import { way, type Face } from "./errors.ts";
@@ -20,9 +21,14 @@ interface TreeProject {
   /** The node it sits in: the space or another project. */
   readonly parent: string;
   readonly title: string;
+  /** Its folder's name among the readable files: after a rename, its former name until a refresh. */
+  readonly slug: string;
   readonly position: string;
   readonly archived: boolean;
 }
+
+/** A project as its path names it. */
+type Placed = Pick<TreeProject, "id" | "parent" | "title">;
 
 /** A project as organize's list shows it. */
 export interface ListedProject extends TreeProject {
@@ -56,9 +62,9 @@ const REF_LIKE = /^[A-Z].*-[1-9]/su;
  * holds a `/`, a sibling has the same name, the one name at the top reads as `space` or as a
  * task's reference, or the path is longer than a place takes).
  */
-export function pathOf(projects: readonly TreeProject[], project: TreeProject): string {
-  const levels: TreeProject[] = [];
-  for (let at: TreeProject | undefined = project; at !== undefined;) {
+export function pathOf(projects: readonly Placed[], project: Placed): string {
+  const levels: Placed[] = [];
+  for (let at: Placed | undefined = project; at !== undefined;) {
     levels.unshift(at);
     const parent: string = at.parent;
     at = projects.find((p) => p.id === parent);
@@ -94,6 +100,19 @@ const closeTo = (
     }),
   );
 
+/** The projects of `level` whose folder still has the name `wanted`: renamed from it. */
+const renamedFrom = (
+  projects: readonly TreeProject[],
+  level: readonly TreeProject[],
+  wanted: string,
+): string[] =>
+  namesOf(
+    projects,
+    level.filter((p) => p.slug === folderForm(wanted) && p.slug !== folderForm(p.title)),
+  );
+
+const RENAMED = "No project has this name now: the project that had it was renamed.";
+
 function notFound(
   field: string,
   suggestions: readonly string[],
@@ -114,20 +133,46 @@ function notFound(
   });
 }
 
-/** A new project's name that is close to one there: most likely that one, mistyped. */
-function closeName(field: string, close: readonly string[], face: Face): AppError {
+/** A project's former name, which names it no more. */
+const renamed = (field: string, paths: readonly string[]): AppError =>
+  new AppError({
+    code: "not_found",
+    message: RENAMED,
+    hint: "Use its new name: see the suggestions.",
+    data: { issues: [{ path: field, message: "A former name" }], suggestions: paths },
+  });
+
+/**
+ * A new project's name that is a project's former name, or close to a name there: most likely
+ * that project, renamed or mistyped.
+ */
+function closeName(field: string, close: readonly string[], face: Face, former = false): AppError {
   const tool = way(face, "group.manage", 'create "<project>/<project>"');
   const how =
     tool === undefined ? "" : face === "mcp" ? ` with ${tool} action create` : `: ${tool}`;
   return new AppError({
     code: "invalid_input",
-    message: "No project has this name, and one is close to it.",
-    hint: `Use the existing name if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
+    message: former ? RENAMED : "No project has this name, and one is close to it.",
+    hint: `${former ? "Use its new name" : "Use the existing name"} if it is the same project: see the suggestions. If it is another one, create it first${how}, then use its name.`,
     data: {
-      issues: [{ path: field, message: "Close to an existing name" }],
+      issues: [{ path: field, message: former ? "A former name" : "Close to an existing name" }],
       suggestions: close,
     },
   });
+}
+
+/** Refuses a new project's name that is a former name or close to a name in `level`. */
+function refuseNear(
+  projects: readonly TreeProject[],
+  level: readonly TreeProject[],
+  wanted: string,
+  field: string,
+  face: Face,
+): void {
+  const former = renamedFrom(projects, level, wanted);
+  if (former.length > 0) throw closeName(field, former, face, true);
+  const close = closeTo(projects, level, wanted);
+  if (close.length > 0) throw closeName(field, close, face);
 }
 
 /** Where a path leads: the last project it found (none: the space) and the parts after it. */
@@ -226,7 +271,10 @@ export function lookupProject(
   const { found, rest, level } = walk(projects, space, given, field, true);
   const missing = rest[0];
   if (missing === undefined && found !== undefined) return found;
-  throw notFound(field, missing === undefined ? [] : closeTo(projects, level, missing), face);
+  if (missing === undefined) throw notFound(field, [], face);
+  const former = renamedFrom(projects, level, missing);
+  if (former.length > 0) throw renamed(field, former);
+  throw notFound(field, closeTo(projects, level, missing), face);
 }
 
 /**
@@ -253,8 +301,7 @@ export function projectToCreate(
     const { found, rest, level } = walk(projects, space, given, field, false);
     const [missing, ...after] = rest;
     if (missing !== undefined && !isId(missing, "p")) {
-      const close = closeTo(projects, level, missing);
-      if (close.length > 0) throw closeName(field, close, face);
+      refuseNear(projects, level, missing, field, face);
       if (after.length > 0) {
         const issue = `No project "${missing}" here: only the last level of a path is made`;
         throw new AppError({
@@ -276,9 +323,8 @@ export function projectToCreate(
       data: { issues: [{ path: field, message: "No such project" }] },
     });
   }
-  // A level named only to hold the new project keeps the typo check.
-  const close = after.length > 0 ? closeTo(projects, level, first) : [];
-  if (close.length > 0) throw closeName(field, close, face);
+  // A level named only to hold the new project keeps the checks.
+  if (after.length > 0) refuseNear(projects, level, first, field, face);
   const names = [first, ...after];
   return {
     under: found?.id ?? space,

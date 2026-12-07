@@ -454,16 +454,16 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     expect(unknown.data["suggestions"]).toEqual(["open"]);
   });
 
-  test("a renamed project is found by its new title at once, and its former name is no project", async () => {
+  test("a renamed project is found by its new title at once, and its former name is told the new one", async () => {
     const [moved = ""] = created(
       submit(fx, [{ kind: "task.create", title: "Vocabword task", under: fx.areas.home }]),
     );
     send("project.set", { project: fx.areas.home, title: "Elsewhere" });
     expect(ids(await search({ q: "vocabword project:Elsewhere" }))).toEqual([moved]);
     const former = await refusal(search({ q: "vocabword project:home" }));
-    expect({ code: former.code, message: former.message }).toEqual({
+    expect({ code: former.code, suggestions: former.data["suggestions"] }).toEqual({
       code: "not_found",
-      message: "No project has this name.",
+      suggestions: ["Elsewhere"],
     });
     send("project.set", { project: fx.areas.home, title: "Home" });
   });

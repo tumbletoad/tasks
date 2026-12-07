@@ -356,7 +356,7 @@ export async function readTreeTask(
 
 const PROJECTS = {
   rows:
-    "SELECT id, parent_id, title, position, archived_at FROM nodes WHERE kind = 'project' " +
+    "SELECT id, parent_id, title, slug, position, archived_at FROM nodes WHERE kind = 'project' " +
     "ORDER BY position, id",
   /** For each project, the open tasks at any depth below it. */
   active:
@@ -417,6 +417,7 @@ async function projectsRead(served: WorkerConnection, machine: string, counted: 
       id: text(r["id"]),
       parent: text(r["parent_id"]),
       title: text(r["title"]),
+      slug: text(r["slug"]),
       position: text(r["position"]),
       archived: r["archived_at"] !== null,
     })),
