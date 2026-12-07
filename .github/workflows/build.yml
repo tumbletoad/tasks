@@ -8,7 +8,8 @@ name: build
 # accept build --installed). Windows runners are elevated, and the service refuses to run elevated,
 # so the service-backed acceptance runs on a real Windows machine instead. On macOS the app,
 # unpacked from the archive as the updater unpacks it, passes codesign's strict check and its
-# window starts.
+# window starts; then the install script and the one line install it, as the smoke job does on the
+# others.
 #
 # The archives and SHA256SUMS are kept for three days. The test signatures are not uploaded: a
 # release is built, checked and signed by release.yml.
@@ -94,6 +95,19 @@ jobs:
         if: matrix.platform == 'darwin-arm64'
         run: pnpm desktop-smoke-mac dist
 
+      # The smoke job's install, in this job: the account has few macOS runners, and this job's
+      # build is test-signed already. The real install script through each verifier path, and the
+      # tampered downloads refused (scripts/install/smoke.ts); then the one line's daily install,
+      # with TTasks.app in ~/Applications, the login service and the window, and its uninstall
+      # (tests/desktop/smoke-mac-install.ts).
+      - name: Install with the real install script, through each verifier path, and refuse the tampered downloads
+        if: matrix.platform == 'darwin-arm64'
+        run: pnpm smoke --dist dist --work "$HOME/ttasks-smoke"
+
+      - name: The one line installs the Mac app and its login service, and uninstalls
+        if: matrix.platform == 'darwin-arm64'
+        run: pnpm desktop-smoke-mac-install dist
+
       - name: The CLI's acceptance, the space verbs and the launch shim against the built version folder
         if: matrix.accept
         run: pnpm accept build --installed dist/${{ matrix.platform }}
@@ -166,7 +180,7 @@ jobs:
   # edited SHA256SUMS, a missing signature) before anything from them runs. Then, on Linux, the
   # installed acceptance against that install. Windows runners are elevated and the service
   # refuses to run elevated, so there it runs on a real Windows machine instead, as for the build
-  # job. On macOS the installer's tests run in check.yml.
+  # job. On macOS the build job runs the same install.
   smoke:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: smoke (${{ matrix.platform }})

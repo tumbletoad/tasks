@@ -2,15 +2,19 @@
 // build it upgrades from. The workflow's later jobs take everything from here, so the tag and
 // version rules are applied once, before anything is built.
 import { spawnSync } from "node:child_process";
-import { RELEASE_PLATFORMS } from "../build/platforms.ts";
+import { PLATFORMS, type Platform } from "../build/platforms.ts";
 import { keyLinesIn, Refusal } from "./release.ts";
 import { rehearsalVersion, releaseTag, releaseVersionProblem } from "./version.ts";
 
-/** The runner each released platform builds on: its own, so the runtime gate runs there. */
-const RUNNERS: Readonly<Record<string, string>> = {
+/**
+ * The runner each released platform builds on: its own, so the runtime gate runs there (and the
+ * Mac app is signed with codesign, which only macOS has).
+ */
+const RUNNERS: Readonly<Record<Platform, string>> = {
   "linux-x64": "ubuntu-24.04",
   "linux-arm64": "ubuntu-24.04-arm",
   "win-x64": "windows-2025",
+  "darwin-arm64": "macos-15",
 };
 
 export type Mode = "rehearsal" | "release";
@@ -117,12 +121,12 @@ export function planRun(options: {
     if (ref.startsWith("-")) throw new Refusal(`${ref} is not a commit or tag`);
   }
   const builds = (which: Build["which"], at: string, version: string): Build[] =>
-    RELEASE_PLATFORMS.map((platform) => ({
+    PLATFORMS.map((platform) => ({
       which,
       commit: at,
       version,
       platform,
-      os: RUNNERS[platform] ?? "",
+      os: RUNNERS[platform],
     }));
   if (mode === "release") {
     const tag = options.ref;

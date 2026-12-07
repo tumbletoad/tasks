@@ -31,7 +31,7 @@ export interface ServiceNames {
 }
 
 /** A placeholder until the naming effort picks a reverse-DNS prefix. */
-const LABEL_PREFIX = "local";
+export const LABEL_PREFIX = "local";
 
 /** The names of an install's OS entries: plain for the daily install, with the ID for a separate one. */
 export function serviceNames(installId: string, separate: boolean): ServiceNames {

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { writeTarGz, writeZip } from "../build/archive.ts";
-import { archiveName, RELEASE_PLATFORMS, type Platform } from "../build/platforms.ts";
+import { archiveName, PLATFORMS, type Platform } from "../build/platforms.ts";
 import {
   opensshPublicKey,
   parseOpensshPublicKey,
@@ -686,7 +686,7 @@ describe("[A2.3.12.8.build.release-rehearsal] a rehearsal signs what a release w
 
   test("a rehearsal of every platform holds exactly the files a release would, by their rehearsal names", () => {
     const version = "0.1.0-rehearsal.5.1";
-    const folder = folderOf("rehearsal-files", version, [...RELEASE_PLATFORMS], []);
+    const folder = folderOf("rehearsal-files", version, [...PLATFORMS], []);
     rehearsalSign(folder, [RELEASE_KEY_PLACEHOLDER]);
     checkRehearsalFiles(folder, version);
     writeFileSync(join(folder, "notes.txt"), "not a release file");
@@ -791,14 +791,14 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
     // An annotated tag, as `git tag -a` and GitHub's page make them, names the same commit.
     git("tag", "-a", "-m", "0.1.0", "v0.1.0", first);
     expect(release("v0.2.0")).toMatchObject({ version: "0.2.0", tag: "v0.2.0", commit: second });
-    expect(release("v0.2.0").builds.map((b) => b.platform)).toEqual(RELEASE_PLATFORMS);
+    expect(release("v0.2.0").builds.map((b) => b.platform)).toEqual(PLATFORMS);
     expect(release("v0.1.0")).toMatchObject({ version: "0.1.0", commit: first });
 
     const rehearsal = planRun({ root: repo, mode: "rehearsal", ref: second, run: 7 });
     expect(rehearsal.version).toBe("0.2.0-rehearsal.7.1");
     // The newest release tag before the commit.
     expect(rehearsal.previous).toEqual({ commit: first, version: "0.1.0-rehearsal.7.0" });
-    expect(rehearsal.builds).toHaveLength(6);
+    expect(rehearsal.builds).toHaveLength(PLATFORMS.length * 2);
   });
 
   test("a rehearsal across a change of the product's identifier installs fresh only, and says why", () => {
@@ -818,7 +818,7 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
     const renamed = commit("0.2.0");
     const across = planRun({ root: repo, mode: "rehearsal", ref: renamed, base: first, run: 3 });
     expect(across.previous).toBeUndefined();
-    expect(across.builds.map((b) => b.which)).toEqual(RELEASE_PLATFORMS.map(() => "current"));
+    expect(across.builds.map((b) => b.which)).toEqual(PLATFORMS.map(() => "current"));
     expect(across.freshOnly).toMatch(/product before and this one is after.*installs fresh only/);
     expect(planOutputs(across)).toContain("previous_version=\n");
     const along = planRun({ root: repo, mode: "rehearsal", ref: same, base: first, run: 3 });
@@ -974,7 +974,7 @@ describe("[A2.3.12.8.build.release-tag] a version tag starts a release only when
   });
 
   test("publishing makes the draft, uploads every file, checks them downloaded back, and only then publishes", () => {
-    const folder = folderOf("publish-run", "0.2.0", [...RELEASE_PLATFORMS]);
+    const folder = folderOf("publish-run", "0.2.0", [...PLATFORMS]);
     ciSign(folder);
     const commit = "c".repeat(40);
     /** GitHub as the publish step sees it: the tag on `commit`, and `published` released before. */
@@ -1249,7 +1249,7 @@ describe("[A2.3.12.8.build.release-settings] a release is refused when the repos
 describe("[A2.3.12.8.build.release-files] the signing job signs exactly the archives its builds checked, and a draft is published only when every file verifies", () => {
   test("gathers one archive per platform, each matching its own build's SHA256SUMS", () => {
     const from = join(work, "artifacts");
-    for (const platform of RELEASE_PLATFORMS) {
+    for (const platform of PLATFORMS) {
       // As download-artifact lays them out: one folder per build job's artifact.
       const name = archiveName("0.2.0", platform);
       const data = archive("0.2.0", platform, [pinned]);
@@ -1264,7 +1264,7 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
     }
     const out = join(work, "gathered");
     expect(gatherArchives({ from, prefix: "unsigned-current-", version: "0.2.0", out })).toEqual(
-      RELEASE_PLATFORMS.map((p) => archiveName("0.2.0", p)).sort(),
+      PLATFORMS.map((p) => archiveName("0.2.0", p)).sort(),
     );
     // A changed archive, or a missing platform, gathers nothing.
     const changed = join(from, "unsigned-current-linux-x64", archiveName("0.2.0", "linux-x64"));
@@ -1284,12 +1284,12 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
         version: "0.2.0",
         out: join(work, "gathered-3"),
       }),
-    ).toThrow(/not ttasks-0.2.0-linux-arm64/);
+    ).toThrow(/not ttasks-0.2.0-darwin-arm64/);
     expect(existsSync(join(work, "gathered-2"))).toBe(false);
   });
 
   test("a signed release folder holds exactly the release's files and verifies before publishing; a changed archive, a missing or an extra file does not", () => {
-    const folder = folderOf("publish", "0.2.0", [...RELEASE_PLATFORMS]);
+    const folder = folderOf("publish", "0.2.0", [...PLATFORMS]);
     ciSign(folder);
     // Signing writes exactly what a release holds, by the names an updater looks for.
     expect(readdirSync(folder).sort()).toEqual(releaseAssets("0.2.0"));
@@ -1301,6 +1301,7 @@ describe("[A2.3.12.8.build.release-files] the signing job signs exactly the arch
       "install-0.2.0.sh",
       "install.ps1",
       "install.sh",
+      "ttasks-0.2.0-darwin-arm64.tar.gz",
       "ttasks-0.2.0-linux-arm64.tar.gz",
       "ttasks-0.2.0-linux-x64.tar.gz",
       "ttasks-0.2.0-win-x64.zip",
@@ -1375,5 +1376,18 @@ describe("[A2.3.12.8.build.release-notes] the release's text gives a command a p
     expect(required.length).toBeGreaterThan(0);
     for (const name of required) expect(command).toMatch(new RegExp(` -${name} \\S`));
     expect(command).toMatch(/ -Source \.$/);
+  });
+
+  test("every system a release has an archive for is named above a one line", () => {
+    const system: Readonly<Record<Platform, string>> = {
+      "linux-x64": "Linux",
+      "linux-arm64": "Linux",
+      "win-x64": "Windows",
+      "darwin-arm64": "Mac",
+    };
+    const text = notes("owner/repo", "1.2.3");
+    for (const platform of PLATFORMS) {
+      expect(text).toMatch(new RegExp(`On [^\\n]*\\b${system[platform]}\\b[^\\n]*in one line`));
+    }
   });
 });

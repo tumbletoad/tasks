@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ARCHIVE_NAME, archiveName, RELEASE_PLATFORMS, type Platform } from "../build/platforms.ts";
+import { ARCHIVE_NAME, archiveName, PLATFORMS, type Platform } from "../build/platforms.ts";
 import { SUMS_FILE } from "../build/signing.ts";
 import { sumsDigest } from "../../packages/service/src/version/release.ts";
 import { Refusal } from "./release.ts";
@@ -22,7 +22,7 @@ export function gatherArchives(options: {
   readonly version: string;
   readonly platforms?: readonly Platform[];
 }): string[] {
-  const platforms = options.platforms ?? RELEASE_PLATFORMS;
+  const platforms = options.platforms ?? PLATFORMS;
   if (existsSync(options.out)) throw new Refusal(`${options.out} exists: gather makes it itself.`);
   const folders = readdirSync(options.from)
     .filter((name) => name.startsWith(options.prefix))

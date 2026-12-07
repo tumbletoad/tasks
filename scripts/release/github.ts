@@ -19,7 +19,7 @@ import {
   releaseAssets,
   verifyRelease,
 } from "../../packages/service/src/version/release.ts";
-import { archiveName, RELEASE_PLATFORMS } from "../build/platforms.ts";
+import { archiveName, PLATFORMS } from "../build/platforms.ts";
 import {
   parseOpensshPublicKey,
   RAW_SIGNATURE,
@@ -250,18 +250,21 @@ export function releaseReadiness(repo: string, version: string, gh: Gh = runGh):
 }
 
 /**
- * The release's own text, above GitHub's generated list of the pull requests it holds. Linux: the
- * one line, by this release's exact tag. Windows: its own one line by the exact tag, then the
- * installer from a folder of the release's files with the command that runs it, and what Windows
- * does with a program that is not signed.
+ * The release's own text, above GitHub's generated list of the pull requests it holds. Linux and
+ * macOS: the one line, by this release's exact tag, and what macOS refuses of an app that is not
+ * notarised. Windows: its own one line by the exact tag, then the installer from a folder of the
+ * release's files with the command that runs it, and what Windows does with a program that is not
+ * signed.
  */
 export const notes = (repo: string, version: string): string =>
   [
-    `On Linux, install ${PRODUCT_NAME} ${version} in one line:`,
+    `On Linux, or in Terminal on a Mac with Apple silicon, install ${PRODUCT_NAME} ${version} in one line:`,
     "",
     "```sh",
     `curl -fsSL https://github.com/${repo}/releases/download/${releaseTag(version)}/install.sh | sh`,
     "```",
+    "",
+    `On a Mac it puts ${PRODUCT_NAME} in \`~/Applications\`. ${NOT_NOTARISED_ON_MAC}`,
     "",
     `On Windows, install ${PRODUCT_NAME} ${version} in one line in PowerShell:`,
     "",
@@ -283,6 +286,9 @@ export const notes = (repo: string, version: string): string =>
 /** What checks the release's signature on a Windows without OpenSSH: said wherever the order of the checks is. */
 export const WINDOWS_VERIFIER =
   "On Windows without OpenSSH, the archive's own Node checks that signature, and only once Windows has confirmed it is the OpenJS Foundation's signed program.";
+
+/** What macOS does with an app that is not notarised: said wherever a person installs it. */
+export const NOT_NOTARISED_ON_MAC = `${PRODUCT_NAME}'s Mac app is not signed by an Apple developer or notarised. What the one-line install puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.`;
 
 /** What Windows does with a program that is not signed: said wherever a person installs it. */
 export const UNSIGNED_ON_WINDOWS = `${PRODUCT_NAME}'s programs for Windows are not signed. Microsoft Defender scans them as it scans any program. Where Smart App Control is on (Windows Security, App & browser control), Windows refuses programs that are neither signed nor known to Microsoft, so it can stop ${PRODUCT_NAME} from starting, and says so in its own notice.`;
@@ -381,7 +387,7 @@ export function checkReleaseFolder(
   if (signer === undefined) {
     throw new Refusal(`${SUMS_FILE} is not signed in both formats by a pinned release key.`);
   }
-  for (const platform of RELEASE_PLATFORMS) {
+  for (const platform of PLATFORMS) {
     const archive = join(dist, archiveName(version, platform));
     try {
       verifyRelease(archive, pinned, platform);
