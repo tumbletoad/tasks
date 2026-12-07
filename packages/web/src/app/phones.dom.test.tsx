@@ -32,8 +32,8 @@ const PHONE = {
 
 /** The next answer to these actions fails as a save that did not reach the disk. */
 const failNext = new Set<string>();
-/** Requests for these actions never reach the service. */
-const lost = new Set<string>();
+/** The next request for these actions never reaches the service. */
+const lostNext = new Set<string>();
 /** The next answer to Run waits for this. */
 let holdRun: Promise<void> | undefined;
 
@@ -65,7 +65,7 @@ beforeEach(() => {
   posted.length = 0;
   phones = [PHONE];
   failNext.clear();
-  lost.clear();
+  lostNext.clear();
   holdRun = undefined;
   vi.stubGlobal(
     "fetch",
@@ -73,7 +73,7 @@ beforeEach(() => {
       const action = url.split("/").pop() ?? "";
       const body = JSON.parse(init.body) as Record<string, unknown>;
       posted.push({ action, body });
-      if (lost.has(action)) throw new TypeError("Failed to fetch");
+      if (lostNext.delete(action)) throw new TypeError("Failed to fetch");
       if (action === "phone_rights") await holdRun;
       const failed = failNext.delete(action);
       const result = answer(action, body, failed);
@@ -198,13 +198,12 @@ describe("[S5.phones.web] Settings > Phones", () => {
 
   test("a Remove that never reached the service changes nothing on screen, and Remove is there again", async () => {
     await render();
-    lost.add("phone_remove");
+    lostNext.add("phone_remove");
     await press(button("Remove Fixture phone"));
     const dialog = document.querySelector('[role="alertdialog"]');
     if (dialog === null) throw new Error("no confirmation");
     await press(button("Remove", dialog));
-    // Sent, and once more as its connection was lost.
-    expect(posted.filter((p) => p.action === "phone_remove")).toHaveLength(2);
+    expect(posted.filter((p) => p.action === "phone_remove")).toHaveLength(1);
     expect(container.textContent).toContain("Fixture phone");
     expect(container.textContent).not.toContain("Removed");
     expect(button("Remove Fixture phone")).toBeDefined();
