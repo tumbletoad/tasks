@@ -418,8 +418,10 @@ lists only what is built; each section ends with its limits.
   it puts TTasks in `~/Applications`, where Spotlight, Launchpad and a Dock pin find it through
   every update, and adds one line to an ordinary `~/.zprofile` when zsh would not find `ttasks`.
 - Agent setup shows what it will change first, changes only its own entry and removes only what it
-  wrote; a file changed since you were shown it is left alone. What it asks you to do by hand is a
-  file and an entry, never a command.
+  wrote; a file whose servers changed since you were shown it is left alone. An app that saves its
+  own settings elsewhere in the file does not stop it, unless it saves again during each of setup's
+  three tries to write; trying again then works. What it asks you to do by hand is a file and an
+  entry, never a command.
 - Turning an agent app's tools off takes its access away first, also when its entry cannot be
   changed.
 - An update tries the new version on each space open for changes first: when one does not pass,
@@ -455,6 +457,8 @@ lists only what is built; each section ends with its limits.
 - On a Windows account whose programs always run as administrator (User Account Control off, or the
   built-in Administrator), the service refuses to run and `ttasks uninstall` stops at its service
   step: TTasks neither runs nor uninstalls there.
+- Codex and Claude Desktop take no lock TTasks can wait for: a save they make in the instant agent
+  setup puts their file in place is lost.
 - Rolling back does not undo a space's upgrade.
 - An update's trial does not cover changes made after its copy was taken.
 - `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on a
