@@ -113,7 +113,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     await expect(note).toContainText(`This is a copy of ${name} restored `);
     await expect(note).toContainText("from the backup manual-");
     await expect(note).toContainText("copy-1");
-    await expect(note).toContainText(`space close ${name}`);
+    await expect(note).toContainText("close it with Close in the space list");
     await expect(note).toContainText(`space claim ${name}`);
     await pictures(page, "copy-restored", async () => {
       await page.evaluate(() => {

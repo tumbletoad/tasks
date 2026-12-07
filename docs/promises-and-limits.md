@@ -142,7 +142,8 @@ lists only what is built; each section ends with its limits.
 ## Your spaces on this computer
 
 - A space you open stays on the list and opens again after a restart; one you close stays closed.
-  TTasks never takes a space off its list by itself.
+  TTasks never takes a space off its list by itself. Closing a space, from the space menu or with
+  `ttasks space close`, changes nothing in its folder.
 - One copy of a space is open at a time: opening another is refused, saying what is open and how to
   switch.
 - A space another computer used last says so. Use it on this computer (`ttasks space claim`) backs
@@ -305,6 +306,8 @@ lists only what is built; each section ends with its limits.
   so two agents never write one conversation, and a Continue that cannot open stops nothing.
 - Stop ends the agent and everything it started, and the run is called ended only once none of it is
   left; until then, the task's next run waits.
+- Closing a space ends its background runs. Close in the space menu asks first when any are
+  working.
 - A run is done when its work is: work it left in the background holds it until the agent reported,
   and a server it left running holds it until you stop it.
 - A Claude Code run gets TTasks's tools in a file in its folder, whose ticket opens your space only

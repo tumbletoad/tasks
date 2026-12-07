@@ -218,6 +218,15 @@ function madeSpace(value: unknown): MadeSpace {
   };
 }
 
+/** A closed space: its ID, its name, and its folder as Open folder takes it. */
+export interface ClosedSpace {
+  readonly id: string;
+  readonly name: string;
+  readonly folder: string;
+  /** A restart may open it again: why, and what to do. */
+  readonly notRemembered?: string;
+}
+
 /** What a space is after an action of the page's on it: its state, and the copy served now. */
 export interface WayOutAnswer {
   readonly id: string;
@@ -546,6 +555,40 @@ export class Api {
   ): Promise<WayOutAnswer> {
     const route = action === "recover" ? "recover" : "again";
     return wayOutAnswer(await this.#result(`/api/v1/space/${route}`, { space, folder, action }));
+  }
+
+  /**
+   * Close (`ttasks space close`): the space `space`, as the copy `copy` the page showed when it is
+   * served. Its folder stays as it is; the service refuses when that is no longer the space. With
+   * background runs of the space working and no `stop`, it closes nothing and answers how many;
+   * with `stop` it closes the space, and the runs end. Closed, it answers with the space's name,
+   * its folder as Open folder takes it, and the line when a restart may open it again.
+   */
+  async closeSpace(
+    space: string,
+    copy: string | undefined,
+    stop = false,
+  ): Promise<ClosedSpace | { id: string; runs: number }> {
+    const reply = await this.#result<{
+      name?: unknown;
+      folder?: unknown;
+      runs?: unknown;
+      not_remembered?: unknown;
+    }>("/api/v1/space/close", {
+      space,
+      ...(copy === undefined ? {} : { copy }),
+      ...(stop ? { stop } : {}),
+    });
+    if (typeof reply.runs === "number") return { id: space, runs: reply.runs };
+    if (typeof reply.folder !== "string") throw new Error("The service named no folder");
+    return {
+      id: space,
+      name: typeof reply.name === "string" ? reply.name : "",
+      folder: reply.folder,
+      ...(typeof reply.not_remembered === "string" && reply.not_remembered.length <= 2000
+        ? { notRemembered: reply.not_remembered }
+        : {}),
+    };
   }
 
   /** The spaces in the folder new spaces go to that this machine does not list. */

@@ -4,6 +4,10 @@
 // view, feed and drafts. Each space has Make default, and the machine's default carries a mark.
 // The default decides only what a new tab (`/`) and an unbound CLI call open.
 //
+// Close is `ttasks space close`: the space leaves the list and its folder stays as it is, and a
+// toast offers to open it again (closed.tsx). A tab that showed it goes where a new tab goes. With
+// background runs of the space working, Close asks first, since closing stops them.
+//
 // A space whose backups are not working (its daily backup failed, or the newest one does not
 // restore) has a quiet mark on the trigger and a note in the popover that says what to run. The
 // list is read when the switcher appears, each time it opens, when the tab is shown again and every
@@ -21,6 +25,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
 import { SignedOut } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
+import { keepClosed, useSayClosed } from "./closed.tsx";
+import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { useAuth, useMachineApi } from "./session.tsx";
@@ -35,6 +41,7 @@ import {
   listSpaces,
   makeDefault,
   notOpen,
+  type SpaceItem,
   type SpaceList,
 } from "./spaces.ts";
 import css from "./SpaceSwitcher.module.css";
@@ -43,6 +50,7 @@ import { classes } from "./css.ts";
 import { dimMotion, surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
+  "asked",
   "attention",
   "default",
   "dialog",
@@ -61,7 +69,7 @@ const styles = classes(css, [
   "adds",
   "where",
 ]);
-const sheet = classes(setup, ["dialog", "modal", "overlay"]);
+const sheet = classes(setup, ["dialog", "modal", "overlay", "lead", "secondary"]);
 
 const RELIST_MS = 5 * 60_000;
 
@@ -82,9 +90,12 @@ export function SpaceSwitcher({
   const api = useMachineApi();
   const auth = useAuth();
   const say = useToast();
+  const failure = useFailure();
+  const sayClosed = useSayClosed();
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
+  const [asking, setAsking] = useState<{ item: SpaceItem; runs: number } | undefined>(undefined);
   const found = useFoundSpaces(api, adding !== undefined);
   const navigate = useNavigate();
 
@@ -142,6 +153,36 @@ export function SpaceSwitcher({
         },
         (error: unknown) => {
           if (!failed(error)) say(t("space.defaultFailed"));
+        },
+      )
+      .finally(() => {
+        setBusy(undefined);
+      });
+  };
+
+  const closeSpace = (item: SpaceItem, stop = false) => {
+    setBusy(item.id);
+    api
+      .closeSpace(item.id, item.copy, stop)
+      .then(
+        (closed) => {
+          if ("runs" in closed) {
+            setAsking({ item, runs: closed.runs });
+            return;
+          }
+          const named = { ...closed, name: closed.name || item.name };
+          if (item.id === space) {
+            keepClosed(named);
+            location.assign("/");
+            return;
+          }
+          sayClosed(named, load);
+          load();
+        },
+        (error: unknown) => {
+          const said = failure(error, t("space.closeFailed"));
+          if (said !== undefined) say(said);
+          load();
         },
       )
       .finally(() => {
@@ -223,6 +264,18 @@ export function SpaceSwitcher({
                               {t("space.makeDefault")}
                             </Button>
                           )}
+                          <Button
+                            className={styles.make}
+                            data-part="space-close"
+                            isDisabled={busy !== undefined}
+                            aria-label={t("space.closeFor", { name: item.name })}
+                            onPress={() => {
+                              close();
+                              closeSpace(item);
+                            }}
+                          >
+                            {t("space.close")}
+                          </Button>
                           {item.restored === undefined ? null : (
                             <span className={styles.where} data-machine="" dir="auto">
                               {t("space.restoredIn", {
@@ -320,6 +373,44 @@ export function SpaceSwitcher({
           </Dialog>
         </Modal>
       </ModalOverlay>
+      {asking === undefined ? null : (
+        <ModalOverlay
+          ref={dimMotion}
+          className={sheet.overlay}
+          isOpen
+          isDismissable
+          onOpenChange={(open) => {
+            if (!open) setAsking(undefined);
+          }}
+        >
+          <Modal className={sheet.modal}>
+            <Dialog
+              className={sheet.dialog}
+              role="alertdialog"
+              aria-label={t("space.closeFor", { name: asking.item.name })}
+            >
+              <p className={sheet.lead} dir="auto">
+                {t("space.closeRuns", { count: asking.runs, name: asking.item.name })}
+              </p>
+              <div className={styles.asked}>
+                <Button className={sheet.secondary} slot="close">
+                  {t("space.closeCancel")}
+                </Button>
+                <Button
+                  className={sheet.secondary}
+                  data-part="space-close-confirm"
+                  onPress={() => {
+                    setAsking(undefined);
+                    closeSpace(asking.item, true);
+                  }}
+                >
+                  {t("space.close")}
+                </Button>
+              </div>
+            </Dialog>
+          </Modal>
+        </ModalOverlay>
+      )}
     </>
   );
 }

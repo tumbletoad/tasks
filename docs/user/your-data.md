@@ -41,8 +41,8 @@ Backups sit beside it, in `~/.ttasks-backups`. See [Backups and restore](./backu
 
 ## A space from another computer
 
-On the old computer, close the space first with `ttasks space close <space>`: a copy of an open
-space can miss its latest changes. Copy the whole folder to this computer, then choose **Open
+On the old computer, close the space first: **Close** beside it in the space menu, or
+`ttasks space close <space>`. A copy of an open space can miss its latest changes. Copy the whole folder to this computer, then choose **Open
 folder** in the space menu, or **I already have a space** on a first start. TTasks says the space
 was used last on another computer and offers **Use it on this computer**.
 

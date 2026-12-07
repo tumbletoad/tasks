@@ -22,6 +22,7 @@
 //   POST /api/v1/space/refresh  Settings: the readable files refreshed (`ttasks view rebuild`)
 //   POST /api/v1/space/again    Try again, or Try the upgrade again, of a space not open
 //   POST /api/v1/space/recover  Recover a space a crash left with an unfinished change
+//   POST /api/v1/space/close    Close a space (`ttasks space close`): its folder stays as it is
 //   POST /api/v1/machine/pref    Settings: set or reset a machine preference of the page's
 //   POST /api/v1/machine/terminal  Settings: Open's terminal, and with `app` the choice of one
 //   POST /api/v1/machine/folders   the folder chooser: the folders in a folder here, by name
@@ -194,6 +195,8 @@ export interface UiSpaces {
   readonly again: UiVerb;
   /** Recover: `space/recover` of the folder the page shows. */
   readonly recover: UiVerb;
+  /** Close: `space/close` of the copy the page shows. */
+  readonly close: UiVerb;
 }
 
 /** This machine's agent apps: what was found and each switch, and the switches turned over. */
@@ -1002,7 +1005,8 @@ export class HttpApp {
         action === "refresh" ||
         action === "claim" ||
         action === "again" ||
-        action === "recover"
+        action === "recover" ||
+        action === "close"
       ) {
         const verbs = this.options.spaces;
         if (verbs === undefined) {
@@ -1013,8 +1017,10 @@ export class HttpApp {
           });
         }
         const result = await verbs[action](input);
-        // A space opened, claimed or recovered: tabs waiting on it look again.
-        if (["create", "open", "claim", "again", "recover"].includes(action)) this.feed.poke();
+        // A space opened, claimed, recovered or closed: tabs of it look again.
+        if (["create", "open", "claim", "again", "recover", "close"].includes(action)) {
+          this.feed.poke();
+        }
         this.#json(res, port, 200, { result });
         return;
       }

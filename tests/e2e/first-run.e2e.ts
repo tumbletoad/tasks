@@ -908,8 +908,8 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
   });
 });
 
-test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space and Open folder", () => {
-  test("New space makes one and goes to it; Open folder serves a space folder and goes to it @one-browser", async ({
+test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open folder and Close", () => {
+  test("New space makes one and goes to it; Open folder serves a space folder and goes to it; Close takes a space off the list, keeps its folder, and Open folder offers it again @one-browser", async ({
     page,
     fresh,
   }) => {
@@ -932,6 +932,100 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space and O
     // Mira, made at the first start and forgotten since: its folder holds it still.
     await open.getByRole("combobox", { name: "Folder" }).fill(join(fresh.spaces, "mira"));
     await open.getByRole("button", { name: "Open", exact: true }).click();
+    await showsSpace(page, "Mira");
+
+    // Close of another space: it leaves the list, the tab stays where it is, and the toast's Open
+    // again brings it back.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const list = page.getByRole("dialog", { name: "Spaces on this machine" });
+    const toast = page.locator('[data-part="toast-text"]');
+    const again = page.getByRole("button", { name: "Open again" });
+    const close = async (shown: string, name: string) => {
+      const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
+      await spaceSwitcher(page, shown).click();
+      await listed;
+      await list.getByRole("button", { name: `Close ${name}` }).click();
+    };
+    const widths = async (name: string) => {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await picture(page, `${name}-${String(width)}.png`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    };
+    const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
+    await spaceSwitcher(page, "Mira").click();
+    await listed;
+    await widths("close-menu");
+    await page.keyboard.press("Escape");
+
+    // With background runs of the space working, Close asks first, and Cancel closes nothing. A
+    // browser test starts no agent, so the service's first answer is stood in for.
+    await page.route("**/api/v1/space/close", async (route) => {
+      const sent = route.request().postDataJSON() as { space: string; stop?: boolean };
+      if (sent.stop === true) return route.fallback();
+      return route.fulfill({ json: { result: { id: sent.space, closed: false, runs: 2 } } });
+    });
+    const asked = page.getByRole("alertdialog", { name: "Close Garden" });
+    await close("Mira", "Garden");
+    await expect(asked).toContainText(
+      "2 background runs are working in Garden. Closing it stops them.",
+    );
+    await widths("close-runs");
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await expect(asked).toHaveCount(0);
+    await spaceSwitcher(page, "Mira").click();
+    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({ timeout: SLOW_MS });
+    await page.keyboard.press("Escape");
+    await close("Mira", "Garden");
+    await asked.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(toast).toHaveText("Closed Garden.");
+    await page.unroute("**/api/v1/space/close");
+    await widths("close-toast");
+    expect(readFileSync(join(fresh.spaces, "garden", "space.json"), "utf8")).not.toBe("");
+    await again.click();
+    await showsSpace(page, "Mira");
+    await spaceSwitcher(page, "Mira").click();
+    await expect(list.getByRole("link", { name: "Garden" })).toBeVisible({ timeout: SLOW_MS });
+    await page.keyboard.press("Escape");
+
+    // Close of the tab's own space, two others open and no default: the tab lands where the person
+    // chooses, which says what was closed and opens it again.
+    await close("Mira", "Mira");
+    const closedLine = page.locator('[data-part="closed-space"]');
+    await expect(closedLine).toContainText("Closed Mira.");
+    await expect(page.getByText("Choose a space.")).toBeVisible();
+    await widths("close-own-choose");
+    await again.click();
+    await showsSpace(page, "Mira");
+
+    // One other open: the tab lands in it, and the toast says what was closed.
+    await close("Mira", "Garden");
+    await expect(toast).toHaveText("Closed Garden.");
+    await close("Mira", "Mira");
+    await showsSpace(page, "Studio");
+    await expect(toast).toHaveText("Closed Mira.");
+    await widths("close-own-lands");
+    await again.click();
+    await showsSpace(page, "Mira");
+
+    // The last open space: the welcome says what was closed and opens it again, and offers the
+    // others it found by name, each once.
+    await close("Mira", "Studio");
+    await expect(toast).toHaveText("Closed Studio.");
+    await close("Mira", "Mira");
+    await expect(closedLine).toContainText("Closed Mira.", { timeout: SLOW_MS });
+    await expect(page.getByRole("button", { name: "Open Garden" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Studio" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Mira" })).toHaveCount(0);
+    await widths("close-last");
+    // The folder chooser offers it with the others.
+    await page.getByRole("button", { name: "I already have a space" }).click();
+    for (const name of ["Mira", "Garden", "Studio"]) {
+      await expect(page.getByRole("button", { name: `Open ${name}` })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await again.click();
     await showsSpace(page, "Mira");
   });
 });
