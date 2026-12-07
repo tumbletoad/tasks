@@ -216,8 +216,8 @@ export interface HomeView {
   readonly sha256: string | null;
   /**
    * What a write into the file is bound to, so it writes what the preview showed: the servers'
-   * table for Claude Code, which saves its own state into the rest of the file while a session
-   * runs, the whole file for the other apps. Null when there is no file.
+   * table, which the entry goes into. The apps save their own settings and state into the rest of
+   * the file while they run. Null when the file cannot be read.
    */
   readonly digest: string | null;
   /** Whether the servers' table (`mcpServers`, `mcp_servers`) exists. */
@@ -842,7 +842,7 @@ function readJson(
   };
 }
 
-function readToml(text: string): { parent: boolean; entry: unknown } | Refusal {
+function readToml(text: string): { parent: boolean; entry: unknown; table?: unknown } | Refusal {
   // A file another tool generates: a comment near its top says so.
   if (markedAsGenerated(text, "toml")) return "managed";
   const parsed = parseToml(text);
@@ -869,7 +869,7 @@ function readToml(text: string): { parent: boolean; entry: unknown } | Refusal {
   const value = parsed.doc[servers];
   if (value === undefined) return { parent: false, entry: undefined };
   if (!isTable(value)) return "wrong_type";
-  return { parent: true, entry: value[MCP_SERVER_KEY] };
+  return { parent: true, entry: value[MCP_SERVER_KEY], table: value };
 }
 
 /** Reads and judges a home's file (readText's checks, then the app's format). Never writes. */
@@ -880,23 +880,17 @@ function readHomeFile(home: AgentHome): FileRead {
   if (read.kind !== "text") return read;
   const judged = row.format === "toml" ? readToml(read.text) : readJson(read.text, row.servers);
   if (typeof judged === "string") return refused(judged);
-  const { parent, entry } = judged;
-  const table = "table" in judged ? judged.table : undefined;
-  const digest = home.app === "claude-code" ? tableDigest(table) : read.sha256;
-  return { ...read, kind: "read", parent, entry, digest };
+  const { parent, entry, table } = judged;
+  return { ...read, kind: "read", parent, entry, digest: tableDigest(table) };
 }
 
-/** Claude Code's servers' table, as a write into its file is bound to it (HomeView `digest`). */
+/** A file's servers' table, as a write into the file is bound to it (HomeView `digest`). */
 const tableDigest = (table: unknown): string =>
   sha256(Buffer.from(JSON.stringify(table ?? null), "utf8"));
 
-/** HomeView `digest` of a file as read: Claude Code's file that is not there has no servers yet. */
-const digestOf = (home: AgentHome, read: FileRead): string | null =>
-  read.kind === "read"
-    ? read.digest
-    : read.kind === "missing" && home.app === "claude-code"
-      ? tableDigest(undefined)
-      : null;
+/** HomeView `digest` of a file as read: a file that is not there has no servers yet. */
+const digestOf = (read: FileRead): string | null =>
+  read.kind === "read" ? read.digest : read.kind === "missing" ? tableDigest(undefined) : null;
 
 /**
  * T3's settings, read-only through the same reader: the provider instances of
@@ -965,7 +959,7 @@ function inspectHome(home: AgentHome, record: HomeRecord | undefined): HomeView 
   const base = {
     home,
     sha256: read.kind === "read" ? read.sha256 : null,
-    digest: digestOf(home, read),
+    digest: digestOf(read),
     parent: read.kind === "read" && read.parent,
     ...(read.kind === "read" && read.entry !== undefined ? { entry: read.entry } : {}),
     ...(record === undefined ? {} : { record }),
@@ -1523,8 +1517,8 @@ export function planOf(input: SetupInput, views: readonly HomeView[], space: str
  * preview prints and `--apply --plan` checks again under the lock, so apply does exactly what the
  * preview showed or refuses. It covers the space, each settings file with its home, instance,
  * account, hosts, space and access (everything the home's row names, and whether apply gives it),
- * its state, what a write there is bound to (HomeView `digest`: for Claude Code its servers' table,
- * which its own saves elsewhere in the file leave as it is) and, for a change, the exact entry.
+ * its state, what a write there is bound to (HomeView `digest`: its servers' table, which the app's
+ * own saves elsewhere in the file leave as it is) and, for a change, the exact entry.
  * `blocks` is the instruction block's part of the plan (block.ts `blockCanonical`), when the plan
  * holds that part.
  */
@@ -1768,8 +1762,8 @@ interface NotWritten {
  * Writes the file's record (`applying`, with the entry as setup intends it, and `gives_access` when
  * its apply asks for the home's access), then the entry into the file as it is now: a new one, or
  * setup's own written again in its place (a repair). The file must still be as the preview showed
- * it (HomeView `digest`): Claude Code's own saves elsewhere in its file are read and worked out
- * again, a few times; any other change leaves the file alone. A further file that is gone is never
+ * it (HomeView `digest`): the app's own saves elsewhere in its file are read and worked out again,
+ * a few times; any other change leaves the file alone. A further file that is gone is never
  * created. When nothing was written, the record is as it was before.
  */
 async function writeEntry(
@@ -1780,7 +1774,7 @@ async function writeEntry(
   gives: boolean,
 ): Promise<HomeRecord | NotWritten> {
   const { home } = view;
-  const { format, servers, locked } = APPS[home.app];
+  const { format, servers } = APPS[home.app];
   const failed = (reason: OutcomeReason): NotWritten => ({ result: "failed", reason });
   // A repair writes setup's entry again where it is; the record it had comes back if nothing is written.
   const before = view.record?.state === "applied" ? view.record : undefined;
@@ -1794,7 +1788,7 @@ async function writeEntry(
       replacing === undefined
         ? entryOf(now) === undefined
         : whoseIn(home, now, replacing) === "own";
-    if (!there || digestOf(home, now) !== view.digest) {
+    if (!there || digestOf(now) !== view.digest) {
       return failed("changed_meanwhile");
     }
     let text = now.kind === "read" ? now.text : format === "json" ? EMPTY_JSON : "";
@@ -1844,7 +1838,7 @@ async function writeEntry(
     // Nothing was written: the record goes back to what it was. One that cannot be is left
     // `applying`, which the next run settles as a removal.
     const unwritten = writeRecord(input, home, before);
-    if (!(wrote === "changed_meanwhile" && locked && attempt < TRIES)) {
+    if (!(wrote === "changed_meanwhile" && attempt < TRIES)) {
       return { ...failed(wrote), ...(unwritten === undefined ? {} : { unwritten }) };
     }
   }

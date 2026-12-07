@@ -243,13 +243,51 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
   );
 
   it(
-    "a home that changed between the view and the click is not written, and the new view comes back",
+    "a press goes through while a running app saves its own settings elsewhere in its file",
+    async () => {
+      const codexFile = join(w.user, ".codex", "config.toml");
+      const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
+      const codex = row(seen, "codex");
+      // A running Codex saves its own settings meanwhile, outside the servers' table.
+      appendFileSync(
+        codexFile,
+        '\nmodel = "o4"\n\n[projects."/work/x"]\ntrust_level = "trusted"\n',
+      );
+      const applied = await call<Applied>(w, "/api/v1/machine/apps_apply", {
+        space,
+        changes: [{ key: codex.key, part: "tools", on: true, plan: codex.tools?.plan }],
+      });
+      expect(applied.result.applied).toBe(true);
+      expect(applied.result.outcomes).toMatchObject([{ result: "done" }]);
+      expect(readFileSync(codexFile, "utf8")).toContain("[mcp_servers.ttasks]");
+
+      // And it saves again before the press that turns it off.
+      const shown = row(applied.result.view, "codex");
+      appendFileSync(codexFile, '\n[projects."/work/y"]\ntrust_level = "trusted"\n');
+      const off = await call<Applied>(w, "/api/v1/machine/apps_apply", {
+        space,
+        changes: [{ key: shown.key, part: "tools", on: false, plan: shown.tools?.plan }],
+      });
+      expect(off.result.applied).toBe(true);
+      expect(off.result.outcomes).toMatchObject([{ result: "done" }]);
+      const left = readFileSync(codexFile, "utf8");
+      expect(left).not.toContain("[mcp_servers.ttasks]");
+      expect(left).toContain('[projects."/work/y"]');
+    },
+    SLOW,
+  );
+
+  it(
+    "a home whose servers' table changed between the view and the click is not written, and the new view comes back",
     async () => {
       const seen = (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
       const claude = row(seen, "claude-code");
       const codex = row(seen, "codex");
-      // Codex's file changes meanwhile (another program, or the person).
-      appendFileSync(join(w.user, ".codex", "config.toml"), '\nmodel = "o4"\n');
+      // Codex's servers' table changes meanwhile: the person adds a server.
+      appendFileSync(
+        join(w.user, ".codex", "config.toml"),
+        '\n[mcp_servers.other]\ncommand = "other"\n',
+      );
       const stale = await call<Applied>(w, "/api/v1/machine/apps_apply", {
         space,
         changes: [
@@ -387,7 +425,7 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
   );
 
   it(
-    "turning off is bound to the file as shown: an edit of it since gives the new view and takes nothing out",
+    "turning off is bound to the entry as shown: an edit of it since gives the new view and takes nothing out",
     async () => {
       const codexFile = join(w.user, ".codex", "config.toml");
       const look = async () => (await call<AppsView>(w, "/api/v1/machine/apps", { space })).result;
@@ -400,20 +438,27 @@ describe("[A7.3.12.m5-12.page-apps] The page's agent apps: one click adds, the n
       }
       const shown = row(await look(), "codex");
       expect(shown.tools).toMatchObject({ on: true, change: "remove" });
-      appendFileSync(codexFile, "\n# the person's note\n");
+      const written = readFileSync(codexFile, "utf8");
+      const edited = written.replace("startup_timeout_sec = 20", "startup_timeout_sec = 30");
+      expect(edited).not.toBe(written);
+      writeFileSync(codexFile, edited);
       const stale = await call<Applied>(w, "/api/v1/machine/apps_apply", {
         space,
         changes: [{ key: shown.key, part: "tools", on: false, plan: shown.tools?.plan }],
       });
       expect(stale.result.applied).toBe(false);
-      expect(readFileSync(codexFile, "utf8")).toContain("[mcp_servers.ttasks]");
-      const fresh = row(stale.result.view, "codex");
+      expect(readFileSync(codexFile, "utf8")).toBe(edited);
+      expect(row(stale.result.view, "codex").tools?.plan).not.toBe(shown.tools?.plan);
+
+      // The entry as setup wrote it again: the fresh view's Off takes it out.
+      writeFileSync(codexFile, written);
+      const fresh = row(await look(), "codex");
       const off = await call<Applied>(w, "/api/v1/machine/apps_apply", {
         space,
         changes: [{ key: fresh.key, part: "tools", on: false, plan: fresh.tools?.plan }],
       });
       expect(off.result.outcomes).toMatchObject([{ result: "done" }]);
-      expect(readFileSync(codexFile, "utf8")).toContain("# the person's note");
+      expect(readFileSync(codexFile, "utf8")).not.toContain("[mcp_servers.ttasks]");
     },
     SLOW,
   );

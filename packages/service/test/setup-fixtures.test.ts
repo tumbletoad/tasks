@@ -579,31 +579,35 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
   );
 
   test(
-    "a file changed since the plan was read is not written, and its newer bytes stay; Claude Code's file takes the entry as it is then",
+    "a file whose servers changed since the plan was read is not written, and its newer bytes stay; one the app saved elsewhere takes the entry as it is then",
     async () => {
       for (const a of ADAPTERS) {
-        const w = await world();
-        const file = a.file(w);
-        seed(file, a.format === "json" ? '{"k": 1}\n' : "k = 1\n");
-        const view = await viewOf(w, a);
-        const [item] = planOf(w.input, [view], SPACE);
-        const newer = a.format === "json" ? '{"k": 2}\n' : "k = 2\n";
-        writeFileSync(file, newer);
-        const outcome = await applyHome(w.input, view, SPACE, w.rows, item?.change);
-        if (a.app === "claude-code") {
-          // Claude Code rewrites its file while a session runs: the entry joins the newer bytes.
-          expect(outcome).toMatchObject({ result: "applied", access: "on" });
-          expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ k: 2 });
-        } else {
-          expect(outcome).toMatchObject({
-            result: "failed",
-            reason: "changed_meanwhile",
-            access: "off",
-          });
-          expect(readFileSync(file, "utf8")).toBe(newer);
-          expect(w.rows.asked).toEqual([]);
-          expect(readRecords(w.input.stateDir)).toEqual([]);
-        }
+        const later = async (newer: string) => {
+          const w = await world();
+          const file = a.file(w);
+          seed(file, a.format === "json" ? '{"k": 1}\n' : "k = 1\n");
+          const view = await viewOf(w, a);
+          const [item] = planOf(w.input, [view], SPACE);
+          writeFileSync(file, newer);
+          return { w, file, outcome: await applyHome(w.input, view, SPACE, w.rows, item?.change) };
+        };
+        // The apps save their own settings into the file while they run: the entry joins them.
+        const saved = await later(a.format === "json" ? '{"k": 2}\n' : "k = 2\n");
+        expect(saved.outcome, a.app).toMatchObject({ result: "applied", access: "on" });
+        expect(readFileSync(saved.file, "utf8"), a.app).toMatch(/k"?\s*[:=]\s*2/u);
+        const newer =
+          a.format === "json"
+            ? '{"k": 1, "mcpServers": {"other": {"command": "o"}}}\n'
+            : 'k = 1\n\n[mcp_servers.other]\ncommand = "o"\n';
+        const changed = await later(newer);
+        expect(changed.outcome, a.app).toMatchObject({
+          result: "failed",
+          reason: "changed_meanwhile",
+          access: "off",
+        });
+        expect(readFileSync(changed.file, "utf8")).toBe(newer);
+        expect(changed.w.rows.asked).toEqual([]);
+        expect(readRecords(changed.w.input.stateDir)).toEqual([]);
       }
     },
     SLOW,
@@ -1016,7 +1020,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
   );
 
   test(
-    "a new file is never left half written: a short write on a full disk, or a failed flush, leaves no file; one that appeared meanwhile is never replaced",
+    "a new file is never left half written: a short write on a full disk, or a failed flush, leaves no file; one that appeared meanwhile is kept, and the entry joins it",
     async () => {
       for (const a of ADAPTERS.filter((x) => x.needsFile !== true)) {
         for (const label of ["a short write, then a full disk", "a failed flush"] as const) {
@@ -1062,14 +1066,8 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
             },
             () => apply(w, a),
           );
-          if (a.app === "claude-code") {
-            // Claude Code's file is the app's own state: the entry joins it as it is then.
-            expect(outcome).toMatchObject({ result: "applied" });
-            expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ theirs: 1 });
-          } else {
-            expect(outcome).toMatchObject({ result: "failed", reason: "changed_meanwhile" });
-            expect(readFileSync(file, "utf8")).toBe(theirs);
-          }
+          expect(outcome, a.app).toMatchObject({ result: "applied" });
+          expect(readFileSync(file, "utf8"), a.app).toMatch(/theirs"?\s*[:=]\s*1/u);
         }
       }
     },
@@ -2156,7 +2154,7 @@ describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes an
   };
 
   test(
-    "an edit of a selected file changes the plan, for turning on and for turning off; Claude Code's own saves outside its servers do not",
+    "a change of a selected file's servers changes the plan, for turning on and for turning off; the app's own saves elsewhere in the file do not",
     async () => {
       for (const a of ADAPTERS) {
         const w = await world();
@@ -2168,7 +2166,13 @@ describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes an
           a.format === "json"
             ? '{"theme": "dark", "mcpServers": {"other": {"command": "x"}}}\n'
             : 'model = "m"\n\n[mcp_servers.other]\ncommand = "x"\n';
+        const elsewhere = (text: string) =>
+          a.format === "json"
+            ? text.replace('"theme": "dark"', '"theme": "light"')
+            : text.replace('model = "m"', 'model = "n"');
         const adding = await tokenOf(w, a);
+        seed(file, elsewhere(base));
+        expect(await tokenOf(w, a), `${a.app}: its own save, before it is turned on`).toBe(adding);
         seed(file, other);
         expect(await tokenOf(w, a), `${a.app}: another server, before it is turned on`).not.toBe(
           adding,
@@ -2178,19 +2182,21 @@ describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes an
         const withRows = { ...w.input, rows: w.rows.live };
         const removing = await tokenOf(w, a, withRows);
         const text = readFileSync(file, "utf8");
+        seed(file, elsewhere(text));
+        expect(
+          await tokenOf(w, a, withRows),
+          `${a.app}: its own save, before it is turned off`,
+        ).toBe(removing);
         seed(
           file,
           a.format === "json"
-            ? text.replace('"theme": "dark"', '"theme": "light"')
-            : text.replace('model = "m"', 'model = "n"'),
+            ? text.replace('"mcpServers": {', '"mcpServers": {"other": {"command": "x"},')
+            : `${text}\n[mcp_servers.other]\ncommand = "x"\n`,
         );
-        const edited = await tokenOf(w, a, withRows);
-        if (a.app === "claude-code") {
-          // Claude Code saves its own state into this file while a session runs.
-          expect(edited, `${a.app}: its own save, before it is turned off`).toBe(removing);
-        } else {
-          expect(edited, `${a.app}: an edit, before it is turned off`).not.toBe(removing);
-        }
+        expect(
+          await tokenOf(w, a, withRows),
+          `${a.app}: another server, before it is turned off`,
+        ).not.toBe(removing);
       }
     },
     SLOW,

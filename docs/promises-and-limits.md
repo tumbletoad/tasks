@@ -418,7 +418,8 @@ lists only what is built; each section ends with its limits.
   it puts TTasks in `~/Applications`, where Spotlight, Launchpad and a Dock pin find it through
   every update, and adds one line to an ordinary `~/.zprofile` when zsh would not find `ttasks`.
 - Agent setup shows what it will change first, changes only its own entry and removes only what it
-  wrote; a file changed since you were shown it is left alone. What it asks you to do by hand is a
+  wrote; a file whose servers changed since you were shown it is left alone, while what an app
+  saves elsewhere in its file meanwhile never stops it. What it asks you to do by hand is a
   file and an entry, never a command.
 - Turning an agent app's tools off takes its access away first, also when its entry cannot be
   changed.
