@@ -20,12 +20,12 @@ session: an agent cannot run them.
 
 | Command | Does |
 |---|---|
-| `ttasks space list` | Your spaces, with their state, folder and backups folder. |
+| `ttasks space list` | Your spaces, with their state and folder. |
 | `ttasks space create <name>` | Make a space. `--path` chooses its folder. |
 | `ttasks space open <folder>` | Open a space folder you have. |
 | `ttasks space close <space>` | Close a space, for example before you copy its folder. |
 | `ttasks space use <space>` | Make it the space a new window and a command open. |
-| `ttasks space backup`, `backups` | Make a backup now, or list them. See [Backups and restore](./backups.md). |
+| `ttasks space backup`, `backups` | Make a backup now, or list them; `backups --all` lists every space's. See [Backups and restore](./backups.md). |
 | `ttasks space export` | Write a copy to keep off this computer into the space's `exports/` folder. |
 | `ttasks space restore latest --to <folder>` | Restore the newest backup into a new folder, as a read-only copy. Going back in place is in [Backups and restore](./backups.md). |
 | `ttasks view rebuild` | Refresh the space's readable files in `view/`. |

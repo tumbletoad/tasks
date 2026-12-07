@@ -48,6 +48,7 @@ import { shellLine } from "@ttasks/launch";
 import {
   backupHistories,
   exportsFolder,
+  isId,
   listBackups,
   readManifest,
   StorageError,
@@ -559,6 +560,102 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     return backupsFolderOf(readSpaceSettings(host.settingsDir, id), host.backups, id);
   };
 
+  /**
+   * One folder's backups of the space `id`. Each copy of the space writes its own history (a copy
+   * claimed on another machine, one a restore in place replaced): this copy's (`own`) first, then
+   * the one written to last.
+   */
+  const backupsIn = (
+    listing: ReturnType<typeof listBackups>,
+    id: Id<"sp"> | undefined,
+    own?: string,
+  ) => {
+    const histories = id === undefined ? [] : backupHistories(listing, id);
+    const ordered = [
+      ...histories.filter((h) => h.incarnation === own),
+      ...histories.filter((h) => h.incarnation !== own),
+    ];
+    return {
+      folder: listing.folder,
+      histories: ordered.map((h) => ({
+        ...historyView(h),
+        ...(own === undefined ? {} : { this_copy: h.incarnation === own }),
+      })),
+      // A backup.dir can be shared: another space's backups are not this one's. One whose
+      // sidecar does not read names no space and no history, and is listed for each, last.
+      backups: [
+        ...ordered.flatMap((h) => h.backups),
+        ...listing.backups.filter((b) => b.sidecar === undefined),
+      ].map((b) => ({
+        name: b.name,
+        state: b.state,
+        created_at: new Date(b.createdAt).toISOString(),
+        ...(b.sidecar === undefined
+          ? {}
+          : {
+              kind: b.sidecar.kind,
+              history: b.sidecar.incarnation,
+              epoch: b.sidecar.epoch,
+              seq: b.sidecar.seq,
+              size: b.sidecar.size,
+              compressed_size: b.sidecar.compressed_size,
+            }),
+      })),
+      leftovers: listing.leftovers,
+    };
+  };
+
+  /**
+   * The backups of every space this machine keeps backups of: each listed space's, then those in
+   * the backups folder of spaces no longer listed (removed, or forgotten), newest first. Only reads.
+   * A space's own backup.dir that is not there now is named with `away`.
+   */
+  const everySpacesBackups = () => {
+    // A space forgotten since the service started is still known by its name.
+    const named = (id: string) => {
+      const name = manager.list().find((v) => (v.id ?? v.registered) === id)?.name;
+      return name === undefined ? {} : { name };
+    };
+    const seen = new Set<string>();
+    const groups = [];
+    for (const view of listed()) {
+      const id = view.id ?? view.registered;
+      if (id === undefined) continue;
+      const { dir, set } = backupsOf(view);
+      if (seen.has(`${id}\0${dir}`)) continue;
+      seen.add(`${id}\0${dir}`);
+      const listing = listBackups(dir);
+      if (!listing.present) {
+        if (set) groups.push({ id, listed: true, ...named(id), folder: dir, away: true });
+        continue;
+      }
+      groups.push({
+        id,
+        listed: true,
+        ...named(id),
+        ...backupsIn(listing, id, manager.incarnationOf(view.entry)),
+      });
+    }
+    const gone = (existsSync(host.backups) ? readdirSync(host.backups) : [])
+      .flatMap((id) =>
+        isId(id, "sp") && !seen.has(`${id}\0${join(host.backups, id)}`)
+          ? [
+              {
+                id,
+                listed: false,
+                ...named(id),
+                ...backupsIn(listBackups(join(host.backups, id)), id),
+              },
+            ]
+          : [],
+      )
+      .filter((g) => g.backups.length > 0 || g.leftovers.length > 0)
+      .sort((a, b) =>
+        (b.backups[0]?.created_at ?? "").localeCompare(a.backups[0]?.created_at ?? ""),
+      );
+    return [...groups, ...gone];
+  };
+
   return {
     "space/list": () =>
       Promise.resolve({
@@ -755,49 +852,22 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
     },
 
     "space/backups": (params) => {
+      if (params["space"] === undefined) {
+        try {
+          return Promise.resolve({ spaces: everySpacesBackups() });
+        } catch (error) {
+          throw failure(error);
+        }
+      }
       const view = find(required(params, "space"));
       const { dir, set } = backupsOf(view);
-      const id = view.id ?? view.registered;
       try {
         const listing = listBackups(dir);
         // The default folder is made at the space's first backup: until then it holds none.
         if (set && !listing.present) throw backupsAway(dir);
-        // Each copy of the space writes its own history (a copy claimed on another machine, one a
-        // restore in place replaced): this copy's first, then the one written to last.
-        const own = manager.incarnationOf(view.entry);
-        const histories = id === undefined ? [] : backupHistories(listing, id);
-        const ordered = [
-          ...histories.filter((h) => h.incarnation === own),
-          ...histories.filter((h) => h.incarnation !== own),
-        ];
-        return Promise.resolve({
-          folder: dir,
-          histories: ordered.map((h) => ({
-            ...historyView(h),
-            this_copy: h.incarnation === own,
-          })),
-          // A backup.dir can be shared: another space's backups are not this one's. One whose
-          // sidecar does not read names no space and no history, and is listed for each, last.
-          backups: [
-            ...ordered.flatMap((h) => h.backups),
-            ...listing.backups.filter((b) => b.sidecar === undefined),
-          ].map((b) => ({
-            name: b.name,
-            state: b.state,
-            created_at: new Date(b.createdAt).toISOString(),
-            ...(b.sidecar === undefined
-              ? {}
-              : {
-                  kind: b.sidecar.kind,
-                  history: b.sidecar.incarnation,
-                  epoch: b.sidecar.epoch,
-                  seq: b.sidecar.seq,
-                  size: b.sidecar.size,
-                  compressed_size: b.sidecar.compressed_size,
-                }),
-          })),
-          leftovers: listing.leftovers,
-        });
+        return Promise.resolve(
+          backupsIn(listing, view.id ?? view.registered, manager.incarnationOf(view.entry)),
+        );
       } catch (error) {
         throw failure(error);
       }

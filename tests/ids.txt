@@ -144,6 +144,7 @@ A2.3.10.cli.key
 A2.3.10.cli.parse
 A2.3.10.cli.space
 A2.3.10.cli.space-export
+A2.3.10.cli.space-lists
 A2.3.10.cli.space-needs-recovery
 A2.3.10.cli.space-use
 A2.3.10.cli.space-words

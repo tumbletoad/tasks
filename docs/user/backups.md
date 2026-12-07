@@ -8,10 +8,12 @@ Backups and restores run from a terminal, in your own session: an agent cannot r
 ## Where backups are
 
 Backups go to `~/.ttasks-backups`, beside TTasks's own folder, in a folder for each space.
-`ttasks space list` names each space's backups folder, and `ttasks doctor` says when the last
-backup failed.
+`ttasks doctor` says when the last backup failed.
 
-`ttasks space backups` lists a space's backups, each with its state and size.
+`ttasks space backups` lists a space's backups in their folder, newest first: when each was made,
+its kind, the size of its file, its state and its name. `ttasks space backups --all` lists every
+space's, also those of a space you removed, under its name or, once TTasks no longer knows the
+name, its ID.
 
 ## Make a backup now
 

@@ -48,7 +48,7 @@ import type { AgentsView } from "@ttasks/contracts/monitor";
 import type { RawData, WebSocket } from "ws";
 import type { ServerTimer } from "../local/index.ts";
 import type { MonitorPace } from "../monitor/index.ts";
-import { shownPath } from "../hub/agent-apps.ts";
+import { shownPath } from "../hub/paths.ts";
 import { pageWayOf, type PageWay } from "../hub/space-ways.ts";
 import { copyOf, findSpace, isAmbiguity, onlySpace } from "../ops/copies.ts";
 import { defaultOf, type ServedSpace } from "../ops/index.ts";

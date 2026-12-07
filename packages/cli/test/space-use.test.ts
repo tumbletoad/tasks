@@ -30,7 +30,7 @@ describe("[A2.3.10.cli.space-use] ttasks space use: the machine's default space"
     expect(used.code, used.stdout + used.stderr).toBe(0);
     expect(parsed(used.stdout)).toEqual({ default: lifeId });
     const listed = await user(["space", "list"]);
-    expect(listed.stdout).toMatch(/^Life \(\S+\) {2}open, default {2}/m);
+    expect(listed.stdout).toMatch(/^Life +\S+ +open, default +sp_/m);
     expect(listed.stdout).not.toMatch(/^Mira .*default/m);
     // The person's unbound command uses the default; an agent's still names its space.
     const status = await user(["status", "--json"]);
