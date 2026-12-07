@@ -32,12 +32,8 @@ import {
   macInfoPlist,
 } from "./build.ts";
 
-const platform = `${process.platform}-${process.arch}`;
-if (!Object.hasOwn(ELECTRON_PIN.platforms, platform)) {
-  throw new Error(`pnpm desktop has no pinned Electron for ${platform}`);
-}
-const pinned = platform as ElectronPlatform;
-const SOURCE = { version: "0.0.0", build: "source" };
+/** The build of a window from source, which the service from source names as its own. */
+export const SOURCE = { version: "0.0.0", build: "source" };
 
 /** Electron's executable in its unpacked folder. */
 const BINARY: Record<ElectronPlatform, string> = {
@@ -47,46 +43,63 @@ const BINARY: Record<ElectronPlatform, string> = {
   "darwin-arm64": `${MAC_APP}/Contents/MacOS/Electron`,
 };
 
-const electronDir = join(DESKTOP_DIR, ".electron", `${ELECTRON_PIN.version}-${pinned}`);
-const binary = join(electronDir, ...BINARY[pinned].split("/"));
-if (!existsSync(binary)) {
-  const zip = await fetchElectron(pinned, join(DESKTOP_DIR, ".electron"));
-  // Unpacked beside its place and moved there whole: a run that stopped half-way leaves no app.
-  const part = `${electronDir}.part`;
-  rmSync(part, { recursive: true, force: true });
-  for (const entry of readZip(zip)) {
-    if (!staysInside(entry))
-      throw new Error(`Electron's zip leads out of its folder: ${entry.path}`);
-    const path = entry.path.replace(/^Electron\.app(?=\/|$)/, MAC_APP);
-    const to = join(part, ...path.split("/"));
-    if (entry.type === "directory") {
-      mkdirSync(to, { recursive: true });
-      continue;
+/**
+ * The window from source: the pinned Electron for this machine, unpacked once, and the app's
+ * resources bundled into `appDir`. Electron runs the app as `<binary> <app>`.
+ */
+export async function sourceWindow(
+  appDir = join(DESKTOP_DIR, "dist", "app"),
+): Promise<{ binary: string; app: string }> {
+  const platform = `${process.platform}-${process.arch}`;
+  if (!Object.hasOwn(ELECTRON_PIN.platforms, platform)) {
+    throw new Error(`pnpm desktop has no pinned Electron for ${platform}`);
+  }
+  const pinned = platform as ElectronPlatform;
+  const electronDir = join(DESKTOP_DIR, ".electron", `${ELECTRON_PIN.version}-${pinned}`);
+  const binary = join(electronDir, ...BINARY[pinned].split("/"));
+  if (!existsSync(binary)) {
+    const zip = await fetchElectron(pinned, join(DESKTOP_DIR, ".electron"));
+    // Unpacked beside its place and moved there whole: a run that stopped half-way leaves no app.
+    const part = `${electronDir}.part`;
+    rmSync(part, { recursive: true, force: true });
+    for (const entry of readZip(zip)) {
+      if (!staysInside(entry))
+        throw new Error(`Electron's zip leads out of its folder: ${entry.path}`);
+      const path = entry.path.replace(/^Electron\.app(?=\/|$)/, MAC_APP);
+      const to = join(part, ...path.split("/"));
+      if (entry.type === "directory") {
+        mkdirSync(to, { recursive: true });
+        continue;
+      }
+      mkdirSync(dirname(to), { recursive: true });
+      if (entry.type === "symlink") symlinkSync(entry.data.toString("utf8"), to);
+      else if (entry.type === "file")
+        writeFileSync(to, entry.data, { mode: (entry.mode & 0o111) !== 0 ? 0o755 : 0o644 });
     }
-    mkdirSync(dirname(to), { recursive: true });
-    if (entry.type === "symlink") symlinkSync(entry.data.toString("utf8"), to);
-    else if (entry.type === "file")
-      writeFileSync(to, entry.data, { mode: (entry.mode & 0o111) !== 0 ? 0o755 : 0o644 });
+    if (pinned === "darwin-arm64") {
+      const contents = join(part, MAC_APP, "Contents");
+      const plist = join(contents, "Info.plist");
+      writeFileSync(plist, macInfoPlist(readFileSync(plist, "utf8"), SOURCE));
+      writeFileSync(join(contents, "Resources", MAC_ICON), macIcon());
+    }
+    renameSync(part, electronDir);
   }
-  if (pinned === "darwin-arm64") {
-    const contents = join(part, MAC_APP, "Contents");
-    const plist = join(contents, "Info.plist");
-    writeFileSync(plist, macInfoPlist(readFileSync(plist, "utf8"), SOURCE));
-    writeFileSync(join(contents, "Resources", MAC_ICON), macIcon());
+  rmSync(appDir, { recursive: true, force: true });
+  for (const [path, data] of await appResources(SOURCE)) {
+    mkdirSync(dirname(join(appDir, path)), { recursive: true });
+    writeFileSync(join(appDir, path), data);
   }
-  renameSync(part, electronDir);
+  return { binary, app: appDir };
 }
-const appDir = join(DESKTOP_DIR, "dist", "app");
-rmSync(appDir, { recursive: true, force: true });
-for (const [path, data] of await appResources(SOURCE)) {
-  mkdirSync(dirname(join(appDir, path)), { recursive: true });
-  writeFileSync(join(appDir, path), data);
+
+if (import.meta.main) {
+  const { binary, app } = await sourceWindow();
+  const cli = [process.execPath, join(DESKTOP_DIR, "..", "..", "packages", "cli", "src", "bin.ts")];
+  const child = spawn(binary, [app, ...process.argv.slice(2)], {
+    stdio: "inherit",
+    env: { ...process.env, [envVar("DESKTOP_CLI")]: JSON.stringify(cli) },
+  });
+  child.on("exit", (code) => {
+    process.exitCode = code ?? 1;
+  });
 }
-const cli = [process.execPath, join(DESKTOP_DIR, "..", "..", "packages", "cli", "src", "bin.ts")];
-const child = spawn(binary, [appDir, ...process.argv.slice(2)], {
-  stdio: "inherit",
-  env: { ...process.env, [envVar("DESKTOP_CLI")]: JSON.stringify(cli) },
-});
-child.on("exit", (code) => {
-  process.exitCode = code ?? 1;
-});
