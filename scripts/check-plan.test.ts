@@ -7,10 +7,12 @@ import {
   browserFilters,
   E2E_MAX,
   fitBudget,
+  forSystem,
   READS,
   repoFromCruise,
   select,
   selectBrowser,
+  shardOf,
   SLOW,
   type Cruise,
 } from "./check-plan.ts";
@@ -366,6 +368,36 @@ describe("[A7.3.3.check.browser] pnpm check runs a browser test when a change re
       expect(listed(["tests/e2e/a(1)+b.e2e.ts"])).toEqual(["a(1)+b.e2e.ts"]);
     } finally {
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("[A7.3.3.verify.selection] CI runs a selection in shards, and Windows and macOS leave the property tests to Ubuntu", () => {
+  const files = [
+    "packages/a/test/b.test.ts",
+    "packages/a/test/a.test.ts",
+    "packages/a/test/c.prop.test.ts",
+    "packages/cli/test/doctor-agents.test.ts",
+    "packages/service/test/launch-shim.test.ts",
+    "scripts/x.test.ts",
+  ];
+
+  test("the shards together run every file once, and each takes one of the slow files first", () => {
+    const shards = [1, 2, 3].map((i) => shardOf(files, i, 3));
+    expect(shards.flat().sort()).toEqual([...files].sort());
+    expect(shards.map((s) => s[0])).toEqual([
+      "packages/service/test/launch-shim.test.ts",
+      "packages/cli/test/doctor-agents.test.ts",
+      "packages/a/test/a.test.ts",
+    ]);
+    expect(shardOf(files.slice(0, 1), 2, 4)).toEqual([]);
+    expect(shardOf(files, 1, 1)).toHaveLength(files.length);
+  });
+
+  test("only Linux runs the property tests of a selection", () => {
+    expect(forSystem(files, "linux")).toEqual(files);
+    for (const platform of ["win32", "darwin"] as const) {
+      expect(forSystem(files, platform)).toEqual(files.filter((f) => !f.endsWith(".prop.test.ts")));
     }
   });
 });
