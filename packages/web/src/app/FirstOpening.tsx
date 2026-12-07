@@ -30,7 +30,8 @@ import { Gate } from "./Gate.tsx";
 import { BackIcon } from "./Icons.tsx";
 import css from "./FirstOpening.module.css";
 import { openedFor } from "./opened.ts";
-import { OpenAgain, type ClosedSpace } from "./closed.tsx";
+import type { ClosedSpace } from "../api.ts";
+import { closedLine, OpenAgain } from "./closed.tsx";
 import { useMachineApi } from "./session.tsx";
 import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
@@ -99,6 +100,7 @@ export function FirstOpening({
   const navigate = useNavigate();
   const api = useMachineApi();
   const all = useFoundSpaces(api);
+  // The space just closed heads the welcome, so its list leaves it out; the folder chooser has it.
   const found = useMemo(
     () =>
       all === undefined || offered === undefined
@@ -187,7 +189,7 @@ export function FirstOpening({
             />
             <SpaceForm
               mode={step.kind === "name" ? "new" : "open"}
-              found={found}
+              found={all}
               onMade={(made) => {
                 go({ kind: "apps", made });
               }}
@@ -321,7 +323,7 @@ function Welcome({
           <h1 id={titleId} className={styles.title} dir="auto">
             {t("space.closed", { name: closed.name })}
           </h1>
-          <p className={styles.lead}>{t("space.closedLead")}</p>
+          <p className={styles.lead}>{closedLine(t("space.closedLead"), closed)}</p>
           <OpenAgain closed={closed} primary />
         </div>
       )}

@@ -1019,6 +1019,12 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open
     await expect(page.getByRole("button", { name: "Open Studio" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Open Mira" })).toHaveCount(0);
     await widths("close-last");
+    // The folder chooser offers it with the others.
+    await page.getByRole("button", { name: "I already have a space" }).click();
+    for (const name of ["Mira", "Garden", "Studio"]) {
+      await expect(page.getByRole("button", { name: `Open ${name}` })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
     await again.click();
     await showsSpace(page, "Mira");
   });

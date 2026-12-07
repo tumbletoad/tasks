@@ -1,10 +1,19 @@
 // The spaces a person has in the folder new spaces go to, as the page finds them: those this
 // machine does not list, by name, and nothing else there. A service runs in this process on a
 // temporary home; fixture data only.
-import { copyFileSync, cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { post } from "./http-client.ts";
+import { configOf } from "./harness.ts";
 import { httpWorld, signIn, type HttpWorld } from "./http-world.ts";
 
 const SLOW = 300_000;
@@ -148,6 +157,31 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       };
       expect(opened.result).toMatchObject({ id: made.id, name: "Cedar" });
       expect((await listed()).spaces.find((s) => s.id === made.id)?.state).toBe("open");
+    },
+    SLOW,
+  );
+
+  test(
+    "a Close machine.toml cannot record answers with what the command line says",
+    async () => {
+      const made = (await page("/api/v1/space/create", { name: "Alder" })).result as {
+        id: string;
+      };
+      const copy = (await listed()).spaces.find((s) => s.id === made.id)?.copy;
+      const file = join(configOf(w.home), "machine.toml");
+      const good = readFileSync(file, "utf8");
+      // A hand edit left a syntax error.
+      writeFileSync(file, `${good}\n[log\n`);
+      try {
+        const closed = (await page("/api/v1/space/close", { space: made.id, copy })).result as {
+          not_remembered?: string;
+        };
+        expect(closed.not_remembered).toMatch(
+          /^The space is closed for now, but a restart may open it again: machine\.toml cannot be read as it is\./u,
+        );
+      } finally {
+        writeFileSync(file, good);
+      }
     },
     SLOW,
   );

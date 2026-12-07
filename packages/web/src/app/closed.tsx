@@ -5,7 +5,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import type { MadeSpace } from "../api.ts";
+import type { ClosedSpace, MadeSpace } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
 import { tabKept } from "../kept.ts";
 import { LANDING } from "@ttasks/client/today";
@@ -20,13 +20,6 @@ import css from "./WayOut.module.css";
 const styles = classes(css, ["error", "way"]);
 const buttons = classes(setup, ["primary", "secondary"]);
 
-/** A closed space: its ID, its name, and its folder as Open folder takes it. */
-export interface ClosedSpace {
-  readonly id: string;
-  readonly name: string;
-  readonly folder: string;
-}
-
 const KEY = "closed";
 
 /** The tab goes to `/` having closed its own space. */
@@ -37,11 +30,15 @@ export const keepClosed = (closed: ClosedSpace): void => {
 /** The space this tab closed on its way here, if any. */
 export function closedNow(): ClosedSpace | undefined {
   const value = tabKept.json(KEY) as Partial<Record<keyof ClosedSpace, unknown>> | undefined;
-  const { id, name, folder } = value ?? {};
+  const { id, name, folder, notRemembered } = value ?? {};
   return typeof id === "string" && typeof name === "string" && typeof folder === "string"
-    ? { id, name, folder }
+    ? { id, name, folder, ...(typeof notRemembered === "string" ? { notRemembered } : {}) }
     : undefined;
 }
+
+/** "Closed Garden.", and when machine.toml could not record it, what the command line says. */
+export const closedLine = (said: string, closed: ClosedSpace): string =>
+  closed.notRemembered === undefined ? said : `${said} ${closed.notRemembered}`;
 
 /** It has been said where the tab landed. */
 const forgetClosed = (): void => {
@@ -52,14 +49,16 @@ const forgetClosed = (): void => {
 function useOpenAgain(): (closed: ClosedSpace) => Promise<MadeSpace> {
   const api = useMachineApi();
   const navigate = useNavigate();
+  const say = useToast();
   return useCallback(
     async (closed) => {
       const made = await api.openSpace(closed.folder);
+      if (made.notRemembered !== undefined) say(made.notRemembered);
       openedFor(made.id, made.copy);
       void navigate({ to: "/s/$space/$view", params: { space: made.id, view: LANDING } });
       return made;
     },
-    [api, navigate],
+    [api, navigate, say],
   );
 }
 
@@ -80,12 +79,17 @@ export function useSayClosed(): (closed: ClosedSpace, stay?: () => void) => void
         if (said !== undefined) say(said);
       };
       say(
-        t("space.closed", { name: closed.name }),
+        closedLine(t("space.closed", { name: closed.name }), closed),
         {
           label: { id: "space.openAgain" },
           run: () => {
             if (stay === undefined) openAgain(closed).catch(failed);
-            else api.openSpace(closed.folder).then(stay, failed);
+            else {
+              api.openSpace(closed.folder).then((made) => {
+                if (made.notRemembered !== undefined) say(made.notRemembered);
+                stay();
+              }, failed);
+            }
           },
         },
         { plain: true },
@@ -121,7 +125,7 @@ export function ClosedNote({
   const t = useT();
   return (
     <div className={className} data-part="closed-space" role="status">
-      <p dir="auto">{t("space.closed", { name: closed.name })}</p>
+      <p dir="auto">{closedLine(t("space.closed", { name: closed.name }), closed)}</p>
       <OpenAgain closed={closed} />
     </div>
   );

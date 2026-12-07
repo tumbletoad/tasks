@@ -331,12 +331,16 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
         if (runs > 0) return { id: space, closed: false, runs };
       }
       const folder = entryFolder(shown.entry);
-      await run("space/close", { space: folder }, cls);
-      // What Open folder takes to open it again.
+      const { not_remembered: line } = (await run("space/close", { space: folder }, cls)) as {
+        not_remembered?: unknown;
+      };
+      // What Open folder takes to open it again, and when machine.toml could not record it, the
+      // line that says a restart may open it again and what to do.
       return {
         id: space,
         name: shown.name ?? "",
         folder: shownPath(platform, host.userHome, folder),
+        ...(typeof line === "string" ? { not_remembered: line } : {}),
       };
     },
     open: async (params, cls) => {
