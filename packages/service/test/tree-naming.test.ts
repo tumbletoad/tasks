@@ -275,9 +275,7 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       { action: "rename", path: "Gamut", to: "Spectrum", base: w.seen() },
       USER,
     );
-    expect((await w.refused("page.read", { target: "Gamut" }, AGENT)).code).toBe(
-      "not_found",
-    );
+    expect((await w.refused("page.read", { target: "Gamut" }, AGENT)).code).toBe("not_found");
     expect(JSON.stringify(await w.call("page.read", { target: "Spectrum" }, AGENT))).toContain(
       alpha,
     );
