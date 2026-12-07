@@ -457,9 +457,10 @@ entry and an entry in Settings &gt; Apps, and keeps your other Path entries as t
 it puts TTasks in <code>~/Applications</code>, where Spotlight, Launchpad and a Dock pin find it through
 every update, and adds one line to an ordinary <code>~/.zprofile</code> when zsh would not find <code>ttasks</code>.</li>
 <li>Agent setup shows what it will change first, changes only its own entry and removes only what it
-wrote; a file whose servers changed since you were shown it is left alone, while what an app
-saves elsewhere in its file meanwhile never stops it. What it asks you to do by hand is a
-file and an entry, never a command.</li>
+wrote; a file whose servers changed since you were shown it is left alone. An app that saves its
+own settings elsewhere in the file does not stop it, unless it saves again during each of setup&#39;s
+three tries to write; trying again then works. What it asks you to do by hand is a file and an
+entry, never a command.</li>
 <li>Turning an agent app&#39;s tools off takes its access away first, also when its entry cannot be
 changed.</li>
 <li>An update tries the new version on each space open for changes first: when one does not pass,
@@ -495,6 +496,8 @@ you changed by hand still opens until the next update.</li>
 <li>On a Windows account whose programs always run as administrator (User Account Control off, or the
 built-in Administrator), the service refuses to run and <code>ttasks uninstall</code> stops at its service
 step: TTasks neither runs nor uninstalls there.</li>
+<li>Codex and Claude Desktop take no lock TTasks can wait for: a save they make in the instant agent
+setup puts their file in place is lost.</li>
 <li>Rolling back does not undo a space&#39;s upgrade.</li>
 <li>An update&#39;s trial does not cover changes made after its copy was taken.</li>
 <li><code>--delete-data</code> does not reach another computer, the browser, or a pairing kept in T3 Code or on a

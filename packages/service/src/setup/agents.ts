@@ -1436,17 +1436,20 @@ function repairOf(input: SetupInput, view: HomeView, space: string): Change | un
 }
 
 /**
+ * Whether setup writes this file only while it is there: Claude Desktop makes its file in its
+ * developer settings, and a further file's reader makes it.
+ */
+const madeByTheApp = (home: AgentHome): boolean =>
+  home.app === "claude-desktop" || home.further === true;
+
+/**
  * What applying a file would write, or why it cannot: the entry for the home's own space, or for
  * `space` in a home set up nowhere yet. Reads nothing more.
  */
 export function planChange(input: SetupInput, view: HomeView, space: string): Change | Refusal {
   const { home } = view;
-  // Claude Desktop makes its file in its developer settings, and a further file's reader makes it:
-  // setup never creates them. A home known only by its live row has no file to write.
-  if ((home.app === "claude-desktop" || home.further === true) && view.sha256 === null) {
-    return "not_set_up";
-  }
-  if (home.rowOnly === true) return "not_set_up";
+  // A home known only by its live row has no file to write.
+  if ((madeByTheApp(home) && view.sha256 === null) || home.rowOnly === true) return "not_set_up";
   if (!writable(input.platform, home.file, view.sha256 !== null)) return "read_only";
   const entry = intendedEntry(
     APPS[home.app].format,
@@ -1763,8 +1766,8 @@ interface NotWritten {
  * its apply asks for the home's access), then the entry into the file as it is now: a new one, or
  * setup's own written again in its place (a repair). The file must still be as the preview showed
  * it (HomeView `digest`): the app's own saves elsewhere in its file are read and worked out again,
- * a few times; any other change leaves the file alone. A further file that is gone is never
- * created. When nothing was written, the record is as it was before.
+ * a few times; any other change leaves the file alone. A file the app makes (madeByTheApp) that is
+ * gone is never created. When nothing was written, the record is as it was before.
  */
 async function writeEntry(
   input: SetupInput,
@@ -1781,7 +1784,7 @@ async function writeEntry(
   const replacing = view.entry !== undefined ? before : undefined;
   for (let attempt = 1; ; attempt += 1) {
     const now = readHomeFile(home);
-    if (now.kind === "refused" || (now.kind === "missing" && home.further === true)) {
+    if (now.kind === "refused" || (now.kind === "missing" && madeByTheApp(home))) {
       return failed("changed_meanwhile");
     }
     const there =

@@ -579,16 +579,18 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
   );
 
   test(
-    "a file whose servers changed since the plan was read is not written, and its newer bytes stay; one the app saved elsewhere takes the entry as it is then",
+    "a file whose servers changed since the plan was read is not written, and its newer bytes stay; one the app saved elsewhere takes the entry as it is then; one the app makes, gone since, is not made again",
     async () => {
       for (const a of ADAPTERS) {
-        const later = async (newer: string) => {
+        /** The file as `newer` once the plan is read, or gone (null). */
+        const later = async (newer: string | null) => {
           const w = await world();
           const file = a.file(w);
           seed(file, a.format === "json" ? '{"k": 1}\n' : "k = 1\n");
           const view = await viewOf(w, a);
           const [item] = planOf(w.input, [view], SPACE);
-          writeFileSync(file, newer);
+          if (newer === null) rmSync(file);
+          else writeFileSync(file, newer);
           return { w, file, outcome: await applyHome(w.input, view, SPACE, w.rows, item?.change) };
         };
         // The apps save their own settings into the file while they run: the entry joins them.
@@ -608,6 +610,17 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         expect(readFileSync(changed.file, "utf8")).toBe(newer);
         expect(changed.w.rows.asked).toEqual([]);
         expect(readRecords(changed.w.input.stateDir)).toEqual([]);
+        if (a.needsFile === true) {
+          const gone = await later(null);
+          expect(gone.outcome, a.app).toMatchObject({
+            result: "failed",
+            reason: "changed_meanwhile",
+            access: "off",
+          });
+          expect(existsSync(gone.file), a.app).toBe(false);
+          expect(gone.w.rows.asked, a.app).toEqual([]);
+          expect(readRecords(gone.w.input.stateDir), a.app).toEqual([]);
+        }
       }
     },
     SLOW,
