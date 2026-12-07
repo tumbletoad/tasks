@@ -16,6 +16,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -24,8 +25,10 @@ permissions:
 # starts when the pull request is marked ready a moment after a push.
 # A pull request's next push cancels its run. A run on main finishes: of the merges that come
 # while it runs, only the newest waits its turn, so main's newest state is always proven next.
+# github.workflow is the caller's name when full.yml calls this workflow, so a full run has a
+# group of its own: it never waits behind main's runs, nor they behind it.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
+  group: check-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -46,8 +49,8 @@ jobs:
           - { os: ubuntu-24.04, run: verify --part product --shard 1/3 }
           - { os: ubuntu-24.04, run: verify --part product --shard 2/3 }
           - { os: ubuntu-24.04, run: verify --part product --shard 3/3 }
-          # Not part of verify, whose own slice of it takes seconds; the 30-minute run is the
-          # nightly workflow's.
+          # Not part of verify, whose own slice of it takes seconds; the 30-minute run is
+          # full.yml's.
           - { os: ubuntu-24.04, run: crash --minutes 5 }
           - { os: windows-2025, run: verify --part checks }
           - { os: windows-2025, run: verify --part product --shard 1/4 }
@@ -113,7 +116,8 @@ jobs:
         run: pnpm crash --tree --minutes 2
 
   check:
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    # Only this workflow's own run has the gate: a run that full.yml calls is read through full.yml.
+    if: ${{ github.workflow == 'check' && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     needs: part
     runs-on: ubuntu-24.04
     timeout-minutes: 5
