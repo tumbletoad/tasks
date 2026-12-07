@@ -2778,10 +2778,15 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   "task.finish": (result: OutputOf<"task.finish">, { getTask, surface }) => {
     // A task dropped is said as the caller sent it: its stored lifecycle is archived.
     const done = (lifecycle: string) => (lifecycle === "archived" ? "dropped" : lifecycle);
+    // Only a routine's time completes and stays active: the time is marked, the routine goes on.
+    const what =
+      result.lifecycle === "active"
+        ? `marked this time of ${result.task}${inSpace(surface)} done · the routine stays active`
+        : `${done(result.lifecycle)} ${result.task}${inSpace(surface)}`;
     const head =
       result.result === "completed"
         ? join(
-            `${done(result.lifecycle)} ${result.task}${inSpace(surface)}`,
+            what,
             wrapWords(result.wrap_state),
             // References or the fixed words only: nothing an agent can write stands here.
             result.library !== undefined &&

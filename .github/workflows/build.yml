@@ -65,7 +65,7 @@ jobs:
           ]'
           # What the build and the platforms' smokes take in: a change outside these builds Linux
           # x64 only, when git says so. Anything else, a failing git included, builds all four.
-          if [ "$EVENT" = pull_request ] && git diff --quiet --no-renames HEAD^1 HEAD -- \
+          if [ "$EVENT" = pull_request ] && git diff --quiet --no-renames HEAD~1 HEAD -- \
             apps/desktop packages/launcher-win scripts/build scripts/build.ts scripts/install \
             tests/desktop packages/service/src/install packages/service/src/version \
             packages/service/src/hub/paths.ts packages/cli/src/window.ts pnpm-lock.yaml \

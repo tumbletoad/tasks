@@ -403,10 +403,12 @@ export function historyOf(row: Row): { seq: number; actor: string; what: string 
   const parts = [list(row["ops"]).join(", "), list(row["fields"]).join(", ")];
   const entries = list(row["entries"]).join(", ");
   const along = typeof row["with_task"] === "string" ? `with its task ${row["with_task"]}` : "";
+  const what = [...parts, entries, along].filter((part) => part !== "").join(" ");
+  const kind = row["kind"];
   return {
     seq: Number(row["seq"]),
     actor: text(row["actor"]),
-    what: [...parts, entries, along].filter((part) => part !== "").join(" "),
+    what: kind === "undo" || kind === "redo" ? `${kind} of ${String(row["step"])}: ${what}` : what,
   };
 }
 

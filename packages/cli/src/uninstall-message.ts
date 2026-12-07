@@ -274,7 +274,7 @@ function leavesLines(d: DeletionPlan, style: TerminalStyle): string[] {
       : []),
     ...d.chosen.map(
       (c) =>
-        `${c.name === undefined ? "a backup folder you chose" : `the backup folder you chose for ${c.name}`}, ${style.dim(c.dir)}: ${data ? "what is in it stays" : `it stays, and ${PRODUCT_NAME} forgets this choice`}`,
+        `${c.name === undefined ? "a backups folder set by hand" : `the backups folder set by hand for ${c.name}`}, ${style.dim(c.dir)}: ${data ? "what is in it stays" : `it stays, and ${PRODUCT_NAME} forgets this setting`}`,
     ),
     ...(d.backupsLeft && d.backups !== undefined
       ? [`what else is in ${style.dim(d.backups)}: backups of spaces this does not delete`]

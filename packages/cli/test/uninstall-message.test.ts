@@ -293,7 +293,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
     ]);
     expect(row(plan, "Leaves")).toEqual([
       `the space Life, in ${at(home, "Documents", "life")}, and its backups: after a new install, open it again from its folder`,
-      `the backup folder you chose for Life, ${at(home, "Backups", "life")}: what is in it stays`,
+      `the backups folder set by hand for Life, ${at(home, "Backups", "life")}: what is in it stays`,
       `what else is in ${daily.backups}: backups of spaces this does not delete`,
       `${at(daily.data, "notes.txt")}, which is not TTasks's`,
       "T3 Code's record of the pairing: remove TTasks there",
@@ -351,7 +351,7 @@ describe("[A2.cli.uninstall.delete] what --delete-data and --delete-settings say
       `${at(daily.data, "state", "workdirs", `space-${WORK}`)}: what an agent made there outside a project folder`,
     ]);
     expect(row(plan, "Leaves")).toContain(
-      `the backup folder you chose for Life, ${at(home, "Backups", "life")}: it stays, and TTasks forgets this choice`,
+      `the backups folder set by hand for Life, ${at(home, "Backups", "life")}: it stays, and TTasks forgets this setting`,
     );
     // Skills are named only when there are some.
     const none = { ...daily, deletion: { ...deletion("settings"), skills: undefined } };

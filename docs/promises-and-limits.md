@@ -39,6 +39,8 @@ lists only what is built; each section ends with its limits.
   archiving. Anything else you change back by doing it again.
 - Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
   are told who changed what, and that step leaves your history.
+- A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change
+  it took back or made again.
 - Your undo history survives a restart and is shared by your windows and the command line. In the
   page, Undo reaches only what that tab did since it opened and since your last change Undo does not
   cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
@@ -134,10 +136,8 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- Backups and exports are not encrypted, and sit on the same disk as the TTasks home unless you set
-  another folder: a lost disk loses them with the space.
-- A backups folder set inside the space's own folder goes aside with the space on a restore in
-  place: keep it outside.
+- Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
+  loses them with the space.
 
 ## Your spaces on this computer
 
@@ -445,8 +445,8 @@ lists only what is built; each section ends with its limits.
 - `--delete-data` deletes your spaces and their backups. `--delete-settings` deletes TTasks's
   settings and what it knows of this computer, and keeps your spaces, backups, skills and this
   computer's identity. Each names what goes and asks first, defaulting to no, and deletes nothing
-  while the service runs. Neither touches a space outside TTasks's `spaces` folder, a backups folder
-  you chose, or what a link leads to.
+  while the service runs. Neither touches a space outside TTasks's `spaces` folder or what a link
+  leads to.
 
 **Limits**
 
@@ -466,8 +466,7 @@ lists only what is built; each section ends with its limits.
 - Rolling back does not undo a space's upgrade.
 - An update's trial does not cover changes made after its copy was taken.
 - `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on a
-  phone. Run again after it stopped half-way, it can delete a backups folder you chose inside
-  TTasks's `config` or `state` folder; and once its list of spaces is gone, the backups of a space
+  phone. Run again after it stopped half-way, once its list of spaces is gone, the backups of a space
   that also has a copy elsewhere go with its copy in `spaces`.
 
 ## Where the protection stops

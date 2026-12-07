@@ -131,6 +131,8 @@ export const RESOLVE_REASONS = [
   "unsafe_folder",
   /** The folder's drive or share did not answer in time: nothing was started. */
   "not_answering",
+  /** The system refused the process the folder: its permissions, or macOS's privacy settings. */
+  "not_allowed",
 ] as const;
 export type ResolveReason = (typeof RESOLVE_REASONS)[number];
 

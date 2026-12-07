@@ -60,7 +60,13 @@ async function productFiles(): Promise<string[] | null> {
 
 /** The product tests. Vitest reads each file given as a filter: a test file whose path contains it. */
 const productTests: Step = async () => {
-  const files = await productFiles();
+  let files: string[] | null;
+  try {
+    files = await productFiles();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    return false;
+  }
   if (files?.length === 0) {
     console.log("no product test file to run here");
     return true;

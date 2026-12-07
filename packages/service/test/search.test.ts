@@ -295,12 +295,13 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     ]);
   });
 
-  test("the last word matches as a prefix of two characters or more, and -word excludes", async () => {
+  test("a word matches as a prefix of two characters or more, and -word excludes", async () => {
     expect(ids(await search({ q: "rankw" }))).toContain(title);
     expect(ids(await search({ q: "Ra" }))).toContain(title);
+    expect(ids(await search({ q: "rankw the" }))).toContain(title);
     expect(ids(await search({ q: '"rankw"' }))).toEqual([]);
-    // The prefix goes to the last token: "R." has the one-letter token r, which gets none, and an
-    // enclosing mark ends a token as it does in the index.
+    // The prefix goes to a word's last token: "R." has the one-letter token r, which gets none, and
+    // an enclosing mark ends a token as it does in the index.
     expect(ids(await search({ q: "rankw." }))).toContain(title);
     expect(ids(await search({ q: "rankword R." }))).toEqual([]);
     const enclosing = String.fromCodePoint(0x20dd);
@@ -312,6 +313,28 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     expect(without).toContain(note);
     // A negated word alone works too: the order without text.
     expect(ids(await search({ q: "-rankword", limit: 50 }))).not.toContain(note);
+  });
+
+  test("a word finds its longer forms in English and Dutch, the word itself ranked first", async () => {
+    const [plural = "", single = "", dutch = "", other = ""] = created(
+      submit(fx, [
+        { kind: "task.create", title: "Fix the reports across time zones" },
+        { kind: "task.create", title: "Pick a time zone for the reports" },
+        { kind: "task.create", title: "Boeken terugbrengen naar de bibliotheek" },
+        { kind: "task.create", title: "Zoned heating for the reports" },
+      ]),
+    );
+    for (const q of ["time zone", "zone time", "zone reports"]) {
+      const found = ids(await search({ q }));
+      expect(found, q).toEqual(expect.arrayContaining([plural, single]));
+      // The word itself ranks above a longer one.
+      expect(found.indexOf(single), q).toBeLessThan(found.indexOf(plural));
+    }
+    expect(ids(await search({ q: "time zone" }))).not.toContain(other);
+    expect(ids(await search({ q: "zone reports" }))).toContain(other);
+    expect(ids(await search({ q: "boek bibliotheek" }))).toEqual([dutch]);
+    // Quotes keep a word to itself.
+    expect(ids(await search({ q: '"zone" reports' }))).toEqual([single]);
   });
 
   test("words from different parts of one task find it together; a phrase stays within one text", async () => {
