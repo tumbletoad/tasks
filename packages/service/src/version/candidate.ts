@@ -20,7 +20,7 @@
 // a path or a value of the environment.
 import { randomBytes } from "node:crypto";
 import { readFileSync, realpathSync, rmSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { join } from "node:path";
 import { ENV_PREFIX } from "@ttasks/brand";
 import { startHelper, type Helper } from "@ttasks/launch/helpers";
 import { openRpc } from "@ttasks/bridge/protocol";
@@ -30,6 +30,7 @@ import {
   canonicalStatePath,
   hostFacts,
   installId,
+  MAX_SOCKET_PATH_BYTES,
   TTASKS_HOME,
   resolveLayout,
   runtimeNames,
@@ -208,7 +209,7 @@ export async function spaceCheck(options: CandidateOptions): Promise<CandidateCh
 /**
  * Where the temporary endpoint listens: on Windows a pipe of this install's prefix with a random
  * name; on Linux and macOS a socket in a private folder beside the folder the service's own socket
- * uses, so a path that would be too long for the service is too long here as well.
+ * uses, with a path as long as the service's: it fits where the service's fits.
  */
 function endpointPath(
   options: CandidateOptions,
@@ -217,14 +218,12 @@ function endpointPath(
   const layout = resolveLayout(facts);
   const id = installId(canonicalStatePath(realpathSync.native(options.state), facts.platform));
   const names = runtimeNames(layout, id, facts, isPrivateDir);
-  const random = randomBytes(4).toString("hex");
   if (names.endpoint.kind === "pipe") {
+    const random = randomBytes(4).toString("hex");
     return { path: `${names.endpoint.prefix}candidate-${random}`, dir: undefined };
   }
-  const dir = join(
-    dirname(names.endpoint.dir),
-    `${basename(names.endpoint.dir)}-candidate-${random}`,
-  );
+  // `<run>-<4 hex>/c.sock` is as long as the service's `<run>/ttasks.sock`.
+  const dir = `${names.endpoint.dir}-${randomBytes(2).toString("hex")}`;
   return { path: join(dir, "c.sock"), dir };
 }
 
@@ -240,6 +239,14 @@ export async function endpointCheck(options: CandidateOptions): Promise<Candidat
       id,
       status: "fail",
       detail: `The endpoint's place could not be found: ${codeOf(error)}.`,
+    };
+  }
+  const bytes = Buffer.byteLength(place.path);
+  if (place.dir !== undefined && bytes > MAX_SOCKET_PATH_BYTES) {
+    return {
+      id,
+      status: "fail",
+      detail: `The temporary socket's path, ${place.path}, is ${String(bytes)} bytes: a socket path holds at most ${String(MAX_SOCKET_PATH_BYTES)}.`,
     };
   }
   const key = randomBytes(32);
