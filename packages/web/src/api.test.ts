@@ -1,7 +1,8 @@
 // What the browser is asked to send (api.ts): every request is kept alive across a reload or a
 // close while the bodies in flight that way fit the page's 48 KiB, under the browser's 64 KiB;
-// one past that goes as an ordinary request, and a settled one frees its share. A tab whose copy
-// of its space is gone sends nothing that changes the space.
+// one past that goes as an ordinary request, and a settled one frees its share. A request whose
+// connection is lost goes once more. A tab whose copy of its space is gone sends nothing that
+// changes the space.
 import { registry } from "@ttasks/contracts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Api, READ_ENTRIES } from "./api.ts";
@@ -59,6 +60,29 @@ describe("[A5.3.11.web.sent-at-unload] a write made just before the tab goes is 
     expect(sent[0]?.size).toBe(60_000);
     expect(sent[0]?.keepalive).toBe(false);
     sent[0]?.answer("{}");
+  });
+});
+
+describe("[A5.3.11.web.lost-connection] a request whose connection is lost is sent once more", () => {
+  test("the same body goes again and its answer is the call's; a second loss is the call's failure", async () => {
+    const bodies: string[] = [];
+    const lost = new TypeError("The network connection was lost.");
+    let losses = 1;
+    vi.stubGlobal("fetch", (_path: string, init: RequestInit) => {
+      bodies.push(init.body as string);
+      if (losses > 0) {
+        losses -= 1;
+        return Promise.reject(lost);
+      }
+      return Promise.resolve(new Response('{"result":{}}', { status: 200 }));
+    });
+    const api = new Api("t", "", () => undefined);
+    const body = '{"request_id":"r1"}';
+    await expect(api.post("/api/v1/op/task.update", body)).resolves.toMatchObject({ status: 200 });
+    expect(bodies).toEqual([body, body]);
+    losses = 2;
+    await expect(api.post("/api/v1/op/task.update", body)).rejects.toBe(lost);
+    expect(bodies).toHaveLength(4);
   });
 });
 

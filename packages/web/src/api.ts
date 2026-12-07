@@ -335,8 +335,8 @@ async function postJson(
   const size = new TextEncoder().encode(body).length;
   const keepalive = keptAlive + size <= KEEPALIVE_BYTES;
   if (keepalive) keptAlive += size;
-  try {
-    const reply = await fetch(path, {
+  const send = () =>
+    fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body,
@@ -346,6 +346,11 @@ async function postJson(
       redirect: "error",
       keepalive,
     });
+  try {
+    // A request is sent once more when its connection is lost: the service closes one that stood
+    // idle for 5 s, and Safari, unlike the other browsers, does not send a request again that met
+    // such a connection. A change carries its request ID, so the service does it once.
+    const reply = await send().catch(send);
     return { status: reply.status, body: await reply.text() };
   } finally {
     if (keepalive) keptAlive -= size;

@@ -611,6 +611,7 @@ A5.3.11.web.inbox-exit
 A5.3.11.web.kept-action-mark
 A5.3.11.web.kept-actions
 A5.3.11.web.kept-edits
+A5.3.11.web.lost-connection
 A5.3.11.web.row-base
 A5.3.11.web.sent-at-unload
 A5.3.11.web.write-late

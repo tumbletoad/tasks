@@ -214,7 +214,8 @@ describe("[A2.3.12.6.update.page] Settings > About's updates", () => {
   });
 
   test("Update with the service out of reach says so; another tab's refusal gives way to the attempt it recorded", async () => {
-    updateAnswers = ["lost", "An update is already under way."];
+    // Out of reach: the page's request and the one it sends again both go unanswered.
+    updateAnswers = ["lost", "lost", "An update is already under way."];
     await render();
     await press(button("Update to 0.4.0"));
     expect(container.textContent).toContain("TTasks's service did not answer. Try again.");
