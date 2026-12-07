@@ -1,6 +1,6 @@
 // The install scripts' test kit, shared by their tests (pnpm verify) and the smoke run
-// (scripts/install/smoke.ts, the CI smoke job): a signed release made offline or taken from a test-signed
-// dist/, the install scripts run the way a person runs them, the canary stand-ins that prove that
+// (scripts/install/smoke.ts, in CI's build job): a signed release made offline or taken from a
+// test-signed dist/, the install scripts run the way a person runs them, the canary stand-ins that prove that
 // nothing from a refused download ran, and the tampered downloads. Tooling and tests only.
 //
 // Safety: every install goes into a root below a temporary folder of the caller's own

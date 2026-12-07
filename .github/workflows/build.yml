@@ -8,8 +8,8 @@ name: build
 # accept build --installed). Windows runners are elevated, and the service refuses to run elevated,
 # so the service-backed acceptance runs on a real Windows machine instead. On macOS the app,
 # unpacked from the archive as the updater unpacks it, passes codesign's strict check and its
-# window starts; then the install script and the one line install it, as the smoke job does on the
-# others.
+# window starts. On every platform the real install script then installs this build (the smoke),
+# and each platform's own install, window and uninstall follow.
 #
 # The archives and SHA256SUMS are kept for three days. The test signatures are not uploaded: a
 # release is built, checked and signed by release.yml.
@@ -95,15 +95,23 @@ jobs:
         if: matrix.platform == 'darwin-arm64'
         run: pnpm desktop-smoke-mac dist
 
-      # The smoke job's install, in this job: the account has few macOS runners, and this job's
-      # build is test-signed already. The real install script through each verifier path, and the
-      # tampered downloads refused (scripts/install/smoke.ts); then the one line's daily install,
-      # with TTasks.app in ~/Applications, the login service and the window, and its uninstall
-      # (tests/desktop/smoke-mac-install.ts).
+      # The smoke: this build, test-signed above, installed by the real install script into a
+      # temporary TTASKS_HOME through each verifier path of the OS (ssh-keygen and openssl on Linux
+      # and macOS, ssh-keygen and the Authenticode-checked node.exe on Windows), and the tampered
+      # downloads (a look-alike archive, a rewritten, re-signed or edited SHA256SUMS, a missing
+      # signature) refused before anything from them runs (scripts/install/smoke.ts). The installs
+      # go into the runner's home folder: the install script refuses a root below a folder that
+      # another account may rename, and runner.temp's drive on Windows runners need not be one that
+      # only this account and the administrators can change.
       - name: Install with the real install script, through each verifier path, and refuse the tampered downloads
-        if: matrix.platform == 'darwin-arm64'
         run: pnpm smoke --dist dist --work "$HOME/ttasks-smoke"
 
+      - name: The installed acceptance against that install
+        if: matrix.accept
+        run: pnpm accept smoke --installed "$HOME/ttasks-smoke/home"
+
+      # The one line's daily install, with TTasks.app in ~/Applications, the login service and the
+      # window, and its uninstall (tests/desktop/smoke-mac-install.ts).
       - name: The one line installs the Mac app and its login service, and uninstalls
         if: matrix.platform == 'darwin-arm64'
         run: pnpm desktop-smoke-mac-install dist
@@ -171,56 +179,3 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 3
-
-  # The smoke job: the real install script on a build of this
-  # runner, test-signed in this job (the build job uploads no signature, and its throwaway key is
-  # gone with it). pnpm smoke installs into a temporary TTASKS_HOME through each verifier path of the
-  # OS (ssh-keygen and openssl on Linux, ssh-keygen and the Authenticode-checked node.exe on
-  # Windows) and refuses the tampered downloads (a look-alike archive, a rewritten, re-signed or
-  # edited SHA256SUMS, a missing signature) before anything from them runs. Then, on Linux, the
-  # installed acceptance against that install. Windows runners are elevated and the service
-  # refuses to run elevated, so there it runs on a real Windows machine instead, as for the build
-  # job. On macOS the build job runs the same install.
-  smoke:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    name: smoke (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            platform: linux-x64
-            accept: true
-          - os: ubuntu-24.04-arm
-            platform: linux-arm64
-            accept: true
-          - os: windows-2025
-            platform: win-x64
-            accept: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      # Without the phone app (apps/phone): this job never builds, checks or tests it.
-      - run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
-
-      - name: A test-signed build of this runner's platform
-        run: pnpm build --platform ${{ matrix.platform }} --sign test --work "${{ runner.temp }}/ttasks-smoke-build" --dist "${{ runner.temp }}/ttasks-smoke-dist"
-
-      # The installs go into the runner's home folder: the install script refuses a root below a
-      # folder that another account may rename, and runner.temp's drive on Windows runners need not
-      # be one that only this account and the administrators can change.
-      - name: Install with the real install script, through each verifier path, and refuse the tampered downloads
-        run: pnpm smoke --dist "${{ runner.temp }}/ttasks-smoke-dist" --work "$HOME/ttasks-smoke"
-
-      - name: The installed acceptance against that install
-        if: matrix.accept
-        run: pnpm accept smoke --installed "$HOME/ttasks-smoke/home"
