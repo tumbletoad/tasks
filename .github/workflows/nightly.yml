@@ -22,26 +22,65 @@ jobs:
       contents: read
 
   # A failed night is told in one open issue, so it is seen before the next release: a new issue,
-  # or a comment on the one still open.
+  # or a comment on the one still open. It gives each failed job's bisect command (bisect.yml),
+  # from the last night that passed up to this one.
   report:
     needs: full
     if: ${{ failure() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
+      actions: read
+      contents: read
       issues: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BAD: ${{ github.sha }}
         run: |
+          good=$(gh run list --workflow nightly.yml --branch main --status success --limit 1 \
+            --json headSha --jq '.[0].headSha // empty')
+          {
+            echo "The nightly run of $(date -u +%Y-%m-%d) failed: $RUN"
+            echo
+            if [ -n "$good" ]; then
+              echo "To find the merge that broke a job, start the bisect workflow from the last night that passed:"
+            else
+              echo "No night has passed yet, so there is no good commit to bisect from. The commands that replay each failure:"
+            fi
+            echo
+            gh api --paginate --slurp "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              | jq -r '.[].jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"' \
+              | while IFS=$'\t' read -r id name; do
+                  curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/log" \
+                    "$GITHUB_API_URL/repos/$GH_REPO/actions/jobs/$id/logs" || : > "$RUNNER_TEMP/log"
+                  found=$(pnpm --silent bisect replay "$name" "$RUNNER_TEMP/log")
+                  system=${found%%$'\t'*}
+                  command=${found#*$'\t'}
+                  if [ -z "$found" ]; then
+                    echo "- $name: no command replays it."
+                  elif [ -n "$good" ]; then
+                    printf -- "- %s:\n  \`\`\`\n  gh workflow run bisect.yml -f good=%s -f bad=%s -f system=%s -f command='%s'\n  \`\`\`\n" \
+                      "$name" "$good" "$BAD" "$system" "$command"
+                  else
+                    printf -- "- %s, on %s: \`%s\`\n" "$name" "$system" "$command"
+                  fi
+                done
+          } > "$RUNNER_TEMP/body"
           title="Nightly run failed"
           open=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
-          body="The nightly run of $(date -u +%Y-%m-%d) failed: $RUN"
           if [ -n "$open" ]; then
-            gh issue comment "$open" --body "$body"
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body"
           else
-            gh issue create --title "$title" --body "$body"
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/body"
           fi

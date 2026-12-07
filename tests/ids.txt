@@ -923,6 +923,8 @@ A7.3.2.brand.sun
 A7.3.2.brand.terminal
 A7.3.2.brand.wordmark
 A7.3.2.dependency-rules
+A7.3.3.bisect.narrow
+A7.3.3.bisect.replay
 A7.3.3.check.browser
 A7.3.3.check.budget
 A7.3.3.check.selection
