@@ -1,7 +1,8 @@
 // `/`, what a new tab opens: the machine's default space, at its landing view, or
 // at the task `ttasks open <task>` named. A machine without a default opens its one space; when it
 // has several, or its default is not open, the person chooses, and nothing is chosen for them. A
-// machine with no space open is the first opening (FirstOpening).
+// machine with no space open is the first opening (FirstOpening). A tab that closed its own space
+// says so where it lands, with Open again (closed.tsx).
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PRODUCT_NAME } from "@ttasks/brand";
@@ -15,6 +16,7 @@ import { isServed, landingSpace, listSpaces, notOpen, type SpaceList } from "./s
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
 import { openedFor } from "./opened.ts";
+import { ClosedNote, closedNow } from "./closed.tsx";
 import type { WayOutAnswer } from "../api.ts";
 
 const styles = classes(css, ["line", "page", "space", "spaces"]);
@@ -33,6 +35,7 @@ export function Landing({
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
   // Read again when a space is in another state than its note says.
   const [reads, setReads] = useState(0);
+  const [justClosed] = useState(closedNow);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -85,6 +88,7 @@ export function Landing({
   if (served.length === 0) {
     return (
       <FirstOpening
+        {...(justClosed === undefined ? {} : { closed: justClosed })}
         notes={
           note === null && closed.length === 0 ? null : (
             <>
@@ -104,6 +108,7 @@ export function Landing({
   return (
     <main className={styles.page}>
       {note}
+      {justClosed === undefined ? null : <ClosedNote closed={justClosed} className={styles.line} />}
       <p className={styles.line}>{t("app.pickSpace")}</p>
       <ul className={styles.spaces}>
         {served.map((item) => (

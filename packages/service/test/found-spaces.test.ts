@@ -125,7 +125,13 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       expect(cedar?.state).toBe("open");
       const shown = { space: made.id, copy: cedar?.copy };
 
-      expect((await page("/api/v1/space/close", shown)).error).toBeUndefined();
+      // The answer names the folder as Open folder takes it: Open again.
+      const closed = (await page("/api/v1/space/close", shown)).result as {
+        name: string;
+        folder: string;
+      };
+      expect(closed.name).toBe("Cedar");
+      expect(closed.folder).toMatch(/cedar$/u);
       expect((await listed()).spaces.map((s) => s.id)).not.toContain(made.id);
       expect(existsSync(join(w.home, "spaces", "cedar", "space.json"))).toBe(true);
 
@@ -136,8 +142,8 @@ describe("[A7.3.12.page.close] The page's Close is space close: the space leaves
       expect(again.error?.code).toBe("space_unavailable");
 
       const offered = ((await page("/api/v1/space/found", {})).result as Found).spaces;
-      expect(offered.map((s) => s.name)).toEqual(["Cedar"]);
-      const opened = (await page("/api/v1/space/open", { folder: offered[0]?.folder })) as {
+      expect(offered).toEqual([{ name: "Cedar", folder: closed.folder }]);
+      const opened = (await page("/api/v1/space/open", { folder: closed.folder })) as {
         result?: { id: string; name: string };
       };
       expect(opened.result).toMatchObject({ id: made.id, name: "Cedar" });

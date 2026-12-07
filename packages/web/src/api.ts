@@ -551,9 +551,22 @@ export class Api {
   /**
    * Close (`ttasks space close`): the space `space`, as the copy `copy` the page showed when it is
    * served. Its folder stays as it is; the service refuses when that is no longer the space.
+   * Answers with its name and its folder as Open folder takes it.
    */
-  async closeSpace(space: string, copy: string | undefined): Promise<void> {
-    await this.#result("/api/v1/space/close", { space, ...(copy === undefined ? {} : { copy }) });
+  async closeSpace(
+    space: string,
+    copy: string | undefined,
+  ): Promise<{ id: string; name: string; folder: string }> {
+    const reply = await this.#result<{ name?: unknown; folder?: unknown }>("/api/v1/space/close", {
+      space,
+      ...(copy === undefined ? {} : { copy }),
+    });
+    if (typeof reply.folder !== "string") throw new Error("The service named no folder");
+    return {
+      id: space,
+      name: typeof reply.name === "string" ? reply.name : "",
+      folder: reply.folder,
+    };
   }
 
   /** The spaces in the folder new spaces go to that this machine does not list. */

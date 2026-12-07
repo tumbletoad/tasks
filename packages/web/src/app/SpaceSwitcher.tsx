@@ -4,8 +4,8 @@
 // view, feed and drafts. Each space has Make default, and the machine's default carries a mark.
 // The default decides only what a new tab (`/`) and an unbound CLI call open.
 //
-// Close is `ttasks space close`: the space leaves the list and its folder stays as it is. A tab
-// that showed it goes where a new tab goes.
+// Close is `ttasks space close`: the space leaves the list and its folder stays as it is, and a
+// toast offers to open it again (closed.tsx). A tab that showed it goes where a new tab goes.
 //
 // A space whose backups are not working (its daily backup failed, or the newest one does not
 // restore) has a quiet mark on the trigger and a note in the popover that says what to run. The
@@ -24,6 +24,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
 import { SignedOut } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
+import { keepClosed, useSayClosed } from "./closed.tsx";
 import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
@@ -88,6 +89,7 @@ export function SpaceSwitcher({
   const auth = useAuth();
   const say = useToast();
   const failure = useFailure();
+  const sayClosed = useSayClosed();
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
@@ -156,17 +158,18 @@ export function SpaceSwitcher({
   };
 
   const closeSpace = (item: SpaceItem) => {
-    const { id, name: title, folder } = item;
-    setBusy(id);
+    setBusy(item.id);
     api
-      .closeSpace(id, item.copy)
+      .closeSpace(item.id, item.copy)
       .then(
-        () => {
-          if (id === space) {
+        (closed) => {
+          const named = { ...closed, name: closed.name || item.name };
+          if (item.id === space) {
+            keepClosed(named);
             location.assign("/");
             return;
           }
-          say(t("space.closed", { name: title, folder: folder ?? "none" }));
+          sayClosed(named, load);
           load();
         },
         (error: unknown) => {

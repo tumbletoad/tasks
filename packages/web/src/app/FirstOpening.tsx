@@ -11,6 +11,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -29,6 +30,7 @@ import { Gate } from "./Gate.tsx";
 import { BackIcon } from "./Icons.tsx";
 import css from "./FirstOpening.module.css";
 import { openedFor } from "./opened.ts";
+import { OpenAgain, type ClosedSpace } from "./closed.tsx";
 import { useMachineApi } from "./session.tsx";
 import { SpaceForm } from "./SpaceForm.tsx";
 import setup from "./Setup.module.css";
@@ -84,11 +86,26 @@ function partOfDay(clock: Clock): "morning" | "afternoon" | "evening" {
   return hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "afternoon" : "evening";
 }
 
-export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
+export function FirstOpening({
+  notes,
+  closed,
+}: {
+  readonly notes: ReactNode;
+  /** The space this tab closed on its way here: the welcome says so and offers it first. */
+  readonly closed?: ClosedSpace;
+}) {
+  const offered = closed?.folder;
   const t = useT();
   const navigate = useNavigate();
   const api = useMachineApi();
-  const found = useFoundSpaces(api);
+  const all = useFoundSpaces(api);
+  const found = useMemo(
+    () =>
+      all === undefined || offered === undefined
+        ? all
+        : { spaces: all.spaces.filter((space) => space.folder !== offered) },
+    [all, offered],
+  );
   /** A found space is opening from the welcome. */
   const [opening, setOpening] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "welcome" });
@@ -140,6 +157,7 @@ export function FirstOpening({ notes }: { readonly notes: ReactNode }) {
         )}
         {step.kind === "welcome" ? (
           <Welcome
+            {...(closed === undefined ? {} : { closed })}
             notes={notes}
             found={anyFound(found)}
             offered={
@@ -254,12 +272,15 @@ function useLinesShown() {
  * Enter makes none, and Tab reaches the found space first.
  */
 function Welcome({
+  closed,
   notes,
   found,
   offered,
   onBegin,
   onOpen,
 }: {
+  /** A space the tab just closed: said in place of the greeting, and Open again is the way on. */
+  readonly closed?: ClosedSpace;
   readonly notes: ReactNode;
   /** Whether a space of the person's was found on this machine. */
   readonly found: boolean;
@@ -283,25 +304,35 @@ function Welcome({
       onKeyDown={(event) => {
         if (event.key !== "Enter" || event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (shown && !found) onBegin();
+        if (shown && !found && closed === undefined) onBegin();
       }}
     >
       <Gate className={styles.mark} />
-      <div ref={lines} className={styles.words}>
-        <p className={styles.greeting}>{t("start.greeting", { time: part })}</p>
-        <h1 id={titleId} className={styles.title}>
-          {t("start.welcome")}
-        </h1>
-        <p className={styles.lead}>{t("start.welcomeLead")}</p>
-      </div>
+      {closed === undefined ? (
+        <div ref={lines} className={styles.words}>
+          <p className={styles.greeting}>{t("start.greeting", { time: part })}</p>
+          <h1 id={titleId} className={styles.title}>
+            {t("start.welcome")}
+          </h1>
+          <p className={styles.lead}>{t("start.welcomeLead")}</p>
+        </div>
+      ) : (
+        <div ref={lines} className={styles.words} data-part="closed-space">
+          <h1 id={titleId} className={styles.title} dir="auto">
+            {t("space.closed", { name: closed.name })}
+          </h1>
+          <p className={styles.lead}>{t("space.closedLead")}</p>
+          <OpenAgain closed={closed} primary />
+        </div>
+      )}
       {offered}
       <div className={styles.go}>
         <Button
-          className={`${found ? buttons.secondary : buttons.primary} ${styles.begin}`}
+          className={`${found || closed !== undefined ? buttons.secondary : buttons.primary} ${styles.begin}`}
           isDisabled={!shown}
           onPress={onBegin}
         >
-          {t(found ? "start.beginNew" : "start.begin")}
+          {t(found || closed !== undefined ? "start.beginNew" : "start.begin")}
         </Button>
         <Button className={buttons.quiet} onPress={onOpen}>
           {t("start.haveOne")}

@@ -323,8 +323,14 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
             : undefined
           : candidates.find((view) => host.copyOf(view.entry) === copy);
       if (shown === undefined) throw changed();
-      await run("space/close", { space: entryFolder(shown.entry) }, cls);
-      return { id: space };
+      const folder = entryFolder(shown.entry);
+      await run("space/close", { space: folder }, cls);
+      // What Open folder takes to open it again.
+      return {
+        id: space,
+        name: shown.name ?? "",
+        folder: shownPath(platform, host.userHome, folder),
+      };
     },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");

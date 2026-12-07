@@ -22,6 +22,7 @@ import { actionOf, viewOf, windowOver } from "../keys/keymap.ts";
 import { arrive, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
+import { ClosedArrival } from "./closed.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
@@ -281,6 +282,7 @@ export function Shell({ space }: { readonly space: string }) {
 
   return (
     <ToastContext.Provider value={say}>
+      <ClosedArrival />
       <SheetContext.Provider value={sheetControl}>
         <Going.Provider value={going}>
           <div
