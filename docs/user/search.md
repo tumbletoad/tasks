@@ -10,8 +10,10 @@ it.
 
 ## Words
 
-Every word must be in the task, its notes or its log, in any order. The last word, when it has two
-letters or more and no quotes, also finds longer words that start with it.
+Every word must be in the task, its notes or its log, in any order. A word of two letters or more
+without quotes also finds longer words that start with it: `zone` finds "time zones" and `boek`
+finds "boeken", and what holds the word itself comes first. So type the short form: `zones` does
+not find "zone".
 
 - `"time zones"` finds those words side by side.
 - `fence OR gate` finds either.

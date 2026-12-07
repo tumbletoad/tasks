@@ -164,7 +164,7 @@ const DigestFolder = z.union([
 const HistoryRow = z.strictObject({
   seq: z.int().min(1).max(Number.MAX_SAFE_INTEGER).describe("Commit sequence number"),
   actor: Author,
-  what: z.string().describe("Operation kind and the fields it changed"),
+  what: z.string().describe('Operation and fields; "undo of <seq>: …" names the step taken back'),
 });
 
 const Learnings = z.array(z.string()).describe("Learnings");

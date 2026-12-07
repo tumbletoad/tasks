@@ -89,19 +89,21 @@ jobs:
             pull_request)
               ubuntu
               # Anything but git's own "no difference" counts as a change to the selection.
-              if ! git diff --quiet --no-renames HEAD^1 HEAD -- scripts/selection.ts \
+              if ! git diff --quiet --no-renames HEAD~1 HEAD -- scripts/selection.ts \
                 scripts/check-plan.ts scripts/verify.ts scripts/verify-base.ts scripts/steps.ts \
                 scripts/run.ts vitest.config.ts .dependency-cruiser.cjs .github/workflows/check.yml; then
                 windows
               else
-                files=$(pnpm --silent exec node scripts/selection.ts HEAD^1)
+                # HEAD~1, the first parent, has no caret: on Windows pnpm starts verify through
+                # cmd, which drops one.
+                files=$(pnpm --silent exec node scripts/selection.ts HEAD~1)
                 if [ "$files" = all ]; then
                   windows
                 elif [[ "$files" =~ ^[0-9]+$ ]]; then
                   shards=$(( (files + 149) / 150 ))
                   if [ "$shards" -gt 4 ]; then shards=4; fi
                   for ((i = 1; i <= shards; i++)); do
-                    leg windows-2025 "verify --part product --base HEAD^1 --shard $i/$shards"
+                    leg windows-2025 "verify --part product --base HEAD~1 --shard $i/$shards"
                   done
                 else
                   echo "::error::The selection answered '$files', neither all nor a number of files."

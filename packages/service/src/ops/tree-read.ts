@@ -173,19 +173,21 @@ const TREE: Record<string, Statement> = {
    * One row per commit that changed the task or a row under it, newest first, from commit `hupto`
    * down, as a task's history says it: the operations its commits record (one of the tree's own
    * commands, as the page and a subtask's add send them, by its name), the task's fields (its
-   * place as `under`), and the entries it added.
+   * place as `under`), and the entries it added. An Undo or a Redo is said by the step it takes
+   * back or makes again (`step`), with that step's operations and fields.
    */
   history: {
     sql:
       "SELECT k.seq AS seq, CASE WHEN k.origin = 'import' THEN 'import' " +
       "WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
+      "k.kind AS kind, s.seq AS step, " +
       "(SELECT group_concat(DISTINCT coalesce(json_extract(o.value, '$.op'), " +
       "json_extract(o.value, '$.command'))) FROM changes c " +
-      "JOIN json_each(k.ops) o ON o.key = coalesce(c.op, 0) " +
-      `WHERE c.seq = k.seq AND c.node_id = ${MATCH}) AS ops, ` +
+      "JOIN json_each(s.ops) o ON o.key = coalesce(c.op, 0) " +
+      `WHERE c.seq = s.seq AND c.node_id = ${MATCH}) AS ops, ` +
       "(SELECT group_concat(CASE c.field WHEN 'place' THEN 'under' ELSE c.field END) " +
       "FROM changes c " +
-      `WHERE c.seq = k.seq AND c.node_id = ${MATCH} AND c.entity IN ('nodes', 'tasks') ` +
+      `WHERE c.seq = s.seq AND c.node_id = ${MATCH} AND c.entity IN ('nodes', 'tasks') ` +
       "AND c.field IS NOT NULL) AS fields, " +
       "(SELECT group_concat(CASE e.kind WHEN 'note' THEN 'n' ELSE 'l' END || e.ordinal, ',') " +
       "FROM changes c JOIN notes e ON e.id = c.entity_id WHERE c.seq = k.seq " +
@@ -198,7 +200,8 @@ const TREE: Record<string, Statement> = {
       `WHERE c.seq = k.seq AND c.node_id = ${MATCH} AND c.field = 'lifecycle') o JOIN tasks t ` +
       "ON t.id = o.x OR t.ref = CAST(substr(o.x, instr(o.x, '-') + 1) AS INTEGER) " +
       `WHERE t.id <> ${MATCH} LIMIT 1) AS with_task ` +
-      "FROM commits k JOIN actors x ON x.id = k.author_id WHERE k.seq IN " +
+      "FROM commits k JOIN actors x ON x.id = k.author_id " +
+      "JOIN commits s ON s.seq = coalesce(k.undo_of, k.redo_of, k.seq) WHERE k.seq IN " +
       `(SELECT DISTINCT seq FROM changes WHERE node_id = ${MATCH} ` +
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
     mode: "all",

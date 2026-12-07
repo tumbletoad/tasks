@@ -10,9 +10,11 @@
 //   matches one of its documents (its own, a note, a log entry, a learning): the words a person
 //   remembers of a task need not stand in one of its texts. A phrase is one FTS5 string, so it
 //   stays within one text. A learning is one text: there the groups are ANDed in one expression.
-//   The last term gets FTS5's prefix `*` when it is an unquoted word of at least two characters,
-//   the shortest prefix the index keeps (`prefix = '2 3'`): a one-letter prefix would rank most of
-//   the space, the broad case.
+//   An unquoted word of at least two characters, the shortest prefix the index keeps
+//   (`prefix = '2 3'`), also matches as FTS5's prefix `*`, so `zone` finds `zones` in English and
+//   `boek` finds `boeken` in Dutch alike, where a stemmer knows one language; a one-letter prefix
+//   would rank most of the space. Such a word is `("w" OR "w"*)`: a text with the word itself
+//   matches both, so bm25 ranks it above one with only a longer word.
 // - Negated words exclude every task (or learning) with a matching document: a NOT IN over its
 //   own MATCH, so `-word` works alone, where FTS5's binary NOT cannot.
 // - With text, a task's score is its best document's `-bm25(10, 3, 2)` (×1.2 for the task's own
@@ -125,13 +127,15 @@ function prefixes(term: TextTerm): boolean {
   return (last.match(/[\p{L}\p{N}\p{Co}]/gu)?.length ?? 0) >= 2;
 }
 
+/** A positive term as FTS5: a word itself or, as a prefix, a longer one. */
+const positive = (term: TextTerm): string[] =>
+  prefixes(term) ? [ftsString(term, false), ftsString(term, true)] : [ftsString(term, false)];
+
 /** Each positive group as one FTS5 expression, its terms ORed. */
 function positiveGroups(query: Query): string[] {
   const groups = query.groups.filter((g) => g[0]?.type === "text" && !g[0].negated);
-  const terms = termsOf(query).filter((t): t is TextTerm => t.type === "text");
-  const last = terms.at(-1);
   return groups.map((group) => {
-    const strings = (group as TextTerm[]).map((t) => ftsString(t, t === last && prefixes(t)));
+    const strings = (group as TextTerm[]).flatMap(positive);
     return strings.length === 1 ? (strings[0] ?? "") : `(${strings.join(" OR ")})`;
   });
 }
