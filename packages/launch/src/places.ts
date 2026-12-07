@@ -285,6 +285,12 @@ function absoluteWith(given: string, platform: NodeJS.Platform, forbidden: RegEx
 
 const bigStat = (path: string): Promise<BigIntStats> => stat(path, { bigint: true });
 
+/** Whether the system refused the access: file permissions, or macOS's privacy settings. */
+export function isDenied(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return code === "EPERM" || code === "EACCES";
+}
+
 /** The most links a chain may hold, as Linux follows them (MAXSYMLINKS): one more is a loop. */
 const MAX_LINKS = 40;
 
@@ -407,6 +413,7 @@ async function below(
 type RootRead =
   | { readonly given: string; readonly identity: FolderIdentity; readonly real: string }
   | "unavailable"
+  | "not_allowed"
   | "no_identity";
 
 async function readRoot(root: RootFolder, platform: NodeJS.Platform): Promise<RootRead> {
@@ -418,8 +425,8 @@ async function readRoot(root: RootFolder, platform: NodeJS.Platform): Promise<Ro
     const identity = identityOf(found);
     if (identity === undefined) return "no_identity";
     return { given: ready.path, identity, real: await realpath(ready.path) };
-  } catch {
-    return "unavailable";
+  } catch (error) {
+    return isDenied(error) ? "not_allowed" : "unavailable";
   }
 }
 
@@ -454,6 +461,7 @@ export async function resolvePlace(
   if (root === undefined) return failed("root_missing");
   const base = await readRoot(root, platform);
   if (base === "unavailable") return failed("root_unavailable");
+  if (base === "not_allowed") return failed("not_allowed");
   if (base === "no_identity") return failed("identity_unavailable");
 
   const segments = place.path === "" ? [] : place.path.split("/");
@@ -478,7 +486,8 @@ export async function resolvePlace(
   let found: BigIntStats;
   try {
     found = await bigStat(named);
-  } catch {
+  } catch (error) {
+    if (isDenied(error)) return failed("not_allowed");
     return failed(kind === "folder" ? await missingReason(named, P) : "path_missing");
   }
   if (kind === "folder" ? !found.isDirectory() : !found.isFile()) {
@@ -545,7 +554,8 @@ export async function resolveFolder(
   let found: BigIntStats;
   try {
     found = await bigStat(ready.path);
-  } catch {
+  } catch (error) {
+    if (isDenied(error)) return failed("not_allowed");
     return failed(await missingReason(ready.path, pathOf(platform)));
   }
   if (!found.isDirectory()) return failed("not_a_directory");
@@ -587,7 +597,7 @@ function matches(found: BigIntStats, dev: string, ino: string): boolean {
  * agent or does any other work there; on a refusal it starts nothing and reports the reason.
  * Everything is read through `.`, never through the folder's path:
  * - the identity of `.` must be the one `resolvePlace` returned (`folder_changed` otherwise; a
- *   directory that was removed meanwhile is `path_missing`);
+ *   directory that was removed meanwhile is `path_missing`, one the system refuses `not_allowed`);
  * - `..` taken `depth` times from `.` must be the root's directory (`folder_changed`): the
  *   directory still lies where it was found below the root, so a link that led outside the root
  *   while `resolvePlace` read it cannot carry the process out of the root;
@@ -607,8 +617,8 @@ export async function checkWorkingFolder(
   let here: BigIntStats;
   try {
     here = await bigStat(".");
-  } catch {
-    return failed("path_missing");
+  } catch (error) {
+    return failed(isDenied(error) ? "not_allowed" : "path_missing");
   }
   if (!here.isDirectory()) return failed("not_a_directory");
   if (identityOf(here) === undefined) return failed("identity_unavailable");
@@ -618,16 +628,16 @@ export async function checkWorkingFolder(
   if (platform !== "win32") {
     try {
       await realpath(".");
-    } catch {
-      return failed("path_missing");
+    } catch (error) {
+      return failed(isDenied(error) ? "not_allowed" : "path_missing");
     }
   }
   if (!Number.isSafeInteger(check.depth) || check.depth < 0) return failed("folder_changed");
   const up = check.depth === 0 ? "." : Array.from({ length: check.depth }, () => "..").join(P.sep);
   try {
     if (!matches(await bigStat(up), check.rootDev, check.rootIno)) return failed("folder_changed");
-  } catch {
-    return failed("folder_changed");
+  } catch (error) {
+    return failed(isDenied(error) ? "not_allowed" : "folder_changed");
   }
   if (check.gitRemote !== undefined) {
     if (!sameRemote(await readGitRemote("."), check.gitRemote)) {

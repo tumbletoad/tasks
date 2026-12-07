@@ -31,6 +31,7 @@ import { isatty } from "node:tty";
 import { CLI_NAME, ENV_PREFIX, PRODUCT_NAME } from "@ttasks/brand";
 import {
   checkWorkingFolder,
+  isDenied,
   type FolderCheck,
   type ResolveReason,
   type WorkingFolderCheck,
@@ -94,15 +95,34 @@ export const TEXT = {
     reply: `${PRODUCT_NAME}'s answer for this launch could not be read. This launch did not start.`,
     executable: "The agent's program is not where it should be. This launch did not start.",
   },
-  /** The folder check's reason is a fixed word of places.ts, never a path. */
-  folder: (reason: ResolveReason): string =>
-    `This window is not in the task's folder as it was checked (${reason}). This launch did not start.`,
+  /** What the folder check found, in words: never a path. */
+  folder: (reason: ResolveReason, platform: NodeJS.Platform = process.platform): string =>
+    `${folderWords(reason, platform)} This launch did not start.`,
   spawn: "The agent's program could not be started.",
   enter: "Press Enter to close.",
   notice: {
     brief_sent: `${PRODUCT_NAME} sent the brief: this version of the app cannot hold it in its prompt box for you to send. Update the app to choose the model first.`,
   },
 } as const;
+
+function folderWords(reason: ResolveReason, platform: NodeJS.Platform): string {
+  switch (reason) {
+    case "path_missing":
+      return "The task's folder is not there.";
+    case "not_a_directory":
+      return "The task's folder is a file now.";
+    case "folder_changed":
+      return `The task's folder was moved or replaced after ${PRODUCT_NAME} checked it.`;
+    case "identity_mismatch":
+      return "The task's folder holds another repository than the one it had.";
+    case "not_allowed":
+      return platform === "darwin"
+        ? "macOS did not let this terminal open the task's folder. Allow it in System Settings, under Privacy & Security, Files and Folders, then press Open again."
+        : "This terminal is not allowed to open the task's folder.";
+    default:
+      return "The task's folder cannot be used on this computer.";
+  }
+}
 
 /** What the shim does to its process and terminal: injected in tests. */
 export interface ShimIo extends Place {
@@ -222,7 +242,9 @@ async function verifyReply(
         ? "path_missing"
         : code === "ENOTDIR"
           ? "not_a_directory"
-          : "folder_changed";
+          : isDenied(error)
+            ? "not_allowed"
+            : "folder_changed";
     return { what: "folder", reason };
   }
   let folder: WorkingFolderCheck;

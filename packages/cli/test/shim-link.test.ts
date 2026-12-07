@@ -302,7 +302,8 @@ describe("[A4.5.shim.folder] the shim checks its folder before anything else", (
     expect(changed.checked).toEqual([CHECK]);
     expect(changed.session.calls).toEqual(["launch.claim", "launch.failed"]);
     expect(changed.session.params[1]).toEqual({ reason: "verify", folder: "folder_changed" });
-    expect(changed.lines[0]).toContain("(folder_changed). This launch did not start.");
+    expect(changed.lines[0]).toBe(TEXT.folder("folder_changed"));
+    expect(changed.lines[0]).not.toContain("folder_changed");
 
     // A reply whose check is missing or not one starts nothing and checks nothing.
     for (const check of [undefined, { ...CHECK, dev: "-1" }, { ...CHECK, depth: 1.5 }, "/home"]) {
@@ -587,6 +588,15 @@ describe("[A4.5.shim.folder] the shim enters the folder itself, then checks it",
     expect(gone.started).toBe(0);
     expect(order).toEqual([]);
     expect(gone.session.params[1]).toEqual({ reason: "verify", folder: "path_missing" });
+
+    // Refused by the system, such as a "Don't Allow" to macOS's folder question: said so, in words.
+    const refused = await run(replyIn(folder), () => {
+      throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    });
+    expect(refused.started).toBe(0);
+    expect(refused.session.params[1]).toEqual({ reason: "verify", folder: "not_allowed" });
+    expect(refused.lines[0]).toBe(TEXT.folder("not_allowed"));
+    expect(TEXT.folder("not_allowed", "darwin")).toMatch(/^macOS did not let this terminal open/);
 
     // A reply without the folder is no reply.
     const without = replyIn(folder);
