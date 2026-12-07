@@ -1775,13 +1775,13 @@ const PROJECTS =
 
 const AREA_LIST: Statement = {
   sql:
-    `SELECT a.id, a.slug, a.title, ${LIFECYCLE("a")}, a.position, ` +
+    `SELECT a.id, a.title, ${LIFECYCLE("a")}, a.position, ` +
     `${ACTIVE_IN(AREA_ID, "a")} AS active FROM ${AREAS} ORDER BY a.position, a.id`,
   mode: "all",
 };
 const PROJECT_LIST: Statement = {
   sql:
-    `SELECT p.id, p.slug, p.title, ${LIFECYCLE("p")}, p.position, p.parent_id AS area_id, ` +
+    `SELECT p.id, p.title, ${LIFECYCLE("p")}, p.position, p.parent_id AS area_id, ` +
     `${ACTIVE_IN(PROJECT_ID, "p")} AS active FROM ${PROJECTS} ORDER BY p.position, p.id`,
   mode: "all",
 };
@@ -1797,7 +1797,6 @@ export async function readGroups(
 /** One area or project as a name resolves against it (groups.ts). */
 interface GroupName {
   readonly id: string;
-  readonly slug: string;
   readonly title: string;
   /** A project's area. */
   readonly area: string | null;
@@ -1811,19 +1810,18 @@ export interface GroupNames {
 }
 
 const AREA_NAMES: Statement = {
-  sql: `SELECT a.id, a.slug, a.title, ${LIFECYCLE("a")} FROM ${AREAS} ORDER BY a.position, a.id`,
+  sql: `SELECT a.id, a.title, ${LIFECYCLE("a")} FROM ${AREAS} ORDER BY a.position, a.id`,
   mode: "all",
 };
 const PROJECT_NAMES: Statement = {
   sql:
-    `SELECT p.id, p.parent_id AS area_id, p.slug, p.title, ${LIFECYCLE("p")} FROM ${PROJECTS} ` +
+    `SELECT p.id, p.parent_id AS area_id, p.title, ${LIFECYCLE("p")} FROM ${PROJECTS} ` +
     "ORDER BY p.position, p.id",
   mode: "all",
 };
 
 const nameOf = (row: Row): GroupName => ({
   id: text(row["id"]),
-  slug: text(row["slug"]),
   title: text(row["title"]),
   area: typeof row["area_id"] === "string" ? row["area_id"] : null,
   ...(row["lifecycle"] === "active" ? {} : { archived: true }),

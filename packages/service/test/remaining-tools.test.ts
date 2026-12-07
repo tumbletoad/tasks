@@ -125,7 +125,7 @@ async function rowOf(f: Fixture, ref: string) {
 }
 
 describe("[A3.3.4.add.names] add_tasks: projects by path or name, the Inbox and possible duplicates", () => {
-  test("a project matches by its path or a nested name, by name or slug, ignoring case", async () => {
+  test("a project matches by its path or a nested name, by name or as a folder name, ignoring case", async () => {
     const added = await add(fx, script, [
       { title: "Names one", under: "lumen" },
       { title: "Names two", under: "PORTAL" },

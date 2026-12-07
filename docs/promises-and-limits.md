@@ -173,6 +173,8 @@ lists only what is built; each section ends with its limits.
   sees the tasks of all of them.
 - Projects move with everything under them. A move beside a project of the same name, or a rename to
   a neighbour's name, is refused. A move is on Undo; a rename is not.
+- A renamed project answers to its new name only, for you and for agents. Its former name is free
+  for a new project, unless it is another spelling of the new one, as Work-Plan is of Work Plan.
 - A task an agent files from its working folder, naming no project, joins the project whose folder
   holds it most closely, or the Inbox when that is unclear.
 - When you move a folder on disk and give its project or task the new path, the folders TTasks knows

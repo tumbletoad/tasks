@@ -157,7 +157,7 @@ const vocabulary = (held: boolean, inside: boolean): SqlQuery[] => [
   // The space's projects, for an `in:`, `area:` or `project:` filter.
   {
     sql: inside
-      ? "SELECT id, parent_id, slug, title, position, archived_at FROM main.nodes " +
+      ? "SELECT id, parent_id, title, position, archived_at FROM main.nodes " +
         "WHERE kind = 'project' ORDER BY position, id"
       : "SELECT NULL AS id WHERE 0",
     mode: "all",
@@ -215,7 +215,6 @@ function vocabularyOf(results: readonly unknown[]): Known {
       tree: rows(nodes).map((r) => ({
         id: str(r["id"]),
         parent: str(r["parent_id"]),
-        slug: str(r["slug"]),
         title: str(r["title"]),
         position: str(r["position"]),
         archived: r["archived_at"] !== null,
