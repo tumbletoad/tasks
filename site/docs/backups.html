@@ -45,9 +45,11 @@ day you want a backup of your own, or want to go back.</p>
 <p>Backups and restores run from a terminal, in your own session: an agent cannot run them.</p>
 <h2 id="where-backups-are">Where backups are</h2>
 <p>Backups go to <code>~/.ttasks-backups</code>, beside TTasks&#39;s own folder, in a folder for each space.
-<code>ttasks space list</code> names each space&#39;s backups folder, and <code>ttasks doctor</code> says when the last
-backup failed.</p>
-<p><code>ttasks space backups</code> lists a space&#39;s backups, each with its state and size.</p>
+<code>ttasks doctor</code> says when the last backup failed.</p>
+<p><code>ttasks space backups</code> lists a space&#39;s backups in their folder, newest first: when each was made,
+its kind, the size of its file, its state and its name. <code>ttasks space backups --all</code> lists every
+space&#39;s, also those of a space you removed, under its name or, once TTasks no longer knows the
+name, its ID.</p>
 <h2 id="make-a-backup-now">Make a backup now</h2>
 <pre><code class="language-sh">ttasks space backup
 </code></pre>

@@ -8,7 +8,7 @@
 //   ttasks space close [<space>]
 //   ttasks space forget <space>                       a closed space off the list; its folder stays
 //   ttasks space backup [<space>]
-//   ttasks space backups [list] [<space>]
+//   ttasks space backups [list] [<space>] [--all]
 //   ttasks space export [<space>] [--mode backup|fork] [--with-jsonl]
 //   ttasks space restore <backup> --to <folder>       a read-only copy until it is claimed
 //   ttasks space restore <backup> --in-place [<space>]
@@ -30,7 +30,13 @@ import { isAbsolute, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
-import { defaultSpaceFolder, hostFacts, resolveLayout } from "@ttasks/service/paths";
+import {
+  defaultSpaceFolder,
+  homeFolder,
+  hostFacts,
+  resolveLayout,
+  shownPath,
+} from "@ttasks/service/paths";
 import { UsageError, type Globals } from "./args.ts";
 import { connectService, type ConnectOptions, type Session } from "./connect.ts";
 import { currentFolder, type Io } from "./io.ts";
@@ -50,7 +56,9 @@ export const SPACE_HELP = `Usage: ${CLI_NAME} space <command> [arguments] [--jso
   forget <space>                           Take a closed space off the list. Its folder and files
                                            stay; space open <folder> lists it again
   backup [<space>]                         Take a backup now
-  backups [list] [<space>]                 The backups of a space
+  backups [list] [<space>]                 The backups of a space, newest first
+  backups --all                            The backups of every space, also of spaces no longer
+                                           listed
   export [<space>] [--mode backup|fork]    Write an export bundle into the space's exports folder,
          [--with-jsonl]                    the copy to keep off this machine; --with-jsonl adds
                                            every table as JSON lines
@@ -81,6 +89,37 @@ Only the user can run these, from a terminal; list and backups work everywhere.
 `;
 
 /**
+ * Rows as aligned columns, two spaces apart: each column as wide as its widest cell, the columns
+ * in `right` aligned to the right. The last column is not padded.
+ */
+function columns(rows: readonly (readonly string[])[], right: ReadonlySet<number>): string[] {
+  const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
+  return rows.map((row) =>
+    row
+      .map((cell, i) => {
+        const width = widths[i] ?? 0;
+        if (right.has(i)) return cell.padStart(width);
+        return i === row.length - 1 ? cell : cell.padEnd(width);
+      })
+      .join("  ")
+      .trimEnd(),
+  );
+}
+
+/** A size in the unit that fits it: 950 B, 9.5 kB, 312 kB, 3.1 MB. */
+function sizeText(bytes: number): string {
+  const units = ["B", "kB", "MB", "GB", "TB"] as const;
+  let value = bytes;
+  let unit = 0;
+  while (unit < units.length - 1 && Math.round(value) >= 1000) {
+    value /= 1000;
+    unit += 1;
+  }
+  const shown = unit === 0 || value >= 9.95 ? String(Math.round(value)) : value.toFixed(1);
+  return `${shown} ${units[unit] ?? ""}`;
+}
+
+/**
  * One copy's backups, as `space backups` and `restore latest` give them: each claim and each restore
  * in place starts a copy's own history, and two copies' backups say nothing of each other.
  */
@@ -98,7 +137,71 @@ const reach = (h: History): string =>
   `up to seq ${String(h.seq)}, the last made ${local(h.last_written_at)}`;
 
 const historyLine = (h: History): string =>
-  `${h.this_copy === true ? "This copy's backups" : "Another copy's backups"}, ${reach(h)}`;
+  `${h.this_copy === undefined ? "One copy's backups" : h.this_copy ? "This copy's backups" : "Another copy's backups"}, ${reach(h)}`;
+
+/** One folder's backups of a space, as `space/backups` gives them. */
+interface Backups {
+  readonly folder: string;
+  readonly histories: readonly History[];
+  readonly backups: readonly Record<string, unknown>[];
+  readonly leftovers: readonly string[];
+}
+
+/** One space's backups in `space backups --all`. */
+interface SpaceBackups extends Partial<Backups> {
+  readonly id: string;
+  readonly name?: string;
+  readonly listed: boolean;
+  readonly folder: string;
+  /** Its own backups folder is not there now (a drive that is away). */
+  readonly away?: true;
+}
+
+const BACKUP_HEADER = ["Made", "Kind", "Size", "State", "Name"] as const;
+
+/** A backup's row: when it was made, its kind, the size of its file, its state and its name. */
+const backupRow = (b: Record<string, unknown>): string[] => [
+  typeof b["created_at"] === "string" ? local(b["created_at"]) : "",
+  str(b["kind"]),
+  typeof b["compressed_size"] === "number" ? sizeText(b["compressed_size"]) : "",
+  str(b["state"]),
+  str(b["name"]),
+];
+
+/**
+ * The lines of one folder's backups, indented under its heading: the column names, then each
+ * backup. Several copies' backups are told apart by when each was last written to and how far it
+ * goes; one copy's need no heading.
+ */
+function backupLines(listing: Backups, widthsOf: readonly (readonly string[])[]): string[] {
+  const groups: [string | undefined, readonly Record<string, unknown>[]][] =
+    listing.histories.length > 1
+      ? [
+          ...listing.histories.map((h): [string, Record<string, unknown>[]] => [
+            `${historyLine(h)}:`,
+            listing.backups.filter((b) => b["history"] === h.incarnation),
+          ]),
+          [
+            "Whose sidecar does not read, of no known copy:",
+            listing.backups.filter((b) => b["history"] === undefined),
+          ],
+        ]
+      : [[undefined, listing.backups]];
+  // The rows of every folder shown together set the widths, so all of them line up.
+  const all = [[...BACKUP_HEADER], ...widthsOf];
+  const aligned = columns([...all, ...listing.backups.map(backupRow)], SIZE_COLUMN);
+  const lineOf = new Map(listing.backups.map((b, i) => [b, aligned[all.length + i] ?? ""]));
+  const lines = [`  ${aligned[0] ?? ""}`];
+  for (const [heading, of] of groups) {
+    if (of.length === 0) continue;
+    if (heading !== undefined) lines.push(`  ${heading}`);
+    for (const b of of) lines.push(`  ${lineOf.get(b) ?? ""}`);
+  }
+  for (const name of listing.leftovers) lines.push(`  Leftover: ${name}`);
+  return lines;
+}
+
+const SIZE_COLUMN: ReadonlySet<number> = new Set([2]);
 
 export interface SpaceRow {
   entry: number;
@@ -230,20 +333,69 @@ function keptFolders(value: unknown): string | undefined {
 const claimable = (row: Pick<SpaceRow, "state" | "reason">): boolean =>
   row.state === "read_only" && (row.reason === "read_only_copy" || row.reason === "not_authority");
 
-function printSpace(io: Io, row: SpaceRow, verb: string, isDefault = false): void {
-  // A space not served since the start (closed, or unavailable) has no name read yet.
-  const name = row.name ?? (row.state === "closed" ? "(not open)" : "(unnamed)");
-  const state = `${row.reason === undefined ? row.state : `${row.state}: ${row.reason}`}${isDefault ? ", default" : ""}`;
+// A space not served since the start (closed, or unavailable) has no name read yet.
+const nameOf = (row: SpaceRow): string =>
+  row.name ?? (row.state === "closed" ? "(not open)" : "(unnamed)");
+
+const stateOf = (row: SpaceRow, isDefault: boolean): string =>
+  `${row.reason === undefined ? row.state : `${row.state}: ${row.reason}`}${isDefault ? ", default" : ""}`;
+
+/** What a person must know of a space besides its row: what it is, what went wrong, the way out. */
+function spaceNotes(row: SpaceRow): string[] {
+  return [
+    ...(row.restored === undefined ? [] : [restoredLine(row, row.restored)]),
+    ...(row.message === undefined ? [] : [row.message]),
+    ...(row.migrated === undefined ? [] : [migratedLine(row.migrated)]),
+    ...(row.backup?.message === undefined ? [] : [row.backup.message]),
+    ...wayOut(row),
+  ];
+}
+
+function printSpace(io: Io, row: SpaceRow, verb: string): void {
   const id = row.id ?? row.registered;
   io.stdout(
-    `${verb}${name}${row.ref_prefix === undefined ? "" : ` (${row.ref_prefix})`}  ${state}${id === undefined ? "" : `  ${id}`}${row.folder === undefined ? "" : `  ${row.folder}`}\n`,
+    `${verb}${nameOf(row)}${row.ref_prefix === undefined ? "" : ` (${row.ref_prefix})`}  ${stateOf(row, false)}${id === undefined ? "" : `  ${id}`}${row.folder === undefined ? "" : `  ${row.folder}`}\n`,
   );
-  if (row.restored !== undefined) io.stdout(`  ${restoredLine(row, row.restored)}\n`);
-  if (row.message !== undefined) io.stdout(`  ${row.message}\n`);
-  if (row.migrated !== undefined) io.stdout(`  ${migratedLine(row.migrated)}\n`);
-  if (row.backup?.message !== undefined) io.stdout(`  ${row.backup.message}\n`);
-  if (row.backups_folder !== undefined) io.stdout(`  Backups: ${row.backups_folder}\n`);
-  for (const line of wayOut(row)) io.stdout(`  ${line}\n`);
+  const notes = [
+    ...spaceNotes(row),
+    ...(row.backups_folder === undefined ? [] : [`Backups: ${row.backups_folder}`]),
+  ];
+  for (const line of notes) io.stdout(`  ${line}\n`);
+}
+
+/** `space list`: a row per space in aligned columns, each followed by what to know of it. */
+function printSpaces(io: Io, spaces: readonly SpaceRow[], isDefault: (row: SpaceRow) => boolean) {
+  const shown = shownFolder(io);
+  const lines = columns(
+    [
+      ["Space", "Prefix", "State", "ID", "Folder"],
+      ...spaces.map((row) => [
+        nameOf(row),
+        row.ref_prefix ?? "",
+        stateOf(row, isDefault(row)),
+        row.id ?? row.registered ?? "",
+        row.folder === undefined ? "" : shown(row.folder),
+      ]),
+    ],
+    new Set(),
+  );
+  io.stdout(`${lines[0] ?? ""}\n`);
+  spaces.forEach((row, i) => {
+    io.stdout(`${lines[i + 1] ?? ""}\n`);
+    for (const line of [...spaceNotes(row), ...(row.leftovers ?? []).map((l) => `Leftover: ${l}`)])
+      io.stdout(`  ${line}\n`);
+  });
+}
+
+/** A folder as the person reads it: the home folder as `~`. */
+function shownFolder(io: Io): (folder: string) => string {
+  let home: string | undefined;
+  try {
+    home = homeFolder(hostFacts(io.env, io.platform));
+  } catch {
+    home = undefined;
+  }
+  return (folder) => shownPath(io.platform, home, folder);
 }
 
 /**
@@ -404,10 +556,8 @@ export async function spaceCommand(
           const spaces = result["spaces"] as SpaceRow[];
           if (spaces.length === 0)
             io.stdout(`No spaces. Create one with: ${CLI_NAME} space create <name>\n`);
-          for (const row of spaces) {
-            printSpace(io, row, "", row.id !== undefined && row.id === result["default"]);
-            for (const left of row.leftovers ?? []) io.stdout(`  leftover ${left}\n`);
-          }
+          else
+            printSpaces(io, spaces, (row) => row.id !== undefined && row.id === result["default"]);
         });
         return 0;
       }
@@ -503,39 +653,51 @@ export async function spaceCommand(
         return 0;
       }
       case "backups": {
-        const o = options(rest[0] === "list" ? rest.slice(1) : rest, [], []);
-        if (o.positional.length > 1)
-          throw new UsageError(`${CLI_NAME} space backups takes one <space>`);
-        const result = await call("space/backups", { space: await which(o.positional[0]) });
+        const o = options(rest[0] === "list" ? rest.slice(1) : rest, [], ["--all"]);
+        const every = o.set.has("--all");
+        if (o.positional.length > (every ? 0 : 1))
+          throw new UsageError(
+            every
+              ? `${CLI_NAME} space backups --all takes no <space>`
+              : `${CLI_NAME} space backups takes one <space>`,
+          );
+        const result = await call(
+          "space/backups",
+          every ? {} : { space: await which(o.positional[0]) },
+        );
+        const shown = shownFolder(io);
         out(result, () => {
-          const all = result["backups"] as Record<string, unknown>[];
-          const histories = (result["histories"] ?? []) as History[];
-          const folder = result["folder"];
-          if (all.length === 0) {
-            io.stdout(typeof folder === "string" ? `No backups in ${folder}.\n` : "No backups.\n");
-          }
-          const line = (b: Record<string, unknown>): void => {
-            io.stdout(
-              `${str(b["name"])}  ${str(b["state"])}${b["size"] === undefined ? "" : `  ${str(b["size"])} bytes`}\n`,
-            );
-          };
-          // One copy's backups need no heading; several copies' are told apart by when each was
-          // last written to and how far it goes.
-          if (all.length > 0 && typeof folder === "string") io.stdout(`In ${folder}:\n`);
-          if (histories.length > 1) {
-            for (const h of histories) {
-              const of = all.filter((b) => b["history"] === h.incarnation);
-              if (of.length === 0) continue;
-              io.stdout(`${historyLine(h)}:\n`);
-              for (const b of of) line(b);
+          if (!every) {
+            const listing = result as unknown as Backups;
+            if (listing.backups.length === 0 && listing.leftovers.length === 0) {
+              io.stdout(`No backups in ${shown(listing.folder)}.\n`);
+              return;
             }
-            const loose = all.filter((b) => b["history"] === undefined);
-            if (loose.length > 0) io.stdout("Whose sidecar does not read, of no known copy:\n");
-            for (const b of loose) line(b);
-          } else {
-            for (const b of all) line(b);
+            io.stdout(`In ${shown(listing.folder)}:\n`);
+            for (const line of backupLines(listing, [])) io.stdout(`${line}\n`);
+            return;
           }
-          for (const name of result["leftovers"] as string[]) io.stdout(`leftover ${name}\n`);
+          const spaces = result["spaces"] as SpaceBackups[];
+          if (spaces.length === 0) io.stdout("No backups.\n");
+          const rows = spaces.flatMap((s) => (s.backups ?? []).map(backupRow));
+          spaces.forEach((s, i) => {
+            if (i > 0) io.stdout("\n");
+            const who = `${s.name ?? s.id}${s.listed ? "" : " (no longer listed)"}`;
+            if (s.away === true || s.backups === undefined) {
+              io.stdout(
+                `${who}, in ${shown(s.folder)}: the folder is not there. If it is on a drive that is not connected, connect it.\n`,
+              );
+              return;
+            }
+            io.stdout(`${who}, in ${shown(s.folder)}:\n`);
+            const listing: Backups = {
+              folder: s.folder,
+              histories: s.histories ?? [],
+              backups: s.backups,
+              leftovers: s.leftovers ?? [],
+            };
+            for (const line of backupLines(listing, rows)) io.stdout(`${line}\n`);
+          });
         });
         return 0;
       }

@@ -178,10 +178,10 @@ describe("[A3.3.13.setup.cli] ttasks setup agents through the CLI and the servic
       expect(await rows()).toEqual([]);
 
       // Apply carries out a preview or nothing: without the plan it is a usage error, and with a
-      // plan the homes no longer match it changes nothing.
+      // plan the homes no longer match it changes nothing: here a server added to Codex's table.
       expect((await run(["setup", "agents", "--apply"])).code).toBe(2);
       const codexFile = files()[1] ?? "";
-      writeFileSync(codexFile, `${before[1] ?? ""}# touched since the preview\n`);
+      writeFileSync(codexFile, `${before[1] ?? ""}\n[mcp_servers.other]\ncommand = "other"\n`);
       const stale = await run([...planned.apply.slice(1), "--json"]);
       expect(stale.code, stale.stdout).toBe(4);
       expect(JSON.parse(stale.stdout)).toMatchObject({ error: { code: "conflict" } });
