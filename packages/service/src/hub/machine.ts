@@ -11,7 +11,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { isId, newId, type Id, type MachineInfo, type MachineOs } from "@ttasks/storage";
-import { stageFile } from "./files.ts";
+import { atomicWrite } from "./files.ts";
 
 export const MACHINE_FILE = "machine.json";
 const NAME_MAX = 100;
@@ -68,8 +68,7 @@ export function readMachine(state: string, platform: NodeJS.Platform): MachineIn
 /**
  * Reads this machine's identity, or creates it on the first start. Throws MachineFileInvalid for a
  * file that exists but holds no valid record: replacing it would give the machine a new ID and
- * turn the spaces it owns into read-only copies, so the person decides (doctor reports it). Two
- * first starts at once (the service's and an install's sample) both get the one that was made.
+ * turn the spaces it owns into read-only copies, so the person decides (doctor reports it).
  */
 export function loadOrCreateMachine(
   state: string,
@@ -83,10 +82,6 @@ export function loadOrCreateMachine(
   const id: Id<"m"> = newId("m");
   const name = displayName(hostname());
   const record = { machine_id: id, name, created_at: now().toISOString() };
-  if (stageFile(path, `${JSON.stringify(record, null, 2)}\n`).create()) {
-    return { machine: { id, name, os }, created: true };
-  }
-  const made = readMachine(state, platform);
-  if (made === undefined) throw new MachineFileInvalid();
-  return { machine: made, created: false };
+  atomicWrite(path, `${JSON.stringify(record, null, 2)}\n`);
+  return { machine: { id, name, os }, created: true };
 }
