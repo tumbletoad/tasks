@@ -6,6 +6,7 @@
   "description": "The browser UI, served by the service from the version folder's ui/.",
   "exports": {
     "./build": "./build.ts",
+    "./links": "./src/links.ts",
     "./messages": "./src/i18n/en.json"
   },
   "dependencies": {

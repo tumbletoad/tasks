@@ -4,6 +4,7 @@
 
 import { posix, win32 } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
+import { LINK_SCHEMES } from "@ttasks/web/links";
 import { say } from "./words.ts";
 
 /** A space's ID and a task's reference, as the page's routes take them (packages/web route.ts). */
@@ -284,11 +285,22 @@ export function onOrigin(url: string, origin: string | undefined): boolean {
   return new URL(url).origin === origin;
 }
 
-/** A link the person's browser may open: http or https only, never a file or another scheme. */
-export function isWebLink(url: string): boolean {
-  if (!URL.canParse(url)) return false;
-  const { protocol } = new URL(url);
-  return protocol === "http:" || protocol === "https:";
+/**
+ * Whether the window hands `url` to the person's default app: a link of a scheme the page links
+ * (`LINK_SCHEMES`). Anything else, such as `file:`, `javascript:` or another app's scheme, opens
+ * nothing.
+ */
+export function opensOutside(url: string): boolean {
+  return URL.canParse(url) && LINK_SCHEMES.includes(new URL(url).protocol);
+}
+
+/**
+ * Why the system refused to open an address, as `shell.openExternal` rejects with it, without
+ * Electron's own "Failed to open": the system's words, or "" when it gave none.
+ */
+export function refusalOf(error: unknown): string {
+  const said = error instanceof Error ? error.message : "";
+  return said.replace(/^Failed to open(?: URL)?\s*:?\s*/i, "").trim();
 }
 
 export interface Bounds {
@@ -336,12 +348,6 @@ export function boundsToOpen(
   if (saved === undefined) return undefined;
   return displays.some((d) => fits(saved.bounds, d)) ? saved.bounds : undefined;
 }
-
-/**
- * How long after a person's own click or key press a link may open in their browser: a page that
- * opens links by itself, without one, opens nothing outside.
- */
-export const GESTURE_MS = 2_000;
 
 /**
  * A page that signs out again this soon after a sign-in loaded does not get another one at once:

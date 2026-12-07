@@ -331,6 +331,10 @@ lists only what is built; each section ends with its limits.
 
 - In TTasks's window the sign-in lives in memory only, and the page runs inside Chromium's sandbox
   unless you choose otherwise.
+- In TTasks's window an `https:` or `http:` link opens in your default browser and a `mailto:`
+  link in your mail app. When your computer refuses one, the page says so, with the system's
+  reason when it gives one, and offers the address to copy. A link of any other kind, such as a
+  file, opens nothing.
 - Task text cannot run scripts or load remote images, and a website you visit cannot read or change
   your tasks through the page.
 - A field sends only what you typed in it. What you are typing stays when an agent changes that

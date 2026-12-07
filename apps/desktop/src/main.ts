@@ -25,8 +25,9 @@
 // it again as it was; Quit ends it. Elsewhere closing the window ends it.
 //
 // The page is the service's: the window shows that origin and its own status page only. Every other
-// navigation, redirect, subframe, popup, webview and permission is refused; a web link a person
-// clicked opens in their browser.
+// navigation, redirect, subframe, popup, webview and permission is refused; a link opens in the
+// person's default app for it (rules.ts opensOutside), and when the system refuses it the page says
+// why and offers its address to copy.
 //
 // The window shows everything at one scale of SCALES (scale.ts), kept in the window's profile, so
 // it is the same after a restart, and the same on the status page and whatever port the service
@@ -53,6 +54,7 @@ import { hostFacts, resolveLayout } from "@ttasks/service/paths";
 import { commandFolder, readVersionManifest } from "@ttasks/service/version-folder";
 import {
   buildArgument,
+  NOT_OPENED,
   OPEN,
   RESTART,
   SCALE,
@@ -68,10 +70,10 @@ import {
   copyIsStale,
   currentOf,
   DEFAULT_SIZE,
-  GESTURE_MS,
-  isWebLink,
   MIN_SIZE,
   onOrigin,
+  opensOutside,
+  refusalOf,
   ownInstall,
   asksToQuit,
   QUIT_ARG,
@@ -124,7 +126,6 @@ let win: BrowserWindow | undefined;
 let origin: string | undefined;
 let signingIn = false;
 let lastSignIn = 0;
-let lastGesture = 0;
 let scale = 1;
 /** Set once the app quits: a Mac window that closes then closes, instead of hiding. */
 let quitting = false;
@@ -340,7 +341,12 @@ function setScale(next: number, tell: boolean): void {
 }
 
 function openOutside(url: string): void {
-  if (isWebLink(url) && Date.now() - lastGesture < GESTURE_MS) void shell.openExternal(url);
+  if (!opensOutside(url)) return;
+  shell.openExternal(url).catch((error: unknown) => {
+    if (win !== undefined && onOrigin(win.webContents.getURL(), origin)) {
+      win.webContents.send(NOT_OPENED, url, refusalOf(error));
+    }
+  });
 }
 
 function createWindow(target: Target): void {
@@ -458,11 +464,6 @@ app.on("web-contents-created", (_event, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: "deny" };
-  });
-  contents.on("input-event", (_event, input) => {
-    if (input.type === "mouseDown" || input.type === "keyDown" || input.type === "rawKeyDown") {
-      lastGesture = Date.now();
-    }
   });
 });
 
