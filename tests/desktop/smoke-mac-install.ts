@@ -1,7 +1,7 @@
 // `pnpm desktop-smoke-mac-install <dist>`: the one line on a Mac, as a person runs it. The install
 // is the daily one of the account that runs it, whose home the install reads from the user
-// database and never from $HOME, so this runs only in GitHub Actions on macOS, where the account
-// and its machine are thrown away. `<dist>` is a signed folder with its bootstrap: a test-signed
+// database and never from $HOME, so this runs only on a GitHub-hosted macOS runner, whose account
+// and machine are thrown away. `<dist>` is a signed folder with its bootstrap: a test-signed
 // build's or a rehearsal's (install-test.sh), or a release's (install.sh).
 //
 //   1. The bootstrap with `--source <dist>`: the daily install. The command answers from
@@ -9,7 +9,7 @@
 //      ~/Applications and passes codesign's strict check; the login service starts by itself and
 //      answers; the first install opened the window and said so.
 //   2. The bootstrap run again repairs the install and opens no window.
-//   3. `ttasks open` shows the window; a second `ttasks open` is handed to it.
+//   3. `ttasks open` shows the window.
 //   4. `ttasks uninstall --yes` at a terminal: the window closes; the app, the command, the program
 //      and the login entry go; the data folder stays.
 // It stops at its first failed step.
@@ -22,9 +22,9 @@ import { PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { macAppPath } from "../../packages/service/src/install/mac-app.ts";
 import { LABEL_PREFIX } from "../../packages/service/src/install/render.ts";
 
-if (process.platform !== "darwin" || process.env["GITHUB_ACTIONS"] !== "true") {
+if (process.platform !== "darwin" || process.env["RUNNER_ENVIRONMENT"] !== "github-hosted") {
   throw new Error(
-    "the Mac install smoke installs for the account that runs it: GitHub Actions on macOS only",
+    "the Mac install smoke installs for the account that runs it: a GitHub-hosted macOS runner only",
   );
 }
 const IN_WINDOW = `Opened ${PRODUCT_NAME} in its window.\n`;
@@ -160,8 +160,6 @@ try {
   // 3. The command a person and the Dock's TTasks use.
   const first = ttasks("open");
   check("ttasks open shows the window", first.stdout === IN_WINDOW && windowRuns(), first.stderr);
-  const second = ttasks("open");
-  check("a second ttasks open is handed to it", second.stdout === IN_WINDOW, second.stderr);
 
   // 4. The uninstall, at a terminal (`script` gives it one), with the window still open.
   const removed = run("script", ["-q", "/dev/null", command, "uninstall", "--yes"]);

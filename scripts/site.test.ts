@@ -7,7 +7,7 @@ import { dirname, join, posix, relative } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { RELEASE_REPOSITORY } from "../packages/brand/src/index.ts";
 import { bootstrapFile } from "../packages/service/src/version/release.ts";
-import { UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
+import { NOT_NOTARISED_ON_MAC, UNSIGNED_ON_WINDOWS, WINDOWS_VERIFIER } from "./release/github.ts";
 import { anchorOf, docsPages } from "./site-docs.ts";
 import { repositoryFiles } from "./machine-facts.ts";
 import { repoRoot } from "./run.ts";
@@ -150,7 +150,7 @@ describe("[A7.site.install] Install gives the lines a release serves, as the doc
     ps1: `irm ${REPOSITORY}/releases/latest/download/${bootstrapFile("ps1")} | iex`,
   };
 
-  test("the line for Linux and the line for Windows, each on a line of its own", () => {
+  test("the line for Linux and macOS and the line for Windows, each on a line of its own", () => {
     const page = text(committed(), "install.html");
     const lines = [...page.matchAll(/<pre\b[^>]*>\s*<code>([^<]*)<\/code>/g)];
     expect(lines.map((m) => m[1])).toEqual([line.sh, line.ps1]);
@@ -159,7 +159,7 @@ describe("[A7.site.install] Install gives the lines a release serves, as the doc
     expect(docs).toContain(line.ps1);
   });
 
-  test("what checks the release on Windows and what Windows does with an unsigned program, in the release's words", () => {
+  test("what checks the release on Windows, and what Windows and macOS do with an app that is not signed, in the release's words", () => {
     const words = (html: string) =>
       html
         .replace(/<[^>]+>/g, "")
@@ -167,6 +167,7 @@ describe("[A7.site.install] Install gives the lines a release serves, as the doc
         .replace(/\s+/g, " ");
     expect(words(text(committed(), "install.html"))).toContain(UNSIGNED_ON_WINDOWS);
     expect(words(text(committed(), "install.html"))).toContain(WINDOWS_VERIFIER);
+    expect(words(text(committed(), "install.html"))).toContain(NOT_NOTARISED_ON_MAC);
   });
 });
 

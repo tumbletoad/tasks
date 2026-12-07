@@ -32,8 +32,8 @@
     <main id="page" class="column prose">
       <h1>Install TTasks</h1>
       <p class="lead">
-        TTasks runs on Linux and on Windows. It installs in one line, for your account alone and
-        without administrator rights.
+        TTasks runs on Linux, on Windows and on a Mac with Apple silicon. It installs in one line,
+        for your account alone and without administrator rights.
       </p>
       <p class="release">
         There is no release yet, so the lines below lead nowhere. Until the first one, TTasks is
@@ -42,16 +42,26 @@
         says how.
       </p>
 
-      <h2 id="linux">Linux</h2>
-      <p>In a terminal:</p>
+      <h2 id="linux">Linux and macOS</h2>
+      <p>In a terminal, or in Terminal on a Mac:</p>
       <pre
         class="line"
       ><code>curl -fsSL https://github.com/tumbletoad/tasks/releases/latest/download/install.sh | sh</code></pre>
       <p>
-        It puts TTasks in your app grid and the command <code>ttasks</code> in
+        On Linux it puts TTasks in your app grid and the command <code>ttasks</code> in
         <code>~/.local/bin</code>, starts its service at sign-in where systemd runs a user manager,
         and opens TTasks when there is a display. For x64 and Arm64 with glibc; the line needs
         <code>curl</code>.
+      </p>
+      <p id="macos">
+        On a Mac it puts TTasks in <code>~/Applications</code>, where Spotlight and Launchpad find
+        it, and the command <code>ttasks</code> in <code>~/.local/bin</code>, starts its service at
+        sign-in, and opens TTasks unless you are signed in over SSH. For a Mac with Apple silicon
+        (M1 or later); an Intel Mac is not supported.
+      </p>
+      <p>
+        TTasks's Mac app is not signed by an Apple developer or notarised. What the one-line install
+        puts there opens, but macOS refuses a copy downloaded in a browser or received by AirDrop.
       </p>
 
       <h2 id="windows">Windows</h2>
@@ -75,9 +85,6 @@
         Windows refuses programs that are neither signed nor known to Microsoft, so it can stop
         TTasks from starting, and says so in its own notice.
       </p>
-
-      <h2 id="macos">macOS</h2>
-      <p>Not yet. There is no macOS installer.</p>
 
       <h2 id="phone">Your phone</h2>
       <p>

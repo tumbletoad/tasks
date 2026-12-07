@@ -1377,4 +1377,17 @@ describe("[A2.3.12.8.build.release-notes] the release's text gives a command a p
     for (const name of required) expect(command).toMatch(new RegExp(` -${name} \\S`));
     expect(command).toMatch(/ -Source \.$/);
   });
+
+  test("every system a release has an archive for is named above a one line", () => {
+    const system: Readonly<Record<Platform, string>> = {
+      "linux-x64": "Linux",
+      "linux-arm64": "Linux",
+      "win-x64": "Windows",
+      "darwin-arm64": "Mac",
+    };
+    const text = notes("owner/repo", "1.2.3");
+    for (const platform of PLATFORMS) {
+      expect(text).toMatch(new RegExp(`On [^\\n]*\\b${system[platform]}\\b[^\\n]*in one line`));
+    }
+  });
 });
