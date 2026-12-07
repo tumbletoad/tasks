@@ -39,6 +39,8 @@ on:
       - scripts/build/**
       - scripts/install/**
       - packages/service/src/version/**
+      # A schema change: the rehearsal upgrades the previous build's sample through it.
+      - packages/storage/migrations/**
       - apps/desktop/**
       - tests/desktop/**
 
