@@ -417,17 +417,23 @@ function createWindow(target: Target): void {
   contents.on("zoom-changed", (_event, direction) => {
     setScale(stepScale(scale, direction), true);
   });
+  // Each document the window loads starts its history: the status page and the page before a
+  // sign-in are gone, so Back moves only between the page's own screens, and at its first one does
+  // nothing. A document that came back would hold no sign-in.
+  contents.on("did-navigate", () => {
+    contents.navigationHistory.clear();
+  });
   contents.on("did-fail-load", (_event, code, _text, url, isMainFrame) => {
     // -3 is a load the window itself replaced (ERR_ABORTED).
     if (isMainFrame && code !== -3 && onOrigin(url, origin)) {
       showStatus({
         message: `${PRODUCT_NAME}'s service did not answer.`,
-        hint: "Try again: the service may have moved to another port or restarted.",
+        hint: "It may have moved to another port or restarted.",
       });
     }
   });
   contents.on("render-process-gone", () => {
-    showStatus({ message: "The page stopped.", hint: "Try again." });
+    showStatus({ message: "The page stopped." });
   });
   showStatus();
 }
@@ -471,7 +477,7 @@ ipcMain.on(SIGN_IN, (event) => {
   const by = askedBy(event.senderFrame);
   if (by === undefined) return;
   if (by === "page" && Date.now() - lastSignIn < SIGN_IN_AGAIN_MS) {
-    showStatus({ message: `${PRODUCT_NAME} could not keep its sign-in.`, hint: "Try again." });
+    showStatus({ message: `${PRODUCT_NAME} could not keep its sign-in.` });
     return;
   }
   void signIn({});
