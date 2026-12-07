@@ -115,11 +115,15 @@ jobs:
       - if: runner.os == 'Linux'
         run: bash bisect-tools/.github/linux-tests.sh
 
+      # The browser the command names, or every one when it names none.
       - if: contains(inputs.command, 'pnpm e2e')
         shell: bash
+        env:
+          COMMAND: ${{ inputs.command }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then deps=--with-deps; else deps=; fi
-          pnpm exec playwright install $deps chromium firefox
+          browsers=$(grep -oE -- '--project[ =][a-z]+' <<<"$COMMAND" | sed -E 's/--project[ =]//' | tr '\n' ' ' || true)
+          pnpm exec playwright install $deps ${browsers:-chromium firefox webkit}
 
       # In the shell check.yml runs the tests in: bash, under umask 002 on Linux, and PowerShell on
       # Windows, where a program started from Git Bash can read a file that another holds open
