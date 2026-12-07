@@ -137,6 +137,17 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
     expect(refused.data["suggestions"]).toEqual([PROOFS]);
   });
 
+  test("a new name close to a project's folder name is refused with that project's path", async () => {
+    await w.call("group.manage", { action: "create", path: "Customer Portal Design" }, USER);
+    const refused = await w.refused(
+      "task.add",
+      { tasks: [{ title: "A typo", under: "customer-portal-desgn" }] },
+      AGENT,
+    );
+    expect(refused.code).toBe("invalid_input");
+    expect(refused.data["suggestions"]).toEqual(["Customer Portal Design"]);
+  });
+
   test("update_task moves a task into the project a path or a nested name names", async () => {
     const added = await w.call("task.add", { tasks: [{ title: "Sort the offcuts" }] }, AGENT);
     const ref = refOf(added);

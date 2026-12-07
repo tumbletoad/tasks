@@ -88,7 +88,10 @@ const closeTo = (
 ): string[] =>
   namesOf(
     projects,
-    level.filter((p) => typoOf(fold(p.title), fold(wanted))),
+    level.filter((p) => {
+      const folder = folderForm(p.title);
+      return typoOf(fold(p.title), fold(wanted)) || (folder !== "" && typoOf(folder, fold(wanted)));
+    }),
   );
 
 function notFound(
