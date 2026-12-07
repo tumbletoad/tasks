@@ -29,7 +29,7 @@ export const listedFiles = (): string[] =>
     .split("\0")
     .filter((p) => p !== "");
 
-export const isProductTest = (path: string): boolean =>
+const isProductTest = (path: string): boolean =>
   testFiles.include.some((g) => matchesGlob(path, g)) &&
   !testFiles.exclude.some((g) => matchesGlob(path, g));
 
