@@ -21,7 +21,7 @@ function press(element: Element, init: MouseEventInit = {}): MouseEvent {
   return event;
 }
 
-test("[A7.keys.press-focus] a press focuses the button or link under it; one the page took, a link to elsewhere and another mouse button leave the focus", () => {
+test("[A7.keys.press-focus] a press focuses the button or link under it, or keeps it there; one the page took, a link to elsewhere and another mouse button leave the focus", () => {
   document.body.innerHTML = `
     <textarea></textarea>
     <button type="button"><svg><path /></svg>Preview</button>
@@ -47,6 +47,9 @@ test("[A7.keys.press-focus] a press focuses the button or link under it; one the
   expect(blurredTo).toBe(button);
 
   press(link);
+  expect(document.activeElement).toBe(link);
+  // Pressed again, it keeps the focus: the browser is not left to move it elsewhere.
+  expect(press(link).defaultPrevented).toBe(true);
   expect(document.activeElement).toBe(link);
 
   field.focus();
