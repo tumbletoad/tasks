@@ -229,6 +229,7 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "routine.skip": (r) => ({ routine: r.routine }),
   "routine.finish": (r) => ({ routine: r.routine }),
   "routine.reopen": (r) => ({ routine: r.routine }),
+  "routine.to_task": (r) => ({ routine: r.routine }),
   "routine.entry": (r) => ({ entry: r.occurrence, removed: true }),
   "routine.claim": (r) => ({ routine: r.agentRoutine, run: RUN }),
 };
