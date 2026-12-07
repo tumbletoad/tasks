@@ -91,11 +91,11 @@ export function claudeToolsFile(tools: ClaudeTools): string {
   })}\n`;
 }
 
-/** What the program hears when its prompt is turned down: the person will read it in the run. */
-const FOR_THE_PERSON =
-  "This is a background run: no one is there to answer now. The run ends here and the person reads what you asked.";
+/** What the program hears when its prompt is turned down: the user will read it in the run. */
+const FOR_THE_USER =
+  "This is a background run: no one is there to answer now. The run ends here and the user reads what you asked.";
 /** What it hears for a prompt after a Stop. */
-const STOPPED = "The person stopped this run.";
+const STOPPED = "The user stopped this run.";
 /** Why the run ended when a line could not be read. */
 const UNREADABLE = `Claude Code sent a message too long for ${PRODUCT_NAME} to read, so it could not tell what the work did.`;
 
@@ -382,7 +382,7 @@ export function claudeDriver(session: ClaudeSession): OpenDriver {
       const step = STEPS[phase][heard];
       switch (step.say) {
         case "turn down":
-          if (request?.turnDown !== undefined) answer(request.id, request.turnDown(FOR_THE_PERSON));
+          if (request?.turnDown !== undefined) answer(request.id, request.turnDown(FOR_THE_USER));
           interruptTurn();
           break;
         case "turn down, stopped":
