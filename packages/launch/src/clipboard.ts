@@ -21,11 +21,10 @@ import { findOnPosixPath } from "./environment/provider.ts";
 import { startHelper } from "./helpers.ts";
 import { powershellPath } from "./process.ts";
 
-export const CLIPBOARD_TOOLS = ["wl-copy", "xclip", "xsel", "pbcopy", "set-clipboard"] as const;
-export type ClipboardTool = (typeof CLIPBOARD_TOOLS)[number];
+export type ClipboardTool = "wl-copy" | "xclip" | "xsel" | "pbcopy" | "set-clipboard";
 
 /** How long one tool may take before it is ended and the next one is tried. */
-export const CLIPBOARD_DEADLINE_MS = 15_000;
+const CLIPBOARD_DEADLINE_MS = 15_000;
 
 /**
  * The script Windows PowerShell runs: standard input read whole as UTF-8 bytes (never through the

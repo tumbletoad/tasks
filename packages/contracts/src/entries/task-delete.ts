@@ -22,14 +22,14 @@ import { CommitId, CommitInput } from "./history-undo.ts";
 const Count = z.int().min(0).max(1_000_000);
 
 /** The most tasks one request moves: one change, which one Restore takes back. */
-export const DELETE_MAX = 100;
+const DELETE_MAX = 100;
 /**
  * The tasks one restore by a change brings back, and an answer lists: one write's 400 commands, a
  * command a task.
  */
 export const RESTORE_MAX = 400;
 
-export const TaskDeleteInput = z.strictObject({
+const TaskDeleteInput = z.strictObject({
   tasks: z
     .array(TaskRefInput.describe("Task ref (M-14) or ID"))
     .max(DELETE_MAX)
@@ -48,7 +48,7 @@ export const TaskDeleteInput = z.strictObject({
  * A task back from the Trash: where it is back, as its change left it (a retry says the same,
  * whatever happened since), and what of it stayed removed.
  */
-export const RestoredTask = TaskRow.pick({
+const RestoredTask = TaskRow.pick({
   id: true,
   ref: true,
   lifecycle: true,
@@ -72,7 +72,7 @@ export const RestoredTask = TaskRow.pick({
     .optional(),
 });
 
-export const TaskDeleteResult = z.strictObject({
+const TaskDeleteResult = z.strictObject({
   result: z
     .enum(["moved", "restored", "no_change"])
     .describe("moved to the Trash, restored from it, or every task was there already"),

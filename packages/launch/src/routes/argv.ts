@@ -49,7 +49,7 @@ export function presetSession(space: string, requestId: string): string {
 /** A variable name Codex's `env_vars` may list and TTasks writes back exactly as it is. */
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/u;
 /** At most this many names in the override. */
-export const TOOL_ENV_MAX_NAMES = 64;
+const TOOL_ENV_MAX_NAMES = 64;
 
 /** Whether `names` can stand in Codex's `env_vars` override as they are. */
 export const isToolEnvList = (names: readonly unknown[]): names is readonly string[] =>
@@ -204,7 +204,7 @@ export function withFolder(
 }
 
 /** `{exec}` of an instance: `[exec, ...args_prefix]`. Not set up without an `exec`. */
-export function execOf(instance: Instance): readonly string[] {
+function execOf(instance: Instance): readonly string[] {
   if (instance.exec === undefined) throw new RouteUnavailable("not_set_up");
   return [instance.exec, ...instance.argsPrefix];
 }

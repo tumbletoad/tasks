@@ -10,14 +10,14 @@ import { Base, Replayed, RequestId, WriteAsOf } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 import { LUMEN } from "./page-read.ts";
 
-export const NodeInstructInput = z.strictObject({
+const NodeInstructInput = z.strictObject({
   target: z.string().max(250).describe('A project by path or ID, or "space"'),
   text: safeText(PAGE_LIMITS.user.body).describe("The instruction, whole; empty takes it away"),
   base: Base,
   request_id: RequestId,
 });
 
-export const NodeInstructResult = z.strictObject({
+const NodeInstructResult = z.strictObject({
   result: z.enum(["set", "no_change"]).describe("set, or the text was this already"),
   target: z.string().max(40).describe("The node's ID"),
   as_of: WriteAsOf,

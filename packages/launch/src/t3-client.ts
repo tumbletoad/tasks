@@ -22,7 +22,7 @@ export const T3_MAX_ANSWER = 4 * 1024 * 1024;
 const MAX_RUNTIME_FILE = 64 * 1024;
 
 /** The MCP versions this client speaks, newest first (the 2025-11-25 era). */
-export const T3_PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
+const T3_PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 
 /**
  * What went wrong with a request to T3. The first three say for certain that T3 did nothing; the
@@ -228,7 +228,7 @@ export async function t3Request(
 }
 
 /** An answer's body as text, at most T3_MAX_ANSWER bytes of UTF-8. */
-export async function readText(response: Response): Promise<string> {
+async function readText(response: Response): Promise<string> {
   const reader = response.body?.getReader();
   if (reader === undefined) return "";
   const chunks: Uint8Array[] = [];

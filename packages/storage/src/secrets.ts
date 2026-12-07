@@ -7,16 +7,14 @@
 // strings of letters and digits must also hold a digit, which no ordinary hyphenated phrase
 // ("sk-learn-is-a-library") has. A match names only its kind: never the text.
 
-export const SECRET_KINDS = [
-  "private_key",
-  "github_token",
-  "gitlab_token",
-  "api_key",
-  "slack_token",
-  "aws_access_key",
-  "jwt",
-] as const;
-export type SecretKind = (typeof SECRET_KINDS)[number];
+export type SecretKind =
+  | "private_key"
+  | "github_token"
+  | "gitlab_token"
+  | "api_key"
+  | "slack_token"
+  | "aws_access_key"
+  | "jwt";
 
 interface SecretPattern {
   readonly kind: SecretKind;

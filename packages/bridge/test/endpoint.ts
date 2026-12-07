@@ -76,7 +76,7 @@ export async function listen(
 }
 
 /** Every byte a socket receives until it closes. */
-export function collect(socket: net.Socket): Promise<Buffer> {
+function collect(socket: net.Socket): Promise<Buffer> {
   const chunks: Buffer[] = [];
   socket.on("data", (chunk: Buffer) => chunks.push(chunk));
   return new Promise((resolve) => {

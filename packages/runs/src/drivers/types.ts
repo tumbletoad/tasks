@@ -42,7 +42,7 @@ export interface DriverSession {
   ended(exit: AgentExit): void;
 }
 
-export interface DriverPipes {
+interface DriverPipes {
   readonly stdin: Writable;
   readonly stdout: Readable;
 }

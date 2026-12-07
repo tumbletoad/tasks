@@ -15,7 +15,5 @@ export {
   LineSession,
   RpcSession,
   type Bound,
-  type CallOptions,
-  type ConnectOptions,
   type Connected,
 } from "./client.ts";

@@ -140,7 +140,7 @@ const MAC_PROGRAMS: Readonly<Partial<Record<AdapterApp, string>>> = {
 };
 
 /** macOS's Terminal, where every Mac has it. */
-export const APPLE_TERMINAL = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal";
+const APPLE_TERMINAL = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal";
 
 /** macOS: the terminals `auto` tries, in order; Terminal, always there, is last. */
 const MAC_ORDER: readonly AdapterApp[] = ["ghostty", "apple-terminal"];
@@ -182,7 +182,7 @@ function find(host: TerminalHost, name: string): string | undefined {
 }
 
 /** Windows Terminal's app execution alias, when it exists. */
-export function windowsTerminalAlias(host: TerminalHost): string | undefined {
+function windowsTerminalAlias(host: TerminalHost): string | undefined {
   if (host.windowsApps === undefined || !win32.isAbsolute(host.windowsApps)) return undefined;
   const alias = win32.join(host.windowsApps, "wt.exe");
   return host.executable(alias) ? alias : undefined;
@@ -395,7 +395,7 @@ function linuxDefaults(host: TerminalHost): { source: TerminalSource; candidate:
 }
 
 /** The terminals `auto` picks, best first, that are installed here, and a default it skipped. */
-export function autoChoice(host: TerminalHost): TerminalChoice {
+function autoChoice(host: TerminalHost): TerminalChoice {
   if (host.platform === "win32") {
     const wt = windowsTerminalAlias(host);
     // Unread, the order is what "Let Windows decide" would give, but it is TTasks's choice.
@@ -477,11 +477,6 @@ export function installedTerminals(settings: TerminalSettings, host: TerminalHos
           : [];
   const found = apps.filter((app) => entryFor(host, app, "installed").program !== undefined);
   return customReady(settings) ? [...found, "custom"] : found;
-}
-
-/** The terminals `auto` would pick, best first, that are installed here. */
-export function autoOrder(host: TerminalHost): ChainEntry[] {
-  return autoChoice(host).chain;
 }
 
 function dedupe(entries: readonly ChainEntry[]): ChainEntry[] {
@@ -632,7 +627,7 @@ export function desktopReader(
 }
 
 /** How long one look at a program or a link may take before its folder counts as stalled. */
-export const PROBE_MS = 250;
+const PROBE_MS = 250;
 
 /** Looks at programs and links without blocking the service. */
 export interface FileProbe {
@@ -643,7 +638,7 @@ export interface FileProbe {
 }
 
 /** The file system's own answers for `platform`, unbounded. */
-export function osProbeFiles(platform: NodeJS.Platform): FileProbe {
+function osProbeFiles(platform: NodeJS.Platform): FileProbe {
   return {
     executable: async (path) => {
       try {

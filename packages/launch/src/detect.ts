@@ -52,10 +52,10 @@ export interface DetectHost {
   output(file: string, args: readonly string[]): Promise<string | undefined>;
 }
 
-export type DetectableTarget = Extract<BuiltInTargetId, "claude-cli" | "codex-cli" | "t3">;
-export const DETECTED_TARGETS: readonly DetectableTarget[] = ["claude-cli", "codex-cli", "t3"];
+type DetectableTarget = Extract<BuiltInTargetId, "claude-cli" | "codex-cli" | "t3">;
+const DETECTED_TARGETS: readonly DetectableTarget[] = ["claude-cli", "codex-cli", "t3"];
 
-export interface FoundCommand {
+interface FoundCommand {
   readonly target: DetectableTarget;
   /** How it was found: on PATH, as an npm install run by Node, or in the app's own folder. */
   readonly source: "path" | "npm" | "app-folder";
@@ -73,7 +73,7 @@ export interface FoundCommand {
   readonly tested?: boolean;
 }
 
-export interface FoundHome {
+interface FoundHome {
   readonly target: Extract<DetectableTarget, "claude-cli" | "codex-cli">;
   readonly path: string;
   /** The folder name's suffix after `.codex-`, `.codex_`, `.claude-` or `.claude_`; empty for the default home. */
@@ -82,7 +82,7 @@ export interface FoundHome {
   readonly source: "home" | "env";
 }
 
-export interface FoundWrapper {
+interface FoundWrapper {
   readonly target: Extract<DetectableTarget, "claude-cli" | "codex-cli">;
   readonly path: string;
   /** The name's suffix after `codex-` or `claude-`. */

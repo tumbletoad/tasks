@@ -25,8 +25,6 @@ export const TASK_FIELDS = {
   deleted: ["deleted_at", "deleted_by"],
 } as const satisfies Record<string, readonly string[]>;
 
-export type TaskField = keyof typeof TASK_FIELDS;
-
 /**
  * The tables whose rows hold an `ext` map: each key of it is one logical field `ext.<key>`,
  * whose versions sit in `fv` and `fp` like any field's. Only the prototype import wrote one,

@@ -127,7 +127,7 @@ import { scanText, writeJsonl } from "./jsonl.ts";
 import { ZipWriter } from "./zip.ts";
 
 /** The exports folder of a space: the bundles the person asked for. */
-export const EXPORTS_FOLDER = "exports";
+const EXPORTS_FOLDER = "exports";
 /** The prefix of an export's private work folder, before its random tag. */
 const EXPORT_TEMP_PREFIX = ".export.tmp-";
 /** The optional rows file. */
@@ -150,7 +150,7 @@ export interface ExportOptions {
 }
 
 /** A secret-shaped string the bundle holds: its kind and where, never the text. */
-export interface SecretFinding {
+interface SecretFinding {
   kind: SecretKind;
   /** `<table>.<column>` by the product's own names, or `an attachment`. */
   place: string;

@@ -187,7 +187,7 @@ function shorten(text: string, max: number): string {
 }
 
 /** An environment variable name an instance may add. */
-export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/u;
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/u;
 
 export interface Instance {
   readonly id: string;

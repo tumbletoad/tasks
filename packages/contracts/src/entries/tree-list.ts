@@ -12,9 +12,9 @@ export const TREE_PAGE = 50;
 /** How deep a tree is listed at most: deeper rows are counted on the row above them. */
 export const TREE_DEPTH = 32;
 /** Where the next page starts, the rows before it, and the depth the first page was asked for. */
-export const TREE_CURSOR = /^r[1-9][0-9]{0,6}d[1-9][0-9]?$/u;
+const TREE_CURSOR = /^r[1-9][0-9]{0,6}d[1-9][0-9]?$/u;
 
-export const TreeListInput = z.strictObject({
+const TreeListInput = z.strictObject({
   root: z
     .string()
     .max(250)
@@ -29,7 +29,7 @@ export const TreeListInput = z.strictObject({
     .optional(),
 });
 
-export const TreeListResult = z.strictObject({
+const TreeListResult = z.strictObject({
   as_of: AsOf,
   root: z
     .strictObject({

@@ -98,10 +98,10 @@ export function powershellPath(env: Env): string {
 }
 
 /** How long one PowerShell read may take before it is killed and the check fails. */
-export const WINDOWS_READ_MS = 15_000;
+const WINDOWS_READ_MS = 15_000;
 
 /** Windows: `windows:<FILETIME>` per live PID, read by one PowerShell call. */
-export async function windowsStartTimes(
+async function windowsStartTimes(
   pids: readonly number[],
   env: Env = process.env,
 ): Promise<Map<number, string>> {
@@ -156,7 +156,7 @@ export async function windowsStartTimes(
 }
 
 /** How long one `ps` read may take before it is killed and the check fails. */
-export const MAC_READ_MS = 15_000;
+const MAC_READ_MS = 15_000;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // `ps`'s lstart in the C locale, `Sat Dec  5 03:45:32 2026`, then the state, `Ss`.
@@ -271,7 +271,7 @@ export async function startTimes(
  * a file read; elsewhere by its PID alone, so a reused PID reads as running until the PID check,
  * which asks the exact start time.
  */
-export function mayRun(
+function mayRun(
   pid: number,
   startTime: string,
   platform: NodeJS.Platform = process.platform,

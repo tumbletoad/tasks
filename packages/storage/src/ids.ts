@@ -45,7 +45,7 @@ export const ID_PREFIXES = {
   link: "lk",
 } as const;
 
-export type IdKind = keyof typeof ID_PREFIXES;
+type IdKind = keyof typeof ID_PREFIXES;
 export type IdPrefix = (typeof ID_PREFIXES)[IdKind];
 
 /** An ID with its prefix in the type, such as `Id<"t">` for a task. */

@@ -42,7 +42,7 @@ import {
 import type { DispatchOutcome } from "../machine.ts";
 
 /** How long the scope probe may take. */
-export const SCOPE_PROBE_MS = 5_000;
+const SCOPE_PROBE_MS = 5_000;
 
 export interface TerminalLauncherOptions {
   readonly platform: NodeJS.Platform;

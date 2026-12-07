@@ -110,14 +110,14 @@ export class RowReader {
 // The space row
 
 /** How an authority incarnation began. */
-export const LINEAGE_KINDS = [
+const LINEAGE_KINDS = [
   "create",
   "transfer",
   "claim",
   "restore_claim",
   "transfer_cancelled",
 ] as const;
-export type LineageKind = (typeof LINEAGE_KINDS)[number];
+type LineageKind = (typeof LINEAGE_KINDS)[number];
 
 /** One entry of the lineage, stored as JSON in `space.lineage` and copied into space.json. */
 export interface LineageEntry {

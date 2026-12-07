@@ -96,9 +96,9 @@ const PrefValueOutput = z.union([
   z.null(),
 ]);
 
-export const PREFS_ACTIONS = ["describe", "get", "set"] as const;
+const PREFS_ACTIONS = ["describe", "get", "set"] as const;
 
-export const PrefsManageInput = z.strictObject({
+const PrefsManageInput = z.strictObject({
   action: z.enum(PREFS_ACTIONS).describe("describe: the keys; get: their values"),
   keys: z
     .array(z.string().max(64))

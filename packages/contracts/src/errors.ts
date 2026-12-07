@@ -17,7 +17,7 @@ export const EXIT_CODES = {
   interrupted: 130,
 } as const;
 
-export type ExitClass = keyof typeof EXIT_CODES;
+type ExitClass = keyof typeof EXIT_CODES;
 export type ErrorClass = Exclude<ExitClass, "success" | "partial" | "interrupted">;
 
 export interface ErrorSpec {

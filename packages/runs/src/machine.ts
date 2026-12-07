@@ -31,7 +31,7 @@ import {
 import { RunRefused, seenRun, type RunStore } from "@ttasks/launch/execution-store";
 
 /** How long the machine waits for one call to the store, as the launch machine does. */
-export const RUN_STORE_DEADLINE_MS = 15_000;
+const RUN_STORE_DEADLINE_MS = 15_000;
 
 /**
  * How a run ended, once its process group was confirmed empty, or that it could not be confirmed.
@@ -69,7 +69,7 @@ export interface RunMachineOptions {
 }
 
 /** A call to the store gave no answer within its deadline: its outcome is open. */
-export class RunDeadlinePassed extends Error {
+class RunDeadlinePassed extends Error {
   override readonly name = "RunDeadlinePassed";
   constructor() {
     super("The execution store did not answer in time: the outcome is open");

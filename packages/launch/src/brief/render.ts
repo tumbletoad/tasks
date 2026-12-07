@@ -28,7 +28,6 @@ import { isBriefSafe, sanitiseComposer, sanitisePath, sanitiseTitle } from "./sa
  * `pointer` for Copy.
  */
 export type BriefKind = "sent" | "prefilled" | "pointer";
-export const BRIEF_KINDS: readonly BriefKind[] = ["sent", "prefilled", "pointer"];
 
 /** The tool and command names the brief names, from the registry. */
 export interface BriefNames {

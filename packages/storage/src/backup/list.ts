@@ -38,7 +38,7 @@ import { verifyBackupFile, type TrialVerdict, type VerifyOptions } from "../rest
 
 export type { TrialVerdict, VerifyOptions };
 
-export type ListedState =
+type ListedState =
   /** The sidecar is valid and its `.db.gz` is there with the recorded size. */
   | "ok"
   /** The sidecar is valid, but its `.db.gz` is missing or is not a regular file. */

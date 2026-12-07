@@ -109,7 +109,7 @@ export const AGENT_MARKERS = [
   "TTASKS_TICKET",
   "TTASKS_TASK",
 ] as const;
-export const AGENT_MARKER_PREFIX = "CODEX_SANDBOX";
+const AGENT_MARKER_PREFIX = "CODEX_SANDBOX";
 
 /** Whether an environment name is an agent marker. */
 export function isAgentMarker(name: string): boolean {

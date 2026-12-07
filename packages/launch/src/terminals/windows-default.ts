@@ -28,7 +28,7 @@ export interface WindowsDelegation {
 /** What the setting means for a launch: Windows Terminal, the console, Windows decides, another. */
 export type DelegationChoice = "wt" | "console" | "auto" | "other";
 
-export const STARTUP_KEY = "HKCU\\Console\\%%Startup";
+const STARTUP_KEY = "HKCU\\Console\\%%Startup";
 
 const AUTO = "{00000000-0000-0000-0000-000000000000}";
 const CONHOST = "{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}";
@@ -41,7 +41,7 @@ const WINDOWS_TERMINAL = new Set([
 ]);
 
 /** How long reg.exe may take: it answers in well under a second. */
-export const DELEGATION_READ_MS = 3_000;
+const DELEGATION_READ_MS = 3_000;
 
 const GUID = /^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$/;
 
