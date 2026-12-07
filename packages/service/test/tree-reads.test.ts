@@ -262,4 +262,29 @@ describe("[S2.tree.reads.history] a task's history names what made it, whatever 
     );
     expect(text).toMatch(/^- #\d+ \S+ tasks\.add$/mu);
   });
+
+  test("an Undo and a Redo say so, and name the step and what it did", async () => {
+    const added = (await w.call(
+      "task.add",
+      { tasks: [{ title: "Fixture oil the press" }] },
+      USER,
+    )) as { tasks: { ref: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await w.call("task.get", { task: ref }, USER);
+    await w.call(
+      "task.update",
+      { task: ref, set: { title: "Fixture oil the big press" }, base: w.seen() },
+      USER,
+    );
+    await w.call("history.undo", {}, USER);
+    await w.call("history.redo", {}, USER);
+    const got = TaskGetResult.parse(
+      await w.call("task.get", { task: ref, sections: ["history"] }, AGENT),
+    );
+    const rows = got.view === "sections" ? (got.sections.history ?? []) : [];
+    const [redo, undo, step] = rows;
+    expect(step?.what).toBe("task.patch title");
+    expect(undo?.what).toBe(`undo of ${String(step?.seq)}: task.patch title`);
+    expect(redo?.what).toBe(`redo of ${String(step?.seq)}: task.patch title`);
+  });
 });
