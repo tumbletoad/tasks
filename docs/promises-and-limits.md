@@ -142,7 +142,8 @@ lists only what is built; each section ends with its limits.
 ## Your spaces on this computer
 
 - A space you open stays on the list and opens again after a restart; one you close stays closed.
-  TTasks never takes a space off its list by itself.
+  TTasks never takes a space off its list by itself. Closing a space, from the space menu or with
+  `ttasks space close`, changes nothing in its folder.
 - One copy of a space is open at a time: opening another is refused, saying what is open and how to
   switch.
 - A space another computer used last says so. Use it on this computer (`ttasks space claim`) backs

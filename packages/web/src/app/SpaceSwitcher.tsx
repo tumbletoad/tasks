@@ -4,6 +4,9 @@
 // view, feed and drafts. Each space has Make default, and the machine's default carries a mark.
 // The default decides only what a new tab (`/`) and an unbound CLI call open.
 //
+// Close is `ttasks space close`: the space leaves the list and its folder stays as it is. A tab
+// that showed it goes where a new tab goes.
+//
 // A space whose backups are not working (its daily backup failed, or the newest one does not
 // restore) has a quiet mark on the trigger and a note in the popover that says what to run. The
 // list is read when the switcher appears, each time it opens, when the tab is shown again and every
@@ -21,6 +24,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, DialogTrigger, Modal, ModalOverlay, Popover } from "react-aria-components";
 import { SignedOut } from "../api.ts";
 import { useT } from "../i18n/intl.tsx";
+import { useFailure } from "./failure.ts";
 import { useToast } from "./frame.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
 import { useAuth, useMachineApi } from "./session.tsx";
@@ -35,6 +39,7 @@ import {
   listSpaces,
   makeDefault,
   notOpen,
+  type SpaceItem,
   type SpaceList,
 } from "./spaces.ts";
 import css from "./SpaceSwitcher.module.css";
@@ -82,6 +87,7 @@ export function SpaceSwitcher({
   const api = useMachineApi();
   const auth = useAuth();
   const say = useToast();
+  const failure = useFailure();
   const [list, setList] = useState<SpaceList | "failed" | undefined>(undefined);
   const [busy, setBusy] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<SpaceFormMode | undefined>(undefined);
@@ -142,6 +148,31 @@ export function SpaceSwitcher({
         },
         (error: unknown) => {
           if (!failed(error)) say(t("space.defaultFailed"));
+        },
+      )
+      .finally(() => {
+        setBusy(undefined);
+      });
+  };
+
+  const closeSpace = (item: SpaceItem) => {
+    const { id, name: title, folder } = item;
+    setBusy(id);
+    api
+      .closeSpace(id, item.copy)
+      .then(
+        () => {
+          if (id === space) {
+            location.assign("/");
+            return;
+          }
+          say(t("space.closed", { name: title, folder: folder ?? "none" }));
+          load();
+        },
+        (error: unknown) => {
+          const said = failure(error, t("space.closeFailed"));
+          if (said !== undefined) say(said);
+          load();
         },
       )
       .finally(() => {
@@ -223,6 +254,18 @@ export function SpaceSwitcher({
                               {t("space.makeDefault")}
                             </Button>
                           )}
+                          <Button
+                            className={styles.make}
+                            data-part="space-close"
+                            isDisabled={busy !== undefined}
+                            aria-label={t("space.closeFor", { name: item.name })}
+                            onPress={() => {
+                              close();
+                              closeSpace(item);
+                            }}
+                          >
+                            {t("space.close")}
+                          </Button>
                           {item.restored === undefined ? null : (
                             <span className={styles.where} data-machine="" dir="auto">
                               {t("space.restoredIn", {

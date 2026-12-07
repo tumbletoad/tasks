@@ -908,8 +908,8 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
   });
 });
 
-test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space and Open folder", () => {
-  test("New space makes one and goes to it; Open folder serves a space folder and goes to it @one-browser", async ({
+test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space, Open folder and Close", () => {
+  test("New space makes one and goes to it; Open folder serves a space folder and goes to it; Close takes a space off the list, keeps its folder, and Open folder offers it again @one-browser", async ({
     page,
     fresh,
   }) => {
@@ -933,6 +933,40 @@ test.describe("[A7.3.12.m5-12.e2e.switcher] The space switcher's New space and O
     await open.getByRole("combobox", { name: "Folder" }).fill(join(fresh.spaces, "mira"));
     await open.getByRole("button", { name: "Open", exact: true }).click();
     await showsSpace(page, "Mira");
+
+    // Close of another space: it leaves the list, and the tab stays where it is.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const list = page.getByRole("dialog", { name: "Spaces on this machine" });
+    const listed = page.waitForResponse("**/api/v1/space/list", { timeout: SLOW_MS });
+    await spaceSwitcher(page, "Mira").click();
+    await listed;
+    await expect(list.getByRole("button", { name: "Close Garden" })).toBeVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(page, `switcher-close-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await list.getByRole("button", { name: "Close Garden" }).click();
+    const said = page.locator('[data-part="toast-text"]');
+    await expect(said).toContainText("Closed Garden. Its folder stays as it is: Open folder with");
+    await picture(page, "switcher-closed-1440.png");
+    await showsSpace(page, "Mira");
+    expect(readFileSync(join(fresh.spaces, "garden", "space.json"), "utf8")).not.toBe("");
+
+    // Close of the tab's own space: the tab goes where a new tab goes.
+    await spaceSwitcher(page, "Mira").click();
+    await expect(list.getByRole("link", { name: "Garden" })).toHaveCount(0);
+    await list.getByRole("button", { name: "Close Mira" }).click();
+    await showsSpace(page, "Studio");
+
+    // Open folder offers both by name, and one press opens a closed space as it was.
+    await spaceSwitcher(page, "Studio").click();
+    await page.getByRole("button", { name: "Open folder" }).click();
+    await expect(open.getByRole("button", { name: "Open Garden" })).toBeVisible();
+    await expect(open.getByRole("button", { name: "Open Mira" })).toBeVisible();
+    await picture(page, "switcher-reopen-1440.png");
+    await open.getByRole("button", { name: "Open Garden" }).click();
+    await showsSpace(page, "Garden");
   });
 });
 

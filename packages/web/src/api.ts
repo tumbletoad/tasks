@@ -548,6 +548,14 @@ export class Api {
     return wayOutAnswer(await this.#result(`/api/v1/space/${route}`, { space, folder, action }));
   }
 
+  /**
+   * Close (`ttasks space close`): the space `space`, as the copy `copy` the page showed when it is
+   * served. Its folder stays as it is; the service refuses when that is no longer the space.
+   */
+  async closeSpace(space: string, copy: string | undefined): Promise<void> {
+    await this.#result("/api/v1/space/close", { space, ...(copy === undefined ? {} : { copy }) });
+  }
+
   /** The spaces in the folder new spaces go to that this machine does not list. */
   async foundSpaces(): Promise<FoundSpaces> {
     const reply = await this.#result<{ spaces?: unknown }>("/api/v1/space/found", {});

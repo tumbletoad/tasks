@@ -1267,6 +1267,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           claim: (input) => pageSpaces.claim(input, "ui"),
           again: (input) => pageSpaces.again(input, "ui"),
           recover: (input) => pageSpaces.recover(input, "ui"),
+          close: (input) => pageSpaces.close(input, "ui"),
         },
         apps: {
           view: (input) => apps.view(input, "ui"),

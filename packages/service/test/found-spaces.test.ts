@@ -1,7 +1,7 @@
 // The spaces a person has in the folder new spaces go to, as the page finds them: those this
 // machine does not list, by name, and nothing else there. A service runs in this process on a
 // temporary home; fixture data only.
-import { copyFileSync, cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { post } from "./http-client.ts";
@@ -89,6 +89,59 @@ describe("[A7.3.12.found.page] The spaces in the spaces folder that this machine
       };
       expect(migrated.result?.name).toBe("Mira");
       expect((await found()).spaces.map((s) => s.name)).toEqual(["later"]);
+    },
+    SLOW,
+  );
+});
+
+describe("[A7.3.12.page.close] The page's Close is space close: the space leaves the list, its folder stays, and Open folder offers it again", () => {
+  let w: HttpWorld;
+  let page: (path: string, body: unknown) => Promise<{ result?: unknown; error?: unknown }>;
+  beforeAll(async () => {
+    w = await httpWorld("page-close", {}, { space: false });
+    const { token } = await signIn(w);
+    page = async (path, body) =>
+      JSON.parse((await post(w.port(), path, body, { token })).body) as {
+        result?: unknown;
+        error?: unknown;
+      };
+  }, 300_000);
+  afterAll(async () => {
+    await w.close();
+  }, 300_000);
+
+  interface Listed {
+    readonly spaces: readonly { id: string; name: string; state: string; copy?: string }[];
+  }
+  const listed = async () => (await page("/api/v1/space/list", {})).result as Listed;
+
+  test(
+    "Close takes the space off the list and keeps its folder; it is offered by name and opens again as it was; a copy the page no longer shows is refused",
+    async () => {
+      const made = (await page("/api/v1/space/create", { name: "Cedar" })).result as {
+        id: string;
+      };
+      const cedar = (await listed()).spaces.find((s) => s.id === made.id);
+      expect(cedar?.state).toBe("open");
+      const shown = { space: made.id, copy: cedar?.copy };
+
+      expect((await page("/api/v1/space/close", shown)).error).toBeUndefined();
+      expect((await listed()).spaces.map((s) => s.id)).not.toContain(made.id);
+      expect(existsSync(join(w.home, "spaces", "cedar", "space.json"))).toBe(true);
+
+      // Closed already: the page showed a space that is not there now.
+      const again = (await page("/api/v1/space/close", shown)) as {
+        error?: { code?: string };
+      };
+      expect(again.error?.code).toBe("space_unavailable");
+
+      const offered = ((await page("/api/v1/space/found", {})).result as Found).spaces;
+      expect(offered.map((s) => s.name)).toEqual(["Cedar"]);
+      const opened = (await page("/api/v1/space/open", { folder: offered[0]?.folder })) as {
+        result?: { id: string; name: string };
+      };
+      expect(opened.result).toMatchObject({ id: made.id, name: "Cedar" });
+      expect((await listed()).spaces.find((s) => s.id === made.id)?.state).toBe("open");
     },
     SLOW,
   );

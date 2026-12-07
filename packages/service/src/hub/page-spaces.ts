@@ -4,7 +4,8 @@
 // folder new spaces go to that this machine does not list, offered by name wherever a space is
 // opened. Use it on this computer: `space/claim` of the copy the tab shows. Try again, Try the
 // upgrade again and Recover: `space/open` and `space/recover` of the folder the page shows, while
-// the space is still in the state the button is for. And Settings' readable
+// the space is still in the state the button is for. Close: `space/close` of the copy the page
+// shows; a closed space in the spaces folder is then offered again by name. And Settings' readable
 // files: where they are, and their refresh, the same `view/rebuild` as the command line.
 import { readdir } from "node:fs/promises";
 import { posix, win32 } from "node:path";
@@ -120,6 +121,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
   readonly claim: Verb;
   readonly again: Verb;
   readonly recover: Verb;
+  readonly close: Verb;
 } {
   const { platform } = host.layout;
   const p = platform === "win32" ? win32 : posix;
@@ -250,8 +252,11 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
       } catch {
         return { spaces: [] };
       }
-      // A forgotten space is not on the list, so it is offered again, never opened by itself.
-      const listed = host.spaces.manager.list().filter((view) => view.forgotten !== true);
+      // A forgotten or closed space is not on the page's list, so it is offered again, never
+      // opened by itself.
+      const listed = host.spaces.manager
+        .list()
+        .filter((view) => view.forgotten !== true && view.state !== "closed");
       const keyOf = (folder: string) => {
         const resolved = p.resolve(folder);
         return platform === "win32" || platform === "darwin" ? resolved.toLowerCase() : resolved;
@@ -303,6 +308,23 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
     recover: async (params, cls) => {
       const { space, entry } = waiting(params, ["recover"]);
       return now(space, await run("space/recover", { space: entryFolder(entry) }, cls));
+    },
+    close: async (params, cls) => {
+      const space = spaceOf(params);
+      const copy = params["copy"];
+      // The copy the page showed, or, for a space it showed not served, its one entry not closed.
+      const candidates = host.spaces.manager
+        .list()
+        .filter((view) => (view.id ?? view.registered) === space && view.state !== "closed");
+      const shown =
+        copy === undefined
+          ? candidates.length === 1
+            ? candidates[0]
+            : undefined
+          : candidates.find((view) => host.copyOf(view.entry) === copy);
+      if (shown === undefined) throw changed();
+      await run("space/close", { space: entryFolder(shown.entry) }, cls);
+      return { id: space };
     },
     open: async (params, cls) => {
       const path = folderOf(params, "folder");
