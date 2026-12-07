@@ -7,8 +7,9 @@ name: release
 # archive is built once from the tagged commit and checked there (the runtime gate, a second build
 # compared byte for byte); the signing job signs exactly those bytes with the release key from the
 # `release` environment; fresh machines install the signed files with the release's own install
-# scripts; GitHub attestations are made for every file; and the publish job fills the release's
-# draft, downloads every file back, checks it, and publishes it.
+# scripts; the full run (full.yml) runs on the same commit beside them, and the gate holds the
+# release as a draft unless it passed; GitHub attestations are made for every file; and the publish
+# job fills the release's draft, downloads every file back, checks it, and publishes it.
 #
 # A rehearsal runs the same path without any secret and publishes nothing: the signing key is made
 # in memory in the signing job, the versions are `-rehearsal.<run>.<n>`, the install scripts are
@@ -16,14 +17,20 @@ name: release
 # GitHub's releases as a tag's plan does, and warns of what a tag on main would meet. It also builds
 # the commit it upgrades from (a pull request's base, else the newest release tag before the
 # commit), installs that, and upgrades it to the rehearsal's build. Every pull request that changes
-# the release path runs one, and so does a manual start.
+# the release path runs one, and so does a manual start. A rehearsal runs the full run and the gate
+# only when started by hand with `full`: the night already runs it on main.
 #
 # This repository is public: its logs and artifacts are too. Only the `sign` job sees a secret,
 # and only in its signing step.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Also run the full run and the gate, as a release does
+        type: boolean
+        default: false
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -176,6 +183,39 @@ jobs:
             ${{ runner.temp }}/dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
+
+  # Everything, as the night runs it, on the commit this run releases. The release's own builds and
+  # installs above and below are its files, and stay its own: the full run's builds are test-signed.
+  full:
+    needs: plan
+    if: needs.plan.outputs.mode == 'release' || inputs.full
+    uses: ./.github/workflows/full.yml
+    permissions:
+      actions: read
+      contents: read
+
+  # The gate: the full run passed on this commit. A failed, cancelled or skipped full run holds the
+  # release as a draft, as a failed install does: nothing is attested or published.
+  gate:
+    needs: [plan, full]
+    if: always() && needs.plan.result == 'success' && (needs.plan.outputs.mode == 'release' || inputs.full)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The full run passed on this commit
+        env:
+          FULL: ${{ needs.full.result }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+          MODE: ${{ needs.plan.outputs.mode }}
+        run: |
+          if [ "$FULL" = success ]; then
+            echo "The full run passed on $COMMIT."
+            exit 0
+          fi
+          if [ "$MODE" = release ]; then held="the release stays a draft"; else held="a release of it would stay a draft"; fi
+          echo "::error::The full run on $COMMIT ended '$FULL', so $held."
+          exit 1
 
   # A rehearsal's signing: a key made in memory for this step, gone when it ends.
   rehearse:
@@ -352,8 +392,8 @@ jobs:
   # GitHub's build provenance for every file of the release, signed through Sigstore's public
   # instance. Not for a rehearsal: its files must never carry this repository's attestation.
   attest:
-    needs: [plan, sign, install]
-    if: always() && needs.plan.outputs.mode == 'release' && needs.sign.result == 'success' && needs.install.result == 'success'
+    needs: [plan, sign, install, gate]
+    if: always() && needs.plan.outputs.mode == 'release' && needs.sign.result == 'success' && needs.install.result == 'success' && needs.gate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -374,10 +414,11 @@ jobs:
   # The draft is made if there is none, and gets every file (a rerun uploads only what an earlier
   # one did not, and a file GitHub has already must be these bytes), every file is downloaded back
   # and checked as a person's machine checks it, the tag must still name the commit on main, and
-  # the draft is published. A published release is never changed.
+  # the draft is published. A published release is never changed. It names the gate itself, so that
+  # no change to attest's condition can publish without it.
   publish:
-    needs: [plan, hold, attest]
-    if: always() && needs.plan.outputs.mode == 'release' && needs.hold.result == 'success' && needs.attest.result == 'success'
+    needs: [plan, hold, gate, attest]
+    if: always() && needs.plan.outputs.mode == 'release' && needs.hold.result == 'success' && needs.gate.result == 'success' && needs.attest.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
