@@ -22,10 +22,10 @@ describe("[A7.3.3.verify.base] verify's arguments, and the paths a change touche
       shard: "2/4",
       base: null,
     });
-    expect(parseVerifyArgs(["--shard", "3/3", "--part", "product", "--base", "HEAD^1"])).toEqual({
+    expect(parseVerifyArgs(["--shard", "3/3", "--part", "product", "--base", "HEAD~1"])).toEqual({
       part: "product",
       shard: "3/3",
-      base: "HEAD^1",
+      base: "HEAD~1",
     });
     expect(parseVerifyArgs(["--base", "origin/main"])).toEqual({
       part: null,

@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { PRODUCT_NAME } from "@ttasks/brand";
 import { RpcError } from "@ttasks/bridge/protocol";
 import { CLAIM_WINDOW_MS, REFUSED, startTimes, type PlanFolder } from "@ttasks/launch";
 import type { FakeAgentReport } from "@ttasks/runs/fake-agents";
@@ -301,7 +302,11 @@ describe("[A4.5.shim.folder] the folder: resolved right before the launch, check
       expect(failed.evidence.pid).toBeUndefined();
       shim.endInput(); // Enter, for the line the person reads
       expect((await l.shimExit(shim)).code).toBe(1);
-      expect(shim.stderr()).toContain("(folder_changed). This launch did not start.");
+      // The person reads the reason in words, never its code.
+      expect(shim.stderr()).toContain(
+        `The task's folder was moved or replaced after ${PRODUCT_NAME} checked it. This launch did not start.`,
+      );
+      expect(shim.stderr()).not.toContain("folder_changed");
       // No agent ran: it would have written its report once its stdin ended.
       expect(existsSync(report)).toBe(false);
       await waitFor(
