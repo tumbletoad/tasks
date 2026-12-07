@@ -1,10 +1,10 @@
 name: full
 
-# Everything, on every system where it has caught something: the static checks and the product
-# tests (check.yml), the browser tests (e2e.yml), every build and its smoke (build.yml) and the
-# Android app (phone.yml), each as it runs for a pull request, and the long runs that no pull
-# request waits for: the 30-minute crash run per OS and the deep runs. nightly.yml runs it every
-# night.
+# Everything, on every system where it has caught something: the static checks, the product tests
+# and the short crash run (check.yml), the browser tests (e2e.yml), every build and its smoke
+# (build.yml) and the Android app (phone.yml), each of them whole where a pull request or main runs
+# a part, and the long runs that no pull request waits for: the 30-minute crash run per OS and the
+# deep runs. nightly.yml runs it every night, and release.yml on a release's commit.
 on:
   workflow_call:
 

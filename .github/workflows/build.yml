@@ -11,6 +11,10 @@ name: build
 # window starts. On every platform the real install script then installs this build (the smoke),
 # and each platform's own install, window and uninstall follow.
 #
+# A pull request builds linux-x64 and runs its smoke; it builds the other platforms too when it
+# changes the build, the install or the desktop window (the paths in plan). Main, a run started by
+# hand and a run that full.yml calls build every platform.
+#
 # The archives and SHA256SUMS are kept for three days. The test signatures are not uploaded: a
 # release is built, checked and signed by release.yml.
 on:
@@ -35,28 +39,46 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  plan:
     # A draft pull request runs nothing (see check.yml).
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      platforms: ${{ steps.platforms.outputs.platforms }}
+    steps:
+      # A pull request's checkout is its merge commit, whose first parent is the base.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: platforms
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          all='[
+            {"os": "ubuntu-24.04", "platform": "linux-x64", "accept": true},
+            {"os": "ubuntu-24.04-arm", "platform": "linux-arm64", "accept": true},
+            {"os": "windows-2025", "platform": "win-x64", "accept": false},
+            {"os": "macos-15", "platform": "darwin-arm64", "accept": false}
+          ]'
+          touched='^(apps/desktop/|packages/launcher-win/|scripts/build/|scripts/build\.ts$|scripts/install/|tests/desktop/|pnpm-lock\.yaml$|\.github/workflows/build\.yml$)'
+          if [ "$EVENT" = pull_request ] && ! git diff --name-only HEAD^1 HEAD | grep -qE "$touched"; then
+            all=$(jq '[.[] | select(.platform == "linux-x64")]' <<<"$all")
+          fi
+          echo "platforms=$(jq -c . <<<"$all")" >> "$GITHUB_OUTPUT"
+          jq -r '.[].platform' <<<"$all"
+
+  build:
+    needs: plan
     name: build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            platform: linux-x64
-            accept: true
-          - os: ubuntu-24.04-arm
-            platform: linux-arm64
-            accept: true
-          - os: windows-2025
-            platform: win-x64
-            accept: false
-          - os: macos-15
-            platform: darwin-arm64
-            accept: false
+        include: ${{ fromJSON(needs.plan.outputs.platforms) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

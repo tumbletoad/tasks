@@ -11,7 +11,7 @@ A space is one tree of projects and tasks, and knowledge pages, sources and note
 
 ## Status
 
-In development, with no release yet: you build and run it from source. [The docs](docs/user/README.md) describe what it does today and [how it will install](docs/user/install.md); [the plan](docs/PLAN.md) holds what comes next. CI checks every change on Ubuntu 24.04, Windows and macOS.
+In development, with no release yet: you build and run it from source. [The docs](docs/user/README.md) describe what it does today and [how it will install](docs/user/install.md); [the plan](docs/PLAN.md) holds what comes next. CI checks every change on Ubuntu 24.04 and Windows before it merges, and on macOS once it has.
 
 ## Build and check
 
