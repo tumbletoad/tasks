@@ -1,11 +1,12 @@
 // The build's downloads against a fetch the test answers: a 5xx or a dropped connection is tried
 // again after a pause and said in the log; a 4xx fails at once; and bytes whose pinned checksum
-// does not match fail at once, never tried again.
-import { mkdtempSync, rmSync } from "node:fs";
+// does not match fail at once, never tried again. Processes that unpack Electron at the same moment
+// (Playwright's workers) each write a part of their own, and the first complete one stays.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { fetchElectron } from "../../apps/desktop/build.ts";
+import { fetchElectron, partOf, settle } from "../../apps/desktop/build.ts";
 import { download, DownloadError, RETRY_PAUSES_MS, type Fetch } from "./download.ts";
 
 const URL = "https://example.invalid/file.zip";
@@ -82,5 +83,27 @@ describe("[A2.3.12.2.build.download] the build's downloads try again only where 
       }),
     ).rejects.toThrow(/does not match its pinned SHA-256/);
     expect(server.calls()).toBe(1);
+  });
+});
+
+describe("[A2.desktop.electron-unpack] processes that fetch or unpack Electron at once end with one complete copy", () => {
+  test("an unpack that finds another process's complete copy in place keeps it and drops its own", () => {
+    const cache = mkdtempSync(join(tmpdir(), "ttasks-download-"));
+    work.push(cache);
+    const to = join(cache, "electron");
+    const theirs = partOf(to);
+    const mine = partOf(to);
+    expect(mine).not.toBe(theirs);
+    for (const [part, who] of [
+      [theirs, "theirs"],
+      [mine, "mine"],
+    ] as const) {
+      mkdirSync(part);
+      writeFileSync(join(part, "electron"), who);
+    }
+    settle(theirs, to);
+    settle(mine, to);
+    expect(readFileSync(join(to, "electron"), "utf8")).toBe("theirs");
+    expect(existsSync(mine)).toBe(false);
   });
 });

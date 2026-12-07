@@ -302,6 +302,7 @@ A2.cli.uninstall.mac
 A2.cli.uninstall.message
 A2.cli.uninstall.no-service
 A2.desktop.build
+A2.desktop.electron-unpack
 A2.desktop.history
 A2.desktop.link-refused
 A2.desktop.links

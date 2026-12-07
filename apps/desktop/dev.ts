@@ -8,15 +8,7 @@
 // It opens a visible window: run it under a virtual display (`xvfb-run pnpm desktop`) wherever a
 // person works at the screen and did not ask for one.
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { envVar } from "@ttasks/brand";
 import { readZip, staysInside } from "../../packages/service/src/version/archive.ts";
@@ -30,6 +22,8 @@ import {
   MAC_ICON,
   macIcon,
   macInfoPlist,
+  partOf,
+  settle,
 } from "./build.ts";
 
 /** The build of a window from source, which the service from source names as its own. */
@@ -59,9 +53,9 @@ export async function sourceWindow(
   const binary = join(electronDir, ...BINARY[pinned].split("/"));
   if (!existsSync(binary)) {
     const zip = await fetchElectron(pinned, join(DESKTOP_DIR, ".electron"));
-    // Unpacked beside its place and moved there whole: a run that stopped half-way leaves no app.
-    const part = `${electronDir}.part`;
-    rmSync(part, { recursive: true, force: true });
+    // Unpacked beside its place and moved there whole: a run that stopped half-way leaves no app,
+    // and another process that unpacks it at the same moment never shares this one's folder.
+    const part = partOf(electronDir);
     for (const entry of readZip(zip)) {
       if (!staysInside(entry))
         throw new Error(`Electron's zip leads out of its folder: ${entry.path}`);
@@ -82,7 +76,7 @@ export async function sourceWindow(
       writeFileSync(plist, macInfoPlist(readFileSync(plist, "utf8"), SOURCE));
       writeFileSync(join(contents, "Resources", MAC_ICON), macIcon());
     }
-    renameSync(part, electronDir);
+    settle(part, electronDir);
   }
   rmSync(appDir, { recursive: true, force: true });
   for (const [path, data] of await appResources(SOURCE)) {
