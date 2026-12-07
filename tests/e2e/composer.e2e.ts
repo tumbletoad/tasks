@@ -526,11 +526,13 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
       await stripOf(page, ref).scrollIntoViewIfNeeded();
       await picture(page, `open-unanswered-${theme}.png`);
     });
+    const sentBefore = opened.length;
     await open.click();
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
-    // Each send, the page's own second one when the answer was lost included, is that one request.
+    // The press sent the first request again: every send, the page's own second ones included,
+    // carries its ID.
     const ids = opened.map((r) => (r.postDataJSON() as { request_id?: string }).request_id);
-    expect(ids.length).toBeGreaterThan(1);
+    expect(ids.length).toBeGreaterThan(sentBefore);
     expect(new Set(ids).size).toBe(1);
     expect(world.terminal()).toHaveLength(before + 1);
     await expect(asked(page, ref)).toHaveCount(1);

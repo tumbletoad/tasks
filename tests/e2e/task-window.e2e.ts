@@ -407,8 +407,9 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     // Keys typed into the field stay there: j is a letter here, not a move.
     await page.keyboard.press(LINE_END);
     await page.keyboard.type(", just the jump seats");
-    // The page reloads before the save is answered: the new title holds all the same.
-    const release = await hold(page, "task.update", "answer");
+    // The save is still on its way when the page reloads: it arrives all the same. WebKit drops a
+    // request Playwright holds before it leaves the page, so there only its answer is held.
+    const release = await hold(page, "task.update", tag === "webkit" ? "answer" : "call");
     await page.keyboard.press("Enter");
     const heading = dialog.locator('[data-part="window-title"]');
     await expect(heading).toHaveText(`Book the moving van (${tag}), just the jump seats`);
