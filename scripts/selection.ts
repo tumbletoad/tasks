@@ -83,8 +83,8 @@ export function selectFor(
 
 /**
  * Every product test file the change since the merge base with `base` reaches, slow ones included
- * and before `pnpm check`'s budget, or null for every file, with the reason. Whatever the
- * selection cannot see (no merge base, a failing git or dependency-cruiser) runs every file.
+ * and before `pnpm check`'s budget, or null for every file, with the reason. A base git cannot find
+ * throws: the caller sized its shards for a selection, and every file would not fit them.
  */
 export async function selectionSince(
   base: string,
@@ -95,11 +95,16 @@ export async function selectionSince(
   let mergeBase: string;
   try {
     mergeBase = mustGit(["merge-base", base, "HEAD"]).trim();
-  } catch {
-    return all(`no merge base with ${base} here`);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `The base ${base} has no merge base with HEAD here, so nothing is selected (${why}).`,
+      { cause: error },
+    );
   }
   const changed = changedSince(git, mergeBase);
-  if (changed === null) return all(`git cannot diff against ${base}`);
+  if (changed === null)
+    throw new Error(`git cannot diff against the base ${base}, so nothing is selected.`);
   const cruised = await cruise();
   if (cruised.graph === null) return all("dependency-cruiser gave no import graph");
   const { selection } = selectFor(changed, listed, cruised.graph, { slow: true });
@@ -115,7 +120,7 @@ export async function selectionSince(
 // <base> reaches, or "all", with the reason on stderr. check.yml sizes a pull request's Windows
 // shards by it.
 if (import.meta.main) {
-  const chosen = await selectionSince(process.argv[2] ?? "HEAD^1");
+  const chosen = await selectionSince(process.argv[2] ?? "HEAD~1");
   console.error(chosen.why);
   console.log(chosen.files === null ? "all" : String(chosen.files.length));
 }
