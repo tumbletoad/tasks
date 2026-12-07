@@ -49,6 +49,7 @@ export async function openWindow(world: World, to: string): Promise<Window> {
   await electron.evaluate((main) => {
     const opened: string[] = [];
     Object.assign(globalThis, { opened });
+    Object.assign(globalThis, { realOpen: main.shell.openExternal.bind(main.shell) });
     main.shell.openExternal = (url: string) => {
       opened.push(url);
       return Promise.resolve();

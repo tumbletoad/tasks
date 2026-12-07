@@ -118,3 +118,59 @@ test("[A2.desktop.links] probe: a system mouse click on a web link in the window
     await window.close();
   }
 });
+
+test("[A2.desktop.links] probe: a system click with the real openExternal, and what Windows started", async ({
+  world,
+}) => {
+  test.skip(process.platform !== "win32", "Windows only");
+  const window = await taskWindow(world);
+  try {
+    await window.electron.evaluate((main) => {
+      const g = globalThis as unknown as {
+        realOpen: (u: string) => Promise<void>;
+        opened: string[];
+        results: string[];
+      };
+      g.results = [];
+      main.shell.openExternal = (url: string) => {
+        g.opened.push(url);
+        return g.realOpen(url).then(
+          () => {
+            g.results.push(`${url}: resolved`);
+          },
+          (error: unknown) => {
+            g.results.push(`${url}: rejected ${String(error)}`);
+          },
+        );
+      };
+    });
+    for (const name of ["LUM-212"]) {
+      const link = window.page.getByRole("link", { name, exact: true });
+      const box = await link.boundingBox();
+      if (box === null) throw new Error("no link box");
+      console.log(
+        `PROBE real-open click: ${await realClick(window, box.x + box.width / 2, box.y + box.height / 2)}`,
+      );
+    }
+    await window.page.waitForTimeout(8_000);
+    const results = await window.electron.evaluate(
+      () => (globalThis as unknown as { results: string[] }).results,
+    );
+    const procs = spawnSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*tickets.example*' } | ForEach-Object { $_.Name }; '---default https:'; (Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice' -ErrorAction SilentlyContinue).ProgId",
+      ],
+      { encoding: "utf8" },
+    );
+    console.log(
+      `PROBE real-open: seen=${JSON.stringify(await seen(window))} opened=${JSON.stringify(await window.opened())} results=${JSON.stringify(results)} started=${JSON.stringify(procs.stdout.trim())} err=${procs.stderr.trim().slice(0, 200)}`,
+    );
+  } finally {
+    spawnSync("taskkill", ["/IM", "msedge.exe", "/F"], { stdio: "ignore" });
+    await window.close();
+  }
+});
