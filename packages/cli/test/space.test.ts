@@ -162,13 +162,13 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const told = (await user(["space", "backups", "Mira"])).stdout;
     const heading = (whose: string, backup: string): RegExp =>
       new RegExp(
-        `^${whose} backups, up to seq \\d+, the last made [0-9: -]+:\\n${backup.replaceAll(".", "\\.")}  ok`,
+        `^ {2}${whose} backups, up to seq \\d+, the last made [0-9: -]+:\\n {2}[0-9: -]+ .* ok +${backup.replaceAll(".", "\\.")}$`,
         "mu",
       );
     expect(told).toMatch(heading("This copy's", ownName));
     expect(told).toMatch(heading("Another copy's", name));
     // Under the folder they are in, this copy's first.
-    expect(told.startsWith(`In ${listing.folder}:\nThis copy's`)).toBe(true);
+    expect(told).toMatch(/^In .+:\n {2}Made +Kind +Size +State +Name\n {2}This copy's/u);
 
     // Into a new folder while the space is open: a read-only copy, made but not opened beside the
     // space it is a copy of, and the answer says how to look inside it.
@@ -702,7 +702,7 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
     const ref = (parsed(added.stdout)["tasks"] as { ref: string }[])[0]?.ref ?? "";
     expect((await user(["space", "backup", folder])).code).toBe(0);
     const listed = await user(["space", "backups", folder]);
-    const name = /^(\S+) {2}ok/mu.exec(listed.stdout)?.[1] ?? "";
+    const name = / ok +(\S+)$/mu.exec(listed.stdout)?.[1] ?? "";
     expect(name).not.toBe("");
     const copy = join("s", `${space.toLowerCase()}-copy`);
     const restored = await user(["space", "restore", name, folder, "--to", copy]);

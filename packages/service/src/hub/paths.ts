@@ -103,6 +103,20 @@ const envText = (facts: HostFacts, name: string): string | undefined => {
   return value === undefined || value === "" ? undefined : value;
 };
 
+/** A path as the person reads it: the home folder as `~`. */
+export function shownPath(
+  platform: NodeJS.Platform,
+  home: string | undefined,
+  path: string,
+): string {
+  if (home === undefined || home === "") return path;
+  const p = pathFor(platform);
+  const relative = p.relative(home, path);
+  if (relative === "") return "~";
+  if (relative.startsWith("..") || p.isAbsolute(relative)) return path;
+  return `~${p.sep}${relative}`;
+}
+
 /** The user's home folder. */
 export function homeFolder(facts: HostFacts): string {
   const path = pathFor(facts.platform);
