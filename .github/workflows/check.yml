@@ -1,16 +1,20 @@
 name: check
 
-# pnpm verify and the 5-minute crash run, on Linux and Windows, spread over parallel jobs so a pull
-# request has its answer in about ten minutes: the static checks, the product tests in shards and
-# the crash run. macOS on Apple silicon runs the product tests too, because the product is developed
-# there. It does not run the static checks: they read the same files on every system, and Linux has
-# proved them. Windows runs them for its line endings.
+# pnpm verify and the 5-minute crash run, spread over parallel jobs. What a run takes depends on its
+# event, so that a pull request has its answer soon and main does not repeat it:
+# - A pull request runs everything on Ubuntu (the static checks, the product tests in 3 shards and
+#   the crash run) and, on Windows, the product tests its change reaches (scripts/selection.ts),
+#   one shard per 150 files up to four, or every file when it changes the selection. Nothing runs
+#   on macOS.
+# - Main runs the product tests in full on Windows and macOS: what its pull requests did not.
+# - Called by full.yml, every night and for a release, it runs all of it, the static checks and the
+#   crash run on Windows included.
 # Each job's name is the command that repeats it locally. The job named "check" passes only when all
 # of them did: it is the one to read.
 #
 # A draft pull request runs nothing: drafts are pushed to many times a day, and a run on each push
 # would only queue. A pull request is checked when it is opened ready, marked ready, and on every
-# push after that. Main is checked on every push.
+# push after that. Main checks its recent merges: a newer waiting run replaces an older one.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -32,40 +36,107 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  part:
+  # The legs of this run, by its event (see above).
+  plan:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      legs: ${{ steps.legs.outputs.legs }}
+      count: ${{ steps.legs.outputs.count }}
+    steps:
+      # A pull request's checkout is its merge commit, whose first parent is the base: the
+      # selection reads the change between them.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - if: github.event_name == 'pull_request'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - if: github.event_name == 'pull_request'
+        run: pnpm install --frozen-lockfile --filter '!@ttasks/phone'
+
+      - id: legs
+        env:
+          SET: ${{ github.workflow != 'check' && 'full' || github.event_name }}
+        run: |
+          legs=()
+          leg() { legs+=("{\"os\":\"$1\",\"run\":\"$2\"}"); }
+          ubuntu() {
+            leg ubuntu-24.04 "verify --part checks"
+            for i in 1 2 3; do leg ubuntu-24.04 "verify --part product --shard $i/3"; done
+            # Not part of verify, whose own slice of it takes seconds; the 30-minute run is
+            # full.yml's.
+            leg ubuntu-24.04 "crash --minutes 5"
+          }
+          # Windows is about twice as slow, so it gets more shards: on windows-2025 the longest
+          # product test file takes about 3.5 minutes. The account has fewer macOS runners, so
+          # macOS takes as few shards as keep a job under its limit: its runner's three cores give
+          # Vitest two workers.
+          product() {
+            windows
+            for i in 1 2; do leg macos-15 "verify --part product --shard $i/2"; done
+          }
+          # Every Windows file, in the shards main runs: for a change to the selection itself, whose
+          # own choice would decide how well it is tested, and when the selection chooses every file.
+          windows() {
+            for i in 1 2 3 4; do leg windows-2025 "verify --part product --shard $i/4"; done
+          }
+          case "$SET" in
+            pull_request)
+              ubuntu
+              # Anything but git's own "no difference" counts as a change to the selection.
+              if ! git diff --quiet --no-renames HEAD^1 HEAD -- scripts/selection.ts \
+                scripts/check-plan.ts scripts/verify.ts scripts/verify-base.ts scripts/steps.ts \
+                scripts/run.ts vitest.config.ts .dependency-cruiser.cjs .github/workflows/check.yml; then
+                windows
+              else
+                files=$(pnpm --silent exec node scripts/selection.ts HEAD^1)
+                if [ "$files" = all ]; then
+                  windows
+                elif [[ "$files" =~ ^[0-9]+$ ]]; then
+                  shards=$(( (files + 149) / 150 ))
+                  if [ "$shards" -gt 4 ]; then shards=4; fi
+                  for ((i = 1; i <= shards; i++)); do
+                    leg windows-2025 "verify --part product --base HEAD^1 --shard $i/$shards"
+                  done
+                else
+                  echo "::error::The selection answered '$files', neither all nor a number of files."
+                  exit 1
+                fi
+              fi
+              ;;
+            push) product ;;
+            *)
+              ubuntu
+              leg windows-2025 "verify --part checks"
+              product
+              leg windows-2025 "crash --minutes 5"
+              ;;
+          esac
+          json=$(IFS=,; echo "[${legs[*]}]")
+          echo "legs=$json" >> "$GITHUB_OUTPUT"
+          echo "count=${#legs[@]}" >> "$GITHUB_OUTPUT"
+          jq -r '.[] | "pnpm \(.run) (\(.os))"' <<<"$json"
+
+  part:
+    needs: plan
     name: pnpm ${{ matrix.run }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # Windows is about twice as slow, so it gets more shards: on windows-2025 the longest
-        # product test file takes about 3.5 minutes. Each job takes a runner, and the account's
-        # runners are shared by every open pull request, so a shard that would save little is not
-        # worth one.
-        include:
-          - { os: ubuntu-24.04, run: verify --part checks }
-          - { os: ubuntu-24.04, run: verify --part product --shard 1/3 }
-          - { os: ubuntu-24.04, run: verify --part product --shard 2/3 }
-          - { os: ubuntu-24.04, run: verify --part product --shard 3/3 }
-          # Not part of verify, whose own slice of it takes seconds; the 30-minute run is
-          # full.yml's.
-          - { os: ubuntu-24.04, run: crash --minutes 5 }
-          - { os: windows-2025, run: verify --part checks }
-          - { os: windows-2025, run: verify --part product --shard 1/4 }
-          - { os: windows-2025, run: verify --part product --shard 2/4 }
-          - { os: windows-2025, run: verify --part product --shard 3/4 }
-          - { os: windows-2025, run: verify --part product --shard 4/4 }
-          - { os: windows-2025, run: crash --minutes 5 }
-          # The account has fewer macOS runners, so macOS takes as few shards as keep a job under
-          # its limit: its runner's three cores give Vitest two workers.
-          - { os: macos-15, run: verify --part product --shard 1/2 }
-          - { os: macos-15, run: verify --part product --shard 2/2 }
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
     steps:
+      # A selection needs the merge commit's base (see plan).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ contains(matrix.run, '--base') && 2 || 1 }}
 
       # pnpm comes from packageManager in package.json. pnpm install then downloads Node
       # from devEngines.runtime, checked against the lockfile, and every pnpm script runs on it.
@@ -100,7 +171,7 @@ jobs:
   check:
     # Only this workflow's own run has the gate: a run that full.yml calls is read through full.yml.
     if: ${{ github.workflow == 'check' && !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
-    needs: part
+    needs: [plan, part]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -112,7 +183,9 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/gate.sh
           sparse-checkout-cone-mode: false
-      # 13 is the number of part jobs: one added or removed without changing it fails the gate.
+      # The plan's legs and the plan itself. A plan that failed gave no count: the gate fails
+      # and lists it.
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/gate.sh check 13
+          LEGS: ${{ needs.plan.outputs.count }}
+        run: bash .github/gate.sh check $(( ${LEGS:-0} + 1 ))

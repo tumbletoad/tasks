@@ -1,5 +1,5 @@
 // pnpm check: the checks and tests a change can affect, in about a minute, and a list of what it
-// did not run. It is not a verify: CI runs everything on the push.
+// did not run. It is not a verify: push to run the pull request's checks.
 //
 //   pnpm check                 the change since the merge base with origin/main, uncommitted and
 //                              untracked files included
@@ -459,6 +459,6 @@ if (failed.length > 0) {
 }
 const scope = ran.length + browserRan.length === 0 ? " (no tests ran)" : "";
 console.log(
-  `\ncheck passed in ${total} s${scope}. It is not a verify: push, and CI runs everything.`,
+  `\ncheck passed in ${total} s${scope}. It is not a verify: push to run the pull request's checks.`,
 );
 process.exit(0);

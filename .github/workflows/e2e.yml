@@ -1,8 +1,9 @@
 name: e2e
 
-# The browser tests (pnpm e2e: the real service and the built page, in Chromium and Firefox) on
-# every pull request that is not a draft and on every push to main, as check.yml runs verify. They
-# run on Linux and Windows, each browser in a job of its own.
+# The browser tests (pnpm e2e: the real service and the built page), each browser and system in a
+# job of its own. A pull request that is not a draft runs them in Chromium on Ubuntu, and main runs
+# them in Firefox on Windows, the one other combination that has caught defects of its own. Called
+# by full.yml, every night and for a release, they run in both browsers on both systems.
 # The job named "e2e" passes only when all of them did: it is the one to read.
 on:
   pull_request:
@@ -35,8 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
-        browser: [chromium, firefox]
+        os: ${{ fromJSON(github.workflow != 'e2e' && '["ubuntu-24.04", "windows-2025"]' || github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["windows-2025"]') }}
+        browser: ${{ fromJSON(github.workflow != 'e2e' && '["chromium", "firefox"]' || github.event_name == 'pull_request' && '["chromium"]' || '["firefox"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,7 +108,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/gate.sh
           sparse-checkout-cone-mode: false
-      # 4 is the number of test jobs: one added or removed without changing it fails the gate.
+      # This workflow's own run has one test job: one added or removed without changing it fails
+      # the gate.
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/gate.sh e2e 4
+        run: bash .github/gate.sh e2e 1

@@ -110,3 +110,12 @@ export async function selectionSince(
     why: `the change since ${base} reaches ${String(selection.run.length)} of ${String(tests.length)} files`,
   };
 }
+
+// `pnpm --silent exec node scripts/selection.ts <base>`: how many product test files the change since
+// <base> reaches, or "all", with the reason on stderr. check.yml sizes a pull request's Windows
+// shards by it.
+if (import.meta.main) {
+  const chosen = await selectionSince(process.argv[2] ?? "HEAD^1");
+  console.error(chosen.why);
+  console.log(chosen.files === null ? "all" : String(chosen.files.length));
+}

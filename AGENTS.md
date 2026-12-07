@@ -105,9 +105,15 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Work in your own folder. Delete it by its full name, and stop only processes you started.
 
 ## Verify and merge
-- `pnpm verify` passes, on Windows from PowerShell 7. CI runs `pnpm e2e`; UI work runs it on Windows too.
+- A pull request merges when its own checks pass: on Ubuntu the static checks, every product test,
+  the short crash run, the browser tests in Chromium and the Linux x64 build; on Windows the
+  product tests the change reaches. A change to the build, the install or the window builds every
+  platform.
+- Main then runs, on its recent merges, every product test on Windows and macOS, the browser tests
+  in Firefox on Windows and every build. The night runs everything, and a release is published
+  only when everything passed on its tag.
 - While you work, `pnpm check` runs what your change can affect, in about a minute, and lists what
-  it did not run. It is not a verify: push, and CI runs everything.
+  it did not run. It is not a verify: push to run the pull request's checks.
 - A change to a behaviour changes its line in `docs/promises-and-limits.md` and the sentence in
   `docs/user/` it makes untrue, in the same pull request. A change in `docs/user/` runs
   `pnpm site` and commits `site/docs/`.
@@ -122,9 +128,9 @@ If the git-ignored `local/AGENTS.md` exists, read it first: it holds this checko
 - Work on branches and merge through pull requests. Merge main into the branch first. Name the
   files in every commit: never `git add -A`.
 - A pull request lands on main as one commit (a squash merge), so every commit on main is a
-  state that passed CI. Its title becomes that commit's subject and its description the body:
-  write both to be read in the history. Start a branch from main, not from a branch that has
-  not merged.
+  state that passed its pull request's checks. Its title becomes that commit's subject and its
+  description the body: write both to be read in the history. Start a branch from main, not from
+  a branch that has not merged.
 
 ## Never
 - push to main, rewrite published history or skip hooks;
