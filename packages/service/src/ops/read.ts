@@ -408,8 +408,7 @@ export function historyOf(row: Row): { seq: number; actor: string; what: string 
   return {
     seq: Number(row["seq"]),
     actor: text(row["actor"]),
-    what:
-      kind === "undo" || kind === "redo" ? `${kind} of ${String(row["step"])}: ${what}` : what,
+    what: kind === "undo" || kind === "redo" ? `${kind} of ${String(row["step"])}: ${what}` : what,
   };
 }
 
