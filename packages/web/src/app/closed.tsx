@@ -44,7 +44,7 @@ export function closedNow(): ClosedSpace | undefined {
 }
 
 /** It has been said where the tab landed. */
-export const forgetClosed = (): void => {
+const forgetClosed = (): void => {
   tabKept.keep(KEY, undefined);
 };
 
