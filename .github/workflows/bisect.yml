@@ -13,8 +13,6 @@ name: bisect
 # the next run on what is left, until one merge is left. Each run's summary says what it found and
 # links the next run; the last names the pull request.
 on:
-  push:
-    branches: [ci/bisect]
   workflow_dispatch:
     inputs:
       good:
@@ -196,7 +194,7 @@ jobs:
           count=$(jq '.range | length' <<<"$left")
           if [ "$count" -eq 1 ]; then
             pr=$(gh api "repos/$REPO/commits/$bad/pulls" --jq '.[0].number // empty')
-            say "It fails from $(name "$bad")${pr:+, pull request #$pr}; it passed on $(name "$good")."
+            say "It fails from $(name "$bad")${pr:+: $GITHUB_SERVER_URL/$REPO/pull/$pr}. It passed on $(name "$good")."
           elif [ "$count" -eq "$before" ]; then
             say "No commit of this run gave a result, so nothing narrowed: start it again."
             exit 1
