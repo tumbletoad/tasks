@@ -5,7 +5,7 @@
 import type { Row, SqlValue } from "../driver.ts";
 import { formatEntryRef, formatTaskRef, parseTaskRef } from "../refs.ts";
 import { isPosition, positionBetween } from "../write/positions.ts";
-import { freeSlug } from "../write/slugs.ts";
+import { folderForm, freeSlug } from "../write/slugs.ts";
 import { listPreference, type ScaleKey } from "../preferences.ts";
 import type { Id } from "../ids.ts";
 import { Dedupe, type DedupeReads, type Match } from "../write/dedupe.ts";
@@ -67,7 +67,8 @@ const SQL = {
     "SELECT p.title FROM nodes p JOIN nodes g ON g.id = p.parent_id " +
     "WHERE p.id = $id AND p.kind = 'project' AND g.kind = 'project'",
   child:
-    "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND (slug = $slug OR lower(title) = $title)",
+    "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project' AND lower(title) = $title",
+  projectsIn: "SELECT * FROM nodes WHERE parent_id = $parent AND kind = 'project'",
   /** Another project in `$parent` of the name `$title`, both sides folded by SQLite alike. */
   titled:
     "SELECT archived_at FROM nodes WHERE parent_id = $parent AND kind = 'project' " +
@@ -141,12 +142,19 @@ export function findNode(tx: Tx, key: unknown): Row | undefined {
   if (key === "space") return tx.get(SQL.node, { id: tx.space.spaceId });
   const byId = tx.get(SQL.node, { id: key });
   if (byId !== undefined) return byId;
-  // A project path: each part is a project's slug or title, ignoring case and the spaces around
-  // it; a line break or a control character stays, and names no project.
+  // A project path: each part is a project's title, ignoring case and the spaces around it, or its
+  // title as a folder name; a line break or a control character stays, and names no project.
   let at: Row | undefined = tx.get(SQL.node, { id: tx.space.spaceId });
   for (const part of key.split("/")) {
     const wanted = part.replace(/^ +| +$/gu, "").toLowerCase();
-    at = tx.get(SQL.child, { parent: String(at?.["id"]), slug: wanted, title: wanted });
+    const parent = String(at?.["id"]);
+    at =
+      tx.get(SQL.child, { parent, title: wanted }) ??
+      (wanted === ""
+        ? undefined
+        : tx
+            .all(SQL.projectsIn, { parent })
+            .find((row) => folderForm(String(row["title"])) === wanted));
     if (at === undefined) return undefined;
   }
   return at;

@@ -454,16 +454,11 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
     expect(unknown.data["suggestions"]).toEqual(["open"]);
   });
 
-  test("a renamed project is found by its new title at once and by its former name until the names are refreshed; then the former name is no project", async () => {
+  test("a renamed project is found by its new title at once, and its former name is no project", async () => {
     const [moved = ""] = created(
       submit(fx, [{ kind: "task.create", title: "Vocabword task", under: fx.areas.home }]),
     );
-    // A rename moves nothing: the project keeps the name it is stored under (#397).
     send("project.set", { project: fx.areas.home, title: "Elsewhere" });
-    expect(ids(await search({ q: "vocabword project:Elsewhere" }))).toEqual([moved]);
-    expect(ids(await search({ q: "vocabword project:home" }))).toEqual([moved]);
-    // Refresh the readable files (`view/rebuild`) brings each stored name to its title.
-    send("projects.refresh_names", {});
     expect(ids(await search({ q: "vocabword project:Elsewhere" }))).toEqual([moved]);
     const former = await refusal(search({ q: "vocabword project:home" }));
     expect({ code: former.code, message: former.message }).toEqual({
@@ -471,15 +466,14 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
       message: "No project has this name.",
     });
     send("project.set", { project: fx.areas.home, title: "Home" });
-    send("projects.refresh_names", {});
   });
 
   test("filter names resolve in the query's own snapshot, so a rename between the reads never mixes two", async () => {
     const [moved = ""] = created(
       submit(fx, [{ kind: "task.create", title: "Racingword task", under: fx.areas.lumen }]),
     );
-    // Between the search's reads, the project named Home is renamed, its names refreshed, and the
-    // task moves into it: it never was in a project named Home.
+    // Between the search's reads, the project named Home is renamed and the task moves into it: it
+    // never was in a project named Home.
     const inner = fx.reader;
     let calls = 0;
     const racing: SearchReader = {
@@ -487,7 +481,6 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
         calls += 1;
         if (calls === 2) {
           send("project.set", { project: fx.areas.home, title: "Elsewhere" });
-          send("projects.refresh_names", {});
           submit(fx, [{ command: "task.file", input: { task: moved, under: fx.areas.home } }]);
         }
         return inner.transaction(mode, queries);
@@ -504,7 +497,6 @@ describe("[A3.5.search.ranking] ranking, grouping, filters and rows", () => {
       );
     } finally {
       send("project.set", { project: fx.areas.home, title: "Home" });
-      send("projects.refresh_names", {});
     }
     // Values that change at every read never settle: a retryable refusal, never a mixed answer.
     let reads = 0;

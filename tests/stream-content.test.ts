@@ -202,6 +202,14 @@ describe("[A7.3.7.m0-runs.fixture-content] stream fixtures pass the content chec
     expect(labels).toContain("home folder");
   });
 
+  it("takes a home folder's name as a person's only in a folder of homes", () => {
+    const name = (home: string) =>
+      machineDenyList({}, home).find((e) => e.label === "home folder name")?.value;
+    expect(name("/home/jonas")).toBe("jonas");
+    expect(name("/Users/jonas")).toBe("jonas");
+    expect(name("/tmp/job-17/home")).toBeUndefined();
+  });
+
   it("every committed stream fixture passes the scan and the structural assertions", () => {
     const machine = machineDenyList();
     const all = streams();

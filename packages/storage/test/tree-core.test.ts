@@ -39,7 +39,7 @@ describe("[S2.tree.core] the tree writer's commands in a disposable tree space",
     const client = project("Client work");
     project("Lumen Health", client);
     const task = add({
-      under: "client-work/Lumen Health",
+      under: "Client work/Lumen Health",
       title: "Fix appointment time zones",
       brief: "Store the zone",
     });

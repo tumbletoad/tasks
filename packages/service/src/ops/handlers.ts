@@ -65,7 +65,6 @@ import {
   formatEntryRef,
   formatTaskRef,
   parseTaskRef,
-  freeSlug,
   insideKept,
   intentFingerprint,
   isId,
@@ -2328,8 +2327,7 @@ async function resolvedDrafts(
 /**
  * A draft's `under` found as organize finds a path or an ID (tree-groups.ts): the draft goes in
  * that project, at any depth, resolved to its ID. A missing last level is a new project, made once
- * however many drafts name it, with the slug the writer gives it, and a later draft of the call
- * finds it; a new one close to an existing name is a typo. A made level is told as the field that
+ * however many drafts name it, and a later draft of the call finds it; a new one close to an existing name is a typo. A made level is told as the field that
  * named it.
  */
 async function treeDrafts(
@@ -2351,12 +2349,9 @@ async function treeDrafts(
     if ("exists" in to) return { ...draft, under: to.exists.id };
     const parent = to.under;
     const id = newId("p");
-    const slug = freeSlug(to.title, "project", (taken) =>
-      projects.some((p) => p.parent === parent && p.slug === taken),
-    );
     groups.push({ id, title: to.title, ...(parent === space ? {} : { under: parent }) });
     made.push({ at });
-    projects.push({ id, parent, slug, title: to.title, position: "", archived: false });
+    projects.push({ id, parent, title: to.title, position: "", archived: false });
     return { ...draft, under: id };
   });
   return { list: resolved, groups, made, projects };
@@ -3613,7 +3608,6 @@ function pathNow(read: GroupRead | undefined, id: string): { path?: string; name
   const tree = [...read.areas, ...read.projects].map((row): TreeProject => ({
     id: String(row["id"]),
     parent: typeof row["area_id"] === "string" ? row["area_id"] : "",
-    slug: String(row["slug"]),
     title: String(row["title"]),
     position: String(row["position"]),
     archived: row["lifecycle"] !== "active",
