@@ -74,6 +74,7 @@ const sources: Record<string, string> = {
   "packages/c/src/client.ts": 'import type { Message } from "./protocol.ts";',
   ".github/workflows/ci.yml": "",
   LICENSE: "",
+  "knip.jsonc": "",
 };
 const imports: Record<string, [string, string[]][]> = {
   "packages/a/src/use.ts": [["packages/a/src/core.ts", ["local", "import"]]],
@@ -198,10 +199,11 @@ describe("[A7.3.3.check.selection] pnpm check selects the tests a change can rea
     }
   });
 
-  test("prose, the licence and a file imported for its types only select nothing", () => {
+  test("prose, the licence, the unused-code step's own settings and a file imported for its types only select nothing", () => {
     for (const changed of [
       "docs/promises-and-limits.md",
       "LICENSE",
+      "knip.jsonc",
       "packages/c/src/protocol.ts",
     ]) {
       const s = select([changed], repo, set, { slow: true });

@@ -81,7 +81,7 @@ const EVERYTHING = [
  * Kinds of file that no test reads, or that a step of the check covers in full: a change to one
  * that no test reaches affects nothing the check leaves out.
  */
-const INERT = [/\.md$/i, /(^|\/)LICENSE[^/]*$/, /^\.prettier(rc[^/]*|ignore)$/];
+const INERT = [/\.md$/i, /(^|\/)LICENSE[^/]*$/, /^\.prettier(rc[^/]*|ignore)$/, /^knip\.jsonc$/];
 
 /** A READS entry for every file: it does not connect a file to a test of what it does. */
 const ANY = "**";
