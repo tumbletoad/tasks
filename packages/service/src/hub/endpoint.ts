@@ -95,7 +95,7 @@ export interface EndpointUi {
 }
 
 /** A space as status names it (spaces.ts SpaceView has these fields and more). */
-export interface SpaceSummary {
+interface SpaceSummary {
   readonly entry: number;
   /** The space its entry names, also before it has been served. */
   readonly registered?: string;
@@ -107,7 +107,7 @@ export interface SpaceSummary {
 }
 
 /** What the endpoint may ask of the hub. */
-export interface EndpointHub {
+interface EndpointHub {
   status(): ServiceStatus;
   /** `service/shutdown {restart}`: drain, then exit 0, or 75 to be started again. */
   requestStop(options: { restart: boolean }): void;
@@ -143,7 +143,7 @@ export interface EndpointHub {
   readonly runVerbs?: RunVerbsHost;
 }
 
-export interface EndpointOptions {
+interface EndpointOptions {
   /** The socket path or pipe name the hub chose. */
   readonly path: string;
   /** The 32 bytes of ipc.key. */
@@ -179,7 +179,7 @@ const REASON_WORD = /^[a-z][a-z_]{0,39}$/;
  * method a connection's class may not call, and answers one without a handler
  * with "method not found".
  */
-export function handlerTable(hub: EndpointHub): RpcHandlers {
+function handlerTable(hub: EndpointHub): RpcHandlers {
   const ops = hub.ops;
   const verbs: Readonly<
     Record<string, (params: JsonObject, cls: ConnectionClass) => Promise<unknown>>

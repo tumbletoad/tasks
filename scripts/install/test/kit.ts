@@ -607,8 +607,8 @@ export interface RunOptions {
   /** Windows: the PowerShell that runs it. Default: Windows PowerShell 5.1. */
   readonly powershell?: "5.1" | "7";
   /**
-   * Windows PowerShell 5.1 started from PowerShell 7 inherits PowerShell 7's module path (lab row
-   * R09): `inherit` keeps this process's PSModulePath for it. Default: none, so 5.1
+   * Windows PowerShell 5.1 started from PowerShell 7 inherits PowerShell 7's module
+   * path: `inherit` keeps this process's PSModulePath for it. Default: none, so 5.1
    * uses its own, as in a new window.
    */
   readonly modulePath?: "inherit";

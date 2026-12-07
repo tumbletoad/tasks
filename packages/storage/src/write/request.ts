@@ -197,7 +197,7 @@ export interface AsOf {
  * The tree's tables whose existing rows a request can change, and so conflict on. Undo and redo
  * also name the child rows that block a create's inversion.
  */
-export type ConflictEntity =
+type ConflictEntity =
   | "nodes"
   | "tasks"
   | "notes"
@@ -453,7 +453,7 @@ export interface WriteResult {
 // The request
 
 const ACTOR_KINDS = ["human", "agent", "routine", "system", "import"] as const;
-export type ActorKind = (typeof ACTOR_KINDS)[number];
+type ActorKind = (typeof ACTOR_KINDS)[number];
 const ORIGINS = ["ui", "cli", "mcp", "http", "import", "system", "migration"] as const;
 export type Origin = (typeof ORIGINS)[number];
 
@@ -484,7 +484,7 @@ export type Due = { date: string } | { at: number; tz: string };
 
 /** The source kinds, an open set that the writer checks. */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
-export type SourceKind = (typeof SOURCE_KINDS)[number];
+type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** What holds a page: the space, an area or a project by ID or slug, or a task by reference. */
 export type PageOwner =
@@ -729,6 +729,7 @@ const utf8Bytes = (text: string): number => Buffer.byteLength(text, "utf8");
 
 /** A request ID is 16 to 64 characters from [A-Za-z0-9_-]. */
 export const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
+export const REQUEST_ID_RULE = "A request ID is 16 to 64 characters from A-Z, a-z, 0-9, _ and -";
 const KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const ENTRY_NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
 const SOURCE_NAMESPACE = /^[a-z0-9.-]+$/;
@@ -787,7 +788,7 @@ export function formatAsOf(asOf: AsOf): string {
   return `${String(asOf.epoch)}.${String(asOf.seq)}.${incarnationTag(asOf.incarnation)}`;
 }
 
-export const incarnationTag = (incarnation: string): string =>
+const incarnationTag = (incarnation: string): string =>
   incarnation.slice(incarnation.indexOf("_") + 1, incarnation.indexOf("_") + 9);
 
 /** Reads the fields of one object, refusing any key it does not know. */
@@ -1041,6 +1042,16 @@ const BRIEF = { chars: WRITE_LIMITS.brief, line: true, empty: true } as const;
 /** A page's body, a description, a text for agents: Markdown, which may be empty. */
 const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
 
+/** What a run's evidence may hold, named in its refusal. */
+const RUN_EVIDENCE_EXPECTED = `Expected evidence with only these keys, each with its value: ${Object.keys(
+  RUN_EVIDENCE_FIELDS,
+).join(", ")}`;
+
+/** What a launch's evidence may hold, named in its refusal. */
+const LAUNCH_EVIDENCE_EXPECTED = `Expected evidence with only these keys, each with its value: ${Object.keys(
+  EVIDENCE_FIELDS,
+).join(", ")}`;
+
 /**
  * A run's evidence: the run keys only, each with a value of its kind, refused under the
  * object's name as a launch's is.
@@ -1048,13 +1059,13 @@ const BODY = { bytes: WRITE_LIMITS.note, empty: true } as const;
 function runEvidence(f: Fields, key: string): RunEvidence {
   const value = f.raw(key);
   if (!isRecord(value)) {
-    return f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+    return f.fail("VALIDATION_FAILED", RUN_EVIDENCE_EXPECTED, key);
   }
   const evidence: RunEvidence = {};
   for (const [name, item] of Object.entries(value)) {
     if (item === undefined) continue;
     if (!Object.hasOwn(RUN_EVIDENCE_FIELDS, name)) {
-      f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+      f.fail("VALIDATION_FAILED", RUN_EVIDENCE_EXPECTED, key);
     }
     const kind = RUN_EVIDENCE_FIELDS[name as keyof typeof RUN_EVIDENCE_FIELDS];
     const fits =
@@ -1231,13 +1242,13 @@ const CODE = /^[a-z][a-z0-9_]{0,39}$/;
 function launchEvidence(f: Fields, key: string): LaunchEvidence {
   const value = f.raw(key);
   if (!isRecord(value)) {
-    return f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+    return f.fail("VALIDATION_FAILED", LAUNCH_EVIDENCE_EXPECTED, key);
   }
   const evidence: LaunchEvidence = {};
   for (const [name, item] of Object.entries(value)) {
     if (item === undefined) continue;
     if (!Object.hasOwn(EVIDENCE_FIELDS, name)) {
-      f.fail("VALIDATION_FAILED", "Expected evidence: A4's keys with their values", key);
+      f.fail("VALIDATION_FAILED", LAUNCH_EVIDENCE_EXPECTED, key);
     }
     if (!isEvidenceValue(EVIDENCE_FIELDS[name as EvidenceKey], item))
       f.fail("VALIDATION_FAILED", "Expected an ID, an instant, a count or a flag", key);
@@ -1353,11 +1364,7 @@ export function checkEnvelope(value: unknown): { envelope: Envelope; fields: Fie
   const f = fields(value, "");
   const requestId = f.raw("request_id");
   if (typeof requestId !== "string" || !REQUEST_ID.test(requestId)) {
-    return fail(
-      "REQUEST_ID_INVALID",
-      "A request ID is 16 to 64 characters from A-Z, a-z, 0-9, _ and -",
-      "request_id",
-    );
+    return fail("REQUEST_ID_INVALID", REQUEST_ID_RULE, "request_id");
   }
   const spaceId = f.raw("space_id");
   if (!isId(spaceId, "sp")) return fail("VALIDATION_FAILED", "Expected a space ID", "space_id");

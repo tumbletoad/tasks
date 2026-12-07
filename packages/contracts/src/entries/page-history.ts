@@ -11,9 +11,9 @@ import { M180, TIME_ZONES } from "./page-read.ts";
 const FIRST_NOTES = "# Time zone rules\n\nStore every appointment in UTC. Convert when shown.";
 
 /** Where the next page of versions starts: the last version's seq. */
-export const HISTORY_CURSOR = /^[1-9][0-9]{0,15}$/u;
+const HISTORY_CURSOR = /^[1-9][0-9]{0,15}$/u;
 
-export const PageHistoryInput = z.strictObject({
+const PageHistoryInput = z.strictObject({
   target: z.string().max(250).describe("The page (M-180), or a project or the space"),
   seq: z
     .int()
@@ -30,7 +30,7 @@ export const PageHistoryInput = z.strictObject({
   cursor: z.string().max(20).describe("Next page: the last page's cursor").optional(),
 });
 
-export const PageHistoryResult = z.union([
+const PageHistoryResult = z.union([
   z.strictObject({
     view: z.literal("versions").describe("Newest first"),
     as_of: AsOf,

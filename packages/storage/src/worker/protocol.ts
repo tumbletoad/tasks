@@ -45,7 +45,7 @@ export interface WorkerConfig {
   clock?: SharedArrayBuffer;
 }
 
-export type QueryMode = "run" | "get" | "all";
+type QueryMode = "run" | "get" | "all";
 
 export interface Query {
   sql: string;

@@ -19,7 +19,7 @@ export const CONNECTION_CLASSES = [
 export type ConnectionClass = (typeof CONNECTION_CLASSES)[number];
 
 /** Whether the bind context carries an agent marker in `context.env` (contracts keeps the list). */
-export function hasAgentMarker(context: unknown): boolean {
+function hasAgentMarker(context: unknown): boolean {
   if (!isObject(context)) return false;
   const env = context["env"];
   return isObject(env) && Object.keys(env).some(isAgentMarker);

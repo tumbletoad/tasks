@@ -31,7 +31,7 @@ export type QueryOp = ":" | "<" | "<=" | ">" | ">=";
 const NAMED_NOW: Readonly<Record<string, QueryKey>> = { in: "project", area: "project" };
 
 /** Words people write for a key, read as the key they mean. */
-export const QUERY_KEY_ALIASES: Readonly<Record<string, QueryKey>> = {
+const QUERY_KEY_ALIASES: Readonly<Record<string, QueryKey>> = {
   prio: "p",
   pri: "p",
   priority: "p",

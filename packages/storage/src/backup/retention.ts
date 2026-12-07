@@ -67,7 +67,7 @@ export interface RetentionRules {
 }
 
 /** The retention rules. */
-export const RETENTION: Readonly<RetentionRules> = Object.freeze({
+const RETENTION: Readonly<RetentionRules> = Object.freeze({
   daily: 7,
   weekly: 4,
   dailyHour: 3,

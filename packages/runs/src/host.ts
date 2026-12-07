@@ -73,7 +73,7 @@ export interface RunTimes {
   retryMs: number;
 }
 
-export const RUN_TIMES: Readonly<RunTimes> = {
+const RUN_TIMES: Readonly<RunTimes> = {
   startMs: 60_000,
   stopGraceMs: 10_000,
   closeMs: 10_000,
@@ -114,7 +114,7 @@ export interface RunHostOptions {
 }
 
 /** A process group is named after its run: the record of `starting` is the record of its name. */
-export const groupName = (run: string): string => run;
+const groupName = (run: string): string => run;
 
 /** One run this host works on, from its start until its record is final. */
 interface Flow {
@@ -211,7 +211,7 @@ const endOf = (stream: NodeJS.ReadableStream): Promise<void> =>
   });
 
 /** The result a record keeps: the work's, how the agent's process ended, and the cleanup's. */
-export function resultOf(
+function resultOf(
   work: Work,
   exit: AgentExit | undefined,
   durationMs: number | null,
@@ -242,7 +242,7 @@ export function resultOf(
  * else `no_result` with the last answer, or none when the agent had said nothing, since the run
  * did not end by itself. It holds what recovery found of the run's processes either way.
  */
-export function savedResult(
+function savedResult(
   run: RunRecord,
   saved: SavedAnswer | undefined,
   cleanup?: RunCleanup,

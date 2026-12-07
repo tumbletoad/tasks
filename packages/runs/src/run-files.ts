@@ -28,15 +28,15 @@ export type TimeLimit = (typeof RUN_REASONS.timed_out)[number];
 export const RUNS_FOLDER = "runs";
 
 export const ANSWER_FILE = "answer.json";
-export const STDOUT_FILE = "stdout.jsonl";
-export const STDERR_FILE = "stderr.log";
+const STDOUT_FILE = "stdout.jsonl";
+const STDERR_FILE = "stderr.log";
 /** The tools file of an agent that takes its tools from a file: it holds the run's ticket. */
 export const TOOLS_FILE = "tools.json";
 const PRIVATE_FILES = [TOOLS_FILE] as const;
 
 /** How much raw output a run keeps for diagnosis. The parser reads every byte past these. */
-export const STDOUT_CAP_BYTES = 20 * 1024 * 1024;
-export const STDERR_CAP_BYTES = 2 * 1024 * 1024;
+const STDOUT_CAP_BYTES = 20 * 1024 * 1024;
+const STDERR_CAP_BYTES = 2 * 1024 * 1024;
 
 /** An answer as the run's folder keeps it, with the work's result once the work settled. */
 export interface SavedAnswer {

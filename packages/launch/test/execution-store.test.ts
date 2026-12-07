@@ -223,7 +223,7 @@ describe("[A4.5.execution-store.contract] a launch reference", () => {
   });
 });
 
-describe("[A4.5.execution-store.contract] the writer keeps a run's texts as A4 normalises them", () => {
+describe("[A4.5.execution-store.contract] the writer keeps a run's texts as launch normalises them", () => {
   test("a run's texts are normalised as the writer stores them, and a cut text is one the writer keeps as it is", () => {
     // Line breaks, C0 controls, lone surrogates and marks that NFC composes, reorders or expands.
     const pieces = fc.constantFrom(

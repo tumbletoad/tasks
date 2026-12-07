@@ -8,18 +8,18 @@ import { safeLine } from "../safe-text.ts";
 import { TRASH_CURSOR, TrashChange } from "./task-trash.ts";
 import { LUMEN, M180 } from "./page-read.ts";
 
-export const PageTrashedInput = z.strictObject({
+const PageTrashedInput = z.strictObject({
   q: safeLine(200).describe("Words of a title, or a reference such as M-180").optional(),
   limit: z.int().min(1).max(200).describe("Rows per page; default 50").optional(),
   cursor: z.string().max(60).describe("Next page: the last page's cursor").optional(),
 });
 
-export const TrashedPage = CompactPage.extend({
+const TrashedPage = CompactPage.extend({
   on: z.string().describe("What held it, by name, a deleted one too"),
   removed: TrashChange.describe("The change that moved it to the Trash"),
 });
 
-export const PageTrashedResult = z.strictObject({
+const PageTrashedResult = z.strictObject({
   rows: z.array(TrashedPage).describe("Newest change first"),
   cursor: z.string().regex(TRASH_CURSOR).describe("Pass it for the next page").optional(),
 });

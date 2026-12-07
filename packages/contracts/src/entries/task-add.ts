@@ -29,7 +29,7 @@ const AddDraft = TaskDraft.extend({
   ).optional(),
 });
 
-export const TaskAddInput = z.strictObject({
+const TaskAddInput = z.strictObject({
   tasks: z.array(AddDraft).min(1).max(25).describe("The tasks to create, 1 to 25"),
   request_id: RequestId,
   cwd: Cwd.optional(),

@@ -173,7 +173,7 @@ const Learnings = z.array(z.string()).describe("Learnings");
  * The digest's task, digest v0: limits per part, with what each part left out
  * counted (`more`, `cut`), so every face gets the same bounded digest.
  */
-export const TaskDetail = TaskRow.extend({
+const TaskDetail = TaskRow.extend({
   brief: z.string().describe("One line: the next step, whole"),
   description: z.string().describe("Markdown: the first 800 characters"),
   waiting_on: z.string().describe("Who or what it waits on").optional(),

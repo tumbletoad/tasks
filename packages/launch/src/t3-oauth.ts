@@ -28,7 +28,7 @@ import {
 } from "./t3-client.ts";
 
 /** How long the person has to approve on T3's page. */
-export const PAIR_DEADLINE_MS = 10 * 60_000;
+const PAIR_DEADLINE_MS = 10 * 60_000;
 
 /** A token as it may travel in a header: printable ASCII, bounded. */
 const TOKEN = /^[\x21-\x7e]{1,4096}$/u;
@@ -55,7 +55,7 @@ export class PairingError extends Error {
 }
 
 /** The endpoints pairing uses, all on loopback. */
-export interface AuthServer {
+interface AuthServer {
   readonly authorization: string;
   readonly token: string;
   readonly registration: string;
@@ -72,7 +72,7 @@ export interface Grant {
 }
 
 /** PKCE (RFC 7636) with S256: a verifier of 256 random bits and its challenge. */
-export function pkce(): { verifier: string; challenge: string } {
+function pkce(): { verifier: string; challenge: string } {
   const verifier = randomBytes(32).toString("base64url");
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
@@ -97,7 +97,7 @@ function loopback(value: unknown): string {
  * The authorization server of T3's MCP endpoint at `origin`, by the MCP authorization
  * specification's discovery: the protected resource metadata, then the authorization server's.
  */
-export async function discover(
+async function discover(
   origin: string,
   fetchFn: Fetch = globalThis.fetch,
   ms: number = T3_REQUEST_MS,

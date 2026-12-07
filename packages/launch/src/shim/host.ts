@@ -52,13 +52,12 @@ import {
   TICKET,
   type AttachReply,
   type ClaimReply,
-  type ExitFile,
   type FailedReason,
   type ReportMethod,
 } from "./wire.ts";
 
 /** A launch folder whose shim is gone or that is older than this is removed. */
-export const FOLDER_MAX_AGE_MS = 24 * 60 * 60_000;
+const FOLDER_MAX_AGE_MS = 24 * 60 * 60_000;
 
 /** What a connection holds once it claimed or attached: the launch it may report about. */
 export interface Attachment {
@@ -182,7 +181,7 @@ const exitCode = (code: number | null): Evidence =>
  * What an agent's end means for its launch. A folder the shim's check
  * refused is recorded with the folder's own reason, so the task says why.
  */
-export function exitObservation(exit: {
+function exitObservation(exit: {
   spawned: boolean;
   settled: boolean;
   code: number | null;
@@ -791,5 +790,3 @@ const processKey = (p: { readonly pid: number; readonly startTime: string }): st
 function refused(reason: HostRefusal): { kind: "refused"; reason: HostRefusal } {
   return { kind: "refused", reason };
 }
-
-export type { ExitFile };

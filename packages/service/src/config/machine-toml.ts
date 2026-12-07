@@ -52,19 +52,11 @@ import { decodeConfig, parseToml, readConfigFile, type TomlDocument } from "./to
 
 export const MACHINE_TOML = "machine.toml";
 
-export { SECTIONS, type Section };
+export { type Section };
 
-/** Sections later steps read. This build accepts them as they are. */
-export const RESERVED_SECTIONS: readonly Section[] = [
-  "custom_target",
-  "override",
-  "remote",
-  "security",
-];
+const LOG_LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
 
-export const LOG_LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
-
-export interface SpaceRegistration {
+interface SpaceRegistration {
   /** The immutable space ID. */
   readonly id: Id<"sp">;
   readonly path: string;
@@ -266,7 +258,7 @@ function readSpaces(
 }
 
 /** Checks a parsed machine.toml into its typed configuration and problems. */
-export function checkMachineConfig(
+function checkMachineConfig(
   doc: TomlDocument,
   platform: NodeJS.Platform,
 ): { config: MachineConfig; problems: ConfigProblem[] } {

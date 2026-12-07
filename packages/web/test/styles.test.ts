@@ -33,7 +33,7 @@ const SHEETS = cssFiles(SRC).map((path) => ({
 const RAW_COLOUR =
   /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:white|black|red|green|blue|gray|grey|silver|orange|yellow|purple)\b/i;
 
-describe("[A5.3.19.web.styles] the stylesheets use tokens only and keep A5's type rules", () => {
+describe("[A5.3.19.web.styles] the stylesheets use tokens only and keep the type rules", () => {
   test("the page has its sheets: the base, the list's, the row's and the shell's modules", () => {
     const names = SHEETS.map((s) => s.name);
     expect(names).toContain("theme/base.css");

@@ -22,7 +22,7 @@ export const REMOTE_USER_TEXT_MAX = 4000;
 
 /**
  * What the origin device asks and signs. Never an executable, argv, environment, permission flag
- * or absolute path (R10): the target resolves the root and the instance from its own config.
+ * or absolute path: the target resolves the root and the instance from its own config.
  */
 export interface RemoteRequest {
   /** `rc_` and 26 base32 characters. */
@@ -35,7 +35,7 @@ export interface RemoteRequest {
   readonly task_id: string;
   /** The place version the device showed. */
   readonly seen_place_version: number;
-  /** A4's `root_rev` from the target's last `place.check`. */
+  /** The `root_rev` from the target's last `place.check`. */
   readonly seen_root_rev: number;
   readonly instance_id: string;
   /** At most 4,000 characters, passed to the brief as data, never through a shell. */
@@ -95,7 +95,7 @@ export type RemoteDenial =
   | "place_unresolved"
   | "not_delivered";
 
-/** A target's receipt for a command: A4's outcome, or a denial. */
+/** A target's receipt for a command: the launch outcome, or a denial. */
 export type RemoteReceipt =
   | {
       readonly command_id: string;

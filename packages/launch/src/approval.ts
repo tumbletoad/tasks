@@ -20,18 +20,15 @@
 import { createHash } from "node:crypto";
 import { APPROVAL_KEY, type Verdict } from "./sections.ts";
 
-export const APPROVAL_KINDS = ["custom_target"] as const;
-export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
+export type ApprovalKind = "custom_target";
 
 /**
  * Keys that only refer to the record that carries the definition, never to what it runs: storage
  * bookkeeping. Everything else is content and part of the hash.
  */
-export const REFERENCE_KEYS: Readonly<Record<ApprovalKind, readonly string[]>> = {
+const REFERENCE_KEYS: Readonly<Record<ApprovalKind, readonly string[]>> = {
   custom_target: ["space_id", "created_at", "updated_at", "seq", "rev"],
 };
-
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [k: string]: JsonValue };
 
 /** A value that has no exact canonical JSON form. */
 export class NotCanonical extends Error {
@@ -81,7 +78,7 @@ export function canonicalJson(value: unknown): string {
 }
 
 /** The definition without its reference-only keys (top level only). */
-export function approvalContent(kind: ApprovalKind, definition: unknown): unknown {
+function approvalContent(kind: ApprovalKind, definition: unknown): unknown {
   // Checked before the reference keys are removed: the copy below would turn any object (a Date,
   // a Map) into a plain one, and so into another definition's form.
   if (

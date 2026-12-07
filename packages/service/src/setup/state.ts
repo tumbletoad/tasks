@@ -23,10 +23,10 @@ export type AgentApp = (typeof AGENT_APPS)[number];
 export const isAgentApp = (value: unknown): value is AgentApp =>
   (AGENT_APPS as readonly unknown[]).includes(value);
 
-export const SETUP_DIR = "setup";
+const SETUP_DIR = "setup";
 const SETUP_FILE = "agents.json";
 export const SETUP_LOCK = "agents.lock";
-export const SETUP_FORMAT = 2;
+const SETUP_FORMAT = 2;
 
 /** The record is read back whole; it holds a few entries, so this bound is generous. */
 const MAX_STATE_BYTES = 4 * 1024 * 1024;

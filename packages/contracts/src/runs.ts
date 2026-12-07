@@ -141,14 +141,6 @@ export type RunEvent =
   | ({ kind: "usage" } & Usage)
   | { kind: "finished"; ok: boolean; reason: OutcomeReason };
 
-export type RunEventKind = RunEvent["kind"];
-
-/** One event of a run's journal (`events.jsonl`), numbered from 1. */
-export interface RunJournalEntry {
-  seq: number;
-  event: RunEvent;
-}
-
 /** How the agent process ended, as the run shim saw it. */
 export interface ProcessExit {
   code: number | null;
@@ -276,7 +268,7 @@ export const isOpenRun = (run: { state: RunState; reason: string | null }): bool
 export const RECORDED = "recorded";
 
 /** The states a read gives a run besides its record's own (RUN_STATES). */
-export const READ_RUN_STATES = [RECORDED] as const;
+const READ_RUN_STATES = [RECORDED] as const;
 
 /** A run's state as a read gives it: its record's, or one of READ_RUN_STATES. */
 export type ReadRunState = RunState | (typeof READ_RUN_STATES)[number];
@@ -317,7 +309,7 @@ export const RUN_EDGES: Readonly<Record<RunState, readonly RunState[]>> = {
   unknown: ["reconciling", "succeeded", "failed", "timed_out", "cancelled"],
 };
 
-/** Whether `from → to` is an edge of A4's run state machine. */
+/** Whether `from → to` is an edge of the run state machine. */
 export const isRunEdge = (from: RunState, to: RunState): boolean => RUN_EDGES[from].includes(to);
 
 /**

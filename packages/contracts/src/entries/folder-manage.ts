@@ -23,9 +23,9 @@ import {
 } from "../schemas.ts";
 import { requestId } from "./fixture.ts";
 
-export const FOLDER_ACTIONS = ["add_project", "set", "clear"] as const;
+const FOLDER_ACTIONS = ["add_project", "set", "clear"] as const;
 
-export const FolderManageInput = z.strictObject({
+const FolderManageInput = z.strictObject({
   action: z
     .enum(FOLDER_ACTIONS)
     .describe("add_project makes a project for a folder; set and clear a project's or a task's"),

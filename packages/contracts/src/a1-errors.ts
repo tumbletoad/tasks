@@ -1,10 +1,10 @@
-// A1's upper-case error codes, and the storage codes that can reach a caller, mapped onto the
-// registry's error codes, with the upper-case code kept in data.cause. The write path's codes
-// come first, then the storage worker's, with the reason and the
+// The write path's upper-case error codes, and the storage codes that can reach a caller,
+// mapped onto the registry's error codes, with the upper-case code kept in data.cause. The
+// write path's codes come first, then the storage worker's, with the reason and the
 // retry rule of the transport where a caller needs them. This module has no
 // dependencies: storage checks from its own tests that every code it can raise is here.
 //
-// An error never carries task text (AGENTS.md): A1's problems name an operation's index and an
+// An error never carries task text (AGENTS.md): storage's problems name an operation's index and an
 // input path or field, never a value, and `a1ErrorBody` passes on only those.
 import type { ErrorBody, ErrorCode } from "./errors.ts";
 
@@ -30,7 +30,7 @@ const readOnly = (reason?: string): A1ErrorMapping => ({
   retryable: false,
 });
 
-/** Every code, by A1's or storage's name. */
+/** Every code, by the write path's or storage's name. */
 export const A1_ERRORS = {
   // The write path. Decided outcomes: each is in a receipt.
   VALIDATION_FAILED: { code: "invalid_input" },
@@ -68,7 +68,7 @@ export const A1_ERRORS = {
   USER_ONLY: { code: "forbidden" },
   /** An absolute path under no root of this machine. */
   PLACE_OUTSIDE_ROOTS: { code: "invalid_input" },
-  /** Undecided: the writer passes A1's reason on (transfer_pending, held, not the authority). */
+  /** Undecided: the writer passes the reason on (transfer_pending, held, not the authority). */
   SPACE_READ_ONLY: readOnly(),
   // Undecided outcomes: no receipt, and a retry with the same ID runs the request.
   /** A barrier backup failed, so the change it guards did not start. */
@@ -127,9 +127,9 @@ export const A1_ERRORS = {
   SPACE_SCHEMA_FOREIGN: { code: "invalid_input" },
 } as const satisfies Record<string, A1ErrorMapping>;
 
-export type A1ErrorCode = keyof typeof A1_ERRORS;
+type A1ErrorCode = keyof typeof A1_ERRORS;
 
-/** The mapping of an A1 or storage code. An unknown code is a bug: `internal`. */
+/** The mapping of a write path or storage code. An unknown code is a bug: `internal`. */
 export function a1Mapping(cause: string): A1ErrorMapping {
   return Object.hasOwn(A1_ERRORS, cause) ? A1_ERRORS[cause as A1ErrorCode] : { code: "internal" };
 }
@@ -152,8 +152,8 @@ export interface A1ErrorPlace {
 const REASON = /^[a-z][a-z_]{0,39}$/;
 
 /**
- * The registry's error body for an A1 or storage code: the mapped code, the problem's
- * own fixed sentence, and `data` with A1's code as `cause`, the reason and retry rule, and where
+ * The registry's error body for a write path or storage code: the mapped code, the problem's
+ * own fixed sentence, and `data` with that code as `cause`, the reason and retry rule, and where
  * in the request the problem lies. Nothing else reaches it, so no value does.
  */
 export function a1ErrorBody(cause: string, message: string, place: A1ErrorPlace = {}): ErrorBody {

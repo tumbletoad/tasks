@@ -166,7 +166,7 @@ function verbSpec(entry: AnyEntry, face: CliFace) {
   };
 }
 
-/** `cli-spec.json`: the operation verbs for A2's CLI parser, with error classes and exit codes. */
+/** `cli-spec.json`: the operation verbs for the CLI's parser, with error classes and exit codes. */
 function cliSpec(entries: readonly AnyEntry[]) {
   const verbs = offeredVerbs(entries);
   return {
@@ -212,8 +212,6 @@ function httpRoutesTs(entries: readonly AnyEntry[]): string {
     "export const httpRoutes = [",
     ...routes,
     "] as const;",
-    "",
-    "export type HttpRoute = (typeof httpRoutes)[number];",
     "",
   ].join("\n");
 }

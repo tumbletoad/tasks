@@ -16,7 +16,7 @@ import { CLI_NAME, httpHeader, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { metaContent, startTags } from "./tags.ts";
 
 /** Where a built `index.html` takes the per-response style nonce. */
-export const NONCE_PLACEHOLDER = "__TTASKS_NONCE__";
+const NONCE_PLACEHOLDER = "__TTASKS_NONCE__";
 
 /** One file the listener serves at a path of its own. */
 export interface UiFile {
@@ -43,10 +43,10 @@ const UI_TYPES: Readonly<Record<string, string>> = {
 };
 
 /** The localStorage key of the token. */
-export const TOKEN_KEY = `${PRODUCT_ID}.token`;
+const TOKEN_KEY = `${PRODUCT_ID}.token`;
 
 /** `sha384-<base64>`, the integrity value of a file. */
-export function integrity(body: Buffer | string): string {
+function integrity(body: Buffer | string): string {
   return `sha384-${createHash("sha384").update(body).digest("base64")}`;
 }
 
@@ -156,10 +156,10 @@ function escapeAttr(text: string): string {
 export class UiFolderInvalid extends Error {}
 
 /** Where a built `index.html` takes the build of the service that serves it (`TTasks-Build`). */
-export const BUILD_PLACEHOLDER = "__TTASKS_BUILD__";
+const BUILD_PLACEHOLDER = "__TTASKS_BUILD__";
 
 /** Where it takes that build's version, which Settings > About names for the page. */
-export const VERSION_PLACEHOLDER = "__TTASKS_VERSION__";
+const VERSION_PLACEHOLDER = "__TTASKS_VERSION__";
 
 /**
  * Where a built `index.html` takes this machine's theme, so the first paint is already in it,

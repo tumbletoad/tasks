@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ErrorCode } from "./errors.ts";
 import { userOnlyFields } from "./user-only.ts";
 
-/** "read": a query. "write": one A1 operation kind, or a fixed bundle of them, as one request. */
+/** "read": a query. "write": one operation kind, or a fixed bundle of them, as one request. */
 export const ENTRY_KINDS = ["read", "write"] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
@@ -18,7 +18,7 @@ export type EntryKind = (typeof ENTRY_KINDS)[number];
 export const ACTOR_CLASSES = ["agent", "user", "ui"] as const;
 export type ActorClass = (typeof ACTOR_CLASSES)[number];
 
-/** A1's actor kinds, recorded on every operation and taken from the credential. */
+/** The actor kinds, recorded on every operation and taken from the credential. */
 export const ACTOR_KINDS = ["human", "agent", "routine", "system", "import"] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
 
@@ -38,7 +38,7 @@ export const REMOTE_CLASSES = ["never", "read", "write", "execute"] as const;
 export type RemoteClass = (typeof REMOTE_CLASSES)[number];
 
 /**
- * The audience filter (A1 D14).
+ * The audience filter.
  * - `caller`: the result carries stored records, filtered to what the caller's audience may read.
  *   In v1 every note has audience `all`, so the filter passes everything.
  * - `none`: the result carries no stored record content, so there is nothing to filter.
@@ -201,7 +201,7 @@ export interface Entry<
   readonly scope: Scope;
   readonly remote: RemoteClass;
   readonly audience: AudienceFilter;
-  /** The A1 operation kinds a write may emit. Empty for reads. */
+  /** The storage operation kinds a write may emit. Empty for reads. */
   readonly ops: readonly string[];
   /** A write entry whose action field also picks read actions. */
   readonly actions?: Actions;
@@ -539,7 +539,7 @@ function rebuild(schema: z.ZodType, changes: Record<string, unknown>): z.ZodType
 
 /**
  * Parses an entry's input at the registry boundary. Every face parses with it.
- * SafeText can lengthen text (NFC turns U+0958 into two code points), and A1 stores the
+ * SafeText can lengthen text (NFC turns U+0958 into two code points), and storage keeps the
  * normalised text, so the limits must hold on the normalised value. The JSON Schema can state them
  * only on the text as sent, so this parses twice: once to normalise and fill defaults, then again
  * on that value. The registry check's grammar makes that safe. Normalising is idempotent and keeps

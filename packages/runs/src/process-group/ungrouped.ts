@@ -52,7 +52,7 @@ export interface UngroupedOptions {
 const UNCONFIRMABLE: Confirmation = { state: "unconfirmable" };
 
 /** The processes below `root` in a table of PID to parent PID: children, theirs, and so on. */
-export function descendants(parents: ReadonlyMap<number, number>, root: number): number[] {
+function descendants(parents: ReadonlyMap<number, number>, root: number): number[] {
   const children = new Map<number, number[]>();
   for (const [pid, parent] of parents) {
     const list = children.get(parent) ?? [];

@@ -184,7 +184,7 @@ const isFolderText = (value: unknown): value is string =>
  * A plan's folder, checked as text, or null. Whether the path is a folder of this machine is the
  * resolve's to say, right before the launch.
  */
-export function checkPlanFolder(value: unknown): PlanFolder | null | undefined {
+function checkPlanFolder(value: unknown): PlanFolder | null | undefined {
   if (value === null) return null;
   if (!isObject(value)) return undefined;
   const { stored, path, at, ...rest } = value;
@@ -244,7 +244,7 @@ export function checkPlan(value: unknown): SpawnPlan | undefined {
 }
 
 /** A launch file as read from disk, checked field by field; undefined when it is not one. */
-export function checkLaunchFile(value: unknown): LaunchFile | undefined {
+function checkLaunchFile(value: unknown): LaunchFile | undefined {
   if (!isObject(value) || value["format"] !== 1) return undefined;
   const { space, launch, reference, task, createdAt, folder, ticket, attachment, agent } = value;
   const plan = checkPlan(value["plan"]);
@@ -302,7 +302,7 @@ export function checkLaunchFile(value: unknown): LaunchFile | undefined {
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
 /** A copy of a space as the service names it (its copy token). */
-export const COPY_TOKEN = /^[0-9a-f]{24}$/;
+const COPY_TOKEN = /^[0-9a-f]{24}$/;
 
 /** What the click knows of the agent it starts and of the copy it was made in (`ShimHost.prepare`). */
 export interface ClickGiven {
@@ -345,7 +345,7 @@ function checkGiven(
 }
 
 /** An `exit.json`, checked; undefined when it is not one or names another launch. */
-export function checkExitFile(value: unknown, launch: string): ExitFile | undefined {
+function checkExitFile(value: unknown, launch: string): ExitFile | undefined {
   if (!isObject(value) || value["format"] !== 1 || value["launch"] !== launch) return undefined;
   const { spawned, settled, code, signal, ran_ms: ran, failed, folder } = value;
   if (typeof spawned !== "boolean" || typeof settled !== "boolean") return undefined;
@@ -422,8 +422,8 @@ function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-export const LAUNCH_FILE = "launch.json";
-export const EXIT_FILE = "exit.json";
+const LAUNCH_FILE = "launch.json";
+const EXIT_FILE = "exit.json";
 export const START_FILE = "start";
 
 /**
@@ -431,8 +431,8 @@ export const START_FILE = "start";
  * new folder and file through @ttasks/files, so no umask decides them. On Windows the folder's ACL
  * decides.
  */
-export const LAUNCH_FOLDER_MODE = 0o700;
-export const LAUNCH_FILE_MODE = 0o600;
+const LAUNCH_FOLDER_MODE = 0o700;
+const LAUNCH_FILE_MODE = 0o600;
 
 /** The machine state in folders under the install's launch root. */
 export class FolderRecords implements RecordStore {

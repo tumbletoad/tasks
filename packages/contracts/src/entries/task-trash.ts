@@ -16,7 +16,7 @@ import { SPACE_ID } from "./fixture.ts";
 /** Where the next page starts: the last row's change seq and its reference's number. */
 export const TRASH_CURSOR = /^[0-9]{1,16}\.[0-9]{1,10}$/u;
 
-export const TaskTrashInput = z.strictObject({
+const TaskTrashInput = z.strictObject({
   q: safeLine(200).describe("Words of a title, or a reference such as M-14").optional(),
   working: z
     .boolean()
@@ -41,7 +41,7 @@ export const TrashChange = z.strictObject({
 });
 
 /** A task in the Trash: its row, where it was, and the change that moved it there. */
-export const TrashRow = CompactTaskRow.extend({
+const TrashRow = CompactTaskRow.extend({
   under: UnderOutput.describe("Where it was: its project's path, a deleted one too").optional(),
   terminals: z
     .int()
@@ -63,7 +63,7 @@ const TrashRoutine = z.strictObject({
   removed: TrashChange.describe("The change that moved it to the Trash"),
 });
 
-export const TaskTrashResult = z.strictObject({
+const TaskTrashResult = z.strictObject({
   rows: z.array(TrashRow).describe("Newest change first, then by task"),
   routines: z
     .array(TrashRoutine)

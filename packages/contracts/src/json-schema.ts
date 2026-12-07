@@ -1,4 +1,4 @@
-// JSON Schema draft 2020-12 from the Zod schemas (A3 decision 2: `z.toJSONSchema`), the MCP tool
+// JSON Schema draft 2020-12 from the Zod schemas (`z.toJSONSchema`), the MCP tool
 // definition and the token estimator.
 import { z } from "zod";
 import {
@@ -44,7 +44,7 @@ export function outputJsonSchema(entry: AnyEntry): JsonSchema {
   return toJsonSchema(entry.output, "output");
 }
 
-export interface McpAnnotations {
+interface McpAnnotations {
   readonly readOnlyHint: boolean;
   readonly destructiveHint: boolean;
   readonly idempotentHint: boolean;
@@ -55,7 +55,7 @@ export interface McpAnnotations {
  * Set explicitly on every tool, because the 2026-07-28 defaults are destructive and open-world.
  * Writes are idempotent per request_id, and nothing is deleted: everything has history.
  */
-export function annotationsFor(kind: EntryKind): McpAnnotations {
+function annotationsFor(kind: EntryKind): McpAnnotations {
   return {
     readOnlyHint: kind === "read",
     destructiveHint: false,
@@ -68,7 +68,7 @@ export function annotationsFor(kind: EntryKind): McpAnnotations {
  * The `_meta` key that makes Claude Code load a tool's definition at start instead of on demand
  * Only the tools a session needs first carry it.
  */
-export const ALWAYS_LOAD_META = "anthropic/alwaysLoad";
+const ALWAYS_LOAD_META = "anthropic/alwaysLoad";
 
 /** One tool of `mcp-tools.json`. */
 export interface McpTool {

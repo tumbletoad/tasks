@@ -31,7 +31,7 @@ import { constants } from "node:os";
 import { win32 } from "node:path";
 
 /** Whether a child spawned on `platform` leads its own process group (`detached`). */
-export const ownsGroup = (platform: NodeJS.Platform): boolean => platform !== "win32";
+const ownsGroup = (platform: NodeJS.Platform): boolean => platform !== "win32";
 
 /** How long taskkill may take to end a tree. */
 const TASKKILL_MS = 10_000;

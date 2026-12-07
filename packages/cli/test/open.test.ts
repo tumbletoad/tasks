@@ -225,7 +225,7 @@ describe("[A2.3.9.cli.open] ttasks open", () => {
   });
 
   test(
-    "another user holds the UI's port: A2's message, no code, exit 6; ttasks service port resolves it",
+    "another user holds the UI's port: the service's message, no code, exit 6; ttasks service port resolves it",
     SLOW,
     async () => {
       const w = await world("od");
@@ -274,20 +274,24 @@ describe("[A2.3.9.cli.open] ttasks open", () => {
     },
   );
 
-  test("a busy persisted port: the run's port is used and A2's line printed", SLOW, async () => {
-    const holder = createServer();
-    servers.push(holder);
-    await new Promise<void>((resolve) => holder.listen(0, "127.0.0.1", resolve));
-    const address = holder.address();
-    const busy = typeof address === "object" && address !== null ? address.port : 0;
-    const w = await world("oe", {}, { space: false });
-    persistPort(w.home, busy);
-    await w.restart({ holders: () => [] });
-    const ran = await runMain(["open", "--print-url"], { home: w.home, tty: true });
-    expect(ran.code).toBe(0);
-    expect(ran.stderr).toContain(movedMessage(busy, w.port()));
-    expect(URL_SHAPE.exec(ran.stdout.trim())?.[1]).toBe(String(w.port()));
-  });
+  test(
+    "a busy persisted port: the run's port is used and the service's line printed",
+    SLOW,
+    async () => {
+      const holder = createServer();
+      servers.push(holder);
+      await new Promise<void>((resolve) => holder.listen(0, "127.0.0.1", resolve));
+      const address = holder.address();
+      const busy = typeof address === "object" && address !== null ? address.port : 0;
+      const w = await world("oe", {}, { space: false });
+      persistPort(w.home, busy);
+      await w.restart({ holders: () => [] });
+      const ran = await runMain(["open", "--print-url"], { home: w.home, tty: true });
+      expect(ran.code).toBe(0);
+      expect(ran.stderr).toContain(movedMessage(busy, w.port()));
+      expect(URL_SHAPE.exec(ran.stdout.trim())?.[1]).toBe(String(w.port()));
+    },
+  );
 
   test(
     "the probe: only the service's listener answers it; a squatter or a closed port does not",

@@ -11,7 +11,7 @@ import { M3 } from "./fixture.ts";
 /** Where the next page starts: the last row's finish time and ID. */
 export const FINISHED_CURSOR = /^[0-9]{1,16}\.t_[0-9a-hjkmnp-tv-z]{26}$/u;
 
-export const TaskFinishedInput = z.strictObject({
+const TaskFinishedInput = z.strictObject({
   checked_off: z
     .boolean()
     .describe("true: only the checked-off list; false: every other finished task")

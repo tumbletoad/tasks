@@ -2,14 +2,9 @@
 // table. The wire format, proofs and the client are `@ttasks/bridge/protocol`.
 export {
   BIND_REFUSALS,
-  DEFAULT_LIMITS,
   HANDSHAKE_FAILURES,
   HANDSHAKE_STAGES,
-  TIMER_KINDS,
-  nodeTimers,
   serve,
-  type BindAnswer,
-  type BindHook,
   type ConnectionInfo,
   type LocalEvent,
   type LocalServer,
@@ -20,16 +15,12 @@ export {
   type ServeOptions,
   type ServerLimits,
   type ServerTimer,
-  type StartTimer,
   type TimerKind,
-  type TimerSpec,
 } from "./server.ts";
 export {
   CONNECTION_CLASSES,
   RPC_METHODS,
   classify,
-  hasAgentMarker,
-  isRpcMethod,
   mayCall,
   refusalOf,
   type ConnectionClass,

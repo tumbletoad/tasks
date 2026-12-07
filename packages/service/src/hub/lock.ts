@@ -37,7 +37,7 @@ export { type FileIdentity };
 const SERVICE_LOCK_MODE = 0o644;
 
 /** The hub compares the lock file's identity with the one it holds every 10 s. */
-export const OWNERSHIP_CHECK_MS = 10_000;
+const OWNERSHIP_CHECK_MS = 10_000;
 
 /** The lock is held by another process (SQLITE_BUSY on a busy timeout of 0). */
 export class LockBusy extends Error {

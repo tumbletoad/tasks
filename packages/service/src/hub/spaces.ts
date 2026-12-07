@@ -153,7 +153,7 @@ export {
   WRITER_HOLDER_FILE as WRITER_FILE,
   WRITER_LOCK_FILE as WRITER_LOCK,
 } from "@ttasks/storage";
-export { readWriterHolder as readHolder, type WriterHolder } from "@ttasks/storage";
+export { readWriterHolder as readHolder } from "@ttasks/storage";
 
 /** A space's open, its writer and a migration included, gets this long. */
 export const SPACE_OPEN_TIMEOUT_MS = 30_000;

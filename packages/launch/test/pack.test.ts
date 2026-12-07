@@ -52,7 +52,7 @@ const index = (text: string, needle: string): number => {
 };
 
 describe("[A4.5.brief.pack] the context pack: framed task text, the user's notes whole, within its budget", () => {
-  test("A4's headings in order, task text between one marker's blocks, the notes outside, the return block last", () => {
+  test("the headings in order, task text between one marker's blocks, the notes outside, the return block last", () => {
     const pack = renderContextPack(BASE);
     const text = pack.text;
     expect(pack.over).toBe(false);
@@ -113,7 +113,7 @@ describe("[A4.5.brief.pack] the context pack: framed task text, the user's notes
     expect(pack2.text).toContain("- 2026-11-12 [a] note: one two");
   });
 
-  test("a large task stays within 8,000 characters, trimmed in A4's order, and the last line says what went", () => {
+  test("a large task stays within 8,000 characters, trimmed in order, and the last line says what went", () => {
     const paragraph = (i: number) => `Paragraph ${String(i)}: ${"context words ".repeat(40)}`;
     const big: PackInput = {
       ...BASE,

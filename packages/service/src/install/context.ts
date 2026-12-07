@@ -50,7 +50,7 @@ import {
 export type Env = Readonly<Record<string, string | undefined>>;
 
 /** Where the OS entries live. Tests pass temporary folders and a scratch key. */
-export interface ServiceRoots {
+interface ServiceRoots {
   /** Linux: the systemd user unit folder, `~/.config/systemd/user`. */
   readonly unitDir: string;
   /** macOS: `~/Library/LaunchAgents`. */
@@ -60,7 +60,7 @@ export interface ServiceRoots {
 }
 
 /** The install a command serves. */
-export interface InstallFacts {
+interface InstallFacts {
   readonly platform: ServicePlatform;
   readonly layout: Layout;
   readonly installId: string;
@@ -129,7 +129,7 @@ export function liveRecord(record: ServiceRecord, alive: (pid: number) => boolea
 }
 
 /** System32's tools and Explorer, by their absolute paths. */
-export interface WindowsTools {
+interface WindowsTools {
   readonly reg: string;
   readonly tasklist: string;
   readonly explorer: string;
@@ -183,7 +183,7 @@ export interface ServiceContext extends InstallFacts {
  * `path` with every part that exists resolved (`fs.realpathSync.native`) and the rest appended, so
  * a state folder that does not exist yet gets the ID it will have once the service creates it.
  */
-export function resolvedPath(path: string): string {
+function resolvedPath(path: string): string {
   const rest: string[] = [];
   let at = path;
   for (;;) {
@@ -200,7 +200,7 @@ export function resolvedPath(path: string): string {
 }
 
 /** The install this process belongs to: TTASKS_HOME's, else the user's daily one. */
-export function describeInstall(facts: HostFacts, program?: string): InstallFacts {
+function describeInstall(facts: HostFacts, program?: string): InstallFacts {
   const { platform } = facts;
   if (!isServicePlatform(platform)) {
     throw new ServiceCommandError(
@@ -308,7 +308,7 @@ function procStat(pid: number): string[] | undefined {
 }
 
 /** A process's start time on Linux: field 22 of `/proc/<pid>/stat`, in clock ticks since boot. */
-export function processStartTime(pid: number): string | undefined {
+function processStartTime(pid: number): string | undefined {
   const start = procStat(pid)?.[19];
   return start !== undefined && /^\d+$/.test(start) ? start : undefined;
 }

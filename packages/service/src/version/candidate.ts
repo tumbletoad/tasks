@@ -38,7 +38,7 @@ import {
 import { runAdmin } from "../hub/space-admin.ts";
 import { serve } from "../local/index.ts";
 
-export type CandidateId = "candidate-space" | "candidate-endpoint" | "candidate-bridge";
+type CandidateId = "candidate-space" | "candidate-endpoint" | "candidate-bridge";
 
 export interface CandidateCheck {
   readonly id: CandidateId;
@@ -67,7 +67,7 @@ export interface CandidateOptions {
   readonly timeoutMs?: number;
 }
 
-export const CANDIDATE_TIMEOUT_MS = 60_000;
+const CANDIDATE_TIMEOUT_MS = 60_000;
 
 /**
  * The folder each check works in: `<state>/tmp/candidate-<random>`, exactly 0700 whatever the

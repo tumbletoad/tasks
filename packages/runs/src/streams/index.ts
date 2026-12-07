@@ -4,7 +4,7 @@ import type { ProcessExit, RunEvent, RunOutcome, StreamKind } from "./events.ts"
 import type { StreamParser } from "./parser.ts";
 
 export * from "./events.ts";
-export { claudeToolLabel, createClaudePrintParser } from "./claude-print.ts";
+export { claudeToolLabel } from "./claude-print.ts";
 export type { StreamParser } from "./parser.ts";
 
 const PARSERS: Readonly<Record<StreamKind, () => StreamParser>> = {

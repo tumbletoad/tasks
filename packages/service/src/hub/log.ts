@@ -60,7 +60,7 @@ import { isInstallId } from "./paths.ts";
 
 export const LOG_FILE = "service.log";
 /** Rotated at 5 MB. */
-export const LOG_MAX_BYTES = 5 * 1024 * 1024;
+const LOG_MAX_BYTES = 5 * 1024 * 1024;
 /** 5 files kept, the live one included. */
 export const LOG_FILES_KEPT = 5;
 /** A crash file holds the last 200 log lines. */

@@ -15,10 +15,10 @@ import { loadOffline } from "./offline.ts";
 import { Unavailable } from "./unavailable.ts";
 
 /** A usage problem. */
-export const EXIT_USAGE = 2;
+const EXIT_USAGE = 2;
 
 /** The bridge connects like the CLI: 2 s to the socket or pipe. */
-export const CONNECT_MS = 2_000;
+const CONNECT_MS = 2_000;
 
 /**
  * The source tree's offline file, `packages/bridge/lib/mcp-offline.json`, which `pnpm gen`

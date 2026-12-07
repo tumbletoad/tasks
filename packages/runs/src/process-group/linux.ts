@@ -41,7 +41,7 @@ import {
 } from "./types.ts";
 
 /** The wrapper's exit code when it could not join the run's cgroup. Nothing else ran. */
-export const JOIN_FAILED_EXIT = 97;
+const JOIN_FAILED_EXIT = 97;
 
 // $0 is the run's cgroup.procs. fd 3 tells the service the shell joined, and is closed for the
 // agent. A failed write ends the shell before the agent exists. The shell may have taken tracing

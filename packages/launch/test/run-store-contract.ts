@@ -411,7 +411,7 @@ export function runStoreContract(
       expect(silent).toMatchObject({ code: "invalid", field: "request" });
     });
 
-    test("only A4's edges, with each state's reasons, and every one read back as returned", async () => {
+    test("only the run edges, with each state's reasons, and every one read back as returned", async () => {
       for (const from of RUN_STATES) {
         const run = await runIn(from);
         expect(run.state, from).toBe(from);

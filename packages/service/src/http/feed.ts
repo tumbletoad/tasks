@@ -74,7 +74,7 @@ interface FeedEntity {
   readonly created?: true;
 }
 
-export interface FeedEvent {
+interface FeedEvent {
   readonly seq: number;
   /** The commit's time. */
   readonly at: number;
@@ -167,10 +167,10 @@ interface CommitFacts {
  * filter needs a row-level rule as well, applied to snapshots and rows.
  */
 export type Visibility = (commit: CommitFacts) => boolean;
-export const ALL_VISIBLE: Visibility = () => true;
+const ALL_VISIBLE: Visibility = () => true;
 
 /** The batch bound: at most this many commits in one batch. */
-export const BATCH_COMMITS = 100;
+const BATCH_COMMITS = 100;
 
 const SPACE_SQL =
   "SELECT space_id, name, ref_prefix, authority_epoch, authority_incarnation, last_seq " +

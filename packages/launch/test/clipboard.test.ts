@@ -74,7 +74,7 @@ const fakes = (seen: ClipboardTool[], only?: readonly ClipboardTool[]) => (tool:
 };
 
 describe("[A4.5.clipboard.tools] ttasks brief --copy: the OS's clipboard tool through standard input, never a copy that did not happen", () => {
-  test("the tools per OS and session, in A4's order", () => {
+  test("the tools per OS and session, in order", () => {
     expect(clipboardTools("win32", {})).toEqual(["set-clipboard"]);
     expect(clipboardTools("darwin", {})).toEqual(["pbcopy"]);
     expect(clipboardTools("linux", { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0" })).toEqual([

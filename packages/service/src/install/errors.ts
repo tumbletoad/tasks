@@ -1,7 +1,7 @@
 // The ways a service command can fail, each with the CLI exit code of its class.
 
 /** The classes that a service command uses, with their exit codes. */
-export const ERROR_CLASSES = {
+const ERROR_CLASSES = {
   internal: 1,
   usage: 2,
   not_found: 3,

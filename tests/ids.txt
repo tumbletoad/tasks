@@ -932,6 +932,7 @@ A7.3.3.gen.freshness
 A7.3.3.lint.custom-rules
 A7.3.3.lint.known-keys
 A7.3.3.no-machine-facts
+A7.3.3.no-plan-citations
 A7.3.3.run-builds.once
 A7.3.3.seed.deterministic
 A7.3.3.verify.base

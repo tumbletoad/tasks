@@ -9,18 +9,6 @@
 // schema steps' own definitions (remake.ts), never from text read out of the copy.
 import type { Connection } from "../driver.ts";
 
-/** The document kinds of `search_docs.kind`. */
-export const SEARCH_DOC_KINDS = [
-  "task",
-  "note",
-  "log",
-  "learning",
-  "project",
-  "area",
-  "page",
-] as const;
-export type SearchDocKind = (typeof SEARCH_DOC_KINDS)[number];
-
 /** The FTS5 table. FTS5 names its shadow tables after it. */
 export const SEARCH_FTS = "search_fts";
 

@@ -27,8 +27,8 @@ export const EntryAddInput = z.strictObject({
     .enum(ENTRY_KINDS_IN)
     .describe("question: the user sees it until they answer; note: a note for the user")
     .optional(),
-  // The user may write a note as long as A1 allows a note. The handler applies A1's log-entry
-  // limit to the log kinds.
+  // The user may write a note as long as storage allows a note. The handler applies storage's
+  // log-entry limit to the log kinds.
   text: safeText(USER_LIMITS.note).describe("The entry, in Markdown"),
   links: z
     .array(

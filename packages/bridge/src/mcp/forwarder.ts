@@ -56,7 +56,7 @@ export interface Timing {
   readonly holdMs: number;
 }
 
-export const TIMING: Timing = { backoffMs: [500, 1_000, 2_000, 5_000, 10_000], holdMs: 10_000 };
+const TIMING: Timing = { backoffMs: [500, 1_000, 2_000, 5_000, 10_000], holdMs: 10_000 };
 
 /**
  * Requests in flight, at most (a cancelled one is settled). One more gets an error at once
@@ -68,15 +68,15 @@ export const MAX_PENDING = 1024;
  * What the requests in flight may hold, in bytes: each costs its ID and method and a fixed share
  * for the few short params it keeps. Past it, a request is refused like one past MAX_PENDING.
  */
-export const MAX_PENDING_BYTES = MAX_LINE_BYTES;
+const MAX_PENDING_BYTES = MAX_LINE_BYTES;
 /** The fixed share of one request in flight: its kept params are short (lightParams). */
 const ENTRY_BYTES = 512;
 /** Lines waiting for a connection, in bytes. Past it, stdin waits. */
 export const MAX_HELD_BYTES = MAX_LINE_BYTES;
 /** The longest request kept as `mcp_init`: it travels in the bind frame (1 MiB at most). */
-export const MAX_INIT_BYTES = 64 * 1024;
+const MAX_INIT_BYTES = 64 * 1024;
 /** At the end, stdout gets this long to take what is still queued. */
-export const FLUSH_MS = 2_000;
+const FLUSH_MS = 2_000;
 
 /** Reasons a reconnect keeps holding requests for: the service may be restarting. */
 const HOLDABLE: ReadonlySet<OfflineReason> = new Set([

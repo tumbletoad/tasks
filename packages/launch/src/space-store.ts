@@ -139,7 +139,7 @@ export interface SpaceWriterPort {
 }
 
 /** The part of a request's receipt this store reads (storage: `Receipt`). */
-export interface SpaceReceipt {
+interface SpaceReceipt {
   readonly request_id: string;
   readonly status?: string;
   /** The stored result, as a replay returns it. */
@@ -150,7 +150,7 @@ export interface SpaceReceipt {
  * A write request of one of the tree's launch or run commands (storage: `TreeRequest`). It carries
  * no intent: the writer fingerprints it by its command and input.
  */
-export interface SpaceWriteRequest {
+interface SpaceWriteRequest {
   space_id: string;
   request_id: string;
   actor: SpaceCredential;

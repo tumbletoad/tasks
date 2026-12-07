@@ -27,7 +27,7 @@ export interface RunLimitsRow {
 }
 
 /** What a run fixes when it is queued (its `spec` column), written once. */
-export interface RunSpec {
+interface RunSpec {
   brief_hash: string;
   permission: string;
   limits: RunLimitsRow;

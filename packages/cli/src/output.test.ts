@@ -87,7 +87,7 @@ describe("[A2.3.10.cli.exit-codes] exit codes and output", () => {
     }
   });
 
-  test("transport and protocol failures become A3's bodies", () => {
+  test("transport and protocol failures become registry error bodies", () => {
     expect(bodyOf(asAppError(new LocalError("service_too_old", "refused")))).toMatchObject({
       code: "service_unavailable",
       data: { reason: "service_too_old", retryable: false },

@@ -38,13 +38,13 @@ export const normaliseText = normaliser((text: string): string =>
 );
 
 /**
- * SafeText for one-line fields such as titles (A1 keeps them to one line): every line break and
+ * SafeText for one-line fields such as titles (stored on one line): every line break and
  * the spaces around it become one space. Idempotent, and it never rejects.
  */
 export const normaliseLine = normaliser((text: string): string => joinLines(normaliseText(text)));
 
 /** A name a caller types or pastes, such as a path or a reference: one line, without spaces around it. */
-export const normaliseName = normaliser((text: string): string => normaliseLine(text).trim());
+const normaliseName = normaliser((text: string): string => normaliseLine(text).trim());
 
 const isGap = (char: string): boolean => char === " " || char === "\t" || char === "\n";
 

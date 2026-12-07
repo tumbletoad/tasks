@@ -1,4 +1,4 @@
-// A task taken away and brought back in the page (A5's Trash), against the real service process
+// A task taken away and brought back in the page, against the real service process
 // with fixture data: Move to Trash in the card and the toast's Undo; the Trash in the sidebar,
 // grouped by the change that moved tasks there, with Restore these, a Restore on each row that the
 // keyboard reaches, and Find; a link to a task in the Trash opens it there, read-only, with

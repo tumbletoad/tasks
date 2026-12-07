@@ -15,8 +15,8 @@
 export type PrefValue =
   string | number | boolean | readonly PrefValue[] | { readonly [key: string]: PrefValue };
 
-export type PrefScope = "space" | "machine";
-export type PrefWriter = "human" | "agent";
+type PrefScope = "space" | "machine";
+type PrefWriter = "human" | "agent";
 
 /** A value's declared shape. Text is always one line, without control characters, in NFC. */
 export type ValueShape =
@@ -465,7 +465,7 @@ export function shapeText(shape: ValueShape): string {
 }
 
 /** Who a writer is, by the commit's actor kind: routines are agents. */
-export function writerOf(actorKind: string): PrefWriter | undefined {
+function writerOf(actorKind: string): PrefWriter | undefined {
   if (actorKind === "human") return "human";
   if (actorKind === "agent" || actorKind === "routine") return "agent";
   return undefined;

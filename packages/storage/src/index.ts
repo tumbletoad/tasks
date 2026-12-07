@@ -6,21 +6,12 @@
 // thread uses StorageWorker and never holds a connection. This module does not import node:sqlite
 // itself.
 export {
-  MEMORY,
-  SINGLE_STEP,
-  runTransaction,
-  type BackupOptions,
   type Connection,
-  type DriverName,
   type NotPromise,
-  type OpenOptions,
   type Params,
   type Row,
-  type RunResult,
   type SqlValue,
   type SqliteDriver,
-  type Statement,
-  type TransactionHost,
   type TransactionMode,
 } from "./driver.ts";
 export { DEFAULT_DRIVER, loadDriver } from "./drivers.ts";
@@ -29,34 +20,9 @@ export {
   StorageError,
   UnexpectedSpace,
   type MigrationAttempt,
-  type SerializedStorageError,
-  type StorageErrorCode,
 } from "./errors.ts";
-export {
-  BUSY_TIMEOUT_MS,
-  READER_PRAGMAS,
-  WRITER_PRAGMAS,
-  openReader,
-  openSpaceConnection,
-  openWriter,
-  type PragmaSetting,
-  type Role,
-  type SpaceOpenOptions,
-} from "./open.ts";
-export {
-  decodeIdBody,
-  encodeIdBody,
-  ID_ALPHABET,
-  ID_PREFIXES,
-  isId,
-  newId,
-  osRandom,
-  parseId,
-  type Id,
-  type IdKind,
-  type IdPrefix,
-  type RandomSource,
-} from "./ids.ts";
+export { openSpaceConnection } from "./open.ts";
+export { encodeIdBody, ID_ALPHABET, isId, newId, type Id, type IdPrefix } from "./ids.ts";
 export {
   compareAppVersions,
   DATABASE_FILE,
@@ -64,44 +30,13 @@ export {
   MANIFEST_FILE,
   readManifest,
   type ManifestRead,
-  type SpaceManifest,
 } from "./manifest.ts";
+export { defaultRefPrefix, formatEntryRef, formatTaskRef, parseTaskRef } from "./refs.ts";
+export { decodeSpaceRow, formerOwner, RANGES, type SpaceRow } from "./rows.ts";
 export {
-  defaultRefPrefix,
-  formatEntryRef,
-  formatTaskRef,
-  isRefPrefix,
-  parseEntryRef,
-  parseTaskRef,
-  takeTaskRef,
-  type EntryKind,
-} from "./refs.ts";
-export {
-  decodeLineage,
-  decodeSpaceRow,
-  formerOwner,
-  type FormerOwner,
-  inRange,
-  invalidValue,
-  isSpaceName,
-  LINEAGE_KINDS,
-  RANGES,
-  REF_PREFIX,
-  RowReader,
-  type Lineage,
-  type LineageEntry,
-  type LineageKind,
-  type RangeName,
-  type SpaceFormat,
-  type SpaceRow,
-} from "./rows.ts";
-export {
-  APP_ID,
   decodeRevision,
   encodeRevision,
-  FORBIDDEN_COLUMN_WORDS,
   formatRevision,
-  OPEN_SETS,
   type Revision,
   type SchemaStep,
 } from "./schema.ts";
@@ -110,14 +45,9 @@ export {
   LATEST_REVISION,
   openSpace,
   SOURCE_APP_VERSION,
-  type CreatedSpace,
   type CreateSpaceOptions,
-  type OpenedSpace,
-  type OpenSpaceOptions,
-  type ReadOnlyReason,
-  type SpaceActors,
 } from "./space.ts";
-export { checkSpacePath, isSpaceSlug, SLUG_MAX, slugFromName } from "./space-path.ts";
+export { checkSpacePath } from "./space-path.ts";
 export {
   decodeRowsByIds,
   FINISHED_AT_SQL,
@@ -128,43 +58,13 @@ export {
   type FrozenEntry,
   type FrozenKind,
 } from "./search/rows.ts";
-export {
-  HAS_SEARCH_TABLES_SQL,
-  hasSearchTables,
-  isSearchObject,
-  SEARCH_DOC_KINDS,
-  type SearchDocKind,
-} from "./search/tables.ts";
+export { HAS_SEARCH_TABLES_SQL, hasSearchTables, isSearchObject } from "./search/tables.ts";
 export { SCHEMA_STEPS } from "../migrations/index.ts";
-export {
-  CheckedDriver,
-  MIN_SQLITE_VERSION,
-  type Capabilities,
-  type DriverReport,
-} from "./startup-check.ts";
-export {
-  StorageWorker,
-  WorkerConnection,
-  openSpaceConnections,
-  type SlowCall,
-  type SpaceConnections,
-  type StartOptions,
-} from "./worker/client.ts";
+export { CheckedDriver } from "./startup-check.ts";
+export { StorageWorker, WorkerConnection } from "./worker/client.ts";
 export { CALL_KINDS } from "./worker/protocol.ts";
-export {
-  SpaceWriterHandle,
-  WRITER_QUEUE_LIMIT,
-  type ClaimCopyOptions,
-  type InPlaceRestoreOptions,
-  type SpaceWriterOptions,
-} from "./worker/client.ts";
-export type {
-  LockedFile,
-  MigrationReport,
-  Query,
-  QueryMode,
-  QueryResult,
-} from "./worker/protocol.ts";
+export { SpaceWriterHandle } from "./worker/client.ts";
+export type { LockedFile, Query, QueryResult } from "./worker/protocol.ts";
 export {
   NODE_RUN_WAITS,
   OPEN_RUN,
@@ -188,7 +88,6 @@ export {
   WRITER_LOCK_FILE,
   type FileIdentity,
   type FileLock,
-  type HolderFacts,
   type WriterHolder,
 } from "./writer-lock.ts";
 // Migrations, backups and restore, which the CLI's verbs call. Everything that
@@ -196,77 +95,22 @@ export {
 // openSpaceWriter (which migrates first), claimSpace, restoreInPlace and recoverSpace. The
 // functions below read a space or write only new files.
 export { NODE_IO, type FileIo } from "./files.ts";
-export {
-  backupSpace,
-  makeDurableFolder,
-  type BackupRecord,
-  type BackupSeams,
-  type SpaceBackupOptions,
-} from "./backup/backup.ts";
+export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,
   compareInHistory,
   listBackups,
   removeBackupLeftovers,
-  verifyBackup,
   type BackupHistory,
-  type BackupListing,
-  type ListedBackup,
-  type ListedState,
 } from "./backup/list.ts";
-export { BUNDLE_POLICY, type BundlePolicy } from "./backup/policy.ts";
-export {
-  applyRetention,
-  dailyBackupDue,
-  planRetention,
-  RETENTION,
-  type LocalClock,
-  type RetentionPlan,
-  type RetentionResult,
-  type RetentionRules,
-} from "./backup/retention.ts";
-export { BACKUP_KINDS, type BackupKind, type BackupSidecar } from "./backup/sidecar.ts";
-export { finishInterruptedRestore, type ResumeReport } from "./restore/folders.ts";
-export type { RecoveredSpace } from "./restore/recover.ts";
-export {
-  READ_ONLY_COPY,
-  restoreBackup,
-  type RestoredInPlace,
-  type RestoredSpace,
-  type RestoreOptions,
-} from "./restore/restore.ts";
-export { isBundleFile, type RestoreSource } from "./restore/unpack.ts";
+export { applyRetention, dailyBackupDue, planRetention } from "./backup/retention.ts";
+export { finishInterruptedRestore } from "./restore/folders.ts";
+export { READ_ONLY_COPY, restoreBackup } from "./restore/restore.ts";
 // The ways out of a space whose check failed.
-export {
-  restoreLatest,
-  rescueSpace,
-  RESCUED_FOLDER,
-  type LatestRestored,
-  type RescueRecord,
-} from "./restore/rescue.ts";
+export { restoreLatest, rescueSpace } from "./restore/rescue.ts";
 // Export bundles: the exporter, and the reader every side that opens a bundle shares.
-export {
-  exportBundle,
-  exportName,
-  exportsFolder,
-  EXPORTS_FOLDER,
-  type ExportOptions,
-  type ExportRecord,
-  type SecretFinding,
-} from "./bundle/export.ts";
-export {
-  decodeExport,
-  EXPORT_MODES,
-  type ExportManifest,
-  type ExportMode,
-  type TransferStatement,
-} from "./bundle/export-file.ts";
-export { readBundle, type ReadBundle, type ReadBundleOptions } from "./bundle/read.ts";
-export { findSecret, SECRET_KINDS, type SecretKind } from "./secrets.ts";
-export type { Claim } from "./restore/claim.ts";
-export type { OpenedSpaceInfo } from "./worker/protocol.ts";
-export { TASK_FIELDS, type TaskField } from "./write/fields.ts";
-export { FIRST_POSITION, isPosition, positionBetween } from "./write/positions.ts";
+export { exportBundle, exportsFolder } from "./bundle/export.ts";
+export { TASK_FIELDS } from "./write/fields.ts";
 // The slug a new area or project gets, for a caller that names groups it stages.
 export { freeSlug } from "./write/slugs.ts";
 // Folders (schema 0.5): their form on each OS, the case rule, and the folder a launch uses.
@@ -277,7 +121,6 @@ export {
   folderKey,
   folderProblem,
   folderView,
-  isFolderForm,
   rebased,
   segmentsOf,
   separatorOf,
@@ -286,70 +129,35 @@ export {
 } from "./write/folders.ts";
 export { PAGE_SHOWN } from "./write/pages.ts";
 export {
-  RequestProblem,
   formatAsOf,
-  incarnationTag,
   normaliseSourceKey,
   normaliseStored,
   SOURCE_KINDS,
-  WRITE_ERROR_CODES,
   WRITE_LIMITS,
   byFolder,
   insideKept,
-  type ActorKind,
-  type AsOf,
-  type Base,
-  type ConflictEntity,
   type Credential,
-  type Due,
   type EffortMove,
-  type FieldConflict,
-  type Intent,
-  type LaunchCreate,
-  type LaunchEvidence,
-  type LaunchTransition,
   type PageOwner,
   type OpResult,
   type Origin,
-  type PrefSet,
-  type RunCreate,
-  type RunTransition,
   type SourceFields,
-  type SourceKind,
-  type TaskLifecycle,
   type InsideFolder,
-  type WriteErrorCode,
-  type WriteProblem,
   type WriteRequest,
   type WriteResult,
-  type WriteStatus,
 } from "./write/request.ts";
-export { canonicalJson, isJsonData } from "./write/canonical.ts";
-export { readSpacePreference, readSpacePreferences, storedPreference } from "./preferences.ts";
-export { type LaunchDetail, type LaunchRecord } from "./write/launches.ts";
-export {
-  decodeRun as decodeRunRow,
-  RUN_USAGE_KEYS,
-  type RunDetail,
-  type RunEvidence,
-  type RunLimitsRow,
-  type RunResultRow,
-  type RunRow,
-  type RunSpec,
-} from "./write/runs.ts";
+export { storedPreference } from "./preferences.ts";
+export { decodeRun as decodeRunRow, type RunResultRow } from "./write/runs.ts";
 export {
   decodeReceipt,
   intentFingerprint,
-  readReceipt,
   RECEIPT_SQL,
-  type IntentParts,
   type Receipt,
   type ReceiptLookup,
 } from "./write/receipts.ts";
 export { provenBackup } from "./backup/barrier.ts";
 export { rehearseMigration, type RehearsalOutcome } from "./migrate/rehearse.ts";
 // The tree's writer, and what it answers.
-export type { TreeConflict, TreeRequest } from "./tree/tx.ts";
-export { commandStands, type TreeResult } from "./tree/core.ts";
+export { commandStands } from "./tree/core.ts";
 export { TreeSpaceWriter, type MachineInfo, type MachineOs } from "./tree/space-writer.ts";
 export { claimRequestId } from "./tree/routines.ts";

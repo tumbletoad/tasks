@@ -7,7 +7,7 @@ import { SETUP_LOCK, setupFolder } from "./state.ts";
 export { LockBusy } from "../hub/lock.ts";
 
 /** How long one of the app's own commands (`mcp get`) may run. */
-export const COMMAND_MS = 60_000;
+const COMMAND_MS = 60_000;
 
 /**
  * Runs an app's own command as a helper of the runner (@ttasks/launch helpers.ts): an argv

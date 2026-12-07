@@ -23,7 +23,7 @@ import { ChannelTransport, type LineChannel } from "./transport.ts";
 type Json = Record<string, unknown>;
 
 /** The file's content, as the bridge's parseOffline reads it. */
-export interface OfflineContent {
+interface OfflineContent {
   readonly format: 1;
   readonly build: string;
   readonly initialize: { readonly result: Json; readonly supported_versions: string[] };
@@ -94,7 +94,7 @@ const fail = (reason: string, sentence: string): string =>
   `error service_unavailable (${reason}): ${sentence}`;
 
 /** The texts a tool call gets offline, one per transport reason. */
-export function offlineTexts(): Record<string, string> {
+function offlineTexts(): Record<string, string> {
   const name = PRODUCT_NAME;
   const cli = CLI_NAME;
   return {
@@ -130,7 +130,7 @@ export function offlineTexts(): Record<string, string> {
 }
 
 /** The offline file's content for this build, from this build's endpoint. */
-export async function offlineContent(): Promise<OfflineContent> {
+async function offlineContent(): Promise<OfflineContent> {
   const client = { name: `${PRODUCT_ID}-offline`, version: BUILD.version };
   const [initialize, legacyList] = await exchange([
     {

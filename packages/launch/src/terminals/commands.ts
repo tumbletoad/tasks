@@ -44,7 +44,7 @@ export type AdapterApp = Exclude<TerminalApp, "auto">;
 export type TerminalKind = "handoff" | "direct" | "starter";
 
 /** A file the starter hands to the terminal, written right before the start (macOS's Terminal). */
-export interface StartFile {
+interface StartFile {
   readonly path: string;
   readonly text: string;
 }
@@ -271,7 +271,7 @@ export function terminalCommand(input: CommandInput): Built {
 }
 
 /** macOS's opener, which hands a file to an app through LaunchServices. */
-export const OPEN = "/usr/bin/open";
+const OPEN = "/usr/bin/open";
 
 /** An app's program inside its bundle: `<…>.app/Contents/MacOS/<name>`, the bundle captured. */
 const APP_PROGRAM = /^(\/.+\.app)\/Contents\/MacOS\/[^/]+$/;
@@ -338,7 +338,7 @@ const isAbsoluteOn = (path: string, platform: NodeJS.Platform): boolean =>
 // Process scopes
 
 /** The systemd slice launched terminals go into. */
-export const SCOPE_SLICE = "app.slice";
+const SCOPE_SLICE = "app.slice";
 
 /**
  * A terminal's scope unit: `<product>-<install>-launch-<launch ID>-<attempt>`. The launch ID, not

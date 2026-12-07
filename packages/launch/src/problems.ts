@@ -47,7 +47,7 @@ export const PROBLEM_CODES = [
 
 export type ProblemCode = (typeof PROBLEM_CODES)[number];
 
-export type Severity = "error" | "warning";
+type Severity = "error" | "warning";
 
 export interface ConfigProblem {
   /**

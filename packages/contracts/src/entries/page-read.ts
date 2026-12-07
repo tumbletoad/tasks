@@ -26,7 +26,7 @@ import {
 import { AsOf, SOURCE_KINDS } from "../schemas.ts";
 import { AS_OF, SPACE_ID } from "./fixture.ts";
 
-export const PageReadInput = z.strictObject({
+const PageReadInput = z.strictObject({
   target: z
     .string()
     .max(250)

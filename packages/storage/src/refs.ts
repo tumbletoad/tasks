@@ -15,7 +15,7 @@ export type EntryKind = "note" | "log";
 
 const ENTRY_LETTER: Record<EntryKind, "n" | "l"> = { note: "n", log: "l" };
 
-export const isRefPrefix = (value: unknown): value is string =>
+const isRefPrefix = (value: unknown): value is string =>
   typeof value === "string" && REF_PREFIX.test(value);
 
 /** `M-14`. */

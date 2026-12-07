@@ -50,7 +50,7 @@ export { HOME_MARKER };
 
 export const INSTALL_FILE = "install.json";
 export const UPDATE_LOCK = "update.lock";
-export const INSTALL_FORMAT = 1;
+const INSTALL_FORMAT = 1;
 export const VERSIONS = "versions";
 
 /** A refusal or failure of an install or update, with the exit code the CLI gives it. */

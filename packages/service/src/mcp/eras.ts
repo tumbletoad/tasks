@@ -38,16 +38,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The version a request's envelope claims, or undefined when it makes no claim. */
-export function claimedVersion(params: unknown): unknown {
+function claimedVersion(params: unknown): unknown {
   if (!isObject(params)) return undefined;
   const meta = params["_meta"];
   return isObject(meta) && Object.hasOwn(meta, VERSION_META) ? meta[VERSION_META] : undefined;
-}
-
-/** The era a request opens a connection in: `initialize` legacy, a discover or a claim modern. */
-export function openingEra(method: string, params: unknown): Era {
-  if (method === "initialize") return "legacy";
-  return method === "server/discover" || claimedVersion(params) !== undefined ? "modern" : "legacy";
 }
 
 /**

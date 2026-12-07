@@ -50,7 +50,7 @@ import { createdPath, INSTALL_FILE, InstallError, stablePlan, strings } from "./
  * One removal: a file or link, a version folder (checked against its manifest again as it goes),
  * or a folder only when empty.
  */
-export interface Removal {
+interface Removal {
   readonly path: string;
   readonly kind: "file" | "version" | "empty-folder";
 }

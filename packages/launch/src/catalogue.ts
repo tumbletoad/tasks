@@ -27,7 +27,7 @@ export const isBuiltInTarget = (value: string): value is BuiltInTargetId =>
 export const PERMISSIONS = ["inherit", "full-access", "auto-edit", "read-only"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-export type RouteKind = "terminal" | "link" | "t3-mcp" | "clipboard";
+type RouteKind = "terminal" | "link" | "t3-mcp" | "clipboard";
 
 /**
  * What an instance can set beyond its app's own settings: its open permission, its extra
@@ -76,7 +76,7 @@ export interface RouteDef {
 }
 
 /** How detection finds a target's command and homes. Data only: detect.ts reads it. */
-export interface DetectRule {
+interface DetectRule {
   /** Command names looked up on the agent environment's PATH. */
   readonly binaries: readonly string[];
   /** An npm install: run as `node <entry>`, never through a `.cmd` shim or `env node`. */
@@ -485,7 +485,7 @@ export const WHOLE_ELEMENT_PLACEHOLDERS = ["exec", "permission", "extra_args", "
  * one piece of task text offered, and on a command line only: the agent app's session history
  * holds it anyway. Nothing stands for the person's words.
  */
-export const PLACEHOLDERS: Readonly<Record<string, { argv: boolean; url: boolean }>> = {
+const PLACEHOLDERS: Readonly<Record<string, { argv: boolean; url: boolean }>> = {
   exec: { argv: true, url: false },
   permission: { argv: true, url: false },
   extra_args: { argv: true, url: false },

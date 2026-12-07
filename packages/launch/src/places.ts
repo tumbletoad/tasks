@@ -42,23 +42,21 @@ type PlatformPath = typeof posix;
 export { RESOLVE_REASONS, type ResolveReason };
 
 /** Why an absolute folder does not become a place on this machine. A closed list. */
-export const BIND_REASONS = [
+type BindReason =
   /** Not an absolute path on this machine's OS (a drive or UNC path on Windows). */
-  "not_absolute",
+  | "not_absolute"
   /** A `.` or `..` segment, a device path, or a folder whose name a place cannot hold exactly. */
-  "invalid_path",
+  | "invalid_path"
   /** The folder is not there or cannot be reached. */
-  "path_missing",
+  | "path_missing"
   /** A file is there, not a folder. */
-  "not_a_directory",
+  | "not_a_directory"
   /** No root of this machine holds the folder (`PLACE_OUTSIDE_ROOTS`). */
-  "outside_roots",
+  | "outside_roots"
   /** Two roots name the same folder, so the folder has no one place. */
-  "ambiguous_root",
+  | "ambiguous_root"
   /** The volume gives no file number, so the folder has no identity to check. */
-  "identity_unavailable",
-] as const;
-export type BindReason = (typeof BIND_REASONS)[number];
+  | "identity_unavailable";
 
 /** A root as places need it: its ID and its folder as machine.toml spells it. */
 export interface RootFolder {
@@ -163,7 +161,7 @@ const foldsCase = (platform: NodeJS.Platform): boolean =>
 // The relative path as text
 
 /** A place's path holds at most this many characters. */
-export const MAX_PLACE_PATH = 1024;
+const MAX_PLACE_PATH = 1024;
 
 // Characters a place path never holds (as storage's writer refuses them): C0 and C1
 // controls, DEL, bidirectional controls, zero-width characters and the backslash. Built from

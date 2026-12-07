@@ -58,11 +58,7 @@ const entriesOf = <S extends Copy>(spaces: readonly S[], id: string): S[] =>
   spaces.filter((space) => (space.id ?? space.registered) === id);
 
 /** Whether two folders are one, as the OS compares names: case folded on Windows and macOS. */
-export function sameFolder(
-  a: string,
-  b: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean {
+function sameFolder(a: string, b: string, platform: NodeJS.Platform = process.platform): boolean {
   const fold = (path: string) =>
     platform === "win32" || platform === "darwin" ? path.toLowerCase() : path;
   return fold(resolve(a)) === fold(resolve(b));

@@ -17,7 +17,7 @@ import type { HttpApp } from "./app.ts";
 import { securityHeaders } from "./csp.ts";
 import type { PeerCheck } from "./holders.ts";
 
-export const HTTP_HOST = "127.0.0.1";
+const HTTP_HOST = "127.0.0.1";
 
 export interface HttpListener {
   readonly port: number;

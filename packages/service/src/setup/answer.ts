@@ -77,7 +77,7 @@ export interface ToolsFacts {
 }
 
 /** The one reason a file gives: why the tools do not start, why it cannot be turned on, or what to know. */
-export type ToolsWhy =
+type ToolsWhy =
   | Refusal
   | "missing"
   | "moved"
@@ -93,7 +93,7 @@ export type ToolsWhy =
   | "entry_left";
 
 /** What turning the tools on does: a new entry, its access again, or its entry written again. */
-export type TurnOn = "add" | "grant" | "repair";
+type TurnOn = "add" | "grant" | "repair";
 
 export interface ToolsAnswer {
   /** `on`: the tools start. `unknown`: they would, and no service said whether the access is live. */
@@ -198,7 +198,7 @@ function fileAnswer(f: ToolsFacts): ToolsAnswer {
 }
 
 /** One settings file of a home that needs something: its own reason, and what turning on does there. */
-export interface FileNeed {
+interface FileNeed {
   readonly file: string;
   readonly why?: ToolsWhy;
   readonly on?: TurnOn;

@@ -13,16 +13,8 @@ import type { ServerTimer } from "../local/index.ts";
  * - `monitor_ask`, `monitor_keep`: the Agent Monitor's pace (monitor/pace.ts): the next request,
  *   and how long the newest snapshot is kept.
  */
-export const HTTP_TIMER_KINDS = [
-  "idle",
-  "ws_output",
-  "ws_ping",
-  "feed_poll",
-  "port_retry",
-  "monitor_ask",
-  "monitor_keep",
-] as const;
-export type HttpTimerKind = (typeof HTTP_TIMER_KINDS)[number];
+export type HttpTimerKind =
+  "idle" | "ws_output" | "ws_ping" | "feed_poll" | "port_retry" | "monitor_ask" | "monitor_keep";
 
 interface HttpTimerSpec {
   readonly kind: HttpTimerKind;

@@ -48,7 +48,7 @@ export interface OfflineContent {
 }
 
 /** The file holds a tool list and two results: a few tens of KiB. */
-export const MAX_OFFLINE_BYTES = 1024 * 1024;
+const MAX_OFFLINE_BYTES = 1024 * 1024;
 
 const isVersions = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === "string");
@@ -188,7 +188,7 @@ export function offlineReply(
 }
 
 /** The text a request that cannot be answered at all gets: no offline file could be read. */
-export const NO_OFFLINE_TEXT =
+const NO_OFFLINE_TEXT =
   "This MCP server's offline answers are missing from its installation, and its service cannot be reached. Ask the user to repair the installation.";
 
 /**
@@ -220,7 +220,7 @@ export function missingReply(request: OfflineRequest): JsonObject {
 }
 
 /** The text a request gets when the forwarder already has its most requests in flight. */
-export const BUSY_TEXT = `Too many requests are waiting for ${PRODUCT_NAME}'s service. This one was not sent. Retry it when earlier ones are answered.`;
+const BUSY_TEXT = `Too many requests are waiting for ${PRODUCT_NAME}'s service. This one was not sent. Retry it when earlier ones are answered.`;
 
 /**
  * The reply to a request past the forwarder's in-flight cap. It never reached the service, so a

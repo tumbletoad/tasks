@@ -138,8 +138,8 @@ export function codexAppEngines(input: HostsInput): string[] {
 // `secret` reference) is not known here, so its instance is skipped as `secret_home`.
 
 /** The T3 drivers whose agents TTasks registers its tools for and opens tasks in. */
-export const T3_AGENT_DRIVERS = { codex: "codex", claudeAgent: "claude-code" } as const;
-export type T3AgentDriver = keyof typeof T3_AGENT_DRIVERS;
+const T3_AGENT_DRIVERS = { codex: "codex", claudeAgent: "claude-code" } as const;
+type T3AgentDriver = keyof typeof T3_AGENT_DRIVERS;
 
 /** T3's other built-in drivers: their agents are not TTasks's, so they are passed over quietly. */
 const T3_OTHER_DRIVERS: ReadonlySet<string> = new Set([
@@ -206,7 +206,7 @@ export interface T3Home {
 }
 
 /** T3's own folder: T3CODE_HOME when the environment names an absolute one, else `~/.t3`. */
-export function t3Folder(input: HostsInput): string {
+function t3Folder(input: HostsInput): string {
   return absolute(input, "T3CODE_HOME") ?? pathOf(input.platform).join(input.userHome, ".t3");
 }
 
