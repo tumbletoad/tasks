@@ -4,9 +4,7 @@ import { EFFORT_LEVELS } from "@ttasks/contracts/preferences";
 
 export const MIRA = {
   name: "Mira",
-  slug: "mira",
   owner: "Mira Okafor",
-  refPrefix: "M",
   machine: { name: "mira-desktop", os: "linux" },
 } as const;
 

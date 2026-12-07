@@ -265,7 +265,7 @@ async function main(
     case "check-install": {
       const values = options(rest, { dist: str, from: str, work: str }, ["dist", "work"]);
       const { installCheck } = await import("./install-check.ts");
-      installCheck({
+      await installCheck({
         dist: values.dist ?? "",
         ...(values.from === undefined ? {} : { from: values.from }),
         work: values.work ?? "",

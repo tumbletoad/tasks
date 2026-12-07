@@ -212,6 +212,8 @@ export interface WorldOptions {
    * own clock moved alike.
    */
   readonly clock?: boolean;
+  /** Mira's space without its project "Odd corners" and the awkward rows in it. */
+  readonly oddCorners?: false;
 }
 
 /** The T3 Code instance of a world with T3. */
@@ -276,7 +278,11 @@ export async function startWorld(
     const home = worldHome(temp);
     const spacesRoot = join(temp.root, "spaces");
     mkdirSync(spacesRoot, { recursive: true });
-    const seeded = await seedMira(spacesRoot, { tasks: 12, os: OS });
+    const seeded = await seedMira(spacesRoot, {
+      tasks: 12,
+      machine: { os: OS },
+      oddCorners: options.oddCorners !== false,
+    });
 
     // The service's machine is the seeded space's authority, so the space opens for writing.
     const opened = openSpace(await checkedDriver(), seeded.folder, { role: "reader" });
@@ -336,8 +342,7 @@ export async function startWorld(
       const copy = await seedMira(root, {
         seed: `scaled-${String(i)}`,
         tasks: 1,
-        os: OS,
-        machineId: machine,
+        machine: { id: machine, os: OS },
       });
       await setScales(copy.folder, { id: machine, name: "mira-desktop", os: OS }, scales);
       const read = openSpace(await checkedDriver(), copy.folder, { role: "reader" });

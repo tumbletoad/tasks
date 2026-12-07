@@ -11,6 +11,7 @@
     "./http/shared": "./src/http/shared.ts",
     "./install": "./src/install/index.ts",
     "./mac-app": "./src/install/mac-app.ts",
+    "./machine": "./src/hub/machine.ts",
     "./zprofile": "./src/install/zprofile.ts",
     "./mcp": "./src/mcp/index.ts",
     "./paths": "./src/hub/paths.ts",

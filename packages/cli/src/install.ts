@@ -1,4 +1,4 @@
-// `ttasks install --finish [--created <path>]...`:
+// `ttasks install --finish [--created <path>]... [--sample]`:
 // the install scripts' hand-over to the version they have verified and renamed into
 // `<root>/versions/<v>/`, run through that version's own version-local launcher. Authenticity was
 // settled by the script before anything from the archive ran; this is the
@@ -17,12 +17,17 @@
 //   5. when this install's service runs another version, the last lines say so and name the
 //      restart. A person at a terminal is asked once whether to restart it now: a restart ends
 //      background runs, so it never happens unasked,
-//   6. the daily install's first install opens the window, as its Start menu or app grid entry
+//   6. with --sample, a test or rehearsal build makes the space "Sample" in <spaces>/sample, unless
+//      that folder is there already; a release build carries no sample and refuses --sample before
+//      the self-test,
+//   7. the daily install's first install opens the window, as its Start menu or app grid entry
 //      does. An update or a repair opens nothing.
 // It loads the service's install code, and with it storage, only for this command.
 import { existsSync, readdirSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { terminalStyle, type TerminalStyle } from "@ttasks/brand/terminal";
+import { makeDir } from "@ttasks/files";
 import { shellLine } from "@ttasks/launch";
 import type { ServiceInstalled } from "@ttasks/service/install";
 import { hostFacts, type Layout } from "@ttasks/service/paths";
@@ -30,24 +35,62 @@ import type { Globals } from "./args.ts";
 import { candidateRows, versionChecks, type Check } from "./doctor.ts";
 import type { Io } from "./io.ts";
 import { openCommand, type OpenOptions } from "./open.ts";
-import { printUsage } from "./output.ts";
+import { printError, printUsage } from "./output.ts";
+import { loadSample } from "./sample.ts";
 import { windowApp } from "./window.ts";
 
-const INSTALL_USAGE = `${CLI_NAME} install --finish [--created <path>]...: the install scripts run it, through the new version's own launcher.`;
+const INSTALL_USAGE = `${CLI_NAME} install --finish [--created <path>]... [--sample]: the install scripts run it, through the new version's own launcher.`;
 
-function parse(args: readonly string[]): { created: string[] } | undefined {
+function parse(args: readonly string[]): { created: string[]; sample: boolean } | undefined {
   const created: string[] = [];
   let finish = false;
+  let sample = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     const value = args[i + 1];
     if (arg === "--finish" && !finish) finish = true;
+    else if (arg === "--sample" && !sample) sample = true;
     else if (arg === "--created" && value !== undefined) {
       created.push(value);
       i += 1;
     } else return undefined;
   }
-  return finish ? { created } : undefined;
+  return finish ? { created, sample } : undefined;
+}
+
+/** The sample's folder, and whether this install made it or found it there already. */
+type SampleMade =
+  | { readonly folder: string; readonly made: boolean }
+  | { readonly folder: string; readonly failed: string };
+
+/**
+ * Makes the space "Sample" in `<spaces>/sample`, as this machine's own, with history up to the day
+ * before now. A folder of that name that is there already, whoever made it, stays as it is.
+ */
+async function makeSample(
+  generator: NonNullable<typeof loadSample>,
+  layout: Pick<Layout, "spaces" | "state">,
+  platform: NodeJS.Platform,
+  version: string,
+): Promise<SampleMade> {
+  const folder = join(layout.spaces, "sample");
+  if (existsSync(folder)) return { folder, made: false };
+  try {
+    const { seedMira } = await generator();
+    const { loadOrCreateMachine } = await import("@ttasks/service/machine");
+    makeDir(layout.spaces);
+    const { machine } = loadOrCreateMachine(layout.state, platform);
+    await seedMira(layout.spaces, {
+      name: "Sample",
+      now: Date.now(),
+      fresh: true,
+      machine,
+      appVersion: version,
+    });
+    return { folder, made: true };
+  } catch (error) {
+    return { folder, failed: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /** Removes the layout's `<state>/tmp` and `<state>` when this run made them and they are empty again. */
@@ -70,6 +113,13 @@ export async function installCommand(
   const { versionFolder } = options;
   const parsed = parse(args);
   if (parsed === undefined) return printUsage(io, globals.json, INSTALL_USAGE);
+  if (parsed.sample && loadSample === undefined) {
+    return printError(io, globals.json, {
+      code: "invalid_input",
+      message:
+        "This is a release, which makes no sample space: --sample is for a test or rehearsal build. Nothing was installed.",
+    });
+  }
   if (versionFolder === undefined) {
     return printUsage(
       io,
@@ -139,6 +189,11 @@ export async function installCommand(
     }
     throw error;
   }
+  // The install is done: a sample that cannot be made is said, and the install still succeeds.
+  const sample =
+    parsed.sample && loadSample !== undefined
+      ? await makeSample(loadSample, target.layout, io.platform, finished.version)
+      : undefined;
   const running = await service?.running();
   const pending = running !== undefined && running !== finished.version;
   if (globals.json) {
@@ -153,6 +208,7 @@ export async function installCommand(
           install_id: finished.installId,
           command: finished.command,
         },
+        ...(sample === undefined ? {} : { sample }),
         ...(pending ? { service: { version: running, restart_needed: true } } : {}),
       })}\n`,
     );
@@ -179,6 +235,7 @@ export async function installCommand(
           .includes(target.layout.bin),
         window: windowApp(versionFolder, io) !== undefined,
         ...(finished.mac === undefined ? {} : { mac: finished.mac }),
+        ...(sample === undefined ? {} : { sample }),
         service: daily && service !== undefined ? await service.install() : undefined,
       },
       style,
@@ -239,13 +296,26 @@ export interface InstalledFacts {
     readonly copy: "absent" | "current" | "stale" | "foreign" | "placed";
     readonly pathLine: "on_path" | "added" | "present" | "not_added";
   };
+  /** The sample, when the install was asked for one. */
+  readonly sample?: SampleMade;
   /** The service install's result; undefined when it did not run. */
   readonly service: ServiceSetUp | undefined;
 }
 
+function sampleText(sample: SampleMade, style: TerminalStyle): string {
+  const folder = style.dim(sample.folder);
+  if ("failed" in sample) {
+    return style.warn(`could not be made in ${sample.folder}: ${sample.failed}`);
+  }
+  return sample.made
+    ? `${folder}, to try this build on: "Found on this computer" offers it`
+    : `${folder} is there already, so it stays as it is and no new sample was made`;
+}
+
 /**
  * The end of an install: the result first, then one aligned row each for how to open it, when it
- * starts, the command, the data and the removal, then what was checked.
+ * starts, the command, the data, the sample when one was asked for and the removal, then what was
+ * checked.
  */
 export function installedMessage(facts: InstalledFacts, style: TerminalStyle): string {
   // On macOS the command is on the PATH by its name only through the PATH line.
@@ -285,6 +355,9 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
         : [style.command(command)],
     ],
     ["Data", [`${style.dim(facts.data)}, and backups in ${style.dim(facts.backups)}`]],
+    ...(facts.sample === undefined
+      ? []
+      : [["Sample", [sampleText(facts.sample, style)]] as [string, string[]]]),
     ["Remove", [`${typed("uninstall")}, which keeps your data and backups`]],
   ];
   return [

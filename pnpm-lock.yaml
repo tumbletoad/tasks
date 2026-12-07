@@ -321,6 +321,9 @@ importers:
       '@ttasks/launch':
         specifier: workspace:*
         version: link:../launch
+      '@ttasks/sample':
+        specifier: workspace:*
+        version: link:../sample
       '@ttasks/service':
         specifier: workspace:*
         version: link:../service
@@ -328,9 +331,6 @@ importers:
       '@ttasks/runs':
         specifier: workspace:*
         version: link:../runs
-      '@ttasks/sample':
-        specifier: workspace:*
-        version: link:../sample
       '@ttasks/storage':
         specifier: workspace:*
         version: link:../storage

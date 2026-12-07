@@ -152,6 +152,15 @@ module.exports = {
       to: { path: "^packages/testkit/" },
     },
     {
+      name: "sample-only-through-its-loader",
+      comment:
+        "Shipped code reaches the sample's generator only through the CLI's loader, which a " +
+        "release build replaces, so that a release carries none of it (scripts/build/bundle.ts).",
+      severity: "error",
+      from: { pathNot: `(${TEST_CODE}|^packages/sample/|^packages/cli/src/sample\\.ts$)` },
+      to: { path: "^packages/sample/" },
+    },
+    {
       name: "no-circular",
       comment: "Circular imports hide layering mistakes.",
       severity: "error",

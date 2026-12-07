@@ -3,7 +3,7 @@
 # Rendered from scripts/install/install.sh by scripts/install/render.ts (@@BUILD_KIND@@ build).
 # Do not edit it: the release keys below are what it trusts.
 #
-# Usage: sh install-@@VERSION@@.sh --source <folder> [--root <folder>] [--verifier <tool>]
+# Usage: sh install-@@VERSION@@.sh --source <folder> [--root <folder>] [--verifier <tool>] [--sample]
 #
 #   --source <folder>  the release files, in one local folder: @@PRODUCT@@-@@VERSION@@-<platform>.tar.gz,
 #                      SHA256SUMS, SHA256SUMS.sig and SHA256SUMS.sshsig.
@@ -18,6 +18,10 @@
 #   --verifier <tool>  ssh-keygen or openssl: the tool that checks the signature. Default:
 #                      ssh-keygen (OpenSSH 8.1 or later) when it is there, else openssl (3.0 or
 #                      later). Each accepts only a signature by a key pinned below.
+#   --sample           a test or rehearsal build also makes a space to try it on, "Sample" in
+#                      spaces/sample of the data, unless that folder is there already. A release
+#                      refuses it. A sample cut off halfway (the install killed) leaves a hidden
+#                      .sample.creating-* folder there, which nothing opens or removes.
 #
 # What it needs, all part of a usual Linux or macOS: a POSIX sh, uname, id, mkdir, mktemp, cp, mv,
 # ln, rm, rmdir, cat, wc, cut, tail, tr, sed, awk, grep, find, sort, cmp, readlink, base64, gzip and
@@ -160,8 +164,13 @@ fi
 source_dir=''
 root=${@@HOME_VAR@@:-}
 verifier=''
+sample=''
 while [ $# -gt 0 ]; do
   case $1 in
+    --sample)
+      sample=1
+      shift
+      ;;
     --source | --root | --verifier)
       [ $# -ge 2 ] || fail "$1 needs a value"
       case $1 in
@@ -171,7 +180,7 @@ while [ $# -gt 0 ]; do
       esac
       shift 2
       ;;
-    *) fail "unknown argument (usage: sh install-$VERSION.sh --source <folder> [--root <folder>] [--verifier ssh-keygen|openssl])" ;;
+    *) fail "unknown argument (usage: sh install-$VERSION.sh --source <folder> [--root <folder>] [--verifier ssh-keygen|openssl] [--sample])" ;;
   esac
 done
 [ -n "$source_dir" ] || fail '--source <folder> is required: the folder with the release files.'
@@ -717,6 +726,7 @@ set -- install --finish
 [ -z "$versions_new" ] || set -- "$@" --created versions
 [ -z "$target_new" ] || set -- "$@" --created "versions/$VERSION"
 [ -z "$marker_new" ] || set -- "$@" --created home.marker
+[ -z "$sample" ] || set -- "$@" --sample
 if "$target/bin/$PRODUCT" "$@" 9<&-; then
   :
 else

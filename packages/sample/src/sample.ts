@@ -1,5 +1,5 @@
 // The Mira sample space, through the tree's own writer: fixture text only, for the invented Mira
-// Okafor and her space "Mira" with reference prefix M. Deterministic in what it holds: the same
+// Okafor and her space, "Mira" unless named otherwise. Deterministic in what it holds: the same
 // seed, size and day give the same projects, tasks, words, people, instants, sources, folders,
 // launches and runs on every machine. The IDs the tree's writer makes itself (its commits and
 // changes) are its own.
@@ -29,6 +29,7 @@ import {
   type Credential,
   type Id,
   type IdPrefix,
+  type MachineInfo,
   type RunResultRow,
   type WriteResult,
 } from "@ttasks/storage";
@@ -94,13 +95,20 @@ export interface MiraOptions {
   fresh?: boolean;
   /** The app version written into space.json. */
   appVersion?: string;
-  /** The space's authority machine. Default: one drawn from the seed. */
-  machineId?: Id<"m">;
   /**
-   * The authority machine's OS, which its folders take the form of. A service that runs as that
-   * machine on another OS cannot give anything a folder. Default: Linux.
+   * The space's name. Its folder is the name in lower case, and its references start with the
+   * name's first letter. Default: Mira.
    */
-  os?: "linux" | "macos" | "windows";
+  name?: string;
+  /**
+   * The space's authority machine, as far as given: its ID (default: drawn from the seed), the name
+   * it registers in the space (default: mira-desktop) and its OS, which its folders take the form
+   * of (default: Linux). A service that runs as that machine on another OS cannot give anything a
+   * folder.
+   */
+  machine?: Partial<MachineInfo>;
+  /** Whether it holds the project "Odd corners" with its awkward rows. Default: true. */
+  oddCorners?: boolean;
 }
 
 export interface SeededSpace {
@@ -124,7 +132,7 @@ interface Command {
 }
 
 /**
- * Builds the Mira sample as a tree space at `<spacesRoot>/mira`. The folder must not exist yet. It
+ * Builds the Mira sample as a tree space at `<spacesRoot>/<its name in lower case>`. The folder must not exist yet. It
  * is built in a hidden folder beside it and moved into place once closed, so the folder never holds
  * part of a sample: one that an interrupted run leaves is named as a create's leftover. Returns the
  * folder and the rows per table.
@@ -137,14 +145,15 @@ export async function seedMira(
   if (!Number.isSafeInteger(taskCount) || taskCount < 1 || taskCount > MAX_TASKS) {
     throw new RangeError(`tasks is an integer from 1 to ${String(MAX_TASKS)}`);
   }
-  const folder = join(spacesRoot, MIRA.slug);
+  const slug = (options.name ?? MIRA.name).toLowerCase();
+  const folder = join(spacesRoot, slug);
   if (existsSync(folder)) throw new StorageError("SPACE_EXISTS", "A space folder is already there");
   // A space's folder is named by its slug, so the sample is built under a hidden folder.
-  const hidden = join(spacesRoot, `.${MIRA.slug}.creating-${randomBytes(8).toString("hex")}`);
+  const hidden = join(spacesRoot, `.${slug}.creating-${randomBytes(8).toString("hex")}`);
   try {
     makeDir(hidden, 0o700, { recursive: false });
-    const seeded = await fill(join(hidden, MIRA.slug), taskCount, options);
-    moveIntoPlace(join(hidden, MIRA.slug), folder);
+    const seeded = await fill(join(hidden, slug), taskCount, options);
+    moveIntoPlace(join(hidden, slug), folder);
     return { ...seeded, folder };
   } finally {
     rmSync(hidden, { recursive: true, force: true });
@@ -166,13 +175,14 @@ async function fill(
   const driver = await checkedDriver();
   // Drawn either way, so a given machine changes nothing else the seed draws.
   const drawn = newId("m", random);
-  const machine = options.machineId ?? drawn;
-  const os = options.os ?? MIRA.machine.os;
+  const machine = options.machine?.id ?? drawn;
+  const os = options.machine?.os ?? MIRA.machine.os;
+  const name = options.name ?? MIRA.name;
   const version = options.appVersion === undefined ? {} : { appVersion: options.appVersion };
   const created = createSpace(driver, folder, {
-    name: MIRA.name,
+    name,
     ownerLabel: MIRA.owner,
-    refPrefix: MIRA.refPrefix,
+    refPrefix: name.charAt(0).toUpperCase(),
     machineId: machine,
     now: () => start,
     // Drawn from the seed either way, so fresh IDs change nothing else the seed draws.
@@ -190,7 +200,11 @@ async function fill(
   conn.pragma("synchronous", "OFF");
   // Every commit is some minutes after the one before.
   let now = start;
-  const writer = new TreeSpaceWriter(conn, { id: machine, name: MIRA.machine.name, os }, () => now);
+  const writer = new TreeSpaceWriter(
+    conn,
+    { id: machine, name: options.machine?.name ?? MIRA.machine.name, os },
+    () => now,
+  );
   try {
     writer.registerMachine();
     const credential = (
@@ -605,37 +619,39 @@ async function fill(
 
     // A project of awkward rows: long, in other scripts, with emoji and marks, a description with
     // all of Markdown, a chain of subtasks and a task with many notes.
-    const odd = id("p");
-    send(human, { command: "project.make", input: { id: odd, title: ODD_CORNERS } });
-    send(human, {
-      command: "tasks.add",
-      input: { tasks: ODD_TASKS.map((task) => ({ id: id("t"), ...task, under: odd })) },
-    });
-    let parent: string = odd;
-    for (const title of NESTED) {
-      const nested = id("t");
+    if (options.oddCorners !== false) {
+      const odd = id("p");
+      send(human, { command: "project.make", input: { id: odd, title: ODD_CORNERS } });
       send(human, {
         command: "tasks.add",
-        input: { tasks: [{ id: nested, title, under: parent }] },
+        input: { tasks: ODD_TASKS.map((task) => ({ id: id("t"), ...task, under: odd })) },
       });
-      parent = nested;
-    }
-    const busy = id("t");
-    send(human, {
-      command: "tasks.add",
-      input: { tasks: [{ id: busy, title: MANY_NOTES.title, under: odd }] },
-    });
-    for (let n = 1; n <= MANY_NOTES.count; n += 1) {
-      const agent = rng.chance(0.5);
-      now += rng.range(1, 30) * 60_000;
-      note(
-        agent ? rng.pick(agents) : human,
-        busy,
-        agent
-          ? { body: `${String(n)}. ${rng.pick(LOGS)}`, kind: rng.pick(LOG_KINDS) }
-          : { body: `${String(n)}. ${rng.pick(NOTES)}`, kind: "note" },
-        id("op").slice(3),
-      );
+      let parent: string = odd;
+      for (const title of NESTED) {
+        const nested = id("t");
+        send(human, {
+          command: "tasks.add",
+          input: { tasks: [{ id: nested, title, under: parent }] },
+        });
+        parent = nested;
+      }
+      const busy = id("t");
+      send(human, {
+        command: "tasks.add",
+        input: { tasks: [{ id: busy, title: MANY_NOTES.title, under: odd }] },
+      });
+      for (let n = 1; n <= MANY_NOTES.count; n += 1) {
+        const agent = rng.chance(0.5);
+        now += rng.range(1, 30) * 60_000;
+        note(
+          agent ? rng.pick(agents) : human,
+          busy,
+          agent
+            ? { body: `${String(n)}. ${rng.pick(LOGS)}`, kind: rng.pick(LOG_KINDS) }
+            : { body: `${String(n)}. ${rng.pick(NOTES)}`, kind: "note" },
+          id("op").slice(3),
+        );
+      }
     }
 
     conn.pragma("synchronous", "FULL");

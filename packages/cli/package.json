@@ -13,11 +13,11 @@
     "@ttasks/contracts": "workspace:*",
     "@ttasks/files": "workspace:*",
     "@ttasks/launch": "workspace:*",
+    "@ttasks/sample": "workspace:*",
     "@ttasks/service": "workspace:*"
   },
   "devDependencies": {
     "@ttasks/runs": "workspace:*",
-    "@ttasks/sample": "workspace:*",
     "@ttasks/storage": "workspace:*",
     "@ttasks/testkit": "workspace:*",
     "typescript": "6.0.3",

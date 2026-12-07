@@ -49,6 +49,8 @@ const files: Record<string, string> = {
   "packages/service/src/compose.ts": imports(STORAGE, "../../bridge/src/ok.ts", "tiny-pkg"),
   "packages/bridge/src/ok.ts": imports("node:net", CONTRACTS, "./own.ts"),
   "packages/bridge/src/own.ts": "export const o = 1;\n",
+  "packages/sample/src/index.ts": imports(STORAGE),
+  "packages/cli/src/sample.ts": imports("../../sample/src/index.ts"),
   "packages/bridge/src/types.ts":
     'import type { Readable } from "node:stream";\nexport type R = Readable;\n',
 
@@ -62,6 +64,7 @@ const files: Record<string, string> = {
   "packages/bridge/src/index.test.ts": imports(TESTKIT, STORAGE, "tiny-pkg"),
   "packages/service/src/index.test.ts": imports(TESTKIT),
   "tests/integration/space.test.ts": imports("../../packages/testkit/src/index.ts"),
+  "packages/service/test/sample.test.ts": imports("../../sample/src/index.ts"),
 
   // Production violations, one rule each.
   "packages/brand/src/index.ts": imports(STORAGE),
@@ -85,6 +88,7 @@ const files: Record<string, string> = {
   "packages/service/src/setup/run.ts": imports("node:child_process"),
   "packages/service/src/mcp/tools.ts": imports("../monitor/index.ts"),
   "packages/cli/src/agents.ts": imports("../../contracts/src/monitor.ts"),
+  "packages/cli/src/install.ts": imports("../../sample/src/index.ts"),
 
   // Violations that stay strict in tests.
   "packages/launch/src/index.test.ts": imports(STORAGE),
@@ -116,6 +120,7 @@ const expected = [
   "only-storage-node-sqlite: packages/service/src/sqlite.test.ts -> node:sqlite",
   "phone-only-contracts: apps/phone/src/uses-web.ts -> packages/web/src/index.ts",
   "phone-stays-in-the-app: packages/service/test/uses-phone.test.ts -> apps/phone/src/index.ts",
+  "sample-only-through-its-loader: packages/cli/src/install.ts -> packages/sample/src/index.ts",
   "testkit-only-from-tests: packages/service/src/kit.ts -> packages/testkit/src/index.ts",
   "web-only-contracts: packages/web/src/index-storage.ts -> packages/storage/src/index.ts",
 ];

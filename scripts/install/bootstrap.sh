@@ -16,7 +16,8 @@
 #      and the archive against SHA256SUMS before anything from the archive runs, and changes
 #      nothing when a check fails. A first install ends with @@PRODUCT_NAME@@ open in its window
 #      when there is a display.
-# `--source <folder>` takes these files from a folder instead of the release page.
+# `--source <folder>` takes these files from a folder instead of the release page. `--sample`, for a
+# test or rehearsal build (`| sh -s -- --sample`), also makes a space to try it on.
 # Everything is in functions that the last line runs: a download cut off before it runs nothing.
 
 PRODUCT='@@PRODUCT@@'
@@ -78,6 +79,7 @@ main() {
   esac
 
   source_dir=''
+  sample=''
   while [ $# -gt 0 ]; do
     case $1 in
       --source)
@@ -85,7 +87,11 @@ main() {
         source_dir=$2
         shift 2
         ;;
-      *) fail "Unknown argument $1. The only one is --source <folder>." ;;
+      --sample)
+        sample=1
+        shift
+        ;;
+      *) fail "Unknown argument $1. The arguments are --source <folder> and --sample." ;;
     esac
   done
 
@@ -103,12 +109,14 @@ main() {
     fail "$INSTALLER is not the installer of this release. Nothing was installed."
   for name in "$ARCHIVE" SHA256SUMS SHA256SUMS.sig SHA256SUMS.sshsig; do fetch "$name"; done
 
+  set -- --source "$work"
+  [ -z "$sample" ] || set -- "$@" --sample
   # The installer reads its questions from the terminal, never from this script's own input,
   # which is the script itself when it is piped into sh.
   if (: < /dev/tty) 2> /dev/null; then
-    sh "$work/$INSTALLER" --source "$work" < /dev/tty
+    sh "$work/$INSTALLER" "$@" < /dev/tty
   else
-    sh "$work/$INSTALLER" --source "$work" < /dev/null
+    sh "$work/$INSTALLER" "$@" < /dev/null
   fi
 }
 

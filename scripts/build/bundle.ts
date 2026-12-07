@@ -24,7 +24,9 @@
 //   - the build identity: CLI_BUILD, the service's BUILD, storage's app version, BRIDGE_BUILD and
 //     SHIM_BUILD;
 //   - the worker entries: `new URL("./entry.ts", import.meta.url)` and its kind become the worker's
-//     bundle file; the bridge's offline file becomes the one beside lib/bridge.mjs.
+//     bundle file; the bridge's offline file becomes the one beside lib/bridge.mjs;
+//   - a release's CLI has no sample generator: its loader becomes undefined, and the build fails if
+//     any file of packages/sample is still among its inputs.
 // A guard then refuses any other use of import.meta (a module URL, dirname, filename, main) or of
 // __dirname in a bundled source file: a bundle that starts but cannot find a module file of its
 // own is the classic failure here. That guard is the early, friendly one; the rule itself is
@@ -38,6 +40,7 @@ import { join, posix, relative } from "node:path";
 import * as esbuild from "esbuild";
 import ts from "typescript";
 import { ENV_PREFIX, PRODUCT_ID } from "../../packages/brand/src/index.ts";
+import { isTestVersion } from "../release/version.ts";
 
 export interface BuildIdentity {
   readonly version: string;
@@ -181,7 +184,17 @@ export function testReleaseEdits(keys: readonly string[]): SourceEdit[] {
   ];
 }
 
-/** The edits of the split build (lib/chunks/): the build identity and the worker entries. */
+/** A release carries no sample: only a test or rehearsal build makes one on install. */
+const NO_SAMPLE: SourceEdit = {
+  file: "packages/cli/src/sample.ts",
+  find: '() =>\n  import("@ttasks/sample");',
+  replace: "undefined;",
+};
+
+/**
+ * The edits of the split build (lib/chunks/): the build identity, the worker entries, and for a
+ * release no sample.
+ */
 export function chunkEdits(id: BuildIdentity): SourceEdit[] {
   return [
     {
@@ -205,6 +218,7 @@ export function chunkEdits(id: BuildIdentity): SourceEdit[] {
       find: w.find,
       replace: `new URL(${literal(`./${w.name}.mjs`)}, import.meta.url)`,
     })),
+    ...(isTestVersion(id.version) ? [] : [NO_SAMPLE]),
   ];
 }
 
@@ -722,6 +736,10 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
         : [trustEdit(options.trustKeys), ...testReleaseEdits(options.trustKeys)]),
     ],
   );
+  const sample = Object.keys(chunks.inputs).filter((i) => i.startsWith("packages/sample/"));
+  if (!isTestVersion(identity.version) && sample.length > 0) {
+    fail("a release's CLI build holds the sample generator", sample);
+  }
   const bridge = await run(
     "the bridge's build",
     root,

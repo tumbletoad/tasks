@@ -5,11 +5,29 @@
 // product carries. A release must pass (and is current already). A rehearsal must be refused:
 // no product trusts its key, so nothing a rehearsal made can pass for a release.
 //
+// An install without --sample makes no sample space. A release's install refuses --sample. A
+// rehearsal's install with it makes the space "Sample", which the installed product opens and
+// reads a task from: through a service of that install's own, which the check starts with `serve`
+// (never through the OS) and stops again, because only a service opens a space. It asks that
+// service to open the sample as a person at a terminal does, then reads with the command.
+//
 // Every install goes into <work>, which must not exist. Nothing outside it is written: no PATH,
-// profile, start-up entry or registry value, and no service is started.
-import { existsSync, mkdirSync } from "node:fs";
+// profile, start-up entry or registry value, and no other service is started.
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import { openRpc, parseKey } from "../../packages/bridge/src/protocol/index.ts";
+import { KEY_FILE } from "../../packages/service/src/hub/key.ts";
+import { canonicalStatePath, installId } from "../../packages/service/src/hub/paths.ts";
+import {
+  probeService,
+  processAlive,
+  readServiceRecord,
+  shutdownService,
+} from "../../packages/service/src/install/context.ts";
 import { RELEASE_PUBLIC_KEYS } from "../../packages/service/src/version/release-keys.ts";
+import { testEnv } from "../../packages/testkit/src/env.ts";
 import { TEST_KEY_FILE } from "../build/signing.ts";
 import {
   checkInstalled,
@@ -67,7 +85,96 @@ function productVerifies(root: string, release: Release, rehearsal: boolean): st
   return "the installed product verifies the archive's signature and hashes with its own keys";
 }
 
-export function installCheck(options: InstallCheck): void {
+/** The sample space's folder in an install's data. */
+const sampleOf = (root: string): string => join(root, "spaces", "sample");
+
+/**
+ * Opens the sample with the installed product and reads its first task, through a service of the
+ * install's own that this starts and stops again.
+ */
+async function sampleReads(root: string, release: Release): Promise<void> {
+  const stable = stableCommand(root);
+  const state = join(root, "state");
+  const id = installId(canonicalStatePath(realpathSync.native(state), process.platform));
+  const env = testEnv();
+  const service = spawn(stable, ["serve"], {
+    env,
+    stdio: "ignore",
+    windowsHide: true,
+    // The stable launcher gives the service a hidden console of its own.
+    detached: true,
+  });
+  const exited = new Promise<number | null>((done) => service.once("exit", done));
+  try {
+    const end = Date.now() + 90_000;
+    for (;;) {
+      const probe = await probeService(state, id, env, 5_000);
+      if (probe.answers && probe.status.state === "ready") break;
+      const code = await Promise.race([exited, pause(200).then(() => "running" as const)]);
+      if (code !== "running") throw new Error(`the installed service exited ${String(code)}`);
+      if (Date.now() > end) throw new Error("the installed service did not become ready");
+    }
+    // `space open` is the person's own, at a terminal, which this check has none of.
+    const endpoint = readServiceRecord(state)?.endpoint;
+    if (endpoint === undefined) throw new Error("the installed service names no endpoint");
+    const session = await openRpc({
+      path: endpoint,
+      key: parseKey(readFileSync(join(state, KEY_FILE), "utf8")),
+      client: {
+        kind: "cli",
+        version: release.version,
+        build: release.build,
+        pid: process.pid,
+        package: null,
+        tty: { stdin: true, stdout: true },
+      },
+      context: { env: {} },
+    });
+    try {
+      await session.call("space/open", { path: sampleOf(root) });
+    } finally {
+      session.close();
+    }
+    const read = runProgram(stable, ["show", "S-1", "--space", "Sample", "--json"]);
+    if (read.status !== 0 || !read.stdout.includes('"title"')) {
+      throw new Error(`the installed product reads no task from the sample${shown(read)}`);
+    }
+  } finally {
+    const pid = readServiceRecord(state)?.pid;
+    await shutdownService(state, id, env, 10_000);
+    const end = Date.now() + 20_000;
+    while (pid !== undefined && processAlive(pid) && Date.now() < end) await pause(100);
+    if (pid !== undefined && processAlive(pid)) process.kill(pid, "SIGKILL");
+    if (service.exitCode === null && service.signalCode === null) service.kill("SIGKILL");
+  }
+}
+
+/** A rehearsal makes the sample when asked and the product reads it; a release refuses to. */
+async function sampleChecked(release: Release, rehearsal: boolean, fresh: string, work: string) {
+  if (!rehearsal) {
+    const refused = join(work, "refused");
+    const ran = runInstaller(release, {
+      env: { [HOME_VAR]: refused },
+      within: work,
+      sample: true,
+    });
+    if (ran.status === 0 || !/makes no sample space/.test(ran.stderr)) {
+      throw new Error(`the release's install does not refuse --sample${shown(ran)}`);
+    }
+    if (existsSync(sampleOf(refused))) throw new Error("the release's install made a sample");
+    return "the release's install refuses --sample";
+  }
+  const env = { [HOME_VAR]: fresh };
+  checkInstalled(fresh, release, runInstaller(release, { env, within: work, sample: true }));
+  const manifest = JSON.parse(readFileSync(join(sampleOf(fresh), "space.json"), "utf8")) as {
+    name?: unknown;
+  };
+  if (manifest.name !== "Sample") throw new Error("the install with --sample made no sample");
+  await sampleReads(fresh, release);
+  return "the install with --sample makes the sample, which the installed product opens and reads";
+}
+
+export async function installCheck(options: InstallCheck): Promise<void> {
   const log = options.log ?? (() => undefined);
   const work = resolve(options.work);
   if (existsSync(work)) throw new Error(`${work} exists: the check makes its work folder itself.`);
@@ -85,7 +192,9 @@ export function installCheck(options: InstallCheck): void {
     runInstaller(release, { env: { [HOME_VAR]: fresh }, within: work }),
   );
   log(`installed fresh into ${fresh}`);
+  if (existsSync(sampleOf(fresh))) throw new Error("the install without --sample made a sample");
   log(productVerifies(fresh, release, rehearsal));
+  log(await sampleChecked(release, rehearsal, fresh, work));
 
   if (options.from === undefined) return;
   const previous = signedRelease(resolve(options.from), join(work, "previous-scripts")).release;
