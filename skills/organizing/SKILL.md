@@ -13,6 +13,6 @@ piece of work with an end.
   task in the Inbox and tell the user which project you would add.
 - When a task is the same work as another active task, say so to the user and change neither.
 - While sorting, leave priority, due dates, focus and completion alone unless the user asks.
-- Change only the groups the user asked about.
+- Change only the projects the user asked about.
 - End with a short list: what you filed where, what you created or changed, and what you left for
   the user.
