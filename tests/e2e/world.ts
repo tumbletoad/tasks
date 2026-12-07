@@ -28,7 +28,8 @@ import { homeFolder, hostFacts } from "../../packages/service/src/hub/paths.ts";
 import { agentHomeOf } from "../../packages/service/src/setup/agents.ts";
 import { post } from "../../packages/service/test/http-client.ts";
 import { classSession } from "../../packages/service/test/ops-helpers.ts";
-import { checkedDriver, seedMira } from "../../packages/testkit/src/index.ts";
+import { seedMira } from "../../packages/sample/src/index.ts";
+import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import {
   addBulkTasks,
   addFinishedTasks,

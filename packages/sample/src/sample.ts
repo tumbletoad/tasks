@@ -1,20 +1,30 @@
 // The Mira sample space, through the tree's own writer: fixture text only, for the invented Mira
 // Okafor and her space "Mira" with reference prefix M. Deterministic in what it holds: the same
-// seed and size give the same projects, tasks, words, people, instants, sources, folders, launches
-// and runs on every machine. The IDs the tree's writer makes itself (its commits and changes) are
-// its own.
+// seed, size and day give the same projects, tasks, words, people, instants, sources, folders,
+// launches and runs on every machine. The IDs the tree's writer makes itself (its commits and
+// changes) are its own.
 //
 // Every row comes from a request through the writer, as a person, an agent or the page sends it:
 // two projects at the top with their projects, the tasks with their first source and note, the
 // agents' log entries, Mira's edits and check-offs, her wrap-up of the first task, the folders of
-// the portal project and of that task, two launches and two runs.
+// the portal project and of that task, two launches and two runs; then a knowledge page, a
+// routine, a page and a task with its run in the Trash, and the project "Odd corners" with
+// awkward rows, so that one sample puts every table through an upgrade.
+import { getRandomValues, randomBytes } from "node:crypto";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { makeDir } from "@ttasks/files";
 import type { IntentState } from "@ttasks/contracts/launches";
 import {
+  CheckedDriver,
   createSpace,
+  DEFAULT_DRIVER,
   isSearchObject,
+  loadDriver,
+  moveIntoPlace,
   newId,
   openSpace,
+  StorageError,
   TreeSpaceWriter,
   type Credential,
   type Id,
@@ -22,28 +32,90 @@ import {
   type RunResultRow,
   type WriteResult,
 } from "@ttasks/storage";
+import type { RunState } from "@ttasks/contracts/runs";
+import { Rng } from "./rng.ts";
 import {
   CONTEXTS,
-  checkedDriver,
   day,
-  DEFAULT_SEED,
-  DEFAULT_TASKS,
   EFFORTS,
   LOG_KINDS,
   LOGS,
-  MAX_TASKS,
+  MANY_NOTES,
   MIRA,
+  NESTED,
   NOTES,
+  ODD_CORNERS,
+  ODD_TASKS,
   OUTCOMES,
+  PAGE,
+  ROUTINE,
   SOURCE_NUMBER_BASE,
   STATUSES,
   SUMMARIES,
   TITLES,
-  type MiraOptions,
-  type SeededSpace,
-} from "./mira.ts";
-import type { RunState } from "@ttasks/contracts/runs";
-import { Rng } from "./rng.ts";
+  TRASHED_PAGE,
+  TRASHED_TASK,
+} from "./text.ts";
+
+/** The default seed and size of `pnpm seed`. */
+export const DEFAULT_SEED = "mira";
+export const DEFAULT_TASKS = 24;
+export const MAX_TASKS = 2000;
+
+/** Where a test's sample starts its history, so that it holds the same dates on every day. */
+const FIXTURE_START = Date.UTC(2026, 10, 2, 8, 0, 0);
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * Where the history of a sample made at `now` starts: at eight in the morning, three days and two
+ * hours per task before it. The history takes about two days and an hour and a half per task, so
+ * it ends a day or more before `now`, and the person's own changes come after it.
+ */
+function startOf(now: number, tasks: number): number {
+  const lead = new Date(now - (72 + 2 * tasks) * HOUR_MS);
+  return Date.UTC(lead.getUTCFullYear(), lead.getUTCMonth(), lead.getUTCDate(), 8);
+}
+
+export interface MiraOptions {
+  seed?: string;
+  /** Tasks to generate, 1 to 2,000. */
+  tasks?: number;
+  /**
+   * The instant the sample is made: its history ends before it, and its due dates fall around it.
+   * Default: a test's sample, whose history starts on 2 November 2026.
+   */
+  now?: number;
+  /**
+   * IDs of its own for the space, its first incarnation and its two first actors, from the OS, as
+   * a space made by a person has; everything else is still drawn from the seed. Two samples with
+   * the same seed then never count as copies of one space.
+   */
+  fresh?: boolean;
+  /** The app version written into space.json. */
+  appVersion?: string;
+  /** The space's authority machine. Default: one drawn from the seed. */
+  machineId?: Id<"m">;
+  /**
+   * The authority machine's OS, which its folders take the form of. A service that runs as that
+   * machine on another OS cannot give anything a folder. Default: Linux.
+   */
+  os?: "linux" | "macos" | "windows";
+}
+
+export interface SeededSpace {
+  folder: string;
+  /** The space's authority machine, which registered itself on the first open. */
+  machine: Id<"m">;
+  /** Rows per table. */
+  counts: Record<string, number>;
+}
+
+let checked: Promise<CheckedDriver> | undefined;
+
+/** The default driver, through the start-up check, once per process. */
+const checkedDriver = (): Promise<CheckedDriver> =>
+  (checked ??= loadDriver(DEFAULT_DRIVER).then((driver) => CheckedDriver.check(driver)));
 
 /** One of the tree's commands, as a request names it. */
 interface Command {
@@ -52,44 +124,69 @@ interface Command {
 }
 
 /**
- * Builds the Mira sample as a tree space at `<spacesRoot>/mira`. The folder must not exist yet.
- * Returns the folder and the rows per table.
+ * Builds the Mira sample as a tree space at `<spacesRoot>/mira`. The folder must not exist yet. It
+ * is built in a hidden folder beside it and moved into place once closed, so the folder never holds
+ * part of a sample: one that an interrupted run leaves is named as a create's leftover. Returns the
+ * folder and the rows per table.
  */
 export async function seedMira(
   spacesRoot: string,
   options: MiraOptions = {},
 ): Promise<SeededSpace> {
-  const seed = options.seed ?? DEFAULT_SEED;
   const taskCount = options.tasks ?? DEFAULT_TASKS;
   if (!Number.isSafeInteger(taskCount) || taskCount < 1 || taskCount > MAX_TASKS) {
     throw new RangeError(`tasks is an integer from 1 to ${String(MAX_TASKS)}`);
   }
-  const rng = new Rng(`mira-tree:${seed}`);
+  const folder = join(spacesRoot, MIRA.slug);
+  if (existsSync(folder)) throw new StorageError("SPACE_EXISTS", "A space folder is already there");
+  // A space's folder is named by its slug, so the sample is built under a hidden folder.
+  const hidden = join(spacesRoot, `.${MIRA.slug}.creating-${randomBytes(8).toString("hex")}`);
+  try {
+    makeDir(hidden, 0o700, { recursive: false });
+    const seeded = await fill(join(hidden, MIRA.slug), taskCount, options);
+    moveIntoPlace(join(hidden, MIRA.slug), folder);
+    return { ...seeded, folder };
+  } finally {
+    rmSync(hidden, { recursive: true, force: true });
+  }
+}
+
+/** Builds the sample at `folder`, which must not exist yet, and closes it. */
+async function fill(
+  folder: string,
+  taskCount: number,
+  options: MiraOptions,
+): Promise<Omit<SeededSpace, "folder">> {
+  const rng = new Rng(`mira-tree:${options.seed ?? DEFAULT_SEED}`);
   const random = (bytes: Uint8Array): void => {
     rng.fill(bytes);
   };
   const id = <P extends IdPrefix>(prefix: P): Id<P> => newId(prefix, random);
-  const start = Date.UTC(2026, 10, 2, 8, 0, 0);
+  const start = options.now === undefined ? FIXTURE_START : startOf(options.now, taskCount);
   const driver = await checkedDriver();
   // Drawn either way, so a given machine changes nothing else the seed draws.
   const drawn = newId("m", random);
   const machine = options.machineId ?? drawn;
   const os = options.os ?? MIRA.machine.os;
   const version = options.appVersion === undefined ? {} : { appVersion: options.appVersion };
-  const created = createSpace(driver, join(spacesRoot, MIRA.slug), {
+  const created = createSpace(driver, folder, {
     name: MIRA.name,
     ownerLabel: MIRA.owner,
     refPrefix: MIRA.refPrefix,
     machineId: machine,
     now: () => start,
-    random,
+    // Drawn from the seed either way, so fresh IDs change nothing else the seed draws.
+    random: (bytes) => {
+      rng.fill(bytes);
+      if (options.fresh === true) getRandomValues(bytes);
+    },
     ...version,
   });
   const space = created.space.spaceId;
   const { conn } = openSpace(driver, created.folder, { role: "writer", ...version });
-  // No flush per commit while the sample is built: nobody uses the new folder before this returns,
-  // and a sample that a crash cut short is thrown away. FULL comes back before the close, whose
-  // checkpoint then flushes the finished sample once.
+  // No flush per commit while the sample is built: nobody uses the hidden folder, and a sample
+  // that a crash cut short is thrown away. FULL comes back before the close, whose checkpoint then
+  // flushes the finished sample once.
   conn.pragma("synchronous", "OFF");
   // Every commit is some minutes after the one before.
   let now = start;
@@ -437,6 +534,110 @@ export async function seedMira(
       true,
     );
 
+    // What the tasks above leave out. An agent writes the portal's release checklist, and Mira adds
+    // a line to it; she waters the garden every Saturday, and did once.
+    const writing = agents[1];
+    if (writing === undefined) throw new Error("no agent");
+    const checklist = id("pg");
+    send(writing, {
+      command: "page.create",
+      input: {
+        id: checklist,
+        on: portal.id,
+        title: PAGE.title,
+        brief: PAGE.brief,
+        body: PAGE.body,
+      },
+    });
+    send(human, { command: "page.append", input: { page: checklist, text: PAGE.added } });
+    const garden = projects[2];
+    if (garden === undefined) throw new Error("no project");
+    const routine = id("t");
+    send(human, { command: "routine.set", input: { id: routine, ...ROUTINE, under: garden.id } });
+    send(human, { command: "routine.done", input: { routine } }, true);
+
+    // A page and a task in the Trash: the task with the run that drafted what it asked for.
+    const home = areas[1];
+    if (home === undefined) throw new Error("no project");
+    const notes = id("pg");
+    send(human, { command: "page.create", input: { id: notes, on: home.id, ...TRASHED_PAGE } });
+    send(human, { command: "page.trash", input: { page: notes } });
+    const pricing = id("t");
+    send(human, {
+      command: "tasks.add",
+      input: { tasks: [{ id: pricing, title: TRASHED_TASK.title, under: portal.id }] },
+    });
+    const drafted = page("run.create", {
+      task: pricing,
+      instance: "claude-work",
+      adapter: "claude-print",
+      folder: null,
+      request: TRASHED_TASK.request,
+      brief_hash: "9a4c1e70".repeat(8),
+      permission: "full-access",
+      limits,
+    }) as Id<"ru">;
+    runStep(drafted, "queued", "starting");
+    runStep(drafted, "starting", "running", {
+      evidence: { pid: 52114, pid_started_at: now },
+    });
+    runStep(
+      drafted,
+      "running",
+      "succeeded",
+      {},
+      {
+        ok: true,
+        outcome: "success",
+        exit_code: 0,
+        signal: null,
+        native_id: null,
+        text: TRASHED_TASK.answer,
+        error: null,
+        usage: { input_tokens: 9_200, cached_input_tokens: 4_000, output_tokens: 1_300 },
+        app_tools: null,
+        declined: 0,
+        permission_denials: 0,
+        duration_ms: 198_000,
+      },
+    );
+    send(human, { command: "task.delete", input: { task: pricing } }, true);
+
+    // A project of awkward rows: long, in other scripts, with emoji and marks, a description with
+    // all of Markdown, a chain of subtasks and a task with many notes.
+    const odd = id("p");
+    send(human, { command: "project.make", input: { id: odd, title: ODD_CORNERS } });
+    send(human, {
+      command: "tasks.add",
+      input: { tasks: ODD_TASKS.map((task) => ({ id: id("t"), ...task, under: odd })) },
+    });
+    let parent: string = odd;
+    for (const title of NESTED) {
+      const nested = id("t");
+      send(human, {
+        command: "tasks.add",
+        input: { tasks: [{ id: nested, title, under: parent }] },
+      });
+      parent = nested;
+    }
+    const busy = id("t");
+    send(human, {
+      command: "tasks.add",
+      input: { tasks: [{ id: busy, title: MANY_NOTES.title, under: odd }] },
+    });
+    for (let n = 1; n <= MANY_NOTES.count; n += 1) {
+      const agent = rng.chance(0.5);
+      now += rng.range(1, 30) * 60_000;
+      note(
+        agent ? rng.pick(agents) : human,
+        busy,
+        agent
+          ? { body: `${String(n)}. ${rng.pick(LOGS)}`, kind: rng.pick(LOG_KINDS) }
+          : { body: `${String(n)}. ${rng.pick(NOTES)}`, kind: "note" },
+        id("op").slice(3),
+      );
+    }
+
     conn.pragma("synchronous", "FULL");
     const counts: Record<string, number> = {};
     for (const { name } of conn
@@ -446,7 +647,7 @@ export async function seedMira(
       if (isSearchObject(name, name)) continue;
       counts[name] = Number(conn.prepare(`SELECT count(*) AS n FROM ${name}`).get()?.["n"]);
     }
-    return { folder: created.folder, machine, counts };
+    return { machine, counts };
   } finally {
     writer.close();
   }

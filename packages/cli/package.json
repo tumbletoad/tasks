@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@ttasks/runs": "workspace:*",
+    "@ttasks/sample": "workspace:*",
     "@ttasks/storage": "workspace:*",
     "@ttasks/testkit": "workspace:*",
     "typescript": "6.0.3",

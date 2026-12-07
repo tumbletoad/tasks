@@ -328,6 +328,9 @@ importers:
       '@ttasks/runs':
         specifier: workspace:*
         version: link:../runs
+      '@ttasks/sample':
+        specifier: workspace:*
+        version: link:../sample
       '@ttasks/storage':
         specifier: workspace:*
         version: link:../storage
@@ -460,6 +463,22 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  packages/sample:
+    dependencies:
+      '@ttasks/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@ttasks/files':
+        specifier: workspace:*
+        version: link:../files
+      '@ttasks/storage':
+        specifier: workspace:*
+        version: link:../storage
+    devDependencies:
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
   packages/service:
     dependencies:
       '@modelcontextprotocol/server':
@@ -508,6 +527,9 @@ importers:
       '@ttasks/launcher-win':
         specifier: workspace:*
         version: link:../launcher-win
+      '@ttasks/sample':
+        specifier: workspace:*
+        version: link:../sample
       '@ttasks/testkit':
         specifier: workspace:*
         version: link:../testkit
@@ -545,9 +567,6 @@ importers:
       '@ttasks/bridge':
         specifier: workspace:*
         version: link:../bridge
-      '@ttasks/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       '@ttasks/storage':
         specifier: workspace:*
         version: link:../storage

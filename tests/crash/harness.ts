@@ -32,7 +32,7 @@ import { createSpace } from "../../packages/storage/src/space.ts";
 import { CheckedDriver } from "../../packages/storage/src/startup-check.ts";
 import { formatAsOf } from "../../packages/storage/src/write/request.ts";
 import { FIXTURE_MACHINE } from "../../packages/storage/test/fixture-requests.ts";
-import { Rng } from "../../packages/testkit/src/rng.ts";
+import { Rng } from "../../packages/sample/src/rng.ts";
 import { checkFolders, checkSpace } from "./checker.ts";
 import { Ledger, type LedgerStats, type Violation } from "./ledger.ts";
 import { buildPlan, chooseKill } from "./plan.ts";

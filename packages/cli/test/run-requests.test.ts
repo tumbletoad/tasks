@@ -16,7 +16,7 @@ import {
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { newId, type Id } from "@ttasks/storage";
-import { seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Session } from "../src/connect.ts";
 import { described } from "../src/runs.ts";

@@ -132,8 +132,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     // Restore these brings back the change's tasks, with one Undo for them.
     await change.getByRole("button", { name: "Restore these" }).click();
     await expect(toast(page)).toHaveText("2 tasks are back", { timeout: SLOW_MS });
-    await expect(page.locator("main li[data-task]")).toHaveCount(0, { timeout: SLOW_MS });
-    await expect(page.locator("main")).toContainText("The Trash is empty.");
+    for (const twin of twins) await expect(rowOf(page, twin)).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(change).toHaveCount(0);
 
     // A link to a task in the Trash opens it there, expanded and read-only, with Restore.
     await removeTasks(world, [one]);

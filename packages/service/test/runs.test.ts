@@ -16,7 +16,7 @@ import {
   type ProcessGroups,
   type ProbeResult,
 } from "@ttasks/runs";
-import { seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Logger } from "../src/hub/log.ts";
 import { startService, type RunningService, type StartOptions } from "../src/hub/service.ts";

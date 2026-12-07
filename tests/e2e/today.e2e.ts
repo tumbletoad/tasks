@@ -249,7 +249,8 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
     await picture(page, "today-flow.png", { fullPage: true });
     expect(await violations(page)).toEqual([]);
 
-    // A number leads to what it counts: Late to the search for what is overdue.
+    // A number leads to what it counts: Late to the search for what is overdue, the tasks and the
+    // routines.
     const todayView = `${world.origin}/s/${world.mira.id}/today`;
     await onOneDay(async (today, attempt) => {
       if (attempt > 1) await page.goto(todayView);
@@ -258,7 +259,9 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
       await late.click();
       await expect(page).toHaveURL(/\/search$/);
       await expect(page.getByRole("textbox", { name: "Search" })).toHaveValue("is:overdue");
-      await expect(page.locator("main li[data-key]")).toHaveCount(overdue, { timeout: SLOW_MS });
+      await expect(
+        page.locator('main li[data-key], main [data-part="found-routines"] [data-part="routine"]'),
+      ).toHaveCount(overdue, { timeout: SLOW_MS });
       await page.goBack();
     });
     // Due today to what is open and due today: a task finished today is not counted, nor listed.

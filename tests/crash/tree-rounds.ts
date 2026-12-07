@@ -23,7 +23,7 @@ import {
   TREE_FILE,
   treeHistoryProblems,
 } from "../../packages/storage/test/tree-helpers.ts";
-import { Rng } from "../../packages/testkit/src/rng.ts";
+import { Rng } from "../../packages/sample/src/rng.ts";
 import type { TreeMessage, TreePlan, TreePlanned } from "./tree-child.ts";
 
 const CHILD = fileURLToPath(new URL("./tree-child.ts", import.meta.url));
