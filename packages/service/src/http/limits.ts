@@ -16,7 +16,10 @@ export interface HttpLimits {
   readonly maxHeaderBytes: number;
   /** A request body is 1 MiB at most. */
   readonly maxBodyBytes: number;
-  /** At most 64 connections that have not authenticated. More are closed at once. */
+  /**
+   * At most 64 connections that have not authenticated. Past it one that waits between requests
+   * makes room; with none, a new one is closed at once.
+   */
   readonly maxUnauthenticated: number;
   /** All connections at once, authenticated or not, WebSockets included. */
   readonly maxConnections: number;

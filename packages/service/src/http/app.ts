@@ -294,6 +294,8 @@ interface SocketState {
   grant: string | undefined;
   /** Upgraded to the feed: the feed closes it, with its close frame. */
   ws: boolean;
+  /** Has answered a request and waits for the next (a browser's keep-alive). */
+  between: boolean;
 }
 
 /** The request side of the listener. One app serves the port it is attached to (listener.ts). */
@@ -396,21 +398,31 @@ export class HttpApp {
   // -------------------------------------------------------------------------------------------
   // Connections
 
-  /** A new socket: counted as unauthenticated. Refused (false) past the caps. */
+  /**
+   * A new socket: counted as unauthenticated. Past that cap the oldest unauthenticated connection
+   * that waits between requests is closed to make room: the page's files load without a token,
+   * and their connections stay open for the next request for up to a minute. Refused (false) past
+   * the caps.
+   */
   accept(socket: Socket): boolean {
     if (this.#blocked) return false;
     const limits = this.options.limits;
-    const unauthenticated = [...this.#sockets.values()].filter((s) => s.grant === undefined).length;
     if (this.#sockets.size >= limits.maxConnections) {
       this.options.log({ ev: "http.capacity", kind: "total" });
       return false;
     }
-    if (unauthenticated >= limits.maxUnauthenticated) {
-      this.options.log({ ev: "http.capacity", kind: "unauthenticated" });
-      return false;
+    const unauthenticated = [...this.#sockets].filter(([, s]) => s.grant === undefined);
+    if (unauthenticated.length >= limits.maxUnauthenticated) {
+      const waiting = unauthenticated.find(([, s]) => s.between)?.[0];
+      if (waiting === undefined) {
+        this.options.log({ ev: "http.capacity", kind: "unauthenticated" });
+        return false;
+      }
+      this.#sockets.delete(waiting);
+      waiting.destroy();
     }
     this.#conn += 1;
-    this.#sockets.set(socket, { conn: this.#conn, grant: undefined, ws: false });
+    this.#sockets.set(socket, { conn: this.#conn, grant: undefined, ws: false, between: false });
     socket.once("close", () => {
       this.#sockets.delete(socket);
     });
@@ -654,7 +666,10 @@ export class HttpApp {
     let route: Route = "other";
     let cls: HttpClass = "none";
     let entry: string | undefined;
+    const state = this.#sockets.get(req.socket);
+    if (state !== undefined) state.between = false;
     res.once("finish", () => {
+      if (state !== undefined) state.between = true;
       this.options.log({
         ev: "http.request",
         method: methodWord(req.method),

@@ -695,6 +695,38 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
     },
   );
 
+  test(
+    "past the cap of connections that have not authenticated, the oldest that waits between requests makes room",
+    SLOW,
+    async () => {
+      const s = await serve({ limits: { maxUnauthenticated: 2 } });
+      const get = `GET /healthz HTTP/1.1\r\nHost: 127.0.0.1:${String(s.port)}\r\n\r\n`;
+      const answered = async (c: ReturnType<typeof idle>) => {
+        const got: Buffer[] = [];
+        c.socket.on("data", (chunk: Buffer) => got.push(chunk));
+        c.socket.write(get);
+        await expect
+          .poll(() => Buffer.concat(got).toString("latin1"), { timeout: 30_000 })
+          .toMatch(/^HTTP\/1\.1 200/);
+      };
+      const first = idle(s.port);
+      await answered(first);
+      const silent = idle(s.port);
+      await expect.poll(() => s.app.connectionCount, { timeout: 30_000 }).toBe(2);
+      // The third gets in, and the first, which waits for its next request, is closed for it.
+      const third = idle(s.port);
+      await first.closed;
+      await expect.poll(() => s.app.connectionCount, { timeout: 30_000 }).toBe(2);
+      // Neither of the two left has answered a request: the fourth is refused.
+      const fourth = idle(s.port);
+      expect(await fourth.closed).toBe("");
+      expect(s.events).toContainEqual({ ev: "http.capacity", kind: "unauthenticated" });
+      expect(s.app.connectionCount).toBe(2);
+      silent.socket.destroy();
+      third.socket.destroy();
+    },
+  );
+
   test("bounds: connections per token, and connections in all, are capped", SLOW, async () => {
     const s = await serve({ limits: { maxPerToken: 2, maxConnections: 4 } });
     const first = await signIn(s);
