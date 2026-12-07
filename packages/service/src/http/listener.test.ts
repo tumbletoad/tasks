@@ -688,9 +688,9 @@ describe("[A2.3.8.http.listener] the UI listener", () => {
       await expect.poll(() => s.app.connectionCount, { timeout: 30_000 }).toBe(0);
       // Node's own deadlines are the configured ones.
       expect(s.listener.deadlines).toEqual({
-        headersMs: 10_000,
-        requestMs: 30_000,
-        keepAliveMs: 5_000,
+        headersMs: DEFAULT_HTTP_LIMITS.headersMs,
+        requestMs: DEFAULT_HTTP_LIMITS.requestMs,
+        keepAliveMs: DEFAULT_HTTP_LIMITS.keepAliveMs,
       });
     },
   );
