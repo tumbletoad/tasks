@@ -438,3 +438,5 @@ export function namesLifecycle(query: Query): boolean {
         (t.key === "is" && ["completed", "archived", "unwrapped"].includes(lower(t.value)))),
   );
 }
+
+// Throwaway: proves the Windows selection; this pull request is closed unmerged.
