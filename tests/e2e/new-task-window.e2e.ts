@@ -189,6 +189,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await release();
     await expect(page).toHaveURL(/\?task=/u, { timeout: SLOW_MS });
     expect((await read(world, refIn(page))).brief).toBe("Leaves first");
+    await expect(taskWindow(page, refIn(page))).toBeVisible();
     await page.keyboard.press("Escape");
     await page.locator('[data-part="top-new"]').click();
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("");

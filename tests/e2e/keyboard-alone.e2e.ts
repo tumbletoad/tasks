@@ -3,7 +3,7 @@
 // Escape, its picker used and left, gives the focus back to its row. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn } from "./page.ts";
+import { linkTab, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 const titles = (page: Page) => page.locator('main [data-row-line] [data-part="title"]');
@@ -48,7 +48,7 @@ test.describe("[A7.keys.reach-list.e2e] The keyboard reaches the list from anywh
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
     await expect(titles(page).nth(1)).toBeVisible({ timeout: SLOW_MS });
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(page.getByRole("link", { name: "Skip to the list" })).toBeFocused();
     await page.keyboard.press("Enter");
     expect(await focusedTitle(page)).toBe((await titles(page).first().textContent()) ?? "");
