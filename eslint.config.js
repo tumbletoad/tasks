@@ -13,6 +13,7 @@ import noShellExec from "./scripts/eslint/no-shell-exec.js";
 const ttasks = { rules: { "known-spread-keys": knownSpreadKeys, "no-shell-exec": noShellExec } };
 
 const TEST_FILES = ["**/*.test.{ts,tsx,js,jsx,mjs}", "**/test/**", "tests/**"];
+const OPENS_NOTHING = "The page opens no window: a link a person clicks is the only way out.";
 
 const SPAWNERS = "/^(spawn|spawnSync|execFile|execFileSync|fork)$/";
 
@@ -390,6 +391,20 @@ export default defineConfig([
         ...noDeadButton,
         ...noOwnDay,
         ...noOwnFormat,
+      ],
+    },
+  },
+  {
+    // TTasks's window hands the system only a link a person clicks (apps/desktop main.ts): the
+    // page itself opens no window.
+    files: ["packages/web/src/**/*.{ts,tsx,js,jsx}"],
+    ignores: TEST_FILES,
+    rules: {
+      "no-restricted-globals": ["error", { name: "open", message: OPENS_NOTHING }],
+      "no-restricted-properties": [
+        "error",
+        { object: "window", property: "open", message: OPENS_NOTHING },
+        { object: "globalThis", property: "open", message: OPENS_NOTHING },
       ],
     },
   },

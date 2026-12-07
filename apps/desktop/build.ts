@@ -17,7 +17,7 @@
 // The output is a pure function of the pinned zip and the sources, so a second build is byte for
 // byte the same: codesign's ad hoc signature holds no time.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
   existsSync,
@@ -78,6 +78,26 @@ const sorted = <T>(map: Map<string, T>): Map<string, T> =>
 const sha256 = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 
 /**
+ * A name beside `path` that only this call writes: processes that fetch or unpack the same thing
+ * at once (Playwright's workers) never share a half-written file or folder.
+ */
+export const partOf = (path: string): string =>
+  `${path}.${String(process.pid)}-${randomBytes(4).toString("hex")}.part`;
+
+/**
+ * Moves the complete `part` to `to`. When another process put its own complete copy there first,
+ * that one stays and `part` goes: on Windows a rename onto a folder another process holds fails.
+ */
+export function settle(part: string, to: string): void {
+  try {
+    renameSync(part, to);
+  } catch (error) {
+    if (!existsSync(to)) throw error;
+    rmSync(part, { recursive: true, force: true });
+  }
+}
+
+/**
  * The pinned Electron zip of `platform`, from `cacheDir` or downloaded there. Cached bytes are
  * checked like fresh ones; a zip whose SHA-256 is not the pin's is refused.
  */
@@ -95,8 +115,9 @@ export async function fetchElectron(
   } else {
     data = await download(new URL(entry.file, ELECTRON_PIN.base).href, options);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(`${file}.part`, data);
-    renameSync(`${file}.part`, file);
+    const part = partOf(file);
+    writeFileSync(part, data);
+    settle(part, file);
   }
   if (sha256(data) !== entry.sha256) {
     throw new Error(`${entry.file} does not match its pinned SHA-256 in electron-pin.json`);

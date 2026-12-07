@@ -14,6 +14,7 @@ import type { TaskRow } from "@ttasks/client/store";
 import type { EffortLevel } from "@ttasks/contracts/preferences";
 import { dayNumber, isStarred, localDate } from "@ttasks/contracts/day";
 import { formatDay, formatInstant, type Clock, type Grouping } from "@ttasks/client/today";
+import { LINK_SCHEMES } from "../links.ts";
 import { launchOf, type BusyOf, type LaunchBlock, type LaunchModel } from "./launch.ts";
 
 /** A message's values: plain values, or other messages that are formatted first. */
@@ -436,9 +437,6 @@ function moveOf(task: TaskRow, ctx: RowContext): RowModel["move"] {
   }
   return undefined;
 }
-
-/** Schemes a source link may open: anything else is shown as text. */
-const LINK_SCHEMES = ["https:", "http:", "mailto:"];
 
 /** A link a source or any text may open, or undefined: only `https:`, `http:` and `mailto:`. */
 export function safeHref(url: string): { href: string; domain?: string } | undefined {

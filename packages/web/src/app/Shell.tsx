@@ -154,6 +154,26 @@ export function Shell({ space }: { readonly space: string }) {
       }),
     [t],
   );
+  // A link the window handed to the system, which refused it: why, and its address to copy.
+  useEffect(
+    () =>
+      desktop?.onNotOpened((address, why) => {
+        say(why === "" ? t("link.notOpened") : t("link.notOpenedWhy", { why }), {
+          label: { id: "window.copyLink" },
+          run: () => {
+            navigator.clipboard.writeText(address).then(
+              () => {
+                say(t("window.linkCopied"));
+              },
+              () => {
+                say(t("row.copyFailed"));
+              },
+            );
+          },
+        });
+      }),
+    [say, t],
+  );
   const done = useCallback((key: number) => {
     setToast((shown) => (shown?.key === key ? undefined : shown));
   }, []);

@@ -36,6 +36,7 @@ function inWindow(): void {
       },
       onOpen: () => undefined,
       onSettings: () => undefined,
+      onNotOpened: () => () => undefined,
       scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
       get build() {
         return { version: meta("app-version"), build: meta("app-build") };
