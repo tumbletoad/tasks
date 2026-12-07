@@ -62,8 +62,8 @@ export interface FreshWorld {
   insideClaudeEntry(): unknown;
   /** The scratch Codex home's config.toml, or "" when there is none. */
   codexConfig(): string;
-  /** Another program changes the Codex home's config.toml. */
-  touchCodex(): void;
+  /** The person adds a server to the Codex home's config.toml. */
+  addCodexServer(): void;
   /** The person changes one key of TTasks's entry in the Codex home's config.toml. */
   editCodexEntry(): void;
   /** The person writes the Codex home's config.toml as `text`. */
@@ -180,8 +180,11 @@ export async function startFresh(ui: string): Promise<FreshWorld> {
         return doc.mcpServers?.["ttasks"];
       },
       codexConfig: () => read(join(agentHome, ".codex", "config.toml")),
-      touchCodex: () => {
-        appendFileSync(join(agentHome, ".codex", "config.toml"), '\nmodel = "o4"\n');
+      addCodexServer: () => {
+        appendFileSync(
+          join(agentHome, ".codex", "config.toml"),
+          '\n[mcp_servers.other]\ncommand = "other"\n',
+        );
       },
       editCodexEntry: () => {
         const file = join(agentHome, ".codex", "config.toml");

@@ -733,9 +733,9 @@ test.describe("[A7.3.12.m5-12.e2e.settings] A second visit in Settings: removing
     await expect(appsStatus(page)).toContainText("Done.");
     expect(fresh.codexConfig()).not.toContain("[mcp_servers.ttasks]");
 
-    // Codex's file changes between the view and the click: nothing is written, the new view shows.
+    // Codex's servers change between the view and the click: nothing is written, the new view shows.
     await flip(page, toolsFor("Codex"), true);
-    fresh.touchCodex();
+    fresh.addCodexServer();
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page.getByRole("alert")).toContainText("Something changed on this machine");
     await picture(page, "settings-apps-changed-1440.png");
