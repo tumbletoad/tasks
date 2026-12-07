@@ -221,12 +221,12 @@ export const LOCAL_COMMANDS: readonly LocalCommand[] = [
   },
   {
     name: "update",
-    summary: "Update from a signed release archive (--from <archive>), --rollback or --repair",
+    summary: "Update to the newest release, or --check, --rollback or --repair",
     help: UPDATE_HELP,
   },
   {
     name: "uninstall",
-    summary: "Remove the program the installer placed; your data and backups stay",
+    summary: "Remove what the installer placed; --delete-data deletes your data too",
     help: UNINSTALL_HELP,
   },
   { name: "serve", summary: "Run the service (for service managers)", help: SERVE_HELP },

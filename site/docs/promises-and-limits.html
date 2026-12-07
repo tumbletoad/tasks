@@ -175,10 +175,8 @@ effect of something else.</li>
 </ul>
 <p><strong>Limits</strong></p>
 <ul>
-<li>Backups and exports are not encrypted, and sit on the same disk as the TTasks home unless you set
-another folder: a lost disk loses them with the space.</li>
-<li>A backups folder set inside the space&#39;s own folder goes aside with the space on a restore in
-place: keep it outside.</li>
+<li>Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
+loses them with the space.</li>
 </ul>
 <h2 id="your-spaces-on-this-computer">Your spaces on this computer</h2>
 <ul>
@@ -215,6 +213,8 @@ computer has a folder for a task, Open opens nothing and says where.</li>
 sees the tasks of all of them.</li>
 <li>Projects move with everything under them. A move beside a project of the same name, or a rename to
 a neighbour&#39;s name, is refused. A move is on Undo; a rename is not.</li>
+<li>A renamed project answers to its new name only, for you and for agents. Its former name is free
+for a new project, unless it is another spelling of the new one, as Work-Plan is of Work Plan.</li>
 <li>A task an agent files from its working folder, naming no project, joins the project whose folder
 holds it most closely, or the Inbox when that is unclear.</li>
 <li>When you move a folder on disk and give its project or task the new path, the folders TTasks knows
@@ -489,8 +489,8 @@ the app in <code>~/Applications</code> only while it is exactly the one the inst
 <li><code>--delete-data</code> deletes your spaces and their backups. <code>--delete-settings</code> deletes TTasks&#39;s
 settings and what it knows of this computer, and keeps your spaces, backups, skills and this
 computer&#39;s identity. Each names what goes and asks first, defaulting to no, and deletes nothing
-while the service runs. Neither touches a space outside TTasks&#39;s <code>spaces</code> folder, a backups folder
-you chose, or what a link leads to.</li>
+while the service runs. Neither touches a space outside TTasks&#39;s <code>spaces</code> folder or what a link
+leads to.</li>
 </ul>
 <p><strong>Limits</strong></p>
 <ul>
@@ -510,8 +510,7 @@ setup puts their file in place is lost.</li>
 <li>Rolling back does not undo a space&#39;s upgrade.</li>
 <li>An update&#39;s trial does not cover changes made after its copy was taken.</li>
 <li><code>--delete-data</code> does not reach another computer, the browser, or a pairing kept in T3 Code or on a
-phone. Run again after it stopped half-way, it can delete a backups folder you chose inside
-TTasks&#39;s <code>config</code> or <code>state</code> folder; and once its list of spaces is gone, the backups of a space
+phone. Run again after it stopped half-way, once its list of spaces is gone, the backups of a space
 that also has a copy elsewhere go with its copy in <code>spaces</code>.</li>
 </ul>
 <h2 id="where-the-protection-stops">Where the protection stops</h2>

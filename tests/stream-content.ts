@@ -18,7 +18,7 @@
 // tests/stream-content.test.ts on the committed fixtures.
 import { isIPv6 } from "node:net";
 import { homedir, hostname, userInfo } from "node:os";
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 import {
   CLAUDE,
   CODEX,
@@ -42,7 +42,10 @@ export interface DenyEntry {
 }
 
 /** The machine's own names: user, host, home folder (with its slash and JSON-escape variants). */
-export function machineDenyList(env: NodeJS.ProcessEnv = process.env): DenyEntry[] {
+export function machineDenyList(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): DenyEntry[] {
   const entries: DenyEntry[] = [];
   const add = (label: string, value: string | undefined) => {
     if (value === undefined) return;
@@ -59,11 +62,12 @@ export function machineDenyList(env: NodeJS.ProcessEnv = process.env): DenyEntry
   add("user name (environment)", env["USERNAME"] ?? env["USER"] ?? env["LOGNAME"]);
   add("host name", hostname());
   add("host name (environment)", env["COMPUTERNAME"] ?? env["HOSTNAME"]);
-  const home = homedir();
   add("home folder", home);
   add("home folder, forward slashes", home.replaceAll("\\", "/"));
   add("home folder, JSON-escaped", home.replaceAll("\\", "\\\\"));
-  add("home folder name", basename(home));
+  // Its last part names a person only in a folder of homes (/home, /Users, C:\Users); elsewhere,
+  // such as a CI job's own home, it is a word like "home".
+  if (/^(?:home|users)$/i.test(basename(dirname(home)))) add("home folder name", basename(home));
   return entries;
 }
 

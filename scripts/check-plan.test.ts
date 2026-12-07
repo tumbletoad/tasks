@@ -15,6 +15,7 @@ import {
   SLOW,
   type Cruise,
 } from "./check-plan.ts";
+import { selectionSince } from "./selection.ts";
 import { git } from "./verify-base.ts";
 import { binPath, runNode } from "./run.ts";
 
@@ -390,5 +391,9 @@ describe("[A7.3.3.verify.selection] CI runs a selection in shards", () => {
     expect(shardOf(files, 2, 4)).toEqual(shardOf([...files].reverse(), 2, 4));
     expect(shardOf(files.slice(0, 1), 2, 4)).toEqual([]);
     expect(shardOf(files, 1, 1)).toHaveLength(files.length);
+  });
+
+  test("a base git cannot find fails: the shards were sized for a selection, not for every file", async () => {
+    await expect(selectionSince("HEAD1")).rejects.toThrow(/The base HEAD1 has no merge base/);
   });
 });

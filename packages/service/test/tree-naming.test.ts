@@ -1,8 +1,7 @@
 // One way to name a project on a tree space: the path organize prints, or the name of one project
 // at any depth, names the same project in every tool an agent calls (filing a task, moving it, reading and writing its Library, searching tasks and pages), and a name two
 // projects have is answered with their paths. A project a call makes is named from the top or under
-// an ID, and an ID after a named level lies in it. A renamed project moves where only its former
-// name's slug is taken.
+// an ID, and an ID after a named level lies in it. A renamed project answers to its new name only.
 // Fixture text.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -138,6 +137,17 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
     expect(refused.data["suggestions"]).toEqual([PROOFS]);
   });
 
+  test("a new name close to a project's folder name is refused with that project's path", async () => {
+    await w.call("group.manage", { action: "create", path: "Customer Portal Design" }, USER);
+    const refused = await w.refused(
+      "task.add",
+      { tasks: [{ title: "A typo", under: "customer-portal-desgn" }] },
+      AGENT,
+    );
+    expect(refused.code).toBe("invalid_input");
+    expect(refused.data["suggestions"]).toEqual(["Customer Portal Design"]);
+  });
+
   test("update_task moves a task into the project a path or a nested name names", async () => {
     const added = await w.call("task.add", { tasks: [{ title: "Sort the offcuts" }] }, AGENT);
     const ref = refOf(added);
@@ -266,6 +276,26 @@ describe("[S2.tree.naming] a tree project is named one way in every tool", () =>
       AGENT,
     );
     expect(refused.code).toBe("ambiguous");
+  });
+
+  test("a renamed project answers to its new name only, and its former name is free for a new one", async () => {
+    const made = await w.call("group.manage", { action: "create", path: "Gamut" }, USER);
+    const alpha = String((made["project"] as Json)["id"]);
+    await w.call(
+      "group.manage",
+      { action: "rename", path: "Gamut", to: "Spectrum", base: w.seen() },
+      USER,
+    );
+    expect((await w.refused("page.read", { target: "Gamut" }, AGENT)).code).toBe("not_found");
+    expect(JSON.stringify(await w.call("page.read", { target: "Spectrum" }, AGENT))).toContain(
+      alpha,
+    );
+    const found = await w.call("task.search", { q: "gamut" }, AGENT);
+    expect(JSON.stringify(found["projects"] ?? [])).not.toContain(alpha);
+    const again = await w.call("group.manage", { action: "create", path: "Gamut" }, AGENT);
+    expect(again).toMatchObject({ result: "created", project: { path: "Gamut" } });
+    expect((again["project"] as Json)["id"]).not.toBe(alpha);
+    expect(await w.problems()).toEqual([]);
   });
 
   test("a renamed project moves where only its former name is taken, and back", async () => {

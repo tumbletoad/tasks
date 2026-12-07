@@ -6,6 +6,7 @@
 // skipped, with the reason, when the right is missing.
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -388,6 +389,25 @@ describe("[A1.3.15.places.resolve] resolve(): one folder or a reason, never anot
       reason: "path_missing",
     });
   });
+
+  // Windows refuses through access lists, and an administrator passes every mode.
+  test.skipIf(WINDOWS || process.getuid?.() === 0)(
+    "a folder the system does not let this process into is not_allowed, never path_missing",
+    async () => {
+      const { work, roots } = world();
+      const closed = folder(work, "lumen");
+      folder(closed, "portal");
+      chmodSync(closed, 0o000);
+      try {
+        expect(await resolvePlace({ root: "work", path: "lumen/portal" }, roots)).toMatchObject({
+          status: "failed",
+          reason: "not_allowed",
+        });
+      } finally {
+        chmodSync(closed, 0o755);
+      }
+    },
+  );
 
   test("a sibling clone is not the place: path_missing or identity_mismatch, never the clone", async () => {
     const { work, roots } = world();

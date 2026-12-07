@@ -136,10 +136,8 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- Backups and exports are not encrypted, and sit on the same disk as the TTasks home unless you set
-  another folder: a lost disk loses them with the space.
-- A backups folder set inside the space's own folder goes aside with the space on a restore in
-  place: keep it outside.
+- Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
+  loses them with the space.
 
 ## Your spaces on this computer
 
@@ -176,6 +174,8 @@ lists only what is built; each section ends with its limits.
   sees the tasks of all of them.
 - Projects move with everything under them. A move beside a project of the same name, or a rename to
   a neighbour's name, is refused. A move is on Undo; a rename is not.
+- A renamed project answers to its new name only, for you and for agents. Its former name is free
+  for a new project, unless it is another spelling of the new one, as Work-Plan is of Work Plan.
 - A task an agent files from its working folder, naming no project, joins the project whose folder
   holds it most closely, or the Inbox when that is unclear.
 - When you move a folder on disk and give its project or task the new path, the folders TTasks knows
@@ -450,8 +450,8 @@ lists only what is built; each section ends with its limits.
 - `--delete-data` deletes your spaces and their backups. `--delete-settings` deletes TTasks's
   settings and what it knows of this computer, and keeps your spaces, backups, skills and this
   computer's identity. Each names what goes and asks first, defaulting to no, and deletes nothing
-  while the service runs. Neither touches a space outside TTasks's `spaces` folder, a backups folder
-  you chose, or what a link leads to.
+  while the service runs. Neither touches a space outside TTasks's `spaces` folder or what a link
+  leads to.
 
 **Limits**
 
@@ -471,8 +471,7 @@ lists only what is built; each section ends with its limits.
 - Rolling back does not undo a space's upgrade.
 - An update's trial does not cover changes made after its copy was taken.
 - `--delete-data` does not reach another computer, the browser, or a pairing kept in T3 Code or on a
-  phone. Run again after it stopped half-way, it can delete a backups folder you chose inside
-  TTasks's `config` or `state` folder; and once its list of spaces is gone, the backups of a space
+  phone. Run again after it stopped half-way, once its list of spaces is gone, the backups of a space
   that also has a copy elsewhere go with its copy in `spaces`.
 
 ## Where the protection stops
