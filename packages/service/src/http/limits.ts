@@ -6,13 +6,20 @@ export interface HttpLimits {
   readonly headersMs: number;
   /** A whole request, its body included, within 30 s. */
   readonly requestMs: number;
-  /** An idle keep-alive connection is closed after 5 s. */
+  /**
+   * An idle keep-alive connection is closed after 60 s: after the browser's own idle time (Safari's
+   * is 29 s), so the browser closes first and never sends a request on a connection the service
+   * has just closed, which Safari does not send again.
+   */
   readonly keepAliveMs: number;
   /** All request headers together, in bytes. */
   readonly maxHeaderBytes: number;
   /** A request body is 1 MiB at most. */
   readonly maxBodyBytes: number;
-  /** At most 64 connections that have not authenticated. More are closed at once. */
+  /**
+   * At most 64 connections that have not authenticated. Past it one that waits between requests
+   * makes room; with none, a new one is closed at once.
+   */
   readonly maxUnauthenticated: number;
   /** All connections at once, authenticated or not, WebSockets included. */
   readonly maxConnections: number;
@@ -38,7 +45,7 @@ export interface HttpLimits {
 export const DEFAULT_HTTP_LIMITS: HttpLimits = {
   headersMs: 10_000,
   requestMs: 30_000,
-  keepAliveMs: 5_000,
+  keepAliveMs: 60_000,
   maxHeaderBytes: 16 * 1024,
   maxBodyBytes: 1024 * 1024,
   maxUnauthenticated: 64,

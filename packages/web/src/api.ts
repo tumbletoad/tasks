@@ -327,6 +327,21 @@ export const requestId = (): string => crypto.randomUUID();
 const KEEPALIVE_BYTES = 48 * 1024;
 let keptAlive = 0;
 
+/**
+ * Whether the service does a call once however often it comes: a read of the space, or a call that
+ * carries its request ID.
+ */
+function doneOnce(path: string, body: string): boolean {
+  const op = /^\/api\/v1\/op\/(.+)$/u.exec(path)?.[1];
+  if (op !== undefined && READ_ENTRIES.has(op)) return true;
+  try {
+    const input: unknown = JSON.parse(body);
+    return typeof input === "object" && input !== null && "request_id" in input;
+  } catch {
+    return false;
+  }
+}
+
 async function postJson(
   path: string,
   body: string,
@@ -335,8 +350,8 @@ async function postJson(
   const size = new TextEncoder().encode(body).length;
   const keepalive = keptAlive + size <= KEEPALIVE_BYTES;
   if (keepalive) keptAlive += size;
-  try {
-    const reply = await fetch(path, {
+  const send = () =>
+    fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body,
@@ -346,6 +361,10 @@ async function postJson(
       redirect: "error",
       keepalive,
     });
+  try {
+    // A call the service does once is sent once more when its connection is lost; any other (Show
+    // folder, a phone's pairing) reaches its caller as the failure it was.
+    const reply = await (doneOnce(path, body) ? send().catch(send) : send());
     return { status: reply.status, body: await reply.text() };
   } finally {
     if (keepalive) keptAlive -= size;

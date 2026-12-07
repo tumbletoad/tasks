@@ -1,5 +1,5 @@
-// `pnpm e2e [--project chromium|firefox]`: Playwright against the real service process, with
-// Playwright's own browsers (`pnpm exec playwright install chromium firefox`). Each test file gets
+// `pnpm e2e [--project chromium|firefox|webkit]`: Playwright against the real service process, with
+// Playwright's own browsers (`pnpm exec playwright install chromium firefox webkit`). Each test file gets
 // its own service in a temporary TTASKS_HOME with fixture data (world.ts, fixture.ts); the page is
 // built once per run (global-setup.ts). Screenshots the tests take go to tests/e2e/results/ (git-ignored).
 //
@@ -40,6 +40,11 @@ export default defineConfig({
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"], viewport },
+      grepInvert: /@one-browser/,
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"], viewport },
       grepInvert: /@one-browser/,
     },
   ],

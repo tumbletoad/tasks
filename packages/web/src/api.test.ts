@@ -1,7 +1,8 @@
 // What the browser is asked to send (api.ts): every request is kept alive across a reload or a
 // close while the bodies in flight that way fit the page's 48 KiB, under the browser's 64 KiB;
-// one past that goes as an ordinary request, and a settled one frees its share. A tab whose copy
-// of its space is gone sends nothing that changes the space.
+// one past that goes as an ordinary request, and a settled one frees its share. A call the service
+// does once goes again when its connection is lost. A tab whose copy of its space is gone sends
+// nothing that changes the space.
 import { registry } from "@ttasks/contracts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Api, READ_ENTRIES } from "./api.ts";
@@ -59,6 +60,40 @@ describe("[A5.3.11.web.sent-at-unload] a write made just before the tab goes is 
     expect(sent[0]?.size).toBe(60_000);
     expect(sent[0]?.keepalive).toBe(false);
     sent[0]?.answer("{}");
+  });
+});
+
+describe("[A5.3.11.web.lost-connection] a call the service does once is sent once more when its connection is lost", () => {
+  test("a change with its request ID and a read go again; a call without one, and a second loss, are the caller's failure", async () => {
+    const sent: string[] = [];
+    const lost = new TypeError("The network connection was lost.");
+    let losses = 0;
+    vi.stubGlobal("fetch", (path: string) => {
+      sent.push(path);
+      if (losses > 0) {
+        losses -= 1;
+        return Promise.reject(lost);
+      }
+      return Promise.resolve(new Response('{"result":{}}', { status: 200 }));
+    });
+    const api = new Api("t", "", () => undefined);
+    for (const [path, body] of [
+      ["/api/v1/op/task.update", '{"request_id":"r1"}'],
+      ["/api/v1/op/task.get", "{}"],
+    ] as const) {
+      losses = 1;
+      sent.length = 0;
+      await expect(api.post(path, body), path).resolves.toMatchObject({ status: 200 });
+      expect(sent).toEqual([path, path]);
+    }
+    losses = 1;
+    sent.length = 0;
+    await expect(api.post("/api/v1/launch/folder", '{"task":"t1"}')).rejects.toBe(lost);
+    expect(sent).toHaveLength(1);
+    losses = 2;
+    sent.length = 0;
+    await expect(api.post("/api/v1/op/task.update", '{"request_id":"r1"}')).rejects.toBe(lost);
+    expect(sent).toHaveLength(2);
   });
 });
 

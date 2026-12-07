@@ -4,7 +4,7 @@
 // Admission, before any byte is read: the peer check (Linux: the client's socket must belong to
 // this user), then the caps (64 connections that have not authenticated, all
 // connections). Then the bounds while it lives: its headers within 10 s of acceptance (the `idle`
-// timer, then Node's headers deadline), a whole request within 30 s, 5 s of keep-alive, 16 KiB of
+// timer, then Node's headers deadline), a whole request within 30 s, 60 s of keep-alive, 16 KiB of
 // headers. `::1` is never bound: `ttasks open` uses the 127.0.0.1 origin only.
 import {
   createServer as createHttpServer,

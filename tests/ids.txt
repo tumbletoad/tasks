@@ -611,6 +611,7 @@ A5.3.11.web.inbox-exit
 A5.3.11.web.kept-action-mark
 A5.3.11.web.kept-actions
 A5.3.11.web.kept-edits
+A5.3.11.web.lost-connection
 A5.3.11.web.row-base
 A5.3.11.web.sent-at-unload
 A5.3.11.web.write-late
@@ -961,6 +962,7 @@ A7.3.9.m2-13.e2e.races
 A7.3.9.m2-13.e2e.two-tabs
 A7.3.9.m2-13.web.build
 A7.calm.page.e2e
+A7.keys.press-focus
 A7.keys.reach-list.e2e
 A7.keys.views.e2e
 A7.keys.waiting

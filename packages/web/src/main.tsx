@@ -15,6 +15,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { redeem } from "./api.ts";
 import { App } from "./app/App.tsx";
+import { focusOnPress } from "./app/focus.ts";
 import { router } from "./app/router.tsx";
 import { settingsFrom } from "./app/settings-address.tsx";
 import { setWindowNotice } from "./app/WindowNotice.tsx";
@@ -25,6 +26,7 @@ import { servedBuild } from "./served.ts";
 import { browserStore, keepToken, memoryStore, readToken } from "./stored.ts";
 
 const store = desktop === undefined ? browserStore() : memoryStore();
+focusOnPress();
 
 const fragment = readFragment(location.hash);
 setWindowNotice(fragment.window);

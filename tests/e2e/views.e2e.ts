@@ -13,6 +13,7 @@ import { test } from "./fixture.ts";
 import {
   axeFound,
   eachTheme,
+  linkTab,
   picture,
   showsSpace,
   signIn,
@@ -312,7 +313,7 @@ test.describe("[A7.3.12.e2e.sidebar-fixed] every entry of the side menu keeps it
     await expect(trash).toHaveText("Trash");
     await expect(trash).not.toHaveAttribute("data-empty", /.*/u);
     await sidebar(page).locator('a[data-view="library"]').focus();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(trash).toBeFocused();
     await picture(page, "sidebar-empty-space.png");
     const empty = await sidebarPlaces(page);

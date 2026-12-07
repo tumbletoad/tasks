@@ -7,6 +7,7 @@ import { test } from "./fixture.ts";
 import {
   axeFound,
   eachTheme,
+  linkTab,
   picture,
   showsSpace,
   signIn,
@@ -206,7 +207,7 @@ test.describe("[A5.3.3.e2e.sidebar-foot] Settings and New project stay in sight 
       const lastBox = await last.boundingBox();
       const gearBox = await settings.boundingBox();
       expect((lastBox?.y ?? 0) + (lastBox?.height ?? 0)).toBeLessThanOrEqual(gearBox?.y ?? 0);
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(linkTab(page));
       await expect(settings).toBeFocused();
       await expect(settings).toBeInViewport({ ratio: 1 });
     };

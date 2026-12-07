@@ -354,13 +354,15 @@ figcaption {
 
 /* A line to paste: one click selects all of it. */
 .prose pre.line code {
+  -webkit-user-select: all;
   user-select: all;
 }
 
-/* On a wide screen a line reaches past the text on both sides, so it stays one line. */
+/* On a wide screen a line reaches past the text on both sides, so it stays one line, also in the
+   wider monospace face of a Mac. */
 @media (min-width: 901px) {
   .prose pre.line {
-    margin-inline: -3.5rem;
+    margin-inline: -5rem;
   }
 }
 

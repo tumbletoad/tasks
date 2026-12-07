@@ -23,6 +23,10 @@ import { SLOW_MS, type World } from "./world.ts";
 export const LINE_END = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
 export const LINE_START = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
 
+/** The key that moves focus on to links too: Safari's Tab passes them by default, Option+Tab does not. */
+export const linkTab = (page: Page): string =>
+  page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
+
 /** The page's Ctrl: Meta where it takes its machine for a Mac (keymap.ts, isMac). */
 export const modOf = (page: Page): Promise<"Control" | "Meta"> =>
   page.evaluate(() => {
@@ -181,9 +185,15 @@ export async function threadDrawn(window: Locator): Promise<void> {
 
 /**
  * Holds every call of a service operation until `release`, so a test sees the page as a slow
- * connection shows it, with no time assumed.
+ * connection shows it, with no time assumed. With `"answer"` the call reaches the service and only
+ * its answer is held: a write still on its way as the page reloads, which WebKit would otherwise
+ * drop before it left the page.
  */
-export async function hold(page: Page, op: string): Promise<() => Promise<void>> {
+export async function hold(
+  page: Page,
+  op: string,
+  what: "call" | "answer" = "call",
+): Promise<() => Promise<void>> {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -191,7 +201,14 @@ export async function hold(page: Page, op: string): Promise<() => Promise<void>>
   const url = `**/api/v1/op/${op}`;
   const held: Promise<void>[] = [];
   await page.route(url, (route) => {
-    held.push(gate.then(() => route.continue()));
+    held.push(
+      what === "call"
+        ? gate.then(() => route.continue())
+        : route.fetch().then(async (response) => {
+            await gate;
+            await route.fulfill({ response });
+          }),
+    );
   });
   return async () => {
     release();

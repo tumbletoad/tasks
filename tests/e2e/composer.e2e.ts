@@ -526,11 +526,14 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
       await stripOf(page, ref).scrollIntoViewIfNeeded();
       await picture(page, `open-unanswered-${theme}.png`);
     });
+    const sentBefore = opened.length;
     await open.click();
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    // The press sent the first request again: every send, the page's own second ones included,
+    // carries its ID.
     const ids = opened.map((r) => (r.postDataJSON() as { request_id?: string }).request_id);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(ids[0]);
+    expect(ids.length).toBeGreaterThan(sentBefore);
+    expect(new Set(ids).size).toBe(1);
     expect(world.terminal()).toHaveLength(before + 1);
     await expect(asked(page, ref)).toHaveCount(1);
     await expect(asked(page, ref)).toContainText(words);
@@ -820,7 +823,8 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
     const added = calls(page, "entry.add");
-    // The service saves the note, but its answer never reaches the page.
+    // The service saves the note, but its answer never reaches the page, nor that of the page's
+    // own second send.
     await page.route("**/api/v1/op/entry.add", async (route) => {
       await answerOf(route);
       await route.abort();
@@ -836,19 +840,19 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
         { timeout: SLOW_MS },
       )
       .toContain(`Buy a new latch (${tag})`);
-    await expect.poll(() => added.length).toBe(1);
+    await expect.poll(() => added.length).toBe(2);
     await expect(composer).toHaveValue(`Buy a new latch (${tag})`);
-    await page.unroute("**/api/v1/op/entry.add");
 
     await page.reload();
     await expect(composer).toHaveValue(`Buy a new latch (${tag})`, { timeout: SLOW_MS });
+    await page.unroute("**/api/v1/op/entry.add");
     await composer.focus();
     await page.keyboard.press("Enter");
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
     await expect(notes(page, ref)).toHaveCount(1);
-    expect(added).toHaveLength(2);
+    expect(added).toHaveLength(3);
     const ids = added.map((r) => (r.postDataJSON() as { request_id: string }).request_id);
-    expect(ids[1]).toBe(ids[0]);
+    expect(new Set(ids).size).toBe(1);
     expect(Object.keys(await kept(page))).toEqual([]);
   });
 

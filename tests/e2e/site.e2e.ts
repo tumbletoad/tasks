@@ -16,7 +16,7 @@ import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { docsPages } from "../../scripts/site-docs.ts";
-import { axeFound } from "./page.ts";
+import { axeFound, linkTab } from "./page.ts";
 
 const SITE = fileURLToPath(new URL("../../site/", import.meta.url));
 
@@ -90,7 +90,7 @@ const PAGES = ["/", "/install.html", "/docs/", "/docs/install.html", "/no/such/p
 async function tabTo(page: Page, target: Locator): Promise<void> {
   for (let i = 0; i < 30; i += 1) {
     if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
   }
   await expect(target).toBeFocused();
 }
@@ -168,7 +168,7 @@ test("[A7.site.pages] Skip to the page leads past the navigation, and the next p
   page,
 }) => {
   await page.goto(`${origin}/docs/`);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(linkTab(page));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#page$/);
   await page
