@@ -1283,18 +1283,19 @@ describe("[S2.replay.changes] Undo after a background run, and a task's history"
         { ...redo, reads: { task: "t", title: "Renew both" } },
         history,
       ]);
+      // An Undo or a Redo names the step it took back or made again by its sequence number.
       const lines = (answer: Answer | undefined) =>
         (said(answer)["sections"] as { history: { actor: string; what: string }[] }).history.map(
-          (line) => `${line.actor}: ${line.what}`,
+          (line) => `${line.actor}: ${line.what.replace(/ of \d+:/u, " of N:")}`,
         );
       expect(lines(got[3])).toEqual([
-        "user: task.patch title",
+        "user: undo of N: task.patch title",
         "user: task.patch title",
         "user: task.create",
       ]);
       expect(lines(got[5])).toEqual([
-        "user: task.patch title",
-        "user: task.patch title",
+        "user: redo of N: task.patch title",
+        "user: undo of N: task.patch title",
         "user: task.patch title",
         "user: task.create",
       ]);
