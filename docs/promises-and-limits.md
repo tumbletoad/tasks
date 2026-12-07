@@ -35,8 +35,8 @@ lists only what is built; each section ends with its limits.
 ## Undo, history and the Trash
 
 - Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the Trash,
-  removing a note, the words of any text, moves, setting questions aside, a new project, and
-  archiving. Anything else you change back by doing it again.
+  removing a note, the words of any text, moves, setting questions aside, a new project, archiving,
+  and turning a task into a routine or back. Anything else you change back by doing it again.
 - Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
   are told who changed what, and that step leaves your history.
 - Your undo history survives a restart and is shared by your windows and the command line. In the
@@ -72,12 +72,12 @@ lists only what is built; each section ends with its limits.
   only when the agent says it did the work. A time missed while the computer was off runs once when
   it is back, and a run that could not start is tried again every 15 minutes. Only you make, change,
   pause or finish one.
+- A routine made a task again keeps its reference, words and notes.
 - Refresh runs only when you press it, until you put it on a schedule.
 
 **Limits**
 
-- Turning a task into a routine has no Undo. A routine counts its days in the time zone it was made
-  in.
+- A routine counts its days in the time zone it was made in.
 - An agent's routine runs only while TTasks runs on this computer, so a missed time can run too late
   to be useful.
 - Refresh's agent is told only to read your mail, calendar and other sources, but it keeps the

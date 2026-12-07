@@ -930,6 +930,35 @@ describe("[S2.tree.routines.agent-rights] an agent's routine: who marks its time
     })) as { routine: Json };
     expect(made.routine).toMatchObject({ ref, by: "claude" });
   });
+
+  test("Repeat… on a task is taken back with Undo, and a routine is made a plain task again, the page's store following both", async () => {
+    now[0] = Date.parse("2027-02-09T10:00:00+01:00");
+    await feed.start();
+    const added = (await call("task.add", {
+      tasks: [{ title: "Fixture water the ferns", due: "2027-02-11" }],
+    })) as { tasks: { ref: string; id: string }[] };
+    const ref = added.tasks[0]?.ref ?? "";
+    await call("task.get", { task: ref });
+    await manage("make", { from_task: ref, rule: "FREQ=WEEKLY;BYDAY=SA", tz: ZONE, base: seen });
+    expect((await feed.caughtUp()).map((r) => r.ref)).toContain(ref);
+    expect(await call("history.undo", {})).toMatchObject({ result: "undone" });
+    expect((await feed.caughtUp()).map((r) => r.ref)).not.toContain(ref);
+    const task = (await call("task.get", { task: ref })) as { task: Json };
+    expect(task.task).toMatchObject({ due: "2027-02-11" });
+    expect(await call("history.redo", {})).toMatchObject({ result: "redone" });
+    expect((await feed.caughtUp()).map((r) => r.ref)).toContain(ref);
+
+    const back = await manage("to_task", { routine: ref });
+    expect(findEntry("routine.manage")?.output.safeParse(back).success).toBe(true);
+    expect(back).toMatchObject({ action: "to_task", result: "applied", task: ref });
+    expect((await feed.caughtUp()).map((r) => r.ref)).not.toContain(ref);
+    expect((await refused("routine.manage", { action: "pause", routine: ref })).code).toBe(
+      "not_found",
+    );
+    expect(await call("task.finish", { task: ref, base: seen })).toMatchObject({
+      result: "completed",
+    });
+  });
 });
 
 describe("[S2.tree.routines.agent-reads] an agent finds the routines you do in the tools' Today and by their title", () => {

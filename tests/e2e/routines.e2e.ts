@@ -215,31 +215,62 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await closeWindow(page);
   });
 
-  test("Repeat… in a task's date turns it into a routine: its card closes and the routine is on the Routines page", async ({
+  test("Repeat… in a task's date turns it into a routine, Undo takes that back, and Stop repeating in its window makes it a task again, with its Undo", async ({
     page,
     routines: world,
   }) => {
     const tree = treeOf(world);
+    const title = tree.handles.title;
+    const asTask = () => main(page).locator("li[data-task]").filter({ hasText: title });
+    const asRoutine = () =>
+      main(page).locator('[data-part="project-routines"]').filter({ hasText: title });
     await openRoutines(page, world, 16);
-    await page.goto(
-      `${world.origin}/s/${tree.id}/project/${tree.kitchen.id}?task=${tree.handles.ref}`,
-    );
-    const body = page.locator('[data-part="window-dialog"]');
-    await body.locator('[data-part="due"]').click({ timeout: SLOW_MS });
-    await page.locator('[data-part="due-repeat"]').click();
-    const field = page.locator('[data-part="due-field"]');
-    await field.pressSequentially("friday");
-    await expect(page.locator('[data-part="due-preview"]')).toHaveText("Repeats every Friday");
-    await field.press("Enter");
-    await expect(body).toHaveCount(0, { timeout: SLOW_MS });
-    await expect(
-      main(page).locator("li[data-task]").filter({ hasText: tree.handles.title }),
-    ).toHaveCount(0);
-    await expect(
-      main(page).locator('[data-part="project-routines"]').filter({ hasText: tree.handles.title }),
-    ).toBeVisible();
+    const repeat = async () => {
+      await page.goto(
+        `${world.origin}/s/${tree.id}/project/${tree.kitchen.id}?task=${tree.handles.ref}`,
+      );
+      const body = page.locator('[data-part="window-dialog"]');
+      await body.locator('[data-part="due"]').click({ timeout: SLOW_MS });
+      await page.locator('[data-part="due-repeat"]').click();
+      const field = page.locator('[data-part="due-field"]');
+      await field.pressSequentially("friday");
+      await expect(page.locator('[data-part="due-preview"]')).toHaveText("Repeats every Friday");
+      await field.press("Enter");
+      await expect(body).toHaveCount(0, { timeout: SLOW_MS });
+      await expect(asTask()).toHaveCount(0);
+      await expect(asRoutine()).toBeVisible();
+    };
+    await repeat();
+    // Repeat… by mistake: the toast's Undo makes it the task it was.
+    await expect(toastAction(page)).toHaveText("Undo");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(page, `repeat-undo-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await toastAction(page).click();
+    await expect(asTask()).toBeVisible({ timeout: SLOW_MS });
+    await expect(asRoutine()).toHaveCount(0);
+
+    await repeat();
     await page.goto(`${world.origin}/s/${tree.id}/routines`);
-    await expect(main(page)).toContainText(tree.handles.title, { timeout: SLOW_MS });
+    await card(page, title);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await routineWindow(page).locator('[data-part="window-menu"]').click();
+      await expect(page.locator('[data-part="routine-to-task"]')).toHaveText("Stop repeating");
+      await picture(page, `stop-repeating-menu-${String(width)}.png`);
+      await page.keyboard.press("Escape");
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fromMenu(page, "routine-to-task");
+    await expect(routineWindow(page)).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("A task again");
+    await expect(item(page, title)).toHaveCount(0);
+    await picture(page, "stop-repeating-done-1440.png");
+    // Its Undo makes it the routine it was, which the tests after this one use.
+    await toastAction(page).click();
+    await expect(item(page, title)).toBeVisible({ timeout: SLOW_MS });
   });
 
   test("a weekly review: its brief and steps written in its card, read after a reload when it is due, a note, Done, and Move to Trash with its Undo", async ({

@@ -38,7 +38,8 @@ there only when it needs you. Check it off, or press **Skip** to let this time p
 
 The Routines view lists every routine: **Due**, **Coming**, **Paused**, and those finished for
 good. A routine's window has **Pause** and **Resume**, and **Finish routine…** to stop it coming
-back. Its times done stay with it in Completed.
+back. Its times done stay with it in Completed. **Stop repeating**, in the same menu, makes it a
+plain task again.
 
 ## A routine an agent does
 

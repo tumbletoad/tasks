@@ -3143,6 +3143,16 @@ async function routineNow(view: View, stored: WriteResult) {
 }
 
 const routineAnswer: Answer = async (view, stored) => {
+  if (stored.answer?.["action"] === "to_task") {
+    const [task] = await tasksNow(view, [String(stored.answer["routine"])]);
+    return {
+      action: "to_task",
+      result: stored.status === "applied" ? "applied" : "no_change",
+      task: task?.["ref"],
+      as_of: stored.as_of,
+      ...replayed(stored),
+    };
+  }
   const { reader, row, prefix } = await routineNow(view, stored);
   return {
     action: stored.answer?.["action"],

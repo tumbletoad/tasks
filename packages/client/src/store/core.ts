@@ -310,8 +310,10 @@ export class LiveCore {
         if (inWorkingSet(type, after)) map.set(entity.id, after);
         else map.delete(entity.id);
         this.#dirty.add(type);
-        // A task that became a routine leaves the tasks: the feed sends it as a routine from then on.
+        // A task that became a routine leaves the tasks, and a routine that became a task again the
+        // routines: the feed sends it by its kind from then on.
         if (type === "routine" && maps.task.delete(entity.id)) this.#dirty.add("task");
+        if (type === "task" && maps.routine.delete(entity.id)) this.#dirty.add("routine");
         if (type === "task") {
           const row = after as TaskRow;
           if (asksOutside(row)) maps.asking.set(row.id, row);

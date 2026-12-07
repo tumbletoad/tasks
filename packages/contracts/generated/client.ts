@@ -64,7 +64,7 @@ export function createClient(transport: ClientTransport) {
       get: (input: InputOf<"receipt.get">): Promise<OutputOf<"receipt.get">> => call("receipt.get", input),
     },
     routine: {
-      /** Make, change, pause, check off, skip or finish a routine: a task that comes back. */
+      /** Make, change, pause, check off, skip or finish a routine: a task that comes back. Or make it a task again. */
       manage: (input: InputOf<"routine.manage">): Promise<OutputOf<"routine.manage">> => call("routine.manage", input),
     },
     space: {

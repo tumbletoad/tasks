@@ -222,6 +222,9 @@ export function RoutineCard({
             onFinish={() => {
               setFinishing(true);
             }}
+            onToTask={() => {
+              actions.toTask(routine);
+            }}
             onTrash={() => {
               actions.trash(routine);
             }}
@@ -503,14 +506,19 @@ export function RoutineAt({ routineRef }: { readonly routineRef: string }) {
   return routine === undefined ? null : <RoutineWindow key={routine.id} routine={routine} />;
 }
 
-/** The rare actions, in the header's menu as a task's are: Finish routine… and Move to Trash. */
+/**
+ * The rare actions, in the header's menu as a task's are: Finish routine…, Stop repeating (the
+ * space's Refresh stays a routine) and Move to Trash.
+ */
 function RoutineMenu({
   routine,
   onFinish,
+  onToTask,
   onTrash,
 }: {
   readonly routine: RoutineRow;
   readonly onFinish: () => void;
+  readonly onToTask: () => void;
   readonly onTrash: () => void;
 }) {
   const t = useT();
@@ -525,12 +533,18 @@ function RoutineMenu({
           aria-label={label}
           onAction={(key) => {
             if (key === "finish") onFinish();
+            else if (key === "task") onToTask();
             else if (key === "trash") onTrash();
           }}
         >
           {routine.lifecycle === "active" ? (
             <MenuItem id="finish" className={card.menuItem} data-part="routine-finish">
               {t("routine.finish")}
+            </MenuItem>
+          ) : null}
+          {routine.role === undefined ? (
+            <MenuItem id="task" className={card.menuItem} data-part="routine-to-task">
+              {t("routine.toTask")}
             </MenuItem>
           ) : null}
           <MenuItem id="trash" className={card.menuItem} data-part="move-to-trash">
