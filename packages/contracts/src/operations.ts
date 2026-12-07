@@ -114,6 +114,7 @@ const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "routine.skip": user(),
   "routine.finish": user(),
   "routine.reopen": user(),
+  "routine.to_task": user(),
   // Agents write only keys whose declaration lists them.
   "pref.set": { class: "agent", scopes: ["space:write"], base: true },
   undo: user(),

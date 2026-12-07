@@ -229,9 +229,14 @@ const SAMPLES: Readonly<Record<string, (r: Rows) => Input>> = {
   "routine.skip": (r) => ({ routine: r.routine }),
   "routine.finish": (r) => ({ routine: r.routine }),
   "routine.reopen": (r) => ({ routine: r.routine }),
+  "routine.to_task": (r) => ({ routine: r.routine }),
+  "routine.kind_back": (r) => ({ node: r.routine, kind: "routine" }),
   "routine.entry": (r) => ({ entry: r.occurrence, removed: true }),
   "routine.claim": (r) => ({ routine: r.agentRoutine, run: RUN }),
 };
+
+/** Commands only Undo and Redo send: a request of its own is refused as no such command. */
+const HISTORY_ONLY = new Set(["routine.kind_back"]);
 
 /** How a sample is sent: a routine's time is claimed by the service, with no base. */
 const more = (fx: TreeFixture, command: string) =>
@@ -303,9 +308,12 @@ describe("[S2.tree.keys] a key that names a row is read exactly as given, by eve
         // The clean key names its row and the command takes it: the spoiled one would have been
         // taken, once cleaned.
         const clean = fx.send(command, input, more(fx, command));
-        expect(["applied", "unchanged"], `${command}: ${JSON.stringify(clean.error)}`).toContain(
-          clean.status,
-        );
+        if (HISTORY_ONLY.has(command)) expect(clean.error?.message).toBe("No command of that name");
+        else {
+          expect(["applied", "unchanged"], `${command}: ${JSON.stringify(clean.error)}`).toContain(
+            clean.status,
+          );
+        }
       } finally {
         fx.close();
       }

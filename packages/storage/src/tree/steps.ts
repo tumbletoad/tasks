@@ -67,9 +67,17 @@ const KINDS: KindRows = {
     "OR (c.entity = 'routines' AND c.field = 'paused' AND EXISTS (SELECT 1 FROM changes d " +
     "WHERE d.seq = c.seq AND d.entity = 'nodes' AND d.field = 'archived'))",
   dismissal: "c.entity = 'tasks' AND c.field = 'reviewed_at'",
+  repeat:
+    "(c.entity = 'nodes' AND c.field = 'kind') " +
+    `OR ((c.entity = 'routines' OR (c.entity = 'tasks' AND c.field IN ('due', 'planned_for', 'inbox'))) ` +
+    `AND ${sameNode("kind")}) ` +
+    `OR (c.entity = 'runs' AND c.field = 'state' AND ${sameNode("kind")})`,
 };
 
 const RULE = undoRule(KINDS);
+
+/** The task's fields that change with its kind. */
+const KIND_TASK_FIELDS: ReadonlySet<string> = new Set(["due", "planned_for", "inbox"]);
 
 /** Whether commit `seq` (an SQL expression) is a step. */
 export const STEP_SQL = RULE.step;
@@ -85,6 +93,7 @@ const SQL = {
     "AND deleted_at IS NULL UNION ALL SELECT n.id FROM nodes n JOIN down ON n.parent_id = down.id " +
     "WHERE n.kind = 'task' AND n.deleted_at IS NULL) SELECT id FROM down",
   ref: "SELECT ref FROM tasks WHERE id = $id",
+  enabledBy: "SELECT enabled_by FROM routines WHERE id = $id",
   /** Who changed, after `$since`, field `$field` of row `$entity` `$id` (every field when null), or anything of node `$task`. */
   comments: "SELECT id FROM notes WHERE owner_id = $id",
   sourceHome: "SELECT owner_id FROM sources WHERE id = $id",
@@ -167,6 +176,37 @@ export function oppositeName(conn: Connection, call: Call): { op?: string } {
   return op === undefined ? {} : { op };
 }
 
+/**
+ * The command that turns node `id` back to the kind it was before `changes`, with the task's and
+ * the routine's fields that changed with it as they were kept. A routine's row "Repeat…" made
+ * stays, paused, while the node is a task.
+ */
+function kindBack(conn: Connection, changes: readonly Stored[], id: string): Call {
+  const kind = changes.find((c) => c.entity === "nodes" && c.id === id && c.field === "kind");
+  const was = parsed(kind?.before ?? null);
+  const tasks: Record<string, unknown> = {};
+  const routines: Record<string, unknown> = {};
+  for (const c of changes) {
+    if (c.id !== id || c.field === null) continue;
+    if (c.entity === "tasks" && KIND_TASK_FIELDS.has(c.field)) tasks[c.field] = parsed(c.before);
+    else if (c.entity === "routines") routines[c.field] = parsed(c.before);
+  }
+  const made = changes.some((c) => c.entity === "routines" && c.id === id && c.action === "create");
+  if (was === "task" && made) {
+    const r = conn.prepare(SQL.enabledBy).get({ id });
+    routines["paused"] = { paused: 1, enabled_by: r?.["enabled_by"] ?? null };
+  }
+  return {
+    command: "routine.kind_back",
+    input: {
+      node: id,
+      kind: was,
+      ...(Object.keys(tasks).length > 0 ? { tasks } : {}),
+      ...(Object.keys(routines).length > 0 ? { routines } : {}),
+    },
+  };
+}
+
 /** The ordinary commands that write back what `changes` held before, row by row. */
 function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
   const rows = new Map<string, Stored[]>();
@@ -177,10 +217,16 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
     changes.filter((c) => c.entity === "nodes" && c.field === "deleted").map((c) => c.id),
   );
   const calls: Call[] = [];
+  // A kind changed: one command turns it back, with what came along with the change.
+  const kinds = new Set(
+    changes.filter((c) => c.entity === "nodes" && c.field === "kind").map((c) => c.id),
+  );
+  for (const id of kinds) calls.push(kindBack(conn, changes, id));
   for (const group of rows.values()) {
     const [first] = group;
     if (first === undefined) continue;
     const id = first.id;
+    if (kinds.has(id) || (first.node !== null && kinds.has(first.node))) continue;
     const of = (field: string) => group.find((c) => c.field === field);
     if (first.entity === "nodes") {
       const node = conn.prepare(SQL.node).get({ id });
@@ -390,6 +436,8 @@ function written(changes: readonly Stored[]): Stored[] {
   const finished = new Set(changes.filter((c) => c.field === "lifecycle").map((c) => c.id));
   return changes.filter((c) => {
     if (!isEntity(c.entity) || c.entity === "folders" || c.entity === "links") return false;
+    // A routine's row made by "Repeat…" is weighed whole in newerOn.
+    if (c.entity === "routines" && c.action === "create") return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";
     if (c.entity === "tasks" && finished.has(c.id))
       return c.field === "lifecycle" || c.field === "wrap";
@@ -522,6 +570,13 @@ function newerOn(
       field: c.action === "create" ? null : c.field,
       task: null,
     });
+  }
+  // The kind turned back writes only what changed with it (above); a routine done, skipped or
+  // changed since, by anyone, keeps it a routine all the same.
+  for (const c of changes) {
+    if (c.entity !== "nodes" || c.field !== "kind") continue;
+    const routine = { entity: "routines", id: c.id, field: null, task: null };
+    if (work.add({ since, principal, anyone: true, ...routine })) moved = true;
   }
   // A routine's open time written back under a schedule changed since would follow the old one.
   for (const c of changes) {

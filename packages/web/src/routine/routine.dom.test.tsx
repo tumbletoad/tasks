@@ -246,6 +246,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     pause: (r) => paused.push(`pause ${r.title}`),
     resume: (r) => paused.push(`resume ${r.title}`),
     finish: (r) => finished.push(r.title),
+    toTask: (r) => finished.push(`task ${r.title}`),
     trash: (r) => trashed.push(r.title),
     run: (r) => trashed.push(`run ${r.title}`),
     change: (_r, change) => {
@@ -569,6 +570,7 @@ const cardless: RoutineCardActions & Pick<RoutineActions, "done" | "skip"> = {
   pause: () => undefined,
   resume: () => undefined,
   finish: () => undefined,
+  toTask: () => undefined,
   trash: () => undefined,
   run: () => undefined,
   change: () => Promise.resolve(true),

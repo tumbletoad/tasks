@@ -1,5 +1,5 @@
 // What the page asks of a routine: check off or skip its open time, pause, resume, finish it for
-// good, correct its words, move it to the Trash. Each is a person's write in turn with the tab's
+// good, make it a task again, correct its words, move it to the Trash. Each is a person's write in turn with the tab's
 // others (edits.write), against what the screen shows, and its toast offers Undo, which takes back
 // a check-off or a skip until the routine changes again, and a finish or the Trash as a task's.
 import { useContext, useMemo } from "react";
@@ -13,7 +13,7 @@ import { useToast } from "../app/frame.ts";
 import type { Msg } from "../row/model.ts";
 import type { RoutineActions } from "./Routine.tsx";
 
-type Action = "done" | "skip" | "pause" | "resume" | "finish";
+type Action = "done" | "skip" | "pause" | "resume" | "finish" | "to_task";
 
 /** What the card corrects of a routine, one at a time. */
 export type RoutineChange =
@@ -28,6 +28,7 @@ const SAID: Readonly<Record<Action, MessageId>> = {
   pause: "routine.saidPause",
   resume: "routine.saidResume",
   finish: "routine.saidFinish",
+  to_task: "routine.saidToTask",
 };
 
 /** What a routine's card asks of it. */
@@ -35,6 +36,8 @@ export interface RoutineCardActions {
   readonly pause: (routine: RoutineRow) => void;
   readonly resume: (routine: RoutineRow) => void;
   readonly finish: (routine: RoutineRow) => void;
+  /** Stop repeating: it is a plain task again. */
+  readonly toTask: (routine: RoutineRow) => void;
   readonly trash: (routine: RoutineRow) => void;
   /** A new title, schedule, agent or words; true once it is saved. */
   readonly change: (routine: RoutineRow, change: RoutineChange) => Promise<boolean>;
@@ -148,6 +151,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
       pause: act("pause"),
       resume: act("resume"),
       finish: act("finish"),
+      toTask: act("to_task"),
       change,
       text,
       trash,
@@ -187,16 +191,17 @@ export function useMakeRoutine(): (
             ...(seen === undefined ? {} : { base: seen }),
           }),
         (result): Msg | undefined =>
-          "routine" in result
+          result.routine !== undefined
             ? {
                 id: agent?.role === "refresh" ? "refresh.saidMade" : "routine.saidMade",
                 values: { thing: result.routine.title },
               }
             : undefined,
-        base === undefined ? {} : { base },
+        // "Repeat…" on a task is taken back as any change is; a new routine goes to the Trash.
+        { ...(base === undefined ? {} : { base }), ...("task" in made ? { undo: true } : {}) },
       )
       .then(
-        (result) => ("routine" in result ? { ref: result.routine.ref } : {}),
+        (result) => (result.routine === undefined ? {} : { ref: result.routine.ref }),
         (failed: unknown) => {
           if (!live.failed(failed)) say(refusalText(failed, t("routine.notSaved")));
           return undefined;

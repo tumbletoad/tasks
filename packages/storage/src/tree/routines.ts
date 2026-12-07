@@ -40,6 +40,7 @@ import {
   type Check,
   type Input,
 } from "./commands.ts";
+import { FIELDS } from "./fields.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -65,6 +66,8 @@ const SQL = {
     "SELECT n.deleted_at, t.ref, t.lifecycle, p.kind AS above FROM nodes n JOIN tasks t " +
     "ON t.id = n.id JOIN nodes p ON p.id = n.parent_id WHERE n.id = $id",
   child: "SELECT 1 FROM nodes WHERE parent_id = $id AND kind = 'task' AND deleted_at IS NULL",
+  /** The routine's row a task keeps from when it was a routine. */
+  kept: "SELECT 1 FROM routines WHERE id = $id",
   refresh:
     "SELECT 1 FROM routines r JOIN nodes n ON n.id = r.id JOIN tasks t ON t.id = r.id " +
     "WHERE r.role = 'refresh' AND n.deleted_at IS NULL AND t.lifecycle = 'active'",
@@ -367,21 +370,27 @@ function make(tx: Tx, input: Input) {
   return { routine: { id, ref: refText(tx, ref), due: open } };
 }
 
+/** A task that can be a routine: out of the Trash, with no task above it and none below. */
+function fitsRoutine(tx: Tx, id: string): Row {
+  const task = tx.get(SQL.task, { id }) as Row;
+  if (task["deleted_at"] !== null) problem("DELETED", "The task is in the Trash", "task");
+  if (task["above"] === "task" || tx.get(SQL.child, { id }) !== undefined) {
+    problem("VALIDATION_FAILED", "A task with subtasks, or under one, stays a task", "task");
+  }
+  return task;
+}
+
 /**
  * A task that becomes a routine you do: the same node, its reference, words and notes kept, from
- * its first time from now. Only a live, open task with no task above it and none below.
+ * its first time from now. Only an open task that fits a routine.
  */
 function fromTask(tx: Tx, input: Input) {
   const found = findNode(tx, input["task"]);
   if (found?.["kind"] !== "task") return problem("NOT_FOUND", "The space has no such task", "task");
   const id = String(found["id"]);
-  const task = tx.get(SQL.task, { id }) as Row;
-  if (task["deleted_at"] !== null) problem("DELETED", "The task is in the Trash", "task");
+  const task = fitsRoutine(tx, id);
   if (task["lifecycle"] !== "active")
     problem("INVALID_TRANSITION", "Only an open task becomes a routine", "task");
-  if (task["above"] === "task" || tx.get(SQL.child, { id }) !== undefined) {
-    problem("VALIDATION_FAILED", "A task with subtasks, or under one, stays a task", "task");
-  }
   const zone = String(input["tz"]);
   const schedule: Schedule = {
     rule: String(input["rule"]),
@@ -399,6 +408,7 @@ function fromTask(tx: Tx, input: Input) {
     );
   }
   const open = openFrom(tx, id, schedule, firstFrom(schedule, instance !== null, tx.at));
+  const enabledBy = instance === null ? null : tx.request.actor.principal_id;
   tx.guard("nodes", id, id);
   tx.guard("tasks", id, id);
   tx.set("nodes", id, id, { kind: "routine" });
@@ -408,24 +418,91 @@ function fromTask(tx: Tx, input: Input) {
     planned_for: null,
     inbox: 0,
   });
-  tx.create(
-    "routines",
-    {
+  // A task that was a routine before has its routine's row still: it takes the new schedule.
+  if (tx.get(SQL.kept, { id }) === undefined) {
+    tx.create(
+      "routines",
+      {
+        id,
+        rule: schedule.rule,
+        start: schedule.start,
+        tz: zone,
+        ...open,
+        instance,
+        instruction,
+        paused: 0,
+        enabled_by: enabledBy,
+      },
       id,
-      rule: schedule.rule,
-      start: schedule.start,
-      tz: zone,
-      ...open,
+    );
+  } else {
+    tx.set("routines", id, id, {
+      schedule: { rule: schedule.rule, start: schedule.start, tz: zone },
+      open: { ...open },
       instance,
       instruction,
-      paused: 0,
-      enabled_by: instance === null ? null : tx.request.actor.principal_id,
-    },
-    id,
-  );
+      paused: { paused: 0, enabled_by: enabledBy },
+    });
+  }
   tx.named.push({ entity: "node", id, status: "created" });
   return { routine: { id, ref: refText(tx, task["ref"]), due: open } };
 }
+
+/**
+ * A routine that becomes a plain task again: the same node, its reference, words, notes and
+ * lifecycle kept. Its routine's row stays, paused, with the times done.
+ */
+const routineToTask: Run = (tx, input) => {
+  persons(tx);
+  const r = liveRoutine(tx, input["routine"]);
+  if (r["role"] !== null) problem("INVALID_TRANSITION", "Refresh stays a routine", "routine");
+  const id = String(r["id"]);
+  tx.guard("nodes", id, id);
+  tx.guard("tasks", id, id);
+  tx.guard("routines", id, id);
+  if (r["instance"] !== null) cancelQueued(tx, id, r["due_at"] as number | null);
+  tx.set("nodes", id, id, { kind: "task" });
+  if (r["paused"] === 0)
+    tx.set("routines", id, id, { paused: { paused: 1, enabled_by: r["enabled_by"] as SqlValue } });
+  tx.named.push({ entity: "node", id });
+  return { task: { id, ref: refText(tx, r["ref"]) } };
+};
+
+/** What the kind takes with it: the fields an Undo or a Redo of it writes back as they were kept. */
+const KIND_FIELDS = {
+  tasks: ["due", "planned_for", "inbox"],
+  routines: Object.keys(FIELDS.routines),
+} as const;
+
+type Kept = Record<string, SqlValue | Record<string, SqlValue>>;
+
+/**
+ * Undo or Redo of a "Repeat…" or a Stop repeating: the node's kind, and the fields that changed
+ * with it, written back as they were kept, never by the rules of a new schedule. A routine's row a
+ * task has stays paused, so nothing of it runs.
+ */
+const routineKindBack: Run = (tx, input) => {
+  if (!tx.history) problem("VALIDATION_FAILED", "No command of that name", "command");
+  persons(tx);
+  const node = findNode(tx, input["node"]);
+  if (node?.["kind"] !== "task" && node?.["kind"] !== "routine")
+    return problem("NOT_FOUND", "The space has no such task", "node");
+  const id = String(node["id"]);
+  const kind = input["kind"] as "task" | "routine";
+  // A task nested or with subtasks since, or in the Trash, stays a task: the step leaves the stack.
+  // Its own kept state is written back as it was, a finished routine's included.
+  if (kind === "routine" && node["kind"] === "task") fitsRoutine(tx, id);
+  tx.set("nodes", id, id, { kind });
+  const tasks = (input["tasks"] ?? {}) as Kept;
+  if (Object.keys(tasks).length > 0) tx.set("tasks", id, id, tasks);
+  const routines = (input["routines"] ?? {}) as Kept;
+  if (Object.keys(routines).length > 0) tx.set("routines", id, id, routines);
+  const r = tx.get(SQL.routine, { id });
+  if (kind === "task" && r?.["instance"] !== null && r?.["instance"] !== undefined)
+    cancelQueued(tx, id, r["due_at"] as number | null);
+  tx.named.push({ entity: "node", id });
+  return { node: { id } };
+};
 
 const routinePaused =
   (paused: boolean): Run =>
@@ -679,6 +756,45 @@ const oneRoutine: Check = (f) => {
   return read(f, { routine: (k) => f.name(k) });
 };
 
+const isValue = (v: unknown): v is SqlValue =>
+  v === null || typeof v === "string" || typeof v === "number";
+
+/** The node, its kind, and each field the kind took with it as it was kept: its columns' values. */
+const checkKindBack: Check = (f) => {
+  required(f, "node");
+  required(f, "kind");
+  const kept = (entity: keyof typeof KIND_FIELDS) => (k: string) => {
+    const value = f.raw(k);
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      return f.fail("VALIDATION_FAILED", "Expected the fields as they were kept", k);
+    for (const [field, was] of Object.entries(value)) {
+      const known = (KIND_FIELDS[entity] as readonly string[]).includes(field);
+      const columns: readonly string[] = known
+        ? ((FIELDS[entity] as Record<string, readonly string[]>)[field] ?? [])
+        : [];
+      const whole =
+        isValue(was) ||
+        (typeof was === "object" &&
+          !Array.isArray(was) &&
+          Object.entries(was as object).every(([c, v]) => columns.includes(c) && isValue(v)));
+      if (!known || !whole)
+        f.fail("VALIDATION_FAILED", "Not a field the kind takes", `${k}.${field}`);
+    }
+    return value;
+  };
+  return read(f, {
+    node: (k) => f.name(k),
+    kind: (k) => {
+      const kind = f.raw(k);
+      return kind === "task" || kind === "routine"
+        ? kind
+        : f.fail("VALIDATION_FAILED", "Expected task or routine", k);
+    },
+    tasks: kept("tasks"),
+    routines: kept("routines"),
+  });
+};
+
 const checkDone: Check = (f) => {
   required(f, "routine");
   const out = read(f, {
@@ -739,6 +855,8 @@ export const ROUTINES: Readonly<Record<string, Command>> = {
   "routine.skip": { check: oneRoutine, run: routineSkip },
   "routine.finish": { check: oneRoutine, run: routineLifecycle(true) },
   "routine.reopen": { check: oneRoutine, run: routineLifecycle(false) },
+  "routine.to_task": { check: oneRoutine, run: routineToTask },
+  "routine.kind_back": { check: checkKindBack, run: routineKindBack },
   "routine.entry": { check: checkEntry, run: routineEntry },
   "routine.claim": { check: checkClaim, run: routineClaim, poll: true },
 };

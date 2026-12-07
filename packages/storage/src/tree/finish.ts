@@ -91,7 +91,9 @@ function finishTask(tx: Tx, op: Input, dropped: boolean): Said {
   const id = String(task["id"]);
   const fields = dropped ? ["lifecycle"] : ["lifecycle", "wrap"];
   const leftAsItIs = task["lifecycle"] !== "active" && op["if_active"] === true;
-  if (!leftAsItIs && tx.held("tasks", id, id, fields)) return finished(tx, id, false);
+  // Read when it was a routine, a finish would end the whole task: it is answered as changed.
+  if (!leftAsItIs && (tx.held("nodes", id, id, ["kind"]) || tx.held("tasks", id, id, fields)))
+    return finished(tx, id, false);
   if (task["lifecycle"] !== "active" && op["if_active"] !== true) {
     problem("INVALID_TRANSITION", NOT_NOW[dropped ? "archive" : "complete"], "task");
   }

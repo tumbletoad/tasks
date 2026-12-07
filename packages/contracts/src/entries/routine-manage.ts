@@ -1,7 +1,8 @@
 // routine.manage: the person's routines, one task each that comes back on a schedule. `make` makes
 // one, or turns an open task with no task above or below it into one; `change` sets its words,
 // priority or schedule; `pause` and `resume`; `done` and `skip` log its open time, and `extra` an
-// entry with no due time; `finish` ends it for good and `reopen` brings it back. Only on a space on
+// entry with no due time; `finish` ends it for good and `reopen` brings it back; `to_task` makes it a
+// plain task again, its reference, words and notes kept. Only on a space on
 // the new storage. An agent's routine names its agent and its words, and is the person's alone to
 // make or change; `role` refresh makes it the space's Refresh, the top bar's. Agents set a routine
 // you do with `repeat` on add_tasks and update_task.
@@ -34,6 +35,7 @@ const ROUTINE_ACTIONS = [
   "extra",
   "finish",
   "reopen",
+  "to_task",
 ] as const;
 
 const IsoDate = z.string().max(10).regex(patterns.isoDate);
@@ -115,14 +117,16 @@ const RoutineManageInput = z.strictObject({
 const RoutineManageResult = z.strictObject({
   action: z.enum(ROUTINE_ACTIONS).describe("The action"),
   result: z.enum(["applied", "no_change"]).describe("Applied, or nothing changed"),
-  routine: Routine,
+  routine: Routine.optional(),
+  task: TaskRef.describe("to_task: the task it is again").optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
 });
 
 export const routineManage = defineEntry({
   name: "routine.manage",
-  summary: "Make, change, pause, check off, skip or finish a routine: a task that comes back.",
+  summary:
+    "Make, change, pause, check off, skip or finish a routine: a task that comes back. Or make it a task again.",
   kind: "write",
   actors: "user",
   scope: "space:write",
@@ -136,6 +140,7 @@ export const routineManage = defineEntry({
     "routine.skip",
     "routine.finish",
     "routine.reopen",
+    "routine.to_task",
   ],
   input: RoutineManageInput,
   output: RoutineManageResult,
