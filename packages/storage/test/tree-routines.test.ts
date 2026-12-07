@@ -541,9 +541,9 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     ok(send("routine.to_task", { routine: id }));
     ok(send("routine.set", { task: id, rule: "FREQ=DAILY", tz: ZONE }));
     expect(kindOf()).toBe("routine");
-    expect(
-      fx.conn.prepare("SELECT rule, paused FROM routines WHERE id = $id").get({ id }),
-    ).toEqual({ rule: "FREQ=DAILY", paused: 0 });
+    expect(fx.conn.prepare("SELECT rule, paused FROM routines WHERE id = $id").get({ id })).toEqual(
+      { rule: "FREQ=DAILY", paused: 0 },
+    );
     const refresh = ok(
       send("routine.set", {
         title: "Refresh",
