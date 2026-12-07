@@ -19,7 +19,8 @@ import {
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { createSpace, DEFAULT_DRIVER, newId, StorageWorker } from "@ttasks/storage";
-import { checkedDriver, seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
+import { checkedDriver } from "@ttasks/testkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { ToolCall } from "../../runs/test/codex-server.ts";
 import { BIN } from "./cli-harness.ts";

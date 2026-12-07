@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { DATABASE_FILE, openSpaceConnection } from "../packages/storage/src/index.ts";
-import { checkedDriver, MAX_TASKS } from "../packages/testkit/src/mira.ts";
+import { MAX_TASKS } from "../packages/sample/src/index.ts";
+import { checkedDriver } from "../packages/testkit/src/index.ts";
 import { repoRoot } from "./run.ts";
 
 const made: string[] = [];

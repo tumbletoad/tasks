@@ -15,7 +15,7 @@ import {
   type SpaceWriterHandle,
   type WriteResult,
 } from "@ttasks/storage";
-import { checkedDriver } from "./mira.ts";
+import { checkedDriver } from "./driver.ts";
 
 /** The machine of the launch fixture space: its authority. */
 const LAUNCH_MACHINE: MachineInfo = {

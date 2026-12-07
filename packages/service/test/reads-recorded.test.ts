@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppError } from "@ttasks/contracts";
 import type { Instance } from "@ttasks/launch";
-import { seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
 import { AGENT_CHANGE_TASKS, readBatch, readSnapshot } from "../src/http/feed.ts";
 import { UiLaunches } from "../src/http/launches.ts";
 import { opCall, type OpsHost, type ServedSpace } from "../src/ops/index.ts";
@@ -316,8 +316,9 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
         expect(before.at).toBeGreaterThanOrEqual(change.at);
         if (before.at === change.at) expect(before.task > change.task).toBe(true);
       }
-      // The open tasks and the groups come by place, then by ID, IDs the service draws anew each
-      // run: this holds that order, and the transcript holds rows at one place by title.
+      // The open tasks, the routines and the groups come by place, then by ID, IDs the service
+      // draws anew each run: this holds that order, and the transcript holds rows at one place by
+      // title.
       const tasks = snapshot.tasks;
       const spaceId = snapshot.space.id;
       const [head, ...groups] = snapshot.nodes;
@@ -332,6 +333,7 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
       record("snapshot", {
         ...snapshot,
         tasks: byPlace(tasks, taskPlace),
+        routines: byPlace(snapshot.routines ?? [], taskPlace),
         nodes: [head, ...byPlace(groups, groupPlace)],
         agent_changes: [...recent].sort((a, b) => b.at - a.at || title(a).localeCompare(title(b))),
       });
@@ -418,7 +420,10 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
         const queued = await claimRoutines(served(), look);
         record(`claim at ${new Date(at).toISOString()}`, {
           queued,
-          routines: (await readSnapshot(reader(), here, at)).routines,
+          // By place, as the snapshot above.
+          routines: byPlace((await readSnapshot(reader(), here, at)).routines ?? [], (row) =>
+            String(row["position"]),
+          ),
           runs: await call("task.get", { task: refOf(played, "r1") }),
         });
       }

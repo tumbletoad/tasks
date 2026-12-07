@@ -21,7 +21,7 @@ import {
 } from "@ttasks/service/test/harness";
 import { classSession } from "@ttasks/service/test/ops-helpers";
 import { newId, type Id } from "@ttasks/storage";
-import { seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
 import { ANSWER_MS } from "@ttasks/testkit/fake-agents";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { callTools, type ToolCall } from "../../runs/test/codex-server.ts";

@@ -12,7 +12,8 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { openRpc } from "@ttasks/bridge/protocol";
 import { openSpace } from "@ttasks/storage";
-import { checkedDriver, seedMira } from "@ttasks/testkit";
+import { seedMira } from "@ttasks/sample";
+import { checkedDriver } from "@ttasks/testkit";
 import { afterEach, describe, expect, test } from "vitest";
 import { EXIT } from "../src/hub/exit.ts";
 import {
