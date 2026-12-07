@@ -13,6 +13,8 @@ name: bisect
 # the next run on what is left, until one merge is left. Each run's summary says what it found and
 # links the next run; the last names the pull request.
 on:
+  push:
+    branches: [ci/bisect]
   workflow_dispatch:
     inputs:
       good:
