@@ -6,6 +6,7 @@
 // depends on those files as much as an importer does. The walk goes backwards from the changed
 // files over both kinds of edge. What neither can see is in READS. A changed file the walk connects
 // to no test selects every test: the check cannot tell that it affects none.
+import { createHash } from "node:crypto";
 import { matchesGlob } from "node:path";
 
 /** Paths are relative to the repository root, with forward slashes. */
@@ -392,16 +393,18 @@ export function select(
 }
 
 /**
- * One of `count` shards of the files: the slow ones first, spread one to a shard, then the rest by
- * name, dealt out in turn, so that neighbours (often a package's own slow files) land apart.
+ * One of `count` shards of the files, as Vitest's own `--shard` cuts them: ordered by the SHA-1 of
+ * the path, then in even runs. The order is as good as random, which spreads the long files.
  */
 export function shardOf(files: readonly string[], index: number, count: number): string[] {
-  const rank = (f: string) => {
-    const i = SLOW.findIndex((s) => s.test === f);
-    return i < 0 ? SLOW.length : i;
-  };
-  const ordered = [...files].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
-  return ordered.filter((_, i) => i % count === index - 1);
+  const ordered = files
+    .map((file) => ({ file, key: createHash("sha1").update(`/${file}`).digest("hex") }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map((f) => f.file);
+  const size = Math.floor(ordered.length / count);
+  const larger = ordered.length % count;
+  const start = (index - 1) * size + Math.min(index - 1, larger);
+  return ordered.slice(start, start + size + (index <= larger ? 1 : 0));
 }
 
 export interface Fit {

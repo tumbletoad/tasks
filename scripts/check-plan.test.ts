@@ -383,14 +383,11 @@ describe("[A7.3.3.verify.selection] CI runs a selection in shards", () => {
     "scripts/x.test.ts",
   ];
 
-  test("the shards together run every file once, and each takes one of the slow files first", () => {
-    const shards = [1, 2, 3].map((i) => shardOf(files, i, 3));
+  test("the shards together run every file once, cut as Vitest cuts them", () => {
+    const shards = [1, 2, 3, 4].map((i) => shardOf(files, i, 4));
     expect(shards.flat().sort()).toEqual([...files].sort());
-    expect(shards.map((s) => s[0])).toEqual([
-      "packages/service/test/launch-shim.test.ts",
-      "packages/cli/test/doctor-agents.test.ts",
-      "packages/a/test/a.test.ts",
-    ]);
+    expect(shards.map((s) => s.length)).toEqual([2, 2, 1, 1]);
+    expect(shardOf(files, 2, 4)).toEqual(shardOf([...files].reverse(), 2, 4));
     expect(shardOf(files.slice(0, 1), 2, 4)).toEqual([]);
     expect(shardOf(files, 1, 1)).toHaveLength(files.length);
   });
