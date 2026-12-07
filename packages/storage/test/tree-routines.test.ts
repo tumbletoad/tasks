@@ -560,6 +560,65 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     });
   });
 
+  const kindOf = (id: string) =>
+    fx.conn.prepare("SELECT kind FROM nodes WHERE id = $id").get({ id })?.["kind"];
+  const taskRow = (id: string) =>
+    fx.conn.prepare("SELECT lifecycle, due_date FROM tasks WHERE id = $id").get({ id });
+
+  test("Undo of Stop repeating puts the routine back as it was kept: paused, its open time, finished", () => {
+    const stopAndUndo = (id: string) => {
+      ok(send("routine.to_task", { routine: id }));
+      ok(send("undo", {}));
+      expect(kindOf(id)).toBe("routine");
+    };
+    const [paused, late, finished] = [chore(), chore(), chore()];
+    ok(send("routine.pause", { routine: paused }));
+    stopAndUndo(paused);
+    expect(routine(paused)?.["paused"]).toBe(1);
+    // A time outstanding stays the time it was, days after it came.
+    now = t(9);
+    stopAndUndo(late);
+    expect(open(late)).toEqual({ due_date: "2026-12-05", due_at: null });
+    ok(send("routine.finish", { routine: finished }));
+    stopAndUndo(finished);
+    expect(taskRow(finished)?.["lifecycle"]).toBe("completed");
+  });
+
+  test("Undo of Stop repeating keeps a date an agent set since", () => {
+    const id = chore();
+    ok(send("routine.to_task", { routine: id }));
+    ok(send("task.patch", { task: id, set: { due: { date: "2026-12-20" } } }, { who: fx.agent }));
+    ok(send("undo", {}));
+    expect(kindOf(id)).toBe("routine");
+    expect(taskRow(id)?.["due_date"]).toBe("2026-12-20");
+  });
+
+  test("a finish read while the task was a routine is a conflict once it stopped repeating", () => {
+    const id = chore();
+    const seen = fx.asOf();
+    ok(send("routine.to_task", { routine: id }));
+    expect(send("task.complete", { task: id }, { base: seen }).status).toBe("conflict");
+    expect(taskRow(id)?.["lifecycle"]).toBe("active");
+  });
+
+  test("Undo of Repeat… puts the task back as it was: its date, plan and Inbox place; Redo makes the same routine again", () => {
+    const made = ok(
+      send("tasks.add", { tasks: [{ title: "Water the plants", due: { date: "2026-12-20" } }] }),
+    ) as { tasks: { id: string }[] };
+    const id = made.tasks[0]?.id ?? "";
+    const task = () =>
+      fx.conn.prepare("SELECT due_date, planned_for, inbox FROM tasks WHERE id = $id").get({ id });
+    const before = task();
+    ok(send("routine.set", { task: id, rule: "FREQ=WEEKLY;BYDAY=SA", tz: ZONE }));
+    const repeated = routine(id);
+    ok(send("undo", {}));
+    expect(task()).toEqual(before);
+    expect(routine(id)?.["paused"]).toBe(1);
+    ok(send("redo", {}));
+    const kept = ({ version: _v, fp: _p, fv: _f, ...rest }: Record<string, unknown> = {}) => rest;
+    expect(kept(routine(id))).toEqual(kept(repeated));
+  });
+
   test("an extra time is an entry without a due time, and the open time stays", () => {
     const id = chore();
     now = t(3);

@@ -40,6 +40,7 @@ import {
   type Check,
   type Input,
 } from "./commands.ts";
+import { FIELDS } from "./fields.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -443,8 +444,7 @@ function fromTask(tx: Tx, input: Input) {
 
 /**
  * A routine that becomes a plain task again: the same node, its reference, words, notes and
- * lifecycle kept. Its routine's row stays, paused, with the times done; Undo of a "Repeat…" passes
- * the task's date, plan and Inbox place as they were.
+ * lifecycle kept. Its routine's row stays, paused, with the times done.
  */
 const routineToTask: Run = (tx, input) => {
   persons(tx);
@@ -456,15 +456,42 @@ const routineToTask: Run = (tx, input) => {
   tx.guard("routines", id, id);
   if (r["instance"] !== null) cancelQueued(tx, id, r["due_at"] as number | null);
   tx.set("nodes", id, id, { kind: "task" });
-  const task: Record<string, SqlValue | Record<string, SqlValue>> = {};
-  if (input["due"] !== undefined) task["due"] = input["due"] as Record<string, SqlValue>;
-  if (input["planned_for"] !== undefined) task["planned_for"] = input["planned_for"] as SqlValue;
-  if (input["inbox"] !== undefined) task["inbox"] = input["inbox"] === true ? 1 : 0;
-  if (Object.keys(task).length > 0) tx.set("tasks", id, id, task);
   if (r["paused"] === 0)
     tx.set("routines", id, id, { paused: { paused: 1, enabled_by: r["enabled_by"] as SqlValue } });
   tx.named.push({ entity: "node", id });
   return { task: { id, ref: refText(tx, r["ref"]) } };
+};
+
+/** What the kind takes with it: the fields an Undo or a Redo of it writes back as they were kept. */
+const KIND_FIELDS = {
+  tasks: ["due", "planned_for", "inbox"],
+  routines: Object.keys(FIELDS.routines),
+} as const;
+
+type Kept = Record<string, SqlValue | Record<string, SqlValue>>;
+
+/**
+ * Undo or Redo of a "Repeat…" or a Stop repeating: the node's kind, and the fields that changed
+ * with it, written back as they were kept, never by the rules of a new schedule. A routine's row a
+ * task has stays paused, so nothing of it runs.
+ */
+const routineKindBack: Run = (tx, input) => {
+  persons(tx);
+  const node = findNode(tx, input["node"]);
+  if (node?.["kind"] !== "task" && node?.["kind"] !== "routine")
+    return problem("NOT_FOUND", "The space has no such task", "node");
+  const id = String(node["id"]);
+  const kind = input["kind"] as "task" | "routine";
+  tx.set("nodes", id, id, { kind });
+  const tasks = (input["tasks"] ?? {}) as Kept;
+  if (Object.keys(tasks).length > 0) tx.set("tasks", id, id, tasks);
+  const routines = (input["routines"] ?? {}) as Kept;
+  if (Object.keys(routines).length > 0) tx.set("routines", id, id, routines);
+  const r = tx.get(SQL.routine, { id });
+  if (kind === "task" && r?.["instance"] !== null && r?.["instance"] !== undefined)
+    cancelQueued(tx, id, r["due_at"] as number | null);
+  tx.named.push({ entity: "node", id });
+  return { node: { id } };
 };
 
 const routinePaused =
@@ -719,23 +746,42 @@ const oneRoutine: Check = (f) => {
   return read(f, { routine: (k) => f.name(k) });
 };
 
-/** The task's date, plan and Inbox place an Undo of a "Repeat…" writes back, as they were stored. */
-const checkToTask: Check = (f) => {
-  required(f, "routine");
+const isValue = (v: unknown): v is SqlValue =>
+  v === null || typeof v === "string" || typeof v === "number";
+
+/** The node, its kind, and each field the kind took with it as it was kept: its columns' values. */
+const checkKindBack: Check = (f) => {
+  required(f, "node");
+  required(f, "kind");
+  const kept = (entity: keyof typeof KIND_FIELDS) => (k: string) => {
+    const value = f.raw(k);
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      return f.fail("VALIDATION_FAILED", "Expected the fields as they were kept", k);
+    for (const [field, was] of Object.entries(value)) {
+      const known = (KIND_FIELDS[entity] as readonly string[]).includes(field);
+      const columns: readonly string[] = known
+        ? ((FIELDS[entity] as Record<string, readonly string[]>)[field] ?? [])
+        : [];
+      const whole =
+        isValue(was) ||
+        (typeof was === "object" &&
+          !Array.isArray(was) &&
+          Object.entries(was as object).every(([c, v]) => columns.includes(c) && isValue(v)));
+      if (!known || !whole)
+        f.fail("VALIDATION_FAILED", "Not a field the kind takes", `${k}.${field}`);
+    }
+    return value;
+  };
   return read(f, {
-    routine: (k) => f.name(k),
-    due: (k) => {
-      const due = f.sub(k);
-      const stored = {
-        due_date: due.dateOrNull("due_date"),
-        due_at: due.instantOrNull("due_at"),
-        due_tz: due.nullableText("due_tz", { chars: 64, line: true }) ?? null,
-      };
-      due.done();
-      return stored;
+    node: (k) => f.name(k),
+    kind: (k) => {
+      const kind = f.raw(k);
+      return kind === "task" || kind === "routine"
+        ? kind
+        : f.fail("VALIDATION_FAILED", "Expected task or routine", k);
     },
-    planned_for: (k) => f.dateOrNull(k),
-    inbox: (k) => f.boolean(k),
+    tasks: kept("tasks"),
+    routines: kept("routines"),
   });
 };
 
@@ -799,7 +845,8 @@ export const ROUTINES: Readonly<Record<string, Command>> = {
   "routine.skip": { check: oneRoutine, run: routineSkip },
   "routine.finish": { check: oneRoutine, run: routineLifecycle(true) },
   "routine.reopen": { check: oneRoutine, run: routineLifecycle(false) },
-  "routine.to_task": { check: checkToTask, run: routineToTask },
+  "routine.to_task": { check: oneRoutine, run: routineToTask },
+  "routine.kind_back": { check: checkKindBack, run: routineKindBack },
   "routine.entry": { check: checkEntry, run: routineEntry },
   "routine.claim": { check: checkClaim, run: routineClaim, poll: true },
 };
