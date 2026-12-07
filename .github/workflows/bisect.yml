@@ -101,6 +101,11 @@ jobs:
           sparse-checkout: .github
           sparse-checkout-cone-mode: false
 
+      # Out of git's view, so that what reads the tree (the test selection, the static checks) sees
+      # the commit's own files only.
+      - shell: bash
+        run: echo /bisect-tools/ >> .git/info/exclude
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
@@ -116,8 +121,12 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then deps=--with-deps; else deps=; fi
           pnpm exec playwright install $deps chromium firefox
 
-      # Under umask 002 on Linux, as check.yml runs the tests.
+      # In the shell check.yml runs the tests in: bash, under umask 002 on Linux, and PowerShell on
+      # Windows, where a program started from Git Bash can read a file that another holds open
+      # without sharing it (packages/testkit/src/hold.ts). There the leading NAME=value words of a
+      # replay line set the environment, as bash would.
       - name: The command, up to three times
+        if: runner.os != 'Windows'
         shell: bash
         env:
           COMMAND: ${{ inputs.command }}
@@ -133,6 +142,29 @@ jobs:
             echo "::endgroup::"
           done
           echo "Passed 3 times."
+      - name: The command, up to three times
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          COMMAND: ${{ inputs.command }}
+        run: |
+          $command = $env:COMMAND
+          while ($command -match '^\s*([A-Za-z_]\w*)=(\S*)\s+(.+)$') {
+            Set-Item "env:$($Matches[1])" $Matches[2]
+            $command = $Matches[3]
+          }
+          foreach ($try in 1..3) {
+            "::group::Run $try of 3"
+            $global:LASTEXITCODE = 0
+            Invoke-Expression $command
+            $code = $LASTEXITCODE
+            "::endgroup::"
+            if ($code -ne 0) {
+              "Failed on run $try."
+              exit 1
+            }
+          }
+          "Passed 3 times."
 
   decide:
     needs: [plan, probe]
