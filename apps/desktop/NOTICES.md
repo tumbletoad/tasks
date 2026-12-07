@@ -16,8 +16,9 @@ Parts of the window follow T3 Code's desktop app (`apps/desktop`):
 - The refusals of navigations, popups and permissions (`src/main.ts`, `web-contents-created`) follow
   `src/window/DesktopWindow.ts` (`setWindowOpenHandler`, `will-navigate`, the permission handler),
   and the same-origin rule (`src/rules.ts`, `onOrigin`) its `isSameOriginRendererNavigation`.
-- The web-link rule (`src/rules.ts`, `isWebLink`) is T3 Code's `src/app/DesktopWebLinks.ts`
-  `isWebLink`.
+- A link handed to the person's default app from the window-open handler and `will-navigate`,
+  with no wait for a click of its own (`src/main.ts`, `openOutside`), follows
+  `src/window/DesktopWindow.ts`'s `setWindowOpenHandler`.
 - The escaping of the Linux launcher entry's values and of its `Exec` argument
   (`packages/service/src/install/desktop.ts`, `escapeString` and `escapeExecArgument`) is
   `src/app/DesktopLinuxUrlHandler.ts`'s `escapeDesktopEntryString` and

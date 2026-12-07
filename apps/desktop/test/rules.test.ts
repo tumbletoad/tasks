@@ -3,8 +3,8 @@ import {
   boundsToOpen,
   checkedTarget,
   currentOf,
-  isWebLink,
   onOrigin,
+  opensOutside,
   readPlace,
   readSignIn,
   restartArgs,
@@ -142,16 +142,23 @@ describe("[A2.desktop.window-rules] the window's rules", () => {
     expect(restartArgs(undefined)).toEqual(["open"]);
   });
 
-  test("the window stays on the service's origin; only web links go outside", () => {
+  test("the window stays on the service's origin; a web or mail link goes to the default app", () => {
     const origin = "http://127.0.0.1:4100";
     expect(onOrigin("http://127.0.0.1:4100/s/x", origin)).toBe(true);
     expect(onOrigin("http://127.0.0.1:4101/", origin)).toBe(false);
     expect(onOrigin("http://localhost:4100/", origin)).toBe(false);
     expect(onOrigin("http://127.0.0.1:4100/", undefined)).toBe(false);
-    expect(isWebLink("https://example.com/a")).toBe(true);
-    expect(isWebLink("file:///home")).toBe(false);
-    expect(isWebLink("javascript:alert(1)")).toBe(false);
-    expect(isWebLink("smb://server/share")).toBe(false);
+    for (const link of ["https://example.com/a", "http://example.com/", "mailto:ana@example.com"]) {
+      expect(opensOutside(link), link).toBe(true);
+    }
+    for (const link of [
+      "file:///home",
+      "javascript:alert(1)",
+      "smb://server/share",
+      "vscode://x",
+    ]) {
+      expect(opensOutside(link), link).toBe(false);
+    }
   });
 
   test("the saved place comes back only on a display that is connected now", () => {
