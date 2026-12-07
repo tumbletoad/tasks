@@ -29,7 +29,7 @@ export const SHIM_METHODS = {
   failed: "launch.failed",
 } as const;
 
-export type ShimMethod = (typeof SHIM_METHODS)[keyof typeof SHIM_METHODS];
+type ShimMethod = (typeof SHIM_METHODS)[keyof typeof SHIM_METHODS];
 export type ReportMethod = Exclude<ShimMethod, "launch.claim" | "launch.attach">;
 
 /** The ID alphabet in upper case: the ticket's symbols. */
@@ -57,7 +57,7 @@ export const isPid = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= MAX_COUNT;
 
 /** A remote as places record it (git-remote.ts): one printable ASCII word, 2,048 at most. */
-export const REMOTE = /^[\x21-\x7e]{1,2048}$/;
+const REMOTE = /^[\x21-\x7e]{1,2048}$/;
 
 /** A launch ID (store.ts LAUNCH_ID: a test compares them), for the shim, which loads no store. */
 export const LAUNCH_ID_FORM = /^la_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
@@ -153,14 +153,6 @@ export function checkFolderCheck(value: unknown): FolderCheck | undefined {
 export const AFTER_EXIT_MODES = ["close", "close-on-success", "pause", "shell"] as const;
 export type AfterExit = (typeof AFTER_EXIT_MODES)[number];
 
-/** `launch.claim`'s params. */
-export interface ClaimParams {
-  readonly ticket: string;
-  readonly role: "shim";
-  readonly pid: number;
-  readonly start_time: string;
-}
-
 /** The claim's reply: what the shim verifies and starts. */
 export interface ClaimReply {
   readonly protocol: number;
@@ -203,42 +195,15 @@ export interface ClaimReply {
 export const NOTICES = ["brief_sent"] as const;
 export type Notice = (typeof NOTICES)[number];
 
-/** `launch.attach`'s params. */
-export interface AttachParams {
-  readonly credential: string;
-  readonly pid: number;
-  readonly start_time: string;
-}
-
 /** The attach reply: which launch, nothing that starts one. */
 export interface AttachReply {
   readonly protocol: number;
   readonly launch: { readonly id: string; readonly reference: string };
 }
 
-/** `launch.started`: the agent's PID and when the shim started it (wall clock, milliseconds). */
-export interface StartedParams {
-  readonly pid: number;
-  readonly started_at: number;
-}
-
-/** `launch.exited`. `settled`: the agent ran for 3 s or longer. */
-export interface ExitedParams {
-  readonly code: number | null;
-  readonly signal: string | null;
-  readonly ran_ms: number;
-  readonly settled: boolean;
-}
-
 /** Why the shim started no agent after its claim: its check of the reply failed, or the spawn did. */
 export const FAILED_REASONS = ["verify", "spawn"] as const;
 export type FailedReason = (typeof FAILED_REASONS)[number];
-
-export interface FailedParams {
-  readonly reason: FailedReason;
-  /** For a folder that failed the shim's check: `checkWorkingFolder`'s reason (places.ts). */
-  readonly folder?: ResolveReason;
-}
 
 /**
  * `exit.json`: what the shim could not report because the service was down,

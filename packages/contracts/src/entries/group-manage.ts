@@ -19,7 +19,7 @@ import {
 } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
-export const GROUP_ACTIONS = [
+const GROUP_ACTIONS = [
   "list",
   "create",
   "rename",
@@ -43,7 +43,7 @@ export const GROUP_CURSOR = new RegExp(`^sp_${B32}\\.(?:${POSITION}\\.)+p_${B32}
 /** A cursor's longest form. */
 const CURSOR_LENGTH = 330;
 
-export const GroupManageInput = z.strictObject({
+const GroupManageInput = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("list reads; the others change a project"),
   path: safeLine(PLACE_MAX)
     .describe('A project by path ("Home/Garden", / splits levels) or ID; list: it and all below')
@@ -94,7 +94,7 @@ const GroupList = {
   total_projects: Count.describe("Projects the whole list holds"),
 };
 
-export const GroupManageResult = z.strictObject({
+const GroupManageResult = z.strictObject({
   action: z.enum(GROUP_ACTIONS).describe("The action"),
   as_of: AsOf.describe(
     "A list's read, or this write's position: your next base. Names may be newer",

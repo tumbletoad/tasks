@@ -55,7 +55,7 @@ export interface Schedule {
 export const MAX_INTERVAL = 99;
 
 /** When an agent's routine runs on a schedule that names no time. */
-export const DEFAULT_RUN_TIME: TimeOfDay = { hour: 7, minute: 0 };
+const DEFAULT_RUN_TIME: TimeOfDay = { hour: 7, minute: 0 };
 
 // ---------------------------------------------------------------------------------------------
 // The presets the page offers. Each returns a rule without a time; `at` adds one.

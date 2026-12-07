@@ -25,11 +25,13 @@ permissions:
 
 # A draft's run does nothing and has a group of its own, so that it never cancels the run that
 # starts when the pull request is marked ready a moment after a push.
+# A pull request's next push cancels its run. A run on main finishes: of the merges that come
+# while it runs, only the newest waits its turn, so main's newest state is always proven next.
 # github.workflow is the caller's name when full.yml calls this workflow, so a full run has a
 # group of its own: it never waits behind main's runs, nor they behind it.
 concurrency:
   group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

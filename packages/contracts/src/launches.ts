@@ -19,7 +19,6 @@ export type IntentState = (typeof INTENT_STATES)[number];
 
 /** The states recovery works on (`openWork`): not final on this machine. */
 export const OPEN_STATES = ["prepared", "dispatching", "dispatched"] as const;
-export type OpenState = (typeof OPEN_STATES)[number];
 
 /**
  * The routes: one mechanism of a target. `t3-cli` is read only: no launch takes it now, and

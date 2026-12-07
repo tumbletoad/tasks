@@ -29,7 +29,7 @@ import { join } from "node:path";
 import type { FixtureEntry } from "./fixtures.ts";
 
 /** The fake agent program. */
-export const FAKE_AGENT = join(import.meta.dirname, "fake-agent.ts");
+const FAKE_AGENT = join(import.meta.dirname, "fake-agent.ts");
 
 /** The exit code of a holding fake that reached --max-ms. */
 export const FAKE_AGENT_GUARD_EXIT = 124;
@@ -74,7 +74,7 @@ export interface FakeAgentReport {
 }
 
 /** The signal that ends a recorded graceful cancel; null when the run was killed or not cancelled. */
-export type GracefulSignal = "SIGINT" | "SIGBREAK";
+type GracefulSignal = "SIGINT" | "SIGBREAK";
 
 export interface ReplayPlan {
   /** The recording split into lines, each with its LF; the last may have none. */
@@ -94,7 +94,7 @@ const GRACEFUL: Readonly<Record<string, GracefulSignal>> = {
 };
 
 /** Splits bytes into lines that keep their LF. */
-export function splitLines(bytes: Uint8Array): Uint8Array[] {
+function splitLines(bytes: Uint8Array): Uint8Array[] {
   const lines: Uint8Array[] = [];
   let start = 0;
   while (start < bytes.length) {

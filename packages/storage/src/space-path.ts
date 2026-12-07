@@ -22,7 +22,7 @@ import { posix, win32 } from "node:path";
 import { StorageError } from "./errors.ts";
 
 /** The longest slug. */
-export const SLUG_MAX = 64;
+const SLUG_MAX = 64;
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])$/i;

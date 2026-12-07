@@ -16,7 +16,7 @@ export interface OlderRevision {
 }
 
 /** The last revision of the older storage: what a 0.6 build wrote. */
-export const OLDER_REVISION: OlderRevision = { major: 0, minor: 6 };
+const OLDER_REVISION: OlderRevision = { major: 0, minor: 6 };
 
 /** SQLite's header field PRAGMA user_version reads: four bytes, big-endian. */
 const USER_VERSION_AT = 60;

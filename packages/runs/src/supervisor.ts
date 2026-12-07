@@ -71,24 +71,24 @@ export interface RunFolderList {
 }
 
 /** How long run folders are kept: a folder older than `days`, or past the newest `count`, goes. */
-export interface Retention {
+interface Retention {
   readonly days: number;
   readonly count: number;
 }
 
-export const RETENTION: Retention = { days: 14, count: 200 };
+const RETENTION: Retention = { days: 14, count: 200 };
 
 /** How often retention looks at the run folders. */
 const RETAIN_EVERY_MS = 60 * 60_000;
 
 /** How long a Stop of every blocking run may take: the grace, the confirmation, the drain. */
-export const STOP_ALL_MS = 30_000;
+const STOP_ALL_MS = 30_000;
 
 /**
  * How long the check before a start may take. One that takes longer leaves its run queued for a
  * later round, so a folder that does not answer holds up no other run and no update.
  */
-export const PREPARE_MS = 30_000;
+const PREPARE_MS = 30_000;
 
 export type SupervisorLog = (
   event: "run.refused" | "run.removed" | "run.failed",

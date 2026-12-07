@@ -151,7 +151,7 @@ export interface RolloutFiles {
 }
 
 /** The OS's files: lstat first, so a link is never followed. */
-export const osRolloutFiles: RolloutFiles = {
+const osRolloutFiles: RolloutFiles = {
   list(folder) {
     let names: string[];
     try {

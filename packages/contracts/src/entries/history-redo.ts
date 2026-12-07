@@ -7,7 +7,7 @@ import { RequestId } from "../schemas.ts";
 import { CommitInput, HistoryResultFields, NewerWorkFields } from "./history-undo.ts";
 import { requestId } from "./fixture.ts";
 
-export const HistoryRedoInput = z.strictObject({
+const HistoryRedoInput = z.strictObject({
   commit: CommitInput.describe(
     "The change you mean: refused unless it is one you undid",
   ).optional(),

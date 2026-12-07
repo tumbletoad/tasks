@@ -87,7 +87,7 @@ const DEFAULT_ENTRY = new URL("./entry.ts", import.meta.url);
 const SLOW_CALL_MS = 3_000;
 
 /** At most 1,000 requests wait for a space's writer, or STORAGE_OVERLOADED. */
-export const WRITER_QUEUE_LIMIT = 1_000;
+const WRITER_QUEUE_LIMIT = 1_000;
 
 export interface StartOptions {
   driver: DriverName;

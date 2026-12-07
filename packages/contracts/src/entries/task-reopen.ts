@@ -14,7 +14,7 @@ import {
 } from "../schemas.ts";
 import { AS_OF, AS_OF_NEXT, requestId } from "./fixture.ts";
 
-export const TaskReopenInput = z.strictObject({
+const TaskReopenInput = z.strictObject({
   task: SessionTask,
   reason: safeText(200).describe("Why it is open again").optional(),
   base: Base,

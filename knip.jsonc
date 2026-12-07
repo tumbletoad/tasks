@@ -3,6 +3,7 @@
 // import reaches.
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "includeEntryExports": true,
   "workspaces": {
     ".": {
       "entry": [
@@ -19,19 +20,13 @@
       // which the app does not use.
       "ignoreDependencies": ["babel-preset-expo", "expo-updates"],
     },
-    "packages/brand": { "includeEntryExports": true },
-    "packages/client": { "includeEntryExports": true },
-    "packages/files": { "includeEntryExports": true },
-    "packages/projection": { "includeEntryExports": true },
     "packages/cli": { "entry": ["src/entry.ts"] },
     "packages/launcher-win": { "entry": ["test/stub/ttasks.mjs"] },
-    "packages/service": { "includeEntryExports": true },
     "packages/runs": {
       "entry": ["test/fake-agent.ts", "test/stand-ins/{harness,run-service,stand-in}.ts"],
     },
     "packages/testkit": {
       "entry": ["src/fakes/{agent,cli-agent,clipboard,shell,systemd-run,terminal,ttam}.ts"],
-      "includeEntryExports": true,
     },
   },
   // Two names for one value on purpose: the CLI's name is the product's ID today, and a test build
@@ -39,6 +34,8 @@
   "ignoreIssues": {
     "packages/brand/src/index.ts": ["duplicates"],
     "packages/service/src/version/release-keys.ts": ["duplicates"],
+    // The remote command's shape, which linked machines will build on: fixed now, used by nothing yet.
+    "packages/contracts/src/remote.ts": ["exports", "types"],
   },
   // Programs of the operating system, which the tests and the service run by name.
   "ignoreBinaries": [

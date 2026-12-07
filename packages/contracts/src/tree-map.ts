@@ -18,7 +18,7 @@ export const TreeKey = z
   .describe("A task's reference, a project's ID, or \"space\"");
 
 /** Tasks under a node, steps included, at every depth. */
-export const TreeUnder = z.strictObject({
+const TreeUnder = z.strictObject({
   open: Count.describe("Open tasks under it"),
   finished: Count.describe("Finished tasks under it"),
 });
@@ -71,7 +71,7 @@ export const TreeHidden = z
  * a brief; more, titles. The room decides how far it gets.
  */
 export const MAP_TIERS = { full: 8, brief: 80 } as const;
-export const MapTier = z.enum(["full", "brief", "titles"]);
+const MapTier = z.enum(["full", "brief", "titles"]);
 
 /**
  * What is under a task, a project or the space for a first read: its rows, most useful first

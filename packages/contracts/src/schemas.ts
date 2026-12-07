@@ -99,13 +99,13 @@ export const BriefInput = safeLine(USER_LIMITS.brief);
 export const DescriptionInput = safeText(USER_LIMITS.description);
 
 /** A log entry: 16 KiB for the user. Entries give agents 2,000 characters. */
-export const LogInput = safeText(USER_LIMITS.log);
+const LogInput = safeText(USER_LIMITS.log);
 
 /**
  * The source kinds a caller may write. Outputs take every kind storage keeps
  * (`SOURCE_KINDS`).
  */
-export const SOURCE_KINDS_IN = [
+const SOURCE_KINDS_IN = [
   "email",
   "chat",
   "ticket",
@@ -289,7 +289,7 @@ export const Replayed = z
 export const Warnings = z.array(z.string()).describe("Warnings, one sentence each");
 
 /** A folder inside one whose change a write made: one that moved along with it, or stayed. */
-export const InsideFolder = z.strictObject({
+const InsideFolder = z.strictObject({
   kind: z.enum(["project", "task"]).describe("Whose folder it is"),
   name: z.string().describe("A project's name, when it could be read").optional(),
   ref: TaskRef.optional(),

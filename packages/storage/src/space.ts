@@ -165,7 +165,7 @@ export interface CreateSpaceOptions {
 }
 
 /** The actors every space starts with. Other actors join as they first act. */
-export interface SpaceActors {
+interface SpaceActors {
   human: Id<"ac">;
   system: Id<"ac">;
 }

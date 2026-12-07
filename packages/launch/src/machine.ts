@@ -141,7 +141,7 @@ export interface LaunchMachineOptions {
  * a storage failure. The call on the intent ended without it, and the record is as the store
  * holds it, for the next call to read.
  */
-export class DeadlinePassed extends Error {
+class DeadlinePassed extends Error {
   override readonly name = "DeadlinePassed";
   constructor() {
     super("The execution store did not answer in time: the outcome is open");

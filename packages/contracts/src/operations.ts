@@ -10,7 +10,7 @@ import type { Scope } from "./define.ts";
  * - `user`: the user only.
  * - `system`: the service itself, never through an entry.
  */
-export type OpClass = "agent" | "user" | "system";
+type OpClass = "agent" | "user" | "system";
 
 export interface OpSpec {
   readonly class: OpClass;
@@ -36,7 +36,7 @@ const r7 = (...scopes: Scope[]): OpSpec => ({ class: "user", scopes, base: false
  * Every operation kind, by exact name. A key ending in `.*` is a family that launching owns: every
  * kind under it has the family's spec. A later step that adds a kind adds it here.
  */
-export const OPERATIONS: Readonly<Record<string, OpSpec>> = {
+const OPERATIONS: Readonly<Record<string, OpSpec>> = {
   "task.create": agent(false),
   "task.patch": agent(true),
   "task.context_append": agent(false),

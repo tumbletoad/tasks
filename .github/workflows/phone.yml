@@ -29,11 +29,13 @@ on:
 permissions:
   contents: read
 
+# A pull request's next push cancels its run. A run on main finishes: of the merges that come
+# while it runs, only the newest waits its turn, so main's newest state is always proven next.
 # github.workflow is the caller's name when full.yml calls this workflow, so a full run has a
 # group of its own: it never waits behind main's runs, nor they behind it.
 concurrency:
   group: phone-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   android:

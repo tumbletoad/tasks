@@ -23,7 +23,7 @@ export const SEARCH_SOURCES = 5;
 /** A search cursor: `c_` and 16 base32 characters. */
 export const CURSOR_PATTERN = /^c_[0-9a-hjkmnp-tv-z]{16}$/u;
 
-export const TaskSearchInput = z.strictObject({
+const TaskSearchInput = z.strictObject({
   q: safeLine(500)
     .describe('Words, "phrases", filters such as status:open p<=2, and sort:effort')
     .optional(),
@@ -46,7 +46,7 @@ const Changed = z.literal(true).describe("Changed since the search ran").optiona
 const IsoDate = z.string().regex(patterns.isoDate);
 
 /** A task that matched: its row, a title cut at 90 characters, a snippet at 100. */
-export const SearchTaskRow = TaskRow.extend({
+const SearchTaskRow = TaskRow.extend({
   kind: z.literal("task").describe("A task"),
   completed: IsoDate.describe("When it was completed or dropped").optional(),
   snippet: z.string().describe("Where it matched, else its brief when it has no ending").optional(),
@@ -62,7 +62,7 @@ export const SearchTaskRow = TaskRow.extend({
 });
 
 /** A learning, in scope `learnings`: one row each, with the task it was learned on. */
-export const SearchLearningRow = z.strictObject({
+const SearchLearningRow = z.strictObject({
   kind: z.literal("learning").describe("A learning"),
   // A tree space keeps a learning as a note.
   id: z.string().regex(idPattern("(?:lr|n)")).describe("Learning ID"),
@@ -75,13 +75,13 @@ export const SearchLearningRow = z.strictObject({
 });
 
 /** An entry deleted or redacted since the search ran keeps its place, never its content. */
-export const SearchGoneRow = z.strictObject({
+const SearchGoneRow = z.strictObject({
   kind: z.enum(["deleted", "redacted"]).describe("Removed since the search ran"),
   id: z.string().describe("Task or learning ID"),
   ref: TaskRef,
 });
 
-export const SearchRow = z.union([SearchTaskRow, SearchLearningRow, SearchPageRow, SearchGoneRow]);
+const SearchRow = z.union([SearchTaskRow, SearchLearningRow, SearchPageRow, SearchGoneRow]);
 
 export const TaskSearchResult = z.strictObject({
   as_of: AsOf,

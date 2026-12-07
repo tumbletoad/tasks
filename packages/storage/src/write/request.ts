@@ -197,7 +197,7 @@ export interface AsOf {
  * The tree's tables whose existing rows a request can change, and so conflict on. Undo and redo
  * also name the child rows that block a create's inversion.
  */
-export type ConflictEntity =
+type ConflictEntity =
   | "nodes"
   | "tasks"
   | "notes"
@@ -453,7 +453,7 @@ export interface WriteResult {
 // The request
 
 const ACTOR_KINDS = ["human", "agent", "routine", "system", "import"] as const;
-export type ActorKind = (typeof ACTOR_KINDS)[number];
+type ActorKind = (typeof ACTOR_KINDS)[number];
 const ORIGINS = ["ui", "cli", "mcp", "http", "import", "system", "migration"] as const;
 export type Origin = (typeof ORIGINS)[number];
 
@@ -484,7 +484,7 @@ export type Due = { date: string } | { at: number; tz: string };
 
 /** The source kinds, an open set that the writer checks. */
 export const SOURCE_KINDS = OPEN_SETS["sources.kind"];
-export type SourceKind = (typeof SOURCE_KINDS)[number];
+type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** What holds a page: the space, an area or a project by ID or slug, or a task by reference. */
 export type PageOwner =
@@ -788,7 +788,7 @@ export function formatAsOf(asOf: AsOf): string {
   return `${String(asOf.epoch)}.${String(asOf.seq)}.${incarnationTag(asOf.incarnation)}`;
 }
 
-export const incarnationTag = (incarnation: string): string =>
+const incarnationTag = (incarnation: string): string =>
   incarnation.slice(incarnation.indexOf("_") + 1, incarnation.indexOf("_") + 9);
 
 /** Reads the fields of one object, refusing any key it does not know. */

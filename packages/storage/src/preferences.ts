@@ -6,7 +6,6 @@
 // or write transaction.
 import {
   mayWrite,
-  PREFERENCES,
   preferenceSpec,
   preferenceValue,
   samePrefValue,
@@ -20,7 +19,6 @@ import type { EffortCount, EffortMove, OffList } from "./write/request.ts";
 
 const SQL = {
   one: "SELECT value, schema_ver FROM preferences WHERE key = $key",
-  all: "SELECT key, value, schema_ver FROM preferences",
 } as const;
 
 /** A preferences row as the registry reads it, or undefined for a row without a usable form. */
@@ -37,17 +35,6 @@ export function readSpacePreference(conn: Connection, key: string): PreferenceRe
   const spec = preferenceSpec(key);
   if (spec?.scope !== "space") throw misuse("Not a space preference of this build");
   return preferenceValue(spec, storedPreference(conn.prepare(SQL.one).get({ key })));
-}
-
-/** Every space preference and flag the registry declares, in its order. */
-export function readSpacePreferences(conn: Connection): PreferenceRead[] {
-  const rows = new Map<string, Row>();
-  for (const row of conn.prepare(SQL.all).all()) {
-    if (typeof row["key"] === "string") rows.set(row["key"], row);
-  }
-  return PREFERENCES.filter((spec) => spec.scope === "space").map((spec) =>
-    preferenceValue(spec, storedPreference(rows.get(spec.key))),
-  );
 }
 
 export type ScaleKey = "tasks.statuses" | "tasks.effort_scale";
