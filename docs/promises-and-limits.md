@@ -41,6 +41,8 @@ lists only what is built; each section ends with its limits.
   are told who changed what, and that step leaves your history.
 - A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change
   it took back or made again.
+- A task's updates in its window start with who made it and when, and say who changed its title,
+  brief or description, added a source or a page, or moved it to another project.
 - Your undo history survives a restart and is shared by your windows and the command line. In the
   page, Undo reaches only what that tab did since it opened and since your last change Undo does not
   cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
@@ -64,6 +66,7 @@ lists only what is built; each section ends with its limits.
 - A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
   Undo.
 - A new project whose creation you undid is archived, not gone.
+- A task's updates show its newest 200 such changes; its history has every one.
 
 ## Routines
 

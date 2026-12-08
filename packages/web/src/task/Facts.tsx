@@ -45,7 +45,6 @@ const styles = classes(css, [
   "reopen",
   "waitingField",
   "plain",
-  "foot",
   "act",
   "level",
   "folderFact",
@@ -117,22 +116,6 @@ function dueOf(
     return { text: shortDate(task.due_date, clock, t), tip: relative, tone };
   }
   return undefined;
-}
-
-/** The created fact: "9 Nov · 3d", the only place a task's age shows while it is expanded. */
-function createdOf(task: TaskRow, clock: Clock, t: Translate): string {
-  const model = renderRow({ task, instances: [] }, contextFor("open", "flat", clock, []));
-  const date = localDate(task.created_at, clock.timeZone);
-  // Created today: "today" alone, so today's date stays the strip's. The row shows no age then.
-  if (date === clock.today) return t("fact.createdToday");
-  const age = model.age === undefined ? "" : sayMsg(t, model.age.text);
-  const day = formatDay(date, clock.locale, { day: "numeric" });
-  const month = formatDay(date, clock.locale, { month: "short" });
-  const shown =
-    date.slice(0, 4) === clock.today.slice(0, 4)
-      ? t("row.date", { day, month })
-      : t("row.dateYear", { day, month, year: date.slice(0, 4) });
-  return t("fact.createdValue", { date: shown, age });
 }
 
 export function Fact({
@@ -460,13 +443,6 @@ export function Facts({
   const say = (m: Parameters<typeof sayMsg>[1]) => sayMsg(t, m);
 
   const trashed = task.deleted_at !== undefined;
-  const created = task.created_at > 0 ? createdOf(task, clock, t) : undefined;
-  const foot =
-    created === undefined ? null : (
-      <Fact label={t("fact.created")}>
-        <span className={styles.foot}>{created}</span>
-      </Fact>
-    );
   const place =
     folder === undefined ? null : (
       <div className={styles.folderFact}>
@@ -545,7 +521,6 @@ export function Facts({
             <PlacePath titles={path.map((node) => node.title)} />
           </Fact>
         )}
-        {foot}
         {place}
         {UNSAVED_FACTS.map(([field, label]) => (
           <UnsavedFact
@@ -658,7 +633,6 @@ export function Facts({
         <AreaPicker task={task} />
         <Unsaved task={task.id} field="under" />
       </Fact>
-      {foot}
       {place}
     </dl>
   );
