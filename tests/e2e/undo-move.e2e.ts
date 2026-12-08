@@ -64,10 +64,12 @@ test.describe("[A7.undo.move.e2e] A move is taken back to where it stood", () =>
     await expect(page.getByRole("option").first()).toContainText("Desk");
     await page.keyboard.press("Enter");
     await expect(said(page)).toContainText("Moved to");
-    await expect(window.locator('[data-part="area"]')).toContainText("Desk");
+    await expect(window.locator('[data-part="window-path"]')).toContainText("Desk");
     await picture(page, "undo-move-task.png");
     await toast(page).getByRole("button", { name: "Undo" }).click();
-    await expect(window.locator('[data-part="area"]')).toContainText("Shelf", { timeout: SLOW_MS });
+    await expect(window.locator('[data-part="window-path"]')).toContainText("Shelf", {
+      timeout: SLOW_MS,
+    });
     await page.keyboard.press("Escape");
     await expect(window).toHaveCount(0);
     await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(titles);

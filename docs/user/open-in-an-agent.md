@@ -6,18 +6,16 @@ pointed at the task, and the agent reads what is known about it through TTasks.
 ## Open a task
 
 1. Open the task's window.
-2. Type what you want the agent to do in **Add a note or ask an agent**. Left empty, the agent
-   reads the task and waits for you to tell it in the app.
-3. Press **Open in Claude Code** (or the app you set up), or Ctrl+Enter.
+2. Press **Open in Claude Code** (or the app you set up) at its top, or Ctrl+Enter.
 
-What you typed is saved on the task as your request. The app opens with a short prompt that names
-the task; most apps hold it in their prompt box for you to send. Claude Code and Codex open in a
+The app opens with a short prompt that names the task; most apps hold it in their prompt box for
+you to send, so you can add what you want the agent to do. Claude Code and Codex open in a
 terminal: Settings > Terminal chooses which one. On macOS that is Ghostty when it is in
 `/Applications` or `~/Applications`, and otherwise Terminal. In T3 Code, each task has one
 thread, and Open again brings it forward.
 
-A task's row has the same button, without the request. To choose another app, use **Open with
-another agent** in the task's window.
+A task's row has the same button. To choose another app, use **Open with another agent**, the
+arrow beside Open.
 
 ## What the agent is given
 
@@ -34,7 +32,8 @@ in Activity.
 
 ## Without the tools: Copy
 
-**Copy** puts the same prompt on your clipboard, to paste into any app with the TTasks tools.
+**Copy**, beside Open, puts the same prompt on your clipboard, to paste into any app with the
+TTasks tools.
 Shift-click copies the context pack instead: the task's text, its notes for agents, its sources
 and recent log, for an app that has no tools at all. A task shows Copy when no app is set up for
 Open on this computer.

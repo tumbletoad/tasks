@@ -11,6 +11,7 @@ import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  choose,
   eachTheme,
   LINE_END,
   LINE_START,
@@ -312,10 +313,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     });
     await openTask(other, world, ref);
     const card = taskWindow(other, ref);
-    await card
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
+    await choose(card, "priority", "P1");
     const note = `Ask for the deposit back (${tag})`;
     const draft = `And the parking ticket (${tag})`;
     await card.locator('[data-part="composer"]').fill(note);
@@ -677,7 +675,7 @@ test.describe("[A5.trash.e2e.terminal] An agent in a terminal on a removed task 
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
     await row
-      .getByRole("toolbar", { name: "Act on this task" })
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
     await expect(row.locator('[data-entry][data-state="running"]')).toBeVisible({

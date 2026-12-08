@@ -11,6 +11,8 @@ import { test } from "./fixture.ts";
 import {
   answerOf,
   axeFound,
+  chip,
+  choose,
   eachTheme,
   LINE_END,
   openTask,
@@ -48,6 +50,9 @@ const composerOf = (page: Page, ref: string) =>
   taskWindow(page, ref).locator('[data-part="composer"]');
 const stripOf = (page: Page, ref: string) =>
   taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
+/** The window's tools beside its menu: Open, Copy and the folder. */
+const toolsOf = (page: Page, ref: string) =>
+  taskWindow(page, ref).locator('[data-part="window-tools"]');
 /** A session that opened: it runs, it ended, or the service cannot tell which. */
 const OPENED = ':is([data-state="opened"], [data-state="running"], [data-state="ended"])';
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
@@ -55,9 +60,6 @@ const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const unanswered = `${PRODUCT_NAME} did not answer, so ${FAKE_INSTANCE.label} may be opening. Press Open again to be sure: it does not open twice.`;
 const notes = (page: Page, ref: string) =>
   taskWindow(page, ref).locator('[data-entry="note"] [data-part="entry-text"]');
-/** What the person asked a session's agent, in its entry of the thread. */
-const asked = (page: Page, ref: string) =>
-  taskWindow(page, ref).locator('[data-entry="session"] [data-part="asked"]');
 
 /** The kept text of this product, for the browser and for the tab: what a reload brings back. */
 const kept = (page: Page): Promise<Record<string, string>> =>
@@ -119,8 +121,8 @@ async function holdReads(page: Page): Promise<() => void> {
   return release;
 }
 
-test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Copy, with and without text", () => {
-  test("Note saves the text and clears the field; Open passes the text as the request; Copy carries it; without text Note waits and Open and Copy act as before", async ({
+test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and without text, and Open and Copy that leave it", () => {
+  test("Note saves the text and clears the field, and without text waits; the window's Copy and Ctrl+Enter's Open carry the brief alone and leave the text where it is", async ({
     page,
     world,
   }) => {
@@ -166,49 +168,42 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     // Saved: nothing of it is left in the browser.
     expect(Object.keys(await kept(page))).toEqual([]);
 
-    // Copy with text: the brief carries it, and the field clears once it is on the clipboard.
+    // The window's Copy copies the brief alone: the field keeps what is typed in it.
     const copied = await catchClipboard(page);
+    const tools = toolsOf(page, ref);
+    const copy = tools.locator('[data-part="copy"]');
     await composer.fill(`Bring the spare keys (${tag})`);
     // What Shift-click does is said to assistive technology too, not only in the hover label.
-    await expect(strip.locator('[data-part="copy"]')).toHaveAccessibleDescription(
-      /Shift-click copies the context pack/u,
-    );
-    await strip.locator('[data-part="copy"]').click();
+    await expect(copy).toHaveAccessibleDescription(/Shift-click copies the context pack/u);
+    await copy.click();
     await expect.poll(async () => (await copied()).length, { timeout: SLOW_MS }).toBe(1);
-    expect((await copied())[0]).toContain(`Bring the spare keys (${tag})`);
-    await expect(composer).toHaveValue("");
-    // Shift+Copy without text: the context pack, as before.
-    await strip.locator('[data-part="copy"]').click({ modifiers: ["Shift"] });
+    expect((await copied())[0]).toContain(ref);
+    expect((await copied())[0]).not.toContain("Bring the spare keys");
+    await expect(composer).toHaveValue(`Bring the spare keys (${tag})`);
+    // Shift+Copy: the context pack.
+    await copy.click({ modifiers: ["Shift"] });
     await expect(toast(page)).toHaveText("Context pack copied", { timeout: SLOW_MS });
-    expect(opened.map((r) => (r.postDataJSON() as { text?: string }).text)).toEqual([
-      `Bring the spare keys (${tag})`,
-      undefined,
-    ]);
 
-    // Ctrl+Enter opens the first instance with the text as the request; the field clears once it is
-    // on the task, the thread shows it in the session's entry, and the terminal gets the shim's
-    // command line only.
+    // Ctrl+Enter in the field opens the first instance as the window's Open does: the terminal
+    // gets the shim's command line only, and the field keeps what is typed.
     const before = world.terminal().length;
-    const open = strip.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
+    const open = tools.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
     await expect(open).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+Enter$/u);
-    await composer.fill(`Compare the three listings (${tag})`);
     await composer.focus();
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
-    expect(opened[2]?.postDataJSON()).toMatchObject({
-      instance: FAKE_INSTANCE.key,
-      text: `Compare the three listings (${tag})`,
-    });
-    expect(JSON.stringify(world.terminal().at(-1))).not.toContain("Compare the three listings");
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
-    await expect(asked(page, ref)).toContainText(`Compare the three listings (${tag})`, {
-      timeout: SLOW_MS,
-    });
-    expect(Object.keys(await kept(page))).toEqual([]);
+    expect(opened[2]?.postDataJSON()).toMatchObject({ instance: FAKE_INSTANCE.key });
+    expect(opened.map((r) => (r.postDataJSON() as { text?: string }).text)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(JSON.stringify(world.terminal().at(-1))).not.toContain("Bring the spare keys");
+    await expect(composer).toHaveValue(`Bring the spare keys (${tag})`);
     expect(await violations(page)).toEqual([]);
   });
 
-  test("the strip keeps its place while the card's reads come in, a session running: a press begun before they arrive is a click, at 1,440 and 390 px, also on a card opened again", async ({
+  test("the window's tools keep their place while its reads come in, a session running: a press begun before they arrive is a click, at 1,440 and 390 px, also on a card opened again", async ({
     page,
     world,
   }) => {
@@ -222,18 +217,18 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
       });
     }
     const row = taskWindow(page, ref);
-    const strip = stripOf(page, ref);
-    const copy = strip.locator('[data-part="copy"]');
+    const tools = toolsOf(page, ref);
+    const copy = tools.locator('[data-part="copy"]');
     // A session runs on the task: once that is read, Open offers another one.
     await openTask(page, world, ref);
     world.hold(ref);
-    await strip.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` }).click();
+    await tools.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` }).click();
     await expect(row.locator('[data-entry][data-state="running"]')).toBeVisible({
       timeout: SLOW_MS,
     });
-    /** Where each of the strip's buttons stands. */
+    /** Where each of the tools stands. */
     const places = () =>
-      strip.getByRole("button").evaluateAll((buttons) =>
+      tools.getByRole("button").evaluateAll((buttons) =>
         buttons.map((button) => {
           const box = button.getBoundingClientRect();
           return `${button.getAttribute("data-part") ?? "menu"} ${String(box.x)},${String(box.y)}`;
@@ -255,7 +250,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
         timeout: SLOW_MS,
       });
       await expect(
-        strip.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` }),
+        tools.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` }),
       ).toBeVisible({ timeout: SLOW_MS });
       expect(await places()).toEqual(placed);
       await page.mouse.up();
@@ -393,7 +388,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await page.unrouteAll({ behavior: "wait" });
   });
 
-  test("Open without text opens as the tile does, a launch that is not recorded keeps the text, and while a session runs the strip opens another only when asked @one-browser", async ({
+  test("Open opens as the tile does, an Open that got no answer leaves the text where it is, and while a session runs Open opens another only when asked @one-browser", async ({
     page,
     world,
   }) => {
@@ -401,10 +396,10 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     const ref = await addTask(world, { title: `Paint the hallway (${tag})`, under: "home" });
     await openTask(page, world, ref);
     const composer = composerOf(page, ref);
-    const open = stripOf(page, ref).getByRole("button", {
+    const open = toolsOf(page, ref).getByRole("button", {
       name: `Open in ${FAKE_INSTANCE.label}`,
     });
-    // The service cannot be reached: the page cannot tell whether it started, and the text stays.
+    // The service cannot be reached: the page cannot tell whether it started.
     await page.route("**/api/v1/op/launch.open", (route) => route.abort());
     await composer.fill(`Pick the colour first (${tag})`);
     await open.click();
@@ -412,9 +407,8 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await expect(composer).toHaveValue(`Pick the colour first (${tag})`);
     await page.unroute("**/api/v1/op/launch.open");
 
-    // Without text, Open sends the brief alone and the session runs.
+    // Open sends the brief alone, whatever the field holds, and the session runs.
     world.hold(ref);
-    await composer.fill("");
     const opened = calls(page, "launch.open");
     const before = world.terminal().length;
     await open.click();
@@ -423,21 +417,18 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await expect(taskWindow(page, ref).locator('[data-entry][data-state="running"]')).toBeVisible({
       timeout: SLOW_MS,
     });
-    // While it runs, the strip says so and opens a second session, with the words as its
-    // request, when the person asks for one.
-    const another = stripOf(page, ref).getByRole("button", {
+    // While it runs, Open says so and opens a second session when the person asks for one.
+    const another = toolsOf(page, ref).getByRole("button", {
       name: `Open another in ${FAKE_INSTANCE.label}`,
     });
     await expect(another).toHaveAttribute("aria-disabled", "false");
     await expect(another).toHaveAccessibleDescription(/is running on this task/u);
-    await composer.fill(`Now the ceiling too (${tag})`);
     await composer.focus();
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 2);
-    expect(opened[1]?.postDataJSON()).toMatchObject({
-      text: `Now the ceiling too (${tag})`,
-      another: true,
-    });
+    expect(opened[1]?.postDataJSON()).toMatchObject({ another: true });
+    expect(opened[1]?.postDataJSON()).not.toHaveProperty("text");
+    await expect(composer).toHaveValue(`Pick the colour first (${tag})`);
     world.release(ref);
   });
 });
@@ -464,7 +455,7 @@ test.describe("[A7.3.12.launch.e2e.left-out] An Open that could not carry what i
       await route.fulfill({ response, json: body });
     });
     const said = `Opened in ${FAKE_INSTANCE.label} without your read-only setting, which this way of opening cannot carry. A terminal can, where one is set up: see ${CLI_NAME} doctor.`;
-    const open = stripOf(page, ref).getByRole("button", {
+    const open = toolsOf(page, ref).getByRole("button", {
       name: `Open in ${FAKE_INSTANCE.label}`,
     });
     const before = world.terminal().length;
@@ -486,8 +477,8 @@ test.describe("[A7.3.12.launch.e2e.left-out] An Open that could not carry what i
   });
 });
 
-test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is on the task at the click, in the thread with its session", () => {
-  test("an Open whose answer was lost after the service opened it keeps the text, and pressing it again, after a reload, is that Open: one launch, one request", async ({
+test.describe("[A7.3.12.request.e2e.thread] An Open is one launch when pressed again, and a request it carries is in the thread with its session", () => {
+  test("an Open whose answer was lost after the service opened it, pressed again after a reload, is that Open: one launch, one request ID", async ({
     page,
     world,
   }) => {
@@ -495,22 +486,18 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     const ref = await addTask(world, { title: `Sort the post (${tag})`, under: "home" });
     world.hold(ref);
     await openTask(page, world, ref);
-    const composer = composerOf(page, ref);
-    const open = stripOf(page, ref).getByRole("button", {
+    const open = toolsOf(page, ref).getByRole("button", {
       name: `Open in ${FAKE_INSTANCE.label}`,
     });
     const opened = calls(page, "launch.open");
     const before = world.terminal().length;
-    // The service saves the words and opens the agent, but its answer never reaches the page.
+    // The service opens the agent, but its answer never reaches the page.
     await page.route("**/api/v1/op/launch.open", async (route) => {
       await answerOf(route);
       await route.abort();
     });
-    const words = `The bills first (${tag})`;
-    await composer.fill(words);
     await open.click();
     await expect(toast(page)).toHaveText(unanswered, { timeout: SLOW_MS });
-    await expect(composer).toHaveValue(words);
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
     await page.unroute("**/api/v1/op/launch.open");
     await expect(taskWindow(page, ref).locator('[data-entry][data-state="running"]')).toBeVisible({
@@ -518,70 +505,26 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
     });
     // Its agent runs, and the page reloads: the button is still the Open that got no answer.
     await page.reload();
-    await expect(composer).toHaveValue(words, { timeout: SLOW_MS });
-    await expect(open).toHaveAttribute("aria-disabled", "false");
+    await expect(open).toHaveAttribute("aria-disabled", "false", { timeout: SLOW_MS });
     await eachTheme(world, async (theme) => {
       await page.reload();
       await expect(open).toHaveAttribute("aria-disabled", "false", { timeout: SLOW_MS });
-      await stripOf(page, ref).scrollIntoViewIfNeeded();
       await picture(page, `open-unanswered-${theme}.png`);
     });
     const sentBefore = opened.length;
     await open.click();
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
     // The press sent the first request again: every send, the page's own second ones included,
     // carries its ID.
+    await expect.poll(() => opened.length, { timeout: SLOW_MS }).toBeGreaterThan(sentBefore);
     const ids = opened.map((r) => (r.postDataJSON() as { request_id?: string }).request_id);
-    expect(ids.length).toBeGreaterThan(sentBefore);
     expect(new Set(ids).size).toBe(1);
     expect(world.terminal()).toHaveLength(before + 1);
-    await expect(asked(page, ref)).toHaveCount(1);
-    await expect(asked(page, ref)).toContainText(words);
-    await expect(notes(page, ref)).toHaveCount(0);
-    expect(Object.keys(await kept(page))).toEqual([]);
+    // Answered at last: the page forgets the Open it kept.
+    await expect.poll(async () => Object.keys(await kept(page)), { timeout: SLOW_MS }).toEqual([]);
     world.release(ref);
   });
 
-  test("Open clears the field at once, here and in a second tab; the thread shows the request in the session's entry, also after a reload; the words go on no command line", async ({
-    page,
-    world,
-  }) => {
-    const tag = test.info().project.name;
-    const ref = await addTask(world, { title: `Water the plants (${tag})`, under: "home" });
-    await openTask(page, world, ref);
-    const second = await page.context().newPage();
-    await second.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
-    await showsSpace(second, world.mira.name);
-    const composer = composerOf(page, ref);
-    const words = `Only the ferns, not the cactus (${tag})`;
-    await composer.fill(words);
-    await expect(composerOf(second, ref)).toHaveValue(words, { timeout: SLOW_MS });
-    const before = world.terminal().length;
-    await stripOf(page, ref)
-      .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
-      .click();
-    // The field clears when the request is on the task, as Note's does: in both tabs.
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
-    await expect(composerOf(second, ref)).toHaveValue("", { timeout: SLOW_MS });
-    expect(Object.keys(await kept(page))).toEqual([]);
-    for (const tab of [page, second]) {
-      await expect(asked(tab, ref)).toContainText(words, { timeout: SLOW_MS });
-      await expect(asked(tab, ref)).toContainText("You asked:");
-      // Not a second time as a plain note.
-      await expect(notes(tab, ref)).toHaveCount(0);
-    }
-    await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
-    expect(JSON.stringify(world.terminal().at(-1))).not.toContain("Only the ferns");
-    await expect(taskWindow(page, ref).locator(`[data-entry]${OPENED}`)).toBeVisible({
-      timeout: SLOW_MS,
-    });
-    await page.reload();
-    await expect(asked(page, ref)).toContainText(words, { timeout: SLOW_MS });
-    await expect(composer).toHaveValue("");
-    await second.close();
-  });
-
-  test("a launch that did not open keeps the request in the thread with Open again, which opens it with the same note", async ({
+  test("a launch that did not open keeps its request in the thread with Open again, which opens it with the same note", async ({
     page,
     world,
   }) => {
@@ -591,14 +534,14 @@ test.describe("[A7.3.12.request.e2e.thread] What a person types before Open is o
       (await world.op(world.mira.id, "task.get", { task: ref })) as { task: { id: string } }
     ).task.id;
     world.refuseNextOpen(id);
-    await openTask(page, world, ref);
-    const composer = composerOf(page, ref);
+    // A request comes with an Open from a terminal: `brief --text` saves it on the task.
     const words = `Oil the hinges first (${tag})`;
-    await composer.fill(words);
-    await stripOf(page, ref)
-      .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
-      .click();
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    await world.op(world.mira.id, "launch.open", {
+      task: ref,
+      instance: FAKE_INSTANCE.key,
+      text: words,
+    });
+    await openTask(page, world, ref);
     const failed = taskWindow(page, ref).locator('[data-entry="session"][data-state="failed"]');
     await expect(failed).toBeVisible({ timeout: SLOW_MS });
     await expect(failed.locator('[data-part="asked"]')).toContainText(words);
@@ -636,6 +579,12 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
   }) => {
     const tag = `${test.info().project.name}-request`;
     const ref = await addTask(world, { title: `Renew the bike insurance (${tag})`, under: "home" });
+    // A session with a request, as `brief --text` from a terminal opens one.
+    await world.op(world.mira.id, "launch.open", {
+      task: ref,
+      instance: FAKE_INSTANCE.key,
+      text: "Compare the three offers first.\nThen renew the cheapest one that covers theft.",
+    });
     await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
@@ -645,14 +594,6 @@ test.describe("[A7.3.12.request.e2e.screens] The thread's request line in both t
       try {
         const page = await context.newPage();
         await openTask(page, world, ref);
-        if (theme === "sumi") {
-          await composerOf(page, ref).fill(
-            "Compare the three offers first.\nThen renew the cheapest one that covers theft.",
-          );
-          await stripOf(page, ref)
-            .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
-            .click();
-        }
         const entry = taskWindow(page, ref).locator('[data-entry="session"]').first();
         await expect(entry.locator('[data-part="asked"]')).toBeVisible({ timeout: SLOW_MS });
         await entry.scrollIntoViewIfNeeded();
@@ -921,10 +862,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await page.keyboard.press(LINE_END);
     await page.keyboard.type(" and the gate");
     await page.keyboard.press("Enter");
-    await row
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
+    await choose(row, "priority", "P1");
     await page.reload();
     // Only the rename left: the priority waited behind it. The rename may have gone twice with one
     // request ID, as the page asks again for an answer that does not come.
@@ -952,9 +890,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       { task: ref, set: { priority: 2 }, base: as_of },
       "agent",
     );
-    await expect(
-      row.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P2" }),
-    ).toBeChecked({ timeout: SLOW_MS });
+    await expect(chip(row, "priority")).toHaveText("P2", { timeout: SLOW_MS });
     await unsaved.locator('[data-part="apply-mine"]').click();
     await expect(unsaved).toHaveAttribute("data-reason", "conflict", { timeout: SLOW_MS });
     expect((await read(world, ref)).task.priority).toBe(2);
@@ -974,10 +910,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
 
     // The connection is down: the priority waits with Try again; after a reload it still does.
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
-    await row
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
+    await choose(row, "priority", "P1");
     const unsaved = row.locator('[data-part="unsaved"]');
     await expect(unsaved).toHaveAttribute("data-reason", "failed", { timeout: SLOW_MS });
     await page.unroute("**/api/v1/op/task.update");
@@ -990,8 +923,6 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const size = page.viewportSize();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      // At 390 px the properties are behind Details.
-      if (width === 390) await row.locator('[data-part="window-details"]').click();
       await unsaved.scrollIntoViewIfNeeded();
       await picture(page, `lone-kept-priority-${String(width)}.png`);
     }
@@ -1059,10 +990,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
-    await row
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
+    await choose(row, "priority", "P1");
     const unsaved = row.locator('[data-part="unsaved"]');
     await expect
       .poll(async () => {
@@ -1100,8 +1028,6 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     const size = page.viewportSize();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      // At 390 px the properties are behind Details.
-      if (width === 390) await row.locator('[data-part="window-details"]').click();
       await unsaved.scrollIntoViewIfNeeded();
       await picture(page, `retried-priority-${String(width)}.png`);
     }
@@ -1116,9 +1042,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect(row).toBeVisible({
       timeout: SLOW_MS,
     });
-    await expect(
-      row.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P1" }),
-    ).toBeChecked();
+    await expect(chip(row, "priority")).toHaveText("P1");
     await expect(unsaved).toHaveCount(0);
   });
 
@@ -1193,10 +1117,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
     await page.route("**/api/v1/op/task.update", (route) => route.abort());
-    await row
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
+    await choose(row, "priority", "P1");
     const unsaved = row.locator('[data-part="unsaved"]');
     await expect(unsaved).toHaveAttribute("data-reason", "failed", { timeout: SLOW_MS });
     await page.unroute("**/api/v1/op/task.update");
@@ -1210,8 +1131,6 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await expect(unsaved.locator('[data-part="copy-mine"]')).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      // At 390 px the properties are behind Details.
-      if (width === 390) await row.locator('[data-part="window-details"]').click();
       await unsaved.scrollIntoViewIfNeeded();
       await picture(page, `finished-fact-${String(width)}.png`);
     }

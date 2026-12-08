@@ -11,6 +11,7 @@
 // rendered as text or as Markdown that is never HTML, and links open only through allowed schemes.
 import { actorName, whoWords } from "../actor.ts";
 import {
+  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -42,6 +43,7 @@ import { checkName, priorityOf, safeHref } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { trail, type TaskRow } from "@ttasks/client/store";
+import { archivedGroup } from "@ttasks/client/today";
 import { Composer, KeptDraft } from "./Composer.tsx";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
 import chipCss from "./Chips.module.css";
@@ -92,7 +94,6 @@ const styles = classes(css, [
   "unresolved",
   "menu",
   "menuItem",
-  "window",
   "outcome",
   "description",
   "penned",
@@ -108,7 +109,7 @@ const styles = classes(css, [
   "line",
 ]);
 const line = classes(folderCss, ["act"]);
-const chip = classes(chipCss, ["ref", "facts"]);
+const chip = classes(chipCss, ["ref", "facts", "quiet"]);
 const { cue } = classes(priorityCss, ["cue"]);
 
 export interface TaskWindowProps {
@@ -804,15 +805,18 @@ function TaskPath({
   const routed = (useRouter({ warn: false }) as unknown) !== null;
   const nodes = trail(state.nodes, task.parent);
   const above = task.above === undefined ? undefined : state.tasks.get(task.above);
-  const parts: ReactNode[] = nodes.map((node) =>
-    !routed ? (
-      <span key={node.id} dir="auto">
-        {node.title}
-      </span>
-    ) : (
-      <ProjectLink key={node.id} node={node} />
-    ),
-  );
+  // A task stays in its area or project when that is archived: the path says so after its name.
+  const shelved = archivedGroup(nodes[0], nodes.length > 1 ? nodes.at(-1) : undefined)?.row.id;
+  const parts: ReactNode[] = nodes.map((node) => (
+    <Fragment key={node.id}>
+      {!routed ? <span dir="auto">{node.title}</span> : <ProjectLink node={node} />}
+      {node.id === shelved ? (
+        <span className={chip.quiet} data-part="archived">
+          {t("area.archived")}
+        </span>
+      ) : null}
+    </Fragment>
+  ));
   if (above !== undefined) {
     parts.push(
       <button
@@ -1140,7 +1144,7 @@ export function TaskWindow({
               task={task}
               opener={opener}
               cannot={cannot}
-              folder={shown && folderHere(task, detail, launches)}
+              folder={folderHere(task, shown ? detail : undefined, launches)}
               actions={actions}
             />
           )}
@@ -1198,7 +1202,7 @@ export function TaskWindow({
         </>
       }
       main={
-        <div className={`${styles.body} ${styles.window}`} hidden={hidden} data-part="task-main">
+        <div className={styles.body} hidden={hidden} data-part="task-main">
           {editable ? (
             <KeptWords space={space} owner={task.id} part="brief" open={editingBrief} />
           ) : null}

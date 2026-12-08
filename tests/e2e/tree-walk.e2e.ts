@@ -1,7 +1,7 @@
 // What a walk of a tree space as a person found the page hiding: the lists name each project a task
 // is in at any depth, a finished step stays on its task's card and names that task in Completed,
-// and at 390 px a tap on the view on screen closes the menu and the card's Open names its agent
-// whole. Made-up text only.
+// and at 390 px a tap on the view on screen closes the menu and the window's Open shows its
+// agent's mark whole. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { picture, signIn, taskWindow } from "./page.ts";
@@ -96,7 +96,7 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
     await picture(page, "walk-completed-1440.png");
   });
 
-  test("at 390 px a tap on the view on screen closes the menu, and the window's Open names its agent whole", async ({
+  test("at 390 px a tap on the view on screen closes the menu, and the window's Open shows its agent's mark whole", async ({
     browser,
     tree: world,
   }) => {
@@ -124,17 +124,20 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
       await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
       const openButton = taskWindow(page, tree.handles.ref).locator('[data-part="open"]');
       await expect(openButton).toHaveAccessibleName(/^Open in /u, { timeout: SLOW_MS });
-      const label = (await openButton.getAttribute("aria-label"))?.replace(/^Open in /u, "");
-      // The agent's name, whole and alone.
+      // Narrow, the button shows its agent's mark alone, whole and inside the window; its name
+      // is in its label and its tip.
       const shown = await openButton.evaluate((button) => {
-        const short = [...button.querySelectorAll("span")].find(
-          (s) => getComputedStyle(s).display !== "none" && s.children.length === 0 && s.textContent,
+        const box = button.getBoundingClientRect();
+        const words = [...button.querySelectorAll("span")].filter(
+          (span) => span.getClientRects().length > 0 && span.children.length === 0,
         );
-        return short === undefined
-          ? { text: "", cut: true }
-          : { text: short.textContent, cut: short.scrollWidth > short.clientWidth };
+        return {
+          words: words.map((span) => span.getAttribute("aria-hidden")),
+          inside: box.left >= 0 && box.right <= window.innerWidth,
+          cut: words.some((span) => span.scrollWidth > span.clientWidth + 1),
+        };
       });
-      expect(shown).toEqual({ text: label, cut: false });
+      expect(shown).toEqual({ words: ["true"], inside: true, cut: false });
       await picture(page, "walk-open-button-390.png");
     } finally {
       await context.close();

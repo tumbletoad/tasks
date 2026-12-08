@@ -13,8 +13,10 @@ Click a task's title to open it in a window over the view. Esc closes it.
 - **Notes and log**: everything written on the task, oldest first: your notes, what agents
   logged, and the agent sessions and runs on it.
 
-The column on the right holds the task's details: Status, Priority, Effort, Due, Project and its
-Folder. Each one changes with a click.
+Under the title, a row of chips holds the task's details: status, priority, effort, due date and
+folder. Click one to change it, and click the folder's path to copy it. The path at the top of the
+window names the project the task is in; click the task's reference at its end, such as M-14, to
+move it to another project.
 
 ## Notes
 
@@ -22,7 +24,8 @@ Type in **Add a note or ask an agent** at the foot of the window and press Enter
 a note. Agents that work on the task read your notes, so a note is also how you tell them
 something. A note has a pen to correct it and a bin to take it back.
 
-With an agent app set up, the same field hands the task to an agent with what you typed. See
+With an agent app set up, **Open** at the top of the window opens the task in it, and **Run**
+beside the field hands what you typed to an agent that works in the background. See
 [Hand a task to an agent](./open-in-an-agent.md).
 
 ## Check it off

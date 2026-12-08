@@ -294,10 +294,9 @@ it sent it.</li>
 <li>The brief holds the task&#39;s reference and title, never its notes. The title can stand on the
 agent&#39;s command line and in its session history, never in a link. Words too long for a copied
 brief are kept as a note, never cut.</li>
-<li>What you type before Open never goes on a command line or in a link. It is saved on the task as
-your request before anything starts, so a failed launch does not lose it. Pressing Open again
-after it got no answer, in that browser within a day, saves the words once and opens the agent
-once.</li>
+<li>A request given with Open, as <code>ttasks brief --text</code> gives one, never goes on a command line or in
+a link. It is saved on the task before anything starts, so a failed launch does not lose it.</li>
+<li>Pressing Open again after it got no answer, in that browser within a day, opens the agent once.</li>
 <li>A Claude Code instance with a home of its own gets none of your environment&#39;s account variables
 (<code>ANTHROPIC_*</code>, <code>CLAUDE_CODE_USE_*</code>, <code>CLAUDE_CODE_OAUTH_*</code>) and never opens in the default account
 instead.</li>
@@ -314,7 +313,7 @@ tokens.</li>
 </ul>
 <p><strong>Limits</strong></p>
 <ul>
-<li>What you typed before Open is a note on the task: every agent that loads the task later reads it.</li>
+<li>A request given with Open is a note on the task: every agent that loads the task later reads it.</li>
 <li>A login that was found may not work, and one that was not found may.</li>
 <li>A cloud provider&#39;s own credentials (<code>AWS_*</code>, <code>GOOGLE_*</code>) stay in every instance&#39;s environment, and
 a federation profile shared by all homes can outrank a home&#39;s own sign-in.</li>

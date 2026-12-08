@@ -12,6 +12,7 @@ import {
   MenuItem,
   MenuTrigger,
   Popover,
+  Text,
   ToggleButton,
   ToggleButtonGroup,
   type Key,
@@ -53,8 +54,8 @@ const chip = classes(chipCss, [
   "chips",
   "menu",
   "item",
-  "words",
-  "tip",
+  "aside",
+  "check",
   "still",
   "tinted",
   "back",
@@ -406,10 +407,11 @@ function repeatable(
   return true;
 }
 
-/** One choice in a chip's menu: its words, and what they mean when that is not plain. */
+/** One choice in a chip's menu: its words, a short word beside them, and what they mean. */
 interface Choice {
   readonly key: string;
   readonly text: string;
+  readonly aside?: string | undefined;
   readonly tip?: string;
 }
 
@@ -469,18 +471,23 @@ function ChipMenu({
               className={chip.item}
               textValue={choice.text}
               data-part={`${part}-choice`}
+              {...(choice.tip === undefined ? {} : { "data-tip": choice.tip })}
             >
               {({ isSelected }) => (
                 <>
-                  <span className={chip.words}>
-                    <span dir="auto">{choice.text}</span>
-                    {choice.tip === undefined ? null : (
-                      <span className={chip.tip} dir="auto">
-                        {choice.tip}
-                      </span>
-                    )}
-                  </span>
-                  {isSelected ? <CheckIcon /> : null}
+                  <Text slot="label" dir="auto">
+                    {choice.text}
+                  </Text>
+                  {choice.aside === undefined ? null : (
+                    <span className={chip.aside}>{choice.aside}</span>
+                  )}
+                  {/* A menu item takes its description from this slot: the tip, for a reader. */}
+                  {choice.tip === undefined ? null : (
+                    <Text slot="description" className="visually-hidden">
+                      {choice.tip}
+                    </Text>
+                  )}
+                  <span className={chip.check}>{isSelected ? <CheckIcon /> : null}</span>
                 </>
               )}
             </MenuItem>
@@ -649,7 +656,9 @@ export function Facts({
           part="priority"
           label={t("fact.priority")}
           value={priority === undefined ? NONE : String(priority)}
-          shown={priority === undefined ? t("fact.noPriority") : t("row.priority", { level: priority })}
+          shown={
+            priority === undefined ? t("fact.noPriority") : t("row.priority", { level: priority })
+          }
           icon={<FlagIcon />}
           empty={priority === undefined}
           priority={priority}
@@ -672,6 +681,10 @@ export function Facts({
             ...efforts.map((option) => ({
               key: option.key,
               text: option.key,
+              aside:
+                option.time === undefined
+                  ? undefined
+                  : t("effort.time", { amount: option.time.amount, unit: option.time.unit }),
               tip: say(levelMsg(option)),
             })),
             { key: NONE, text: t("edit.none") },

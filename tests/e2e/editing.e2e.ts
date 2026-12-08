@@ -9,12 +9,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import {
-  eachTheme,
-  taskWindow,
   axeFound,
+  chip,
+  choose,
+  eachTheme,
   picture,
   showsSpace,
   signIn,
+  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -147,35 +149,36 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     const body = taskWindow(page, ref);
     await expect(body).toBeVisible();
 
-    // Empty facts are empty controls: no priority, no effort, no date.
-    const priority = body.getByRole("radiogroup", { name: "Priority" });
-    const effort = body.getByRole("radiogroup", { name: "Effort" });
-    await expect(priority.getByRole("radio", { checked: true })).toHaveCount(0);
-    await expect(effort.getByRole("radio", { checked: true })).toHaveCount(0);
-    const due = body.locator('[data-part="due"]');
+    // Empty facts are chips that say so: no priority, no effort, no date.
+    const priority = chip(body, "priority");
+    const effort = chip(body, "effort");
+    await expect(priority).toHaveText("No priority");
+    await expect(effort).toHaveText("No effort");
+    const due = chip(body, "due");
     await expect(due).toHaveText("No date");
 
-    // Priority: Tab into the group, the arrows move, Space chooses. It shows at once.
+    // Priority: Tab to the chip, Enter opens its choices on the current one, the keys move, Enter
+    // chooses. It shows at once, and focus is back on the chip.
     await tabInto(page, priority);
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("Space");
-    await expect(priority.getByRole("radio", { name: "P2" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitemradio", { name: "None" })).toBeFocused();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(priority).toHaveText("P2");
+    await expect(priority).toBeFocused();
     // A priority is chosen again by hand: it saves without a toast or an Undo.
     await expect(toast(page)).toHaveCount(0);
 
     // Effort: L, the fourth of the default levels.
     await tabInto(page, effort);
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("Space");
-    await expect(effort.getByRole("radio", { name: "L", exact: true })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(effort).toHaveText("L");
 
     // Due: the pill opens the popover with its field focused; "+3d" previews, Enter applies, and
     // focus comes back to the pill.
@@ -203,15 +206,8 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     });
     // And a reload shows them.
     await page.reload();
-    await expect(priority.getByRole("radio", { name: "P2" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-      { timeout: SLOW_MS },
-    );
-    await expect(effort.getByRole("radio", { name: "L", exact: true })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await expect(priority).toHaveText("P2", { timeout: SLOW_MS });
+    await expect(effort).toHaveText("L");
     // Escape closes the window, and focus is back on the task's row.
     await page.keyboard.press("Escape");
     await expect(body).toBeHidden();
@@ -281,11 +277,8 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await thirdTitle.focus();
     await page.keyboard.press("Enter");
     await expect(taskWindow(page, third)).toBeVisible();
-    const p1 = taskWindow(page, third)
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" });
-    await p1.click();
-    await expect(p1).toHaveAttribute("aria-checked", "true");
+    await choose(taskWindow(page, third), "priority", "P1");
+    await expect(chip(taskWindow(page, third), "priority")).toHaveText("P1");
     await expect(toast(page)).toHaveCount(0);
     await expect.poll(async () => (await read(world, third)).task.priority).toBe(1);
     await page.keyboard.press("Escape");
@@ -636,9 +629,7 @@ test.describe("[A7.3.12.m5-08.e2e.screens] Editing in both themes: screenshots a
         );
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await picture(page, `editing-${theme}-390.png`);
-        // At this width the properties are behind Details.
-        await row.locator('[data-part="window-details"]').click();
-        await row.locator('[data-part="due"]').click();
+        await chip(row, "due").click();
         const field = page.locator('[data-part="due-field"]');
         await expect(field).toBeFocused();
         // The popover fits the narrow window: inside it, nothing to scroll sideways.

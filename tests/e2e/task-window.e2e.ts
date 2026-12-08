@@ -11,11 +11,13 @@ import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  chip,
   drawnNow,
   eachTheme,
   hold,
   LINE_END,
   openTask,
+  pathOf,
   picture,
   showsSpace,
   signIn,
@@ -100,8 +102,8 @@ async function richTask(world: World, tag: string): Promise<{ ref: string; title
 
 /**
  * Every fact string the task's window shows, as the person sees it: the title and the brief, the
- * properties, the main column's lines, and the thread's entry texts. An entry's actor and time are
- * its label, not a fact, and repeat by design; the header's path is the way to the task's place.
+ * chips, the main column's lines, and the thread's entry texts. An entry's actor and time are its
+ * label, not a fact, and repeat by design; the header's path is the way to the task's place.
  */
 const shownFacts = (dialog: Locator) =>
   dialog.evaluate((root) => {
@@ -109,7 +111,7 @@ const shownFacts = (dialog: Locator) =>
       (e as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const chosen = [
       ...root.querySelectorAll(
-        '[data-part="window-title"], [data-part="summary"] [dir], [data-fact], [data-part="entry-text"], dd',
+        '[data-part="window-title"], [data-part="summary"] [dir], [data-fact], [data-part="entry-text"], [role="group"][aria-label="Facts"] > *',
       ),
     ];
     // Each text once: an element inside another chosen one is that one's text already.
@@ -128,7 +130,7 @@ const placeOf = (page: Page, ref: string) =>
   }, ref);
 
 test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, untrusted text as text", () => {
-  test("content, sources with their own text, the project's folder, the thread and the properties, each fact once", async ({
+  test("content, sources with their own text, the project's folder, the thread and the chips, each fact once", async ({
     page,
     world,
   }) => {
@@ -159,9 +161,13 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     await expect(body.locator('[data-part="check"]')).toHaveAccessibleName(
       `Done: ${title}, priority 1`,
     );
-    // The header: the path to the task, each part a link, then the task's reference.
-    await expect(body.locator('[data-part="window-path"]')).toContainText("Lumen");
-    await expect(body.locator('[data-part="window-path"]')).toContainText(ref);
+    // The header: the path to the task, each part a link, then the task's reference, which moves
+    // it.
+    await expect(pathOf(body)).toHaveText(["Lumen", "Lumen portal"]);
+    await expect(body.locator('[data-part="area"]')).toHaveText(ref);
+    await expect(body.locator('[data-part="area"]')).toHaveAccessibleName(
+      `${ref}: move to another project`,
+    );
 
     // Sources show their own text: no kind label, a ticket's key first, the person after.
     const sources = body.locator('[data-part="source"]');
@@ -181,9 +187,10 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     const doc = body.locator('[data-part="source"][data-kind="doc"]');
     await expect(doc.locator("[data-fact]")).toHaveText("Document");
     await expect(doc.locator("a")).toHaveAttribute("href", "https://docs.example/brief");
-    // No folder of its own: it opens in its project's.
-    await expect(body.locator('[data-part="place"]')).toHaveAttribute("data-state", "here");
-    await expect(body.locator('[data-part="place"]')).toContainText(world.portal);
+    // No folder of its own: it opens in its project's, the last chip.
+    const place = chip(body, "place");
+    await expect(place).toHaveAttribute("data-state", "here");
+    await expect(place).toContainText(world.portal);
 
     // The context is Markdown, never HTML: the markup shows as text and nothing of it runs.
     const context = body.locator('[data-part="context"]');
@@ -204,24 +211,18 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     await expect(body.locator('[data-entry="note"]')).toContainText("to agents");
     await expect(body.locator('[data-entry="log"]').first()).toContainText("evidence");
 
-    // The properties, with short labels, each in its control.
-    const facts = body.getByRole("definition");
-    const fact = (label: string) =>
-      body
-        .locator("dt", { hasText: new RegExp(`^${label}$`) })
-        .locator("xpath=following-sibling::dd[1]");
-    const chosen = (label: string) =>
-      body.getByRole("radiogroup", { name: label }).getByRole("radio", { checked: true });
-    await expect(chosen("Status")).toHaveText("Open");
-    await expect(chosen("Priority")).toHaveText("P1");
-    await expect(chosen("Effort")).toHaveText("M");
-    await expect(fact("Project")).toHaveText("Lumen › Lumen portal");
-    // Created today: "today" alone, so today's date stays the strip's.
-    await expect(fact("Created")).toHaveText("today");
-    await expect(fact("Due")).not.toHaveText("");
-    // The folder is the last of them, labelled as the others are.
-    await expect(fact("Folder").locator('[data-part="place"]')).toBeVisible();
-    expect(await facts.count()).toBe(7);
+    // The chips, each its value without a label: status, priority, effort, date, folder.
+    const chips = body.getByRole("group", { name: "Facts" }).locator(":scope > *");
+    await expect(chips).toHaveCount(5);
+    await expect(chips.nth(0)).toHaveAttribute("data-part", "status");
+    await expect(chip(body, "status")).toHaveText("Open");
+    await expect(chip(body, "status")).toHaveAccessibleName("Status, Open");
+    await expect(chip(body, "priority")).toHaveText("P1");
+    await expect(chip(body, "effort")).toHaveText("M");
+    await expect(chip(body, "due")).not.toHaveText("No date");
+    await expect(chips.nth(4)).toHaveAttribute("data-part", "place");
+    // No date the task was made, and no Project: the path says where it is.
+    await expect(body.getByRole("definition")).toHaveCount(0);
 
     // The row under the window keeps its own controls: it does not grow.
     const row = page.locator(`main li[data-task="${ref}"]`);
@@ -353,10 +354,10 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     await expect(dialog.locator('[data-part="window-heading"]')).toBeFocused();
     await expect(page).toHaveURL(`${world.origin}${view}?task=${ref}`);
 
-    // Tab walks the window and stays in it: its title, the brief's Add, the description's Add,
-    // its source, the properties, the composer, the strip (one stop: the arrows walk it from Note
-    // to Copy), then the header's menu and Close, and round again. The description's Add comes with
-    // the task's detail, so the walk starts once it is there.
+    // Tab walks the window and stays in it: its title, the brief's Add, the chips, the
+    // description's Add, its source, the composer, the strip (one stop: the arrows walk it from
+    // Note to Run), then the header's reference, its tools, its menu and Close, and round again.
+    // The description's Add comes with the task's detail, so the walk starts once it is there.
     await expect(dialog.locator('[data-part="add-context"]')).toBeVisible();
     const active = () =>
       page.evaluate(() => {
@@ -375,18 +376,21 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     expect(reached).toContain("button:window-title");
     expect(reached).toContain("button:add-summary");
     expect(reached).toContain("button:add-context");
+    expect(reached).toContain("button:status");
     expect(reached).toContain("a:Van rental");
     const composer = reached.indexOf("textarea:composer");
     expect(reached[composer + 1]).toBe("button:note");
     expect(reached.indexOf("a:Van rental")).toBeLessThan(composer);
+    expect(reached.indexOf("button:open")).toBeGreaterThan(reached.indexOf("button:area"));
+    expect(reached.indexOf("button:copy")).toBeGreaterThan(reached.indexOf("button:open"));
     expect(reached.at(-1)).toBe("button:window-close");
     for (let i = 0; i < 40 && (await active()) !== "button:note"; i += 1) {
       await page.keyboard.press("Shift+Tab");
     }
-    for (let i = 0; i < 6 && (await active()) !== "button:copy"; i += 1) {
+    for (let i = 0; i < 6 && (await active()) !== "button:run"; i += 1) {
       await page.keyboard.press("ArrowRight");
     }
-    expect(await active()).toBe("button:copy");
+    expect(await active()).toBe("button:run");
 
     // Escape from inside the window closes it and puts focus back on the row's title.
     await page.keyboard.press("Escape");
@@ -492,9 +496,6 @@ test.describe("[A7.3.12.m5-06.e2e.screens] The task's window in both themes: scr
         });
         expect(sideways, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
         await picture(page, `window-${theme}-390.png`);
-        await dialog.locator('[data-part="window-details"]').click();
-        await expect(dialog.getByRole("radiogroup", { name: "Status" })).toBeVisible();
-        await picture(page, `window-${theme}-390-details.png`);
 
         // A finished task: its outcome, and Reopen where its status was.
         await page.setViewportSize({ width: 1440, height: 900 });
@@ -643,6 +644,7 @@ test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever
     await page.setViewportSize({ width: 1440, height: 900 });
     const dialog = await openTask(page, world, ref);
     const strip = dialog.getByRole("toolbar");
+    const tools = dialog.locator('[data-part="window-tools"]');
     const tip = page.getByRole("tooltip", { includeHidden: true });
     const again = async () => {
       await page.goForward();
@@ -651,10 +653,10 @@ test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever
 
     // The Open is on its way.
     const release = await hold(page, "launch.open");
-    const open = strip.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
+    const open = tools.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
     await open.click();
     await expect(open).toBeDisabled();
-    // Meanwhile the mouse rests on Run beside it: its tip shows.
+    // Meanwhile the mouse rests on Run in the strip: its tip shows.
     await strip.getByRole("button", { name: `Run with ${FAKE_INSTANCE.label}` }).hover();
     await expect(tip).toBeVisible();
     await page.keyboard.press("Escape");
@@ -664,7 +666,7 @@ test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever
 
     // It runs, and the tip of Open another shows.
     await again();
-    const another = strip.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` });
+    const another = tools.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` });
     await expect(another).toBeVisible({ timeout: SLOW_MS });
     await another.hover();
     await expect(tip).toBeVisible();

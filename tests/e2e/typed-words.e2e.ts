@@ -84,6 +84,7 @@ test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on t
     const window = taskWindow(page, ref);
     await threadDrawn(window);
     const pill = window.locator('[data-part="area"]');
+    const path = window.locator('[data-part="window-path"]');
     const options = page.getByRole("option");
 
     await pill.click();
@@ -94,7 +95,7 @@ test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on t
     await expect(options.first()).toContainText("Garden");
     await picture(page, "picker-down-stays.png");
     await page.keyboard.press("Enter");
-    await expect(pill).toContainText("Garden");
+    await expect(path).toContainText("Garden");
 
     // The second Down goes on, to New project; Escape leaves it unmade.
     await pill.click();
@@ -103,7 +104,7 @@ test.describe("[A5.place.picker.down.e2e] The first Down after typing stays on t
     await page.keyboard.press("ArrowDown");
     await expect(page.locator('[data-part="new-area"]')).toHaveAttribute("data-focused", "true");
     await page.keyboard.press("Escape");
-    await expect(pill).toContainText("Garden");
+    await expect(path).toContainText("Garden");
   });
 });
 

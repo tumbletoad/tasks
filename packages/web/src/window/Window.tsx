@@ -228,7 +228,7 @@ export function WindowFrame({
         >
           {path}
         </nav>
-        <div className={styles.tools}>
+        <div className={styles.tools} data-part="window-tools">
           {menu === undefined ? null : <span className={styles.menu}>{menu}</span>}
           <button
             type="button"

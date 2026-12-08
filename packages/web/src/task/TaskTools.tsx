@@ -8,9 +8,11 @@
 import { useContext, useMemo, useState } from "react";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
+import { useMachine } from "../app/machine.ts";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
+import { ariaKeys, isMac, keysOf } from "../keys/keymap.ts";
 import type { RowActions } from "../row/actions.ts";
 import { CopyIcon, FolderOpenIcon } from "../row/icons.tsx";
 import {
@@ -137,6 +139,8 @@ export function TaskTools({
   readonly actions: RowActions;
 }) {
   const t = useT();
+  const { singleKeys } = useMachine();
+  const mac = useMemo(isMac, []);
   // A space that cannot open tasks yet offers neither Open nor Copy.
   const launches = useServes("launch/busy");
   const { first, list, held, another, open } = opener;
@@ -163,6 +167,7 @@ export function TaskTools({
             data-ring={first.ring}
             data-instance={first.key}
             aria-disabled={held(first) !== undefined}
+            aria-keyshortcuts={ariaKeys(keysOf("open-first", singleKeys), mac)}
             aria-label={name(first)}
             aria-description={tip(first)}
             data-tip={tip(first)}

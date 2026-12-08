@@ -35,7 +35,7 @@ function parts(page: Page, ref: string) {
     /** Open in T3 Code from the menu beside Open, which holds every agent, the button's too. */
     open: async () => {
       await row
-        .getByRole("toolbar", { name: "Act on this task" })
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: "Open with another agent" })
         .click();
       await page
@@ -44,10 +44,10 @@ function parts(page: Page, ref: string) {
         .click();
     },
     opened: row.locator('[data-entry="session"]:not([data-state="failed"])'),
-    button: row.locator('[data-part="strip"] [data-part="open"]'),
+    button: row.locator('[data-part="window-tools"] [data-part="open"]'),
     menu: async () => {
       await row
-        .getByRole("toolbar", { name: "Act on this task" })
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: "Open with another agent" })
         .click();
       return page
@@ -137,9 +137,7 @@ test.describe("[A4.3.4.1.t3.e2e] Open in T3 Code from the page", () => {
     fake.access = "full-access";
     await pair(narrow);
 
-    // Open at the project's root, with words of the person's: one thread, the brief in its
-    // composer, and the words only in the launch's request.
-    await p.composer.fill("Fixture words: read the handoff notes first.");
+    // Open at the project's root: one thread, the brief in its composer.
     await p.open();
     await expect(p.opened).toHaveCount(1, { timeout: SLOW_MS });
     await expect(p.opened).toContainText(`Opened in ${T3_INSTANCE.label}`);
@@ -150,7 +148,6 @@ test.describe("[A4.3.4.1.t3.e2e] Open in T3 Code from the page", () => {
       `t3code://threads/${fake.environmentId}/${thread?.id ?? ""}`,
     );
     expect(link.searchParams.get("prompt")).toContain(ref);
-    expect(link.searchParams.get("prompt")).not.toContain("Fixture words");
     await pictures(page, "t3-opened", p.opened);
 
     // Open in T3 on its entry brings the same thread up, without the brief this time.

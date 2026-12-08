@@ -1,18 +1,10 @@
 /*
- * A task's window (TaskWindow.tsx) and a routine's card (routine/RoutineCard.tsx). The card is two
- * columns: the composer, then the content under it in a 1fr column, and the facts 304 px beside
- * both with a 36 px gap; below 1,024 px one column in document order. The window lays out its own
- * columns (window/Window.module.css): here are what its parts look like. Tokens only.
+ * The parts of a task's window (TaskWindow.tsx), and of the other windows and cards that share
+ * them. The window lays itself out (window/Window.module.css). Tokens only.
  */
 
+/* The window's main column. */
 .body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 304px;
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    "composer facts"
-    "content facts";
-  column-gap: 36px;
   padding-top: 6px;
 }
 
@@ -20,20 +12,8 @@
   display: none;
 }
 
-.content {
-  grid-area: content;
-  min-width: 0;
-}
-
-/* The facts, and the task's Knowledge under them. */
-.side {
-  grid-area: facts;
-  min-width: 0;
-}
-
 /* The description: the agent's understanding, in text-2, clamped at ten lines until More. */
 .description {
-  max-width: 62ch;
   color: var(--k-text-2);
   line-height: 1.3125rem;
 }
@@ -47,7 +27,6 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  max-width: 62ch;
   margin-bottom: 12px;
   color: var(--k-text);
   line-height: 1.3125rem;
@@ -191,12 +170,6 @@ button.icon:hover {
 
 .muted {
   color: var(--k-muted);
-}
-
-.repo {
-  color: var(--k-muted);
-  font-style: italic;
-  unicode-bidi: isolate;
 }
 
 .muted + .muted,
@@ -462,7 +435,6 @@ a + .muted,
 
 /* The answer to a question, under it: the field, then Reply and Continue on one line. */
 .reply {
-  max-width: 72ch;
   margin-top: 8px;
 }
 
@@ -564,7 +536,6 @@ a + .muted,
 .said,
 .question {
   margin-top: 4px;
-  max-width: 68ch;
   color: var(--k-text);
   line-height: 1.25rem;
   overflow-wrap: anywhere;
@@ -673,15 +644,6 @@ a + .muted,
 .seg[data-part="priority"] .segButton,
 .seg[data-part="effort"] .segButton {
   font-size: 0.8125rem;
-}
-
-/* A finished task's level an earlier build let be longer than a name set now is cut: its tip says
-   it whole, with its time and what belongs on it. */
-.level[data-long] {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .segButton[data-hovered] {
@@ -938,8 +900,7 @@ a + .muted,
   color: var(--k-muted);
 }
 
-/* Narrow, Run and Copy are their icons, so Open keeps the name of its agent. The width is the
-   foot's: beside the properties a wide window's foot is narrow too. */
+/* Narrow, Run is its icon. The width is the foot's. */
 @container (max-width: 549px) {
   .strip {
     gap: 4px;
@@ -953,14 +914,6 @@ a + .muted,
 
   .button[data-part="note"] {
     margin-right: 0;
-  }
-
-  .strip .label > * {
-    display: none;
-  }
-
-  .strip .label > .short {
-    display: block;
   }
 }
 
@@ -987,31 +940,6 @@ a + .muted,
 }
 .agent[data-ring="8"] {
   --k-ring: var(--k-slot-8);
-}
-
-/* Copy stands apart, at the strip's end. */
-.gap {
-  flex: 1 1 0;
-}
-
-.label {
-  display: inline-grid;
-  min-width: 0;
-}
-
-.label > * {
-  grid-area: 1 / 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.label > [data-off] {
-  visibility: hidden;
-}
-
-.short {
-  display: none;
 }
 
 /* How much more fits, near the composer's limit: said before a click, never after. */
@@ -1137,61 +1065,6 @@ a + .muted,
   color: var(--k-accent-ink);
 }
 
-/* A card below 1,024 px: one column in document order, the facts as a wrapping line of pills. */
-@media (max-width: 1023px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-template-areas:
-      "composer"
-      "facts"
-      "content";
-  }
-
-  .side {
-    margin-bottom: 18px;
-  }
-
-  .body .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 14px;
-  }
-
-  .body .facts dt {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .body .facts dd {
-    padding: 2px 10px;
-    border-radius: 999px;
-    box-shadow: inset 0 0 0 1px var(--k-line-strong);
-  }
-
-  /* Editable facts are their own outlined controls, as wide as their options. */
-  .body .facts[data-editable] dd {
-    padding: 0;
-    box-shadow: none;
-  }
-
-  /* The Created line takes the rest of its line, so Move to Trash sits at its far end. */
-  .body .facts dd:has(> .foot) {
-    flex-grow: 1;
-    padding-inline-end: 0;
-    box-shadow: none;
-  }
-
-  .body .segButton {
-    padding: 0 10px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .button {
     transition: none;
@@ -1207,16 +1080,6 @@ a + .muted,
   }
 }
 
-/* The facts' last line: Created, and Move to Trash at its far end, away from the controls used
-   every day. */
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 24px;
-}
-
 /* A text with its pen at the end of its first line: the description. */
 .penned {
   display: flex;
@@ -1227,11 +1090,6 @@ a + .muted,
 .penned > [data-fact] {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-/* The window's main column: the card's text rules without its grid. */
-.window {
-  display: block;
 }
 
 /* The check box before the title, as a row's. */
@@ -1401,34 +1259,4 @@ a + .muted,
 .menuItem[data-focus-visible] {
   outline: 2px solid var(--k-focus);
   outline-offset: -2px;
-}
-
-/* The folder, the last of the facts, labelled as every fact above it; none when the task has no
-   folder line. */
-.folderFact {
-  display: contents;
-}
-
-.folderFact:not(:has(li)) {
-  display: none;
-}
-
-/* Its label stands by the path's first line, however many lines the path takes. */
-.folderFact > dt {
-  align-self: start;
-  padding-top: 3px;
-}
-
-.folderFact .links {
-  margin: 0;
-}
-
-/* The folder's line in the narrow column: its ways wrap under the path. */
-.sideLinks .link {
-  flex-wrap: wrap;
-}
-
-.sideLinks .link > [data-fact] {
-  flex: 1 1 0;
-  min-width: 10em;
 }

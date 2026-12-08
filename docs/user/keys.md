@@ -61,7 +61,7 @@ Press `g`, then:
 |---|---|
 | Enter | Save what you typed as a note |
 | Shift+Enter | A new line |
-| Ctrl+Enter | Open in the agent the Open button names, with what you typed |
+| Ctrl+Enter | Open in the agent the Open button names |
 | Ctrl+Shift+Enter | Run with the agent the Run button names, with what you typed |
 
 ## Single-letter keys off

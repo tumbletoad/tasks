@@ -28,7 +28,6 @@ const chip = classes(chipCss, [
   "quiet",
   "menu",
   "item",
-  "words",
 ]);
 const line = classes(folderCss, ["act"]);
 
@@ -36,10 +35,14 @@ const line = classes(folderCss, ["act"]);
  * Whether the task has a folder on this machine to show in the file manager: a path, or the work
  * folder of a space that opens tasks.
  */
-export function folderHere(task: TaskRow, detail: Detail, launches: boolean): boolean {
-  const folder = detail.task.folder;
-  if (folder !== undefined) return "path" in folder;
-  return task.place === undefined && launches;
+export function folderHere(task: TaskRow, detail: Detail | undefined, launches: boolean): boolean {
+  if (detail !== undefined) {
+    const folder = detail.task.folder;
+    if (folder !== undefined) return "path" in folder;
+    return task.place === undefined && launches;
+  }
+  // Before the detail comes the row's place says the same, so the window's tools do not move.
+  return task.place === undefined ? launches : task.place.state !== "elsewhere";
 }
 
 /** The path in two parts, so a cut falls in its middle: the folders above, then the last one. */
@@ -66,7 +69,7 @@ function Path({ path, muted }: { readonly path: string; readonly muted: boolean 
       data-machine=""
       data-muted={muted || undefined}
       dir="ltr"
-      aria-label={t("place.copyPath", { path })}
+      aria-description={t("place.copy")}
       data-tip={t("place.copy")}
       onClick={(event: MouseEvent) => {
         // A drag that selected part of the path is a selection, not a click.
@@ -170,10 +173,10 @@ export function FolderChip({
             }}
           >
             <MenuItem id="choose" className={chip.item} data-part="choose-another">
-              <span className={chip.words}>{t("folder.chooseAnother")}</span>
+              {t("folder.chooseAnother")}
             </MenuItem>
             <MenuItem id="none" className={chip.item} data-part="clear-folder">
-              <span className={chip.words}>{t("folder.noFolder")}</span>
+              {t("folder.noFolder")}
             </MenuItem>
           </Menu>
         </Popover>

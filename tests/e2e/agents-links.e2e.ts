@@ -38,7 +38,10 @@ async function newTask(world: World, title: string): Promise<string> {
 async function opened(page: Page, world: World, ref: string): Promise<string> {
   world.hold(ref);
   const row = await openTask(page, world, ref);
-  await row.getByRole("toolbar").getByRole("button", { name: "Open with another agent" }).click();
+  await row
+    .locator('[data-part="window-tools"]')
+    .getByRole("button", { name: "Open with another agent" })
+    .click();
   await page
     .getByRole("menu", { name: "Open with another agent" })
     .getByRole("menuitemradio", { name: `Open in ${FAKE_INSTANCE.label}` })
