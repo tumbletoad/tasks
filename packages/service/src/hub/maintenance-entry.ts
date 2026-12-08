@@ -12,6 +12,7 @@ import {
   DEFAULT_DRIVER,
   listBackups,
   loadDriver,
+  lostNames,
   planRetention,
   removeBackupLeftovers,
 } from "@ttasks/storage";
@@ -41,7 +42,6 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
     incarnation: job.incarnation,
   });
   let searchIndexDamaged = false;
-  let lostFiles: readonly string[] = [];
   if (due) {
     // Dated by the clock that found it due, so whether the next one is due, and which day it
     // keeps, are decided on one clock.
@@ -51,7 +51,6 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
       now: () => job.now,
     });
     searchIndexDamaged = taken.searchIndexRemade === true;
-    lostFiles = (taken.lostFiles ?? []).map((f) => f.name);
     listing = listBackups(dir);
   }
   // Retention verifies the newest backups in full, so it runs at the start and after a backup only.
@@ -85,6 +84,9 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
             b.createdAt <= clock.now,
         ).length;
   const unchecked = retention?.unchecked;
+  // What the newest backup recorded the space had lost, by its rows' names: known again after a
+  // restart, before the next backup.
+  const lostFiles = lostNames(checked, job.folder, own?.backups[0]?.sidecar?.lost_files ?? []);
   return {
     leftovers,
     backup: due ? "taken" : "not_due",

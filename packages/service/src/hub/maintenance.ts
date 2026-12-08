@@ -56,7 +56,7 @@ export interface MaintenanceReport {
    * and nothing was removed.
    */
   readonly unchecked?: { readonly code?: string };
-  /** The backup taken found files neither the space nor its backups hold: their notes' names. */
+  /** The files the newest backup found neither the space nor its backups hold, by their names. */
   readonly lostFiles?: readonly string[];
 }
 

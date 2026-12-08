@@ -97,7 +97,7 @@ export class BackupWatch {
   ran(begun: number, report: MaintenanceReport): void {
     if (begun !== this.#news) return;
     this.#health = afterRun(this.#health, report);
-    if (report.backup === "taken") this.#lost = report.lostFiles ?? [];
+    if (report.backup !== "away") this.#lost = report.lostFiles ?? [];
   }
 
   failed(begun: number, code: string | undefined): void {

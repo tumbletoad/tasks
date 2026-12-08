@@ -128,12 +128,14 @@ describe("[A1.5.backup.failure-shown] what a space's backups report, run by run"
 });
 
 describe("[A1.5.attachments.lost] the files a space lost for good, as its newest backup found them", () => {
-  test("a backup taken sets them, a run without one keeps them, a backup the person made replaces them", () => {
+  test("each upkeep run reports them, one whose backups folder is away keeps them, a backup the person made replaces them", () => {
     const watch = new BackupWatch();
-    watch.ran(watch.begin(), run({ backup: "taken", lostFiles: ["scan.png"] }));
+    watch.ran(watch.begin(), run({ lostFiles: ["scan.png"] }));
+    expect(watch.lost()).toEqual(["scan.png"]);
+    watch.ran(watch.begin(), run({ backup: "away" }));
     expect(watch.lost()).toEqual(["scan.png"]);
     watch.ran(watch.begin(), run());
-    expect(watch.lost()).toEqual(["scan.png"]);
+    expect(watch.lost()).toEqual([]);
     watch.proven(AT, []);
     expect(watch.lost()).toEqual([]);
     watch.proven(AT, ["notes.pdf"]);

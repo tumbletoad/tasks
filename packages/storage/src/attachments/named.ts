@@ -1,7 +1,11 @@
 // The files a space's database names: what a backup carries, a verification checks and a restore
 // brings back. A database from before attachments names none.
+import { join } from "node:path";
 import type { Connection } from "../driver.ts";
 import type { MissingFile } from "../errors.ts";
+import { DATABASE_FILE } from "../manifest.ts";
+import { openReader } from "../open.ts";
+import type { CheckedDriver } from "../startup-check.ts";
 
 /** A file as the rows name it: by its hash, with its size. */
 export interface NamedFile {
@@ -36,4 +40,22 @@ export function missingFiles(conn: Connection, lost: Iterable<string>): MissingF
     )
     .all({ lost: JSON.stringify(hashes) })
     .map((row) => ({ name: String(row["name"]), sha256: String(row["sha256"]) }));
+}
+
+/**
+ * The names the rows of the space at `folder` give the files `lost` (a backup's `lost_files`),
+ * once each, in the order of their names.
+ */
+export function lostNames(
+  checked: CheckedDriver,
+  folder: string,
+  lost: readonly string[],
+): string[] {
+  if (lost.length === 0) return [];
+  const conn = openReader(checked, join(folder, DATABASE_FILE));
+  try {
+    return [...new Set(missingFiles(conn, lost).map((f) => f.name))];
+  } finally {
+    conn.close();
+  }
 }
