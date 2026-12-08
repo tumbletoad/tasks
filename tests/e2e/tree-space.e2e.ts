@@ -141,7 +141,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     const card = taskWindow(page, tree.measure.ref);
     await expect(card.getByText("The corner is not square")).toBeVisible({ timeout: SLOW_MS });
     await expect(card.getByText("Measured twice, both walls.")).toBeVisible();
-    await expect(card.getByText("Corner measurements")).toBeVisible();
+    await expect(card.getByRole("link", { name: /Corner measurements/ })).toBeVisible();
     await expect(pathOf(card)).toHaveText(["Home", "Renovation", "Kitchen", "Worktop"]);
     await expect(card.locator('[data-part="copy"]')).toBeVisible();
     await expect(card.getByRole("button", { name: /^Open in / }).first()).toBeVisible();

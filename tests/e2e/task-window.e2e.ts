@@ -203,11 +203,14 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
       page.locator("[data-part='window-dialog'] img, [data-part='window-dialog'] script"),
     ).toHaveCount(0);
 
-    // The thread: the last six entries, then Earlier shows the rest. A note to agents says so.
+    // The thread: the last six entries, then Earlier shows the rest, first the line that says who
+    // made the task. A note to agents says so.
     const entries = body.locator("[data-entry]");
     await expect(entries).toHaveCount(6);
     await body.locator('[data-part="earlier"]').click();
-    await expect(entries).toHaveCount(8);
+    await expect(entries).toHaveCount(9);
+    await expect(entries.first()).toHaveAttribute("data-entry", "change");
+    await expect(entries.first()).toContainText("created this task");
     await expect(body.locator('[data-entry="note"]')).toContainText("to agents");
     await expect(body.locator('[data-entry="log"]').first()).toContainText("evidence");
 
