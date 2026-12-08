@@ -906,11 +906,7 @@ describe("[A7.3.12.page.close.runs] the page's Close of a space with background 
       "runs-page-close-000001",
       agent(ANSWERS, home),
     );
-    console.log(
-      JSON.stringify(
-        await runUntil(service, spaceId, run.id, (r) => r.state !== "queued", "the run"),
-      ),
-    );
+    await runUntil(service, spaceId, run.id, (r) => r.state === "running", "the run");
 
     const user = await classSession(home, service.endpoint.path, "cli-interactive");
     const { token } = await signIn({ user: () => Promise.resolve(user) });
@@ -949,15 +945,27 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
   test("each file is copied there before the agent starts, the brief names it there, and a repeat brings the same files", async () => {
     const { home, spaceId } = await setUp("runs-files");
     const boxes = fakeBoxes();
-    const said: string[] = [];
+    // What each run's agent was told on its input, by the run's ID.
+    const told = new Map<string, string>();
     const groups: ProcessGroups = {
       ...boxes.groups,
       start: async (spec) => {
         const child = await boxes.groups.start(spec);
-        child.stdin.on("data", (chunk: Buffer) => said.push(chunk.toString("utf8")));
+        child.stdin.on("data", (chunk: Buffer) =>
+          told.set(spec.name, (told.get(spec.name) ?? "") + chunk.toString("utf8")),
+        );
         return child;
       },
     };
+    const briefSaying = (id: string, ...texts: string[]) =>
+      waitFor(
+        () => {
+          const brief = told.get(id) ?? "";
+          return texts.every((text) => brief.includes(text)) ? brief : undefined;
+        },
+        30_000,
+        "the agent's brief",
+      );
     // TTasks's own command, which the agent's tools file names: any program will do here.
     const service = await startService({
       env: serviceEnv(home),
@@ -984,21 +992,12 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
       requestId: "runs-files-run-000001",
     };
     const run = await service.runs.queueTask(spaceId, asked);
-    // `starting` lands before the files are copied; the agent starts after them.
-    await runUntil(
-      service,
-      spaceId,
-      run.id,
-      (r) => r.state !== "queued" && r.state !== "starting",
-      "the run",
-    );
     const copy = join(stateOf(home), RUNS_FOLDER, run.id, "files", "shot.png");
-    expect(readFileSync(copy)).toEqual(shot);
-    // The request names the file where the person put it, by its copy; the list names it too.
-    const brief = said.join("");
     const inJson = JSON.stringify(copy).slice(1, -1);
-    expect(brief).toContain(`What is wrong in ![shot.png](${inJson})?`);
-    expect(brief).toContain(`- ${inJson}`);
+    // The request names the file where the person put it, by its copy; the list names it too.
+    await briefSaying(run.id, `What is wrong in ![shot.png](${inJson})?`, `- ${inJson}`);
+    // The agent is told only once the copy is complete.
+    expect(readFileSync(copy)).toEqual(shot);
     // The page's list of the task's runs names the run's files.
     const listed = await service.http?.app.launches.runs(spaceId, { task });
     expect(listed?.find((r) => r.id === run.id)?.files).toMatchObject([
@@ -1025,9 +1024,7 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
     rmSync(storedPath(folder, createHash("sha256").update(log).digest("hex")));
     boxes.finish(run.id);
     expect(await service.runs.ended(spaceId, run.id)).toMatchObject({ state: "succeeded" });
-    said.length = 0;
-    await runUntil(service, spaceId, next.id, (r) => r.state !== "queued", "the next run");
-    expect(said.join("")).toContain("- app.log (not available: lost from this space)");
+    await briefSaying(next.id, "- app.log (not available: lost from this space)");
     boxes.finish(next.id);
     expect(await service.runs.ended(spaceId, next.id)).toMatchObject({ state: "succeeded" });
   }, 120_000);
