@@ -184,7 +184,7 @@ async function unpackBundle(
   }
   const policy = seams.policy ?? BUNDLE_POLICY;
   const { db, folder } = place;
-  const { manifest, kept } = await readBundle(bundleFile, policy, {
+  const { manifest, kept, damaged } = await readBundle(bundleFile, policy, {
     extractTo: (name, kind) =>
       kind === "database"
         ? db
@@ -221,15 +221,12 @@ async function unpackBundle(
     named = undefined;
   }
   if (named !== facts.space.spaceId) throw bundleInvalid("its space.json names another space");
-  // read.ts checked each file's content against the hash its name carries.
-  const missing = bringFiles(
-    checked,
-    place,
-    options,
-    seams,
-    files,
-    (f) => manifest.files[storedName(f.sha256)]?.size === f.size,
-  );
+  // read.ts checked each file's content against the hash its name carries; a damaged one is not
+  // brought, and comes from the live space when restoring in place.
+  const missing = bringFiles(checked, place, options, seams, files, (f) => {
+    const name = storedName(f.sha256);
+    return manifest.files[name]?.size === f.size && !damaged.has(name);
+  });
   return {
     space: facts.space,
     revision: step.revision,

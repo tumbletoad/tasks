@@ -357,7 +357,7 @@ export async function exportBundleWith(
     fsCall(() => {
       makeDirExact(trial, FOLDER_MODE);
     });
-    await restoreCopy(
+    const tried = await restoreCopy(
       checked,
       archive,
       inFolder(trial),
@@ -371,6 +371,11 @@ export async function exportBundleWith(
       { copy: false },
     );
     removeQuietly(trial, io);
+    // A restore brings back what it can of a damaged file's bundle; an export never makes one.
+    const left = new Set(missing.map((f) => f.sha256));
+    if (tried.missing.some((f) => !left.has(f.sha256))) {
+      throw new StorageError("BUNDLE_INVALID", "A file did not read back from the archive");
+    }
     const digest = await fileDigest(archive);
     seams.at?.("verified");
 

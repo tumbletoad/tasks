@@ -14,6 +14,7 @@ import { BUNDLE_POLICY } from "../src/backup/policy.ts";
 import { listBackups } from "../src/backup/list.ts";
 import { applyRetention, planRetention } from "../src/backup/retention.ts";
 import { exportBundle, exportBundleWith } from "../src/bundle/export.ts";
+import { ZipReader } from "../src/bundle/zip.ts";
 import type { StorageError } from "../src/errors.ts";
 import { isId } from "../src/ids.ts";
 import { DATABASE_FILE } from "../src/manifest.ts";
@@ -294,6 +295,25 @@ describe("[A1.5.attachments.export] the attached files in an export", () => {
     expect(restored.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
     expect(await notes(target)).toBe(2);
     expect(readFileSync(storedPath(target, sha(SCAN)))).toEqual(Buffer.from(SCAN));
+  });
+
+  test("a bundle with one damaged file restores the tasks and every good file, and names it", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await spaceWithFiles();
+    const bundle = await exportBundle(checked, folder, { mode: "backup" });
+    const zip = ZipReader.open(bundle.file, BUNDLE_POLICY);
+    const entry = zip.entries.find((e) => e.name === storedName(sha(INVOICE)));
+    zip.close();
+    if (entry === undefined) throw new Error("the bundle holds no invoice");
+    const bytes = readFileSync(bundle.file);
+    bytes[entry.dataStart] = (bytes[entry.dataStart] ?? 0) ^ 0xff;
+    writeFileSync(bundle.file, bytes);
+    const target = join(folders.make(), "from-bundle");
+    const restored = await restoreBackup(checked, bundle.file, target);
+    expect(restored.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
+    expect(await notes(target)).toBe(2);
+    expect(readFileSync(storedPath(target, sha(SCAN)))).toEqual(Buffer.from(SCAN));
+    expect(existsSync(storedPath(target, sha(INVOICE)))).toBe(false);
   });
 
   test("a bundle that brings every file restores on a disk that holds only it and the reserve", async () => {
