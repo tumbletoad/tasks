@@ -462,7 +462,10 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
 
     click(part("run-other"));
     await settle();
-    await into(document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]'));
+    // The agent Run uses is marked in the menu, as Open's is.
+    const current = document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]');
+    expect(current?.hasAttribute("data-current")).toBe(true);
+    await into(current);
     expect(
       sub()
         .find((i) => i.textContent === "Model Large")

@@ -146,6 +146,9 @@ const APP_DEFAULT = " app-default";
  * Run's (`models`) lists under an agent whose app listed its models the app's default and each of
  * them, the button's own checked: a pick runs that agent on it.
  */
+/** The width the models' menu takes beside the agents' (`.agents`' least), with a gutter. */
+const SUBMENU_ROOM_PX = 236;
+
 export function AgentMenu({
   part,
   main = false,
@@ -175,11 +178,17 @@ export function AgentMenu({
   readonly pick: (instance: Instance, model?: string) => void;
 }) {
   const t = useT();
+  const button = useRef<HTMLButtonElement>(null);
   const offered = (instance: Instance) => (models === undefined ? [] : (instance.models ?? []));
+  // The agents' menu ends where its button does: the models open beside it where the window has
+  // room to its right, else above their agent (a phone).
+  const beside = () =>
+    window.innerWidth - (button.current?.getBoundingClientRect().right ?? 0) >= SUBMENU_ROOM_PX;
   if (list.length < 2 && !list.some((i) => offered(i).length > 0)) return null;
   return (
     <MenuTrigger>
       <Button
+        ref={button}
         className={`${styles.button} ${styles.others}`}
         data-part={part}
         data-default={main ? "" : undefined}
@@ -209,6 +218,9 @@ export function AgentMenu({
                     id={instance.key}
                     className={styles.agent}
                     data-ring={instance.ring}
+                    data-current={
+                      choices.length > 0 && instance.key === current.key ? "" : undefined
+                    }
                     textValue={name(instance)}
                   >
                     <span className={styles.glyph} aria-hidden="true">
@@ -226,10 +238,15 @@ export function AgentMenu({
                 if (choices.length === 0) return item;
                 const chosen =
                   instance.key === current.key ? (models?.model ?? APP_DEFAULT) : undefined;
+                const side = beside();
                 return (
                   <SubmenuTrigger key={instance.key}>
                     {item}
-                    <Popover className={styles.agents} offset={-4}>
+                    <Popover
+                      className={styles.agents}
+                      placement={side ? "end top" : "top end"}
+                      offset={side ? -4 : 4}
+                    >
                       <Menu
                         aria-label={name(instance)}
                         selectionMode="single"

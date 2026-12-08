@@ -900,8 +900,9 @@ a + .muted,
   outline-offset: -2px;
 }
 
-/* The button's own agent. */
-.agent[aria-checked="true"] {
+/* The button's own agent, also where its models open beside it. */
+.agent[aria-checked="true"],
+.agent[data-current] {
   color: var(--k-text);
   font-weight: 600;
 }
