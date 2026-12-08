@@ -474,6 +474,7 @@ A3.pages.service
 A3.pages.trail
 A3.pages.trail-sections
 A3.source.detach
+A3.task.changes
 A3.trash
 A3.trash.cli
 A4.3.11.5.run.answer

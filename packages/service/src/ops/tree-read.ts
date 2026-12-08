@@ -3,7 +3,7 @@
 // its description the context. A task under a top-level project is in that
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, UNDER, type Row, type WorkerConnection } from "@ttasks/storage";
-import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
+import { REMOVED_NOTES, SUBTASKS, TASK_CHANGES } from "@ttasks/contracts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import {
   foldersAbove,
@@ -206,6 +206,38 @@ const TREE: Record<string, Statement> = {
       "AND ($hupto IS NULL OR seq <= $hupto)) ORDER BY k.seq DESC LIMIT $hlimit",
     mode: "all",
   },
+  /**
+   * Who made the task and when, as its node records it, then the newest `$changes` of its changes
+   * a person reads in its thread, oldest first: its title, brief or description set, a source
+   * linked or a page made on it, and a move to another parent. What the request that made it
+   * wrote with it is its creation.
+   */
+  changes: {
+    sql:
+      `WITH t AS (SELECT id, created_seq FROM nodes WHERE id = ${MATCH}), w AS (` +
+      "SELECT c.seq, c.n, CASE WHEN c.entity = 'links' THEN 'source' " +
+      "WHEN c.entity = 'pages' THEN 'page' WHEN c.field = 'place' THEN 'moved' " +
+      "ELSE c.field END AS what, CASE WHEN c.entity = 'pages' THEN " +
+      "(SELECT title FROM pages WHERE id = c.entity_id) WHEN c.field = 'place' THEN " +
+      "(SELECT title FROM nodes WHERE id = json_extract(c.before, '$.parent_id')) END AS name " +
+      "FROM changes c JOIN t ON c.node_id = t.id WHERE c.seq <> t.created_seq AND (" +
+      "(c.entity = 'nodes' AND c.entity_id = t.id AND c.action = 'set' AND " +
+      "(c.field IN ('title', 'brief', 'description') OR (c.field = 'place' AND " +
+      "json_extract(c.before, '$.parent_id') IS NOT json_extract(c.after, '$.parent_id')))) OR " +
+      "(c.entity = 'pages' AND c.action = 'create') OR (c.entity = 'links' AND " +
+      "c.action = 'create' AND EXISTS (SELECT 1 FROM links l JOIN sources s ON " +
+      "s.id = l.target_id WHERE l.id = c.entity_id))) ORDER BY c.seq DESC, c.n DESC " +
+      "LIMIT $changes) " +
+      "SELECT n.created_seq AS seq, 0 AS n, n.created_at AS at, CASE WHEN x.kind = 'import' OR " +
+      "EXISTS (SELECT 1 FROM commits k WHERE k.seq = n.created_seq AND k.origin = 'import') " +
+      "THEN 'import' WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
+      "'created' AS what, NULL AS name FROM nodes n JOIN t ON n.id = t.id " +
+      "JOIN actors x ON x.id = n.created_by WHERE $changes > 0 UNION ALL " +
+      "SELECT w.seq, w.n, k.at, CASE WHEN k.origin = 'import' THEN 'import' " +
+      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END, w.what, w.name FROM w " +
+      "JOIN commits k ON k.seq = w.seq JOIN actors x ON x.id = k.author_id ORDER BY 1, 2",
+    mode: "all",
+  },
   /** Its subtasks, the open ones first, each kind in its order: SUBTASKS of them. */
   subtasks: {
     sql:
@@ -252,6 +284,8 @@ export async function readTreeTask(
     readonly trash?: boolean;
     /** The notes taken back too: for the person, never for an agent. */
     readonly removed?: boolean;
+    /** Its creation and changes as its thread shows them: for the person. */
+    readonly changes?: boolean;
   },
 ): Promise<TaskRead> {
   const key = taskKey(ref);
@@ -269,6 +303,7 @@ export async function readTreeTask(
     hlimit: options.history?.limit ?? 0,
     named: JSON.stringify(options.named ?? []),
     removed: options.removed === true ? REMOVED_NOTES : 0,
+    changes: options.changes === true ? TASK_CHANGES : 0,
     subtasks: SUBTASKS,
   };
   const [
@@ -288,6 +323,7 @@ export async function readTreeTask(
     named,
     subtasks,
     subtaskCount,
+    changes,
   ] = await snapshot(
     reader,
     [
@@ -307,6 +343,7 @@ export async function readTreeTask(
       TREE["named"],
       TREE["subtasks"],
       TREE["subtaskCount"],
+      TREE["changes"],
     ].map((s) => s as Statement),
     params,
   );
@@ -342,6 +379,7 @@ export async function readTreeTask(
       total: Number((subtaskCount as Row | null)?.["n"] ?? 0),
     },
     history: history as Row[],
+    changes: changes as Row[],
     learnings: (learnings as Row[]).flatMap((learning, k) =>
       learning["deleted_at"] === null ? [{ key: k + 1, text: text(learning["body"]) }] : [],
     ),
