@@ -9,7 +9,8 @@
 //    over to the launch shim, which the build ships as its own `lib/shim.mjs`; every
 //    other command loads the CLI, which the build ships as `lib/chunks/cli.mjs`.
 // 3. It tells the CLI which version folder it runs from: its own parent, whose manifest.json
-//    doctor's integrity and runtime rows check, and whose `ui/` the service serves.
+//    doctor's integrity and runtime rows check, whose `ui/` the service serves, and whose TTAM Core
+//    the service starts.
 // Before all of these, safe-exit: the bridge, the shim and `ttasks serve` end through
 // `process.exit`, which the pinned Node can otherwise hang in.
 import "@ttasks/bridge/safe-exit";

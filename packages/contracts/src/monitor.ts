@@ -1,4 +1,4 @@
-// The Agent Monitor (TTAM) as the rest of TTasks reads it: what one snapshot holds, and why there
+// The Agent Monitor (TTAM Core) as the rest of TTasks reads it: what one snapshot holds, and why there
 // is none. The service turns TTAM's own output into these shapes at the boundary
 // (service/src/monitor), so the page and the links to tasks read only fields TTasks knows.
 //
@@ -168,13 +168,12 @@ export const MONITOR_FAILURES = [
 export type MonitorFailure = (typeof MONITOR_FAILURES)[number];
 
 /**
- * Why there is no snapshot. `not_installed`: no `ttam` on the PATH, only a script by that name
- * (TTasks runs no script), or a build without `ttam query`. `does_not_fit`: TTAM's versions are
- * newer or older than TTasks reads, or they are the ones it reads and its snapshot has another
- * shape. Only a newer one asks for a newer TTasks.
+ * Why there is no snapshot. `not_installed`: the monitor's program is not there, or it does not
+ * understand its arguments. `does_not_fit`: its versions are newer or older than TTasks reads, or
+ * they are the ones it reads and its snapshot has another shape.
  */
 export type MonitorProblem =
-  | { readonly kind: "not_installed"; readonly reason: "not_found" | "script" | "no_query" }
+  | { readonly kind: "not_installed"; readonly reason: "not_found" | "no_query" }
   | {
       readonly kind: "does_not_fit";
       readonly monitor: "newer" | "older" | "other_shape";

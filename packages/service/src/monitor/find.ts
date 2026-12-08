@@ -1,31 +1,37 @@
-// Where `ttam` comes from: TTASKS_MONITOR in the service's own environment names it, else an
-// installed build finds the one on the person's PATH as Open finds an agent's command. A service
-// run from source never looks on PATH: a developer's or a test's service must not start the real
-// monitor, so without a name it has none. On Windows only an executable: TTasks never runs a
-// script, and a shim would stand between the service and the process that must see its input close.
+// Which Agent Monitor the service starts: the program TTASKS_MONITOR in the service's own
+// environment names, else TTAM Core in the version folder the service runs from, so a service
+// always starts the core of its own version. A service run from source has no version folder and
+// so no monitor unless one is named: a developer's or a test's service never starts a real one.
+// Never a `ttam` on the PATH: a TTAM the person installed is another program.
 import { posix, win32 } from "node:path";
-import { envVar, MONITOR_COMMAND } from "@ttasks/brand";
-import { onPath, type DetectHost } from "@ttasks/launch";
+import { envVar, MONITOR_PROGRAM } from "@ttasks/brand";
+import type { DetectHost } from "@ttasks/launch";
 import type { MonitorCommand } from "./monitor.ts";
 
 export const MONITOR_VARIABLE = envVar("MONITOR");
 
-/** The `ttam` the service would start: `named`, else with `searchPath` the one on `host`'s PATH. */
+/** TTAM Core's path in a version folder. */
+export const monitorInFolder = (windows: boolean): string =>
+  `runtime/${MONITOR_PROGRAM}${windows ? ".exe" : ""}`;
+
+/**
+ * The monitor the service would start: `named`, else the core in `versionFolder`. It runs in `cwd`
+ * with `host`'s environment, the person's own, so it finds the agent apps' homes and programs.
+ */
 export function findMonitor(
-  host: DetectHost,
+  host: Pick<DetectHost, "platform" | "env" | "stat">,
   cwd: string,
   named: string | undefined,
-  searchPath: boolean,
+  versionFolder: string | undefined,
 ): MonitorCommand {
-  const file = named ?? (searchPath ? onPath(host, MONITOR_COMMAND) : undefined);
-  if (file === undefined) return { ok: false, reason: "not_found" };
-  if (named !== undefined) {
-    const facts = host.stat(named);
-    const absolute = (host.platform === "win32" ? win32 : posix).isAbsolute(named);
-    if (!absolute || facts?.kind !== "file" || !facts.executable) {
-      return { ok: false, reason: "not_found" };
-    }
-  }
-  if (host.platform === "win32" && !/\.exe$/iu.test(file)) return { ok: false, reason: "script" };
+  const path = host.platform === "win32" ? win32 : posix;
+  const file =
+    named ??
+    (versionFolder === undefined
+      ? undefined
+      : path.join(versionFolder, ...monitorInFolder(host.platform === "win32").split("/")));
+  if (file === undefined || !path.isAbsolute(file)) return { ok: false, reason: "not_found" };
+  const facts = host.stat(file);
+  if (facts?.kind !== "file" || !facts.executable) return { ok: false, reason: "not_found" };
   return { ok: true, file, env: host.env, cwd };
 }

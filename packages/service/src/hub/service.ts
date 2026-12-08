@@ -276,7 +276,12 @@ export interface StartOptions {
     readonly home?: string;
     readonly readinessMs?: number;
   };
-  /** The Agent Monitor to start, for tests. Default: `ttam` on the person's PATH. */
+  /**
+   * The version folder this service runs from (`lib/ttasks.mjs`'s parent), which holds the TTAM Core
+   * it starts. None when it runs from source.
+   */
+  readonly versionFolder?: string;
+  /** The Agent Monitor to start, for tests. Default: findMonitor's. */
   readonly monitor?: {
     readonly command: () => Promise<MonitorCommand>;
     /** Its deadlines, for tests that hold it in a state. Default: MONITOR_TIMES. */
@@ -806,7 +811,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       platform,
       ...(personHome === undefined ? {} : { home: personHome }),
     });
-    // The person's own `ttam`, looked for in their environment as Open's agents get it.
+    // The monitor runs in the person's own environment, as Open's agents get it.
     const monitorHome = personHome ?? layout.state;
     const monitorIn = (found: Env): Promise<MonitorCommand> =>
       options.monitor?.command() ??
@@ -815,7 +820,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           nodeDetectHost({ platform, env: found, home: monitorHome }),
           monitorHome,
           env[MONITOR_VARIABLE],
-          !fromSource(),
+          options.versionFolder,
         ),
       );
     const monitorCommand = async (): Promise<MonitorCommand> => {
