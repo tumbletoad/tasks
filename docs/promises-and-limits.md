@@ -330,9 +330,9 @@ lists only what is built; each section ends with its limits.
   starts it, and it ends ten minutes after the page last asked.
 - It reads the agent apps' own session files on this computer, and opens their sign-in files only
   to tell accounts apart and to ask for plan usage, keeping no secret from them.
-- To show how much of a plan is left, it asks the app's usage service at most once a minute while
-  the page asks, or starts the app's own program briefly; that may renew the app's sign-in, but
-  starts no model turn.
+- To show how much of a plan is left, it asks the app's usage service for each account at most
+  once a minute while the page is in front, and again at once when that account signs in anew, or
+  starts the app's own program briefly; that may renew the app's sign-in, but starts no model turn.
 - What it reports stays on your page: it is not given to agents, not written into a space, a log
   or the browser's storage, and never leaves this computer.
 - A TTAM you installed yourself is another program: TTasks neither starts it nor changes it or its

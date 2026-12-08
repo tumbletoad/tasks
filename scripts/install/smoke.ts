@@ -9,11 +9,11 @@
 //      whose runnable files are canary stand-ins, SHA256SUMS rewritten, signed again by another
 //      key, edited, or its signature missing. Each must stop before anything from it runs, with
 //      the canary folder empty and nothing left,
-//   4. on Linux and macOS, TTAM Core as an install carries it: one more install, whose own service
-//      is asked for the Agents page's picture with a decoy `ttam` and `ttam-core` first on the PATH
-//      that leave a mark if anything starts them. The picture comes, so the core's snapshot decoded
-//      with TTasks's own reader; About names the pinned build as the running monitor's; nothing
-//      started a decoy. After `ttasks uninstall` the core is gone, and the decoys and a TTAM
+//   4. on Linux and macOS, and on GitHub Actions only (it starts a real TTAM Core), TTAM Core as an
+//      install carries it: one more install, whose own service is asked for the Agents page's
+//      picture, from what the core read, with a decoy `ttam` and `ttam-core` first on the PATH that
+//      leave a mark if anything starts them. The page's own reader decodes a picture; About names
+//      the pinned build as the running monitor's; nothing started a decoy. After `ttasks uninstall` the core is gone, and the decoys and a TTAM
 //      settings file in the home folder are as they were. On Windows the runners are elevated,
 //      where the service refuses to run. The core reads the runner's agent apps, of which there
 //      are none, and no file of TTasks's holds a provider's,
@@ -41,6 +41,7 @@ import {
   within,
 } from "../../packages/service/test/harness.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
+import { parseAgents } from "../../packages/web/src/store/agents.ts";
 import { loadMonitorPin, namesPinnedBuild } from "../build/monitor-core.ts";
 import {
   checkInstalled,
@@ -117,16 +118,20 @@ async function monitorCase(release: Release, work: string): Promise<void> {
       const { token } = JSON.parse(redeemed.body) as { token: string };
       const feed = await openFeed(minted.port, token);
       await feed.next((m) => m["type"] === "hello");
-      feed.send({ type: "watch", agents: true, visible: true, focused: true });
-      const view = await feed.next(
-        (m) => m["type"] === "agents" && (m["picture"] !== null || m["trouble"] !== null),
-        120_000,
-      );
+      // Visible, not focused: the core answers from what it read, and asks no provider.
+      feed.send({ type: "watch", agents: true, visible: true, focused: false });
+      let trouble: unknown = "no agents message";
+      await feed
+        .next((m) => {
+          if (m["type"] !== "agents") return false;
+          const view = parseAgents(m);
+          trouble = view === undefined ? m : view.trouble;
+          return view?.picture != null;
+        }, 120_000)
+        .catch(() => {
+          throw new Error(`the Agents page got no picture it can read: ${JSON.stringify(trouble)}`);
+        });
       feed.ws.close();
-      check(
-        view["picture"] !== null,
-        `the Agents page got no picture: ${JSON.stringify(view["trouble"])}`,
-      );
       const about = await post(minted.port, "/api/v1/machine/about", {}, { token });
       const { monitor } = (JSON.parse(about.body) as { result: AboutView }).result;
       const pin = loadMonitorPin();
@@ -217,7 +222,11 @@ async function main(argv: readonly string[]): Promise<number> {
     }
   }
   if (windows) console.log("smoke: TTAM Core's case is not run: the service refuses this runner");
-  else await monitorCase(release, work);
+  else if (process.env["GITHUB_ACTIONS"] !== "true") {
+    console.log(
+      "smoke: TTAM Core's case is not run: it starts a real TTAM Core, which reads this computer's agent apps, so it runs on GitHub Actions only",
+    );
+  } else await monitorCase(release, work);
 
   console.log(`\nsmoke passed. Next: pnpm accept smoke --installed ${join(work, "home")}`);
   return 0;
