@@ -723,7 +723,7 @@ describe("[A2.3.8.http.feed] a peer that reads nothing or answers nothing", () =
         Promise.resolve([{ ...head }, ...statements.slice(1).map(() => [])]),
     };
     const space = { id: head.space_id, name: "Mira", reader };
-    const instance = { key: "fake", label: "Fake", glyph: "Fk", ring: 1, route: "terminal" };
+    const instance = { key: "fake", label: "Fake", target: "custom:fake", route: "terminal" };
     const hub = new FeedHub({
       host: { spaces: () => [space] as never[] },
       limits: DEFAULT_HTTP_LIMITS,

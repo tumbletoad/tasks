@@ -72,8 +72,8 @@ const snapshot = {
   ),
   pages: PAGE_FEED_EXAMPLES.snapshotPages,
   instances: [
-    { key: "codex-work", app: "Codex", label: "Codex", glyph: "C", ring: 1, route: "terminal" },
-    { key: "claude-code", app: "Claude", label: "Claude", glyph: "Cl", ring: 2, route: "terminal" },
+    { key: "codex-work", app: "Codex", label: "Codex", target: "codex-cli", route: "terminal" },
+    { key: "claude-code", app: "Claude", label: "Claude", target: "claude-cli", route: "terminal" },
   ],
 } as unknown as SnapshotMessage;
 

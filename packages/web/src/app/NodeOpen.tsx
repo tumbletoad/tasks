@@ -14,6 +14,7 @@ import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/Composer.tsx";
 import { receiptText } from "../task/Thread.tsx";
+import { AppMark } from "./AppMark.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
@@ -121,6 +122,7 @@ export function NodeOpen({ on, name }: { readonly on: string; readonly name: str
               open(first);
             }}
           >
+            <AppMark target={first.target} app={first.app} />
             {t("node.open", { label: first.label })}
           </Button>
           <AgentMenu

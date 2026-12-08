@@ -5,6 +5,11 @@
 The window runs Electron, whose licence is `LICENSE` beside the app's binary; Chromium's and its
 components' licences are in `LICENSES.chromium.html` there.
 
+## The agent apps' marks
+
+The agent apps' names and marks are their owners' trademarks (OpenAI, Anthropic and T3 Tools),
+shown only to name their apps.
+
 ## T3 Code
 
 Parts of the window follow T3 Code's desktop app (`apps/desktop`):
@@ -26,6 +31,8 @@ Parts of the window follow T3 Code's desktop app (`apps/desktop`):
 - Setting the Linux desktop name before the app is ready (`src/main.ts`) follows
   `src/app/DesktopPreReadyPlatform.ts`, and the single-instance lock with `second-instance`
   `src/app/DesktopClerk.ts`.
+- The agent apps' marks (`packages/web/src/app/AppMark.tsx`) are T3 Code's drawings in
+  `apps/web/src/components/Icons.tsx` and `T3Wordmark.tsx`.
 
 T3 Code is under this licence:
 
