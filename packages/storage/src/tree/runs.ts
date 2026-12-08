@@ -226,6 +226,8 @@ const runCreate: Run = (tx, input) => {
         brief_hash: input["brief_hash"],
         permission: input["permission"],
         limits: input["limits"],
+        ...(input["model"] === undefined ? {} : { model: input["model"] }),
+        ...(input["effort"] === undefined ? {} : { effort: input["effort"] }),
         ...(due === undefined ? {} : { due_at: due }),
         ...(replies.length === 0 ? {} : { replies }),
       }),

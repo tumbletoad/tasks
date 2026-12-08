@@ -312,6 +312,8 @@ export class SpaceExecutionStore implements ExecutionStore {
         ...(limits.idleMs === undefined ? {} : { idle_ms: limits.idleMs }),
         ...(limits.budgetUsd === undefined ? {} : { budget_usd: limits.budgetUsd }),
       },
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
     });
     const id = result.results[0]?.id;
     if (result.error !== undefined || id === undefined) throw runRefusal(result);
@@ -547,6 +549,7 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
   if (result === undefined) return bad("result");
   const budget = limits["budget_usd"];
   const dueAt = spec["due_at"];
+  const { model, effort } = spec;
   return {
     id: row.id,
     task: row.node_id,
@@ -563,6 +566,8 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
       ...(typeof limits["idle_ms"] === "number" ? { idleMs: limits["idle_ms"] } : {}),
       ...(typeof budget === "number" ? { budgetUsd: budget } : {}),
     },
+    ...(typeof model === "string" ? { model } : {}),
+    ...(typeof effort === "string" ? { effort } : {}),
     ...(typeof dueAt === "number" ? { dueAt } : {}),
     state,
     reason: reason as RunRecord["reason"],
