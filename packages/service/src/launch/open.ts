@@ -363,10 +363,6 @@ export function chooseRoute(
   };
 }
 
-/** The glyph a target shows on its tile (a neutral monogram). */
-export const glyphOf = (instance: Instance): string =>
-  isBuiltInTarget(instance.target) ? targetDef(instance.target).glyph : "Cu";
-
 /** The names the brief takes from the registry: the read tool and its CLI verb. */
 export function briefNames(): BriefNames {
   const entry = findEntry("task.get");

@@ -35,6 +35,7 @@ import {
   type Pending,
   type Ready,
 } from "./apps.ts";
+import { AppMark } from "./AppMark.tsx";
 import { classes } from "./css.ts";
 import { useAuth, useMachineApi } from "./session.tsx";
 import settingsCss from "./Settings.module.css";
@@ -339,7 +340,10 @@ export function AgentApps({
           {view.rows.map((row) => (
             <li key={row.key} className={styles.app} data-app={row.app}>
               <div className={styles.head}>
-                <span className={styles.name}>{row.label}</span>
+                <span className={styles.name}>
+                  <AppMark target={row.app} app={row.label} />
+                  {row.label}
+                </span>
                 {row.home === null ? null : (
                   <span className={styles.home} data-machine="" dir="ltr">
                     {row.home}
@@ -538,6 +542,7 @@ function OneSwitch({
       >
         <SwitchButton className={switches.switch}>
           <span className={styles.name} dir="auto">
+            <AppMark target={row.app} app={row.label} />
             {row.label}
           </span>
           <span className={switches.track} aria-hidden="true">

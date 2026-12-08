@@ -765,9 +765,9 @@ export function instancesOf(value: unknown): Instance[] {
       isString(i["key"]) &&
       isString(i["app"]) &&
       isString(i["label"]) &&
-      isString(i["glyph"]) &&
-      typeof i["ring"] === "number" &&
-      isString(i["route"]),
+      isString(i["target"]) &&
+      // One that cannot be opened here is still listed when it runs: Run offers it.
+      (isString(i["route"]) || (i["route"] === undefined && i["runs"] === true)),
   );
 }
 

@@ -37,23 +37,22 @@ const taskOf = (n: number): TaskRow => ({
 const TASK = taskOf(1);
 const OTHER = taskOf(2);
 
-const agent = (key: string, app: string, label: string, ring: number): Instance => ({
+const agent = (key: string, app: string, label: string): Instance => ({
   key,
   app,
   label,
-  glyph: app.slice(0, 2),
-  ring,
+  target: app === "Codex" ? "codex-cli" : "claude-cli",
   route: "terminal",
   runs: true,
 });
 
 /** Three Claude Code accounts and two Codex homes, in Settings' order. */
 const FIVE = [
-  agent("claude", "Claude Code", "Claude Code · default", 1),
-  agent("codex", "Codex", "Codex · default", 2),
-  agent("claude-work", "Claude Code", "Claude Code · work", 3),
-  agent("codex-personal", "Codex", "Codex · personal", 4),
-  agent("claude-test", "Claude Code", "Claude Code · test", 5),
+  agent("claude", "Claude Code", "Claude Code · default"),
+  agent("codex", "Codex", "Codex · default"),
+  agent("claude-work", "Claude Code", "Claude Code · work"),
+  agent("codex-personal", "Codex", "Codex · personal"),
+  agent("claude-test", "Claude Code", "Claude Code · test"),
 ];
 
 let container: HTMLDivElement;
@@ -405,12 +404,18 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     click(part("open-other"));
     await settle();
     expect(groups()).toEqual(["Claude Code", "Codex"]);
-    expect(items().map((i) => i.textContent)).toEqual([
-      "ClOpen in Claude Code · default",
-      "ClOpen in Claude Code · work",
-      "ClOpen in Claude Code · test",
-      "CoOpen in Codex · default",
-      "CoOpen in Codex · personal",
+    // Each with its lab's mark.
+    expect(
+      items().map((i) => [
+        i.querySelector("[data-mark]")?.getAttribute("data-mark"),
+        i.textContent,
+      ]),
+    ).toEqual([
+      ["claude", "Open in Claude Code · default"],
+      ["claude", "Open in Claude Code · work"],
+      ["claude", "Open in Claude Code · test"],
+      ["openai", "Open in Codex · default"],
+      ["openai", "Open in Codex · personal"],
     ]);
     expect(items().map((i) => i.getAttribute("aria-checked"))).toEqual([
       "true",
@@ -563,7 +568,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
   });
 
   test("one agent has no menu; fifteen keep one Open button and list all fifteen in their groups", async () => {
-    await showWith([agent("claude", "Claude Code", "Claude Code", 1)]);
+    await showWith([agent("claude", "Claude Code", "Claude Code")]);
     expect(openSays()).toBe("Open in Claude Code");
     expect(part("open-other")).toBeNull();
     expect(part("run-other")).toBeNull();
@@ -571,7 +576,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     const apps = ["Claude Code", "Codex", "T3 Code"];
     const fifteen = Array.from({ length: 15 }, (_, i) => {
       const app = apps[i % 3] ?? "";
-      return agent(`a${String(i)}`, app, `${app} · ${String(i)}`, (i % 8) + 1);
+      return agent(`a${String(i)}`, app, `${app} · ${String(i)}`);
     });
     await showWith(fifteen);
     expect(document.querySelectorAll('[data-part="strip"] [data-part="open"]')).toHaveLength(1);
