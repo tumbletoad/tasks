@@ -214,7 +214,7 @@ export const EVENTS = {
     lvl: "info",
     c: "hub",
     fields: {
-      why: ["idle", "not_installed", "does_not_fit", ...MONITOR_FAILURES],
+      why: ["idle", "missing", "does_not_fit", ...MONITOR_FAILURES],
       killed: "bool",
     },
   },

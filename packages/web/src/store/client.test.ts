@@ -558,12 +558,9 @@ describe("[A5.agents.web-watch] the tab tells the service whether it watches the
     socket().receive({
       type: "agents",
       picture: null,
-      trouble: { kind: "not_installed", reason: "not_found" },
+      trouble: { kind: "missing" },
     });
-    expect(live.agents.getState().view?.trouble).toEqual({
-      kind: "not_installed",
-      reason: "not_found",
-    });
+    expect(live.agents.getState().view?.trouble).toEqual({ kind: "missing" });
     unwatch();
     live.stop();
   });

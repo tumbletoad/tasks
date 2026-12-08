@@ -18,7 +18,7 @@
 //   monitor         TTAM Core, the Agent Monitor the install carries, started as the service
 //                   starts it, in the environment launch.env read, with its input closed: whether
 //                   it answers and fits. A core that is missing or does not is a damaged install:
-//                   the one-line install mends it (warn)
+//                   the one-line install mends it (warn). Run from source there is none (skip)
 //
 // Rows hold words, counts, dates and instance IDs only: never a path, a variable's name or value,
 // a token or a task. None of them fails the report: each names what launches lose, and the fix.
@@ -345,6 +345,13 @@ const REINSTALL = `Run ${PRODUCT_NAME}'s one-line install again.`;
 /** `monitor`: `doctor/launch`'s `monitor`. */
 export function monitorCheck(answer: unknown): Check {
   const id = "monitor";
+  if (answer === null) {
+    return {
+      id,
+      status: "skip",
+      detail: `Run from source, ${PRODUCT_NAME} carries no ${MONITOR_NAME}.`,
+    };
+  }
   if (!isObject(answer)) return { id, status: "skip", detail: "The service did not answer." };
   if (answer["fits"] === true) {
     return { id, status: "ok", detail: `${named(answer["build"])} answers and fits.` };
@@ -355,7 +362,7 @@ export function monitorCheck(answer: unknown): Check {
     status: "warn",
     detail: `${detail} ${REINSTALL}`,
   });
-  if (problem["kind"] === "not_installed" && problem["reason"] !== "no_query") {
+  if (problem["kind"] === "missing") {
     return warn(
       `${MONITOR_NAME} is missing, so the Agents page shows no other agent on this computer and no plan usage.`,
     );

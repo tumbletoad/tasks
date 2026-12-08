@@ -1,7 +1,7 @@
 // `ttasks doctor`'s monitor row against the service's answers: answering and fitting, missing, a
-// build that does not fit, a failed start, and a service that does not answer. A core that is
-// missing or does not answer is a damaged install, which the one-line install mends. None fails
-// the report.
+// build that does not fit, a failed start, a service run from source, and a service that does not
+// answer. A core that is missing or does not answer is a damaged install, which the one-line
+// install mends. None fails the report.
 import { describe, expect, test } from "vitest";
 import { monitorCheck } from "../src/doctor-launch.ts";
 
@@ -19,17 +19,17 @@ describe("[A3.3.14.doctor.monitor] doctor's monitor row", () => {
 
   test("missing, not fitting, not starting or not ending warns, and the one-line install mends it", () => {
     const row = (problem: object) => monitorCheck({ fits: false, problem });
-    const missing = row({ kind: "not_installed", reason: "not_found" });
+    const missing = row({ kind: "missing" });
     expect(missing.status).toBe("warn");
     expect(missing.detail).toBe(
       `TTAM Core is missing, so the Agents page shows no other agent on this computer and no plan usage. ${REINSTALL}`,
     );
-    expect(row({ kind: "does_not_fit", monitor: "newer", found: BUILD })).toEqual({
+    expect(row({ kind: "does_not_fit", found: BUILD })).toEqual({
       id: "monitor",
       status: "warn",
       detail: `TTAM Core 0.1.0 (0123456789ab) does not fit this TTasks. ${REINSTALL}`,
     });
-    expect(row({ kind: "not_installed", reason: "no_query" }).detail).toBe(
+    expect(row({ kind: "does_not_fit", found: null }).detail).toBe(
       `TTAM Core does not fit this TTasks. ${REINSTALL}`,
     );
     expect(row({ kind: "failed", reason: "no_hello" })).toEqual({
@@ -41,8 +41,12 @@ describe("[A3.3.14.doctor.monitor] doctor's monitor row", () => {
     expect(row({ kind: "failed", reason: "not_ending" }).detail).toContain("would not end");
   });
 
-  test("a service that does not answer skips the row", () => {
+  test("a service run from source, which carries no core, or one that does not answer skips the row", () => {
+    expect(monitorCheck(null)).toEqual({
+      id: "monitor",
+      status: "skip",
+      detail: "Run from source, TTasks carries no TTAM Core.",
+    });
     expect(monitorCheck(undefined)).toMatchObject({ status: "skip" });
-    expect(monitorCheck(null)).toMatchObject({ status: "skip" });
   });
 });

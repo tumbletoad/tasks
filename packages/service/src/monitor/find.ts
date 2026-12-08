@@ -30,8 +30,8 @@ export function findMonitor(
     (versionFolder === undefined
       ? undefined
       : path.join(versionFolder, ...monitorInFolder(host.platform === "win32").split("/")));
-  if (file === undefined || !path.isAbsolute(file)) return { ok: false, reason: "not_found" };
+  if (file === undefined || !path.isAbsolute(file)) return { ok: false };
   const facts = host.stat(file);
-  if (facts?.kind !== "file" || !facts.executable) return { ok: false, reason: "not_found" };
+  if (facts?.kind !== "file" || !facts.executable) return { ok: false };
   return { ok: true, file, env: host.env, cwd };
 }

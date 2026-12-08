@@ -242,18 +242,13 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
   test("a monitor that is missing or does not fit is a damaged install: one quiet line and no part of its own", async () => {
     await mount();
     const mend = "Run TTasks's one-line install again to see every agent on this computer here.";
-    show({ picture: null, trouble: { kind: "not_installed", reason: "not_found" } });
+    show({ picture: null, trouble: { kind: "missing" } });
     expect(text("monitor-note")).toBe(`TTAM Core is missing from TTasks. ${mend}`);
     expect(text("computer")).toBeUndefined();
     expect(headings()).toEqual(["Working"]);
     const unfit = `This TTAM Core does not fit TTasks. ${mend}`;
-    show({ picture: null, trouble: { kind: "not_installed", reason: "no_query" } });
+    show({ picture: null, trouble: { kind: "does_not_fit", found: null } });
     expect(text("monitor-note")).toBe(unfit);
-    const found = { version: "0.9.0", build: null };
-    for (const monitor of ["newer", "older", "other_shape"] as const) {
-      show({ picture: null, trouble: { kind: "does_not_fit", monitor, found } });
-      expect(text("monitor-note")).toBe(unfit);
-    }
   });
 
   test("looking, settling, no agents at all", async () => {

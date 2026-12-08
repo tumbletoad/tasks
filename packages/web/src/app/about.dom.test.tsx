@@ -274,7 +274,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
   test("the Agent Monitor that is missing or does not fit is said in words", async () => {
     about = {
       ...ABOUT,
-      monitor: { fits: false, problem: { kind: "not_installed", reason: "not_found" } },
+      monitor: { fits: false, problem: { kind: "missing" } },
     };
     await render();
     expect(facts()["TTAM Core"]).toBe("Missing");
@@ -288,7 +288,6 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
         fits: false,
         problem: {
           kind: "does_not_fit",
-          monitor: "newer",
           found: { version: "0.9.0", build: null },
         },
       },

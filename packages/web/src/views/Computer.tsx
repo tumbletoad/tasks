@@ -132,13 +132,9 @@ function useNow(): number {
 function noteOf(view: AgentsView, t: Translate): string | undefined {
   const trouble = view.trouble;
   if (view.picture !== null || trouble === null) return undefined;
-  if (trouble.kind === "not_installed") {
-    return t("computer.damaged", {
-      problem: trouble.reason === "not_found" ? "missing" : "does_not_fit",
-    });
-  }
-  if (trouble.kind === "does_not_fit") return t("computer.damaged", { problem: "does_not_fit" });
-  return undefined;
+  return trouble.kind === "missing" || trouble.kind === "does_not_fit"
+    ? t("computer.damaged", { problem: trouble.kind })
+    : undefined;
 }
 
 /**

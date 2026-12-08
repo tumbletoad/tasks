@@ -926,11 +926,19 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         handlers: () => launching.service?.handlers() ?? {},
         // `doctor/launch`: the launch service's own scope probe and environment check,
         // and the monitor row, found in the environment that check read: TTAM's hello only.
+        // Run from source, with none named, there is no monitor by design: null.
         doctor: async (take: boolean) => {
           const service = launching.service;
           if (service === undefined) return undefined;
           const { facts, env: found } = await service.doctor(take);
-          return { ...facts, monitor: await monitor.probe(await monitorIn(found)) };
+          const none =
+            options.monitor === undefined &&
+            options.versionFolder === undefined &&
+            env[MONITOR_VARIABLE] === undefined;
+          return {
+            ...facts,
+            monitor: none ? null : await monitor.probe(await monitorIn(found)),
+          };
         },
       },
       // `ttasks setup t3`: T3's routes over `<state>/t3`; Open uses the same paired one.

@@ -168,17 +168,13 @@ export const MONITOR_FAILURES = [
 export type MonitorFailure = (typeof MONITOR_FAILURES)[number];
 
 /**
- * Why there is no snapshot. `not_installed`: the monitor's program is not there, or it does not
- * understand its arguments. `does_not_fit`: its versions are newer or older than TTasks reads, or
- * they are the ones it reads and its snapshot has another shape.
+ * Why there is no snapshot. `missing`: the monitor's program is not there. `does_not_fit`: it is
+ * not the build TTasks reads: it does not understand its arguments, its versions are others, or its
+ * snapshot has another shape. `found` is the build its hello named.
  */
 export type MonitorProblem =
-  | { readonly kind: "not_installed"; readonly reason: "not_found" | "no_query" }
-  | {
-      readonly kind: "does_not_fit";
-      readonly monitor: "newer" | "older" | "other_shape";
-      readonly found: MonitorBuild | null;
-    }
+  | { readonly kind: "missing" }
+  | { readonly kind: "does_not_fit"; readonly found: MonitorBuild | null }
   | { readonly kind: "failed"; readonly reason: MonitorFailure };
 
 // What the Agents page gets: a picture TTasks shapes from the newest snapshot, sent on the page's

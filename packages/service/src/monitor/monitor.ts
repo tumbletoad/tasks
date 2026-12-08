@@ -71,7 +71,7 @@ export type MonitorCommand =
       readonly env: Readonly<Record<string, string | undefined>>;
       readonly cwd: string;
     }
-  | { readonly ok: false; readonly reason: "not_found" };
+  | { readonly ok: false };
 
 export type MonitorAnswer =
   | { readonly ok: true; readonly snapshot: MonitorSnapshot }
@@ -132,10 +132,7 @@ function verdictOf(
   build: MonitorBuild | null,
 ): MonitorProblem | undefined {
   if (schema === MONITOR_SCHEMA_VERSION && query === MONITOR_QUERY_VERSION) return undefined;
-  const newer =
-    (typeof schema === "number" && schema > MONITOR_SCHEMA_VERSION) ||
-    (typeof query === "number" && query > MONITOR_QUERY_VERSION);
-  return { kind: "does_not_fit", monitor: newer ? "newer" : "older", found: build };
+  return { kind: "does_not_fit", found: build };
 }
 
 /** Splits a child's output into lines; bytes after the last line end are no line. */
@@ -329,13 +326,13 @@ export class Monitor {
       await Promise.all([...this.#children].map((c) => c.gone));
       command = await this.#command();
     } catch {
-      command = { ok: false, reason: "not_found" };
+      command = { ok: false };
     } finally {
       this.#starting = false;
     }
     if (this.#closed) return;
     if (!command.ok) {
-      this.#setVerdict({ kind: "not_installed", reason: command.reason });
+      this.#setVerdict({ kind: "missing" });
       return;
     }
     let proc: Proc;
@@ -461,7 +458,7 @@ export class Monitor {
     try {
       snapshot = readSnapshot(line.line, MONITOR_SCHEMA_VERSION);
     } catch {
-      this.#setVerdict({ kind: "does_not_fit", monitor: "other_shape", found: child.build });
+      this.#setVerdict({ kind: "does_not_fit", found: child.build });
       return;
     }
     for (const timer of sent.timers) clearTimeout(timer);
@@ -480,7 +477,7 @@ export class Monitor {
     if (child.ending || child !== this.#child) return;
     // A build that does not understand its arguments exits 2 before its hello.
     if (!child.ready && code === 2) {
-      this.#setVerdict({ kind: "not_installed", reason: "no_query" });
+      this.#setVerdict({ kind: "does_not_fit", found: null });
       return;
     }
     this.#fail(child, "exited");
@@ -559,7 +556,7 @@ function probeMonitor(
   if (!command.ok) {
     return Promise.resolve({
       fits: false,
-      problem: { kind: "not_installed", reason: command.reason },
+      problem: { kind: "missing" },
     });
   }
   const failed = (reason: MonitorFailure): MonitorProbe => ({
@@ -619,7 +616,7 @@ function probeMonitor(
       if (first === undefined) {
         done(
           code === 2
-            ? { fits: false, problem: { kind: "not_installed", reason: "no_query" } }
+            ? { fits: false, problem: { kind: "does_not_fit", found: null } }
             : failed(code === null ? "no_hello" : "exited"),
         );
         return;
