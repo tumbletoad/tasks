@@ -184,6 +184,10 @@ export function publishReceived(root: string, received: Received, now = Date.now
 }
 
 /** Whether `path` is a regular file of `size` bytes whose content hashes to `sha256`. */
+/** The size of what the store at `root` holds under `sha256`, without reading it. */
+export const storedSize = (root: string, sha256: string): number | undefined =>
+  fsCall(() => lstatSync(storedPath(root, sha256), { throwIfNoEntry: false }))?.size;
+
 function wholeAt(path: string, sha256: string, size: number): boolean {
   const found = hashFile(path);
   return found !== undefined && found.size === size && found.sha256 === sha256;

@@ -70,7 +70,6 @@ import { BUNDLE_POLICY, checkFreeSpace, existingFolder, freeBytes } from "../bac
 import { utcStamp } from "../backup/sidecar.ts";
 import { productTables, type ProductTable } from "../backup/snapshot.ts";
 import { writeJsonl, type JsonlReport } from "../bundle/jsonl.ts";
-import { missingFiles, namedFiles } from "../attachments/named.ts";
 import { fillStore } from "../attachments/store.ts";
 import { backupFault } from "./fault.ts";
 import {
@@ -453,39 +452,52 @@ function writeRescue(
   const file = join(place.out, `rescued-${stamp}.jsonl`);
   // Created exclusively: a file already there is refused and stays. One cut short by a failure
   // stays too, with the rows it holds: nothing a rescue wrote is removed.
-  const report = writeJsonl(conn, file, tables, { tolerant: true, maxBytes: place.maxBytes });
+  const attached: AttachedFile[] = [];
+  const report = writeJsonl(conn, file, tables, {
+    tolerant: true,
+    maxBytes: place.maxBytes,
+    seeRow: (table, row) => {
+      if (table !== "attachments") return;
+      const { name, sha256, size } = row;
+      if (typeof name === "string" && typeof sha256 === "string" && typeof size === "number") {
+        attached.push({ name, sha256, size });
+      }
+    },
+  });
   const files = join(place.out, `rescued-${stamp}-files`);
-  return { file, identity, ...report, ...rescueFiles(conn, place.space, files, options) };
+  return { file, identity, ...report, ...rescueFiles(attached, place.space, files, options) };
+}
+
+/** A file one rescued row attaches. */
+interface AttachedFile extends MissingFile {
+  readonly size: number;
 }
 
 /**
- * Copies each file the rows name from the store of the space folder `space` into a store of its
- * own at `to`, beside the rows, while the disk keeps its reserve: the files the rows name by
- * hash, `to` when any was copied, and each file not copied, by name. Rows that do not read name
- * nothing here: the report already names their table.
+ * Copies each file the rescued rows attach from the store of the space folder `space` into a
+ * store of its own at `to`, beside the rows, while the disk keeps its reserve: `to` when any was
+ * copied, and each row's file not copied, by name. Rows that do not read name nothing here: the
+ * report already names their table.
  */
 function rescueFiles(
-  conn: Connection,
+  attached: readonly AttachedFile[],
   space: string,
   to: string,
   options: RescueOptions,
 ): { files?: string; missing: MissingFile[] } {
-  let named;
-  try {
-    named = namedFiles(conn);
-  } catch (error) {
-    if (backupFault(error) === "damaged") return { missing: [] };
-    throw error;
-  }
-  const left: string[] = [];
+  const left = new Set<string>();
   let copied = false;
-  for (const f of named) {
+  for (const f of new Map(attached.map((a) => [a.sha256, a])).values()) {
     const free = (options.freeBytes ?? freeBytes)(existingFolder(to));
     const room = f.size <= free - BUNDLE_POLICY.freeSpaceReserveBytes;
     if (room && fillStore(space, to, f.sha256, f.size) === "copied") copied = true;
-    else left.push(f.sha256);
+    else left.add(f.sha256);
   }
-  return { ...(copied ? { files: to } : {}), missing: missingFiles(conn, left) };
+  const missing = attached
+    .filter((a) => left.has(a.sha256))
+    .map(({ name, sha256 }) => ({ name, sha256 }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { ...(copied ? { files: to } : {}), missing };
 }
 
 /**

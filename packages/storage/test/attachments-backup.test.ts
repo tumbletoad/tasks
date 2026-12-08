@@ -29,7 +29,7 @@ import {
 } from "../src/restore/restore.ts";
 import { openSpace } from "../src/space.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
-import { backupsBeside, treeDigest } from "./backup-helpers.ts";
+import { backupsBeside, rawWriter, treeDigest } from "./backup-helpers.ts";
 import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-requests.ts";
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
 
@@ -210,6 +210,24 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
     expect(existsSync(storedPath(target, sha(SCAN)))).toBe(true);
   });
 
+  test("a restore from a backup refuses before its first copy when the disk cannot hold its files", async () => {
+    const checked = await checkedDriver();
+    const { folder, backups } = await spaceWithFiles();
+    const backup = await backupSpace(checked, folder, { backupDir: backups, kind: "manual" });
+    // Room for the database, then the reserve and 10 bytes: not the files' 31.
+    let asked = 0;
+    const freeBytes = () =>
+      BUNDLE_POLICY.freeSpaceReserveBytes + ((asked += 1) === 1 ? backup.sidecar.size : 10);
+    const target = join(folders.make(), "from-backup");
+    const refused = await restoreBackupWith(checked, backup.file, target, {}, { freeBytes }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refused).toMatchObject({ code: "BUNDLE_LIMIT_EXCEEDED" });
+    expect(existsSync(storedPath(target, sha(SCAN)))).toBe(false);
+    expect(existsSync(storedPath(target, sha(INVOICE)))).toBe(false);
+  });
+
   test("restore latest restores the newest sound database with every good file, and names the rest", async () => {
     const checked = await checkedDriver();
     const { folder, backups } = await spaceWithFiles();
@@ -282,6 +300,45 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
     expect(readFileSync(rescued.file, "utf8")).toContain(sha(INVOICE));
     expect(readFileSync(storedPath(rescued.files ?? "", sha(SCAN)))).toEqual(Buffer.from(SCAN));
     expect(existsSync(storedPath(rescued.files ?? "", sha(INVOICE)))).toBe(false);
+  });
+
+  test("rescue copies the files of the rows it read before the damage in their table", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await spaceWithFiles();
+    const conn = await rawWriter(folder);
+    try {
+      // Rows enough to fill pages after the two real ones, each a copy of the first under a long name.
+      const columns = conn
+        .prepare("SELECT name FROM pragma_table_info('attachments')")
+        .all()
+        .map((row) => String(row["name"]));
+      const copied = columns
+        .map((c) => (c === "id" ? "'at_pad' || i" : c === "name" ? "printf('%0250d', i)" : c))
+        .join(", ");
+      conn
+        .prepare(
+          `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)
+           INSERT INTO attachments (${columns.join(", ")})
+           SELECT ${copied} FROM n, (SELECT * FROM attachments ORDER BY rowid LIMIT 1)`,
+        )
+        .run();
+    } finally {
+      conn.close();
+    }
+    // The last quarter of the pages, where the copies' leaves are, is overwritten.
+    const db = join(folder, DATABASE_FILE);
+    const bytes = readFileSync(db);
+    const raw = bytes.readUInt16BE(16);
+    const pageSize = raw === 1 ? 65_536 : raw;
+    bytes.fill(0xa5, Math.floor((bytes.length / pageSize) * 0.75) * pageSize);
+    writeFileSync(db, bytes);
+    const rescued = rescueSpace(checked, folder);
+    expect(rescued.failed).toContain("attachments");
+    expect(readFileSync(storedPath(rescued.files ?? "", sha(SCAN)))).toEqual(Buffer.from(SCAN));
+    expect(readFileSync(storedPath(rescued.files ?? "", sha(INVOICE)))).toEqual(
+      Buffer.from(INVOICE),
+    );
+    expect(rescued.missing).toEqual([]);
   });
 
   test("the backups' store is never pruned with the backups that named its files", async () => {

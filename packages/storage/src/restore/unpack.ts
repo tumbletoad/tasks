@@ -33,7 +33,7 @@ import type { CheckedDriver } from "../startup-check.ts";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { BUNDLE_POLICY, checkFreeSpace, freeBytes, type BundlePolicy } from "../backup/policy.ts";
 import { missingFiles, namedFiles, type NamedFile } from "../attachments/named.ts";
-import { fillStore, holdsWhole, storedName } from "../attachments/store.ts";
+import { fillStore, holdsWhole, storedName, storedSize } from "../attachments/store.ts";
 import { holdBackup, inflateBackup } from "../backup/read.ts";
 import { DATA_SUFFIX, readSidecar, SIDECAR_SUFFIX, type BackupSidecar } from "../backup/sidecar.ts";
 import { checkSnapshot, requireOwnSchema, type SnapshotFacts } from "../backup/snapshot.ts";
@@ -153,11 +153,11 @@ export async function unpackBackup(
       invalid: backupInvalid,
     });
     const store = dirname(backupFile);
-    const missing = bringFiles(checked, place, options, seams, files, (f) =>
-      files.copy
-        ? fillStore(store, place.folder, f.sha256, f.size) === "copied"
-        : holdsWhole(store, f.sha256, f.size),
-    );
+    const missing = files.copy
+      ? bringFiles(checked, place, options, seams, files, [store], () => false)
+      : bringFiles(checked, place, options, seams, files, [], (f) =>
+          holdsWhole(store, f.sha256, f.size),
+        );
     return {
       space: facts.space,
       revision: step.revision,
@@ -223,7 +223,7 @@ async function unpackBundle(
   if (named !== facts.space.spaceId) throw bundleInvalid("its space.json names another space");
   // read.ts checked each file's content against the hash its name carries; a damaged one is not
   // brought, and comes from the live space when restoring in place.
-  const missing = bringFiles(checked, place, options, seams, files, (f) => {
+  const missing = bringFiles(checked, place, options, seams, files, [], (f) => {
     const name = storedName(f.sha256);
     return manifest.files[name]?.size === f.size && !damaged.has(name);
   });
@@ -329,9 +329,9 @@ function acceptRestored(
 }
 
 /**
- * The rows of the files the database at `place.db` names that `have` does not bring, nor, when
- * restoring in place, the live space's store (see the header). The free disk space, less the
- * policy's reserve, must hold the files a restore still copies.
+ * The rows of the files the database at `place.db` names that `have` does not find, nor do the
+ * stores `from` and, when restoring in place, the live space's (see the header) bring. Before the
+ * first copy, the free disk space, less the policy's reserve, must hold every file a store offers.
  */
 function bringFiles(
   checked: CheckedDriver,
@@ -339,29 +339,24 @@ function bringFiles(
   options: UnpackOptions,
   seams: UnpackSeams,
   files: FilesTo,
+  from: readonly string[],
   have: (file: NamedFile) => boolean,
 ): MissingFile[] {
   const conn = openReader(checked, place.db, busy(options));
   try {
     const wanted = namedFiles(conn).filter((f) => !have(f));
     if (wanted.length === 0) return [];
-    if (files.copy) {
+    const stores = files.copy ? [...from, ...(files.live === undefined ? [] : [files.live])] : [];
+    const offered = wanted.filter((f) => stores.some((s) => storedSize(s, f.sha256) === f.size));
+    if (offered.length > 0) {
       checkFreeSpace(
-        wanted.reduce((sum, f) => sum + f.size, 0),
+        offered.reduce((sum, f) => sum + f.size, 0),
         (seams.freeBytes ?? freeBytes)(place.folder),
         seams.policy ?? BUNDLE_POLICY,
       );
     }
-    const { live } = files;
     const lost = wanted
-      .filter(
-        (f) =>
-          !(
-            files.copy &&
-            live !== undefined &&
-            fillStore(live, place.folder, f.sha256, f.size) === "copied"
-          ),
-      )
+      .filter((f) => !stores.some((s) => fillStore(s, place.folder, f.sha256, f.size) === "copied"))
       .map((f) => f.sha256);
     return missingFiles(conn, lost);
   } finally {

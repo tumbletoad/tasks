@@ -49,7 +49,7 @@
 // Named seams (`BackupSeams.at`) mark each point for the crash harness.
 import { existsSync, lstatSync, statSync, utimesSync, type BigIntStats } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fillStore, storedPath, sweepTemporary } from "../attachments/store.ts";
+import { fillStore, storedSize, sweepTemporary } from "../attachments/store.ts";
 import { missingFiles, namedFiles, type NamedFile } from "../attachments/named.ts";
 import type { Connection } from "../driver.ts";
 import { misuse, StorageError, type MissingFile } from "../errors.ts";
@@ -430,11 +430,7 @@ function carryFiles(
   try {
     const files: NamedFile[] = namedFiles(conn);
     if (files.length === 0) return [];
-    const lacking = files.filter(
-      (f) =>
-        fsCall(() => lstatSync(storedPath(backupDir, f.sha256), { throwIfNoEntry: false }))
-          ?.size !== f.size,
-    );
+    const lacking = files.filter((f) => storedSize(backupDir, f.sha256) !== f.size);
     checkFreeSpace(
       lacking.reduce((sum, f) => sum + f.size, 0),
       how.free(backupDir),
