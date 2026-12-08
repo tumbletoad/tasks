@@ -35,6 +35,8 @@ lists only what is built; each section ends with its limits.
   as the space does, also after its note is taken back or deleted: taking a note back frees no
   room.
 - A file added to a note that is never sent is removed after a week: attach it again.
+- A file is not kept when it would leave the disk less than 1 GB free, which the space's backups
+  need.
 
 ## Undo, history and the Trash
 
@@ -127,7 +129,7 @@ lists only what is built; each section ends with its limits.
   copy's newest and says which, so name a backup to choose it yourself. When the disk is full or
   fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
-  use.
+  use, and copies each readable attached file beside them.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
@@ -137,7 +139,10 @@ lists only what is built; each section ends with its limits.
   space still holds is never counted as verified, so clean-up keeps an older one that has it.
 - A lost file never stops a restore or sends it to an older backup: every task and note comes back,
   each file that a backup or the space still holds whole comes with it, and the restore names the
-  files none held. Restoring over a space asks before it goes on without one.
+  files none held. Restoring over a space asks before it goes on without one. A damaged file inside
+  an export holds back only itself.
+- A file the space lost that its backups still hold is not lost: a restore brings it back. A file
+  neither holds is named by the backup you make, by its restore and by `ttasks doctor`.
 - An export that holds text shaped like a secret, such as an access token, is still written, and
   says what kind and where without printing it.
 - Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
@@ -223,8 +228,9 @@ lists only what is built; each section ends with its limits.
   recorded as its app; two chats of one app cannot act on each other's task.
 - An agent stays in the space it connected to, and through its registered connection reaches only
   the spaces you granted it.
-- An agent attaches a file by its path on its own computer, and reads an attached file through a
-  copy of its own, which goes after a day. The page never names a path: it uploads the file.
+- An agent attaches a file by its path where it runs, and its own connection sends the file: TTasks
+  never opens a path an agent names. It reads an attached file through a copy of its own, made
+  again when it changed, which goes after a day. The page never names a path: it uploads the file.
 - An agent that asks what is on today gets what your Today shows, when your browser and the service
   share a time zone.
 - Every note is visible to agents until you take it back. A note you take back is hidden from every
@@ -333,7 +339,7 @@ lists only what is built; each section ends with its limits.
 - A Claude Code run gets TTasks's tools in a file in its folder, whose ticket opens your space only
   while the run runs.
 - The files you attach to a run's request are copied into its folder before it starts, and the
-  agent reads them there.
+  agent reads them there. Its brief names a file the space lost, which the run goes without.
 - A run's folder keeps the agent's raw output, which is task text, and its files for 14 days or the
   newest 200 runs, and goes only once the answer is in the run's record. The agent app's own history keeps the
   conversation, as it keeps any session.
