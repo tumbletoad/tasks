@@ -43,7 +43,7 @@
 // writer of this process that has the space open refuses it, and none opens meanwhile.
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import {
   FOLDER_MODE,
   fsCall,
@@ -79,7 +79,6 @@ import {
 } from "./folders.ts";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { firstWrite, markCopy, prepareCopy } from "./mark.ts";
-import type { MissingFile } from "../attachments/named.ts";
 import {
   inFolder,
   isBundleFile,

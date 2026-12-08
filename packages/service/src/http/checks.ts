@@ -100,7 +100,7 @@ const MACHINE_ACTIONS: readonly string[] = [
 ];
 /** The page's files: an upload of a file's bytes, and the bytes of a file attached (files.ts). */
 export const FILES_PREFIX = "/api/v1/files/";
-export const UPLOAD_PATH = `${FILES_PREFIX}upload`;
+const UPLOAD_PATH = `${FILES_PREFIX}upload`;
 const FILES_ACTIONS: readonly string[] = ["upload", "read"];
 const HEALTHZ_PATH = "/healthz";
 const WELL_KNOWN_PATH = "/.well-known/ttasks";

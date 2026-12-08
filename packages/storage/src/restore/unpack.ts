@@ -22,7 +22,7 @@
 // nothing: the rows are restored, and the result names those files. A trial restore only checks a
 // backup's files where they are.
 import { basename, dirname, join } from "node:path";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import { removeQuietly } from "../files.ts";
 import { DATABASE_FILE, MANIFEST_FILE } from "../manifest.ts";
 import { stepPosition } from "../migrate/steps.ts";
@@ -32,12 +32,7 @@ import type { Revision, SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
 import { BUNDLE_POLICY, checkFreeSpace, freeBytes, type BundlePolicy } from "../backup/policy.ts";
-import {
-  missingFiles,
-  namedFiles,
-  type MissingFile,
-  type NamedFile,
-} from "../attachments/named.ts";
+import { missingFiles, namedFiles, type NamedFile } from "../attachments/named.ts";
 import { fillStore, holdsWhole, storedName } from "../attachments/store.ts";
 import { holdBackup, inflateBackup } from "../backup/read.ts";
 import { DATA_SUFFIX, readSidecar, SIDECAR_SUFFIX, type BackupSidecar } from "../backup/sidecar.ts";

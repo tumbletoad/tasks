@@ -4,7 +4,8 @@
 import { lstatSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { AppError, FILE_NAME_CHARS } from "@ttasks/contracts";
+import { AppError } from "@ttasks/contracts";
+import { FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { makeDir } from "@ttasks/files";
 import {
   copyStored,
@@ -24,7 +25,7 @@ export interface Upload {
 }
 
 /** A file's name as an entry shows it: one line of at most FILE_NAME_CHARS characters. */
-export function shownName(raw: string): string {
+function shownName(raw: string): string {
   const line = Array.from(raw.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").trim())
     .slice(0, FILE_NAME_CHARS)
     .join("")
@@ -135,7 +136,7 @@ const DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/iu;
 const NAME_BYTES = 200;
 
 /** A file's name as every file system takes it: the shown name with what one refuses replaced. */
-export function portableName(name: string): string {
+function portableName(name: string): string {
   let safe = name
     .replace(/[\p{Cc}<>:"/\\|?*]/gu, "_")
     .replace(/[. ]+$/u, "")

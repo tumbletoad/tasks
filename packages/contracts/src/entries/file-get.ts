@@ -4,11 +4,11 @@ import { z } from "zod";
 import { defineEntry } from "../define.ts";
 import { AttachedFile, FileId } from "../files.ts";
 
-export const FileGetInput = z.strictObject({
+const FileGetInput = z.strictObject({
   file: FileId.describe("The file's ID, as the entry that carries it lists it"),
 });
 
-export const FileGetResult = AttachedFile.extend({
+const FileGetResult = AttachedFile.extend({
   path: z.string().describe("A copy of the file on this computer, to read; it goes after a day"),
 });
 

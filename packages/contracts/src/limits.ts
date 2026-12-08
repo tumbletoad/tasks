@@ -22,3 +22,6 @@ export const USER_LIMITS = {
  * archive holds a file to the same limit.
  */
 export const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
+
+/** The longest name a file is shown by, in characters. */
+export const FILE_NAME_CHARS = 255;

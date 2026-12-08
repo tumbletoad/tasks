@@ -2,7 +2,7 @@
 // (attachments/store.ts); an operation names each by its hash, size and name, and the writer
 // records a row for it once the store holds that file whole. The writer serializes this look with
 // the clean-up, so a file it finds stays.
-import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
+import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { storedFile, isSha256 } from "../attachments/store.ts";
 import { misuse } from "../errors.ts";
 import type { Fields } from "../write/request.ts";
@@ -18,9 +18,6 @@ export interface Upload {
 
 /** A bound on one operation's list, so a request stays a request; a person never meets it. */
 const UPLOADS_PER_WRITE = 1000;
-
-/** The longest name a file is shown by, in characters. */
-export const FILE_NAME_CHARS = 255;
 
 /** The files an operation attaches, from the list at `key`. */
 export function readUploads(f: Fields, key: string): Upload[] {

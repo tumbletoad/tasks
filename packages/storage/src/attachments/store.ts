@@ -51,7 +51,7 @@ import {
 } from "../files.ts";
 
 /** The store's folder in its root. */
-export const STORE_FOLDER = "attachments";
+const STORE_FOLDER = "attachments";
 const HASH_FOLDER = "sha256";
 
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -189,7 +189,7 @@ function wholeAt(path: string, sha256: string, size: number): boolean {
  * The SHA-256 and size of the regular file at `path`, read through a descriptor that follows no
  * link, or undefined when nothing, or no regular file, is there.
  */
-export function hashFile(path: string): { sha256: string; size: number } | undefined {
+function hashFile(path: string): { sha256: string; size: number } | undefined {
   let fd: number;
   try {
     fd = openSync(path, constants.O_RDONLY | NO_FOLLOW);
@@ -234,15 +234,12 @@ const ascii = (head: Uint8Array, at: number, text: string): boolean =>
   Buffer.from(head.subarray(at, at + text.length)).toString("latin1") === text;
 
 /** Every other file's media type: bytes the page never shows as anything. */
-export const FILE_TYPE = "application/octet-stream";
+const FILE_TYPE = "application/octet-stream";
 
 /** A picture's media type by its first bytes, else FILE_TYPE. SVG and HEIC are files. */
 export function typeOf(head: Uint8Array): string {
   return PICTURES.find((p) => p.test(head))?.type ?? FILE_TYPE;
 }
-
-/** Whether a media type is a picture's. */
-export const isPicture = (type: string): boolean => PICTURES.some((p) => p.type === type);
 
 /**
  * A file in the store of `root` as a row would name it: its size and its type by its first bytes,
@@ -377,7 +374,7 @@ export const holdsWhole = (root: string, sha256: string, size: number): boolean 
 
 const DAY = 86_400_000;
 /** How long a file no row names stays in a space's store. */
-export const UNNAMED_FILE_DAYS = 7;
+const UNNAMED_FILE_DAYS = 7;
 
 /**
  * Removes from the space store at `root` each file that `named` says no row names and that has not

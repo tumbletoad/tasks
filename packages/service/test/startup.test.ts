@@ -350,7 +350,8 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     const seen = readSpaceSettings(stateOf(home), space.space.spaceId).seen;
     expect(seen?.epoch).toBe(space.space.authority.epoch);
 
-    const change = await service.spaceManager.restoreInPlace(0, backup.file);
+    const { missing, ...change } = await service.spaceManager.restoreInPlace(0, backup.file);
+    expect(missing).toEqual([]);
     expect(change.epoch).toBeGreaterThan(seen?.epoch ?? Number.POSITIVE_INFINITY);
     expect(service.spaces()).toEqual([{ entry: 0, state: "open", id: space.space.spaceId }]);
     expect(readSpaceSettings(stateOf(home), space.space.spaceId).seen).toEqual(change);

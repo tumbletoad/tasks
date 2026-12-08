@@ -57,10 +57,10 @@ import {
   statSync,
 } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
-import { missingFiles, namedFiles, type MissingFile } from "../attachments/named.ts";
+import { missingFiles, namedFiles } from "../attachments/named.ts";
 import { holdsWhole, storedName } from "../attachments/store.ts";
 import type { Connection } from "../driver.ts";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import {
   closeQuietly,
   FOLDER_MODE,

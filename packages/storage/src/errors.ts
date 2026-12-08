@@ -8,7 +8,12 @@
 // codes come from the space folder (space.ts) and name schema identifiers at most, never a value
 // or a path. FILES_MISSING carries the names of files apart from its message, for the person who
 // restores: a caller that logs an error logs its code and message.
-import type { MissingFile } from "./attachments/named.ts";
+
+/** An attached file a restore could not bring back: the name it is shown by, and its hash. */
+export interface MissingFile {
+  readonly name: string;
+  readonly sha256: string;
+}
 
 export const STORAGE_ERROR_CODES = [
   /** SQLITE_BUSY or SQLITE_LOCKED after the busy timeout. Retryable with the same request. */

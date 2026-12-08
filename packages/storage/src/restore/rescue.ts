@@ -41,7 +41,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Connection } from "../driver.ts";
-import { StorageError } from "../errors.ts";
+import { StorageError, type MissingFile } from "../errors.ts";
 import {
   closeQuietly,
   createFileExact,
@@ -69,7 +69,7 @@ import { BUNDLE_POLICY, checkFreeSpace, existingFolder, freeBytes } from "../bac
 import { utcStamp } from "../backup/sidecar.ts";
 import { productTables, type ProductTable } from "../backup/snapshot.ts";
 import { writeJsonl, type JsonlReport } from "../bundle/jsonl.ts";
-import { missingFiles, namedFiles, type MissingFile } from "../attachments/named.ts";
+import { missingFiles, namedFiles } from "../attachments/named.ts";
 import { holdsWhole } from "../attachments/store.ts";
 import { backupFault } from "./fault.ts";
 import {

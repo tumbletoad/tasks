@@ -1,17 +1,12 @@
 // The files a space's database names: what a backup carries, a verification checks and a restore
 // brings back. A database from before attachments names none.
 import type { Connection } from "../driver.ts";
+import type { MissingFile } from "../errors.ts";
 
 /** A file as the rows name it: by its hash, with its size. */
 export interface NamedFile {
   readonly sha256: string;
   readonly size: number;
-}
-
-/** An attached file a restore could not bring back: the name it is shown by, and its hash. */
-export interface MissingFile {
-  readonly name: string;
-  readonly sha256: string;
 }
 
 const hasAttachments = (conn: Connection): boolean =>
