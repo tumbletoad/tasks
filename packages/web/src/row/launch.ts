@@ -267,6 +267,14 @@ export function runFor(
   return { instance, ...stillOffered(instance, from) };
 }
 
+/** The last choice after the service took a run of `choice`: its Open stays. */
+export const afterRun = ({ open }: LastUsed, { instance, model, effort }: RunChoice): LastUsed => ({
+  ...(open === undefined ? {} : { open }),
+  run: instance.key,
+  ...(model === undefined ? {} : { model }),
+  ...(effort === undefined ? {} : { effort }),
+});
+
 /** The model of a choice as its instance names it: its name in the list, else as given. */
 export const modelName = (instance: Instance | undefined, model: string): string =>
   instance?.models?.find((m) => m.id === model)?.name ?? model;

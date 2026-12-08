@@ -477,6 +477,56 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · work");
   });
 
+  test("a run another tab started with the same agent and another model is Run's next choice", async () => {
+    const models = [
+      { id: "model-small", name: "Model Small" },
+      { id: "model-large", name: "Model Large" },
+    ];
+    await showWith(FIVE.map((i) => (i.key === "claude-work" ? { ...i, models } : i)));
+    // The service now has the space's newest run elsewhere, and its feed tells of a launch there.
+    const elsewhere = async (last: LastUsed) => {
+      lastNow = last;
+      seq += 1;
+      act(() => {
+        live.store.push({
+          type: "batch",
+          space_id: SPACE.id,
+          ...CURSOR,
+          from: seq - 1,
+          through: seq,
+          events: [
+            {
+              seq,
+              request_id: `r${String(seq)}`,
+              actor: { kind: "person", label: "" },
+              kind: "ops",
+              entities: [
+                {
+                  type: "launch",
+                  id: `la_${String(seq)}`,
+                  task: OTHER.id,
+                  row: null,
+                  changed: [],
+                  created: true,
+                },
+              ],
+            },
+          ],
+        });
+        live.store.flush();
+      });
+      await settle();
+    };
+    await elsewhere({ run: "claude-work", model: "model-large" });
+    expect(part("run")?.getAttribute("aria-label")).toBe(
+      "Run with Claude Code · work · Model Large",
+    );
+    await elsewhere({ run: "claude-work", model: "model-small" });
+    expect(part("run")?.getAttribute("aria-label")).toBe(
+      "Run with Claude Code · work · Model Small",
+    );
+  });
+
   test("from the keyboard: Down opens the menu on its first agent and the arrows move; Escape closes it and gives the focus back", async () => {
     await showWith(FIVE);
     const trigger = part("open-other");

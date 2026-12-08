@@ -40,6 +40,7 @@ import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
 import { TaskWindow } from "../task/TaskWindow.tsx";
 import {
+  afterRun,
   busyByTask,
   folderRefusal,
   MARKER_REASONS,
@@ -241,7 +242,14 @@ export function TaskList({
   /** The agents the space last opened a task in and ran one with here: Open's and Run's default. */
   const [last, setLast] = useState<LastUsed>({});
   const used = useCallback((next: LastUsed) => {
-    setLast((before) => (before.open === next.open && before.run === next.run ? before : next));
+    setLast((before) =>
+      before.open === next.open &&
+      before.run === next.run &&
+      before.model === next.model &&
+      before.effort === next.effort
+        ? before
+        : next,
+    );
   }, []);
   /** Why an instance refused its last Open from here: its menu item says so until one goes through. */
   const [cannot, setCannot] = useState<Cannot>(new Map());
@@ -1043,12 +1051,7 @@ export function TaskList({
             unansweredRuns.answered(name, id);
             refuse(task.id, undefined);
             showRun(task.id, run);
-            setLast(({ open }) => ({
-              ...(open === undefined ? {} : { open }),
-              run: instance.key,
-              ...(model === undefined ? {} : { model }),
-              ...(effort === undefined ? {} : { effort }),
-            }));
+            setLast((before) => afterRun(before, choice));
             // A press again answered with a run that already ended: that request was taken
             // before. The words stay, and the next press is a new run.
             if (again && run.ended_at !== null) {

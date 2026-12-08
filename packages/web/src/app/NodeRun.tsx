@@ -78,10 +78,13 @@ export function NodeRunButton({
   on,
   name,
   last,
+  ran,
 }: {
   readonly on: string;
   readonly name: string;
   readonly last: LastUsed;
+  /** The service took a run of this choice: Run names it from now on. */
+  readonly ran: (choice: RunChoice) => void;
 }) {
   const t = useT();
   const list = runners(useLive().instances);
@@ -92,9 +95,13 @@ export function NodeRunButton({
   const first = choice.instance;
   const run = (chosen: RunChoice): void => {
     setBusy(true);
-    void start(chosen).finally(() => {
-      setBusy(false);
-    });
+    void start(chosen)
+      .then((started) => {
+        if (started !== undefined) ran(chosen);
+      })
+      .finally(() => {
+        setBusy(false);
+      });
   };
   const label =
     choice.model === undefined
