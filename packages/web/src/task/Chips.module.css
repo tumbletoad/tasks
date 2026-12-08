@@ -53,18 +53,24 @@
   cursor: text;
 }
 
-/* As wide as the name typed, where the browser sizes a field to its words. */
+/* As wide as the name typed, where the browser sizes a field to its words; else a short name's. */
 .field > input {
   width: 12ch;
   min-width: 6ch;
   max-width: 28ch;
-  field-sizing: content;
   height: 100%;
   padding: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   outline: none;
+}
+
+@supports (field-sizing: content) {
+  .field > input {
+    width: auto;
+    field-sizing: content;
+  }
 }
 
 .field > input::-webkit-calendar-picker-indicator {
