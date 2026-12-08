@@ -125,6 +125,9 @@ export const A1_ERRORS = {
   EXPORT_SECRET_FOUND: { code: "invalid_input" },
   /** A database with objects its revision does not create: an export of it is refused. */
   SPACE_SCHEMA_FOREIGN: { code: "invalid_input" },
+  // Attachments.
+  /** A file sent to be attached passes the one size limit: nothing of it was kept. */
+  ATTACHMENT_TOO_LARGE: { code: "too_large" },
 } as const satisfies Record<string, A1ErrorMapping>;
 
 type A1ErrorCode = keyof typeof A1_ERRORS;

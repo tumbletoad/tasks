@@ -21,6 +21,7 @@
 // `restoreInPlace` and `recoverSpace` run while the caller holds the space's claim. Every one of
 // these takes the space's writer.lock in the worker first (writer-lock.ts), across processes.
 import type { BackupRecord } from "../backup/backup.ts";
+import type { Received } from "../attachments/store.ts";
 import type { DriverName, Params, Row, RunResult, TransactionMode } from "../driver.ts";
 import type { SerializedStorageError } from "../errors.ts";
 import type { Id } from "../ids.ts";
@@ -209,6 +210,10 @@ export interface Calls {
   run: { args: { handle: number; run: string }; result: RunRow | null };
   /** A machine's runs that are not final: the execution store's `openWork`. */
   openRuns: { args: { handle: number; machine: string }; result: RunRow[] };
+  /** Publishes a received file in the space's store (attachments/store.ts publishReceived). */
+  publishFile: { args: { handle: number; received: Received }; result: null };
+  /** Removes the store's files no row names once a week old. How many went. */
+  sweepFiles: { args: { handle: number }; result: number };
   exec: { args: { handle: number; sql: string }; result: null };
   query: { args: { handle: number; query: Query }; result: QueryResult };
   /** The queries in one transaction: all apply, or none. */
@@ -246,6 +251,8 @@ const EVERY_KIND: Record<Kind, true> = {
   repairSearchIndex: true,
   run: true,
   openRuns: true,
+  publishFile: true,
+  sweepFiles: true,
   exec: true,
   query: true,
   transaction: true,

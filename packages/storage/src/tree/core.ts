@@ -334,6 +334,8 @@ export interface TreeWriterOptions {
   clock?: () => number;
   /** Called before COMMIT and after it: the crash harness stops there. */
   at?: (point: WritePoint, decision: WriteDecision) => void;
+  /** The space folder, whose store holds the files a request attaches (attachments/store.ts). */
+  folder?: string;
 }
 
 /**
@@ -360,6 +362,7 @@ export class TreeWriter {
   readonly #random: RandomSource;
   readonly #clock: () => number;
   readonly #at: TreeWriterOptions["at"];
+  readonly #folder: string | undefined;
   #last = 0;
 
   constructor(conn: Connection, options: TreeWriterOptions) {
@@ -368,6 +371,7 @@ export class TreeWriter {
     this.#random = options.random ?? osRandom;
     this.#clock = options.clock ?? Date.now;
     this.#at = options.at;
+    this.#folder = options.folder;
   }
 
   get connection(): Connection {
@@ -820,6 +824,7 @@ export class TreeWriter {
     // Undo and Redo are guarded by newer work (steps.ts), not by a base.
     const guard = history ? "history" : base;
     const tx = new Tx(this.#conn, seq, at, request, space, guard, this.#random, COMMANDS);
+    tx.folder = this.#folder;
     // A command that stands for operations writes as the first of them; one that writes as
     // several says which.
     if (request.stands !== undefined) tx.op = 0;

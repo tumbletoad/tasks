@@ -395,7 +395,10 @@ export function serve(
         }
         // The space keeps its index in every commit: nothing to repair on open. The caller
         // registers the machine once the space is claimed.
-        writers.set(handle, new TreeSpaceWriter(ready.conn, machine, clock, writeSeams));
+        writers.set(
+          handle,
+          new TreeSpaceWriter(ready.conn, machine, clock, writeSeams, ready.folder),
+        );
         return { ...spaceInfo(handle, ready), ...(migration === undefined ? {} : { migration }) };
       };
 
@@ -642,6 +645,11 @@ export function serve(
         repairSearchIndex: ({ handle }) => writer(handle).repairSearchIndex(checked, steps),
         run: ({ handle, run }) => writer(handle).run(run) ?? null,
         openRuns: ({ handle, machine }) => writer(handle).openRuns(machine),
+        publishFile: ({ handle, received }) => {
+          writer(handle).publishFile(received);
+          return null;
+        },
+        sweepFiles: ({ handle }) => writer(handle).sweepFiles(),
         exec: ({ handle, sql }) => {
           connection(handle).exec(sql);
           return null;

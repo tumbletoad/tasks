@@ -127,6 +127,8 @@ export const STORAGE_ERROR_CODES = [
    * (SQLITE_READONLY_RECOVERY). The writer's next open recovers it. Retryable shortly.
    */
   "STORAGE_RECOVERING",
+  /** A file sent to be attached holds more than ATTACHMENT_MAX_BYTES: nothing of it is kept. */
+  "ATTACHMENT_TOO_LARGE",
 ] as const;
 
 export type StorageErrorCode = (typeof STORAGE_ERROR_CODES)[number];
