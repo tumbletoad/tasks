@@ -1,0 +1,35 @@
+{
+  "version": "0.1.0-alpha.1",
+  "commit": "fb6258750d1b3db969b29ae8b80dc79ab3b1b4d1",
+  "base": "https://github.com/tumbletoad/ttam/releases/download/v0.1.0-alpha.1/",
+  "platforms": {
+    "linux-x64": {
+      "file": "ttam-core-0.1.0-alpha.1-linux-x64.tar.gz",
+      "sha256": "",
+      "binary": "ttam-core-0.1.0-alpha.1-linux-x64/ttam-core",
+      "license": "ttam-core-0.1.0-alpha.1-linux-x64/LICENSE",
+      "thirdParty": "ttam-core-0.1.0-alpha.1-linux-x64/THIRD-PARTY-LICENSES.txt"
+    },
+    "linux-arm64": {
+      "file": "ttam-core-0.1.0-alpha.1-linux-arm64.tar.gz",
+      "sha256": "",
+      "binary": "ttam-core-0.1.0-alpha.1-linux-arm64/ttam-core",
+      "license": "ttam-core-0.1.0-alpha.1-linux-arm64/LICENSE",
+      "thirdParty": "ttam-core-0.1.0-alpha.1-linux-arm64/THIRD-PARTY-LICENSES.txt"
+    },
+    "win-x64": {
+      "file": "ttam-core-0.1.0-alpha.1-win-x64.zip",
+      "sha256": "",
+      "binary": "ttam-core-0.1.0-alpha.1-win-x64/ttam-core.exe",
+      "license": "ttam-core-0.1.0-alpha.1-win-x64/LICENSE",
+      "thirdParty": "ttam-core-0.1.0-alpha.1-win-x64/THIRD-PARTY-LICENSES.txt"
+    },
+    "darwin-arm64": {
+      "file": "ttam-core-0.1.0-alpha.1-darwin-arm64.tar.gz",
+      "sha256": "",
+      "binary": "ttam-core-0.1.0-alpha.1-darwin-arm64/ttam-core",
+      "license": "ttam-core-0.1.0-alpha.1-darwin-arm64/LICENSE",
+      "thirdParty": "ttam-core-0.1.0-alpha.1-darwin-arm64/THIRD-PARTY-LICENSES.txt"
+    }
+  }
+}

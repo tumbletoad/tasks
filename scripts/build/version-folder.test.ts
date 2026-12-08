@@ -1,9 +1,9 @@
 // The version folder and the build's checks around it, offline. The last test assembles
 // a real version folder for this machine's platform with the Node that runs the tests as its
 // runtime (pnpm's download of the same official 26.13.1, checked against pnpm-lock.yaml), the real
-// bundles, the real page (packages/web) and the real launchers, archives it, and runs the build's runtime gate inside it through
-// its own launcher. Only `pnpm build` and CI download Node and build every platform. Temporary
-// folders only.
+// bundles, the real page (packages/web), the real launchers and a stand-in for TTAM Core, archives
+// it, and runs the build's runtime gate inside it through its own launcher. Only `pnpm build` and
+// CI download Node and TTAM Core and build every platform. Temporary folders only.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,6 +54,8 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
       "lib/mcp-offline.json",
       "lib/shim.mjs",
       "licenses/node.txt",
+      "licenses/ttam-core-third-party.txt",
+      "licenses/ttam-core.txt",
       "ui/favicon.svg",
       "ui/icon-192.png",
       "ui/icon-32.png",
@@ -63,7 +65,9 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
       "ui/manifest.webmanifest",
     ];
     const plan = (p: (typeof PLATFORMS)[number]) => plannedFiles(p);
-    expect(plan("linux-x64")).toEqual([...common, "bin/ttasks", "runtime/node"].sort());
+    expect(plan("linux-x64")).toEqual(
+      [...common, "bin/ttasks", "runtime/node", "runtime/ttam-core"].sort(),
+    );
     expect(plan("linux-arm64")).toEqual(plan("linux-x64"));
     expect(plan("win-x64")).toEqual(
       [
@@ -72,18 +76,24 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
         "bin/ttasks.exe",
         "bin/ttasksw.exe",
         "runtime/node.exe",
+        "runtime/ttam-core.exe",
       ].sort(),
     );
     // The launchd wrapper is macOS's only.
     expect(plan("darwin-arm64")).toEqual(
-      [...common, "bin/launchd/TTasks", "bin/ttasks", "runtime/node"].sort(),
+      [...common, "bin/launchd/TTasks", "bin/ttasks", "runtime/node", "runtime/ttam-core"].sort(),
     );
     // The desktop window's programs carry their own bit (the app says which, from Electron's zip).
-    expect([...executables("linux-x64")].sort()).toEqual(["bin/ttasks", "runtime/node"]);
+    expect([...executables("linux-x64")].sort()).toEqual([
+      "bin/ttasks",
+      "runtime/node",
+      "runtime/ttam-core",
+    ]);
     expect([...executables("darwin-arm64")].sort()).toEqual([
       "bin/launchd/TTasks",
       "bin/ttasks",
       "runtime/node",
+      "runtime/ttam-core",
     ]);
     expect(executables("win-x64").size).toBe(0);
   });
@@ -118,6 +128,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
         version: "0.1.0",
         build: "fixture",
         node: { version: "26.13.1", sqlite: "3.54.1", binary: fake, license: fake },
+        monitor: { binary: fake, license: fake, thirdParty: fake },
         launchers: { posix: POSIX_LAUNCHER, launchd: LAUNCHD_WRAPPER },
         bundle: {
           out: bundleOut,
@@ -153,6 +164,8 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
     expect(wrapper?.data.toString()).toBe(LAUNCHD_WRAPPER);
     expect(wrapper?.mode).toBe(0o755);
     expect(mac.find((e) => e.path === "bin/ttasks")?.mode).toBe(0o755);
+    expect(mac.find((e) => e.path === "runtime/ttam-core")?.mode).toBe(0o755);
+    expect(mac.find((e) => e.path === "licenses/ttam-core.txt")?.mode).toBe(0o644);
     expect(mac.find((e) => e.path === "lib/ttasks.mjs")?.mode).toBe(0o644);
     // The page sits in ui/, beside lib/, as plain files.
     expect(mac.find((e) => e.path === "ui/assets/index-abc123.js")?.mode).toBe(0o644);
@@ -306,11 +319,15 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
       });
       const license = join(work, "node-license.txt");
       writeFileSync(license, "Stand-in for Node's licence in the offline test.\n");
+      // The gate runs no monitor row without a pinned core to expect: this one is a stand-in.
+      const core = join(work, "ttam-core-stand-in");
+      writeFileSync(core, "Stand-in for TTAM Core in the offline test.\n");
       const folder = join(work, "out", identity.version);
       const manifest = assembleVersionFolder(folder, {
         platform: host,
         ...identity,
         node: { version: pin.version, sqlite: pin.sqlite, binary: process.execPath, license },
+        monitor: { binary: core, license: core, thirdParty: core },
         launchers:
           host === "win-x64"
             ? windowsLaunchers(join(work, "launchers"))
@@ -342,7 +359,7 @@ describe("[A2.3.12.2.build.version-folder] the version folder, its checks and it
         if (host !== "win-x64") expect(found?.mode, e.path).toBe(e.mode);
       }
 
-      const gate = runBuiltGate(folder, work, identity);
+      const gate = await runBuiltGate(folder, work, identity);
       expect(gate.problems).toEqual([]);
       expect(gate.rows.map((r) => [r.id, r.status])).toEqual([
         ["integrity", "ok"],

@@ -1,6 +1,7 @@
 // `pnpm build`: one platform's version folder and archive in dist/,
 // with SHA256SUMS. Steps, each of which stops the build when it fails:
-//   1. the official Node for the platform, downloaded and verified (node-runtime.ts),
+//   1. the official Node for the platform, downloaded and verified (node-runtime.ts), and TTAM
+//      Core, downloaded and checked against its pin (monitor-core.ts),
 //   2. the page (packages/web's buildWeb), the bundles (bundle.ts), the launchers
 //      (launchers.ts) and the desktop window on the pinned Electron (apps/desktop), on macOS
 //      signed ad hoc,
@@ -49,6 +50,7 @@ import {
   POSIX_LAUNCHER,
   windowsLaunchers,
 } from "./launchers.ts";
+import { fetchMonitorCore, type FetchedMonitor } from "./monitor-core.ts";
 import { fetchNodeRuntime, sha256, type FetchedRuntime } from "./node-runtime.ts";
 import { ARCHIVE_NAME, archiveName, hostPlatform, osOf, type Platform } from "./platforms.ts";
 import {
@@ -160,10 +162,11 @@ interface MadeFolder {
   readonly programs: ReadonlySet<string>;
 }
 
-/** Steps 2 to 4: the version folder at `out` from the verified runtime, built in `work`. */
+/** Steps 2 to 4: the version folder at `out` from the verified downloads, built in `work`. */
 async function makeVersionFolder(
   options: BuildOptions,
   runtime: FetchedRuntime,
+  monitor: FetchedMonitor,
   work: string,
   out: string,
 ): Promise<MadeFolder> {
@@ -193,6 +196,7 @@ async function makeVersionFolder(
     version: identity.version,
     build: identity.build,
     node: runtime,
+    monitor,
     launchers,
     bundle: { out: join(work, "bundle"), files: bundled.files },
     ui: { out: web.out, files: web.files },
@@ -296,6 +300,7 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
   log(`build ${identity.version} (${identity.build}) for ${platform}`);
 
   const runtime = await fetchNodeRuntime({ platform, cacheDir: join(work, "cache"), log });
+  const monitor = await fetchMonitorCore({ platform, cacheDir: join(work, "cache"), log });
 
   // dist/<platform>/ holds this build's version folder only, and dist/ archives of this build's
   // version only: an earlier build's folder or archive is removed, never left unlisted beside
@@ -305,7 +310,13 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
     rmSync(join(dist, name), { force: true });
   }
   const versionFolder = join(dist, platform, identity.version);
-  const made = await makeVersionFolder(options, runtime, join(work, "first"), versionFolder);
+  const made = await makeVersionFolder(
+    options,
+    runtime,
+    monitor,
+    join(work, "first"),
+    versionFolder,
+  );
   const { manifest } = made;
   log(`version folder: ${versionFolder} (${String(Object.keys(manifest.files).length + 1)} files)`);
 
@@ -362,7 +373,7 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
 
   let gate: GateRun | undefined;
   if (hostPlatform() === platform) {
-    gate = runBuiltGate(versionFolder, work, identity);
+    gate = await runBuiltGate(versionFolder, work, identity, monitor);
     for (const row of gate.rows) log(`gate: ${row.status} ${row.id}: ${row.detail}`);
     if (!gate.ok)
       throw new Error(
@@ -382,7 +393,7 @@ export async function buildVersion(options: BuildOptions): Promise<BuildResult> 
       maxRetries: 5,
       retryDelay: 200,
     });
-    const second = await makeVersionFolder(options, runtime, join(work, "second"), again);
+    const second = await makeVersionFolder(options, runtime, monitor, join(work, "second"), again);
     const differences = compareFolders(versionFolder, again);
     if (!packFolder(second, again, platform).equals(data))
       differences.push(`differs: ${archiveName(identity.version, platform)}`);

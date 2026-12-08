@@ -145,8 +145,8 @@ export const throwawayKey = (): KeyObject => generateKeyPairSync("ed25519").priv
 
 /**
  * A version folder for this machine, built offline as the build's own offline test builds one:
- * the real bundles and launchers, and as its runtime the Node that runs this (pnpm's download of
- * the same official build, checked against pnpm-lock.yaml).
+ * the real bundles and launchers, as its runtime the Node that runs this (pnpm's download of the
+ * same official build, checked against pnpm-lock.yaml), and a stand-in for TTAM Core.
  */
 async function offlineVersionFolder(
   work: string,
@@ -172,11 +172,15 @@ async function offlineVersionFolder(
   });
   const license = join(work, "node-license.txt");
   writeFileSync(license, "Stand-in for Node's licence in an offline build.\n");
+  // Every service a test starts names its own monitor (testEnv): none starts this stand-in.
+  const core = join(work, "ttam-core-stand-in");
+  writeFileSync(core, "Stand-in for TTAM Core in an offline build.\n");
   const folder = join(work, "out", identity.version);
   assembleVersionFolder(folder, {
     platform,
     ...identity,
     node: { version: pin.version, sqlite: pin.sqlite, binary: process.execPath, license },
+    monitor: { binary: core, license: core, thirdParty: core },
     launchers:
       platform === "win-x64"
         ? await runWindowsLaunchers()
