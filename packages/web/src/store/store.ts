@@ -133,7 +133,9 @@ export type Queued =
   | SnapshotMessage
   | BatchMessage
   | { readonly type: "unreadable" }
-  | { readonly type: "error"; readonly code: string; readonly reason?: string };
+  | { readonly type: "error"; readonly code: string; readonly reason?: string }
+  // This machine's instances named again: a model list the service learned since the snapshot.
+  | { readonly type: "instances"; readonly instances: readonly Instance[] };
 
 export interface StoreOptions {
   /** The tab's space, from its route; a tab opened without one takes the first snapshot's. */
@@ -389,10 +391,16 @@ export class LiveStore {
     let applied = false;
     let phase: Phase | undefined;
     let ended: Gone | undefined;
+    let named = false;
     const before = this.#core.space;
     // Whether a change in this frame was made elsewhere: read before the feed settles own writes.
     let elsewhere = false;
     for (const item of items) {
+      if (item.type === "instances") {
+        this.#core.setInstances(item.instances);
+        named = true;
+        continue;
+      }
       if (item.type === "error") {
         // A tab that showed its space, or was opened for one copy of it, is told it was closed or
         // that another copy is served, and keeps what it shows.
@@ -437,7 +445,7 @@ export class LiveStore {
     if (space !== undefined && space !== before) this.#options.onSpace?.(space);
     // The cursor moved (a heartbeat moves only the cursor): own writes it covers settle.
     const settled = applied && this.#pending.feed(requests, this.#core.cursor);
-    if (!reset && changes.length === 0 && !settled) {
+    if (!reset && changes.length === 0 && !settled && !named) {
       if (phase !== undefined) this.set({ phase });
       return ended;
     }

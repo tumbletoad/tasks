@@ -4,8 +4,9 @@
 // reads, from what a real app server said (fixtures/codex-app-server).
 //
 // - Start: `initialize`, `initialized`, `thread/start` with the permission's approval policy and
-//   sandbox and TTasks's own tools in the thread's configuration (the person's other tools stay as
-//   they are), then `turn/start` with the request. The request goes over the protocol, never on a
+//   sandbox, the run's model when it names one, and TTasks's own tools in the thread's
+//   configuration (the person's other tools stay as they are), then `turn/start` with the request
+//   and the run's effort level when it names one. The request goes over the protocol, never on a
 //   command line. The thread works in the server's own folder, the run's: a `cwd` in
 //   `thread/start` makes Codex record a git folder as trusted in the person's own settings when
 //   the run may write there.
@@ -33,6 +34,7 @@
 //   turn yet, the work ends at once.
 import {
   ANSWER_CAP_BYTES,
+  MODEL_ID,
   TEXT_CAP_BYTES,
   type AppToolsState,
   type OutcomeReason,
@@ -93,6 +95,9 @@ export interface CodexSession {
   /** The person's request, sent as the turn's input. */
   readonly request: string;
   readonly permission: RunPermission;
+  /** The model and its effort level the run names; without, the person's own Codex setup's. */
+  readonly model?: string;
+  readonly effort?: string;
   readonly tools?: CodexTools;
   /** How long each start-up call may take. Default: 60 s. */
   readonly startMs?: number;
@@ -852,6 +857,7 @@ export function codexDriver(session: CodexSession): OpenDriver {
             rpc.request("thread/start", {
               approvalPolicy: policy.approvalPolicy,
               sandbox: policy.sandbox,
+              ...(session.model === undefined ? {} : { model: session.model }),
               ...(config === undefined ? {} : { config }),
             }),
             startMs,
@@ -862,6 +868,16 @@ export function codexDriver(session: CodexSession): OpenDriver {
         if (state.thread === null) {
           state.thread = id;
           report({ kind: "native-id", id });
+        }
+        // Only the answer names the model, also when `thread/started` named the thread first.
+        const model = string(thread?.["model"]);
+        if (model !== undefined && MODEL_ID.test(model)) {
+          const effort = session.effort ?? string(thread?.["reasoningEffort"]) ?? null;
+          report({
+            kind: "model",
+            model,
+            effort: effort !== null && MODEL_ID.test(effort) ? effort : null,
+          });
         }
         if (state.stopping || done) return;
         const elsewhere = await outside(
@@ -878,6 +894,7 @@ export function codexDriver(session: CodexSession): OpenDriver {
             rpc.request("turn/start", {
               threadId: id,
               input: [{ type: "text", text: session.request, text_elements: [] }],
+              ...(session.effort === undefined ? {} : { effort: session.effort }),
             }),
             startMs,
           ),

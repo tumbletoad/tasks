@@ -294,6 +294,10 @@ lists only what is built; each section ends with its limits.
 ## Background runs
 
 - Only you start a run, yourself or through a routine you made.
+- A run works on the model you chose, else on the app's default, and its line names the model the
+  app said it ran on. To list an app's models, TTasks asks the app itself, as that app entry's
+  account, at most every half hour while the page is open: the ask starts no conversation and adds
+  nothing to the app's history.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
   only the blank lines and spaces around it and invisible characters go. The composer clears only if
   it still holds what you sent.

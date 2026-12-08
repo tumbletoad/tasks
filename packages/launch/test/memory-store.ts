@@ -180,6 +180,8 @@ export class MemoryExecutionStore implements ExecutionStore {
       briefHash: input.briefHash,
       permission: input.permission,
       limits: input.limits,
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
       state: "queued",
       reason: null,
       attempt: 1,

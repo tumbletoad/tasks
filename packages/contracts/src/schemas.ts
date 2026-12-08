@@ -520,8 +520,10 @@ export const CompactTaskRow = z.strictObject({
     .strictObject({
       open: z.string().describe("The instance of its newest Open that was not refused").optional(),
       run: z.string().describe("The instance of its newest run").optional(),
+      model: z.string().describe("The model its newest run named").optional(),
+      effort: z.string().describe("The effort level its newest run named").optional(),
     })
-    .describe("The agent instances it was last opened in and last ran with")
+    .describe("The agent instances it was last opened in and ran with, and that run's model")
     .optional(),
   questions: WaitingQuestions,
   questions_more: Count.describe("How many more questions wait").optional(),
