@@ -228,6 +228,7 @@ const runCreate: Run = (tx, input) => {
         limits: input["limits"],
         ...(input["model"] === undefined ? {} : { model: input["model"] }),
         ...(input["effort"] === undefined ? {} : { effort: input["effort"] }),
+        ...(input["options"] === undefined ? {} : { options: input["options"] }),
         ...(due === undefined ? {} : { due_at: due }),
         ...(replies.length === 0 ? {} : { replies }),
       }),

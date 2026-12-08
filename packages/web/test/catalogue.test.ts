@@ -59,6 +59,8 @@ const SAMPLE = {
   author: "Codex",
   label: "Claude Code",
   model: "model-small",
+  mode: "background run",
+  given: "read_only",
   agent: "Claude Code · work",
   reason: "no terminal",
   words: "agent exited",

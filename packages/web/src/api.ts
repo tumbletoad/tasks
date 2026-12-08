@@ -11,7 +11,7 @@
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
 import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
-import type { LastUsed } from "@ttasks/contracts/runs";
+import type { LastUsed, RunOptions, RunPermission } from "@ttasks/contracts/runs";
 import { TOKEN_SHAPE } from "./stored.ts";
 
 /** The headers the service reads (its http/app.ts): names from the identifier, never a display name. */
@@ -41,6 +41,12 @@ export interface Run {
   /** The model it ran with, as its program said, else the one it named; none: not known. */
   readonly model?: string;
   readonly effort?: string;
+  /** The options it asked for, an option asked off included. */
+  readonly options?: RunOptions;
+  /** Whether it ran fast, as its program said; absent where it did not say. */
+  readonly fast?: boolean;
+  /** The access it had. */
+  readonly permission: RunPermission;
   readonly state: string;
   readonly reason: string | null;
   /** Why a queued run waits. */
@@ -851,6 +857,8 @@ export class Api {
       readonly instance: string;
       readonly model?: string | undefined;
       readonly effort?: string | undefined;
+      readonly options?: RunOptions | undefined;
+      readonly permission?: RunPermission | undefined;
     },
     id: string,
     text?: string,
@@ -860,6 +868,8 @@ export class Api {
       instance: agent.instance,
       ...(agent.model === undefined ? {} : { model: agent.model }),
       ...(agent.effort === undefined ? {} : { effort: agent.effort }),
+      ...(agent.options === undefined ? {} : { options: agent.options }),
+      ...(agent.permission === undefined ? {} : { permission: agent.permission }),
       request_id: id,
       ...(text === undefined || text.trim() === "" ? {} : { text }),
     });

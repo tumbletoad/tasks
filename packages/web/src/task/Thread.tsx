@@ -27,7 +27,7 @@ import { AppMark } from "../app/AppMark.tsx";
 import { ViewIcon } from "../app/Icons.tsx";
 import { useList, useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
-import { modelName } from "../row/launch.ts";
+import { modelName, wordsFor } from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { TEXT_MAX, type TextPart } from "../unsent.ts";
@@ -35,7 +35,7 @@ import type { DetailLog, DetailNote, Edited, TaskChange } from "./detail.ts";
 import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { Asked, RunBody } from "./RunBody.tsx";
-import { runLabel } from "./runs.ts";
+import { runGiven, runLabel } from "./runs.ts";
 import { KeptWords, LOG_MAX, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
 
 const styles = classes(css, [
@@ -146,6 +146,8 @@ interface Item {
   readonly mark: ActorMark;
   readonly who: string;
   readonly mode?: string;
+  /** What the options and access the mode names did, shown on hovering it. */
+  readonly modeTip?: string;
   readonly text: string;
   /** Plain text (a receipt's words), or the Markdown of a note or a log entry. */
   readonly markdown: boolean;
@@ -413,12 +415,18 @@ export function Thread({
   for (const run of runs) {
     const instance = instances.find((i) => i.key === run.instance);
     const label = runLabel(run, instances);
+    const given = runGiven(run);
     items.push({
       key: `u:${run.id}`,
       at: run.queued_at,
       who: label,
       mark: instance ?? { letters: initials(label) },
-      mode:
+      ...(given.length === 0
+        ? {}
+        : { modeTip: given.map(({ tip }) => t(tip, wordsFor(instance))).join(" ") }),
+      mode: given.reduce(
+        (mode, { given: one }) =>
+          t("thread.runGiven", { mode, given: t("thread.given", { given: one }) }),
         run.model === undefined
           ? t("thread.run")
           : run.effort === undefined
@@ -427,6 +435,7 @@ export function Thread({
                 model: modelName(instance, run.model),
                 effort: run.effort,
               }),
+      ),
       text: "",
       markdown: false,
       kind: "run",
@@ -447,7 +456,7 @@ export function Thread({
       key: `c:${like}:${String(count)}`,
       at: Date.parse(change.at),
       who: actorShown(change.by, instances, t).who,
-      mark: "",
+      mark: { letters: "" },
       text: "",
       markdown: false,
       kind: "change",
@@ -758,7 +767,7 @@ function EntryLine({
           <span className={styles.who} dir="auto">
             {item.who}
           </span>
-          {item.mode === undefined ? null : <span>{item.mode}</span>}
+          {item.mode === undefined ? null : <span title={item.modeTip}>{item.mode}</span>}
           {time === undefined ? null : (
             <time className={styles.when} dateTime={new Date(item.at).toISOString()}>
               {time}

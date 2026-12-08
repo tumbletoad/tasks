@@ -4,8 +4,9 @@
 // words are the catalogue's.
 import { actorOf, instanceName } from "../actor.ts";
 import { Refused, type Run } from "../api.ts";
-import type { Instance } from "@ttasks/contracts/runs";
+import { DEFAULT_RUN_PERMISSION, optionsOn, type Instance } from "@ttasks/contracts/runs";
 import type { MessageId } from "../i18n/intl.tsx";
+import { ACCESS_WORDS, OPTION_WORDS } from "../row/launch.ts";
 import type { MarkerFact, Msg } from "../row/model.ts";
 import type { RowQuestion, RowRan, RowRun } from "@ttasks/client/store";
 
@@ -342,6 +343,19 @@ const REFUSALS: ReadonlySet<string> = new Set([
   "runs_unavailable",
   "not_served",
 ]);
+
+/**
+ * What a run was given that its line names beyond its model: the options that were on, and its
+ * access when it was not full access, each as `thread.given` selects it and with what it did.
+ */
+export const runGiven = (
+  run: Run,
+): readonly { readonly given: string; readonly tip: MessageId }[] => [
+  ...optionsOn(run).map((option) => ({ given: option, tip: OPTION_WORDS[option].tip })),
+  ...(run.permission === DEFAULT_RUN_PERMISSION
+    ? []
+    : [{ given: run.permission.replace("-", "_"), tip: ACCESS_WORDS[run.permission].tip }]),
+];
 
 /** The instances that can run, the default first: the first of them in the space's order. */
 export const runners = (instances: readonly Instance[]): Instance[] =>

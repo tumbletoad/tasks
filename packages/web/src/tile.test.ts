@@ -1,7 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { Latest } from "./latest.ts";
 import type { Instance } from "@ttasks/contracts/runs";
-import { agentFor, busyByTask, tileClick, tileState } from "./row/launch.ts";
+import {
+  afterRun,
+  agentFor,
+  busyByTask,
+  picked,
+  replyChoice,
+  runAgent,
+  runFor,
+  sameLast,
+  startsRun,
+  tileClick,
+  tileState,
+} from "./row/launch.ts";
 import type { TaskRow } from "@ttasks/client/store";
 
 describe("[A5.3.6.web.tile] the launch tile's states and clicks", () => {
@@ -70,6 +82,112 @@ describe("[A5.3.6.web.tile] the agent a task's Open uses by default", () => {
     expect(agentFor(list, "open", task(), space)?.key).toBe("t3-codex");
     expect(agentFor(list, "open", task({ open: "codex" }), space)?.key).toBe("codex");
     expect(agentFor(list, "open", task({ open: "claude-old" }), {})?.key).toBe("codex");
+  });
+});
+
+describe("[A5.3.6.web.run-options] what Run remembers of the options and access", () => {
+  const claude: Instance = {
+    key: "claude",
+    app: "Claude Code",
+    label: "Claude Code",
+    target: "claude-cli",
+    runs: true,
+    models: [
+      { id: "model-large", name: "Large", options: { fast: false, ultracode: false } },
+      { id: "model-small", name: "Small", options: { ultracode: false } },
+    ],
+  };
+  const last = {
+    run: "claude",
+    model: "model-large",
+    options: { fast: true, ultracode: true },
+    permission: "read-only",
+  } as const;
+
+  test("the task's last run's options and access come back while its model offers them", () => {
+    expect(runFor([claude], { last }, {})).toEqual({
+      instance: claude,
+      model: "model-large",
+      options: { fast: true, ultracode: true },
+      permission: "read-only",
+    });
+    // A model that no longer offers fast drops it without a word; the access always stays.
+    const fewer = {
+      ...claude,
+      models: [{ id: "model-large", name: "Large", options: { ultracode: false } }],
+    };
+    expect(runFor([fewer], { last }, {})).toEqual({
+      instance: fewer,
+      model: "model-large",
+      options: { ultracode: true },
+      permission: "read-only",
+    });
+    // A model that is gone goes with its options, and the run keeps its access.
+    expect(runFor([{ ...claude, models: [] }], { last }, {})).toEqual({
+      instance: { ...claude, models: [] },
+      permission: "read-only",
+    });
+  });
+
+  test("another model picked in Run's menu keeps the access, and the options that model offers", () => {
+    const choice = runFor([claude], { last }, {});
+    if (choice === undefined) throw new Error("no choice");
+    expect(picked(choice, claude, "model-small")).toEqual({
+      instance: claude,
+      model: "model-small",
+      options: { ultracode: true },
+      permission: "read-only",
+    });
+    expect(afterRun({ open: "codex" }, picked(choice, claude, "model-small"))).toEqual({
+      open: "codex",
+      run: "claude",
+      model: "model-small",
+      options: { ultracode: true },
+      permission: "read-only",
+    });
+    // A model the list knows that offers no options keeps none of the earlier switches.
+    const bare = { ...claude, models: [{ id: "model-bare", name: "Bare" }] };
+    expect(picked(choice, bare, "model-bare")).toEqual({
+      instance: bare,
+      model: "model-bare",
+      permission: "read-only",
+    });
+  });
+
+  test("a task keeps its access when its last instance is gone, and has the space's when it never ran", () => {
+    const codex: Instance = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      target: "codex-cli",
+      runs: true,
+    };
+    expect(runFor([codex], { last }, {})).toEqual({ instance: codex, permission: "read-only" });
+    expect(runFor([codex], {}, { run: "claude", permission: "auto-edit" })).toEqual({
+      instance: codex,
+      permission: "auto-edit",
+    });
+  });
+
+  test("a reply runs as the run whose question it answers: its model, options, an option off included, and access", () => {
+    const asking = {
+      model: "model-large",
+      effort: "low",
+      options: { fast: false, ultracode: true },
+      permission: "read-only",
+    } as const;
+    expect(runAgent(replyChoice(claude, asking))).toEqual({
+      instance: "claude",
+      ...asking,
+    });
+  });
+
+  test("a choice changed only in its access or one option is another choice, and a queued run is what the choice may follow", () => {
+    expect(sameLast(last, { ...last, options: { fast: true, ultracode: true } })).toBe(true);
+    expect(sameLast(last, { ...last, permission: "full-access" })).toBe(false);
+    expect(sameLast(last, { ...last, options: { fast: true } })).toBe(false);
+    expect(startsRun({ type: "run", created: true })).toBe(true);
+    expect(startsRun({ type: "run", created: false })).toBe(false);
   });
 });
 

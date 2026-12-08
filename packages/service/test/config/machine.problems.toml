@@ -52,7 +52,7 @@ label = "x"
 id = "bad-perm"
 target = "codex-cli"
 label = "x"
-run_permission = "SENTINEL-yolo"
+open_permission = "SENTINEL-yolo"
 exec = "SENTINEL-relative-exec"
 
 [[instance]]

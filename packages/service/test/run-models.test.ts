@@ -19,7 +19,6 @@ const CODEX: Instance = {
   configHome: undefined,
   env: { CODEX_HOME: "/home/a/.codex-work" },
   openPermission: "inherit",
-  runPermission: "inherit",
   extraArgs: [],
   viaLoginShell: false,
   remoteAllowed: false,

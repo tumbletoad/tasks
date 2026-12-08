@@ -513,6 +513,7 @@ A4.3.11.run.brief-node
 A4.3.11.run.door
 A4.3.11.run.door-claude
 A4.3.11.run.logged-question
+A4.3.11.run.options
 A4.3.11.run.reply-brief
 A4.3.11.run.reply-kept
 A4.3.11.run.reply-quoted
@@ -699,6 +700,7 @@ A5.3.6.http.row-children
 A5.3.6.web.draft-mark
 A5.3.6.web.render-row
 A5.3.6.web.row-columns
+A5.3.6.web.run-options
 A5.3.6.web.tile
 A5.3.7.e2e.card-controls
 A5.3.7.e2e.effort-scales
@@ -990,6 +992,7 @@ M6.page.e2e.needs-nodes
 M6.page.e2e.open-other-space
 M6.page.e2e.refused
 M6.page.e2e.run
+M6.page.e2e.run-access
 M6.page.e2e.run-ends
 M6.page.e2e.run-finished
 M6.page.e2e.run-node
@@ -1004,6 +1007,7 @@ M6.page.run-continue
 M6.page.run-feed
 M6.page.run-finished
 M6.page.run-follow
+M6.page.run-given
 M6.page.run-once
 M6.page.run-row
 M6.page.run-view

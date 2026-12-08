@@ -44,6 +44,10 @@ import {
   busyByTask,
   folderRefusal,
   MARKER_REASONS,
+  runAgent,
+  runAsked,
+  sameLast,
+  startsRun,
   type BusyOf,
   type Cannot,
   type FolderRefusal,
@@ -242,14 +246,7 @@ export function TaskList({
   /** The agents the space last opened a task in and ran one with here: Open's and Run's default. */
   const [last, setLast] = useState<LastUsed>({});
   const used = useCallback((next: LastUsed) => {
-    setLast((before) =>
-      before.open === next.open &&
-      before.run === next.run &&
-      before.model === next.model &&
-      before.effort === next.effort
-        ? before
-        : next,
-    );
+    setLast((before) => (sameLast(before, next) ? before : next));
   }, []);
   /** Why an instance refused its last Open from here: its menu item says so until one goes through. */
   const [cannot, setCannot] = useState<Cannot>(new Map());
@@ -490,12 +487,15 @@ export function TaskList({
 
   // A launch event refreshes what busies the agent apps, for every row, and the receipts of its
   // task, which the tab follows from then on: a tile mirrors a launch made in another tab or at the
-  // terminal. A run event refreshes the runs of a task the tab follows: every tab, and a reload,
+  // terminal. A new run refreshes the space's last choice with them, so Run follows a run started
+  // elsewhere. A run event refreshes the runs of a task the tab follows: every tab, and a reload,
   // shows a run as the service has it. A fresh snapshot refreshes all.
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
-        if (reset || changes.some((change) => change.type === "launch")) loadBusy();
+        if (reset || changes.some((change) => change.type === "launch" || startsRun(change))) {
+          loadBusy();
+        }
         const named = new Set<string>(reset ? watched.current : []);
         const ran = new Set<string>(reset ? watched.current : []);
         for (const change of changes) {
@@ -1040,12 +1040,11 @@ export function TaskList({
       // service gives that run back instead of starting a second.
       run: (task, choice, text) => {
         watched.current.add(task.id);
-        const { instance, model, effort } = choice;
-        const asked = `${instance.key}\n${model ?? ""}\n${effort ?? ""}\n${text ?? ""}`;
+        const { instance } = choice;
         const name = runName(live.spaceId ?? "", task.id);
-        const id = unansweredRuns.idFor(name, asked);
+        const id = unansweredRuns.idFor(name, runAsked(choice, text));
         return api
-          .startRun(task.id, { instance: instance.key, model, effort }, id, text)
+          .startRun(task.id, runAgent(choice), id, text)
           .then((run) => {
             const again = unansweredRuns.again(name, id);
             unansweredRuns.answered(name, id);
