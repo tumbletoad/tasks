@@ -57,6 +57,7 @@ A1.5.errors.codes
 A1.5.history.across-restart
 A1.5.history.runs
 A1.5.ids.property
+A1.5.migration.attachments
 A1.5.migration.barrier
 A1.5.migration.proven-barrier
 A1.5.migration.rehearsal

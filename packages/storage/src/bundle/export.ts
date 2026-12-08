@@ -5,7 +5,7 @@
 //   export.json      what the bundle is (export-file.ts), with every other file's size and SHA-256
 //   space.json       the snapshot's manifest
 //   space.db         the snapshot, as for a backup, vacuumed
-//   attachments/…    exactly the blobs the snapshot's live attachment rows name
+//   attachments/…    exactly the blobs the snapshot's attachment rows name
 //   data.jsonl       with `withJsonl`: every table, one record per line (jsonl.ts)
 //
 // 0. Before anything is written, on the space's own read-only connection: the revision is one this
@@ -406,13 +406,13 @@ function checkSource(
   return productTables(checked, steps, userVersion) ?? [];
 }
 
-/** The total size of the live attachment rows' blobs, each blob once. */
+/** The total size of the files the attachment rows name, each file once. */
 function liveAttachmentBytes(conn: Connection, tables: readonly ProductTable[]): number {
   if (!tables.some((table) => table.name === "attachments")) return 0;
   const total = conn
     .prepare(
       "SELECT coalesce(sum(size), 0) AS n FROM " +
-        "(SELECT DISTINCT sha256, size FROM attachments WHERE deleted_at IS NULL)",
+        "(SELECT DISTINCT sha256, size FROM attachments)",
     )
     .get()?.["n"];
   return inRange(total, "count") ? total : 0;
@@ -468,7 +468,7 @@ function prepareSnapshot(
   for (const path of [`${db}-wal`, `${db}-shm`]) removeQuietly(path);
 }
 
-/** A live attachment row's blob: its hash and size. */
+/** An attachment row's file: its hash and size. */
 interface Blob {
   sha256: string;
   size: number;
@@ -493,7 +493,7 @@ class Findings {
 
 /**
  * The secret scan of every text value of the product's tables in the snapshot (writing data.jsonl
- * in the same pass when asked, at most `jsonl.maxBytes`), and the blobs its live attachment rows
+ * in the same pass when asked, at most `jsonl.maxBytes`), and the files its attachment rows
  * name.
  */
 function scanSnapshot(
@@ -518,7 +518,7 @@ function scanSnapshot(
     const rows = conn
       .prepare(
         "SELECT sha256, max(size) AS size, min(size) AS least FROM attachments " +
-          "WHERE deleted_at IS NULL GROUP BY sha256 ORDER BY sha256",
+          "GROUP BY sha256 ORDER BY sha256",
       )
       .all<{ sha256: unknown; size: unknown; least: unknown }>();
     return rows.map((row) => {
@@ -562,7 +562,7 @@ function realOf(path: string): string {
 }
 
 /**
- * Opens the file of a live attachment row for reading: the regular file at
+ * Opens the file of an attachment row for reading: the regular file at
  * `attachments/sha256/<first two hex>/<hash>` of the space itself, reached through no link, in no
  * secrets folder, of the row's size. The checks hold for the file the descriptor reads: the path
  * resolves to the space's own place before and after the open, and the opened file is the one at

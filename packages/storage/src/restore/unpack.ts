@@ -14,7 +14,7 @@
 // table), its space row holds at most SPACE_ROW_MAX_BYTES, the revision is one this build knows and
 // not newer, the space's format is its
 // revision's, and its tables, indexes and views are exactly its revision's (backup/snapshot.ts
-// requireOwnSchema). A bundle's live attachment rows must each have their blob, with the row's size.
+// requireOwnSchema). A bundle's attachment rows must each have their file, with the row's size.
 import { basename, dirname, join } from "node:path";
 import { misuse, StorageError } from "../errors.ts";
 import { removeQuietly } from "../files.ts";
@@ -294,7 +294,7 @@ function acceptRestored(
 }
 
 /**
- * Every live attachment row's blob is in the bundle, with the row's size (read.ts checked that
+ * Every attachment row's file is in the bundle, with the row's size (read.ts checked that
  * each blob's content is the hash its name and its row carry).
  */
 function checkAttachments(
@@ -313,7 +313,7 @@ function checkAttachments(
         .get()?.["n"] === 1;
     if (!has) return;
     for (const row of conn
-      .prepare("SELECT DISTINCT sha256, size FROM attachments WHERE deleted_at IS NULL")
+      .prepare("SELECT DISTINCT sha256, size FROM attachments")
       .iterate<{ sha256: unknown; size: unknown }>()) {
       const hash = String(row.sha256);
       const path = `attachments/sha256/${hash.slice(0, 2)}/${hash}`;

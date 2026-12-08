@@ -16,3 +16,9 @@ export const USER_LIMITS = {
   url: 2_048,
   waitingOn: 80,
 } as const;
+
+/**
+ * The most one attached file may hold: the one limit a person meets when attaching. An export's
+ * archive holds a file to the same limit.
+ */
+export const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;

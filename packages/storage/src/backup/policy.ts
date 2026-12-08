@@ -25,6 +25,7 @@ import { dirname, resolve } from "node:path";
 import { Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
+import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
 import { StorageError } from "../errors.ts";
 import { createFileExact, FILE_MODE, fsError } from "../files.ts";
 
@@ -36,7 +37,7 @@ export interface BundlePolicy {
   maxEntries: number;
   /** `space.db`, uncompressed. It must also match its sidecar's size and SHA-256. */
   maxDatabaseBytes: number;
-  /** One attachment: the space's limit (default 25 MB), at most this. */
+  /** One attached file: the limit a person meets when attaching (ATTACHMENT_MAX_BYTES). */
   maxAttachmentBytes: number;
   /** `data.jsonl`. */
   maxJsonlBytes: number;
@@ -52,7 +53,7 @@ export interface BundlePolicy {
 export const BUNDLE_POLICY: Readonly<BundlePolicy> = Object.freeze({
   maxEntries: 1_000_000,
   maxDatabaseBytes: 16 * GIB,
-  maxAttachmentBytes: GIB,
+  maxAttachmentBytes: ATTACHMENT_MAX_BYTES,
   maxJsonlBytes: 16 * GIB,
   maxOtherFileBytes: 64 * MIB,
   maxTotalBytes: 64 * GIB,
