@@ -10,8 +10,9 @@
 //   twice.
 // - rescueSpace ("Rescue readable data"): every row that can still be read into
 //   `exchange/rescued/rescued-<utc>.jsonl` in the space folder, for review (bundle/jsonl.ts's
-//   format). The attached files stay where they are, in the folder's store; the report names
-//   each row read whose file is not there whole. A space its service has open is read as a backup
+//   format). The attached files the rows name are copied beside them, into a store of their own
+//   (`rescued-<utc>-files/`, by hash as the rows name them); the report names each file it could
+//   not copy. A space its service has open is read as a backup
 //   reads it: one read transaction on a read-only connection beside the writer, one consistent
 //   moment. RESCUE NEVER OPENS A DAMAGED ORIGINAL THAT NOTHING HAS OPEN: opening a database,
 //   read-only too, can play a rollback journal back or leave files beside it, and the journal can
@@ -70,7 +71,7 @@ import { utcStamp } from "../backup/sidecar.ts";
 import { productTables, type ProductTable } from "../backup/snapshot.ts";
 import { writeJsonl, type JsonlReport } from "../bundle/jsonl.ts";
 import { missingFiles, namedFiles } from "../attachments/named.ts";
-import { holdsWhole } from "../attachments/store.ts";
+import { fillStore } from "../attachments/store.ts";
 import { backupFault } from "./fault.ts";
 import {
   restoreBackupWith,
@@ -233,7 +234,9 @@ export interface RescueRecord extends JsonlReport {
    * keeps it from saying which space it holds, so the rows may be another space's.
    */
   identity: "confirmed" | "unconfirmed";
-  /** The rows read whose file the space folder no longer holds whole, by name. */
+  /** The folder beside the rows that holds their files by hash, when any was copied. */
+  files?: string;
+  /** The rows read whose file was not copied: lost from the space, or no room left; by name. */
   missing: MissingFile[];
 }
 
@@ -446,28 +449,43 @@ function writeRescue(
 ): RescueRecord {
   const identity = identityOf(conn, options.spaceId);
   const tables = rescueTables(checked, conn, options.steps ?? SCHEMA_STEPS);
-  const file = join(place.out, `rescued-${utcStamp(place.now)}.jsonl`);
+  const stamp = utcStamp(place.now);
+  const file = join(place.out, `rescued-${stamp}.jsonl`);
   // Created exclusively: a file already there is refused and stays. One cut short by a failure
   // stays too, with the rows it holds: nothing a rescue wrote is removed.
   const report = writeJsonl(conn, file, tables, { tolerant: true, maxBytes: place.maxBytes });
-  return { file, identity, ...report, missing: missingInSpace(conn, place.space) };
+  const files = join(place.out, `rescued-${stamp}-files`);
+  return { file, identity, ...report, ...rescueFiles(conn, place.space, files, options) };
 }
 
 /**
- * The attachment rows whose file the store of the space folder `space` lacks whole. Rows that do
- * not read name nothing here: the report already names their table.
+ * Copies each file the rows name from the store of the space folder `space` into a store of its
+ * own at `to`, beside the rows, while the disk keeps its reserve: the files the rows name by
+ * hash, `to` when any was copied, and each file not copied, by name. Rows that do not read name
+ * nothing here: the report already names their table.
  */
-function missingInSpace(conn: Connection, space: string): MissingFile[] {
+function rescueFiles(
+  conn: Connection,
+  space: string,
+  to: string,
+  options: RescueOptions,
+): { files?: string; missing: MissingFile[] } {
+  let named;
   try {
-    const lost = namedFiles(conn).filter((f) => !holdsWhole(space, f.sha256, f.size));
-    return missingFiles(
-      conn,
-      lost.map((f) => f.sha256),
-    );
+    named = namedFiles(conn);
   } catch (error) {
-    if (backupFault(error) === "damaged") return [];
+    if (backupFault(error) === "damaged") return { missing: [] };
     throw error;
   }
+  const left: string[] = [];
+  let copied = false;
+  for (const f of named) {
+    const free = (options.freeBytes ?? freeBytes)(existingFolder(to));
+    const room = f.size <= free - BUNDLE_POLICY.freeSpaceReserveBytes;
+    if (room && fillStore(space, to, f.sha256, f.size) === "copied") copied = true;
+    else left.push(f.sha256);
+  }
+  return { ...(copied ? { files: to } : {}), missing: missingFiles(conn, left) };
 }
 
 /**

@@ -253,13 +253,15 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
     expect(readFileSync(storedPath(folder, sha(INVOICE)))).toEqual(Buffer.from(INVOICE));
   });
 
-  test("rescue keeps the rows it reads and names each file the space no longer holds", async () => {
+  test("rescue copies the files its rows name beside them and names each it could not copy", async () => {
     const checked = await checkedDriver();
     const { folder } = await spaceWithFiles();
     writeFileSync(storedPath(folder, sha(INVOICE)), "cut");
     const rescued = rescueSpace(checked, folder);
     expect(rescued.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
     expect(readFileSync(rescued.file, "utf8")).toContain(sha(INVOICE));
+    expect(readFileSync(storedPath(rescued.files ?? "", sha(SCAN)))).toEqual(Buffer.from(SCAN));
+    expect(existsSync(storedPath(rescued.files ?? "", sha(INVOICE)))).toBe(false);
   });
 
   test("the backups' store is never pruned with the backups that named its files", async () => {

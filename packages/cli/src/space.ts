@@ -819,6 +819,9 @@ export async function spaceCommand(
             `Rescued ${str(rescue["rows"])} rows of ${str(rescue["tables"])} tables into ${str(rescue["file"])}\n`,
           );
           if (failed.length > 0) io.stdout(`Not read to the end: ${failed.join(", ")}\n`);
+          if (typeof rescue["files"] === "string") {
+            io.stdout(`Their attached files, by hash, are in ${rescue["files"]}\n`);
+          }
           printMissing(io, rescue["missing"], "The rescue leaves out");
           if (rescue["identity"] === "unconfirmed") {
             io.stdout(

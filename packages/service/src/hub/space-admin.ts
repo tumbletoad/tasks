@@ -130,6 +130,8 @@ export type AdminResult =
       readonly failed: readonly string[];
       /** Whether the database said it holds the space the rescue was for (rescue.ts). */
       readonly identity: "confirmed" | "unconfirmed";
+      /** The folder beside the rows that holds the files they name, when any was copied. */
+      readonly files?: string;
       /** The files the rescued rows name that could not be copied, by name. */
       readonly missing?: readonly string[];
     };

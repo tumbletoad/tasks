@@ -1076,6 +1076,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
                 rows: done.rows,
                 failed: done.failed,
                 identity: done.identity,
+                ...(done.files === undefined ? {} : { files: done.files }),
                 ...(done.missing === undefined ? {} : { missing: done.missing }),
               },
             }

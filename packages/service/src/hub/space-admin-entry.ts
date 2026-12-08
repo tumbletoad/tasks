@@ -132,6 +132,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
         rows: rescued.rows,
         failed: rescued.failed,
         identity: rescued.identity,
+        ...(rescued.files === undefined ? {} : { files: rescued.files }),
         ...missingNames(rescued.missing),
       };
     }
