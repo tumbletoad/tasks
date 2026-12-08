@@ -162,6 +162,16 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # TEMPORARY: remove this step when monitor-pin.json names the sums of TTAM's tagged release.
+      # Until that release exists the pin's address does not answer, so the archives of TTAM's
+      # release rehearsal go where the build looks before it downloads; it checks each against the
+      # pinned SHA-256 as always.
+      - name: TEMPORARY TTAM Core's archives from TTAM's release rehearsal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh run download 48024796612 --repo tumbletoad/ttam --name release --dir "$RUNNER_TEMP/work/cache/ttam-core-v0.1.0-alpha.1"
+
       - name: Build ${{ matrix.version }}
         env:
           VERSION: ${{ matrix.version }}
