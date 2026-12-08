@@ -25,6 +25,7 @@ import {
   RUN_EVIDENCE_ID,
   RUN_EVIDENCE_TEXT,
   MODEL_ID,
+  runOptionsOf,
   RUN_LIMIT_BOUNDS,
   RUN_PERMISSIONS,
   RUN_REQUEST_MAX_BYTES,
@@ -476,7 +477,7 @@ export function checkNewRun(value: unknown): NewRun {
   if (typeof value !== "object" || value === null) return refuseRun("", "Expected a run");
   const input = value as Record<string, unknown>;
   const { task, machine, instance, adapter, place, session, request, uploads, briefHash } = input;
-  const { permission, limits, model, effort, ...more } = input;
+  const { permission, limits, model, effort, options, ...more } = input;
   const known = new Set([
     "task",
     "machine",
@@ -530,6 +531,10 @@ export function checkNewRun(value: unknown): NewRun {
   if (uploads !== undefined && !Array.isArray(uploads)) {
     return refuseRun("uploads", "Expected a list of files");
   }
+  const switched = options === undefined ? undefined : runOptionsOf(options);
+  if (options !== undefined && switched === undefined) {
+    return refuseRun("options", "Expected run options on or off");
+  }
   return {
     task,
     machine,
@@ -546,6 +551,7 @@ export function checkNewRun(value: unknown): NewRun {
     limits: checkLimits(limits),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
+    ...(switched === undefined ? {} : { options: switched }),
   };
 }
 

@@ -129,8 +129,11 @@ export interface Usage {
 export type RunEvent =
   | { kind: "native-id"; id: string }
   | { kind: "session"; cwd: string | null; appTools: AppToolsState }
-  /** The model the agent works with, and its effort when the program says, as it names them. */
-  | { kind: "model"; model: string; effort: string | null }
+  /**
+   * The model the agent works with, and its effort when the program says, as it names them; `fast`
+   * whether it serves the run at its faster speed, when the program says.
+   */
+  | { kind: "model"; model: string; effort: string | null; fast: boolean | null }
   | { kind: "progress"; label: ProgressLabel }
   | { kind: "message"; text: string }
   /**
@@ -377,9 +380,37 @@ export function isRunReason(state: RunState, reason: unknown): reason is RunReas
 /** Whether entering `state` takes a reason code. */
 export const takesReason = (state: RunState): boolean => Object.hasOwn(RUN_REASONS, state);
 
-/** The permission modes a run may use: never `inherit`, which a run refuses. */
+/**
+ * The access a run may have: never `inherit`, which a run refuses. Each agent app that runs offers
+ * all of them, and each lets the run finish with no one to answer.
+ */
 export const RUN_PERMISSIONS = ["full-access", "auto-edit", "read-only"] as const;
 export type RunPermission = (typeof RUN_PERMISSIONS)[number];
+
+/** The access of a run that names none. */
+export const DEFAULT_RUN_PERMISSION: RunPermission = "full-access";
+
+/**
+ * What a run may switch on or off beyond its model and effort, in TTasks's own words: `fast`, the
+ * app's faster service; `ultracode`, Claude Code's standing workflow orchestration. A driver turns
+ * each into its program's own arguments; the ID itself never becomes one.
+ */
+export const RUN_OPTIONS = ["fast", "ultracode"] as const;
+export type RunOption = (typeof RUN_OPTIONS)[number];
+
+/** Options on or off. On a run, a missing one is the app's own default. */
+export type RunOptions = Readonly<Partial<Record<RunOption, boolean>>>;
+
+/** Run options from a stored or sent value, or undefined when it is not one. */
+export function runOptionsOf(value: unknown): RunOptions | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value).filter(([, on]) => on !== undefined);
+  const known: readonly string[] = RUN_OPTIONS;
+  if (entries.some(([key, on]) => !known.includes(key) || typeof on !== "boolean")) {
+    return undefined;
+  }
+  return Object.fromEntries(entries);
+}
 
 /**
  * The kinds of an evidence value: an ID, a name as an agent program gives it (MODEL_ID), an instant
@@ -406,6 +437,8 @@ export const RUN_EVIDENCE_FIELDS = {
   /** The model the agent worked with and its effort, as the program reported them at its start. */
   model: "name",
   effort: "name",
+  /** `on` or `off`: whether the program said it serves the run at its faster speed. */
+  fast: "name",
 } as const satisfies Record<string, RunEvidenceKind>;
 
 export type RunEvidenceKey = keyof typeof RUN_EVIDENCE_FIELDS;
@@ -577,6 +610,8 @@ export interface NewRun {
   model?: string;
   /** The model's effort level the person chose (MODEL_ID); without it, the app's own. */
   effort?: string;
+  /** The options the person switched; without one, the app's own default. */
+  options?: RunOptions;
 }
 
 /** A file in the space's store a run's request carries: its hash, size and the name it shows. */
@@ -602,9 +637,10 @@ export interface RunRecord {
   briefHash: string;
   permission: RunPermission;
   limits: RunLimits;
-  /** The model and effort it was asked to run with (NewRun); the evidence says what ran. */
+  /** The model, effort and options it was asked to run with (NewRun); the evidence says what ran. */
   model?: string;
   effort?: string;
+  options?: RunOptions;
   /** The time of its routine the run is for (ms since 1970), on a tree space. */
   dueAt?: number;
   state: RunState;
@@ -623,17 +659,41 @@ export interface RunRecord {
   version: number;
 }
 
-/**
- * The model and effort level a run worked with: as its program reported them at its start, else
- * as the run named them. None of either: the app's own, not reported.
- */
-export function ranWith(run: Pick<RunRecord, "model" | "effort" | "evidence">): {
+/** What a run was given, as a page or a command shows it. */
+export interface RanWith {
   model?: string;
   effort?: string;
-} {
-  const model = run.evidence.model ?? run.model;
-  const effort = run.evidence.effort ?? run.effort;
-  return { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
+  /** The options the run asked for, an option asked off included. */
+  options?: RunOptions;
+  /** Whether it ran fast, as its program reported; absent where the program did not say. */
+  fast?: boolean;
+  permission: RunPermission;
+}
+
+/**
+ * What a run worked with: the model and its effort as its program reported them at its start,
+ * else as the run asked; the options it asked for, and whether it ran fast where the program said;
+ * its access. No model or effort: the app's own, not reported.
+ */
+export function ranWith(
+  run: Pick<RunRecord, "model" | "effort" | "options" | "permission" | "evidence">,
+): RanWith {
+  const { evidence } = run;
+  const model = evidence.model ?? run.model;
+  const effort = evidence.effort ?? run.effort;
+  return {
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(run.options === undefined ? {} : { options: run.options }),
+    ...(evidence.fast === undefined ? {} : { fast: evidence.fast === "on" }),
+    permission: run.permission,
+  };
+}
+
+/** The options that were on in a run: fast as its program reported it, else as asked. */
+export function optionsOn(ran: Pick<RanWith, "options" | "fast">): RunOption[] {
+  const on: RunOptions = { ...ran.options, ...(ran.fast === undefined ? {} : { fast: ran.fast }) };
+  return RUN_OPTIONS.filter((option) => on[option] === true);
 }
 
 /** What a transition writes beside the state. */
@@ -656,6 +716,8 @@ export interface RunModel {
   readonly name: string;
   /** Its levels of reasoning effort (MODEL_ID each), when it has them. */
   readonly efforts?: readonly string[];
+  /** The options a run of it can switch, each with the app's own default; absent, none. */
+  readonly options?: RunOptions;
 }
 
 /** An instance as a page or an app shows it: its key, its app's target, and its name. */
@@ -681,24 +743,38 @@ export interface Instance {
 
 /**
  * The instances a space last opened a task in and ran one with on this machine, by key, and the
- * model and effort that run named.
+ * model, effort, options and access that run asked for.
  */
 export interface LastUsed {
   readonly open?: string;
   readonly run?: string;
   readonly model?: string;
   readonly effort?: string;
+  readonly options?: RunOptions;
+  readonly permission?: RunPermission;
 }
 
-/** A LastUsed from stored values: a model or effort level that is not one argument is left out. */
+/**
+ * A LastUsed from stored values: a model or effort level that is not one argument, and options or
+ * an access that are not ones a run takes, are left out.
+ */
 export const lastUsed = ({
   open,
   run,
   model,
   effort,
-}: Readonly<Record<string, unknown>>): LastUsed => ({
-  ...(typeof open === "string" ? { open } : {}),
-  ...(typeof run === "string" ? { run } : {}),
-  ...(typeof model === "string" && MODEL_ID.test(model) ? { model } : {}),
-  ...(typeof effort === "string" && MODEL_ID.test(effort) ? { effort } : {}),
-});
+  options,
+  permission,
+}: Readonly<Record<string, unknown>>): LastUsed => {
+  const switched = runOptionsOf(options);
+  return {
+    ...(typeof open === "string" ? { open } : {}),
+    ...(typeof run === "string" ? { run } : {}),
+    ...(typeof model === "string" && MODEL_ID.test(model) ? { model } : {}),
+    ...(typeof effort === "string" && MODEL_ID.test(effort) ? { effort } : {}),
+    ...(switched === undefined || Object.keys(switched).length === 0 ? {} : { options: switched }),
+    ...((RUN_PERMISSIONS as readonly unknown[]).includes(permission)
+      ? { permission: permission as RunPermission }
+      : {}),
+  };
+};

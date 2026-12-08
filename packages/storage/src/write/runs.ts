@@ -31,9 +31,10 @@ interface RunSpec {
   brief_hash: string;
   permission: string;
   limits: RunLimitsRow;
-  /** The model and effort level the run was asked for; absent, the app's own. */
+  /** The model, effort level and options the run was asked for; absent, the app's own. */
   model?: string;
   effort?: string;
+  options?: Record<string, boolean>;
 }
 
 /** A run's final outcome (its `result` column), written once, entering a final state. */

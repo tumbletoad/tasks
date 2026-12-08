@@ -13,7 +13,13 @@ import {
 } from "@ttasks/contracts/runs";
 import type { ConnectionClass } from "../local/index.ts";
 import type { UsableSpace } from "../ops/index.ts";
-import { runAnswer, type RunLive, type RunService } from "./service.ts";
+import {
+  askedOptions,
+  askedPermission,
+  runAnswer,
+  type RunLive,
+  type RunService,
+} from "./service.ts";
 
 export interface RunVerbsHost {
   readonly runs: RunService;
@@ -117,11 +123,15 @@ export function runVerbs(
       const instance = text(params, "instance");
       const model = modelText(params, "model");
       const effort = modelText(params, "effort");
+      const options = askedOptions(params["options"]);
+      const permission = askedPermission(params["permission"]);
       const run = await host.runs.queueTask(served.id, {
         task,
         ...(instance === undefined ? {} : { instance }),
         ...(model === undefined ? {} : { model }),
         ...(effort === undefined ? {} : { effort }),
+        ...(options === undefined ? {} : { options }),
+        ...(permission === undefined ? {} : { permission }),
         request,
         requestId,
       });

@@ -206,7 +206,6 @@ export interface Instance {
   /** Per-child additions to the agent's environment. */
   readonly env: Readonly<Record<string, string>>;
   readonly openPermission: Permission;
-  readonly runPermission: Permission;
   readonly extraArgs: readonly string[];
   readonly viaLoginShell: boolean;
   /** Reserved for L1: may a command from another machine use this instance. v1 stores it. */
@@ -317,7 +316,6 @@ function readInstance(
   const env = r.stringTable("env", ENV_NAME) ?? {};
   checkInstanceEnv(r, env, platform);
   const openPermission = r.oneOf("open_permission", PERMISSIONS, "inherit");
-  const runPermission = r.oneOf("run_permission", PERMISSIONS, "inherit");
   const extraArgs = r.strings("extra_args") ?? [];
   const viaLoginShell = r.bool("via_login_shell", false);
   const remoteAllowed = r.bool("remote_allowed", false);
@@ -338,7 +336,6 @@ function readInstance(
     configHome,
     env,
     openPermission,
-    runPermission,
     extraArgs,
     viaLoginShell,
     remoteAllowed,

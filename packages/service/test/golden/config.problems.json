@@ -42,7 +42,6 @@
         "configHome": null,
         "env": {},
         "openPermission": "inherit",
-        "runPermission": "inherit",
         "extraArgs": [],
         "viaLoginShell": false,
         "remoteAllowed": false,
@@ -59,7 +58,6 @@
         "configHome": null,
         "env": {},
         "openPermission": "inherit",
-        "runPermission": "inherit",
         "extraArgs": [],
         "viaLoginShell": false,
         "remoteAllowed": false,
@@ -76,7 +74,6 @@
         "configHome": null,
         "env": {},
         "openPermission": "inherit",
-        "runPermission": "inherit",
         "extraArgs": [],
         "viaLoginShell": false,
         "remoteAllowed": false,
@@ -160,7 +157,7 @@
       "severity": "error"
     },
     {
-      "key": "instance[4].run_permission",
+      "key": "instance[4].open_permission",
       "code": "invalid_value",
       "severity": "error"
     },

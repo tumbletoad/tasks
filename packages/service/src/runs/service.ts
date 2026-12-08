@@ -10,13 +10,19 @@ import { dirname, join } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import {
+  DEFAULT_RUN_PERMISSION,
   FINAL_RUN_STATES,
   isOpenRun,
   normaliseRunText,
   RUN_LIMITS,
+  RUN_OPTIONS,
+  RUN_PERMISSIONS,
+  runOptionsOf,
   type NewRun,
   type RunLimits,
   type RunModel,
+  type RunOptions,
+  type RunPermission,
   type RunRecord,
   type RunUpload,
 } from "@ttasks/contracts/runs";
@@ -72,12 +78,11 @@ import {
   homeEvidence,
   runBriefHash,
   runFolder,
-  runPermission,
   workOn,
   type BuiltRun,
   type RunAgents,
 } from "./agent.ts";
-import { runAdapter, runsWith } from "./drivers.ts";
+import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
 import { InstanceModels } from "./models.ts";
 import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
@@ -90,7 +95,7 @@ const FILES_FOLDER = "files";
 const CONTINUE_STOP_MS = 120_000;
 
 /** What a start of the service may set for runs. Tests pass their process groups or times. */
-export interface RunOptions {
+export interface RunSetup {
   /** This platform's process groups. Default: the cgroup or job process groups (`processGroups()`). */
   readonly groups?: ProcessGroups;
   /** Where no process group can be made. Default: the agent's process tree as TTasks finds it. */
@@ -105,7 +110,7 @@ export interface RunOptions {
   readonly roundMs?: number | null;
 }
 
-export interface RunServiceOptions extends RunOptions {
+export interface RunServiceOptions extends RunSetup {
   /** This machine (`m_` ID). */
   readonly machine: string;
   /** The install's machine state folder: run folders go in `<state>/runs`. */
@@ -167,6 +172,37 @@ export interface RunRequest {
   /** The model and its effort level, as the instance's program names them; without, the app's own. */
   readonly model?: string;
   readonly effort?: string;
+  /** The options switched on or off; without one, the app's own default. */
+  readonly options?: RunOptions;
+  /** The run's access; without, full access. */
+  readonly permission?: RunPermission;
+}
+
+/** The options a start switches, each on or off, from what a caller sent. */
+export function askedOptions(value: unknown): RunOptions | undefined {
+  if (value === undefined || value === null) return undefined;
+  const options = runOptionsOf(value);
+  if (options === undefined) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not run options: ${RUN_OPTIONS.join(" and ")}, each on (true) or off (false).`,
+      data: { field: "options" },
+    });
+  }
+  return options;
+}
+
+/** The access a start asks for, from what a caller sent. */
+export function askedPermission(value: unknown): RunPermission | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!(RUN_PERMISSIONS as readonly unknown[]).includes(value)) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not an access a run can have: ${RUN_PERMISSIONS.join(", ")}.`,
+      data: { field: "permission" },
+    });
+  }
+  return value as RunPermission;
 }
 
 /** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
@@ -206,6 +242,12 @@ async function sameAsked(
   const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
   const sent = JSON.stringify((asked.uploads ?? []).map(named));
   if (JSON.stringify(files.map(named)) !== sent) return false;
+  if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
+  // An option the model did not offer was not stored: the stored ones are as asked.
+  const stored = run.options ?? {};
+  if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
+    return false;
+  }
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -593,13 +635,30 @@ export class RunService {
               folder.folder === undefined ? {} : { folder: folder.folder },
             );
     }
+    const adapter = runAdapter(instance);
+    const cannot = RUN_OPTIONS.find(
+      (o) => asked.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
+    );
+    if (cannot !== undefined) {
+      throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
+    }
+    // An option the model's known list does not offer goes, as the page drops it.
+    const listed =
+      asked.model === undefined
+        ? undefined
+        : this.models(instance.id)?.find((m) => m.id === asked.model);
+    const options = Object.fromEntries(
+      Object.entries(asked.options ?? {}).filter(
+        ([o]) => listed === undefined || Object.hasOwn(listed.options ?? {}, o),
+      ),
+    );
     const settings = this.#settings();
     const queued = await hosted.machine
       .queue(
         {
           task: task.id,
           instance: instance.id,
-          adapter: runAdapter(instance),
+          adapter,
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
           request: words ?? workOn(task.ref),
@@ -613,10 +672,11 @@ export class RunService {
             routine !== undefined,
             (asked.uploads?.length ?? 0) > 0,
           ),
-          permission: runPermission(instance),
+          permission: asked.permission ?? DEFAULT_RUN_PERMISSION,
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
           ...(asked.model === undefined ? {} : { model: asked.model }),
           ...(asked.effort === undefined ? {} : { effort: asked.effort }),
+          ...(Object.keys(options).length === 0 ? {} : { options }),
         },
         asked.requestId,
       )

@@ -20,6 +20,7 @@ import {
   APP_TOOLS_STATES,
   OUTCOME_REASONS,
   MODEL_ID,
+  runOptionsOf,
   RUN_ADAPTERS,
   RUN_CLEANUPS,
   RUN_EVIDENCE_FIELDS,
@@ -316,6 +317,7 @@ export class SpaceExecutionStore implements ExecutionStore {
       },
       ...(input.model === undefined ? {} : { model: input.model }),
       ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.options === undefined ? {} : { options: input.options }),
     });
     const id = result.results[0]?.id;
     if (result.error !== undefined || id === undefined) throw runRefusal(result);
@@ -558,6 +560,8 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
   const { model, effort } = spec;
   if (!optionalName(model)) return bad("model");
   if (!optionalName(effort)) return bad("effort");
+  const options = spec["options"] === undefined ? undefined : runOptionsOf(spec["options"]);
+  if (spec["options"] !== undefined && options === undefined) return bad("options");
   return {
     id: row.id,
     task: row.node_id,
@@ -576,6 +580,7 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
     },
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
+    ...(options === undefined ? {} : { options }),
     ...(typeof dueAt === "number" ? { dueAt } : {}),
     state,
     reason: reason as RunRecord["reason"],

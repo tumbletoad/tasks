@@ -182,6 +182,7 @@ export class MemoryExecutionStore implements ExecutionStore {
       limits: input.limits,
       ...(input.model === undefined ? {} : { model: input.model }),
       ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.options === undefined ? {} : { options: input.options }),
       state: "queued",
       reason: null,
       attempt: 1,

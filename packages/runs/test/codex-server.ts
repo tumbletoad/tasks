@@ -44,6 +44,8 @@ export interface FakeScenario {
   readonly pace?: number;
   /** `thread/started` comes before the `thread/start` answer, as a busy server may send it. */
   readonly startedFirst?: boolean;
+  /** `model/list` answers with the models it lists: one with a faster tier, one without. */
+  readonly models?: boolean;
   /** The server goes on after its stdin ended, as a server that hangs would. */
   readonly ignoreEnd?: boolean;
   /** The folder `thread/start` says the thread works in, in place of the recording's; null: none. */
@@ -107,6 +109,18 @@ export interface FakeCodex {
   readonly done: Promise<number>;
 }
 
+/** The models `model/list` answers with in a scenario that lists them, as Codex lists them. */
+const MODELS = [
+  {
+    model: "model-quick",
+    displayName: "Quick",
+    supportedReasoningEfforts: [],
+    serviceTiers: [{ id: "priority", name: "Fast" }],
+    defaultServiceTier: "default",
+  },
+  { model: "model-plain", displayName: "Plain", supportedReasoningEfforts: [], serviceTiers: [] },
+];
+
 /** Serves `scenario` on a pair of streams: the client's output in, its input out. */
 export function serveCodex(input: Readable, output: Writable, scenario: FakeScenario): FakeCodex {
   const lines = readFixture(scenario.fixture);
@@ -140,6 +154,8 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
   const ids = new Map<unknown, unknown>();
   /** TTasks's own server as the client's thread/start named it. */
   let tasksServer: Json | undefined;
+  /** The service tier the client's thread/start asked for, which its answer reports as Codex does. */
+  let tier: unknown;
   const finalItems = new Set<unknown>();
   let thread: unknown;
   let turn: unknown;
@@ -181,6 +197,10 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
       }
       return;
     }
+    if (scenario.models === true && message["method"] === "model/list") {
+      send({ id: message["id"], result: { data: MODELS, nextCursor: null } });
+      return;
+    }
     send({
       id: message["id"],
       error: { code: -32601, message: `Method not found: ${message["method"]}` },
@@ -201,6 +221,7 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
           const config = isObject(message["params"]) ? message["params"]["config"] : undefined;
           const entry = isObject(config) ? config["mcp_servers.ttasks"] : undefined;
           tasksServer = isObject(entry) ? entry : undefined;
+          tier = isObject(message["params"]) ? message["params"]["serviceTier"] : undefined;
         }
         if (method === scenario.stallAt) stalled = true;
         return true;
@@ -340,6 +361,9 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
       }
       if (message["method"] === "turn/completed") await heldWhile(scenario.holdWhile);
       const result = isObject(message["result"]) ? message["result"] : undefined;
+      if (typeof tier === "string" && result !== undefined && "serviceTier" in result) {
+        result["serviceTier"] = tier === "fast" ? "priority" : tier;
+      }
       if (scenario.startedFirst === true && isObject(result?.["thread"])) {
         send({ method: "thread/started", params: { thread: result["thread"] } });
       }

@@ -3,10 +3,10 @@
 // its own clock whether the time has passed, which slot it takes after an absence, and whether a run
 // that could not start is due again, so this look assumes no time of its own. A claim that queued
 // a run leaves it to the round that follows, which starts it as any queued run.
-import { RUN_LIMITS, type RunLimits } from "@ttasks/contracts/runs";
+import { DEFAULT_RUN_PERMISSION, RUN_LIMITS, type RunLimits } from "@ttasks/contracts/runs";
 import { claimRequestId, formatTaskRef, type Row } from "@ttasks/storage";
 import type { ServedSpace } from "../ops/index.ts";
-import { runBriefHash, runPermission, type RunAgents } from "./agent.ts";
+import { runBriefHash, type RunAgents } from "./agent.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
 
 const SQL = {
@@ -68,7 +68,7 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
           adapter: runAdapter(instance),
           folder: null,
           brief_hash: runBriefHash(ref, String(row["title"]), true, true),
-          permission: runPermission(instance),
+          permission: DEFAULT_RUN_PERMISSION,
           limits: {
             max_turns: RUN_LIMITS.routine.maxTurns,
             ...(times.wallMs === undefined ? {} : { wall_ms: times.wallMs }),

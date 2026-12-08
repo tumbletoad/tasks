@@ -843,7 +843,6 @@ describe("[A4.3.11.9.run.routine-look] a round reads machine.toml's run settings
       target: "claude-cli",
       exec: process.execPath,
       enabled: true,
-      runPermission: "inherit",
     };
     const service = new RunService({
       groups,

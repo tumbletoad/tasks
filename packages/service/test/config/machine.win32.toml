@@ -18,7 +18,6 @@ args_prefix = ['C:\Users\mira\npm-global\node_modules\@openai\codex\bin\codex.js
 config_home = 'C:\Users\mira\.codex-second'
 env = { CODEX_HOME = 'C:\Users\mira\.codex-second' }
 open_permission = "full-access"
-run_permission = "full-access"
 
 [[instance]]
 id = "claude"

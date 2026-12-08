@@ -52,13 +52,17 @@ export class ReadContext {
     return true;
   }
 
-  /** Reports the model the agent works with, when the program names it as a run may keep it. */
-  modelSeen(model: string | undefined, effort: string | null): void {
+  /**
+   * Reports the model the agent works with, when the program names it as a run may keep it, and
+   * whether it is fast when the program says.
+   */
+  modelSeen(model: string | undefined, effort: string | null, fast: boolean | null): void {
     if (model === undefined || !MODEL_ID.test(model)) return;
     this.out.push({
       kind: "model",
       model,
       effort: effort !== null && MODEL_ID.test(effort) ? effort : null,
+      fast,
     });
   }
 

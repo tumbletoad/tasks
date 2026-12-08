@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { CLI_NAME, MCP_SERVER_KEY, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
 import { findEntry, cliFaces, FROM_THE_USER_RULE } from "@ttasks/contracts";
-import type { RunPermission, RunRecord } from "@ttasks/contracts/runs";
+import type { RunRecord } from "@ttasks/contracts/runs";
 import {
   agentSetup,
   ADDED,
@@ -61,11 +61,6 @@ export interface RunAgents {
   base(): Promise<AgentBase | undefined>;
   /** TTasks's own command, program first: the bridge runs as `<it> mcp …`. */
   command(): readonly string[] | undefined;
-}
-
-/** The permission a run of `instance` gets: full access unless the instance names a narrower one. */
-export function runPermission(instance: Instance): RunPermission {
-  return instance.runPermission === "inherit" ? "full-access" : instance.runPermission;
 }
 
 /** The folder a run of a task uses, as Open would, or why it has none here. */
@@ -452,6 +447,7 @@ export async function buildRun(
         permission: run.permission,
         ...(run.model === undefined ? {} : { model: run.model }),
         ...(run.effort === undefined ? {} : { effort: run.effort }),
+        ...(run.options === undefined ? {} : { options: run.options }),
         tools: tools("codex"),
         client: { version: agents.version },
       }),

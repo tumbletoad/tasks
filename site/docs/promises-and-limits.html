@@ -357,9 +357,13 @@ folder did not answer in time while you were deciding, press Open again.</li>
 <ul>
 <li>Only you start a run, yourself or through a routine you made.</li>
 <li>A run works on the model you chose, else on the app&#39;s default, and its line names the model the
-app said it ran on. To list an app&#39;s models, TTasks asks the app itself, as that app entry&#39;s
-account, at most every half hour while the page is open: the ask starts no conversation and adds
-nothing to the app&#39;s history.</li>
+app said it ran on, and Fast only when the app said it served the run that way. To list an app&#39;s
+models and what each offers, TTasks asks the app itself, as that app entry&#39;s account, at most
+every half hour while the page is open: the ask starts no conversation, adds nothing to the app&#39;s
+history and leaves its settings as they were.</li>
+<li>A run never has more access than you last chose for its task, unless you choose it: Run, and Reply
+to a run&#39;s question, keep the access of the run before it. A read-only Claude Code run has no
+tool that changes a file or runs a command, whatever your own setup allows.</li>
 <li>Your request reaches the agent over its own connection, never on a command line, as you typed it;
 only the blank lines and spaces around it and invisible characters go. The composer clears only if
 it still holds what you sent.</li>
@@ -390,6 +394,14 @@ conversation, as it keeps any session.</li>
 <ul>
 <li>Where the system gives a run no process group, a program the agent started may outlive Stop.</li>
 <li>A crash during a run keeps its answer as of the agent&#39;s last finished message.</li>
+<li>A routine&#39;s run, and a run from <code>ttasks run</code> without <code>--access</code>, has full access and the app&#39;s
+own options.</li>
+<li>A read-only or edits-only run still uses the other MCP servers of your own setup as that setup
+allows; one of them that writes can change a file.</li>
+<li>Continue opens a run&#39;s conversation with the access of that app&#39;s Open, which can be more than
+the run had.</li>
+<li>Where Claude Code does not say whether a run of it is fast without asking, the Run menu shows
+Fast off.</li>
 </ul>
 <h2 id="the-agent-monitor">The Agent Monitor</h2>
 <ul>

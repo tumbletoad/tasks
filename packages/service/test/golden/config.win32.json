@@ -46,7 +46,6 @@
           "CODEX_HOME": "C:\\Users\\mira\\.codex-second"
         },
         "openPermission": "full-access",
-        "runPermission": "full-access",
         "extraArgs": [],
         "viaLoginShell": false,
         "remoteAllowed": false,
@@ -63,7 +62,6 @@
         "configHome": null,
         "env": {},
         "openPermission": "inherit",
-        "runPermission": "inherit",
         "extraArgs": [
           "--verbose"
         ],

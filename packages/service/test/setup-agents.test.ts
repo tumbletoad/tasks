@@ -154,7 +154,6 @@ function claudeInstance(id: string, env: Record<string, string>): Instance {
     configHome: undefined,
     env,
     openPermission: "inherit",
-    runPermission: "inherit",
     extraArgs: [],
     viaLoginShell: false,
     remoteAllowed: false,

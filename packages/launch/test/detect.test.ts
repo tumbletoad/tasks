@@ -189,7 +189,6 @@ describe("[A4.3.2.detect.golden] instance detection per OS on fixture homes", ()
         configHome: "/home/mira/.codex",
         env: {},
         openPermission: "inherit",
-        runPermission: "full-access",
         extraArgs: [],
         viaLoginShell: false,
         remoteAllowed: false,

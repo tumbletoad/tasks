@@ -67,6 +67,7 @@ import {
   byApp,
   modelName,
   openers,
+  picked,
   runFor,
   tileState,
   type BusyOf,
@@ -955,7 +956,7 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
               models={{ model: choice.model }}
               name={(instance) => t("composer.run", { label: instance.label })}
               pick={(instance, model) => {
-                run({ instance, ...(model === undefined ? {} : { model }) });
+                run(picked(choice, instance, model));
               }}
             />
           </span>
