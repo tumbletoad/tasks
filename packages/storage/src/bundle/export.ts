@@ -337,11 +337,19 @@ export async function exportBundleWith(
     fsCall(() => {
       makeDirExact(trial, FOLDER_MODE);
     });
-    await restoreCopy(checked, archive, inFolder(trial), createdAt, busy, {
-      policy,
-      steps,
-      ...(seams.freeBytes === undefined ? {} : { freeBytes: seams.freeBytes }),
-    });
+    await restoreCopy(
+      checked,
+      archive,
+      inFolder(trial),
+      createdAt,
+      busy,
+      {
+        policy,
+        steps,
+        ...(seams.freeBytes === undefined ? {} : { freeBytes: seams.freeBytes }),
+      },
+      { copy: false },
+    );
     removeQuietly(trial, io);
     const digest = await fileDigest(archive);
     seams.at?.("verified");

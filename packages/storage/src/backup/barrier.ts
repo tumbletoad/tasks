@@ -2,8 +2,8 @@
 // space's data format (migrate/runner.ts). The backup is taken, then trial restored (restore.ts
 // trialRestore), before the change's transaction starts. A backup that does not restore stops the
 // change: BACKUP_FAILED, or BUNDLE_LIMIT_EXCEEDED for a full disk, and nothing is written to the
-// space. A backup that was published stays, as every backup does.
-import { trialRestore } from "../restore/restore.ts";
+// space. So does a backup that lacks a file the space holds whole (restore.ts lackedFiles). A backup that was published stays, as every backup does.
+import { lackedFiles, trialRestore } from "../restore/restore.ts";
 import { StorageError } from "../errors.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import {
@@ -26,17 +26,21 @@ export async function provenBackup(
   seams: BackupSeams = {},
 ): Promise<BackupRecord> {
   const backup = await backupSpaceWith(checked, folder, options, seams);
+  let missing;
   try {
-    await trialRestore(checked, backup.file, {
+    ({ missing } = await trialRestore(checked, backup.file, {
       ...(options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs }),
       ...(seams.steps === undefined ? {} : { steps: seams.steps }),
       ...(seams.policy === undefined ? {} : { policy: seams.policy }),
       ...(seams.freeBytes === undefined ? {} : { freeBytes: seams.freeBytes }),
-    });
+    }));
   } catch (error) {
     if (error instanceof StorageError && error.code === "BUNDLE_LIMIT_EXCEEDED") throw error;
     const cause = error instanceof StorageError ? error.code : "an unexpected error";
     throw new StorageError("BACKUP_FAILED", `The backup does not restore (${cause})`);
+  }
+  if (lackedFiles(backup.sidecar, missing).length > 0) {
+    throw new StorageError("BACKUP_FAILED", "The backup lacks files the space holds");
   }
   return backup;
 }

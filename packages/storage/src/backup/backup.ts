@@ -9,10 +9,14 @@
 // 2. The copy opens read-only and passes PRAGMA integrity_check. The sidecar's facts (space, epoch,
 //    incarnation, last_seq, user_version, rows per table) are read from the copy itself, so they
 //    describe exactly the snapshot, whatever the writer did meanwhile.
-// 3. Compression with Node's zlib into a temporary file, flushed to disk, then read back through
+// 3. Each file the snapshot's rows name is made whole in the store the backups folder keeps for all
+//    its backups (attachments/store.ts, by hash), copied from the space where the store lacks it
+//    or holds a damaged copy. A file the space no longer holds whole either is named in the
+//    sidecar's `lost_files`: that loss is the space's, not this backup's. The store is never pruned.
+// 4. Compression with Node's zlib into a temporary file, flushed to disk, then read back through
 //    the bounded decompression and compared, so a write that went wrong is caught now. That makes
 //    no backup verified: only a trial restore does (restore/restore.ts verifyBackupFile).
-// 4. The `.db.gz` is PUBLISHED under its name and the folder synced, then the sidecar is written to
+// 5. The `.db.gz` is PUBLISHED under its name and the folder synced, then the sidecar is written to
 //    a temporary file, flushed, and published the same way. The sidecar is the commit point.
 //
 // PUBLISHING NEVER REPLACES: a name is taken by a hard link from the temporary file, or
@@ -43,6 +47,8 @@
 // Named seams (`BackupSeams.at`) mark each point for the crash harness.
 import { existsSync, lstatSync, statSync, utimesSync, type BigIntStats } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { fillStore, storedPath, sweepTemporary } from "../attachments/store.ts";
+import { namedFiles, type NamedFile } from "../attachments/named.ts";
 import type { Connection } from "../driver.ts";
 import { misuse, StorageError } from "../errors.ts";
 import {
@@ -60,6 +66,7 @@ import {
   type FileIo,
 } from "../files.ts";
 import { isAppVersion } from "../manifest.ts";
+import { openReader } from "../open.ts";
 import { inRange } from "../rows.ts";
 import type { SchemaStep } from "../schema.ts";
 import { remakeCopyIndex } from "../search/remake.ts";
@@ -183,7 +190,7 @@ export async function backupSpaceWith(
     seams.steps === undefined ? {} : { steps: seams.steps },
   );
   try {
-    return await writeBackup(checked, opened.conn, options, seams);
+    return await writeBackup(checked, opened.conn, dir, options, seams);
   } finally {
     opened.conn.close();
   }
@@ -198,12 +205,14 @@ function backupFailed(error: unknown): StorageError {
 }
 
 /**
- * The backup pipeline from an open connection to the space database: copy, check, compress, read
- * back, rename, sidecar. `source` should be a read-only connection that holds no transaction.
+ * The backup pipeline from an open connection to the space database in `space`: copy, check,
+ * files, compress, read back, rename, sidecar. `source` should be a read-only connection that holds
+ * no transaction.
  */
 async function writeBackup(
   checked: CheckedDriver,
   source: Connection,
+  space: string,
   options: SpaceBackupOptions,
   seams: BackupSeams = {},
 ): Promise<BackupRecord> {
@@ -289,6 +298,13 @@ async function writeBackup(
     if (fsCall(() => existsSync(file) || existsSync(sidecarFile))) {
       throw taken();
     }
+    const lost = carryFiles(checked, copy, space, backupDir, {
+      policy,
+      free: seams.freeBytes ?? freeBytes,
+      now: createdAt,
+      ...(options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs }),
+    });
+    refresh();
 
     const digests = await compressFile(copy, packed);
     // Read the stored file back as a restore would, so a write that went wrong is caught now.
@@ -326,6 +342,7 @@ async function writeBackup(
       compressed_sha256: digests.compressedSha256,
       counts: facts.counts,
       written_by: appVersion,
+      ...(lost.length === 0 ? {} : { lost_files: lost }),
     };
     const text = sidecarText(sidecar);
     if (Buffer.byteLength(text, "utf8") > policy.maxOtherFileBytes) {
@@ -381,6 +398,51 @@ async function writeBackup(
     clearInterval(timer);
     for (const path of [...databaseFiles(copy), packed]) removeQuietly(path, io);
   }
+}
+
+/**
+ * Makes the backups folder's store hold each file the snapshot `copy` names (see the header), and
+ * returns the hashes of those neither it nor the space at `space` holds whole. The free disk space,
+ * less the policy's reserve, must hold the files the store lacks.
+ */
+function carryFiles(
+  checked: CheckedDriver,
+  copy: string,
+  space: string,
+  backupDir: string,
+  how: {
+    policy: BundlePolicy;
+    free: (folder: string) => number;
+    now: number;
+    busyTimeoutMs?: number;
+  },
+): string[] {
+  const conn = openReader(
+    checked,
+    copy,
+    how.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: how.busyTimeoutMs },
+  );
+  let files: NamedFile[];
+  try {
+    files = namedFiles(conn);
+  } finally {
+    conn.close();
+  }
+  if (files.length === 0) return [];
+  const lacking = files.filter(
+    (f) =>
+      fsCall(() => lstatSync(storedPath(backupDir, f.sha256), { throwIfNoEntry: false }))?.size !==
+      f.size,
+  );
+  checkFreeSpace(
+    lacking.reduce((sum, f) => sum + f.size, 0),
+    how.free(backupDir),
+    how.policy,
+  );
+  sweepTemporary(backupDir, how.now);
+  return files
+    .filter((f) => fillStore(space, backupDir, f.sha256, f.size) !== "copied")
+    .map((f) => f.sha256);
 }
 
 /**

@@ -321,29 +321,53 @@ export function copyStored(from: string, sha256: string, size: number, to: strin
   }
 }
 
-/** Copies a stored file into the store of another root, by its own name there. */
-export function copyIntoStore(
-  fromRoot: string,
-  toRoot: string,
-  sha256: string,
-  size: number,
-): Copied {
+/**
+ * Makes the store of `toRoot` hold the file `sha256` of `size` bytes whole, copied from the store of
+ * `fromRoot` when it does not yet: `missing` or `damaged` when the source has no whole copy either.
+ * A copy at the name that is not whole is replaced. Another process that fills the same name at the
+ * same moment leaves the same bytes.
+ */
+export function fillStore(fromRoot: string, toRoot: string, sha256: string, size: number): Copied {
   const dest = storedPath(toRoot, sha256);
+  if (wholeAt(dest, sha256, size)) return "copied";
   makeFolder(dirname(dest));
   const temp = join(toRoot, STORE_FOLDER, `${RECEIVE_PREFIX}${temporaryTag()}`);
   try {
     const copied = copyStored(storedPath(fromRoot, sha256), sha256, size, temp);
     if (copied !== "copied") return copied;
     if (fsCall(() => lstatSync(dest, { throwIfNoEntry: false })) !== undefined) {
-      fsCall(() => {
-        unlinkSync(dest);
-      });
+      removeQuietly(dest);
     }
-    fsCall(() => publishExclusive(temp, dest));
+    try {
+      fsCall(() => publishExclusive(temp, dest));
+    } catch (error) {
+      if (!wholeAt(dest, sha256, size)) throw error;
+    }
     fsyncFolder(dirname(dest));
     return "copied";
   } finally {
     removeQuietly(temp);
+  }
+}
+
+/**
+ * Gives every file in the store of `fromRoot` its name in the new store of `toRoot` as well: a
+ * second link to the same file where the file system makes one, else a copy. A stored file is
+ * never written again, so the two names stay one content.
+ */
+export function linkStore(fromRoot: string, toRoot: string): void {
+  const hashes = join(fromRoot, STORE_FOLDER, HASH_FOLDER);
+  for (const prefix of list(hashes)) {
+    if (!/^[0-9a-f]{2}$/.test(prefix)) continue;
+    for (const name of list(join(hashes, prefix))) {
+      if (!isSha256(name) || !name.startsWith(prefix)) continue;
+      const from = join(hashes, prefix, name);
+      if (fsCall(() => lstatSync(from, { throwIfNoEntry: false }))?.isFile() !== true) continue;
+      const dest = storedPath(toRoot, name);
+      makeFolder(dirname(dest));
+      fsCall(() => publishExclusive(from, dest));
+      fsyncFolder(dirname(dest));
+    }
   }
 }
 
@@ -373,12 +397,7 @@ export function sweepFiles(root: string, named: (sha256: string) => boolean, now
       // Held open on Windows, say: the next clean-up tries again.
     }
   };
-  for (const name of list(folder)) {
-    const stats = lstatSync(join(folder, name), { throwIfNoEntry: false });
-    if (RECEIVED.test(name) && stats?.isFile() === true && now - stats.mtimeMs > DAY) {
-      remove(join(folder, name));
-    }
-  }
+  removed += sweepTemporary(root, now);
   const hashes = join(folder, HASH_FOLDER);
   for (const prefix of list(hashes)) {
     if (!/^[0-9a-f]{2}$/.test(prefix)) continue;
@@ -390,6 +409,23 @@ export function sweepFiles(root: string, named: (sha256: string) => boolean, now
       if (now - stats.mtimeMs <= UNNAMED_FILE_DAYS * DAY || named(name)) continue;
       remove(path);
     }
+  }
+  return removed;
+}
+
+/**
+ * Removes the temporary files that a receive or a copy into the store of `root` left, once a day
+ * has passed since they were last written: none takes that long. Returns how many went.
+ */
+export function sweepTemporary(root: string, now: number): number {
+  const folder = join(root, STORE_FOLDER);
+  let removed = 0;
+  for (const name of list(folder)) {
+    const path = join(folder, name);
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    if (!RECEIVED.test(name) || stats?.isFile() !== true || now - stats.mtimeMs <= DAY) continue;
+    removeQuietly(path);
+    if (fsCall(() => lstatSync(path, { throwIfNoEntry: false })) === undefined) removed += 1;
   }
   return removed;
 }

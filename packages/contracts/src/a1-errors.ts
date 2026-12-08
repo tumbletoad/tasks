@@ -128,6 +128,8 @@ export const A1_ERRORS = {
   // Attachments.
   /** A file sent to be attached passes the one size limit: nothing of it was kept. */
   ATTACHMENT_TOO_LARGE: { code: "too_large" },
+  /** A restore in place that would leave files out: nothing was switched. */
+  FILES_MISSING: { code: "invalid_input" },
 } as const satisfies Record<string, A1ErrorMapping>;
 
 type A1ErrorCode = keyof typeof A1_ERRORS;

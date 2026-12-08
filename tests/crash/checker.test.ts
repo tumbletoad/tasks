@@ -24,7 +24,7 @@ import { newId, osRandom, type Id } from "../../packages/storage/src/ids.ts";
 import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
 import { swapIntoPlace, swapNames } from "../../packages/storage/src/restore/folders.ts";
 import { restoreInPlaceWith } from "../../packages/storage/src/restore/restore.ts";
-import { unpackBackup } from "../../packages/storage/src/restore/unpack.ts";
+import { inFolder, unpackBackup } from "../../packages/storage/src/restore/unpack.ts";
 import { DATABASE_FILE, manifestFor, writeManifest } from "../../packages/storage/src/manifest.ts";
 import { openWriter } from "../../packages/storage/src/open.ts";
 import { createSpace, openSpace, SOURCE_APP_VERSION } from "../../packages/storage/src/space.ts";
@@ -548,7 +548,7 @@ describe(
       const unpacked = await unpackBackup(
         built.checked,
         record.file,
-        join(swap.staging, DATABASE_FILE),
+        inFolder(swap.staging),
         {},
         { steps: HARNESS_STEPS },
       );

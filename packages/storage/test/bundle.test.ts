@@ -923,7 +923,13 @@ describe("[A1.5.bundle.restore-drill] the restore drill, from a backup and from 
       });
       const parent = folders.make();
       const unpackRefusal = await expectCode(
-        () => unpackBackup(checked, backup.file, join(parent, "unpacked.db"), {}),
+        () =>
+          unpackBackup(
+            checked,
+            backup.file,
+            { db: join(parent, "unpacked.db"), folder: parent },
+            {},
+          ),
         "BACKUP_INVALID",
       );
       expect(unpackRefusal.message, sql).toContain("schema is not its revision's");

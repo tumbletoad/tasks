@@ -311,6 +311,8 @@ export interface InPlaceRestoreOptions {
   knownEpochs?: readonly number[];
   /** A next task reference other copies of the space reached (restore/restore.ts). */
   refFloor?: number;
+  /** Restores even when files would be missing (restore/restore.ts). */
+  withoutMissingFiles?: boolean;
   appVersion?: string;
   busyTimeoutMs?: number;
   holder?: HolderFacts;
@@ -681,6 +683,7 @@ export class StorageWorker {
           ...(options.spaceId === undefined ? {} : { spaceId: options.spaceId }),
           knownEpochs: [...(options.knownEpochs ?? [])],
           ...(options.refFloor === undefined ? {} : { refFloor: options.refFloor }),
+          ...(options.withoutMissingFiles === true ? { withoutMissingFiles: true } : {}),
           ...(options.appVersion === undefined ? {} : { appVersion: options.appVersion }),
           ...(options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs }),
           ...(options.holder === undefined ? {} : { holder: options.holder }),

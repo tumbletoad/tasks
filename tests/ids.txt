@@ -23,6 +23,7 @@ A1.3.16.prefs.effort-stored
 A1.3.16.prefs.machine
 A1.3.16.prefs.read
 A1.3.16.prefs.registry
+A1.5.attachments.backup
 A1.5.attachments.rows
 A1.5.attachments.store
 A1.5.backup.bundle-limits

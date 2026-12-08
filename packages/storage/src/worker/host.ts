@@ -576,6 +576,7 @@ export function serve(
           spaceId,
           knownEpochs,
           refFloor,
+          withoutMissingFiles,
           holder,
           ...rest
         }) => {
@@ -593,6 +594,7 @@ export function serve(
                 ...(spaceId === undefined ? {} : { spaceId }),
                 knownEpochs,
                 ...(refFloor === undefined ? {} : { refFloor }),
+                ...(withoutMissingFiles === true ? { withoutMissingFiles } : {}),
                 ...optional(rest),
                 swap: swapGuard(lock, dir),
               },

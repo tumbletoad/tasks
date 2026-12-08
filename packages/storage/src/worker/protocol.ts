@@ -173,6 +173,7 @@ export interface Calls {
       spaceId?: Id<"sp">;
       knownEpochs: number[];
       refFloor?: number;
+      withoutMissingFiles?: boolean;
       appVersion?: string;
       busyTimeoutMs?: number;
       holder?: HolderFacts;

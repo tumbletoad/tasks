@@ -6,7 +6,9 @@
 // text, so a driver never passes it on: the message is a fixed text per SQLite result code with
 // the codes as numbers, and the binding's error is not kept as a cause. The SPACE_
 // codes come from the space folder (space.ts) and name schema identifiers at most, never a value
-// or a path.
+// or a path. FILES_MISSING carries the names of files apart from its message, for the person who
+// restores: a caller that logs an error logs its code and message.
+import type { MissingFile } from "./attachments/named.ts";
 
 export const STORAGE_ERROR_CODES = [
   /** SQLITE_BUSY or SQLITE_LOCKED after the busy timeout. Retryable with the same request. */
@@ -129,6 +131,11 @@ export const STORAGE_ERROR_CODES = [
   "STORAGE_RECOVERING",
   /** A file sent to be attached holds more than ATTACHMENT_MAX_BYTES: nothing of it is kept. */
   "ATTACHMENT_TOO_LARGE",
+  /**
+   * A restore in place would bring back rows whose files neither the backup nor the space holds
+   * whole: nothing was switched, and the error names them. The person may restore without them.
+   */
+  "FILES_MISSING",
 ] as const;
 
 export type StorageErrorCode = (typeof STORAGE_ERROR_CODES)[number];
@@ -156,6 +163,7 @@ export interface SerializedStorageError {
   sqliteCode?: number;
   attempt?: MigrationAttempt;
   backup?: string;
+  files?: MissingFile[];
 }
 
 export class StorageError extends Error {
@@ -167,6 +175,8 @@ export class StorageError extends Error {
   readonly attempt: MigrationAttempt | undefined;
   /** BACKUP_NOT_BROUGHT_FORWARD's: the backup's file name, never its path. */
   readonly backup: string | undefined;
+  /** FILES_MISSING's: the files, by the names a person gave them. Never in the message. */
+  readonly files: readonly MissingFile[] | undefined;
 
   constructor(
     code: StorageErrorCode,
@@ -175,6 +185,7 @@ export class StorageError extends Error {
       sqliteCode?: number | undefined;
       attempt?: MigrationAttempt | undefined;
       backup?: string | undefined;
+      files?: readonly MissingFile[] | undefined;
     } = {},
   ) {
     // Never a cause: a binding's error can carry data, and a cause prints with the error.
@@ -183,6 +194,7 @@ export class StorageError extends Error {
     this.sqliteCode = options.sqliteCode;
     this.attempt = options.attempt;
     this.backup = options.backup;
+    this.files = options.files;
   }
 
   /** Whether the same request may be retried unchanged. */
@@ -201,6 +213,7 @@ export class StorageError extends Error {
       ...(this.sqliteCode === undefined ? {} : { sqliteCode: this.sqliteCode }),
       ...(this.attempt === undefined ? {} : { attempt: { ...this.attempt } }),
       ...(this.backup === undefined ? {} : { backup: this.backup }),
+      ...(this.files === undefined ? {} : { files: this.files.map((f) => ({ ...f })) }),
     };
   }
 
@@ -209,6 +222,7 @@ export class StorageError extends Error {
       sqliteCode: value.sqliteCode,
       attempt: value.attempt,
       backup: value.backup,
+      files: value.files,
     });
   }
 }
