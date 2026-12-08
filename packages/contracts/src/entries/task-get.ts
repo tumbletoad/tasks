@@ -174,7 +174,7 @@ const Learnings = z.array(z.string()).describe("Learnings");
  * counted (`more`, `cut`), so every face gets the same bounded digest.
  */
 const TaskDetail = TaskRow.extend({
-  brief: z.string().describe("One line: the next step, whole"),
+  brief: z.string().describe("One line: what the task is now, whole"),
   description: z.string().describe("Markdown: the first 800 characters"),
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   focus: z.boolean().describe("Starred: in Today's Focus until the star is cleared"),

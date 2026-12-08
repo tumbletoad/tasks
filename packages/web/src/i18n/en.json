@@ -1486,7 +1486,7 @@
   "new.discarded": "The new task's words were discarded.",
   "new.notStarred": "Not starred",
   "new.titlePlaceholder": "Task name",
-  "new.briefPlaceholder": "One line on what done looks like",
+  "new.briefPlaceholder": "One line on what the task is",
   "new.descriptionPlaceholder": "Description, notes, links",
   "new.addReadOnly": "The task was not added: {why}. Its words are still here.",
   "keys.addInWindow": "Write the new task in its window, with what the field holds"

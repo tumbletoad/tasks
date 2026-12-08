@@ -5,8 +5,8 @@ Click a task's title to open it in a window over the view. Esc closes it.
 ## What a task holds
 
 - **Title**: click it to correct it.
-- **Brief**: one line on what the task is, or what done looks like, so you and an agent can tell
-  at a glance whether to read on.
+- **Brief**: one line on what the task is as it stands now, so you and an agent can tell at a
+  glance whether to read on.
 - **Description**: what deserves more words.
 - **Subtasks**: smaller tasks under the task, each checked off by itself.
 - **Knowledge**: the pages and sources that belong to this task. **+ Page** writes a new page.

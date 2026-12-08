@@ -53,7 +53,7 @@ export const INSTRUCTIONS = [
   `- ${INSTRUCTIONS_RULE}`,
   `- ${getTask} lists the pages known above the task. Read those that bear on the work with ${read}; ${search} scope "library" finds more.`,
   `- After each real milestone (finding, decision, fix, blocker), call ${addEntry} with one or two sentences.`,
-  `- Keep the brief current with ${updateTask}: where it stands and the next step.`,
+  `- Keep the brief current with ${updateTask}: what the task is now, in one line.`,
   `- What a later task should know goes in a page: ${writePage}, as skill keeping-the-library says.`,
   `- When done, call ${completeTask} with a short outcome and the pages you updated, or "nothing reusable". Finished task again: ${reopenTask}.`,
   `- Work left for later becomes a task (${addTasks}, or follow_ups when you complete), not a TODO in a file. Give items from email, chat or tickets a source key.`,

@@ -111,7 +111,7 @@
         {
           "field": "tasks[].brief",
           "flag": "--brief",
-          "help": "One line: where it stands and the next step",
+          "help": "One line: what the task is now",
           "repeat": false,
           "required": false,
           "type": "string"
@@ -1239,7 +1239,7 @@
           },
           {
             "field": "set.brief",
-            "help": "One line: where it stands and the next step",
+            "help": "One line: what the task is now",
             "key": "brief",
             "type": "string"
           },
