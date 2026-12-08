@@ -299,8 +299,9 @@ lists only what is built; each section ends with its limits.
   models and what each offers, TTasks asks the app itself, as that app entry's account, at most
   every half hour while the page is open: the ask starts no conversation, adds nothing to the app's
   history and leaves its settings as they were.
-- A run has full access unless you chose less for it, or Run keeps the narrower access of the run
-  before it.
+- A run never has more access than you last chose for its task, unless you choose it: Run, and Reply
+  to a run's question, keep the access of the run before it. A read-only Claude Code run has no
+  tool that changes a file or runs a command, whatever your own setup allows.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
   only the blank lines and spaces around it and invisible characters go. The composer clears only if
   it still holds what you sent.
@@ -331,6 +332,12 @@ lists only what is built; each section ends with its limits.
 - A crash during a run keeps its answer as of the agent's last finished message.
 - A routine's run, and a run from `ttasks run` without `--access`, has full access and the app's
   own options.
+- A read-only or edits-only run still uses the other MCP servers of your own setup as that setup
+  allows; one of them that writes can change a file.
+- Continue opens a run's conversation with the access of that app's Open, which can be more than
+  the run had.
+- Where Claude Code does not say whether a run of it is fast without asking, the Run menu shows
+  Fast off.
 
 ## The Agent Monitor
 
