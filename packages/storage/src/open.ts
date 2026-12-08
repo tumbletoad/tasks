@@ -138,6 +138,24 @@ export function openUnconfigured(
 }
 
 /**
+ * A space from before files (revision 1.2), which the service serves read-only when its upgrade
+ * could not take its backup, reads as a space without files: its reader gets an empty
+ * `attachments` of its own, in memory, made before query_only forbids it. Its columns are those
+ * reads name (migrations/1002-attachments.ts).
+ */
+function readsWithoutFiles(conn: Connection): void {
+  applyPragmas(conn, [TRUSTED_SCHEMA_OFF, { name: "temp_store", value: "MEMORY", expect: 2 }]);
+  const tables = conn
+    .prepare("SELECT count(*) AS n FROM main.sqlite_schema WHERE name = 'attachments'")
+    .get<{ n: number }>()?.n;
+  if (tables !== 0) return;
+  conn.exec(
+    "CREATE TEMP TABLE attachments (id TEXT, owner_id TEXT, note_id TEXT, run_id TEXT, " +
+      "name TEXT, type TEXT, size INTEGER, sha256 TEXT, created_at INTEGER, created_by TEXT)",
+  );
+}
+
+/**
  * The second half of openSpaceConnection: busy_timeout as the first statement, the inspection
  * hook, the format pragmas and the role's pragmas, each read back. A failure closes the
  * connection and is passed on.
@@ -157,6 +175,7 @@ export function configureConnection(
       options.inspect(conn);
     }
     if (options.formatPragmas !== undefined) applyPragmas(conn, options.formatPragmas);
+    if (role === "reader") readsWithoutFiles(conn);
     applyPragmas(conn, pragmas);
   } catch (error) {
     // An open handle keeps the file locked on Windows, so a failed open closes it.

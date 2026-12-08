@@ -43,7 +43,7 @@ const WHERE = (owner: string) =>
 /** The files entry `e` carries, in the order they were attached: read them with filesOf. */
 export const NOTE_FILES =
   "(SELECT json_group_array(json_object('id', a.id, 'name', a.name, 'type', a.type, " +
-  "'size', a.size) ORDER BY a.rowid) FROM main.attachments a WHERE a.note_id = e.id)";
+  "'size', a.size) ORDER BY a.rowid) FROM attachments a WHERE a.note_id = e.id)";
 
 /** An entry's files, from its NOTE_FILES column: none when it carries none. */
 export function filesOf(value: unknown): {
