@@ -38,6 +38,9 @@ export function copyGoneWhy(error: unknown): "closed" | "replaced" | undefined {
 export interface Run {
   readonly id: string;
   readonly instance: string;
+  /** The model it ran with, as its program said, else the one it named; none: not known. */
+  readonly model?: string;
+  readonly effort?: string;
   readonly state: string;
   readonly reason: string | null;
   /** Why a queued run waits. */
@@ -838,14 +841,26 @@ export class Api {
   }
 
   /**
-   * Run: `instance` works in the background on the task, the project or the space `on` names (a
-   * task's or a project's ID, or `space`), with `text` as its request, or without one on what it is
-   * there. The words go in the body, never a URL. The same `id` again is the same run.
+   * Run: the instance `agent` names works in the background on the task, the project or the space
+   * `on` names (a task's or a project's ID, or `space`), on the model and effort it names or the
+   * app's own, with `text` as its request, or without one on what it is there. The words go in the
+   * body, never a URL. The same `id` again is the same run.
    */
-  async startRun(on: string, instance: string, id: string, text?: string): Promise<Run> {
+  async startRun(
+    on: string,
+    agent: {
+      readonly instance: string;
+      readonly model?: string | undefined;
+      readonly effort?: string | undefined;
+    },
+    id: string,
+    text?: string,
+  ): Promise<Run> {
     const reply = await this.#result<{ run: Run }>("/api/v1/launch/run", {
       task: on,
-      instance,
+      instance: agent.instance,
+      ...(agent.model === undefined ? {} : { model: agent.model }),
+      ...(agent.effort === undefined ? {} : { effort: agent.effort }),
       request_id: id,
       ...(text === undefined || text.trim() === "" ? {} : { text }),
     });

@@ -23,6 +23,8 @@ import {
   RUN_ADAPTERS,
   RUN_EVIDENCE_FIELDS,
   RUN_EVIDENCE_ID,
+  RUN_EVIDENCE_TEXT,
+  MODEL_ID,
   RUN_LIMIT_BOUNDS,
   RUN_PERMISSIONS,
   RUN_REQUEST_MAX_BYTES,
@@ -474,7 +476,7 @@ export function checkNewRun(value: unknown): NewRun {
   if (typeof value !== "object" || value === null) return refuseRun("", "Expected a run");
   const input = value as Record<string, unknown>;
   const { task, machine, instance, adapter, place, session, request, uploads, briefHash } = input;
-  const { permission, limits, ...more } = input;
+  const { permission, limits, model, effort, ...more } = input;
   const known = new Set([
     "task",
     "machine",
@@ -518,6 +520,12 @@ export function checkNewRun(value: unknown): NewRun {
   if (!(RUN_PERMISSIONS as readonly unknown[]).includes(permission)) {
     return refuseRun("permission", "A run takes a permission mode of its own, never inherit");
   }
+  if (model !== undefined && !matches(MODEL_ID, model)) {
+    return refuseRun("model", "Expected a model as its agent program names it");
+  }
+  if (effort !== undefined && !matches(MODEL_ID, effort)) {
+    return refuseRun("effort", "Expected an effort level as its agent program names it");
+  }
   // The space's writer checks each file as it attaches it.
   if (uploads !== undefined && !Array.isArray(uploads)) {
     return refuseRun("uploads", "Expected a list of files");
@@ -536,6 +544,8 @@ export function checkNewRun(value: unknown): NewRun {
     briefHash,
     permission: permission as NewRun["permission"],
     limits: checkLimits(limits),
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
   };
 }
 
@@ -549,8 +559,8 @@ export function runEvidenceProblem(evidence: unknown): string | undefined {
     if (!Object.hasOwn(RUN_EVIDENCE_FIELDS, key)) return "patch.evidence";
     const kind = RUN_EVIDENCE_FIELDS[key as RunEvidenceKey];
     const fits =
-      kind === "id"
-        ? typeof value === "string" && RUN_EVIDENCE_ID.test(value)
+      kind === "id" || kind === "name"
+        ? typeof value === "string" && RUN_EVIDENCE_TEXT[kind].test(value)
         : isEvidenceValue(kind, value);
     if (!fits) return `patch.evidence.${key}`;
   }

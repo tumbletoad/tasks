@@ -319,6 +319,7 @@ export class HttpApp {
   readonly #routes: RouteTable;
   readonly #unrevoke: () => void;
   readonly #unmachine: () => void;
+  readonly #unmodels: () => void;
   #conn = 0;
   #blocked = false;
 
@@ -385,6 +386,9 @@ export class HttpApp {
       ...(options.visible === undefined ? {} : { visible: options.visible }),
       ...(options.installed === undefined ? {} : { installed: options.installed }),
       ...(this.agents === undefined ? {} : { agents: this.agents }),
+      polled: () => {
+        options.runs?.askDue?.();
+      },
     });
     const ops = new Set<string>(httpRoutes.map((r) => r.entry));
     this.#routes = {
@@ -397,6 +401,10 @@ export class HttpApp {
     this.#unmachine =
       options.machine?.onChange(() => {
         this.feed.machineChanged();
+      }) ?? (() => undefined);
+    this.#unmodels =
+      options.runs?.onModels?.(() => {
+        this.feed.instancesChanged();
       }) ?? (() => undefined);
   }
 
@@ -510,6 +518,7 @@ export class HttpApp {
     for (const socket of this.#sockets.keys()) socket.destroy();
     this.#unrevoke();
     this.#unmachine();
+    this.#unmodels();
   }
 
   #date(): Date {

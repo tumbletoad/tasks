@@ -58,13 +58,21 @@ const MODES: Readonly<Record<RunPermission, readonly string[]>> = {
   "read-only": ["--permission-mode", "default", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
 };
 
+/** What a run asks of Claude Code: its permission, and the model and effort when it names them. */
+export interface ClaudeRun {
+  readonly permission: RunPermission;
+  readonly model?: string;
+  readonly effort?: string;
+}
+
 /**
- * The arguments after the program: print mode, the permission, the tools file when given, and the
- * folders outside the working folder the run reads, such as the files the person attached, which
- * a mode below full access would otherwise ask about.
+ * The arguments after the program: print mode, the permission, the model and effort when the run
+ * names them, the tools file when given, and the folders outside the working folder the run
+ * reads, such as the files the person attached, which a mode below full access would otherwise
+ * ask about.
  */
 export function claudeArgs(
-  permission: RunPermission,
+  run: ClaudeRun,
   toolsFile?: string,
   reads: readonly string[] = [],
 ): string[] {
@@ -77,9 +85,11 @@ export function claudeArgs(
     "--verbose",
     "--permission-prompt-tool",
     "stdio",
-    ...MODES[permission],
+    ...MODES[run.permission],
+    ...(run.model === undefined ? [] : ["--model", run.model]),
+    ...(run.effort === undefined ? [] : ["--effort", run.effort]),
     ...(toolsFile === undefined ? [] : ["--mcp-config", toolsFile]),
-    ...(permission === "full-access" ? [] : reads.flatMap((folder) => ["--add-dir", folder])),
+    ...(run.permission === "full-access" ? [] : reads.flatMap((folder) => ["--add-dir", folder])),
   ];
 }
 

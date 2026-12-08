@@ -58,6 +58,8 @@ const SAMPLE = {
   title: "Fix appointment time zones",
   author: "Codex",
   label: "Claude Code",
+  model: "model-small",
+  agent: "Claude Code · work",
   reason: "no terminal",
   words: "agent exited",
   status: "waiting",

@@ -4,7 +4,13 @@
 // asking.
 import { RPC_ERROR, RpcError, type JsonObject } from "@ttasks/bridge/protocol";
 import { AppError, RequestId } from "@ttasks/contracts";
-import { RECORDED, RUN_REQUEST_MAX_BYTES, type RunRecord } from "@ttasks/contracts/runs";
+import {
+  MODEL_ID,
+  ranWith,
+  RECORDED,
+  RUN_REQUEST_MAX_BYTES,
+  type RunRecord,
+} from "@ttasks/contracts/runs";
 import type { ConnectionClass } from "../local/index.ts";
 import type { UsableSpace } from "../ops/index.ts";
 import { runAnswer, type RunLive, type RunService } from "./service.ts";
@@ -29,6 +35,7 @@ export function runView(run: RunRecord, task: string | null, live: RunLive = {})
     id: run.id,
     task,
     instance: run.instance,
+    ...ranWith(run),
     state: live.recorded === true ? RECORDED : run.state,
     reason: run.reason,
     ...(live.waiting === undefined ? {} : { waiting: live.waiting }),
@@ -54,6 +61,19 @@ const text = (params: JsonObject, key: string): string | undefined => {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "string" || value === "") {
     throw new RpcError(RPC_ERROR.invalidParams, `${key} is a text`);
+  }
+  return value;
+};
+
+/** A model or an effort level as its agent app names it. */
+const modelText = (params: JsonObject, key: string): string | undefined => {
+  const value = text(params, key);
+  if (value !== undefined && !MODEL_ID.test(value)) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not a ${key} as an agent app names it.`,
+      data: { field: key },
+    });
   }
   return value;
 };
@@ -95,9 +115,13 @@ export function runVerbs(
         });
       }
       const instance = text(params, "instance");
+      const model = modelText(params, "model");
+      const effort = modelText(params, "effort");
       const run = await host.runs.queueTask(served.id, {
         task,
         ...(instance === undefined ? {} : { instance }),
+        ...(model === undefined ? {} : { model }),
+        ...(effort === undefined ? {} : { effort }),
         request,
         requestId,
       });

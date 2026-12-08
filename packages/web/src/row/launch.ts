@@ -225,6 +225,60 @@ export const agentFor = (
   return found(task.last) ?? found(space) ?? list[0];
 };
 
+/** What a Run starts: an instance, and the model and effort level it names, if any. */
+export interface RunChoice {
+  readonly instance: Instance;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+}
+
+/**
+ * The model and effort of `last` that `instance` still offers. A model its known list no longer
+ * has goes, and the run takes the app's default; while the list is not known, the model stays.
+ */
+function stillOffered(
+  instance: Instance,
+  last: LastUsed | undefined,
+): { model?: string; effort?: string } {
+  const { model, effort } = last ?? {};
+  if (model === undefined) return effort === undefined ? {} : { effort };
+  if (instance.models === undefined) return { model, ...(effort === undefined ? {} : { effort }) };
+  const offered = instance.models.find((m) => m.id === model);
+  if (offered === undefined) return {};
+  return {
+    model,
+    ...(effort !== undefined && offered.efforts?.includes(effort) ? { effort } : {}),
+  };
+}
+
+/**
+ * What Run starts without a choice, of the instances in `list`: the instance with the model and
+ * effort the task's last run named, else the space's last run here, else the first instance on
+ * the app's default (`agentFor`).
+ */
+export function runFor(
+  list: readonly Instance[],
+  task: { readonly last?: LastUsed },
+  space: LastUsed,
+): RunChoice | undefined {
+  const instance = agentFor(list, "run", task, space);
+  if (instance === undefined) return undefined;
+  const from = [task.last, space].find((last) => last?.run === instance.key);
+  return { instance, ...stillOffered(instance, from) };
+}
+
+/** The last choice after the service took a run of `choice`: its Open stays. */
+export const afterRun = ({ open }: LastUsed, { instance, model, effort }: RunChoice): LastUsed => ({
+  ...(open === undefined ? {} : { open }),
+  run: instance.key,
+  ...(model === undefined ? {} : { model }),
+  ...(effort === undefined ? {} : { effort }),
+});
+
+/** The model of a choice as its instance names it: its name in the list, else as given. */
+export const modelName = (instance: Instance | undefined, model: string): string =>
+  instance?.models?.find((m) => m.id === model)?.name ?? model;
+
 /**
  * Why an instance refused the last Open the page asked of it, by its key: the service's code, such
  * as T3 Code's `not_running`, until an Open in it goes through.

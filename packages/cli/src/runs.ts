@@ -1,7 +1,7 @@
 // `ttasks run` (runs/*): a background run of a task, with the agent working in the task's folder
 // on its own, and what a person needs beside it at the command line.
 //
-//   ttasks run <task> [--instance <id>] [--wait] [<request> | -]
+//   ttasks run <task> [--instance <id>] [--model <model>] [--effort <level>] [--wait] [<request> | -]
 //   ttasks run list [<task>]
 //   ttasks run show <run>
 //   ttasks run stop <run>
@@ -20,7 +20,8 @@ import { checkedSpace } from "./space.ts";
 import { asAppError, newRequestId, readInput } from "./verbs.ts";
 
 /** `ttasks run --help` and `ttasks help run`. */
-export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--wait] [<request> | -]
+export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--model <model>] [--effort <level>]
+                [--wait] [<request> | -]
        ${CLI_NAME} run list [<task>]
        ${CLI_NAME} run show <run>
        ${CLI_NAME} run stop <run>
@@ -31,11 +32,14 @@ export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--wait
   stop <run>         Stop a run: the agent is asked to stop, then ended with what it started
 
   --instance <id>    The agent instance to use, when more than one can run tasks
+  --model <model>    The model, as the agent app names it (its own model menu lists them).
+                     Without it, the app's default
+  --effort <level>   The model's effort level, as the app names it: low, high...
   --wait             Wait for the run to end and print its answer
   <request>          Your words for the agent; - reads them from stdin. Without them it works
                      on the task.
-  --input <file>     The start as JSON, - reads it from stdin: task, request, instance and
-                     request_id. Arguments set their fields over it.
+  --input <file>     The start as JSON, - reads it from stdin: task, request, instance, model,
+                     effort and request_id. Arguments set their fields over it.
 
 A run has full access unless its instance names a narrower run_permission: it may do whatever
 your agent setup allows, without asking. Only you can start one, from a terminal.
@@ -66,9 +70,11 @@ export function runLine(run: Shown, now = Date.now()): string {
   const reason = typeof run["reason"] === "string" ? ` (${run["reason"]})` : "";
   const waiting = typeof run["waiting"] === "string" ? ` (waits: ${run["waiting"]})` : "";
   const task = typeof run["task"] === "string" ? run["task"] : "-";
+  const model = typeof run["model"] === "string" ? ` ${run["model"]}` : "";
+  const effort = typeof run["effort"] === "string" ? ` (${run["effort"]})` : "";
   const count = run["refused"];
   const refused = typeof count === "number" && count > 0 ? ` (${String(count)} refused)` : "";
-  return `${String(run["id"])}  ${task}  ${String(run["instance"])}  ${state}${reason}${waiting}${quiet(run, now)}${refused}`;
+  return `${String(run["id"])}  ${task}  ${String(run["instance"])}${model}${effort}  ${state}${reason}${waiting}${quiet(run, now)}${refused}`;
 }
 
 const CLEANUP: Readonly<Record<string, string>> = {
@@ -115,11 +121,27 @@ export function described(run: Shown): string {
 }
 
 /** The fields `--input`'s JSON may give a start, as its arguments do. */
-const START_FIELDS: ReadonlySet<string> = new Set(["task", "request", "instance", "request_id"]);
+const START_FIELDS: ReadonlySet<string> = new Set([
+  "task",
+  "request",
+  "instance",
+  "model",
+  "effort",
+  "request_id",
+]);
+
+/** The flags of a start that take a value, each the field it sets. */
+const START_FLAGS: Readonly<Record<string, "instance" | "model" | "effort">> = {
+  "--instance": "instance",
+  "--model": "model",
+  "--effort": "effort",
+};
 
 interface Start {
   readonly task: string;
   readonly instance: string | undefined;
+  readonly model: string | undefined;
+  readonly effort: string | undefined;
   readonly request: string | undefined;
   readonly requestId: string | undefined;
   readonly wait: boolean;
@@ -127,34 +149,37 @@ interface Start {
 
 /**
  * A start from `--input`'s JSON and the arguments, which set their fields over it as with every
- * other verb: `<task>`, then `<request>` (`-` reads stdin), `--instance`, `--wait`.
+ * other verb: `<task>`, then `<request>` (`-` reads stdin), `--instance`, `--model`, `--effort`,
+ * `--wait`.
  */
 async function startOf(io: Io, globals: Globals, args: readonly string[]): Promise<Start> {
   const base = globals.input === undefined ? {} : await readInput(io, globals.input);
   for (const [field, value] of Object.entries(base)) {
     if (!START_FIELDS.has(field)) {
       throw new UsageError(
-        `${CLI_NAME} run takes no ${/^[a-z_]{1,40}$/.test(field) ? field : "such field"} in --input: it takes task, request, instance and request_id`,
+        `${CLI_NAME} run takes no ${/^[a-z_]{1,40}$/.test(field) ? field : "such field"} in --input: it takes task, request, instance, model, effort and request_id`,
       );
     }
     if (typeof value !== "string") throw new UsageError(`--input's ${field} is a text`);
   }
   const from = (field: string): string | undefined => base[field] as string | undefined;
-  let instance = from("instance");
+  const set = { instance: from("instance"), model: from("model"), effort: from("effort") };
   let wait = false;
   const words: string[] = [];
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? "";
-    if (arg === "--instance") {
-      instance = args[i + 1];
+    const field = START_FLAGS[arg];
+    if (field !== undefined) {
+      const value = args[i + 1];
       i += 1;
-      if (instance === undefined)
-        throw new UsageError(`${CLI_NAME} run --instance takes an instance ID`);
+      if (value === undefined) throw new UsageError(`${CLI_NAME} run ${arg} takes a value`);
+      set[field] = value;
     } else if (arg === "--wait") wait = true;
     else if (arg.startsWith("--"))
-      throw new UsageError(`${CLI_NAME} run takes --instance and --wait`);
+      throw new UsageError(`${CLI_NAME} run takes --instance, --model, --effort and --wait`);
     else words.push(arg);
   }
+  const { instance, model, effort } = set;
   if (words.length > 2) {
     throw new UsageError(
       `${CLI_NAME} run takes the request as one argument: put it in quotes, or use -`,
@@ -178,7 +203,15 @@ async function startOf(io: Io, globals: Globals, args: readonly string[]): Promi
   if (givenId !== undefined && globals.requestId !== undefined && givenId !== globals.requestId) {
     throw new UsageError("--request-id and --input name two request IDs");
   }
-  return { task, instance, request, requestId: globals.requestId ?? givenId, wait };
+  return {
+    task,
+    instance,
+    model,
+    effort,
+    request,
+    requestId: globals.requestId ?? givenId,
+    wait,
+  };
 }
 
 export async function runCommand(
@@ -229,7 +262,8 @@ export async function runCommand(
       else io.stdout(first === "show" ? described(shown) : `${runLine(shown)}\n`);
       return 0;
     }
-    const { task, instance, request, requestId: givenId, wait } = await startOf(io, globals, args);
+    const start = await startOf(io, globals, args);
+    const { task, instance, model, effort, request, requestId: givenId, wait } = start;
     // A start whose answer was lost may have queued the run: the same request ID finds it and
     // starts nothing twice. A script keeps the ID; a person reads it when a retry is the way out.
     const requestId = givenId ?? newRequestId();
@@ -244,6 +278,8 @@ export async function runCommand(
         ...space,
         task,
         ...(instance === undefined ? {} : { instance }),
+        ...(model === undefined ? {} : { model }),
+        ...(effort === undefined ? {} : { effort }),
         ...(request === undefined || request === "" ? {} : { request }),
         request_id: requestId,
       });
