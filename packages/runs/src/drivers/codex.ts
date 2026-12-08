@@ -4,7 +4,7 @@
 // reads, from what a real app server said (fixtures/codex-app-server).
 //
 // - Start: `initialize`, `initialized`, `thread/start` with the permission's approval policy and
-//   sandbox, the run's model when it names one, and TTasks's own tools in the thread's
+//   sandbox, the run's model and speed when it names them, and TTasks's own tools in the thread's
 //   configuration (the person's other tools stay as they are), then `turn/start` with the request
 //   and the run's effort level when it names one. The request goes over the protocol, never on a
 //   command line. The thread works in the server's own folder, the run's: a `cwd` in
@@ -39,6 +39,7 @@ import {
   type AppToolsState,
   type OutcomeReason,
   type ProgressLabel,
+  type RunOptions,
   type RunPermission,
   type Usage,
 } from "@ttasks/contracts/runs";
@@ -95,9 +96,13 @@ export interface CodexSession {
   /** The person's request, sent as the turn's input. */
   readonly request: string;
   readonly permission: RunPermission;
-  /** The model and its effort level the run names; without, the person's own Codex setup's. */
+  /**
+   * The model, its effort level and the options the run names; without, the person's own Codex
+   * setup's. Codex offers `fast` alone.
+   */
   readonly model?: string;
   readonly effort?: string;
+  readonly options?: RunOptions;
   readonly tools?: CodexTools;
   /** How long each start-up call may take. Default: 60 s. */
   readonly startMs?: number;
@@ -110,6 +115,12 @@ export interface CodexSession {
    */
   readonly inFolder?: (cwd: string) => Promise<boolean>;
 }
+
+/**
+ * The service tiers that are not faster than the standard one: `default` is the standard, `flex`
+ * a slower one. `fast` asks for the faster tier, which Codex reports as `priority`.
+ */
+export const SLOWER_TIERS: ReadonlySet<string> = new Set(["default", "flex"]);
 
 /** How each permission runs a Codex thread: no one is ever asked, the sandbox decides. */
 const POLICY: Readonly<Record<RunPermission, { approvalPolicy: string; sandbox: string }>> = {
@@ -414,6 +425,7 @@ export function codexDriver(session: CodexSession): OpenDriver {
     const rpc = new LineRpc(stdout, stdin);
     const startMs = session.startMs ?? 60_000;
     const policy = POLICY[session.permission];
+    const fast = session.options?.fast;
     const state: {
       thread: string | null;
       lastError: string | null;
@@ -858,6 +870,7 @@ export function codexDriver(session: CodexSession): OpenDriver {
               approvalPolicy: policy.approvalPolicy,
               sandbox: policy.sandbox,
               ...(session.model === undefined ? {} : { model: session.model }),
+              ...(fast === undefined ? {} : { serviceTier: fast ? "fast" : "default" }),
               ...(config === undefined ? {} : { config }),
             }),
             startMs,
@@ -873,10 +886,12 @@ export function codexDriver(session: CodexSession): OpenDriver {
         const model = string(thread?.["model"]);
         if (model !== undefined && MODEL_ID.test(model)) {
           const effort = session.effort ?? string(thread?.["reasoningEffort"]) ?? null;
+          const tier = string(thread?.["serviceTier"]);
           report({
             kind: "model",
             model,
             effort: effort !== null && MODEL_ID.test(effort) ? effort : null,
+            fast: tier === undefined ? null : !SLOWER_TIERS.has(tier),
           });
         }
         if (state.stopping || done) return;

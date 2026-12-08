@@ -91,6 +91,7 @@ const runOf = (instance: string): Run => ({
   answer: null,
   answer_final: false,
   answer_cut: false,
+  permission: "full-access",
   version: 1,
 });
 

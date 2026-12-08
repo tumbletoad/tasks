@@ -234,9 +234,14 @@ describe("[A4.5.execution-store.contract] a run row read back from the space", (
       { ...row.spec, model: "--dangerous" },
       { ...row.spec, effort: "two words" },
       { ...row.spec, model: 7 },
+      { ...row.spec, options: { turbo: true } },
+      { ...row.spec, options: { fast: 1 } },
     ]) {
       expect(() => decodeRun({ ...row, spec })).toThrow(/invalid/);
     }
+    expect(decodeRun({ ...row, spec: { ...row.spec, options: { fast: true } } })).toMatchObject({
+      options: { fast: true },
+    });
   });
 });
 

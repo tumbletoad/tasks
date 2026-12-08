@@ -55,6 +55,22 @@ describe("[A4.5.parsers.events] claude-print events", () => {
     expect(claudeToolLabel(undefined)).toBe("tool");
   });
 
+  test("init names the model, and whether fast mode serves the run as Claude Code says it", () => {
+    const fastOf = (state: unknown): unknown =>
+      ofKind(
+        parseStream(
+          "claude-print",
+          jsonl({ ...init(), model: "model-large", fast_mode_state: state }, result({})),
+          exit0,
+        ).events,
+        "model",
+      )[0]?.fast;
+    expect(fastOf("on")).toBe(true);
+    expect(fastOf("off")).toBe(false);
+    expect(fastOf("cooldown")).toBe(false);
+    expect(fastOf(undefined)).toBeNull();
+  });
+
   test("init gives the native ID and the session; one label per tool call; text is a message", () => {
     const { events, outcome } = parseStream(
       "claude-print",

@@ -35,7 +35,6 @@ const instance = (over: Partial<Instance> & Pick<Instance, "id" | "target">): In
   configHome: undefined,
   env: {},
   openPermission: "inherit",
-  runPermission: "inherit",
   extraArgs: [],
   viaLoginShell: false,
   remoteAllowed: false,

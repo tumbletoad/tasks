@@ -661,6 +661,7 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     answer: "The export drops the time zone.",
     answer_final: true,
     answer_cut: false,
+    permission: "full-access",
     version: 6,
     ...patch,
   });
@@ -684,6 +685,46 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     });
   };
   const buttons = () => [...host.querySelectorAll<HTMLElement>("[data-part='run-continue']")];
+
+  test("[M6.page.run-given] a run's line names what it was given beyond its model: fast, ultracode, an access short of full", () => {
+    const models = [{ id: "model-large", name: "Large" }];
+    act(() => {
+      root ??= createRoot(host);
+      root.render(
+        <I18n>
+          <Thread
+            notes={[]}
+            log={[]}
+            receipts={[]}
+            runs={[
+              run({
+                model: "model-large",
+                effort: "low",
+                // Asked standard, the program said it ran fast: the line says what it said.
+                options: { fast: false, ultracode: true },
+                fast: true,
+                permission: "read-only",
+              }),
+              run({ id: "ru_00r5mfcw5rfzxb9enb2vg50z3h", permission: "auto-edit" }),
+              run({ id: "ru_00r5mfcw5rfzxb9enb2vg50z3j" }),
+            ]}
+            instances={[{ ...CLAUDE, models }]}
+            partial={false}
+            onStop={() => undefined}
+            onContinue={() => undefined}
+          />
+        </I18n>,
+      );
+    });
+    const text = host.textContent;
+    expect(text).toContain("background run on Large, low effort, fast, ultracode, read only");
+    expect(text).toContain("background run, edits only");
+    expect(text).not.toContain("full access");
+    // Hovering the line says what each did.
+    const tips = [...host.querySelectorAll("span[title]")].map((s) => s.getAttribute("title"));
+    expect(tips).toContainEqual(expect.stringContaining("runs no command and changes no file"));
+    expect(tips).toContainEqual(expect.stringMatching(/^The app's faster service.*workflows/u));
+  });
 
   test("an ended run's Continue opens it in the run's instance; a working one offers Stop and continue beside Stop", () => {
     const pressed: [string, string][] = [];

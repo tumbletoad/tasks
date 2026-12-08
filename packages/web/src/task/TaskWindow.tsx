@@ -35,7 +35,7 @@ import { refusalText } from "../folder/FolderDialog.tsx";
 import folderCss from "../folder/Folder.module.css";
 import { useFolderWrites, type FolderWrites } from "../folder/writes.ts";
 import type { MessageId } from "../i18n/intl.tsx";
-import type { BusyOf, Cannot, FolderRefusal } from "../row/launch.ts";
+import { replyChoice, type BusyOf, type Cannot, type FolderRefusal } from "../row/launch.ts";
 import { ChevronIcon } from "../app/Icons.tsx";
 import { readOnly, type AskField, type RowActions } from "../row/actions.ts";
 import { BulbIcon, OutcomeIcon, PencilIcon, SourceIcon } from "../row/icons.tsx";
@@ -1328,8 +1328,8 @@ export function TaskWindow({
                   ? {}
                   : {
                       // The answer goes under each run whose question waits on the task: the
-                      // task's waiting questions name it, whatever run works meanwhile. The model
-                      // that asked works on the answer.
+                      // task's waiting questions name it, whatever run works meanwhile. The answer
+                      // runs as the run that asked: its model, options and access.
                       reply: (run: Run, label: string, more: ReactNode) => {
                         const instance = instances.find((i) => i.key === run.instance);
                         return task.questions?.some((q) => q.ref === run.id) !== true ||
@@ -1343,11 +1343,7 @@ export function TaskWindow({
                             label={label}
                             onSend={(words) =>
                               actions
-                                .run(
-                                  task,
-                                  { instance, model: run.model, effort: run.effort },
-                                  words,
-                                )
+                                .run(task, replyChoice(instance, run), words)
                                 .then((queued) => queued !== undefined)
                             }
                           >

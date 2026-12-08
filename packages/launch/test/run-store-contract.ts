@@ -423,6 +423,21 @@ export function runStoreContract(
         store.createRun(await runInput({ model: "--dangerous" }), requestId()),
       );
       expect(flag).toMatchObject({ code: "invalid", field: "model" });
+      // The options a run switches are kept, on and off; one a run does not take is refused.
+      const switched = await store.createRun(
+        await runInput({ options: { fast: true, ultracode: false } }),
+        requestId(),
+      );
+      expect(await store.readRun(switched.id)).toMatchObject({
+        options: { fast: true, ultracode: false },
+      });
+      expect(run).not.toHaveProperty("options");
+      for (const options of [{ turbo: true }, { fast: "yes" }, ["fast"]]) {
+        const odd = await refusal(
+          store.createRun(await runInput({ options } as never), requestId()),
+        );
+        expect(odd).toMatchObject({ code: "invalid", field: "options" });
+      }
     });
 
     test("only the run edges, with each state's reasons, and every one read back as returned", async () => {

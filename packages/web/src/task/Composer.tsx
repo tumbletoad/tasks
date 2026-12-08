@@ -56,7 +56,7 @@ import { RunIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { runners } from "./runs.ts";
-import { byApp, modelName, runFor, type RunChoice } from "../row/launch.ts";
+import { byApp, modelName, picked, runFor, type RunChoice } from "../row/launch.ts";
 import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 import { typingIn } from "../kept.ts";
 import {
@@ -773,7 +773,7 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
               models={{ model: choice.model }}
               name={(instance) => t("composer.run", { label: instance.label })}
               pick={(instance, model) => {
-                run({ instance, ...(model === undefined ? {} : { model }) });
+                run(picked(choice, instance, model));
               }}
             />
           </span>

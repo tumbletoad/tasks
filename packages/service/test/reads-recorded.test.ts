@@ -405,7 +405,6 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
             label: "Claude · work",
             enabled: true,
             exec: process.execPath,
-            runPermission: "auto-edit",
           } as unknown as Instance,
         ],
       } as unknown as RunAgents;

@@ -48,7 +48,6 @@ exec = "/home/mira/.local/bin/codex-work"
 config_home = "/home/mira/.codex"
 env = {}
 open_permission = "inherit"
-run_permission = "full-access"
 extra_args = []
 via_login_shell = false
 remote_allowed = false
@@ -60,7 +59,6 @@ label = "Codex · second"
 account = "second"
 exec = "/home/mira/.local/bin/codex-second"
 config_home = "/home/mira/.codex-second"
-run_permission = "full-access"
 enabled = false
 
 [[instance]]
