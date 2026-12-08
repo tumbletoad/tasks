@@ -30,6 +30,8 @@
   --k-gutter: 48px;
   --k-sidebar: 260px;
   --k-top: 64px;
+  /* A scroll bar's width: a column that keeps room for one takes it off its own end padding. */
+  --k-bar: 10px;
 }
 
 @media (max-width: 1359px) {
@@ -81,6 +83,48 @@ body {
   /* Ligatures off in the UI, so paths and code show their real characters. */
   font-variant-ligatures: none;
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * One scroll bar for the page and everything in it: a thin rounded thumb in a hairline's colour, a
+ * step clearer under the pointer, with no track and no arrows. Chromium and Safari draw it from
+ * the -webkit- parts, which Chromium ignores wherever the standard properties are set, so those
+ * are given only to an engine without the parts (Firefox), which has no rounding or hover step.
+ */
+::-webkit-scrollbar {
+  width: var(--k-bar);
+  height: var(--k-bar);
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  /* The transparent border makes the 10 px bar a 6 px thumb with room on both sides. */
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--k-line-strong) padding-box;
+  min-height: 32px;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--k-control);
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  /* Firefox lays its bar over the content on macOS, Windows 11 and GNOME: it takes no room. */
+  :root {
+    --k-bar: 0px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--k-line-strong) transparent;
+  }
 }
 
 ::selection {
