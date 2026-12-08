@@ -478,9 +478,15 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     expect(claudeArgs({ permission: "auto-edit" })).toEqual(
       expect.arrayContaining(["acceptEdits", "--allowedTools", "mcp__ttasks"]),
     );
-    // Read-only is a mode that brings every prompt of the person's own setup to the driver.
+    // Read-only is a mode that brings every prompt of the person's own setup to the driver, with
+    // the tools that change files and the shells denied, over any allow rule of the person's.
     const narrow = claudeArgs({ permission: "read-only" });
     expect(narrow).toEqual(expect.arrayContaining(["--permission-mode", "default"]));
+    const denied = narrow.slice(narrow.indexOf("--disallowedTools") + 1);
+    expect(denied).toEqual(
+      expect.arrayContaining(["Edit", "Write", "NotebookEdit", "Bash", "PowerShell"]),
+    );
+    expect(claudeArgs({ permission: "auto-edit" })).not.toContain("--disallowedTools");
     expect(narrow).not.toContain("--mcp-config");
     // No mode narrows the person's own tools.
     for (const mode of ["full-access", "auto-edit", "read-only"] as const) {

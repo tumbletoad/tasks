@@ -58,7 +58,20 @@ const MODES: Readonly<Record<RunPermission, readonly string[]>> = {
   "auto-edit": ["--permission-mode", "acceptEdits", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
   // Not `dontAsk`: it refuses a question before this driver hears it, and the run would end as if
   // done. In `default`, whatever the person's setup does not allow reaches the driver as a prompt.
-  "read-only": ["--permission-mode", "default", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
+  // The tools that change files and the shells are denied: a deny outranks the person's own allow
+  // rules, so their setup cannot give a read-only run a write.
+  "read-only": [
+    "--permission-mode",
+    "default",
+    "--allowedTools",
+    `mcp__${MCP_SERVER_KEY}`,
+    "--disallowedTools",
+    "Edit",
+    "Write",
+    "NotebookEdit",
+    "Bash",
+    "PowerShell",
+  ],
 };
 
 /** What a run asks of Claude Code: its permission, and the model, effort and options it names. */
