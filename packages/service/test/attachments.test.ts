@@ -1,11 +1,12 @@
-// Files on notes, through the service: an agent or a command line attaches files by path and reads
-// one back as a copy on this computer, the page uploads a file and attaches it by its hash, a phone
+// Files on notes, through the service: an agent or a command line attaches files by path, which its
+// own process reads and sends, and reads one back as a copy on this computer, the page uploads a file and attaches it by its hash, a phone
 // sees a file by its name only, and a file the space lost is said as lost. Every file is made here.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { httpHeader } from "@ttasks/brand";
+import { readFileChunk } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { storedPath } from "@ttasks/storage";
 import { PHONE_CALLS, project } from "../src/link/allowed.ts";
@@ -40,6 +41,11 @@ const call = (
     { class: "cli-interactive", env: {}, ...caller },
     { op: entry, input, space: w.space },
   ) as Promise<Record<string, unknown>>;
+
+/** A caller that reads the files it attaches where it works, in `cwd`, as a CLI or a bridge does. */
+const at = (cwd: string): Partial<Caller> => ({
+  readFile: (path, offset) => readFileChunk({ path, at: offset }, cwd),
+});
 
 const refusal = async (made: Promise<unknown>): Promise<AppError> => {
   const error: unknown = await made.then(
@@ -104,7 +110,7 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
         files: ["shot.png", join(w.portal, "invoice.txt")],
         request_id: rid(),
       },
-      { folder: w.portal },
+      at(w.portal),
     );
     const files = made["files"] as string[];
     expect(files).toHaveLength(2);
@@ -129,20 +135,42 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     writeFileSync(join(w.portal, "invoice.txt"), TEXT);
   });
 
-  test("a path that names no file here, or a folder, is refused by its place, and nothing is written", async () => {
-    const add = (files: string[], caller: Partial<Caller> = {}) =>
+  test("a note on the space carries its files, and the space's read lists them", async () => {
+    const made = await call(
+      "entry.add",
+      { on: "space", kind: "note", text: "The plan", files: ["shot.png"], request_id: rid() },
+      at(w.portal),
+    );
+    const [file] = made["files"] as string[];
+    const read = JSON.stringify(await call("page.read", { target: "space" }));
+    expect(read).toContain(`{"id":"${String(file)}","name":"shot.png","type":"image/png"`);
+  });
+
+  test("a path that names no file where the caller works, or a folder, is refused by its place", async () => {
+    const add = (files: string[]) =>
       refusal(
-        call("entry.add", { task: ref, kind: "note", text: "x", files, request_id: rid() }, caller),
+        call(
+          "entry.add",
+          { task: ref, kind: "note", text: "x", files, request_id: rid() },
+          at(w.portal),
+        ),
       );
     const issue = (error: AppError) =>
       (error.data["issues"] as { path: string }[] | undefined)?.[0]?.path;
-    // A relative path needs the caller's working folder.
-    expect(issue(await add(["shot.png"]))).toBe("files.0");
-    expect(issue(await add([join(w.portal, "shot.png"), join(w.portal, "gone.png")]))).toBe(
-      "files.1",
-    );
+    expect(issue(await add(["shot.png", "gone.png"]))).toBe("files.1");
     mkdirSync(join(w.portal, "a-folder"), { recursive: true });
-    expect(issue(await add([join(w.portal, "a-folder")]))).toBe("files.0");
+    expect(issue(await add(["a-folder"]))).toBe("files.0");
+    // A caller that cannot send a file's bytes, as the page, names no path.
+    const pathless = await refusal(
+      call("entry.add", {
+        task: ref,
+        kind: "note",
+        text: "x",
+        files: ["shot.png"],
+        request_id: rid(),
+      }),
+    );
+    expect(issue(pathless)).toBe("files");
   });
 
   test("the page uploads a file, attaches it at a place in the note, and reads its bytes", async () => {

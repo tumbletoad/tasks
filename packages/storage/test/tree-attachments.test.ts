@@ -91,6 +91,33 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     expect(ok(fx.send("note.add", { on: "M-1", body: "Paid" }))).not.toHaveProperty("files");
   });
 
+  test("a note on a project, the space and a page carries its files on the node that holds it", async () => {
+    await publish(PNG);
+    const project = (
+      ok(fx.send("project.create", { title: "Billing" })) as { project: { id: string } }
+    ).project.id;
+    const page = (
+      ok(
+        fx.send("page.create", { on: project, title: "Invoices", brief: "", body: "Paid ones" }),
+      ) as {
+        page: { id: string; ref: string };
+      }
+    ).page;
+    const space = String(
+      fx.conn.prepare("SELECT id FROM nodes WHERE kind = 'space'").get()?.["id"],
+    );
+    for (const [on, node] of [
+      [project, project],
+      [space, space],
+      [page.ref, project],
+    ] as const) {
+      const said = ok(
+        fx.send("note.add", { on, body: "The scan", uploads: [upload(PNG, "scan.png")] }),
+      ) as { note: { id: string }; files: string[] };
+      expect(rows("note_id", said.note.id)).toMatchObject([{ name: "scan.png", owner_id: node }]);
+    }
+  });
+
   test("a text names its own file at a place by the file's place in its write, and keeps it by ID", async () => {
     task();
     await publish(PNG);
@@ -106,14 +133,18 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     expect(body?.["body"]).toBe(
       `The scan: ![scan.png](attachment:${String(said.files[1])}). The invoice is below.`,
     );
-    // A place the write has no file for is refused, and nothing is written.
-    const refused = fx.send("note.add", {
-      on: "M-1",
-      body: "![scan.png](attachment:3)",
-      uploads: [upload(PNG, "scan.png")],
-    });
-    expect(refused.error).toMatchObject({ code: "VALIDATION_FAILED", field: "body" });
-    expect(fx.conn.prepare("SELECT count(*) AS n FROM attachments").get()?.["n"]).toBe(2);
+    // A reference never stops a save: a place the write has no file for, one in code, and any in
+    // a write without files stay as written.
+    const kept = (body: string, uploads?: unknown[]) => {
+      const note = ok(fx.send("note.add", { on: "M-1", body, ...(uploads ? { uploads } : {}) }));
+      const id = (note as { note: { id: string } }).note.id;
+      return fx.conn.prepare("SELECT body FROM notes WHERE id = $id").get({ id })?.["body"];
+    };
+    const literal = "![a](attachment:3) and `](attachment:1)` and\n```\n](attachment:1)\n```";
+    expect(kept(literal, [upload(PNG, "scan.png")])).toBe(literal);
+    expect(kept("Write `](attachment:1)` or ](attachment:1)")).toBe(
+      "Write `](attachment:1)` or ](attachment:1)",
+    );
   });
 
   test("a file the store no longer holds whole is refused by its place, and nothing is written", async () => {

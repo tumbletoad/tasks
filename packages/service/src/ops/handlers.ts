@@ -1543,20 +1543,21 @@ async function markConnected(call: Call, launch: FoundLaunch): Promise<void> {
 }
 
 /**
- * The files an entry.add names by path, read into the space's store first. A path names a file on
- * the caller's own computer, as a command line or an agent there gives it: the page uploads its
- * files instead, and so a phone never reads a file of this computer.
+ * The files an entry.add names by path, read into the space's store first. A path names a file
+ * where the caller runs, a command line or an agent's process, which sends its bytes: the page
+ * uploads its files instead.
  */
 async function attachedPaths(call: Call): Promise<Upload[]> {
   const paths = call.input["files"] as string[] | undefined;
   if (paths === undefined) return [];
-  if (call.caller.class === "ui") {
+  const read = call.caller.readFile;
+  if (read === undefined) {
     throw invalid("files", "The page uploads a file instead of naming its path");
   }
   const writer = writerOf(call.space);
   const folder = call.space.folder;
   if (folder === undefined) throw spaceUnavailable("not_served", false, call.space.state);
-  return readPaths(folder, writer, paths, call.caller.folder);
+  return readPaths(read, folder, writer, paths);
 }
 
 /** The session a call's connection is, if it is one. */

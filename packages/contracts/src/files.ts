@@ -24,6 +24,12 @@ export const AttachedFile = z.strictObject({
   size: Bytes.describe("Its size in bytes"),
 });
 
+/** The files an entry carries, as a read lists them. */
+export const EntryFiles = z
+  .array(AttachedFile)
+  .max(FILES_PER_CALL)
+  .describe("Files attached: get_file reads one");
+
 /** Files to attach, by their paths on the caller's computer. */
 export const AttachPaths = z
   .array(z.string().min(1).max(4096))

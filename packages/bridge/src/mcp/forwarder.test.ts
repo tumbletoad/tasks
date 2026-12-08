@@ -3,14 +3,22 @@
 // tests/forwarder/ runs the same behaviour through real processes and sockets.
 import { PassThrough, Writable } from "node:stream";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { LocalError, type Bound, type JsonObject, type LineSession } from "../protocol/index.ts";
+import {
+  LocalError,
+  READ_FILE,
+  type Bound,
+  type JsonObject,
+  type LineSession,
+} from "../protocol/index.ts";
 import type { BaseContext } from "./context.ts";
 import { Forwarder, MAX_HELD_BYTES, MAX_PENDING, type Dial } from "./forwarder.ts";
 import { VERSION_META, lightParams } from "./message.ts";
 import { parseOffline, type OfflineContent } from "./offline.ts";
 import { SOURCE_LIB } from "./run.ts";
 import { Unavailable } from "./unavailable.ts";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const CONTENT = parseOffline(readFileSync(SOURCE_LIB, "utf8")) as OfflineContent;
 
@@ -635,5 +643,36 @@ describe("[A2.3.7.bridge.restart] losing and finding the service", () => {
     connect(asSession(late));
     await flush();
     expect(late.closed).toBe(true);
+  });
+});
+
+describe("[A1.5.attachments.bridge] the agent's files are read where the agent works", () => {
+  test("the service's request for a file's bytes is answered to the service, never to stdout", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "ttasks-forwarder-"));
+    try {
+      writeFileSync(join(folder, "shot.png"), "fixture picture");
+      const session = new FakeSession();
+      const { output } = rig(() => Promise.resolve(asSession(session)));
+      await flush();
+      session.deliver(request("ttasks:1", READ_FILE, { path: join(folder, "shot.png"), at: 0 }));
+      session.deliver(request("ttasks:2", READ_FILE, { path: join(folder, "gone.png"), at: 0 }));
+      await vi.waitFor(() => {
+        expect(session.sent).toHaveLength(2);
+      });
+      const answers = session.sent.map((line) => JSON.parse(line) as JsonObject);
+      expect(answers).toContainEqual({
+        jsonrpc: "2.0",
+        id: "ttasks:1",
+        result: { size: 15, data: Buffer.from("fixture picture").toString("base64") },
+      });
+      expect(answers).toContainEqual({
+        jsonrpc: "2.0",
+        id: "ttasks:2",
+        result: { problem: "missing" },
+      });
+      expect(output.lines).toEqual([]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

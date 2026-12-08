@@ -165,6 +165,12 @@ export class ChannelTransport implements Transport {
   #heldBytes = 0;
   #closed = false;
   readonly #ended: (() => void) | undefined;
+  /** The service's own requests to the bridge, by their IDs, `ttasks:1` and on. */
+  readonly #asked = new Map<
+    string,
+    { resolve(value: unknown): void; reject(error: Error): void }
+  >();
+  #askedCount = 0;
 
   constructor(
     channel: LineChannel,
@@ -254,6 +260,19 @@ export class ChannelTransport implements Transport {
     return this.#enqueue(JSON.stringify(out));
   }
 
+  /**
+   * Asks the bridge, as for the bytes of a file the agent attaches, and resolves with its result.
+   * Rejects when the bridge answers with an error or the connection ends.
+   */
+  ask(method: string, params: Record<string, unknown>): Promise<unknown> {
+    if (this.#closed) return Promise.reject(new Error("The connection closed"));
+    const id = `ttasks:${String((this.#askedCount += 1))}`;
+    return new Promise((resolve, reject) => {
+      this.#asked.set(id, { resolve, reject });
+      void this.#enqueue(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+    });
+  }
+
   close(): Promise<void> {
     if (!this.#closed) this.#channel.close();
     this.#end();
@@ -286,6 +305,15 @@ export class ChannelTransport implements Transport {
       this.#malformed(line);
       return;
     }
+    if (!("method" in message) && "id" in message && typeof message.id === "string") {
+      const asked = this.#asked.get(message.id);
+      if (asked !== undefined) {
+        this.#asked.delete(message.id);
+        if ("result" in message) asked.resolve(message.result);
+        else asked.reject(new Error("The bridge could not answer"));
+        return;
+      }
+    }
     if ("method" in message && "id" in message && isId(message.id)) {
       const refusal = this.#refusal(message.id, message.method, message.params, line);
       if (refusal !== undefined) {
@@ -317,7 +345,7 @@ export class ChannelTransport implements Transport {
       return;
     }
     if (isObject(value)) {
-      // A response (the endpoint asks nothing) or a notification gets no answer, even malformed.
+      // A response or a notification gets no answer, even malformed.
       if (Object.hasOwn(value, "result") || Object.hasOwn(value, "error")) return;
       if (typeof value["method"] === "string" && !Object.hasOwn(value, "id")) return;
     }
@@ -479,6 +507,8 @@ export class ChannelTransport implements Transport {
     this.#heldBytes = 0;
     this.#inFlight.clear();
     this.#inFlightBytes = 0;
+    for (const asked of this.#asked.values()) asked.reject(new Error("The connection closed"));
+    this.#asked.clear();
     for (const item of this.#queue.splice(0)) item.sent();
     this.#queuedBytes = 0;
     try {

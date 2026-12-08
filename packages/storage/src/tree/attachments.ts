@@ -71,18 +71,20 @@ export function mintFiles(
   });
 }
 
+/** A code span or a fenced block, which a reference is never read from, or a reference. */
+const REFERENCE = /(`+)[^]*?\1|\]\(attachment:(\d{1,4})\)/gu;
+
 /**
  * A text's references to the files its own write attaches, `](attachment:N)` for the write's Nth
  * file, made the files' IDs: `](attachment:at_…)`, the form a text names one of its files by at a
- * place in it. A number the write has no file for is refused at `key`.
+ * place in it. Any other text, a number the write has no file for and code included, stays as the
+ * person wrote it: a reference never stops a save.
  */
-export function linkFiles(text: string, minted: readonly Minted[], key: string): string {
-  return text.replace(/\]\(attachment:(\d{1,4})\)/gu, (_whole, n: string) => {
-    const file = minted[Number(n) - 1];
-    if (file === undefined) {
-      throw new TreeProblem("VALIDATION_FAILED", "The text names a file it does not attach", key);
-    }
-    return `](attachment:${file.id})`;
+export function linkFiles(text: string, minted: readonly Minted[]): string {
+  if (minted.length === 0) return text;
+  return text.replace(REFERENCE, (whole, _code: string | undefined, n: string | undefined) => {
+    const file = n === undefined ? undefined : minted[Number(n) - 1];
+    return file === undefined ? whole : `](attachment:${file.id})`;
   });
 }
 

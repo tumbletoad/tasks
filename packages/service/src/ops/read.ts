@@ -34,7 +34,6 @@ import {
   CAPTURES_TO_MAX,
   dayOf,
   effortLevels,
-  FILES_PER_CALL,
   type EffortLevel,
   PREFERENCES,
   weekLastDay,
@@ -46,6 +45,7 @@ import {
 } from "@ttasks/contracts";
 import { sessionRecord } from "@ttasks/contracts/launches";
 import { byOf, FIND_TASK } from "./errors.ts";
+import { filesOf } from "./node-notes.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
 import {
   AREA_ID,
@@ -362,24 +362,6 @@ export const logOf = (row: Row) => ({
   ...editedOf(row["edited"]),
   ...filesOf(row["files"]),
 });
-
-/** An entry's files, from its FILES column: none when it carries none. */
-function filesOf(value: unknown): {
-  files?: { id: string; name: string; type: string; size: number }[];
-} {
-  if (typeof value !== "string") return {};
-  const files = (JSON.parse(value) as unknown[]).flatMap((one) => {
-    if (typeof one !== "object" || one === null) return [];
-    const { id, name, type, size } = one as Record<string, unknown>;
-    return typeof id === "string" &&
-      typeof name === "string" &&
-      typeof type === "string" &&
-      typeof size === "number"
-      ? [{ id, name, type, size }]
-      : [];
-  });
-  return files.length === 0 ? {} : { files: files.slice(0, FILES_PER_CALL) };
-}
 
 /** An entry's `edited`, from its EDITED column: none for words as they were written. */
 function editedOf(value: unknown): { edited?: { at: string; by: string } } {

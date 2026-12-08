@@ -223,7 +223,7 @@ const runCreate: Run = (tx, input) => {
       machine_id: machine,
       adapter: String(input["adapter"]),
       folder_id: folder,
-      request: linkFiles(String(input["request"]), minted, "request"),
+      request: linkFiles(String(input["request"]), minted),
       spec: sortedJson({
         brief_hash: input["brief_hash"],
         permission: input["permission"],

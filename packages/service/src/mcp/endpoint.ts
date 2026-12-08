@@ -6,7 +6,7 @@
 // Task content never leaves through a side door: a tool's arguments and results reach only the
 // request path and the tool's own result. Events carry a connection number, a tool name from the
 // generated list and fixed words.
-import type { JsonObject } from "@ttasks/bridge/protocol";
+import { READ_FILE, type JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import type { McpChannel } from "../local/index.ts";
@@ -126,10 +126,13 @@ export function toolCaller(options: {
   readonly log?: (event: McpEvent) => void;
   readonly seen?: McpEndpointOptions["seen"];
   readonly binding: Binding;
+  /** Asks the bridge for a chunk of a file the agent attaches. */
+  readonly readFile?: Caller["readFile"];
 }): ToolCall {
   const caller: Caller = {
     ...bridgeCaller(options.context, options.ops.machine.id, options.binding),
     shows: showsWhole,
+    ...(options.readFile === undefined ? {} : { readFile: options.readFile }),
   };
   const { client, folder } = caller;
   return async (tool, args) => {
@@ -222,6 +225,7 @@ export function mcpEndpoint(options: McpEndpointOptions): (channel: McpChannel) 
       ...(log === undefined ? {} : { log }),
       ...(options.seen === undefined ? {} : { seen: options.seen }),
       binding,
+      readFile: (path, at) => transport.ask(READ_FILE, { path, at }),
     });
     // serveStdio starts the transport before it returns, so the channel's line handler is set
     // before this hook returns, as the local server asks.

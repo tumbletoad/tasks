@@ -2,6 +2,8 @@
 // the other. It holds no task logic and no MCP server. It
 // - pipes whole lines both ways without changing them, and tracks the requests in
 //   flight from one parse of each line;
+// - answers the service's own request for the bytes of a file the agent attaches, from this
+//   process's working folder, which is the agent's;
 // - answers from the offline file while there is no connection, and keeps the client's
 //   first `initialize` or `server/discover` to hand to the service as `mcp_init`;
 // - reconnects with the backoff 0.5, 1, 2, 5, then every 10 s, binding again with what its first
@@ -20,7 +22,9 @@ import type { Readable, Writable } from "node:stream";
 import {
   LineDecoder,
   MAX_LINE_BYTES,
+  READ_FILE,
   canonicalJson,
+  readFileChunk,
   type JsonObject,
   type LineSession,
 } from "../protocol/index.ts";
@@ -409,6 +413,18 @@ export class Forwarder {
 
   #fromService(session: LineSession): (line: string) => void {
     return (line) => {
+      // The service asks for the bytes of a file the agent attaches: read here, where the agent
+      // works, and answered to the service alone.
+      if (line.includes(READ_FILE)) {
+        const message = inspect(line);
+        if (message.kind === "request" && message.method === READ_FILE) {
+          void readFileChunk(message.params).then((result) => {
+            if (!session.closed)
+              session.send(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+          });
+          return;
+        }
+      }
       if (this.#inflight.size > 0) {
         const message = inspect(line);
         if (message.kind === "response") this.#settle(message.id);

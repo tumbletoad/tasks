@@ -844,10 +844,10 @@ const noteAdd: Run = (tx, input) => {
     onTask === undefined ? noteHolder(tx, input["on"]) : { owner: onTask, node: onTask };
   const kind = str(input, "kind") ?? "note";
   const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
-  const body = linkFiles(String(input["body"]), minted, "body");
+  const body = linkFiles(String(input["body"]), minted);
   const at = typeof input["at"] === "number" ? input["at"] : tx.at;
   const note = addNote(tx, owner, node, body, kind, input["for_agents"] === true, at);
-  const files = recordFiles(tx, minted, owner, { note_id: note.id }, node);
+  const files = recordFiles(tx, minted, node, { note_id: note.id }, node);
   const on = taskOfNote(tx, owner);
   entrySlot(tx, note, kind, owner, on);
   return { note, ...(files.length === 0 ? {} : { files }), ...on };

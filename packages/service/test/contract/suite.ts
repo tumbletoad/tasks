@@ -30,7 +30,7 @@ import {
   type ErrorBody,
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
-import type { RpcSession } from "@ttasks/bridge/protocol";
+import { readFileChunk, type RpcSession } from "@ttasks/bridge/protocol";
 import { DEFAULT_DRIVER, StorageWorker } from "@ttasks/storage";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
@@ -429,7 +429,13 @@ export async function contractWorld(
   ): Promise<Record<string, unknown>> =>
     (await opCall(
       service.ops,
-      { class: "cli-interactive", env: {}, ...(by === "agent" ? { principal: ASIDE } : {}) },
+      {
+        class: "cli-interactive",
+        env: {},
+        // It reads a file it attaches where it works, as a command line or a bridge does.
+        readFile: (path, at) => readFileChunk({ path, at }, portal),
+        ...(by === "agent" ? { principal: ASIDE } : {}),
+      },
       { op: entry, input, space },
     )) as Record<string, unknown>;
   return {

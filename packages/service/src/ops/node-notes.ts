@@ -4,6 +4,7 @@
 // and so is every comment on a page. The queries name the tree's own tables (`main.`), so they run
 // in the same transaction as the read they belong to, also on a reader that names today's tables:
 // an answer's as_of then covers every note it shows.
+import { FILES_PER_CALL } from "@ttasks/contracts";
 import {
   formatEntryRef,
   type Query,
@@ -39,9 +40,32 @@ const WHERE = (owner: string) =>
   `FROM main.notes e JOIN main.actors x ON x.id = e.author_id WHERE e.owner_id = ${owner} ` +
   `AND e.deleted_at IS NULL AND e.kind <> 'learning' AND ($which IS NULL OR ${INSTRUCTION} = $which)`;
 
+/** The files entry `e` carries, in the order they were attached: read them with filesOf. */
+export const NOTE_FILES =
+  "(SELECT json_group_array(json_object('id', a.id, 'name', a.name, 'type', a.type, " +
+  "'size', a.size) ORDER BY a.rowid) FROM main.attachments a WHERE a.note_id = e.id)";
+
+/** An entry's files, from its NOTE_FILES column: none when it carries none. */
+export function filesOf(value: unknown): {
+  files?: { id: string; name: string; type: string; size: number }[];
+} {
+  if (typeof value !== "string") return {};
+  const files = (JSON.parse(value) as unknown[]).flatMap((one) => {
+    if (typeof one !== "object" || one === null) return [];
+    const { id, name, type, size } = one as Record<string, unknown>;
+    return typeof id === "string" &&
+      typeof name === "string" &&
+      typeof type === "string" &&
+      typeof size === "number"
+      ? [{ id, name, type, size }]
+      : [];
+  });
+  return files.length === 0 ? {} : { files: files.slice(0, FILES_PER_CALL) };
+}
+
 const COLUMNS =
   `SELECT e.ordinal, e.kind, e.body, e.created_at, ${AUTHOR} AS author, ` +
-  `${INSTRUCTION} AS instruction, ${EDITED} AS edited`;
+  `${INSTRUCTION} AS instruction, ${EDITED} AS edited, ${NOTE_FILES} AS files`;
 
 const SQL = {
   list: (owner: string) =>
@@ -87,6 +111,7 @@ function noteOf(row: Row, chars: number | undefined, data: boolean): Record<stri
     ...(edited === undefined
       ? {}
       : { edited: { at: iso(edited["at"]), by: String(edited["by"]) } }),
+    ...filesOf(row["files"]),
     ...(cut === 0 ? {} : { cut }),
   };
 }

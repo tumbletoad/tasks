@@ -717,12 +717,13 @@ function nodeInstructions(
   if (mine.length === 0 && more === 0) return [];
   return [
     `${FROM_THE_USER}, on ${on}:`,
-    ...mine.flatMap((note) =>
-      entryLines(
+    ...mine.flatMap((note) => [
+      ...entryLines(
         `- ${note.ref} ${day(note.at)}: `,
         noteText(note, Array.from(note.text), read === "" ? undefined : read, calls),
       ),
-    ),
+      ...fileLines(note.files),
+    ]),
     ...(more === 0 ? [] : [`+${String(more)} more: ${calls.read(read)}`]),
   ];
 }
@@ -743,10 +744,13 @@ const nodeNoteHead = (note: NodeNote): string =>
   `- ${note.ref} ${day(note.at)} [${note.by}]${note.kind === "note" ? "" : ` ${note.kind}`}: `;
 
 function nodeNoteLines(note: NodeNote, calls: Calls, target?: string): string[] {
-  return entryLines(
-    nodeNoteHead(note),
-    noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target, calls),
-  );
+  return [
+    ...entryLines(
+      nodeNoteHead(note),
+      noteText(note, Array.from(note.text).slice(0, NOTE_CHARS), target, calls),
+    ),
+    ...fileLines(note.files),
+  ];
 }
 
 /**
@@ -2350,10 +2354,13 @@ function noteRow(note: NodeNote, target: string, calls: Calls): string[] {
   if (isNodeInstruction(note)) {
     return [`${head}the user's note for agents, given with the instructions on the first answer`];
   }
-  return entryLines(
-    head,
-    noteText(note, Array.from(note.text).slice(0, NODE_CHARS.note), target, calls),
-  );
+  return [
+    ...entryLines(
+      head,
+      noteText(note, Array.from(note.text).slice(0, NODE_CHARS.note), target, calls),
+    ),
+    ...fileLines(note.files),
+  ];
 }
 
 /** A row of `list` as a node's read shows it. */

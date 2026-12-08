@@ -1,11 +1,10 @@
 // The files a note or a run's request carries, for the request path: the files a command line or
-// an agent names by path, read into the space's store on this computer, and a copy of one handed
-// out to read. The space's own copy stays in its store; a copy handed out goes after a day.
+// an agent names by path, which its own process reads and sends into the space's store, and a copy
+// of one handed out to read. The space's own copy stays in its store; a copy handed out goes after a day.
 import { lstatSync, readdirSync, rmSync, utimesSync } from "node:fs";
-import { open } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { AppError } from "@ttasks/contracts";
-import { FILE_NAME_CHARS } from "@ttasks/contracts/limits";
+import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { makeDir } from "@ttasks/files";
 import {
   copyStored,
@@ -33,14 +32,47 @@ function shownName(raw: string): string {
   return line === "" ? "file" : line;
 }
 
-/** The refusal of the file at `at` that could not be read. */
-function unreadable(error: unknown, at: string): AppError {
-  const code = (error as NodeJS.ErrnoException).code;
-  if (code === "ENOENT" || code === "ENOTDIR") {
-    return invalid(at, "No file is at this path", "Give the path of a file on this computer.");
+/** The refusal of the file at `at` that could not be read, by what its reader said. */
+function unreadable(problem: unknown, at: string): AppError {
+  if (problem === "missing") {
+    return invalid(at, "No file is at this path", "Give the path of a file where you work.");
+  }
+  if (problem === "not_a_file") {
+    return invalid(at, "This path is not a file", "Give the path of a file, not a folder.");
   }
   return invalid(at, "This file cannot be read", "Give the path of a file you can read.");
 }
+
+/** One chunk the caller sent, or why it could not read the file. */
+function chunkOf(answer: unknown, at: string): { size: number; bytes: Buffer } {
+  const fields =
+    typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>) : {};
+  const { size, data } = fields;
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || typeof data !== "string") {
+    throw unreadable(fields["problem"], at);
+  }
+  return { size, bytes: Buffer.from(data, "base64") };
+}
+
+/** The bytes of the file at `path` as the caller sends them, a chunk at a time. */
+async function* sentBytes(read: FileReader, path: string, at: string): AsyncGenerator<Buffer> {
+  let offset = 0;
+  for (;;) {
+    const chunk = chunkOf(await read(path, offset), at);
+    if (chunk.size > ATTACHMENT_MAX_BYTES) throw fileTooLarge(at);
+    if (chunk.bytes.length === 0) return;
+    yield chunk.bytes;
+    offset += chunk.bytes.length;
+    if (offset >= chunk.size) return;
+  }
+}
+
+/** Asks the caller's process for a chunk of a file it attaches (Caller.readFile). */
+export type FileReader = (path: string, at: number) => Promise<unknown>;
+
+/** The last part of a path as the caller's system writes it, with `/` or `\`. */
+const lastPart = (path: string): string =>
+  path.split(/[/\\]/u).findLast((part) => part !== "") ?? "";
 
 /** The refusal of a file larger than an attached file may be, the one at `at` when it is named. */
 export const fileTooLarge = (at?: string): AppError =>
@@ -51,46 +83,41 @@ export const fileTooLarge = (at?: string): AppError =>
   });
 
 /**
- * Reads each file `paths` names into the store of the space at `folder`, flushed, and has the
- * space's writer give it its name there: what a write then attaches. A relative path is read
- * against `base`, the caller's working folder.
+ * Receives each file `paths` names, as the caller's process reads and sends it (`read`), into the
+ * store of the space at `folder`, flushed, and has the space's writer give it its name there:
+ * what a write then attaches. The service opens none of these paths itself.
  */
 export async function readPaths(
+  read: FileReader,
   folder: string,
   writer: SpaceWriterHandle,
   paths: readonly string[],
-  base: string | undefined,
 ): Promise<Upload[]> {
   const uploads: Upload[] = [];
-  for (const [i, given] of paths.entries()) {
+  for (const [i, path] of paths.entries()) {
     const at = `files.${String(i)}`;
-    if (!isAbsolute(given) && (base === undefined || !isAbsolute(base))) {
-      throw invalid(at, "A relative path needs your working folder", "Give the file's full path.");
-    }
-    const path = resolve(base ?? "", given);
-    let handle;
-    try {
-      handle = await open(path, "r");
-      if (!(await handle.stat()).isFile()) {
-        throw invalid(at, "This path is not a file", "Give the path of a file, not a folder.");
+    // The store keeps its own words for a failure of the source: the caller's refusal is kept here.
+    let refused: AppError | undefined;
+    const source = async function* () {
+      try {
+        yield* sentBytes(read, path, at);
+      } catch (error) {
+        refused = error instanceof AppError ? error : unreadable(undefined, at);
+        throw error;
       }
-    } catch (error) {
-      await handle?.close();
-      throw error instanceof AppError ? error : unreadable(error, at);
-    }
+    };
     let received;
     try {
-      received = await receiveFile(folder, handle.createReadStream());
+      received = await receiveFile(folder, source());
     } catch (error) {
+      if (refused !== undefined) throw refused;
       if (error instanceof StorageError && error.code === "ATTACHMENT_TOO_LARGE") {
         throw fileTooLarge(at);
       }
       throw error;
-    } finally {
-      await handle.close();
     }
     await writer.publishFile(received);
-    uploads.push({ sha256: received.sha256, size: received.size, name: shownName(basename(path)) });
+    uploads.push({ sha256: received.sha256, size: received.size, name: shownName(lastPart(path)) });
   }
   return uploads;
 }

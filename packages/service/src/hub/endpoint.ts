@@ -15,7 +15,7 @@
 //
 // The library's events go into the hub's log catalogue (`local.*` in log.ts), every word of them
 // from a closed list, so the log stays content-free by construction.
-import { PROTOCOL, RPC_ERROR, RpcError, type JsonObject } from "@ttasks/bridge/protocol";
+import { PROTOCOL, READ_FILE, RPC_ERROR, RpcError, type JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { sessionFacts, type Bridges } from "../binding/index.ts";
 import type { HttpEvent, HttpStatus } from "../http/index.ts";
@@ -208,6 +208,7 @@ function handlerTable(hub: EndpointHub): RpcHandlers {
             const caller = {
               class: context.connection.class,
               env: envOf(context.connection.context),
+              readFile: (path: string, at: number) => context.ask(READ_FILE, { path, at }),
             };
             return params["text"] === undefined
               ? opCall(ops, caller, params)

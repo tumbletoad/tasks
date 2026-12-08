@@ -4,6 +4,7 @@
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, UNDER, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS } from "@ttasks/contracts";
+import { NOTE_FILES } from "./node-notes.ts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import {
   foldersAbove,
@@ -53,17 +54,12 @@ const REQUEST_FOR =
   "FROM launches l WHERE l.node_id = e.owner_id " +
   "AND json_extract(l.detail, '$.evidence.request') = 'n' || e.ordinal)";
 
-/** The files entry `e` carries, in the order they were attached. */
-const FILES =
-  "(SELECT json_group_array(json_object('id', a.id, 'name', a.name, 'type', a.type, " +
-  "'size', a.size) ORDER BY a.rowid) FROM attachments a WHERE a.note_id = e.id)";
-
 const FROM_NOTES =
   `FROM notes e JOIN actors x ON x.id = e.author_id WHERE e.owner_id = ${MATCH} ` +
   "AND e.deleted_at IS NULL";
 const NOTE_COLUMNS =
   "e.ordinal, CASE WHEN e.for_agents = 1 THEN 'agents' END AS addressee, e.body, e.created_at, " +
-  `${AUTHOR} AS author, ${REQUEST_FOR} AS request_for, ${EDITED} AS edited, ${FILES} AS files`;
+  `${AUTHOR} AS author, ${REQUEST_FOR} AS request_for, ${EDITED} AS edited, ${NOTE_FILES} AS files`;
 const LOG_KINDS = "e.kind NOT IN ('note', 'learning')";
 
 /**
@@ -140,7 +136,7 @@ const TREE: Record<string, Statement> = {
   log: {
     sql:
       `SELECT e.ordinal, e.kind, e.body, e.created_at, ${AUTHOR} AS author, ${EDITED} AS edited, ` +
-      `${FILES} AS files ` +
+      `${NOTE_FILES} AS files ` +
       `${FROM_NOTES} AND ${LOG_KINDS} ` +
       "AND ($lupto IS NULL OR e.ordinal <= $lupto) ORDER BY e.ordinal DESC LIMIT $llimit",
     mode: "all",
