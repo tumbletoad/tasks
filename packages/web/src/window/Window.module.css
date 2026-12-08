@@ -83,7 +83,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 10px;
+  scrollbar-gutter: stable;
+  padding: 12px calc(10px - var(--k-bar)) 12px 10px;
   border-inline-end: 1px solid var(--k-line);
   background: var(--k-sunken);
 }
@@ -271,7 +272,9 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 24px 24px 56px;
+  /* Room for the bar, shown or not: the text keeps its width and ends where the foot's does. */
+  scrollbar-gutter: stable;
+  padding: 12px calc(24px - var(--k-bar)) 24px 56px;
 }
 
 .side {
@@ -279,7 +282,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 16px 24px;
+  scrollbar-gutter: stable;
+  padding: 20px calc(16px - var(--k-bar)) 24px 16px;
   border-inline-start: 1px solid var(--k-line);
 }
 
@@ -378,6 +382,7 @@
 
   .nav {
     overflow: visible;
+    padding-inline-end: 10px;
     border: 0;
     background: none;
   }
