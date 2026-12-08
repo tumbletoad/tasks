@@ -66,6 +66,11 @@ export interface SpaceOpenOptions {
    * hook before that read (space.ts). A throw closes the connection and is passed on.
    */
   inspect?: (conn: Connection) => void;
+  /**
+   * Reader only: the space is served at a revision from before files (space.ts openSpaceWith), so
+   * the reader gets an empty `attachments` of its own (readsWithoutFiles).
+   */
+  withoutFiles?: boolean;
 }
 
 const TRUSTED_SCHEMA_OFF: PragmaSetting = { name: "trusted_schema", value: "OFF", expect: 0 };
@@ -130,6 +135,9 @@ export function openUnconfigured(
   if (readOnly && options.formatPragmas !== undefined) {
     throw misuse("Only the writer sets a new database's format pragmas");
   }
+  if (!readOnly && options.withoutFiles === true) {
+    throw misuse("Only a reader reads a space from before files");
+  }
   return checked.driver.open(path, {
     readOnly,
     busyTimeoutMs: options.busyTimeoutMs ?? BUSY_TIMEOUT_MS,
@@ -145,10 +153,6 @@ export function openUnconfigured(
  */
 function readsWithoutFiles(conn: Connection): void {
   applyPragmas(conn, [TRUSTED_SCHEMA_OFF, { name: "temp_store", value: "MEMORY", expect: 2 }]);
-  const tables = conn
-    .prepare("SELECT count(*) AS n FROM main.sqlite_schema WHERE name = 'attachments'")
-    .get<{ n: number }>()?.n;
-  if (tables !== 0) return;
   conn.exec(
     "CREATE TEMP TABLE attachments (id TEXT, owner_id TEXT, note_id TEXT, run_id TEXT, " +
       "name TEXT, type TEXT, size INTEGER, sha256 TEXT, created_at INTEGER, created_by TEXT)",
@@ -175,7 +179,7 @@ export function configureConnection(
       options.inspect(conn);
     }
     if (options.formatPragmas !== undefined) applyPragmas(conn, options.formatPragmas);
-    if (role === "reader") readsWithoutFiles(conn);
+    if (role === "reader" && options.withoutFiles === true) readsWithoutFiles(conn);
     applyPragmas(conn, pragmas);
   } catch (error) {
     // An open handle keeps the file locked on Windows, so a failed open closes it.

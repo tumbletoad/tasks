@@ -13,7 +13,8 @@ export interface NamedFile {
   readonly size: number;
 }
 
-const hasAttachments = (conn: Connection): boolean =>
+/** Whether the database has the table of attached files: one from before them does not. */
+export const hasAttachments = (conn: Connection): boolean =>
   conn
     .prepare(
       "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'attachments'",
