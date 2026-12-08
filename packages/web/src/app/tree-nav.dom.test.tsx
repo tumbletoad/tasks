@@ -442,3 +442,69 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     expect(main()?.querySelector('[data-part="project-completed"]')).not.toBeNull();
   });
 });
+
+describe("[A4.3.11.models.node] Run on a project names and starts the choice the service last took", () => {
+  test("a model picked in Run's menu is what Run names and starts next", async () => {
+    const asked: unknown[] = [];
+    Object.assign(api, {
+      startRun: (_on: string, agent: unknown) => {
+        asked.push(agent);
+        return Promise.resolve({ id: `ru_${String(asked.length)}`, instance: "claude" });
+      },
+    });
+    const models = [
+      { id: "model-small", name: "Model Small" },
+      { id: "model-large", name: "Model Large" },
+    ];
+    const claude = {
+      key: "claude",
+      app: "Claude Code",
+      label: "Claude Code",
+      target: "claude-cli",
+      route: "terminal",
+      runs: true as const,
+      models,
+    };
+    act(() => {
+      live.store.push({ ...snapshot, cursor: { ...CURSOR, seq: 11 }, instances: [claude] });
+      live.store.flush();
+    });
+    await mount(at(LUMEN));
+    expect(part("node-run")?.getAttribute("aria-label")).toContain("Claude Code");
+    const press = (target: Element | null | undefined, key: string) => {
+      act(() => {
+        target?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        target?.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
+      });
+    };
+    act(() => {
+      part("run-other")?.focus();
+    });
+    press(part("run-other"), "ArrowDown");
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    const agent = document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]');
+    act(() => {
+      agent?.focus();
+    });
+    press(agent, "ArrowRight");
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    const large = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+      (item) => item.textContent === "Model Large",
+    );
+    await click(large);
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    expect(asked).toEqual([{ instance: "claude", model: "model-large", effort: undefined }]);
+    expect(part("node-run")?.getAttribute("aria-label")).toContain("Claude Code · Model Large");
+    await click(part("node-run"));
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    expect(asked.at(-1)).toEqual({ instance: "claude", model: "model-large", effort: undefined });
+  });
+});

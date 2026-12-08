@@ -5,12 +5,12 @@
 // person's answer under its question (Reply), a run of its own that quotes the question.
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import type { LastUsed } from "@ttasks/contracts/runs";
 import { Refused, requestId, type Run } from "../api.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useT } from "../i18n/intl.tsx";
-import { agentFor } from "../row/launch.ts";
+import { modelName, runFor, type RunChoice } from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { Latest } from "../latest.ts";
@@ -31,19 +31,21 @@ const styles = classes(css, ["add", "runs"]);
 const RUNS_REREAD_MS = 60_000;
 
 /**
- * Starts a run on `on` (a project's ID, or `space`) with `instance`, the person's words or none.
+ * Starts a run on `on` (a project's ID, or `space`) with the chosen agent and model, the person's
+ * words or none.
  * Until the service answers, also after a reload, the same Run carries the same request ID, as a
  * task's does, so a press again is that run. Resolves with the run, or undefined when none started.
  */
-function useStartRun(on: string): (instance: Instance, text?: string) => Promise<Run | undefined> {
+function useStartRun(on: string): (choice: RunChoice, text?: string) => Promise<Run | undefined> {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
   return useCallback(
-    (instance, text) => {
+    ({ instance, model, effort }, text) => {
       const name = runName(live.spaceId ?? "", on);
-      const id = unansweredRuns.idFor(name, `${instance.key}\n${text ?? ""}`);
-      return api.startRun(on, instance.key, id, text).then(
+      const asked = `${instance.key}\n${model ?? ""}\n${effort ?? ""}\n${text ?? ""}`;
+      const id = unansweredRuns.idFor(name, asked);
+      return api.startRun(on, { instance: instance.key, model, effort }, id, text).then(
         (run) => {
           unansweredRuns.answered(name, id);
           return run;
@@ -77,45 +79,60 @@ export function NodeRunButton({
   on,
   name,
   last,
+  ran,
 }: {
   readonly on: string;
   readonly name: string;
   readonly last: LastUsed;
+  /** The service took a run of this choice: Run names it from now on. */
+  readonly ran: (choice: RunChoice) => void;
 }) {
   const t = useT();
   const list = runners(useLive().instances);
   const start = useStartRun(on);
   const [busy, setBusy] = useState(false);
-  const first = agentFor(list, "run", {}, last);
-  if (first === undefined) return null;
-  const run = (instance: Instance): void => {
+  const choice = runFor(list, {}, last);
+  if (choice === undefined) return null;
+  const first = choice.instance;
+  const run = (chosen: RunChoice): void => {
     setBusy(true);
-    void start(instance).finally(() => {
-      setBusy(false);
-    });
+    void start(chosen)
+      .then((started) => {
+        if (started !== undefined) ran(chosen);
+      })
+      .finally(() => {
+        setBusy(false);
+      });
   };
+  const label =
+    choice.model === undefined
+      ? first.label
+      : t("composer.withModel", { label: first.label, model: modelName(first, choice.model) });
   return (
     <>
       <Button
         className={styles.add}
         data-part="node-run"
-        aria-label={t("node.runLabel", { name, label: first.label })}
+        aria-label={t("node.runLabel", { name, label })}
         isDisabled={busy}
         onPress={() => {
-          run(first);
+          run(choice);
         }}
       >
         <AppMark target={first.target} app={first.app} />
-        {t("composer.run", { label: first.label })}
+        {t("composer.run", { label })}
       </Button>
       <AgentMenu
         part="run-other"
         label={t("composer.runOther")}
         list={list}
         current={first}
+        models={{ model: choice.model }}
         name={(instance) => t("composer.run", { label: instance.label })}
         held={(instance) => (busy ? t("composer.opening", { label: instance.label }) : undefined)}
-        pick={run}
+        pick={(instance, model) => {
+          run({ instance, ...(model === undefined ? {} : { model }) });
+        }}
       />
     </>
   );
@@ -247,10 +264,11 @@ export function NodeRuns({
       },
     );
   };
+  // The model that asked works on the answer.
   const reply = (words: string): Promise<boolean> =>
-    instance === undefined
+    instance === undefined || asking === undefined
       ? Promise.resolve(false)
-      : start(instance, words).then((queued) => {
+      : start({ instance, model: asking.model, effort: asking.effort }, words).then((queued) => {
           if (queued !== undefined) {
             hold(queued);
             setReplied(queued.id);

@@ -429,8 +429,12 @@ describe("[A2.3.8.http.feed] the change feed over WebSocket", () => {
       });
       const again = await openFeed(port, token);
       again.send({ type: "subscribe", space, cursor });
-      // The first message of the subscription, after the connection's hello and settings.
-      const resumed = await again.next((m) => m["type"] !== "hello" && m["type"] !== "machine");
+      // The subscription's first message, after the connection's hello and settings: the
+      // instances, which may have changed while the tab was away. Then what it missed.
+      const subscribed = (m: Record<string, unknown>): boolean =>
+        m["type"] !== "hello" && m["type"] !== "machine";
+      expect(await again.next(subscribed)).toMatchObject({ type: "instances" });
+      const resumed = await again.next(subscribed);
       expect(resumed).toMatchObject({ type: "batch", from: cursor.seq });
       expect((resumed["events"] as { request_id: string }[]).map((e) => e.request_id)).toContain(
         "feed-request-0101",

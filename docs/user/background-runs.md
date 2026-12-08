@@ -15,10 +15,14 @@ the run.
 2. Type what you want done in **Add a note or ask an agent**. Left empty, the agent works on the
    task as it stands.
 3. Press **Run** beside Open, or Ctrl+Shift+Enter. Its menu, **Run with another agent**, chooses a
-   different app.
+   different app, and under each app the model it works with: **Default model** is the one the app
+   picks itself.
 
-A project's screen and the space's Library have **Run** too: the agent works through what is under
-it. From a terminal, `ttasks run <task> "what to do"` starts one, and `--wait` prints its answer.
+Run uses the app and model the task's last run used, else those of the space's last run. A model
+the app no longer offers falls back to its default. A project's screen and the space's Library
+have **Run** too: the agent works through what is under it. From a terminal,
+`ttasks run <task> "what to do"` starts one, `--model` and `--effort` choose the model and its
+effort level as the app names them, and `--wait` prints its answer.
 
 ## While it works
 
@@ -34,7 +38,7 @@ no time limit ends a run.
 
 ## When it ends
 
-The run's answer shows in the task's notes and log. A run that needs you stops with its question:
+The run's answer shows in the task's notes and log, under a line that names the model it ran on. A run that needs you stops with its question:
 type your answer under it and press **Reply**, and the agent works on with it in a new run.
 When its conversation can be picked up, **Continue in Claude Code** opens it in a terminal instead;
 for a run that still works, **Stop and continue** does both.

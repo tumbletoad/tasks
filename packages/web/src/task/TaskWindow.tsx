@@ -1501,7 +1501,8 @@ export function TaskWindow({
                   ? {}
                   : {
                       // The answer goes under each run whose question waits on the task: the
-                      // task's waiting questions name it, whatever run works meanwhile.
+                      // task's waiting questions name it, whatever run works meanwhile. The model
+                      // that asked works on the answer.
                       reply: (run: Run, label: string, more: ReactNode) => {
                         const instance = instances.find((i) => i.key === run.instance);
                         return task.questions?.some((q) => q.ref === run.id) !== true ||
@@ -1515,7 +1516,11 @@ export function TaskWindow({
                             label={label}
                             onSend={(words) =>
                               actions
-                                .run(task, instance, words)
+                                .run(
+                                  task,
+                                  { instance, model: run.model, effort: run.effort },
+                                  words,
+                                )
                                 .then((queued) => queued !== undefined)
                             }
                           >

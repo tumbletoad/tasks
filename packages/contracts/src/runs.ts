@@ -129,6 +129,8 @@ export interface Usage {
 export type RunEvent =
   | { kind: "native-id"; id: string }
   | { kind: "session"; cwd: string | null; appTools: AppToolsState }
+  /** The model the agent works with, and its effort when the program says, as it names them. */
+  | { kind: "model"; model: string; effort: string | null }
   | { kind: "progress"; label: ProgressLabel }
   | { kind: "message"; text: string }
   /**
@@ -379,8 +381,11 @@ export const takesReason = (state: RunState): boolean => Object.hasOwn(RUN_REASO
 export const RUN_PERMISSIONS = ["full-access", "auto-edit", "read-only"] as const;
 export type RunPermission = (typeof RUN_PERMISSIONS)[number];
 
-/** The kinds of an evidence value: an ID, an instant in ms or a count. None holds text. */
-export type RunEvidenceKind = "id" | "instant" | "count";
+/**
+ * The kinds of an evidence value: an ID, a name as an agent program gives it (MODEL_ID), an instant
+ * in ms or a count. None holds text.
+ */
+export type RunEvidenceKind = "id" | "name" | "instant" | "count";
 
 /** The evidence a run record may hold. Evidence only grows: a key, once written, keeps its value. */
 export const RUN_EVIDENCE_FIELDS = {
@@ -398,15 +403,28 @@ export const RUN_EVIDENCE_FIELDS = {
   process_group: "id",
   /** The identity of the folder the run started in (`identityKey`): never its path. */
   folder_id: "id",
+  /** The model the agent worked with and its effort, as the program reported them at its start. */
+  model: "name",
+  effort: "name",
 } as const satisfies Record<string, RunEvidenceKind>;
 
 export type RunEvidenceKey = keyof typeof RUN_EVIDENCE_FIELDS;
 export type RunEvidence = {
-  [K in RunEvidenceKey]?: (typeof RUN_EVIDENCE_FIELDS)[K] extends "id" ? string : number;
+  [K in RunEvidenceKey]?: (typeof RUN_EVIDENCE_FIELDS)[K] extends "id" | "name" ? string : number;
 };
 
 /** An ID in evidence or a result: plain characters only (the stream parsers' rule). */
 export const RUN_EVIDENCE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
+
+/**
+ * A model or an effort level as its agent program names it, such as `model-large[1m]`: anything the
+ * program lists, as one argument that no program reads as a flag. No leading `-`, no white space or
+ * control character.
+ */
+export const MODEL_ID = /^[^\s\p{C}-][^\s\p{C}]{0,199}$/u;
+
+/** The pattern of each kind of evidence that is a string. */
+export const RUN_EVIDENCE_TEXT = { id: RUN_EVIDENCE_ID, name: MODEL_ID } as const;
 
 /** A signal's name as Node reports it, such as `SIGINT`. */
 export const SIGNAL_NAME = /^SIG[A-Z0-9]{1,12}$/u;
@@ -553,6 +571,10 @@ export interface NewRun {
   briefHash: string;
   permission: RunPermission;
   limits: RunLimits;
+  /** The model the person chose (MODEL_ID); without it, the app's own default. */
+  model?: string;
+  /** The model's effort level the person chose (MODEL_ID); without it, the app's own. */
+  effort?: string;
 }
 
 /** A run record, as every backend of the execution store returns it. */
@@ -571,6 +593,9 @@ export interface RunRecord {
   briefHash: string;
   permission: RunPermission;
   limits: RunLimits;
+  /** The model and effort it was asked to run with (NewRun); the evidence says what ran. */
+  model?: string;
+  effort?: string;
   /** The time of its routine the run is for (ms since 1970), on a tree space. */
   dueAt?: number;
   state: RunState;
@@ -589,6 +614,19 @@ export interface RunRecord {
   version: number;
 }
 
+/**
+ * The model and effort level a run worked with: as its program reported them at its start, else
+ * as the run named them. None of either: the app's own, not reported.
+ */
+export function ranWith(run: Pick<RunRecord, "model" | "effort" | "evidence">): {
+  model?: string;
+  effort?: string;
+} {
+  const model = run.evidence.model ?? run.model;
+  const effort = run.evidence.effort ?? run.effort;
+  return { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
+}
+
 /** What a transition writes beside the state. */
 export interface RunPatch {
   /** The reason code of `failed`, `timed_out` and `unknown`, entering them only. */
@@ -600,6 +638,16 @@ export interface RunPatch {
 
 // ---------------------------------------------------------------------------------------------
 // Instances as a page or an app shows them
+
+/** A model an instance can run, as its program lists it for that instance's account. */
+export interface RunModel {
+  /** What the program takes to run it (MODEL_ID). */
+  readonly id: string;
+  /** How the program names it. */
+  readonly name: string;
+  /** Its levels of reasoning effort (MODEL_ID each), when it has them. */
+  readonly efforts?: readonly string[];
+}
 
 /** An instance as a page or an app shows it: its key, its app's target, and its name. */
 export interface Instance {
@@ -615,10 +663,33 @@ export interface Instance {
   readonly route?: string;
   /** It can work on a task in the background: Run. */
   readonly runs?: true;
+  /**
+   * The models a run of it can choose, as its program listed them. Absent while it is not known or
+   * when the program cannot say: a run then takes the app's default.
+   */
+  readonly models?: readonly RunModel[];
 }
 
-/** The instances a space last opened a task in and ran one with on this machine, by key. */
+/**
+ * The instances a space last opened a task in and ran one with on this machine, by key, and the
+ * model and effort that run named.
+ */
 export interface LastUsed {
   readonly open?: string;
   readonly run?: string;
+  readonly model?: string;
+  readonly effort?: string;
 }
+
+/** A LastUsed from stored values: a model or effort level that is not one argument is left out. */
+export const lastUsed = ({
+  open,
+  run,
+  model,
+  effort,
+}: Readonly<Record<string, unknown>>): LastUsed => ({
+  ...(typeof open === "string" ? { open } : {}),
+  ...(typeof run === "string" ? { run } : {}),
+  ...(typeof model === "string" && MODEL_ID.test(model) ? { model } : {}),
+  ...(typeof effort === "string" && MODEL_ID.test(effort) ? { effort } : {}),
+});

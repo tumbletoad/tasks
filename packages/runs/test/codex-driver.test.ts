@@ -102,10 +102,13 @@ describe("[A4.3.11.codex.driver] the codex driver against the recorded app serve
       kind: "native-id",
       id: "00000000-0000-4000-8000-000000000002",
     });
+    // The model the person's own Codex setup chose, as the thread's start says it.
+    expect(events).toContainEqual({ kind: "model", model: "fixture-model-1", effort: "medium" });
     const [turn] = sent(fake, "turn/start");
     expect(turn?.["params"]).toMatchObject({
       input: [{ type: "text", text: "Look into the export." }],
     });
+    expect(turn?.["params"]).not.toHaveProperty("effort");
     // No cwd: the thread works in the server's own folder, and Codex records no trust for it.
     const [thread] = sent(fake, "thread/start");
     expect(thread?.["params"]).toEqual({
@@ -119,6 +122,27 @@ describe("[A4.3.11.codex.driver] the codex driver against the recorded app serve
         },
       },
     });
+    driver.close();
+    expect(await fake.done).toBe(0);
+  });
+
+  test("a run that names a model and an effort level starts its thread on that model and its turn at that level", async () => {
+    const { driver, fake } = bench(
+      { fixture: "windows-plain" },
+      { model: "model-small", effort: "low" },
+    );
+    await driver.settled;
+    expect(sent(fake, "thread/start")[0]?.["params"]).toMatchObject({ model: "model-small" });
+    expect(sent(fake, "turn/start")[0]?.["params"]).toMatchObject({ effort: "low" });
+    driver.close();
+    expect(await fake.done).toBe(0);
+  });
+
+  test("a thread Codex names before it answers the start still reports the model it runs on", async () => {
+    const { driver, fake, events } = bench({ fixture: "windows-plain", startedFirst: true });
+    await driver.settled;
+    expect(events.filter((event) => event.kind === "native-id")).toHaveLength(1);
+    expect(events).toContainEqual({ kind: "model", model: "fixture-model-1", effort: "medium" });
     driver.close();
     expect(await fake.done).toBe(0);
   });

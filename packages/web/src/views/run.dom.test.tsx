@@ -189,7 +189,7 @@ beforeEach(async () => {
         down ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(listed);
       return runsHeld === undefined ? answer() : runsHeld.then(answer);
     },
-    startRun: (_task: string, _instance: string, id: string, text?: string) => {
+    startRun: (_task: string, _agent: { instance: string }, id: string, text?: string) => {
       started.push({ id, text });
       return startAnswer(started.length);
     },

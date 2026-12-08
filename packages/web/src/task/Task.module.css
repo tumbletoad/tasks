@@ -869,8 +869,9 @@ a + .muted,
   outline-offset: -2px;
 }
 
-/* The button's own agent. */
-.agent[aria-checked="true"] {
+/* The button's own agent, also where its models open beside it. */
+.agent[aria-checked="true"],
+.agent[data-current] {
   color: var(--k-text);
   font-weight: 600;
 }
@@ -878,6 +879,23 @@ a + .muted,
 .agent[aria-disabled="true"] {
   cursor: default;
   opacity: 0.6;
+}
+
+/* An agent whose models open beside it: Run's menu. */
+.more {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--k-muted);
+}
+
+.why + .more {
+  margin-inline-start: 0;
+}
+
+.more svg {
+  width: 14px;
+  height: 14px;
+  transform: rotate(-90deg);
 }
 
 /* Why an agent cannot do it now, after its name. */
