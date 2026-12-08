@@ -65,6 +65,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
           compressed_size: sidecar.compressed_size,
         },
         ...(record.searchIndexRemade === true ? { searchIndexDamaged: true as const } : {}),
+        ...missingNames(record.lostFiles ?? []),
       };
     }
     case "export": {

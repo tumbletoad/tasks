@@ -11,8 +11,10 @@
 //    describe exactly the snapshot, whatever the writer did meanwhile.
 // 3. Each file the snapshot's rows name is made whole in the store the backups folder keeps for all
 //    its backups (attachments/store.ts, by hash), copied from the space where the store lacks it
-//    or holds a damaged copy. A file the space no longer holds whole either is named in the
-//    sidecar's `lost_files`: that loss is the space's, not this backup's. The store is never pruned.
+//    or holds a damaged copy. A file the store holds whole counts as there even when the space lost
+//    it: a restore brings it back, as the backup only reads the space. A file neither holds whole
+//    is named in the sidecar's `lost_files`, and by its notes' names in the record: that loss is
+//    the space's, not this backup's. The store is never pruned.
 // 4. Compression with Node's zlib into a temporary file, flushed to disk, then read back through
 //    the bounded decompression and compared, so a write that went wrong is caught now. That makes
 //    no backup verified: only a trial restore does (restore/restore.ts verifyBackupFile).
@@ -48,9 +50,9 @@
 import { existsSync, lstatSync, statSync, utimesSync, type BigIntStats } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fillStore, storedPath, sweepTemporary } from "../attachments/store.ts";
-import { namedFiles, type NamedFile } from "../attachments/named.ts";
+import { missingFiles, namedFiles, type NamedFile } from "../attachments/named.ts";
 import type { Connection } from "../driver.ts";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import {
   errnoCode,
   FOLDER_MODE,
@@ -121,6 +123,8 @@ export interface BackupRecord {
    * own index is damaged and needs the same.
    */
   searchIndexRemade?: true;
+  /** The files neither the space nor the backups folder holds whole, by their notes' names. */
+  lostFiles?: MissingFile[];
 }
 
 /** The points the crash harness kills at, in order. Tests also throw there. */
@@ -342,7 +346,7 @@ async function writeBackup(
       compressed_sha256: digests.compressedSha256,
       counts: facts.counts,
       written_by: appVersion,
-      ...(lost.length === 0 ? {} : { lost_files: lost }),
+      ...(lost.length === 0 ? {} : { lost_files: [...new Set(lost.map((f) => f.sha256))] }),
     };
     const text = sidecarText(sidecar);
     if (Buffer.byteLength(text, "utf8") > policy.maxOtherFileBytes) {
@@ -388,6 +392,7 @@ async function writeBackup(
       sidecarFile,
       sidecar,
       ...(searchIndexRemade ? { searchIndexRemade } : {}),
+      ...(lost.length === 0 ? {} : { lostFiles: lost }),
     };
   } catch (error) {
     // The data goes while it is no backup yet, and only while it is still the file this backup
@@ -416,33 +421,33 @@ function carryFiles(
     now: number;
     busyTimeoutMs?: number;
   },
-): string[] {
+): MissingFile[] {
   const conn = openReader(
     checked,
     copy,
     how.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: how.busyTimeoutMs },
   );
-  let files: NamedFile[];
   try {
-    files = namedFiles(conn);
+    const files: NamedFile[] = namedFiles(conn);
+    if (files.length === 0) return [];
+    const lacking = files.filter(
+      (f) =>
+        fsCall(() => lstatSync(storedPath(backupDir, f.sha256), { throwIfNoEntry: false }))
+          ?.size !== f.size,
+    );
+    checkFreeSpace(
+      lacking.reduce((sum, f) => sum + f.size, 0),
+      how.free(backupDir),
+      how.policy,
+    );
+    sweepTemporary(backupDir, how.now);
+    const lost = files
+      .filter((f) => fillStore(space, backupDir, f.sha256, f.size) !== "copied")
+      .map((f) => f.sha256);
+    return missingFiles(conn, lost);
   } finally {
     conn.close();
   }
-  if (files.length === 0) return [];
-  const lacking = files.filter(
-    (f) =>
-      fsCall(() => lstatSync(storedPath(backupDir, f.sha256), { throwIfNoEntry: false }))?.size !==
-      f.size,
-  );
-  checkFreeSpace(
-    lacking.reduce((sum, f) => sum + f.size, 0),
-    how.free(backupDir),
-    how.policy,
-  );
-  sweepTemporary(backupDir, how.now);
-  return files
-    .filter((f) => fillStore(space, backupDir, f.sha256, f.size) !== "copied")
-    .map((f) => f.sha256);
 }
 
 /**

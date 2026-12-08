@@ -86,6 +86,8 @@ export const afterProvenBackup = (at: number): BackupHealth => ({ lastGood: at }
 export class BackupWatch {
   #health: BackupHealth = {};
   #news = 0;
+  /** The files the newest backup found neither the space nor its backups hold, by name. */
+  #lost: readonly string[] = [];
 
   /** An upkeep run begins: pass the returned mark to ran() or failed(). */
   begin(): number {
@@ -93,23 +95,31 @@ export class BackupWatch {
   }
 
   ran(begun: number, report: MaintenanceReport): void {
-    if (begun === this.#news) this.#health = afterRun(this.#health, report);
+    if (begun !== this.#news) return;
+    this.#health = afterRun(this.#health, report);
+    if (report.backup === "taken") this.#lost = report.lostFiles ?? [];
   }
 
   failed(begun: number, code: string | undefined): void {
     if (begun === this.#news) this.#health = afterFailure(this.#health, code);
   }
 
-  /** A backup the person made passed its trial restore. */
-  proven(at: number): void {
+  /** A backup the person made passed its trial restore, and found `lost`. */
+  proven(at: number, lost: readonly string[]): void {
     this.#health = afterProvenBackup(at);
+    this.#lost = lost;
     this.#news += 1;
   }
 
   /** The space closed: what is known belongs to the database that was open. */
   reset(): void {
     this.#health = {};
+    this.#lost = [];
     this.#news += 1;
+  }
+
+  lost(): readonly string[] {
+    return this.#lost;
   }
 
   view(): BackupTroubleView | undefined {

@@ -977,8 +977,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           repairSearch: (entry: number) => {
             spaceManager().repairSearch(entry);
           },
-          backedUp: (entry: number, at: number) => {
-            spaceManager().backedUp(entry, at);
+          backedUp: (entry: number, at: number, lost: readonly string[]) => {
+            spaceManager().backedUp(entry, at, lost);
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
         },

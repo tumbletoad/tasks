@@ -93,7 +93,7 @@ export function receiveRefusal(error: unknown, at?: string): unknown {
 }
 
 /** The refusal of a file larger than an attached file may be, the one at `at` when it is named. */
-export const fileTooLarge = (at?: string): AppError =>
+const fileTooLarge = (at?: string): AppError =>
   new AppError({
     code: "too_large",
     message: "The file is larger than 25 MB, the most a file attached may be.",

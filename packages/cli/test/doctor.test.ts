@@ -12,7 +12,7 @@ import { tempRoot } from "@ttasks/service/test/harness";
 import { captureIO, fakeContext, MemoryRegistry } from "@ttasks/service/test/install-fakes";
 import { CLI_SPEC } from "../src/args.ts";
 import type { Session } from "../src/connect.ts";
-import { requestCheck } from "../src/doctor.ts";
+import { requestCheck, spacesCheck } from "../src/doctor.ts";
 import { runMain, startWorld, type CliWorld } from "./cli-harness.ts";
 
 interface Report {
@@ -314,4 +314,17 @@ describe("[A2.3.13.cli.doctor] ttasks doctor --self-test", () => {
     },
     120_000,
   );
+});
+
+describe("[A1.5.attachments.doctor] doctor names the files a space lost for good", () => {
+  test("a space whose newest backup found files no copy holds is a warning that names them", () => {
+    const check = spacesCheck(
+      [{ entry: 0, name: "Work", state: "open", lost_files: ["scan.png", "notes.pdf"] }],
+      0,
+    );
+    expect(check.status).toBe("warn");
+    expect(check.detail).toBe(
+      "Work: open. Neither the space nor its backups hold 2 files its notes attach: scan.png, notes.pdf",
+    );
+  });
 });

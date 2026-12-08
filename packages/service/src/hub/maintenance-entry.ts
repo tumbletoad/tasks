@@ -1,5 +1,5 @@
 // The maintenance worker's entry: one space's backup upkeep, off the main thread, which holds no
-// SQLite connection. The job comes in workerData, and one content-free report or a code goes back:
+// SQLite connection. The job comes in workerData, and one report or a code goes back:
 // leftovers, the daily backup when it is due, retention.
 import { parentPort, workerData } from "node:worker_threads";
 import {
@@ -41,6 +41,7 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
     incarnation: job.incarnation,
   });
   let searchIndexDamaged = false;
+  let lostFiles: readonly string[] = [];
   if (due) {
     // Dated by the clock that found it due, so whether the next one is due, and which day it
     // keeps, are decided on one clock.
@@ -50,6 +51,7 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
       now: () => job.now,
     });
     searchIndexDamaged = taken.searchIndexRemade === true;
+    lostFiles = (taken.lostFiles ?? []).map((f) => f.name);
     listing = listBackups(dir);
   }
   // Retention verifies the newest backups in full, so it runs at the start and after a backup only.
@@ -89,6 +91,7 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
     removed: retention?.removed.length ?? 0,
     unverified: (retention?.unverified.length ?? 0) + broken,
     ...(searchIndexDamaged ? { searchIndexDamaged: true as const } : {}),
+    ...(lostFiles.length === 0 ? {} : { lostFiles }),
     ...(retention === undefined ? {} : { checked: true as const }),
     ...(verifiedAt === undefined ? {} : { verifiedAt }),
     ...(unchecked === undefined

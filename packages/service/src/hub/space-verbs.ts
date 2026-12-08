@@ -855,9 +855,12 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
           backupDir: dir,
         });
         if (done.kind !== "backup") return {};
-        manager.backedUp(view.entry, Date.parse(done.backup.created_at));
+        manager.backedUp(view.entry, Date.parse(done.backup.created_at), done.missing ?? []);
         if (done.searchIndexDamaged === true) manager.repairSearch(view.entry);
-        return { backup: { ...done.backup, folder: dir } };
+        return {
+          backup: { ...done.backup, folder: dir },
+          ...(done.missing === undefined ? {} : { missing: done.missing }),
+        };
       } catch (error) {
         throw failure(error);
       }

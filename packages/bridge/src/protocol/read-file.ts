@@ -9,7 +9,7 @@ import { isObject } from "./messages.ts";
 export const READ_FILE = "ttasks/read_file";
 
 /** The most bytes one answer carries: well under a line's limit once in base64. */
-export const FILE_CHUNK_BYTES = 1024 * 1024;
+const FILE_CHUNK_BYTES = 1024 * 1024;
 
 /** A chunk of the file in base64 and the file's whole size, or why it cannot be read. */
 export type FileChunk =

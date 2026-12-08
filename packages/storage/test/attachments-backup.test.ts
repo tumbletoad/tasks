@@ -182,6 +182,7 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
     rmSync(storedPath(folder, sha(SCAN)));
     const proven = await provenBackup(checked, folder, { backupDir: backups, kind: "pre-claim" });
     expect(proven.sidecar.lost_files).toEqual([sha(SCAN)]);
+    expect(proven.lostFiles).toEqual([{ name: "scan.png", sha256: sha(SCAN) }]);
     expect(await verifyBackupFile(checked, proven.file)).toMatchObject({ state: "verified" });
     // Restored, the tasks and the note come back, with the invoice, and the restore names the scan.
     const target = join(folders.make(), "restored");
@@ -189,6 +190,24 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
     expect(restored.missing).toEqual([{ name: "scan.png", sha256: sha(SCAN) }]);
     expect(await notes(target)).toBe(2);
     expect(existsSync(storedPath(target, sha(INVOICE)))).toBe(true);
+  });
+
+  test("a file the space lost that the backups' store holds counts as there, and a restore brings it back", async () => {
+    const checked = await checkedDriver();
+    const { folder, backups } = await spaceWithFiles();
+    await backupSpace(checked, folder, { backupDir: backups, kind: "manual" });
+    rmSync(storedPath(folder, sha(SCAN)));
+    const later = await backupSpace(checked, folder, {
+      backupDir: backups,
+      kind: "manual",
+      now: () => Date.now() + 1000,
+    });
+    expect(later.sidecar.lost_files).toBeUndefined();
+    expect(later.lostFiles).toBeUndefined();
+    expect(await verifyBackupFile(checked, later.file)).toMatchObject({ state: "verified" });
+    const target = join(folders.make(), "restored");
+    expect((await restoreBackup(checked, later.file, target)).missing).toEqual([]);
+    expect(existsSync(storedPath(target, sha(SCAN)))).toBe(true);
   });
 
   test("restore latest restores the newest sound database with every good file, and names the rest", async () => {

@@ -109,6 +109,8 @@ export type AdminResult =
       readonly backup: AdminBackup;
       /** The backup found the space's search index damaged (BackupRecord.searchIndexRemade). */
       readonly searchIndexDamaged?: true;
+      /** The files neither the space nor its backups hold, by name. */
+      readonly missing?: readonly string[];
     }
   | { readonly kind: "export"; readonly export: AdminExport }
   | {

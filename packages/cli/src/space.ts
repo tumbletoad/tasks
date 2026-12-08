@@ -619,6 +619,7 @@ export async function spaceCommand(
             io.stdout(
               `Backed up to ${String(backup["name"])} (seq ${String(backup["seq"])})${typeof backup["folder"] === "string" ? ` in ${backup["folder"]}` : ""}\n`,
             );
+            printMissing(io, result["missing"], "The backup leaves out");
           } else if (sub === "recover" && result["recovered"] === false) {
             const row = result["space"] as SpaceRow;
             io.stdout(`${row.name ?? row.folder ?? "The space"} needs no recovery.\n`);

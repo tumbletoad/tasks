@@ -8,6 +8,8 @@ import type { ServedSpace } from "../ops/index.ts";
 import { receiptOf, UiLaunches, uiRun, type UiRunPort } from "./launches.ts";
 
 const ID = "la_00r5mfcw5rfzxb9enb2vg50z3g";
+/** A space's reader whose runs carry no files. */
+const READER = { all: () => Promise.resolve([]) } as never;
 
 const row = (evidence: Record<string, unknown>, state = "dispatched") => ({
   id: ID,
@@ -224,7 +226,7 @@ describe("[M6.page.run-view] the page's view of a run", () => {
             name: "Mira",
             state: "open",
             writer: undefined,
-            reader: {} as never,
+            reader: READER,
           },
         ],
       },
@@ -295,7 +297,7 @@ describe("[M6.page.run-view] the page's view of a run", () => {
             name: "Mira",
             state: "open",
             writer: undefined,
-            reader: {} as never,
+            reader: READER,
           },
         ],
       },
@@ -331,7 +333,7 @@ describe("[A2.3.10.5.copies.gone] a page's call for a copy that is not served sa
       folder,
       copy,
       writer: undefined,
-      reader: state === "open" ? ({} as never) : undefined,
+      reader: state === "open" ? READER : undefined,
     });
     const launches = new UiLaunches({
       host: { machine: { id: "m_00r5mfcw5rfzxb9enb2vg50z3j" }, spaces: () => spaces },

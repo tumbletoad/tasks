@@ -239,6 +239,11 @@ export interface SpaceView {
   readonly backups_folder?: string;
   /** An open space whose backups are not working: what happened and what to do. */
   readonly backup?: BackupTroubleView;
+  /**
+   * An open space's files that neither it nor its backups hold, by their notes' names, as its
+   * newest backup found them.
+   */
+  readonly lost_files?: readonly string[];
   /** A restored copy that is not claimed: its own record, whatever its state's reason. */
   readonly restored?: Restored;
   /** What the folder check found, when it found a sync client or a network file system. */
@@ -627,6 +632,7 @@ class Hosted {
     const check = this.check;
     const message = this.shown();
     const backup = this.state === "open" ? this.backups.view() : undefined;
+    const lost = this.state === "open" ? this.backups.lost() : [];
     return {
       entry: this.index,
       state: this.state,
@@ -638,6 +644,7 @@ class Hosted {
       ...(message === undefined ? {} : { message }),
       ...(this.migrationBackup === undefined ? {} : { migration_backup: this.migrationBackup }),
       ...(backup === undefined ? {} : { backup }),
+      ...(lost.length === 0 ? {} : { lost_files: lost }),
       ...(this.restored === undefined ? {} : { restored: this.restored }),
       ...(check === undefined || check.verdict === "local"
         ? {}
@@ -1134,8 +1141,8 @@ export class SpaceManager {
    * A backup the person made of the space passed its trial restore: whatever its upkeep found wrong
    * with its backups is over.
    */
-  backedUp(entry: number, at: number): void {
-    this.#space(entry).backups.proven(at);
+  backedUp(entry: number, at: number, lost: readonly string[]): void {
+    this.#space(entry).backups.proven(at, lost);
   }
 
   /** A backup of the space found its search index damaged: its writer repairs it (#repairSearch). */
