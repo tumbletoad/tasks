@@ -319,7 +319,7 @@ describe("[A5.3.15.web.live] the tab's feed client", () => {
       key: "claude",
       app: "Claude Code",
       label: "Claude Code",
-      target: "codex-cli",
+      target: "claude-cli",
       route: "cli",
     };
     receive({ ...snapshot(8, [task("a", "Two")]), instances: [instance] });
@@ -339,8 +339,7 @@ describe("[A5.3.15.web.live] the tab's feed client", () => {
       key: "claude",
       app: "Claude Code",
       label: "Claude Code",
-      glyph: "C",
-      ring: 0,
+      target: "claude-cli",
       route: "cli",
       runs: true,
     };
