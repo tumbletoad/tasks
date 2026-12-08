@@ -58,8 +58,18 @@ const MODES: Readonly<Record<RunPermission, readonly string[]>> = {
   "read-only": ["--permission-mode", "default", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
 };
 
-/** The arguments after the program: print mode, the permission, and the tools file when given. */
-export function claudeArgs(permission: RunPermission, toolsFile?: string): string[] {
+/** What a run asks of Claude Code: its permission, and the model and effort when it names them. */
+export interface ClaudeRun {
+  readonly permission: RunPermission;
+  readonly model?: string;
+  readonly effort?: string;
+}
+
+/**
+ * The arguments after the program: print mode, the permission, the model and effort when the run
+ * names them, and the tools file when given.
+ */
+export function claudeArgs(run: ClaudeRun, toolsFile?: string): string[] {
   return [
     "-p",
     "--input-format",
@@ -69,7 +79,9 @@ export function claudeArgs(permission: RunPermission, toolsFile?: string): strin
     "--verbose",
     "--permission-prompt-tool",
     "stdio",
-    ...MODES[permission],
+    ...MODES[run.permission],
+    ...(run.model === undefined ? [] : ["--model", run.model]),
+    ...(run.effort === undefined ? [] : ["--effort", run.effort]),
     ...(toolsFile === undefined ? [] : ["--mcp-config", toolsFile]),
   ];
 }
