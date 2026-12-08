@@ -44,6 +44,8 @@ import {
   busyByTask,
   folderRefusal,
   MARKER_REASONS,
+  runAgent,
+  runAsked,
   type BusyOf,
   type Cannot,
   type FolderRefusal,
@@ -1040,12 +1042,11 @@ export function TaskList({
       // service gives that run back instead of starting a second.
       run: (task, choice, text) => {
         watched.current.add(task.id);
-        const { instance, model, effort } = choice;
-        const asked = `${instance.key}\n${model ?? ""}\n${effort ?? ""}\n${text ?? ""}`;
+        const { instance } = choice;
         const name = runName(live.spaceId ?? "", task.id);
-        const id = unansweredRuns.idFor(name, asked);
+        const id = unansweredRuns.idFor(name, runAsked(choice, text));
         return api
-          .startRun(task.id, { instance: instance.key, model, effort }, id, text)
+          .startRun(task.id, runAgent(choice), id, text)
           .then((run) => {
             const again = unansweredRuns.again(name, id);
             unansweredRuns.answered(name, id);

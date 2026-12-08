@@ -32,7 +32,7 @@ import type { DetailLog, DetailNote, Edited } from "./detail.ts";
 import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { Asked, RunBody } from "./RunBody.tsx";
-import { runLabel } from "./runs.ts";
+import { runGiven, runLabel } from "./runs.ts";
 import { KeptWords, LOG_MAX, Pen, TextEditor, useEditing, useSaved } from "./TextEditor.tsx";
 
 const styles = classes(css, [
@@ -407,7 +407,8 @@ export function Thread({
       who: label,
       mark: instance?.glyph ?? label.slice(0, 2),
       ...(instance === undefined ? {} : { ring: instance.ring }),
-      mode:
+      mode: runGiven(run).reduce(
+        (mode, given) => t("thread.runGiven", { mode, given: t("thread.given", { given }) }),
         run.model === undefined
           ? t("thread.run")
           : run.effort === undefined
@@ -416,6 +417,7 @@ export function Thread({
                 model: modelName(instance, run.model),
                 effort: run.effort,
               }),
+      ),
       text: "",
       markdown: false,
       kind: "run",

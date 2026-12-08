@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { Latest } from "./latest.ts";
 import type { Instance } from "@ttasks/contracts/runs";
-import { agentFor, busyByTask, tileClick, tileState } from "./row/launch.ts";
+import {
+  afterRun,
+  agentFor,
+  busyByTask,
+  picked,
+  runFor,
+  tileClick,
+  tileState,
+} from "./row/launch.ts";
 import type { TaskRow } from "@ttasks/client/store";
 
 describe("[A5.3.6.web.tile] the launch tile's states and clicks", () => {
@@ -70,6 +78,70 @@ describe("[A5.3.6.web.tile] the agent a task's Open uses by default", () => {
     expect(agentFor(list, "open", task(), space)?.key).toBe("t3-codex");
     expect(agentFor(list, "open", task({ open: "codex" }), space)?.key).toBe("codex");
     expect(agentFor(list, "open", task({ open: "claude-old" }), {})?.key).toBe("codex");
+  });
+});
+
+describe("[A5.3.6.web.run-options] what Run remembers of the options and access", () => {
+  const claude: Instance = {
+    key: "claude",
+    app: "Claude Code",
+    label: "Claude Code",
+    glyph: "Cc",
+    ring: 0,
+    runs: true,
+    models: [
+      { id: "model-large", name: "Large", options: { fast: false, ultracode: false } },
+      { id: "model-small", name: "Small", options: { ultracode: false } },
+    ],
+  };
+  const last = {
+    run: "claude",
+    model: "model-large",
+    options: { fast: true, ultracode: true },
+    permission: "read-only",
+  } as const;
+
+  test("the task's last run's options and access come back while its model offers them", () => {
+    expect(runFor([claude], { last }, {})).toEqual({
+      instance: claude,
+      model: "model-large",
+      options: { fast: true, ultracode: true },
+      permission: "read-only",
+    });
+    // A model that no longer offers fast drops it without a word; the access always stays.
+    const fewer = {
+      ...claude,
+      models: [{ id: "model-large", name: "Large", options: { ultracode: false } }],
+    };
+    expect(runFor([fewer], { last }, {})).toEqual({
+      instance: fewer,
+      model: "model-large",
+      options: { ultracode: true },
+      permission: "read-only",
+    });
+    // A model that is gone goes with its options, and the run keeps its access.
+    expect(runFor([{ ...claude, models: [] }], { last }, {})).toEqual({
+      instance: { ...claude, models: [] },
+      permission: "read-only",
+    });
+  });
+
+  test("another model picked in Run's menu keeps the access, and the options that model offers", () => {
+    const choice = runFor([claude], { last }, {});
+    if (choice === undefined) throw new Error("no choice");
+    expect(picked(choice, claude, "model-small")).toEqual({
+      instance: claude,
+      model: "model-small",
+      options: { ultracode: true },
+      permission: "read-only",
+    });
+    expect(afterRun({ open: "codex" }, picked(choice, claude, "model-small"))).toEqual({
+      open: "codex",
+      run: "claude",
+      model: "model-small",
+      options: { ultracode: true },
+      permission: "read-only",
+    });
   });
 });
 

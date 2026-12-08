@@ -31,6 +31,7 @@ const run = (patch: Partial<Run> = {}): Run => ({
   answer: null,
   answer_final: false,
   answer_cut: false,
+  permission: "full-access",
   version: 4,
   ...patch,
 });

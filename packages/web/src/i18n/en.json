@@ -523,6 +523,8 @@
   "thread.run": "background run",
   "thread.runOn": "background run on {model}",
   "thread.runOnEffort": "background run on {model}, {effort} effort",
+  "thread.runGiven": "{mode}, {given}",
+  "thread.given": "{given, select, fast {fast} ultracode {ultracode} auto_edit {edits only} read_only {read only} other {{given}}}",
   "thread.askedTo": "asked {label}",
   "thread.openAgain": "Open again with this",
   "thread.openAgainLabel": "Open again with this request in {label}",

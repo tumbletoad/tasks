@@ -10,7 +10,7 @@ import { Refused, requestId, type Run } from "../api.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useT } from "../i18n/intl.tsx";
-import { modelName, runFor, type RunChoice } from "../row/launch.ts";
+import { modelName, picked, runAgent, runAsked, runFor, type RunChoice } from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { Latest } from "../latest.ts";
@@ -40,11 +40,11 @@ function useStartRun(on: string): (choice: RunChoice, text?: string) => Promise<
   const say = useToast();
   const { api, live } = useContext(Session);
   return useCallback(
-    ({ instance, model, effort }, text) => {
+    (choice, text) => {
+      const { instance } = choice;
       const name = runName(live.spaceId ?? "", on);
-      const asked = `${instance.key}\n${model ?? ""}\n${effort ?? ""}\n${text ?? ""}`;
-      const id = unansweredRuns.idFor(name, asked);
-      return api.startRun(on, { instance: instance.key, model, effort }, id, text).then(
+      const id = unansweredRuns.idFor(name, runAsked(choice, text));
+      return api.startRun(on, runAgent(choice), id, text).then(
         (run) => {
           unansweredRuns.answered(name, id);
           return run;
@@ -129,7 +129,7 @@ export function NodeRunButton({
         name={(instance) => t("composer.run", { label: instance.label })}
         held={(instance) => (busy ? t("composer.opening", { label: instance.label }) : undefined)}
         pick={(instance, model) => {
-          run({ instance, ...(model === undefined ? {} : { model }) });
+          run(picked(choice, instance, model));
         }}
       />
     </>

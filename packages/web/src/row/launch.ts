@@ -1,7 +1,7 @@
 // The launch tile: which state it shows for the effective instance, and what a click
 // on it does. Pure, so every state is a unit test.
 import type { Busy } from "../api.ts";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import type { Instance, LastUsed, RunOptions, RunPermission } from "@ttasks/contracts/runs";
 import type { TaskRow } from "@ttasks/client/store";
 
 /**
@@ -225,31 +225,79 @@ export const agentFor = (
   return found(task.last) ?? found(space) ?? list[0];
 };
 
-/** What a Run starts: an instance, and the model and effort level it names, if any. */
+/**
+ * What a Run starts: an instance, the model and effort level it names, if any, the options it
+ * switches and its access.
+ */
 export interface RunChoice {
   readonly instance: Instance;
   readonly model?: string | undefined;
   readonly effort?: string | undefined;
+  readonly options?: RunOptions | undefined;
+  readonly permission?: RunPermission | undefined;
 }
 
 /**
- * The model and effort of `last` that `instance` still offers. A model its known list no longer
- * has goes, and the run takes the app's default; while the list is not known, the model stays.
+ * The options of `options` that `model` of `instance` offers. While the model or its list is not
+ * known, they stay as they are.
  */
-function stillOffered(
+function optionsFor(
   instance: Instance,
-  last: LastUsed | undefined,
-): { model?: string; effort?: string } {
-  const { model, effort } = last ?? {};
-  if (model === undefined) return effort === undefined ? {} : { effort };
-  if (instance.models === undefined) return { model, ...(effort === undefined ? {} : { effort }) };
+  model: string | undefined,
+  options: RunOptions | undefined,
+): { options?: RunOptions } {
+  const offered =
+    model === undefined ? undefined : instance.models?.find((m) => m.id === model)?.options;
+  const kept =
+    offered === undefined || options === undefined
+      ? options
+      : Object.fromEntries(Object.entries(options).filter(([key]) => Object.hasOwn(offered, key)));
+  return kept === undefined || Object.keys(kept).length === 0 ? {} : { options: kept };
+}
+
+/**
+ * What of `last` `instance` still offers: its access always. A model its known list no longer has
+ * goes, with its effort and options, and the run takes the app's default; while the list is not
+ * known, the model stays.
+ */
+function stillOffered(instance: Instance, last: LastUsed | undefined): Omit<RunChoice, "instance"> {
+  const { model, effort, options, permission } = last ?? {};
+  const access = permission === undefined ? {} : { permission };
+  if (model === undefined) {
+    return {
+      ...(effort === undefined ? {} : { effort }),
+      ...optionsFor(instance, model, options),
+      ...access,
+    };
+  }
+  if (instance.models === undefined) {
+    return {
+      model,
+      ...(effort === undefined ? {} : { effort }),
+      ...optionsFor(instance, model, options),
+      ...access,
+    };
+  }
   const offered = instance.models.find((m) => m.id === model);
-  if (offered === undefined) return {};
+  if (offered === undefined) return access;
   return {
     model,
     ...(effort !== undefined && offered.efforts?.includes(effort) ? { effort } : {}),
+    ...optionsFor(instance, model, options),
+    ...access,
   };
 }
+
+/**
+ * The choice a pick in Run's menu makes from `choice`: another instance or model, keeping the
+ * access, and the options the new model offers.
+ */
+export const picked = (choice: RunChoice, instance: Instance, model?: string): RunChoice => ({
+  instance,
+  ...(model === undefined ? {} : { model }),
+  ...optionsFor(instance, model, choice.options),
+  ...(choice.permission === undefined ? {} : { permission: choice.permission }),
+});
 
 /**
  * What Run starts without a choice, of the instances in `list`: the instance with the model and
@@ -268,12 +316,30 @@ export function runFor(
 }
 
 /** The last choice after the service took a run of `choice`: its Open stays. */
-export const afterRun = ({ open }: LastUsed, { instance, model, effort }: RunChoice): LastUsed => ({
+export const afterRun = (
+  { open }: LastUsed,
+  { instance, model, effort, options, permission }: RunChoice,
+): LastUsed => ({
   ...(open === undefined ? {} : { open }),
   run: instance.key,
   ...(model === undefined ? {} : { model }),
   ...(effort === undefined ? {} : { effort }),
+  ...(options === undefined ? {} : { options }),
+  ...(permission === undefined ? {} : { permission }),
 });
+
+/** What the service is asked to run of a choice (`Api.startRun`'s agent). */
+export const runAgent = ({ instance, model, effort, options, permission }: RunChoice) => ({
+  instance: instance.key,
+  model,
+  effort,
+  options,
+  permission,
+});
+
+/** A choice and the person's words as one text: the same text again is the same Run. */
+export const runAsked = (choice: RunChoice, text: string | undefined): string =>
+  JSON.stringify([runAgent(choice), text ?? ""]);
 
 /** The model of a choice as its instance names it: its name in the list, else as given. */
 export const modelName = (instance: Instance | undefined, model: string): string =>
