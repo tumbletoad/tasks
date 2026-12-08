@@ -20,7 +20,7 @@ import {
 import { LocalError, RpcError, type TransportReason } from "./errors.ts";
 import { LineDecoder, encodeLine, type Frame } from "./framing.ts";
 import { canonicalJson } from "./jcs.ts";
-import { READ_FILE, readFileChunk } from "./read-file.ts";
+import { answerReadFile, filesOffered, READ_FILE } from "./read-file.ts";
 import {
   bindMessage,
   helloMessage,
@@ -442,6 +442,8 @@ export interface CallOptions {
 }
 
 interface Pending {
+  /** The paths the call offers as its files, which the service may ask for while it waits. */
+  readonly offered?: readonly string[];
   resolve(value: unknown): void;
   reject(error: Error): void;
 }
@@ -522,7 +524,9 @@ export class RpcSession {
               this.close();
             }, timeoutMs);
       signal?.addEventListener("abort", onAbort, { once: true });
+      const offered = filesOffered(params["input"]);
       this.#pending.set(id, {
+        ...(offered === undefined ? {} : { offered }),
         resolve: (value) => {
           settle();
           resolve(value);
@@ -603,7 +607,13 @@ export class RpcSession {
   async #answer(id: string | number, method: string, params: unknown): Promise<void> {
     const reply =
       method === READ_FILE
-        ? { jsonrpc: "2.0", id, result: await readFileChunk(params) }
+        ? {
+            jsonrpc: "2.0",
+            id,
+            result: await answerReadFile(params, (call) =>
+              typeof call === "number" ? this.#pending.get(call)?.offered : undefined,
+            ),
+          }
         : { jsonrpc: "2.0", id, error: { code: RPC_ERROR.methodNotFound, message: "Not found" } };
     if (!this.#closed) this.#socket.write(encodeLine(reply));
   }

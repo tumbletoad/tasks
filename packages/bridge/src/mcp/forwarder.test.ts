@@ -647,30 +647,49 @@ describe("[A2.3.7.bridge.restart] losing and finding the service", () => {
 });
 
 describe("[A1.5.attachments.bridge] the agent's files are read where the agent works", () => {
-  test("the service's request for a file's bytes is answered to the service, never to stdout", async () => {
+  test("the service gets the bytes of a path a waiting tool call offered, and of nothing else, never on stdout", async () => {
     const folder = mkdtempSync(join(tmpdir(), "ttasks-forwarder-"));
     try {
-      writeFileSync(join(folder, "shot.png"), "fixture picture");
+      const shot = join(folder, "shot.png");
+      const gone = join(folder, "gone.png");
+      const other = join(folder, "other.png");
+      writeFileSync(shot, "fixture picture");
+      writeFileSync(other, "fixture other");
       const session = new FakeSession();
-      const { output } = rig(() => Promise.resolve(asSession(session)));
+      const { output, line } = rig(() => Promise.resolve(asSession(session)));
       await flush();
-      session.deliver(request("ttasks:1", READ_FILE, { path: join(folder, "shot.png"), at: 0 }));
-      session.deliver(request("ttasks:2", READ_FILE, { path: join(folder, "gone.png"), at: 0 }));
+      line(request(7, "tools/call", { name: "add_entry", arguments: { files: [shot, gone] } }));
       await vi.waitFor(() => {
-        expect(session.sent).toHaveLength(2);
+        expect(session.sent).toHaveLength(1);
       });
-      const answers = session.sent.map((line) => JSON.parse(line) as JsonObject);
-      expect(answers).toContainEqual({
-        jsonrpc: "2.0",
-        id: "ttasks:1",
-        result: { size: 15, data: Buffer.from("fixture picture").toString("base64") },
+      const asked = async (id: string, params: JsonObject): Promise<unknown> => {
+        session.deliver(request(id, READ_FILE, params));
+        const answer = () =>
+          session.sent.map((l) => JSON.parse(l) as JsonObject).find((m) => m["id"] === id);
+        await vi.waitFor(() => {
+          expect(answer()).toBeDefined();
+        });
+        return answer()?.["result"];
+      };
+      expect(await asked("ttasks:1", { path: shot, at: 0, call: 7 })).toEqual({
+        size: 15,
+        data: Buffer.from("fixture picture").toString("base64"),
       });
-      expect(answers).toContainEqual({
-        jsonrpc: "2.0",
-        id: "ttasks:2",
-        result: { problem: "missing" },
+      expect(await asked("ttasks:2", { path: gone, at: 0, call: 7 })).toEqual({
+        problem: "missing",
       });
-      expect(output.lines).toEqual([]);
+      // A path the call did not offer, and a call that is not waiting, read nothing.
+      expect(await asked("ttasks:3", { path: other, at: 0, call: 7 })).toEqual({
+        problem: "unreadable",
+      });
+      expect(await asked("ttasks:4", { path: shot, at: 0, call: 8 })).toEqual({
+        problem: "unreadable",
+      });
+      session.deliver({ jsonrpc: "2.0", id: 7, result: { content: [] } });
+      expect(await asked("ttasks:5", { path: shot, at: 0, call: 7 })).toEqual({
+        problem: "unreadable",
+      });
+      expect(output.json().map((m) => m["id"])).toEqual([7]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

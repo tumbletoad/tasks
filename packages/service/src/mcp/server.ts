@@ -24,7 +24,15 @@ export type ToolResult = CallToolResult & {
 export type ToolCall = (
   tool: string,
   args: Readonly<Record<string, unknown>>,
+  /** The call on the wire: without one, no file is read from the caller. */
+  request?: ToolRequest,
 ) => Promise<ToolResult>;
+
+/** The tool call's JSON-RPC ID, and the signal of its cancellation. */
+interface ToolRequest {
+  readonly id: string | number;
+  readonly signal: AbortSignal;
+}
 
 /** The implementation the server names in `initialize`, `server/discover` and 2026 results. */
 const SERVER_INFO = { name: PRODUCT_ID, version: BUILD.version } as const;
@@ -58,7 +66,7 @@ export function createServer(call: ToolCall, working?: Working) {
     // retry with the same request ID finds its receipt. Its place is held until it ends.
     const ended = working?.(ctx.mcpReq.id);
     try {
-      return await call(name, args ?? {});
+      return await call(name, args ?? {}, { id: ctx.mcpReq.id, signal: ctx.mcpReq.signal });
     } finally {
       ended?.();
     }

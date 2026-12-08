@@ -2,7 +2,7 @@
 // own process reads and sends, and reads one back as a copy on this computer, the page uploads a file and attaches it by its hash, a phone
 // sees a file by its name only, and a file the space lost is said as lost. Every file is made here.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { httpHeader } from "@ttasks/brand";
@@ -174,6 +174,32 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
       }),
     );
     expect(issue(pathless)).toBe("files");
+  });
+
+  test("a read the caller does not answer ends the call, and leaves no temporary file", async () => {
+    // The first chunk comes; then the caller stops answering, and its read fails as a time limit,
+    // a cancellation or the connection's end fail it (local/asked.ts).
+    const store = join(spaceFolder(), "attachments");
+    const temporary = () => readdirSync(store).filter((name) => name.startsWith("."));
+    const before = temporary();
+    let asked = 0;
+    const silent: Partial<Caller> = {
+      readFile: () =>
+        (asked += 1) === 1
+          ? Promise.resolve({ size: 2 * 1024 * 1024, data: Buffer.alloc(1024).toString("base64") })
+          : Promise.reject(new Error("The client did not answer in time")),
+    };
+    const refused = await refusal(
+      call(
+        "entry.add",
+        { task: ref, kind: "note", text: "x", files: ["big.bin"], request_id: rid() },
+        silent,
+      ),
+    );
+    expect(refused.data["issues"]).toEqual([
+      expect.objectContaining({ path: "files.0", message: "This file cannot be read" }),
+    ]);
+    expect(temporary()).toEqual(before);
   });
 
   test("the page uploads a file, attaches it at a place in the note, and reads its bytes", async () => {

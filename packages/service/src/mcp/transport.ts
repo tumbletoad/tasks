@@ -36,6 +36,7 @@ import {
   type JSONRPCMessage,
   type Transport,
 } from "@modelcontextprotocol/server";
+import { AskedRequests } from "../local/asked.ts";
 import { EraTracker, malformedClaim, missingVersion, unsupportedVersion } from "./eras.ts";
 
 /** What the transport needs of a connection: McpChannel. */
@@ -165,12 +166,8 @@ export class ChannelTransport implements Transport {
   #heldBytes = 0;
   #closed = false;
   readonly #ended: (() => void) | undefined;
-  /** The service's own requests to the bridge, by their IDs, `ttasks:1` and on. */
-  readonly #asked = new Map<
-    string,
-    { resolve(value: unknown): void; reject(error: Error): void }
-  >();
-  #askedCount = 0;
+  /** The service's own requests to the bridge. */
+  readonly #asked = new AskedRequests("ttasks:");
 
   constructor(
     channel: LineChannel,
@@ -261,16 +258,14 @@ export class ChannelTransport implements Transport {
   }
 
   /**
-   * Asks the bridge, as for the bytes of a file the agent attaches, and resolves with its result.
-   * Rejects when the bridge answers with an error or the connection ends.
+   * Asks the bridge, as for the bytes of a file the agent attaches, while the tool call `signal`
+   * belongs to waits, and resolves with its result (local/asked.ts says when it fails).
    */
-  ask(method: string, params: Record<string, unknown>): Promise<unknown> {
+  ask(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     if (this.#closed) return Promise.reject(new Error("The connection closed"));
-    const id = `ttasks:${String((this.#askedCount += 1))}`;
-    return new Promise((resolve, reject) => {
-      this.#asked.set(id, { resolve, reject });
+    return this.#asked.ask((id) => {
       void this.#enqueue(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
-    });
+    }, signal);
   }
 
   close(): Promise<void> {
@@ -305,14 +300,12 @@ export class ChannelTransport implements Transport {
       this.#malformed(line);
       return;
     }
-    if (!("method" in message) && "id" in message && typeof message.id === "string") {
-      const asked = this.#asked.get(message.id);
-      if (asked !== undefined) {
-        this.#asked.delete(message.id);
-        if ("result" in message) asked.resolve(message.result);
-        else asked.reject(new Error("The bridge could not answer"));
-        return;
-      }
+    if (
+      !("method" in message) &&
+      "id" in message &&
+      this.#asked.answered(message.id, "result" in message ? { value: message.result } : undefined)
+    ) {
+      return;
     }
     if ("method" in message && "id" in message && isId(message.id)) {
       const refusal = this.#refusal(message.id, message.method, message.params, line);
@@ -507,8 +500,7 @@ export class ChannelTransport implements Transport {
     this.#heldBytes = 0;
     this.#inFlight.clear();
     this.#inFlightBytes = 0;
-    for (const asked of this.#asked.values()) asked.reject(new Error("The connection closed"));
-    this.#asked.clear();
+    this.#asked.close();
     for (const item of this.#queue.splice(0)) item.sent();
     this.#queuedBytes = 0;
     try {
