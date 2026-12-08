@@ -29,7 +29,6 @@ import {
   type LastUsed,
   type ReadRunState,
   type RunModel,
-  type RunOption,
   type RunOptions,
   type RunPermission,
   type RunRecord,
@@ -167,8 +166,10 @@ export interface UiRun {
   readonly model?: string;
   /** The effort level, as the model. */
   readonly effort?: string;
-  /** The options that were on: fast as the program reported it, else as asked. */
-  readonly options?: readonly RunOption[];
+  /** The options it asked for, an option asked off included. */
+  readonly options?: RunOptions;
+  /** Whether it ran fast, as its program reported; absent where the program did not say. */
+  readonly fast?: boolean;
   /** The access it had. */
   readonly permission: RunPermission;
   /** `recorded`: open in a restored copy that is not claimed, so nothing of it runs now. */

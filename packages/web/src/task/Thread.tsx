@@ -142,6 +142,8 @@ interface Item {
   readonly ring?: number;
   readonly who: string;
   readonly mode?: string;
+  /** What the options and access the mode names did, shown on hovering it. */
+  readonly modeTip?: string;
   readonly text: string;
   /** Plain text (a receipt's words), or the Markdown of a note or a log entry. */
   readonly markdown: boolean;
@@ -401,14 +403,17 @@ export function Thread({
   for (const run of runs) {
     const instance = instances.find((i) => i.key === run.instance);
     const label = runLabel(run, instances);
+    const given = runGiven(run);
     items.push({
       key: `u:${run.id}`,
       at: run.queued_at,
       who: label,
       mark: instance?.glyph ?? label.slice(0, 2),
       ...(instance === undefined ? {} : { ring: instance.ring }),
-      mode: runGiven(run).reduce(
-        (mode, given) => t("thread.runGiven", { mode, given: t("thread.given", { given }) }),
+      ...(given.length === 0 ? {} : { modeTip: given.map(({ tip }) => t(tip)).join(" ") }),
+      mode: given.reduce(
+        (mode, { given: one }) =>
+          t("thread.runGiven", { mode, given: t("thread.given", { given: one }) }),
         run.model === undefined
           ? t("thread.run")
           : run.effort === undefined
@@ -636,7 +641,7 @@ function EntryLine({
           <span className={styles.who} dir="auto">
             {item.who}
           </span>
-          {item.mode === undefined ? null : <span>{item.mode}</span>}
+          {item.mode === undefined ? null : <span title={item.modeTip}>{item.mode}</span>}
           {time === undefined ? null : (
             <time className={styles.when} dateTime={new Date(item.at).toISOString()}>
               {time}

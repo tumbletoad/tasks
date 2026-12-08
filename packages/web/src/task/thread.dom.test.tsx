@@ -700,7 +700,9 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
               run({
                 model: "model-large",
                 effort: "low",
-                options: ["fast", "ultracode"],
+                // Asked standard, the program said it ran fast: the line says what it said.
+                options: { fast: false, ultracode: true },
+                fast: true,
                 permission: "read-only",
               }),
               run({ id: "ru_00r5mfcw5rfzxb9enb2vg50z3h", permission: "auto-edit" }),
@@ -718,6 +720,10 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     expect(text).toContain("background run on Large, low effort, fast, ultracode, read only");
     expect(text).toContain("background run, edits only");
     expect(text).not.toContain("full access");
+    // Hovering the line says what each did.
+    const tips = [...host.querySelectorAll("span[title]")].map((s) => s.getAttribute("title"));
+    expect(tips).toContainEqual(expect.stringContaining("changes no file"));
+    expect(tips).toContainEqual(expect.stringMatching(/^The app's faster service.*workflows/u));
   });
 
   test("an ended run's Continue opens it in the run's instance; a working one offers Stop and continue beside Stop", () => {

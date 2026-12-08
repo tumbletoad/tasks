@@ -10,7 +10,15 @@ import { Refused, requestId, type Run } from "../api.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useT } from "../i18n/intl.tsx";
-import { modelName, picked, runAgent, runAsked, runFor, type RunChoice } from "../row/launch.ts";
+import {
+  modelName,
+  picked,
+  replyChoice,
+  runAgent,
+  runAsked,
+  runFor,
+  type RunChoice,
+} from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { Latest } from "../latest.ts";
@@ -262,11 +270,10 @@ export function NodeRuns({
       },
     );
   };
-  // The model that asked works on the answer.
   const reply = (words: string): Promise<boolean> =>
     instance === undefined || asking === undefined
       ? Promise.resolve(false)
-      : start({ instance, model: asking.model, effort: asking.effort }, words).then((queued) => {
+      : start(replyChoice(instance, asking), words).then((queued) => {
           if (queued !== undefined) {
             hold(queued);
             setReplied(queued.id);

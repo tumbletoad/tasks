@@ -9,7 +9,7 @@ import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { requestId } from "../api.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
-import { afterRun, agentFor, openers } from "../row/launch.ts";
+import { afterRun, agentFor, openers, startsRun } from "../row/launch.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { useLive } from "../store/hooks.ts";
 import { AgentMenu } from "../task/Composer.tsx";
@@ -51,6 +51,14 @@ export function NodeOpen({ on, name }: { readonly on: string; readonly name: str
     );
   }, [api]);
   useEffect(readLast, [readLast]);
+  // A run started elsewhere, in another tab or at the terminal, is the space's last choice now.
+  useEffect(
+    () =>
+      live.onChanges(({ changes, reset }) => {
+        if (reset || changes.some(startsRun)) readLast();
+      }),
+    [live, readLast],
+  );
   const first = agentFor(opens, "open", {}, last);
 
   const open = (instance: Instance, markFolder = false): void => {

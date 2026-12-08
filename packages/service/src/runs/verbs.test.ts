@@ -132,18 +132,21 @@ describe("[A4.3.11.run.options] a run's options and access, from the start to wh
     }
   });
 
-  test("it shows the options that were on, fast as the app reported it, and its access", async () => {
-    const asked = record({ options: { fast: true, ultracode: true }, permission: "auto-edit" });
+  test("it shows the options asked, off ones included, whether the app reported it fast, and its access", async () => {
+    const asked = record({ options: { fast: true, ultracode: false }, permission: "auto-edit" });
     expect(await show(asked)).toMatchObject({
-      options: ["fast", "ultracode"],
+      options: { fast: true, ultracode: false },
       permission: "auto-edit",
     });
-    // The app said the run was not fast: it shows as not fast.
-    const refused = record({ ...asked, evidence: { fast: "off" } });
-    expect(await show(refused)).toMatchObject({ options: ["ultracode"] });
-    // A model that is fast by default, reported so, shows as fast although nothing was asked.
-    const byDefault = record({ evidence: { fast: "on" } });
-    expect(await show(byDefault)).toMatchObject({ options: ["fast"], permission: "full-access" });
-    expect(await show(record({}))).not.toHaveProperty("options");
+    expect(await show(asked)).not.toHaveProperty("fast");
+    // The app said the run was not fast.
+    expect(await show(record({ ...asked, evidence: { fast: "off" } }))).toMatchObject({
+      options: { fast: true },
+      fast: false,
+    });
+    // A model that is fast by default, reported so, although nothing was asked.
+    const byDefault = await show(record({ evidence: { fast: "on" } }));
+    expect(byDefault).toMatchObject({ fast: true, permission: "full-access" });
+    expect(byDefault).not.toHaveProperty("options");
   });
 });

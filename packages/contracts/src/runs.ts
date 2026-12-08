@@ -654,15 +654,17 @@ export interface RunRecord {
 export interface RanWith {
   model?: string;
   effort?: string;
-  /** The options that were on. */
-  options?: readonly RunOption[];
+  /** The options the run asked for, an option asked off included. */
+  options?: RunOptions;
+  /** Whether it ran fast, as its program reported; absent where the program did not say. */
+  fast?: boolean;
   permission: RunPermission;
 }
 
 /**
- * What a run worked with: the model, its effort and whether it was fast as its program reported
- * them at its start, else as the run asked; the options that were on; its access. No model or
- * effort: the app's own, not reported.
+ * What a run worked with: the model and its effort as its program reported them at its start,
+ * else as the run asked; the options it asked for, and whether it ran fast where the program said;
+ * its access. No model or effort: the app's own, not reported.
  */
 export function ranWith(
   run: Pick<RunRecord, "model" | "effort" | "options" | "permission" | "evidence">,
@@ -670,17 +672,19 @@ export function ranWith(
   const { evidence } = run;
   const model = evidence.model ?? run.model;
   const effort = evidence.effort ?? run.effort;
-  const on: RunOptions = {
-    ...run.options,
-    ...(evidence.fast === undefined ? {} : { fast: evidence.fast === "on" }),
-  };
-  const options = RUN_OPTIONS.filter((option) => on[option] === true);
   return {
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
-    ...(options.length === 0 ? {} : { options }),
+    ...(run.options === undefined ? {} : { options: run.options }),
+    ...(evidence.fast === undefined ? {} : { fast: evidence.fast === "on" }),
     permission: run.permission,
   };
+}
+
+/** The options that were on in a run: fast as its program reported it, else as asked. */
+export function optionsOn(ran: Pick<RanWith, "options" | "fast">): RunOption[] {
+  const on: RunOptions = { ...ran.options, ...(ran.fast === undefined ? {} : { fast: ran.fast }) };
+  return RUN_OPTIONS.filter((option) => on[option] === true);
 }
 
 /** What a transition writes beside the state. */

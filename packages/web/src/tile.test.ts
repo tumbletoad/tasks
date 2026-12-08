@@ -6,7 +6,11 @@ import {
   agentFor,
   busyByTask,
   picked,
+  replyChoice,
+  runAgent,
   runFor,
+  sameLast,
+  startsRun,
   tileClick,
   tileState,
 } from "./row/launch.ts";
@@ -142,6 +146,50 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
       options: { ultracode: true },
       permission: "read-only",
     });
+    // A model the list knows that offers no options keeps none of the earlier switches.
+    const bare = { ...claude, models: [{ id: "model-bare", name: "Bare" }] };
+    expect(picked(choice, bare, "model-bare")).toEqual({
+      instance: bare,
+      model: "model-bare",
+      permission: "read-only",
+    });
+  });
+
+  test("a task keeps its access when its last instance is gone, and has the space's when it never ran", () => {
+    const codex: Instance = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      glyph: "Cx",
+      ring: 1,
+      runs: true,
+    };
+    expect(runFor([codex], { last }, {})).toEqual({ instance: codex, permission: "read-only" });
+    expect(runFor([codex], {}, { run: "claude", permission: "auto-edit" })).toEqual({
+      instance: codex,
+      permission: "auto-edit",
+    });
+  });
+
+  test("a reply runs as the run whose question it answers: its model, options, an option off included, and access", () => {
+    const asking = {
+      model: "model-large",
+      effort: "low",
+      options: { fast: false, ultracode: true },
+      permission: "read-only",
+    } as const;
+    expect(runAgent(replyChoice(claude, asking))).toEqual({
+      instance: "claude",
+      ...asking,
+    });
+  });
+
+  test("a choice changed only in its access or one option is another choice, and a queued run is what the choice may follow", () => {
+    expect(sameLast(last, { ...last, options: { fast: true, ultracode: true } })).toBe(true);
+    expect(sameLast(last, { ...last, permission: "full-access" })).toBe(false);
+    expect(sameLast(last, { ...last, options: { fast: true } })).toBe(false);
+    expect(startsRun({ type: "run", created: true })).toBe(true);
+    expect(startsRun({ type: "run", created: false })).toBe(false);
   });
 });
 

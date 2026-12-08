@@ -11,7 +11,7 @@
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
 import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
-import type { LastUsed, RunOption, RunOptions, RunPermission } from "@ttasks/contracts/runs";
+import type { LastUsed, RunOptions, RunPermission } from "@ttasks/contracts/runs";
 import { TOKEN_SHAPE } from "./stored.ts";
 
 /** The headers the service reads (its http/app.ts): names from the identifier, never a display name. */
@@ -41,8 +41,10 @@ export interface Run {
   /** The model it ran with, as its program said, else the one it named; none: not known. */
   readonly model?: string;
   readonly effort?: string;
-  /** The options that were on: fast as its program said, else as asked. */
-  readonly options?: readonly RunOption[];
+  /** The options it asked for, an option asked off included. */
+  readonly options?: RunOptions;
+  /** Whether it ran fast, as its program said; absent where it did not say. */
+  readonly fast?: boolean;
   /** The access it had. */
   readonly permission: RunPermission;
   readonly state: string;
