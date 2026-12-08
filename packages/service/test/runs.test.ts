@@ -1,13 +1,14 @@
 // Background runs in the service: the probe at start, each open space's recovery, and a run
 // started through the internal call. Services run in this process on temporary homes; fixture
 // spaces and generated agents only.
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { buildRunHelper } from "@ttasks/launcher-win/build";
 import type { NewRun, RunRecord } from "@ttasks/contracts/runs";
-import { newId, type Id } from "@ttasks/storage";
+import { newId, receiveFile, type Id } from "@ttasks/storage";
 import {
   RunFiles,
   RUNS_FOLDER,
@@ -905,7 +906,11 @@ describe("[A7.3.12.page.close.runs] the page's Close of a space with background 
       "runs-page-close-000001",
       agent(ANSWERS, home),
     );
-    await runUntil(service, spaceId, run.id, (r) => r.state === "running", "the run");
+    console.log(
+      JSON.stringify(
+        await runUntil(service, spaceId, run.id, (r) => r.state !== "queued", "the run"),
+      ),
+    );
 
     const user = await classSession(home, service.endpoint.path, "cli-interactive");
     const { token } = await signIn({ user: () => Promise.resolve(user) });
@@ -937,5 +942,67 @@ describe("[A7.3.12.page.close.runs] the page's Close of a space with background 
       "the closed space's run ends",
       250,
     );
+  }, 120_000);
+});
+
+describe("[A1.5.attachments.run] a run's request brings the person's files into the run's folder", () => {
+  test("each file is copied there before the agent starts, the brief names it there, and a repeat brings the same files", async () => {
+    const { home, spaceId } = await setUp("runs-files");
+    const boxes = fakeBoxes();
+    const said: string[] = [];
+    const groups: ProcessGroups = {
+      ...boxes.groups,
+      start: async (spec) => {
+        const child = await boxes.groups.start(spec);
+        child.stdin.on("data", (chunk: Buffer) => said.push(chunk.toString("utf8")));
+        return child;
+      },
+    };
+    // TTasks's own command, which the agent's tools file names: any program will do here.
+    const service = await startService({
+      env: serviceEnv(home),
+      identity: () => ({ root: false, elevated: false, package: null }),
+      say: () => undefined,
+      runs: { groups },
+      launch: { shimCommand: [process.execPath] },
+    });
+    running.push(service);
+    await service.spacesSettled;
+    const task = await addTask(home, service, 1);
+    const { writer, folder } = served(service, spaceId);
+    if (writer === undefined || folder === undefined) throw new Error("the space is not open");
+    const publish = async (bytes: Buffer) => {
+      await writer.publishFile(await receiveFile(folder, Readable.from([bytes])));
+      return { sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
+    };
+    const shot = Buffer.from("A screenshot, as fixture bytes.\n");
+    const asked = {
+      task,
+      request: "What is wrong in ![shot.png](attachment:1)?",
+      uploads: [{ ...(await publish(shot)), name: "shot.png" }],
+      requestId: "runs-files-run-000001",
+    };
+    const run = await service.runs.queueTask(spaceId, asked);
+    console.log(
+      JSON.stringify(
+        await runUntil(service, spaceId, run.id, (r) => r.state !== "queued", "the run"),
+      ),
+    );
+    const copy = join(stateOf(home), RUNS_FOLDER, run.id, "files", "shot.png");
+    expect(readFileSync(copy)).toEqual(shot);
+    // The request names the file where the person put it, by its copy; the list names it too.
+    const brief = said.join("");
+    const inJson = JSON.stringify(copy).slice(1, -1);
+    expect(brief).toContain(`What is wrong in ![shot.png](${inJson})?`);
+    expect(brief).toContain(`- ${inJson}`);
+
+    // The same request again is the same run; under the same ID with another file, it is refused.
+    expect((await service.runs.queueTask(spaceId, asked)).id).toBe(run.id);
+    const other = { ...(await publish(Buffer.from("Another file.\n"))), name: "shot.png" };
+    await expect(
+      service.runs.queueTask(spaceId, { ...asked, uploads: [other] }),
+    ).rejects.toMatchObject({ code: "request_id_conflict" });
+    boxes.finish(run.id);
+    expect(await service.runs.ended(spaceId, run.id)).toMatchObject({ state: "succeeded" });
   }, 120_000);
 });

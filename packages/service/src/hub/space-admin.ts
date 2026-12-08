@@ -98,6 +98,8 @@ interface AdminExport {
    * attachment`) once. Words only, never text.
    */
   readonly secrets: readonly { readonly kind: string; readonly place: string }[];
+  /** The files the bundle leaves out because the space lost them, by name. */
+  readonly missing?: readonly string[];
 }
 
 export type AdminResult =
@@ -116,6 +118,8 @@ export type AdminResult =
       readonly backup?: string;
       readonly history?: AdminHistory & { readonly this_copy: boolean };
       readonly others?: readonly AdminHistory[];
+      /** The files restored without their bytes, which neither copy held, by name. */
+      readonly missing?: readonly string[];
     }
   | {
       readonly kind: "rescue";
@@ -126,6 +130,8 @@ export type AdminResult =
       readonly failed: readonly string[];
       /** Whether the database said it holds the space the rescue was for (rescue.ts). */
       readonly identity: "confirmed" | "unconfirmed";
+      /** The files the rescued rows name that could not be copied, by name. */
+      readonly missing?: readonly string[];
     };
 
 export type AdminReply =
@@ -170,3 +176,8 @@ export function runAdmin(job: AdminJob): Promise<AdminResult> {
     });
   });
 }
+
+/** Names of files a job left without their bytes, when there are any. */
+export const missingNames = (
+  missing: readonly { readonly name: string }[],
+): { missing?: string[] } => (missing.length === 0 ? {} : { missing: missing.map((f) => f.name) });

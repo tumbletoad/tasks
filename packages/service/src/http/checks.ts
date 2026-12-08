@@ -13,8 +13,9 @@
 //      own name.
 //   2. OPTIONS: 403. No CORS headers are ever sent, so a cross-origin page can never send the
 //      Authorization header or a JSON body.
-//   3. POST without `Content-Type: application/json`: 415. A form post is refused before anything
-//      reads it.
+//   3. POST without `Content-Type: application/json`: 415, and a file's upload without
+//      `application/octet-stream`. A form post is refused before anything reads it; neither type
+//      is one a page of another site may send without the preflight step 2 refuses.
 //   4. `/api/*` (the WebSocket's path too) with a `Sec-Fetch-Site` other than `same-origin` or
 //      `none`: 403.
 //   5. Origin, on every request that is not a GET and on every WebSocket upgrade: exactly
@@ -97,6 +98,10 @@ const MACHINE_ACTIONS: readonly string[] = [
   "updates_switch",
   "update",
 ];
+/** The page's files: an upload of a file's bytes, and the bytes of a file attached (files.ts). */
+export const FILES_PREFIX = "/api/v1/files/";
+export const UPLOAD_PATH = `${FILES_PREFIX}upload`;
+const FILES_ACTIONS: readonly string[] = ["upload", "read"];
 const HEALTHZ_PATH = "/healthz";
 const WELL_KNOWN_PATH = "/.well-known/ttasks";
 const ASSET_PREFIX = "/assets/";
@@ -182,6 +187,7 @@ function routeOf(path: string, files: Pick<RouteTable, "hasFile">): Route {
   if (path.startsWith(LAUNCH_PREFIX)) return "launch";
   if (path.startsWith(SPACE_PREFIX)) return "space";
   if (path.startsWith(MACHINE_PREFIX)) return "machine";
+  if (path.startsWith(FILES_PREFIX)) return "files";
   if (path.startsWith(API_PREFIX) || path === "/api") return "api_other";
   if (path === HEALTHZ_PATH) return "healthz";
   if (path === WELL_KNOWN_PATH) return "well_known";
@@ -200,6 +206,7 @@ const isApi = (route: Route): boolean =>
   route === "launch" ||
   route === "space" ||
   route === "machine" ||
+  route === "files" ||
   route === "api_other";
 
 /** The origins this listener belongs to. `ttasks open` always uses the first. */
@@ -212,11 +219,13 @@ function hostsOf(port: number): readonly string[] {
   return [`127.0.0.1:${String(port)}`, `localhost:${String(port)}`];
 }
 
+/** The media type of a Content-Type, without its parameters, in lower case. */
+const mediaType = (contentType: string | undefined): string | undefined =>
+  contentType?.split(";")[0]?.trim().toLowerCase();
+
 /** Whether a Content-Type names JSON: `application/json`, with parameters such as a charset. */
 export function isJson(contentType: string | undefined): boolean {
-  if (contentType === undefined) return false;
-  const [type] = contentType.split(";");
-  return type?.trim().toLowerCase() === "application/json";
+  return mediaType(contentType) === "application/json";
 }
 
 const refuse = (route: Route, status: number, reason: Refusal): Verdict => ({
@@ -238,7 +247,8 @@ export function checkRequest(port: number, facts: RequestFacts, table: RouteTabl
   // 2. No CORS: a preflight is refused, and no CORS header is ever sent.
   if (facts.method === "OPTIONS") return refuse(route, 403, "options");
   // 3. Only JSON is posted: form posts are refused before anything reads them.
-  if (facts.method === "POST" && !isJson(facts.contentType)) {
+  const posted = facts.path === UPLOAD_PATH ? "application/octet-stream" : "application/json";
+  if (facts.method === "POST" && mediaType(facts.contentType) !== posted) {
     return refuse(route, 415, "content_type");
   }
   // 4. Sec-Fetch-Site on the API, when the browser sends it.
@@ -269,7 +279,8 @@ export function checkRequest(port: number, facts: RequestFacts, table: RouteTabl
     route === "op" ||
     route === "launch" ||
     route === "space" ||
-    route === "machine";
+    route === "machine" ||
+    route === "files";
   if (route === "api_other") {
     if (facts.method !== "GET" && facts.method !== "POST") return refuse(route, 405, "method");
   } else if (post ? facts.method !== "POST" : facts.method !== "GET") {
@@ -282,6 +293,7 @@ export function checkRequest(port: number, facts: RequestFacts, table: RouteTabl
     route === "launch" ||
     route === "space" ||
     route === "machine" ||
+    route === "files" ||
     route === "api_other";
   if (bearer && !facts.bearer) return refuse(route, 401, "token");
   if (route === "ws" && !facts.upgrade) return refuse(route, 426, "upgrade");
@@ -298,6 +310,9 @@ export function checkRequest(port: number, facts: RequestFacts, table: RouteTabl
     return refuse(route, 404, "not_found");
   }
   if (route === "machine" && !MACHINE_ACTIONS.includes(facts.path.slice(MACHINE_PREFIX.length))) {
+    return refuse(route, 404, "not_found");
+  }
+  if (route === "files" && !FILES_ACTIONS.includes(facts.path.slice(FILES_PREFIX.length))) {
     return refuse(route, 404, "not_found");
   }
   return { ok: true, route };

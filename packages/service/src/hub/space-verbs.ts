@@ -60,7 +60,13 @@ import type { ConnectionClass } from "../local/index.ts";
 import { ambiguousError, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { isUserClass, principalOf } from "../ops/index.ts";
 import { storageFailureBody } from "./space-errors.ts";
-import { AdminFailed, historyView, runAdmin, type AdminResult } from "./space-admin.ts";
+import {
+  AdminFailed,
+  historyView,
+  missingNames,
+  runAdmin,
+  type AdminResult,
+} from "./space-admin.ts";
 import {
   because,
   forgetSpaceRecord,
@@ -240,10 +246,33 @@ function claimFailure(error: unknown): AppError {
 /** A storage failure, or a worker's code, as the registry's error body. */
 function failure(error: unknown): AppError {
   if (error instanceof AppError) return error;
+  if (error instanceof StorageError && error.code === "FILES_MISSING") {
+    return filesMissing(error.files ?? []);
+  }
   if (error instanceof AdminFailed || error instanceof StorageError) {
     return new AppError(storageFailureBody(error.code, error.backup));
   }
   return new AppError({ code: "internal", message: "Something went wrong in the service." });
+}
+
+/** The most file names a refusal lists. */
+const NAMES_SHOWN = 10;
+
+/**
+ * A restore in place refused because neither the backup nor the space holds some files: which,
+ * and how to restore without them. The rows stay; only those files' bytes would be gone.
+ */
+function filesMissing(files: readonly { readonly name: string }[]): AppError {
+  const names = files.map((f) => f.name);
+  const more = names.length - NAMES_SHOWN;
+  const listed =
+    names.slice(0, NAMES_SHOWN).join(", ") + (more > 0 ? `, and ${String(more)} more` : "");
+  return new AppError({
+    code: "invalid_input",
+    message: `Neither the backup nor the space holds ${names.length === 1 ? "this file" : `these ${String(names.length)} files`} the backup's notes attach: ${listed}. Nothing was restored.`,
+    hint: `Restore it with its notes, without these files: add --without-missing-files. Or restore another backup.`,
+    data: { reason: "files_missing", files: names },
+  });
 }
 
 /**
@@ -956,6 +985,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
                     backup: restored.backup,
                     ...(restored.history === undefined ? {} : { history: { ...restored.history } }),
                     other_histories: (restored.others ?? []).map((h) => ({ ...h })),
+                    ...(restored.missing === undefined ? {} : { missing: [...restored.missing] }),
                   }
                 : {},
             );
@@ -997,17 +1027,28 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
               target,
               ...(spaceId === undefined ? {} : { spaceId }),
             });
-            return await openRestored(target, spaceOf(restored), {});
+            return await openRestored(
+              target,
+              spaceOf(restored),
+              restored.kind === "restore"
+                ? restored.missing === undefined
+                  ? {}
+                  : { missing: [...restored.missing] }
+                : {},
+            );
           });
         }
         const view = find(inPlace ?? "");
-        const change = await manager.restoreInPlace(view.entry, file);
+        const change = await manager.restoreInPlace(view.entry, file, {
+          withoutMissingFiles: flag(params, "without_missing_files"),
+        });
         // The space opens again after a restore in place, whatever it was before.
         const restored = viewOf(view.entry);
         return {
           space: describe(restored),
           epoch: change.epoch,
           incarnation: change.incarnation,
+          ...missingNames(change.missing),
           ...remember(restored, true),
         };
       } catch (error) {
@@ -1035,6 +1076,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
                 rows: done.rows,
                 failed: done.failed,
                 identity: done.identity,
+                ...(done.missing === undefined ? {} : { missing: done.missing }),
               },
             }
           : {};

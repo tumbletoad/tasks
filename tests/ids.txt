@@ -26,6 +26,9 @@ A1.3.16.prefs.registry
 A1.5.attachments.backup
 A1.5.attachments.export
 A1.5.attachments.rows
+A1.5.attachments.run
+A1.5.attachments.run-brief
+A1.5.attachments.service
 A1.5.attachments.store
 A1.5.backup.bundle-limits
 A1.5.backup.crash-windows

@@ -250,12 +250,19 @@ const statusMore = (surface: Surface): string =>
 // task.get
 
 type Slice = { readonly from: number; readonly to: number; readonly of: number };
+type AttachedFile = {
+  readonly id: string;
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+};
 type Note = {
   readonly ref: string;
   readonly author: string;
   readonly for_agents: boolean;
   readonly at: string;
   readonly text: string;
+  readonly files?: readonly AttachedFile[] | undefined;
   readonly request_for?:
     readonly { readonly launch: string; readonly instance: string }[] | undefined;
   readonly cut?: number | undefined;
@@ -267,6 +274,7 @@ type LogEntry = {
   readonly author: string;
   readonly at: string;
   readonly text: string;
+  readonly files?: readonly AttachedFile[] | undefined;
   readonly cut?: number | undefined;
   readonly slice?: Slice | undefined;
 };
@@ -307,7 +315,10 @@ const rangeOf = (slice: Slice | undefined): string =>
  */
 function instructionsPart(notes: readonly Note[], total: number, calls: Calls, ref: string): Part {
   return {
-    units: notes.map((note) => entryLines(`- ${note.ref} ${day(note.at)} `, note.text)),
+    units: notes.map((note) => [
+      ...entryLines(`- ${note.ref} ${day(note.at)} `, note.text),
+      ...fileLines(note.files),
+    ]),
     total,
     title: (kept, all) =>
       all === 0
@@ -330,12 +341,13 @@ function removedPart(removed: readonly RemovedNote[], ref: string, calls: Calls)
     {
       data: true,
       title: () => "Taken back:",
-      units: removed.map((note) =>
-        entryLines(
+      units: removed.map((note) => [
+        ...entryLines(
           `- ${note.ref} removed ${day(note.removed.at)} by ${note.removed.by}: `,
           note.text,
         ),
-      ),
+        ...fileLines(note.files),
+      ]),
     },
     fixed(
       `Put a note back with ${act(calls.surface, "", ["note", ref, "--put-back", "<number>"])}`,
@@ -370,17 +382,31 @@ const requestFor = (note: Note): string =>
     ? ""
     : `(request for ${note.request_for.map((l) => `launch ${l.launch} [${l.instance}]`).join(", ")}) `;
 
-const noteLines = (note: Note): string[] =>
-  entryLines(
+/** A size in the unit a person reads it in. */
+const sizeWords = (bytes: number): string =>
+  bytes < 1024 * 1024
+    ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+/** An entry's files, a line each: the ID that reads it, its name, its type and its size. */
+const fileLines = (files: readonly AttachedFile[] | undefined): string[] =>
+  (files ?? []).map((f) => `  file ${f.id}: ${f.name} (${f.type}, ${sizeWords(f.size)})`);
+
+const noteLines = (note: Note): string[] => [
+  ...entryLines(
     `- ${note.ref} [${note.author}] ${day(note.at)} ${requestFor(note)}${rangeOf(note.slice)}`,
     withCut(note.text, note.cut),
-  );
+  ),
+  ...fileLines(note.files),
+];
 
-const logLines = (entry: LogEntry): string[] =>
-  entryLines(
+const logLines = (entry: LogEntry): string[] => [
+  ...entryLines(
     `- ${entry.ref} ${day(entry.at)} [${entry.author}] ${entry.kind}: ${rangeOf(entry.slice)}`,
     withCut(entry.text, entry.cut),
-  );
+  ),
+  ...fileLines(entry.files),
+];
 
 /** Where captures of a source's item go: one task, or several a capture asks between. */
 const capturesTo = (refs: readonly string[], more = 0): string =>
@@ -2772,6 +2798,15 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
         // No as_of: the answer shows none of the task's fields, so it is no base for changing one.
         `${result.kind === "note" ? `noted ${result.entry}` : `logged ${result.entry}`} on ${result.task ?? result.on ?? ""}${inSpace(surface)}${result.kind === "note" ? "" : ` (${result.kind})`}${replayed(result)}`,
       ),
+    ],
+    more: "",
+  }),
+  "file.get": (result: OutputOf<"file.get">) => ({
+    parts: [
+      fixed(
+        `copied file ${result.id} (${result.type}, ${sizeWords(result.size)}): read the copy at this path; it goes after a day`,
+      ),
+      { data: true, units: [[result.path]] },
     ],
     more: "",
   }),

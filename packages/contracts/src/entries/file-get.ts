@@ -33,7 +33,7 @@ export const fileGet = defineEntry({
         "folder of its own on this computer and returns its path to read.",
     },
   },
-  budget: { typical: 60, max: 120 },
+  budget: { typical: 150, max: 300 },
   errors: ["invalid_input", "not_found", "forbidden"],
   examples: [
     {

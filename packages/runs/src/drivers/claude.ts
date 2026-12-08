@@ -58,8 +58,16 @@ const MODES: Readonly<Record<RunPermission, readonly string[]>> = {
   "read-only": ["--permission-mode", "default", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
 };
 
-/** The arguments after the program: print mode, the permission, and the tools file when given. */
-export function claudeArgs(permission: RunPermission, toolsFile?: string): string[] {
+/**
+ * The arguments after the program: print mode, the permission, the tools file when given, and the
+ * folders outside the working folder the run reads, such as the files the person attached, which
+ * a mode below full access would otherwise ask about.
+ */
+export function claudeArgs(
+  permission: RunPermission,
+  toolsFile?: string,
+  reads: readonly string[] = [],
+): string[] {
   return [
     "-p",
     "--input-format",
@@ -71,6 +79,7 @@ export function claudeArgs(permission: RunPermission, toolsFile?: string): strin
     "stdio",
     ...MODES[permission],
     ...(toolsFile === undefined ? [] : ["--mcp-config", toolsFile]),
+    ...(permission === "full-access" ? [] : reads.flatMap((folder) => ["--add-dir", folder])),
   ];
 }
 

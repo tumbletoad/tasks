@@ -63,16 +63,20 @@ const keep = (...fields: string[]): Record<string, Spec> =>
   Object.fromEntries(fields.map((f) => [f, "keep"]));
 
 const BY: Spec = { ...keep("at", "change"), by: "author" };
+/** A phone shows a file by its name: its bytes stay on the computer. */
+const FILE: Spec = keep("name", "type", "size");
 const NOTE: Spec = {
   ...keep("ref", "for_agents", "at", "text", "cut", "slice"),
   author: "author",
   edited: BY,
   removed: BY,
+  files: [FILE],
 };
 const LOG: Spec = {
   ...keep("ref", "kind", "at", "text", "cut", "slice"),
   author: "author",
   edited: BY,
+  files: [FILE],
 };
 const SOURCE: Spec = keep("id", "key", "kind", "title", "who", "url", "at", "ref", "cut");
 const TASK: Spec = {

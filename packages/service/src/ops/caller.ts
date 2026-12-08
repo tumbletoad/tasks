@@ -45,7 +45,8 @@ export interface Caller {
   readonly binding?: Binding;
   /**
    * The bridge's working folder as its bind frame said: a best-effort app's link launch is marked
-   * Connected only from the folder its link named. It decides nothing else.
+   * Connected only from the folder its link named, and an agent's relative file paths are read
+   * from it.
    */
   readonly folder?: string;
   /**

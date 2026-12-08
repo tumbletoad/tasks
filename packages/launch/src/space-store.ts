@@ -304,6 +304,7 @@ export class SpaceExecutionStore implements ExecutionStore {
       folder: input.place,
       ...(input.session === undefined ? {} : { session: input.session }),
       request: input.request,
+      ...(input.uploads === undefined ? {} : { uploads: input.uploads }),
       brief_hash: input.briefHash,
       permission: input.permission,
       limits: {

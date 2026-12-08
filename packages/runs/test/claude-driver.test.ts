@@ -479,6 +479,10 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     for (const mode of ["full-access", "auto-edit", "read-only"] as const) {
       expect(claudeArgs(mode)).not.toContain("--tools");
     }
+    // A mode below full access reads the files the person attached without asking.
+    const files = "/state/runs/ru_x/files";
+    expect(claudeArgs("read-only", undefined, [files]).slice(-2)).toEqual(["--add-dir", files]);
+    expect(claudeArgs("full-access", undefined, [files])).not.toContain("--add-dir");
     const file = JSON.parse(
       claudeToolsFile({
         command: "/opt/ttasks/bin/ttasks",

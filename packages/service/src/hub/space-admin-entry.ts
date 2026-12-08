@@ -17,7 +17,13 @@ import {
   StorageError,
 } from "@ttasks/storage";
 import { makeDir } from "./files.ts";
-import { historyView, type AdminJob, type AdminReply, type AdminResult } from "./space-admin.ts";
+import {
+  historyView,
+  missingNames,
+  type AdminJob,
+  type AdminReply,
+  type AdminResult,
+} from "./space-admin.ts";
 
 const reply = (message: AdminReply): void => {
   parentPort?.postMessage(message);
@@ -79,6 +85,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
           size: record.size,
           sha256: record.sha256,
           secrets: record.secrets,
+          ...missingNames(record.missing),
         },
       };
     }
@@ -90,7 +97,11 @@ async function run(job: AdminJob): Promise<AdminResult> {
         job.target,
         job.spaceId === undefined ? {} : { spaceId: job.spaceId },
       );
-      return { kind: "restore", spaceId: restored.space.spaceId };
+      return {
+        kind: "restore",
+        spaceId: restored.space.spaceId,
+        ...missingNames(restored.missing),
+      };
     }
     case "restore-latest": {
       const latest = await restoreLatest(
@@ -106,6 +117,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
         backup: latest.backup,
         history: { ...historyView(latest.history), this_copy: latest.own },
         others: latest.others.map(historyView),
+        ...missingNames(latest.restored.missing),
       };
     }
     case "rescue": {
@@ -120,6 +132,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
         rows: rescued.rows,
         failed: rescued.failed,
         identity: rescued.identity,
+        ...missingNames(rescued.missing),
       };
     }
   }

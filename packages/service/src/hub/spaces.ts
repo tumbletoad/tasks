@@ -100,6 +100,7 @@ import {
   type Id,
   type LockedFile,
   type MachineInfo,
+  type MissingFile,
   type Revision,
   type SpaceWriterHandle,
   type WorkerConnection,
@@ -1146,9 +1147,14 @@ export class SpaceManager {
    * Restores `backupFile` in place of the space: the space closes first, the
    * restore claims the backup with an epoch above every one this machine has seen, under the
    * space's writer.lock in a worker of its own, and the space opens again (#replace). The
-   * restore's errors are storage's, content-free.
+   * restore's errors are storage's, content-free, but for FILES_MISSING's names of the files
+   * neither the backup nor the space holds, which `withoutMissingFiles` restores without.
    */
-  async restoreInPlace(entry: number, backupFile: string): Promise<SpaceChange> {
+  async restoreInPlace(
+    entry: number,
+    backupFile: string,
+    options: { readonly withoutMissingFiles?: boolean } = {},
+  ): Promise<SpaceChange & { readonly missing: readonly MissingFile[] }> {
     const space = this.#space(entry);
     // The folder held another space than the entry names when it last opened: not this entry's to
     // replace.
@@ -1156,7 +1162,8 @@ export class SpaceManager {
     // A new database goes into the folder only where the space may be written. Elsewhere
     // the restore goes into a new folder (`--to`).
     await this.#refuseUnwritableFolder(space, { synced: true });
-    return this.#changed(space, async (worker, settings) => {
+    let missing: readonly MissingFile[] = [];
+    const change = await this.#changed(space, async (worker, settings) => {
       const refFloor = await this.#refFloor(space, worker);
       const restored = await worker.restoreInPlace(backupFile, space.folder, {
         machineId: this.#options.machine.id,
@@ -1164,8 +1171,10 @@ export class SpaceManager {
         spaceId: space.registered,
         knownEpochs: knownEpochs(settings),
         ...(refFloor === undefined ? {} : { refFloor }),
+        ...(options.withoutMissingFiles === true ? { withoutMissingFiles: true } : {}),
         holder: this.#holderFacts,
       });
+      missing = restored.missing;
       // Another database is in place: what failed before is forgotten. Its state
       // is new anyway (a restore claims a new epoch and incarnation).
       this.#forgetFailures(restored.space.spaceId);
@@ -1174,6 +1183,7 @@ export class SpaceManager {
         change: { epoch: restored.claim.epoch, incarnation: restored.claim.incarnation },
       };
     });
+    return { ...change, missing };
   }
 
   /**
@@ -2033,6 +2043,17 @@ export class SpaceManager {
     }
     const now = (this.#options.now?.() ?? new Date()).getTime();
     const t0 = performance.now();
+    // Files uploaded and never attached go after a week, in the writer's turn (store.ts).
+    space.writer?.sweepFiles().then(
+      (removed) => {
+        if (removed > 0) {
+          log.log("space.files_swept", { entry: space.index, space: spaceId, removed });
+        }
+      },
+      () => {
+        // Tried again at the next run.
+      },
+    );
     const begun = space.backups.begin();
     const dir = readyBackupsFolder(backupFolder);
     const stop = new AbortController();

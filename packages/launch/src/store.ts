@@ -31,6 +31,7 @@ import {
   takesReason,
   TEXT_CAP_BYTES,
   type NewRun,
+  type RunUpload,
   type RunEvidence,
   type RunEvidenceKey,
   type RunLimits,
@@ -472,7 +473,7 @@ function checkLimits(value: unknown): RunLimits {
 export function checkNewRun(value: unknown): NewRun {
   if (typeof value !== "object" || value === null) return refuseRun("", "Expected a run");
   const input = value as Record<string, unknown>;
-  const { task, machine, instance, adapter, place, session, request, briefHash } = input;
+  const { task, machine, instance, adapter, place, session, request, uploads, briefHash } = input;
   const { permission, limits, ...more } = input;
   const known = new Set([
     "task",
@@ -482,6 +483,7 @@ export function checkNewRun(value: unknown): NewRun {
     "place",
     "session",
     "request",
+    "uploads",
     "briefHash",
   ]);
   if (Object.entries(more).some(([key, v]) => !known.has(key) && v !== undefined)) {
@@ -516,6 +518,10 @@ export function checkNewRun(value: unknown): NewRun {
   if (!(RUN_PERMISSIONS as readonly unknown[]).includes(permission)) {
     return refuseRun("permission", "A run takes a permission mode of its own, never inherit");
   }
+  // The space's writer checks each file as it attaches it.
+  if (uploads !== undefined && !Array.isArray(uploads)) {
+    return refuseRun("uploads", "Expected a list of files");
+  }
   return {
     task,
     machine,
@@ -524,6 +530,9 @@ export function checkNewRun(value: unknown): NewRun {
     place,
     ...(session === undefined ? {} : { session }),
     request: stored,
+    ...(uploads === undefined || uploads.length === 0
+      ? {}
+      : { uploads: uploads as readonly RunUpload[] }),
     briefHash,
     permission: permission as NewRun["permission"],
     limits: checkLimits(limits),

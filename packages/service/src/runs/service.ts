@@ -17,6 +17,7 @@ import {
   type NewRun,
   type RunLimits,
   type RunRecord,
+  type RunUpload,
 } from "@ttasks/contracts/runs";
 import {
   decodeRun,
@@ -78,6 +79,10 @@ import {
 import { runAdapter, runsWith } from "./drivers.ts";
 import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
+import { copyRunFiles, runFiles, sayFiles } from "../ops/files.ts";
+
+/** The folder in a run's folder that holds the files the person attached to its request. */
+const FILES_FOLDER = "files";
 
 /** How long Continue waits for a run it stopped to end before it gives up and opens nothing. */
 const CONTINUE_STOP_MS = 120_000;
@@ -154,6 +159,8 @@ export interface RunRequest {
   readonly instance?: string;
   /** The person's request, or null for "work on this task". */
   readonly request: string | null;
+  /** The files the person attached to the request, already in the space's store. */
+  readonly uploads?: readonly RunUpload[];
   readonly requestId: string;
 }
 
@@ -182,8 +189,16 @@ async function sameAsked(
 ): Promise<boolean> {
   const words =
     asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
-  if (run.request !== normaliseRunText(words)) return false;
+  // The run's request names its files by their IDs where the person's named them by place.
+  const files = await runFiles(reader, run.id);
+  const request =
+    run.request === null
+      ? null
+      : sayFiles(run.request, files, (_file, at) => `attachment:${String(at + 1)}`);
+  if (request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
+  const sent = (asked.uploads ?? []).map((u) => u.sha256).join();
+  if (files.map((f) => f.sha256).join() !== sent) return false;
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -569,11 +584,15 @@ export class RunService {
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
           request: words ?? workOn(task.ref),
+          ...(asked.uploads === undefined || asked.uploads.length === 0
+            ? {}
+            : { uploads: asked.uploads }),
           briefHash: runBriefHash(
             task.ref,
             task.title,
             words !== null && words.trim() !== "",
             routine !== undefined,
+            (asked.uploads?.length ?? 0) > 0,
           ),
           permission: runPermission(instance),
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
@@ -899,19 +918,30 @@ export class RunService {
       const ticket = newTicket();
       let built: BuiltRun | StartRefusal;
       try {
-        const toolsPath = join(this.#files.folder(run.id), TOOLS_FILE);
-        built = await buildRun(agents, served, run, this.#options.machine, ticket, toolsPath);
+        const folder = this.#files.folder(run.id);
+        built = await buildRun(
+          agents,
+          served,
+          run,
+          this.#options.machine,
+          ticket,
+          join(folder, TOOLS_FILE),
+          join(folder, FILES_FOLDER),
+        );
       } catch (error) {
         if (error instanceof AppError && error.code === "not_found")
           return { refused: "task_closed" };
         throw error;
       }
       if (typeof built === "string") return { refused: built };
-      const { command, toolsFile } = built;
+      const { command, toolsFile, files } = built;
+      const space = served.folder;
       return {
         command: () => {
-          // The run's folder is there now: its tools file goes in before its program starts.
+          // The run's folder is there now: its tools file and the files the person attached go in
+          // before its program starts.
           if (toolsFile !== undefined) this.#files.writePrivate(run.id, TOOLS_FILE, toolsFile);
+          if (space !== undefined) copyRunFiles(space, files);
           this.#tickets.set(ticket, {
             space: lane.space,
             copy: served.copy,

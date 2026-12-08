@@ -862,6 +862,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         platform,
         ...(personHome === undefined ? {} : { home: personHome }),
         dataFolder: layout.data,
+        filesFolder: join(layout.state, "files"),
         skillsFolder: layout.skills,
         markers,
         sessions,
@@ -958,8 +959,11 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           },
           forgettable: (entry: number) => spaceManager().forgettable(entry),
           claim: (entry: number) => spaceManager().claim(entry),
-          restoreInPlace: (entry: number, file: string) =>
-            spaceManager().restoreInPlace(entry, file),
+          restoreInPlace: (
+            entry: number,
+            file: string,
+            options?: { readonly withoutMissingFiles?: boolean },
+          ) => spaceManager().restoreInPlace(entry, file, options),
           recover: (entry: number) => spaceManager().recover(entry),
           folderOf: (entry: number) => spaceManager().folderOf(entry),
           rebuildView: (entry: number, by: RefreshBy) => spaceManager().rebuildView(entry, by),

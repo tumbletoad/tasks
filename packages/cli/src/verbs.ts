@@ -67,7 +67,7 @@ const namesItself = (value: string): boolean =>
  * A folder given relative to the working folder (`--folder .`, `folder=../portal`) made absolute
  * here, as `ttasks space` does with its folders: the service never reads a relative path against its
  * own working folder. Every folder field of the input: organize's `folder`, a task update's
- * `set.folder`, a draft's or a follow-up's `folder`.
+ * `set.folder`, a draft's or a follow-up's `folder`; and the files an entry attaches.
  */
 function absoluteFolders(input: Record<string, unknown>, cwd: () => string): void {
   const fix = (holder: unknown): void => {
@@ -87,6 +87,12 @@ function absoluteFolders(input: Record<string, unknown>, cwd: () => string): voi
   fix(input["set"]);
   for (const list of [input["tasks"], input["follow_ups"]]) {
     if (Array.isArray(list)) list.forEach(fix);
+  }
+  const files = input["files"];
+  if (Array.isArray(files)) {
+    input["files"] = files.map((file: unknown) =>
+      typeof file === "string" && file !== "" && !isAbsolute(file) ? resolve(cwd(), file) : file,
+    );
   }
 }
 

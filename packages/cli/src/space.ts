@@ -719,6 +719,7 @@ export async function spaceCommand(
           io.stdout(
             "The bundle is a plain, unencrypted copy of the space. Keep it where only you can read it.\n",
           );
+          printMissing(io, bundle["missing"], "The bundle leaves out");
           const secrets = (bundle["secrets"] ?? []) as { kind: string; place: string }[];
           if (secrets.length > 0) {
             const where = secrets.map((s) => `${s.kind.replaceAll("_", " ")} in ${s.place}`);
@@ -730,7 +731,7 @@ export async function spaceCommand(
         return 0;
       }
       case "restore": {
-        const o = options(rest, ["--to", "--in-place"], ["--in-place"]);
+        const o = options(rest, ["--to", "--in-place"], ["--in-place", "--without-missing-files"]);
         const backup = o.positional[0];
         if (backup === undefined || o.positional.length > 2)
           throw new UsageError(`${CLI_NAME} space restore takes one <backup>`);
@@ -768,6 +769,7 @@ export async function spaceCommand(
           (!isFile || o.positional[1] !== undefined || globals.space !== undefined)
             ? { of: await which(o.positional[1]) }
             : {}),
+          ...(o.set.has("--without-missing-files") ? { without_missing_files: true } : {}),
         });
         out(result, () => {
           if (typeof result["backup"] === "string") {
@@ -790,10 +792,12 @@ export async function spaceCommand(
           // Another folder serves the space: the copy is made, and not opened beside it.
           if (typeof result["not_opened"] === "string") {
             io.stdout(`Restored into ${str(result["folder"])}\n${result["not_opened"]}\n`);
+            printMissing(io, result["missing"], "Restored without");
             return;
           }
           const space = result["space"] as SpaceRow;
           printSpace(io, space, "Restored ");
+          printMissing(io, result["missing"], "Restored without");
           if (result["read_only_copy"] === true && claimable(space)) {
             io.stdout(
               `This is a read-only copy. Claim it to write to it: ${CLI_NAME} space claim <folder>\n`,
@@ -815,6 +819,7 @@ export async function spaceCommand(
             `Rescued ${str(rescue["rows"])} rows of ${str(rescue["tables"])} tables into ${str(rescue["file"])}\n`,
           );
           if (failed.length > 0) io.stdout(`Not read to the end: ${failed.join(", ")}\n`);
+          printMissing(io, rescue["missing"], "The rescue leaves out");
           if (rescue["identity"] === "unconfirmed") {
             io.stdout(
               "The damaged database no longer says which space it holds: check that these rows are this space's.\n",
@@ -863,4 +868,16 @@ export async function spaceCommand(
   } finally {
     session?.close();
   }
+}
+
+/**
+ * The files a restore, an export or a rescue left without their bytes, which no copy held: their
+ * notes keep them by name.
+ */
+function printMissing(io: Io, missing: unknown, what: string): void {
+  if (!Array.isArray(missing) || missing.length === 0) return;
+  const names = missing.filter((n): n is string => typeof n === "string");
+  const files =
+    names.length === 1 ? "this file, which" : `these ${String(names.length)} files, which`;
+  io.stdout(`${what} ${files} no copy held whole: ${names.join(", ")}\n`);
 }
