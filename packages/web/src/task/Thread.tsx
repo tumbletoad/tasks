@@ -423,9 +423,12 @@ export function Thread({
       run,
     });
   }
+  // While older notes and log entries are still to be read, the changes before them wait with them.
+  const from = partial ? Math.min(...[...notes, ...log].map((entry) => Date.parse(entry.at))) : 0;
   // A change's key holds while more arrive: its instant and what it did, counted among its like.
   const seen = new Map<string, number>();
   for (const change of changes) {
+    if (Date.parse(change.at) < from) continue;
     const like = `${change.at}:${change.what}`;
     const count = seen.get(like) ?? 0;
     seen.set(like, count + 1);

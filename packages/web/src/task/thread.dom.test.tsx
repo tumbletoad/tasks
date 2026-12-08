@@ -79,6 +79,7 @@ function render(
     log?: readonly DetailLog[];
     edit?: EntryEdit;
     changes?: readonly TaskChange[];
+    partial?: boolean;
   } = {},
 ): void {
   act(() => {
@@ -785,5 +786,14 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
     ]);
     const merged = entries()[1]?.querySelector("time")?.getAttribute("datetime");
     expect(merged).toBe(new Date(AT + 3 * 60_000).toISOString());
+  });
+
+  test("while older entries are still to be read, the changes before the oldest read wait with them", () => {
+    const changes = [change("created", "user", 0), change("brief", "user", 9)];
+    const read = [note("n7", "Fixture note", [], AT + 5 * 60_000)];
+    render(read, [], undefined, { changes, partial: true });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual(["note", "change"]);
+    render(read, [], undefined, { changes, partial: false });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual(["change", "note", "change"]);
   });
 });
