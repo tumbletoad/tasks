@@ -4,7 +4,7 @@
 //
 // | Event                          | Use                                                        |
 // |--------------------------------|------------------------------------------------------------|
-// | `system` / `init`              | native ID (`session_id`), `session` (cwd, TTasks tools)     |
+// | `system` / `init`              | native ID (`session_id`), `session` (cwd, TTasks tools), model |
 // | `assistant`, `tool_use` blocks | a progress label per tool call                             |
 // | `assistant`, `text` blocks     | a message; the last one is the result if `result` has none |
 // | `result`                       | the final state, result text, usage, permission denials    |
@@ -138,6 +138,7 @@ class ClaudeReader implements CliReader {
       }
     }
     ctx.sessionSeen(string(event["cwd"]) ?? null, appTools);
+    ctx.modelSeen(string(event["model"]), null);
   }
 
   private assistant(event: Json, ctx: ReadContext): void {

@@ -40,6 +40,7 @@ import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
 import { TaskWindow } from "../task/TaskWindow.tsx";
 import {
+  afterRun,
   busyByTask,
   folderRefusal,
   MARKER_REASONS,
@@ -241,7 +242,14 @@ export function TaskList({
   /** The agents the space last opened a task in and ran one with here: Open's and Run's default. */
   const [last, setLast] = useState<LastUsed>({});
   const used = useCallback((next: LastUsed) => {
-    setLast((before) => (before.open === next.open && before.run === next.run ? before : next));
+    setLast((before) =>
+      before.open === next.open &&
+      before.run === next.run &&
+      before.model === next.model &&
+      before.effort === next.effort
+        ? before
+        : next,
+    );
   }, []);
   /** Why an instance refused its last Open from here: its menu item says so until one goes through. */
   const [cannot, setCannot] = useState<Cannot>(new Map());
@@ -1030,21 +1038,20 @@ export function TaskList({
       // answer, or with the service's internal failure, the run may have been queued: until the
       // service answers it, also after a reload, the same Run carries the same request ID, so the
       // service gives that run back instead of starting a second.
-      run: (task, instance, text) => {
+      run: (task, choice, text) => {
         watched.current.add(task.id);
-        const asked = `${instance.key}\n${text ?? ""}`;
+        const { instance, model, effort } = choice;
+        const asked = `${instance.key}\n${model ?? ""}\n${effort ?? ""}\n${text ?? ""}`;
         const name = runName(live.spaceId ?? "", task.id);
         const id = unansweredRuns.idFor(name, asked);
         return api
-          .startRun(task.id, instance.key, id, text)
+          .startRun(task.id, { instance: instance.key, model, effort }, id, text)
           .then((run) => {
             const again = unansweredRuns.again(name, id);
             unansweredRuns.answered(name, id);
             refuse(task.id, undefined);
             showRun(task.id, run);
-            setLast((before) =>
-              before.run === instance.key ? before : { ...before, run: instance.key },
-            );
+            setLast((before) => afterRun(before, choice));
             // A press again answered with a run that already ended: that request was taken
             // before. The words stay, and the next press is a new run.
             if (again && run.ended_at !== null) {

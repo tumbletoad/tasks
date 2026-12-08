@@ -119,7 +119,7 @@ export function useRoutineActions(): RoutineActions & RoutineCardActions {
         });
     };
     const run = (routine: RoutineRow) => {
-      void api.startRun(routine.id, routine.by, requestId()).then(
+      void api.startRun(routine.id, { instance: routine.by }, requestId()).then(
         () => {
           say(t("routine.saidRun", { title: routine.title }));
         },

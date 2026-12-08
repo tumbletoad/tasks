@@ -169,9 +169,12 @@ beforeEach(() => {
       used(task, { open: instance });
       return Promise.resolve({ receipt: receipt(instance), copy: undefined, leftOut: [] });
     },
-    startRun: (task: string, instance: string) => {
-      ran.push(instance);
-      used(task, { run: instance });
+    startRun: (
+      task: string,
+      { instance, model }: { instance: string; model?: string | undefined },
+    ) => {
+      ran.push(model === undefined ? instance : `${instance} ${model}`);
+      used(task, { run: instance, ...(model === undefined ? {} : { model }) });
       return Promise.resolve(runOf(instance));
     },
     unserved: new Unserved(),
@@ -216,9 +219,12 @@ const settle = () =>
 function used(task: string, last: LastUsed) {
   const before = rows.get(task);
   if (before === undefined) return;
-  const row = { ...before, last: { ...before.last, ...last } };
+  // A run replaces the model of the run before it, as the newest run is what the service reads.
+  const keep = (was: LastUsed = {}): LastUsed =>
+    last.run === undefined ? was : was.open === undefined ? {} : { open: was.open };
+  const row = { ...before, last: { ...keep(before.last), ...last } };
   rows.set(task, row);
-  lastNow = { ...lastNow, ...last };
+  lastNow = { ...keep(lastNow), ...last };
   seq += 1;
   const message: BatchMessage = {
     type: "batch",
@@ -291,6 +297,14 @@ const press = (target: Element | null, key: string) => {
     target?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     target?.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
   });
+};
+/** Opens an agent's submenu of models, as the keyboard does. */
+const into = async (item: HTMLElement | null) => {
+  act(() => {
+    item?.focus();
+  });
+  press(item, "ArrowRight");
+  await settle();
 };
 const click = (target: Element | null | undefined) => {
   act(() => {
@@ -420,6 +434,97 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     await settle();
     expect(ran).toEqual(["claude-test"]);
     expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · test");
+  });
+
+  test("a model picked in Run's submenu runs on it, and Run then names it; the app's default is picked the same way", async () => {
+    const models = [
+      { id: "model-small", name: "Model Small" },
+      { id: "model-large", name: "Model Large" },
+    ];
+    await showWith(FIVE.map((i) => (i.key === "claude-work" ? { ...i, models } : i)));
+    click(part("run-other"));
+    await settle();
+    const work = document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]');
+    expect(work?.textContent).toContain("Claude Code · work");
+    await into(work);
+    const sub = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(sub().map((i) => i.textContent)).toContain("Default model");
+    click(sub().find((i) => i.textContent === "Model Large"));
+    await settle();
+    expect(ran).toEqual(["claude-work model-large"]);
+    expect(part("run")?.getAttribute("aria-label")).toBe(
+      "Run with Claude Code · work · Model Large",
+    );
+
+    click(part("run"));
+    await settle();
+    expect(ran).toEqual(["claude-work model-large", "claude-work model-large"]);
+
+    click(part("run-other"));
+    await settle();
+    // The agent Run uses is marked in the menu, as Open's is.
+    const current = document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]');
+    expect(current?.hasAttribute("data-current")).toBe(true);
+    await into(current);
+    expect(
+      sub()
+        .find((i) => i.textContent === "Model Large")
+        ?.getAttribute("aria-checked"),
+    ).toBe("true");
+    click(sub().find((i) => i.textContent === "Default model"));
+    await settle();
+    expect(ran.at(-1)).toBe("claude-work");
+    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · work");
+  });
+
+  test("a run another tab started with the same agent and another model is Run's next choice", async () => {
+    const models = [
+      { id: "model-small", name: "Model Small" },
+      { id: "model-large", name: "Model Large" },
+    ];
+    await showWith(FIVE.map((i) => (i.key === "claude-work" ? { ...i, models } : i)));
+    // The service now has the space's newest run elsewhere, and its feed tells of a launch there.
+    const elsewhere = async (last: LastUsed) => {
+      lastNow = last;
+      seq += 1;
+      act(() => {
+        live.store.push({
+          type: "batch",
+          space_id: SPACE.id,
+          ...CURSOR,
+          from: seq - 1,
+          through: seq,
+          events: [
+            {
+              seq,
+              request_id: `r${String(seq)}`,
+              actor: { kind: "person", label: "" },
+              kind: "ops",
+              entities: [
+                {
+                  type: "launch",
+                  id: `la_${String(seq)}`,
+                  task: OTHER.id,
+                  row: null,
+                  changed: [],
+                  created: true,
+                },
+              ],
+            },
+          ],
+        });
+        live.store.flush();
+      });
+      await settle();
+    };
+    await elsewhere({ run: "claude-work", model: "model-large" });
+    expect(part("run")?.getAttribute("aria-label")).toBe(
+      "Run with Claude Code · work · Model Large",
+    );
+    await elsewhere({ run: "claude-work", model: "model-small" });
+    expect(part("run")?.getAttribute("aria-label")).toBe(
+      "Run with Claude Code · work · Model Small",
+    );
   });
 
   test("from the keyboard: Down opens the menu on its first agent and the arrows move; Escape closes it and gives the focus back", async () => {
