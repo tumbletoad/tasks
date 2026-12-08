@@ -549,7 +549,6 @@
   "text.partial": "Only part of this is loaded here, so it is not corrected here",
   "thread.requestRemoved": "Request removed",
   "change.created": "created this task",
-  "change.createdUnnamed": "Created",
   "change.changed": "changed {what}",
   "change.title": "the title",
   "change.brief": "the brief",

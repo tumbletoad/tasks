@@ -444,10 +444,7 @@ export function Thread({
     items.push({
       key: `c:${like}:${String(count)}`,
       at: Date.parse(change.at),
-      who:
-        change.what === "created" && change.by === "import"
-          ? ""
-          : actorShown(change.by, instances, t).who,
+      who: actorShown(change.by, instances, t).who,
       mark: "",
       text: "",
       markdown: false,
@@ -649,9 +646,7 @@ function changeWords(
   t: Translate,
   list: (items: readonly string[]) => string,
 ): string {
-  const [first] = changes;
-  if (first?.what === "created")
-    return t(first.by === "import" ? "change.createdUnnamed" : "change.created");
+  if (changes[0]?.what === "created") return t("change.created");
   const of = (what: TaskChange["what"]) => changes.filter((change) => change.what === what);
   const words = WORDS.filter(([what]) => of(what).length > 0).map(([, id]) => t(id));
   const pages = of("page");
@@ -688,11 +683,9 @@ function ChangeLine({ item, time }: { readonly item: Item; readonly time: string
     <li data-entry-key={item.key} tabIndex={-1} className={styles.entry} data-entry="change">
       <span className={styles.changeDot} aria-hidden="true" />
       <p className={styles.change}>
-        {item.who === "" ? null : (
-          <span className={styles.who} dir="auto">
-            {item.who}
-          </span>
-        )}
+        <span className={styles.who} dir="auto">
+          {item.who}
+        </span>
         <span>{changeWords(item.changes ?? [], t, list)}</span>
         {time === undefined ? null : (
           <time className={styles.when} dateTime={new Date(item.at).toISOString()}>

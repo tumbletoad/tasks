@@ -745,13 +745,13 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
       .filter((e) => e.dataset["entry"] === "change")
       .map((e) => [...(e.querySelector("p")?.children ?? [])].map((part) => part.textContent));
 
-  test("the first line says who made the task and when: the person, an agent by its name, or no one for an import", () => {
+  test("the first line says who made the task and when: the person, an agent by its name, or the import", () => {
     render([], [], undefined, { changes: [change("created", "user", 0)] });
     expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
     render([], [], undefined, { changes: [change("created", "agent:claude:se_1", 0)] });
     expect(lines()).toEqual([["Claude Code · work", "created this task", "Nov 12"]]);
     render([], [], undefined, { changes: [change("created", "import", 0)] });
-    expect(lines()).toEqual([["Created", "Nov 12"]]);
+    expect(lines()).toEqual([["Import", "created this task", "Nov 12"]]);
   });
 
   test("one actor's changes with nothing between them are one line at the last time; a note between keeps them apart", () => {
