@@ -4,10 +4,11 @@ A background run hands a task to an agent that works on it alone, in the task's 
 something else. Its answer comes back to the task's notes and log. Claude Code and Codex can run in
 the background, once Open is set up for them: see [Connect your agent apps](./agents.md).
 
-A run has full access: the agent does what it decides without asking you, also when you keep the
-same app on a shorter leash in your own sessions. To narrow it, set `run_permission` to `auto-edit`
-or `read-only` in that app's `[[instance]]` in `~/.ttasks/config/machine.toml`, before you start
-the run.
+A run has full access unless you give it less: the agent does what it decides without asking you,
+also when you keep the same app on a shorter leash in your own sessions. **Edits only** lets it
+change files in the task's folder, and anything else only as the app's own setup allows; **Read
+only** lets it look and change nothing. A Claude Code run stops at a step its access does not
+allow and asks you; a Codex run is refused the step and carries on.
 
 ## Start a run
 
@@ -18,11 +19,14 @@ the run.
    different app, and under each app the model it works with: **Default model** is the one the app
    picks itself.
 
-Run uses the app and model the task's last run used, else those of the space's last run. A model
-the app no longer offers falls back to its default. A project's screen and the space's Library
-have **Run** too: the agent works through what is under it. From a terminal,
-`ttasks run <task> "what to do"` starts one, `--model` and `--effort` choose the model and its
-effort level as the app names them, and `--wait` prints its answer.
+Run uses the app, model, options and access the task's last run used, else those of the space's
+last run. A model or an option the app no longer offers falls back to its default. A project's
+screen and the space's Library have **Run** too: the agent works through what is under it. From a
+terminal, `ttasks run <task> "what to do"` starts one, `--model` and `--effort` choose the model
+and its effort level as the app names them, and `--wait` prints its answer. `--fast` asks for the
+app's faster service, on a model that has it, which uses more of your plan; `--ultracode` lets
+Claude Code plan the work as workflows of agents; `--access auto-edit` or `--access read-only`
+narrows what it may do.
 
 ## While it works
 
@@ -38,9 +42,10 @@ no time limit ends a run.
 
 ## When it ends
 
-The run's answer shows in the task's notes and log, under a line that names the model it ran on. A run that needs you stops with its question:
-type your answer under it and press **Reply**, and the agent works on with it in a new run.
-When its conversation can be picked up, **Continue in Claude Code** opens it in a terminal instead;
+The run's answer shows in the task's notes and log, under a line that names the model it ran on,
+and Fast, Ultracode or a narrower access when the run had them. A run that needs you stops with
+its question: type your answer under it and press **Reply**, and the agent works on with it in a
+new run. When its conversation can be picked up, **Continue in Claude Code** opens it in a terminal instead;
 for a run that still works, **Stop and continue** does both.
 
 A restart of TTasks's service, also for an update, ends the runs that work. An update waits for

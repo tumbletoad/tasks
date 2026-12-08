@@ -295,9 +295,12 @@ lists only what is built; each section ends with its limits.
 
 - Only you start a run, yourself or through a routine you made.
 - A run works on the model you chose, else on the app's default, and its line names the model the
-  app said it ran on. To list an app's models, TTasks asks the app itself, as that app entry's
-  account, at most every half hour while the page is open: the ask starts no conversation and adds
-  nothing to the app's history.
+  app said it ran on, and Fast only when the app said it served the run that way. To list an app's
+  models and what each offers, TTasks asks the app itself, as that app entry's account, at most
+  every half hour while the page is open: the ask starts no conversation, adds nothing to the app's
+  history and leaves its settings as they were.
+- A run has full access unless you chose less for it, or Run keeps the narrower access of the run
+  before it.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
   only the blank lines and spaces around it and invisible characters go. The composer clears only if
   it still holds what you sent.
@@ -326,6 +329,8 @@ lists only what is built; each section ends with its limits.
 
 - Where the system gives a run no process group, a program the agent started may outlive Stop.
 - A crash during a run keeps its answer as of the agent's last finished message.
+- A routine's run, and a run from `ttasks run` without `--access`, has full access and the app's
+  own options.
 
 ## The Agent Monitor
 
