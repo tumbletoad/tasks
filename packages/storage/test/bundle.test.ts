@@ -569,7 +569,8 @@ describe("[A1.5.bundle.export-restore] export bundles restore as read-only copie
         () => exportBundleWith(checked, folder, { mode: "backup" }, { policy }),
         "BUNDLE_LIMIT_EXCEEDED",
       );
-      expect(readdirSync(join(folder, "exports"))).toEqual([]);
+      // Refused before anything is written: not even the exports folder is made.
+      expect(existsSync(join(folder, "exports"))).toBe(false);
     }
     // Text-heavy data compresses far beyond a "bomb" ratio: no rule refuses it.
     const bundle = await exportBundle(checked, folder, { mode: "backup", withJsonl: true });

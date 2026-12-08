@@ -26,7 +26,8 @@ export const FILE_NAME_CHARS = 255;
 export function readUploads(f: Fields, key: string): Upload[] {
   return f.each(key, UPLOADS_PER_WRITE).map((u) => {
     const sha256 = u.raw("sha256");
-    if (!isSha256(sha256)) return u.fail("VALIDATION_FAILED", "Expected a SHA-256 in hex", "sha256");
+    if (!isSha256(sha256))
+      return u.fail("VALIDATION_FAILED", "Expected a SHA-256 in hex", "sha256");
     const upload = {
       sha256,
       size: u.int("size", 0, ATTACHMENT_MAX_BYTES),

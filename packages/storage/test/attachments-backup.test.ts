@@ -7,11 +7,13 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, test } from "vitest";
-import { receiveFile, storedPath } from "../src/attachments/store.ts";
+import { receiveFile, storedName, storedPath } from "../src/attachments/store.ts";
 import { backupSpace, backupSpaceWith } from "../src/backup/backup.ts";
 import { provenBackup } from "../src/backup/barrier.ts";
+import { BUNDLE_POLICY } from "../src/backup/policy.ts";
 import { listBackups } from "../src/backup/list.ts";
 import { applyRetention, planRetention } from "../src/backup/retention.ts";
+import { exportBundle, exportBundleWith } from "../src/bundle/export.ts";
 import type { StorageError } from "../src/errors.ts";
 import { isId } from "../src/ids.ts";
 import { DATABASE_FILE } from "../src/manifest.ts";
@@ -268,5 +270,41 @@ describe("[A1.5.attachments.backup] the attached files in backups and restores",
       true,
       true,
     ]);
+  });
+});
+
+describe("[A1.5.attachments.export] the attached files in an export", () => {
+  test("an export leaves out a file the space no longer holds whole and names it, as its restore does", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await spaceWithFiles();
+    writeFileSync(storedPath(folder, sha(INVOICE)), Buffer.alloc(INVOICE.length, 0x21));
+    const bundle = await exportBundle(checked, folder, { mode: "backup" });
+    expect(bundle.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
+    expect(Object.keys(bundle.manifest.files)).toContain(storedName(sha(SCAN)));
+    expect(Object.keys(bundle.manifest.files)).not.toContain(storedName(sha(INVOICE)));
+    const target = join(folders.make(), "from-bundle");
+    const restored = await restoreBackup(checked, bundle.file, target);
+    expect(restored.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
+    expect(await notes(target)).toBe(2);
+    expect(readFileSync(storedPath(target, sha(SCAN)))).toEqual(Buffer.from(SCAN));
+  });
+
+  test("an export that outgrows a limit names it before it writes anything", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await spaceWithFiles();
+    const refused = await exportBundleWith(
+      checked,
+      folder,
+      { mode: "backup" },
+      { policy: { ...BUNDLE_POLICY, maxEntries: 3 } },
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refused).toMatchObject({
+      code: "BUNDLE_LIMIT_EXCEEDED",
+      message: expect.stringContaining("the number of entries") as unknown,
+    });
+    expect(existsSync(join(folder, "exports"))).toBe(false);
   });
 });
