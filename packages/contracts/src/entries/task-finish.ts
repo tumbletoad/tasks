@@ -122,7 +122,8 @@ export const taskFinish = defineEntry({
       description:
         "Use when a task is done or dropped: records the outcome and the pages you updated (or " +
         '"nothing reusable") and creates follow-ups. Also wraps up a task the user checked off. ' +
-        "Pass base: the as_of of your last get_task, add_tasks, complete_task or reopen_task of it.",
+        "Before you call it, update the brief with update_task if it still describes unfinished work. " +
+        "Pass base.",
     },
   },
   budget: { typical: 100, max: 1500 },
