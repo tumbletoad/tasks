@@ -1096,3 +1096,35 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
     );
   });
 });
+
+test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
+  test("a run asked with Fast and Read only says so in the thread, and the next Run keeps both", async ({
+    page,
+    runs: world,
+  }) => {
+    const ref = await addTask(world, "Read the meeting notes");
+    world.codex(ref, ["answer", "answer"]);
+    await openTask(page, world, ref);
+    // The page's own menu for options is not drawn yet: the first Run asks with them as it will.
+    await page.route("**/api/v1/launch/run", (route) =>
+      route.continue({
+        postData: JSON.stringify({
+          ...(route.request().postDataJSON() as object),
+          options: { fast: true },
+          permission: "read-only",
+        }),
+      }),
+    );
+    await runButton(page, ref).click();
+    const first = runsOf(page, ref).nth(0);
+    await expect(stateOf(first)).toContainText("Done.", { timeout: SLOW_MS });
+    await expect(first).toContainText("fast, read only");
+    await page.unroute("**/api/v1/launch/run");
+
+    await runButton(page, ref).click();
+    const second = runsOf(page, ref).nth(1);
+    await expect(stateOf(second)).toContainText("Done.", { timeout: SLOW_MS });
+    await expect(second).toContainText("fast, read only");
+    await runPictures(page, "run-access", () => second.scrollIntoViewIfNeeded(), world);
+  });
+});

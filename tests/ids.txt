@@ -989,6 +989,7 @@ M6.page.e2e.needs-nodes
 M6.page.e2e.open-other-space
 M6.page.e2e.refused
 M6.page.e2e.run
+M6.page.e2e.run-access
 M6.page.e2e.run-ends
 M6.page.e2e.run-finished
 M6.page.e2e.run-node
