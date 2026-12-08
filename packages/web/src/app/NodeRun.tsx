@@ -20,6 +20,7 @@ import { Reply } from "../task/Reply.tsx";
 import { RunBody } from "../task/RunBody.tsx";
 import { mergeRuns, runners, runRefusal, runView, withStops } from "../task/runs.ts";
 import { runName, unansweredRuns } from "../views/unanswered.ts";
+import { AppMark } from "./AppMark.tsx";
 import css from "./ProjectScreen.module.css";
 import { classes } from "./css.ts";
 import { useToast } from "./frame.ts";
@@ -104,6 +105,7 @@ export function NodeRunButton({
           run(first);
         }}
       >
+        <AppMark target={first.target} app={first.app} />
         {t("composer.run", { label: first.label })}
       </Button>
       <AgentMenu

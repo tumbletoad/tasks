@@ -651,7 +651,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
     };
     await mount(
       [asks],
-      [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     );
     show({ picture: picture([]), trouble: null });
     expect(

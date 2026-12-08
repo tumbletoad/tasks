@@ -764,8 +764,7 @@ function instancesOf(value: unknown): Instance[] {
       isString(i["key"]) &&
       isString(i["app"]) &&
       isString(i["label"]) &&
-      isString(i["glyph"]) &&
-      typeof i["ring"] === "number" &&
+      isString(i["target"]) &&
       isString(i["route"]),
   );
 }

@@ -601,7 +601,7 @@ export interface RunPatch {
 // ---------------------------------------------------------------------------------------------
 // Instances as a page or an app shows them
 
-/** An instance a page or an app draws a tile for: a key, a label, a monogram and a ring slot. */
+/** An instance as a page or an app shows it: its key, its app's target, and its name. */
 export interface Instance {
   /** The instance's key in machine.toml's `[[instance]]`. */
   readonly key: string;
@@ -609,10 +609,8 @@ export interface Instance {
   readonly app: string;
   /** Its name, the same everywhere: "Codex", or "Codex · work" beside another Codex. */
   readonly label: string;
-  /** A neutral monogram, one or two characters: "Cx". */
-  readonly glyph: string;
-  /** One of the theme's eight ring slots. */
-  readonly ring: number;
+  /** Its app's target, which picks the mark it shows: "codex-cli", or a `custom:` one. */
+  readonly target: string;
   /** How Open opens it here; absent when it cannot, and the tile is for Run. */
   readonly route?: string;
   /** It can work on a task in the background: Run. */

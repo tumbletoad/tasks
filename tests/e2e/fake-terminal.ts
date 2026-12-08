@@ -18,8 +18,6 @@ const FAILING_AGENT_SHIM = fileURLToPath(new URL("./failing-agent-shim.ts", impo
 export const FAKE_INSTANCE = {
   key: "fake-agent",
   label: "Claude Code",
-  glyph: "Cc",
-  ring: 1,
   route: "terminal",
 } as const;
 

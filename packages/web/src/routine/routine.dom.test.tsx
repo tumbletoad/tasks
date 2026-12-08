@@ -506,7 +506,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(changed).toEqual([JSON.stringify({ words: "Read the new mail and the calendar." })]);
   });
 
-  test("its notes name an agent as a task's thread does: by its instance's label and monogram", () => {
+  test("its notes name an agent as a task's thread does: by its instance's label and app mark", () => {
     act(() => {
       live.store.push({
         type: "snapshot",
@@ -515,7 +515,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
         tasks: [],
         nodes: nodesOf("sp_0123456789abcdefghjkmnpqrs"),
         instances: [
-          { key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 4 },
+          { key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" },
         ],
       });
       live.store.flush();
@@ -551,8 +551,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       );
     });
     const note = container.querySelector<HTMLElement>('[data-entry="note"]');
-    expect(note?.querySelector("[aria-hidden='true']")?.textContent).toBe("Cx");
-    expect(note?.dataset["ring"]).toBe("4");
+    expect(note?.querySelector("[data-mark]")?.getAttribute("data-mark")).toBe("openai");
     expect(note?.querySelector("[dir='auto']")?.textContent).toBe("Codex · work");
   });
 

@@ -17,7 +17,6 @@ describe("[A4.3.2.catalogue.invariants] the built-in target catalogue", () => {
     expect(CATALOGUE.map((t) => t.id)).toEqual([...BUILT_IN_TARGETS]);
     for (const target of CATALOGUE) {
       expect(target.routes.length, target.id).toBeGreaterThan(0);
-      expect(target.glyph).toMatch(/^[A-Z][a-z0-9]$|^T3$/u);
       for (const route of target.routes) {
         if (route.maxPrompt !== null) expect(route.budget).toBeLessThanOrEqual(route.maxPrompt);
         if (route.argv !== undefined) expect(checkArgvTemplate(route.argv), target.id).toEqual([]);

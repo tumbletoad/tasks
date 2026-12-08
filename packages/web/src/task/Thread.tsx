@@ -4,7 +4,7 @@
 // its run records, which the feed's launch and run events refresh. The last six entries show,
 // "Earlier" reveals the rest the page holds, and "Older entries" reads further back for as long as
 // there is more; the entry that was the oldest shown stays where it was on the screen. Each entry: the actor's mark (the person's initial, an agent's
-// initials, an instance's monogram), the actor, the mode, the time, then the text, as Markdown
+// initials, an instance's app mark), the actor, the mode, the time, then the text, as Markdown
 // that is never HTML (markdown.tsx). A run shows what was asked, its state in plain words with
 // Stop while it may still work, and the agent's answer or question (RunBody). A session shows what
 // was asked the same way (the note its launch names) above its state, and a launch that did not
@@ -17,10 +17,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { localDate } from "@ttasks/contracts/day";
 import type { Instance } from "@ttasks/contracts/runs";
-import { actorShown, instanceName, whoValues } from "../actor.ts";
+import { actorShown, initials, instanceName, whoValues, type ActorMark } from "../actor.ts";
 import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
+import { AppMark } from "../app/AppMark.tsx";
 import { ViewIcon } from "../app/Icons.tsx";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
@@ -137,8 +138,7 @@ const LOG_MODE: Readonly<Record<string, MessageId>> = {
 interface Item {
   readonly key: string;
   readonly at: number;
-  readonly mark: string;
-  readonly ring?: number;
+  readonly mark: ActorMark;
   readonly who: string;
   readonly mode?: string;
   readonly text: string;
@@ -289,14 +289,13 @@ export function Thread({
   for (const note of notes) {
     const launches = note.requestFor ?? [];
     if (inSessions.has(note.ref)) continue;
-    const { who, mark, ring } = actorShown(note.author, instances, t);
+    const { who, mark } = actorShown(note.author, instances, t);
     const last = launches.at(-1);
     items.push({
       key: `n:${note.ref}`,
       at: Date.parse(note.at),
       who,
       mark,
-      ...(ring === undefined ? {} : { ring }),
       ...(last !== undefined
         ? { mode: t("thread.askedTo", { label: labelOf(last.instance) }) }
         : note.forAgents
@@ -329,14 +328,13 @@ export function Thread({
     }
   }
   for (const entry of log) {
-    const { who, mark, ring } = actorShown(entry.author, instances, t);
+    const { who, mark } = actorShown(entry.author, instances, t);
     const mode = LOG_MODE[entry.logKind];
     items.push({
       key: `l:${entry.ref}`,
       at: Date.parse(entry.at),
       who,
       mark,
-      ...(ring === undefined ? {} : { ring }),
       ...(mode === undefined ? {} : { mode: t(mode) }),
       text: entry.text,
       markdown: true,
@@ -384,8 +382,7 @@ export function Thread({
       key: `r:${receipt.id}`,
       at: receipt.at.prepared ?? 0,
       who: label,
-      mark: instance?.glyph ?? label.slice(0, 2),
-      ...(instance === undefined ? {} : { ring: instance.ring }),
+      mark: instance ?? { letters: initials(label) },
       mode: t("thread.session"),
       text: text ?? "",
       markdown: false,
@@ -404,8 +401,7 @@ export function Thread({
       key: `u:${run.id}`,
       at: run.queued_at,
       who: label,
-      mark: instance?.glyph ?? label.slice(0, 2),
-      ...(instance === undefined ? {} : { ring: instance.ring }),
+      mark: instance ?? { letters: initials(label) },
       mode: t("thread.run"),
       text: "",
       markdown: false,
@@ -615,10 +611,9 @@ function EntryLine({
       className={styles.entry}
       data-entry={item.kind}
       data-state={item.state}
-      data-ring={item.ring}
     >
       <span className={styles.mark} aria-hidden="true">
-        {item.mark}
+        <Mark mark={item.mark} />
       </span>
       <div>
         <div className={styles.meta}>
@@ -711,4 +706,9 @@ function EntryLine({
       </span>
     </li>
   );
+}
+
+/** An actor's mark: its instance's app mark, or its initials. */
+export function Mark({ mark }: { readonly mark: ActorMark }) {
+  return "letters" in mark ? mark.letters : <AppMark target={mark.target} app={mark.app} />;
 }

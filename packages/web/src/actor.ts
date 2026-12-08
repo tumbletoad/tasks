@@ -95,24 +95,32 @@ export function whoWords(
   return { who: actorOf(by, instances).who, by: actorName(by, instances, t) };
 }
 
+/** What stands beside an actor's name: its instance's app mark, or the name's initials. */
+export type ActorMark =
+  { readonly target: string; readonly app: string } | { readonly letters: string };
+
 /**
- * The actor as a thread shows it: its name, and the mark beside it, which is its instance's
- * monogram and ring as a run of that instance has them, else the first letters of the name's
- * first two words.
+ * The actor as a thread shows it: its name, and the mark beside it, which is its instance's app
+ * mark, else the first letters of the name's first two words.
  */
 export function actorShown(
   by: string,
   instances: readonly Instance[],
   t: Translate,
-): { readonly who: string; readonly mark: string; readonly ring?: number } {
+): { readonly who: string; readonly mark: ActorMark } {
   const { name, instance } = actorOf(by, instances);
   const who = typeof name === "string" ? name : t(name.id);
-  if (instance !== undefined) return { who, mark: instance.glyph, ring: instance.ring };
-  const mark = who
+  if (instance !== undefined) return { who, mark: instance };
+  return { who, mark: { letters: initials(who) } };
+}
+
+/** The first letters of a name's first two words, or `?`. */
+export function initials(name: string): string {
+  const letters = name
     .split(/[-_ :·]+/u)
     .filter((w) => w !== "")
     .slice(0, 2)
     .map((w) => w.slice(0, 1).toUpperCase())
     .join("");
-  return { who, mark: mark === "" ? "?" : mark };
+  return letters === "" ? "?" : letters;
 }
