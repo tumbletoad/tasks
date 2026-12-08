@@ -340,6 +340,11 @@
     overscroll-behavior: contain;
   }
 
+  /* No properties row: the main column takes the rest, so the foot stays at the window's foot. */
+  .frame:not(:has(> .side, > .nav)) {
+    grid-template-rows: auto auto 1fr auto;
+  }
+
   .head {
     position: sticky;
     top: 0;

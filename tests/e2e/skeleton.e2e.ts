@@ -40,7 +40,7 @@ test.describe("[A7.3.9.m2-13.e2e.open] Open from the skeleton page", () => {
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     await row
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
 
@@ -126,16 +126,19 @@ test.describe("[A4.5.e2e.open-folder] Open uses the task's folder, and says why 
       rmSync(folder, { recursive: true });
       const before = world.terminal().length;
       await row
-        .getByRole("toolbar")
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
         .click();
       const said = page.getByRole("status").filter({
         hasText: `The folder ${set.folder} was not found on this machine. Nothing was started.`,
       });
       await expect(said).toBeVisible({ timeout: SLOW_MS });
-      // The expanded task's folder line says the same at once, not "here" until a reload.
+      // The window's folder chip says the same at once, not "here" until a reload.
       await expect(line).toHaveAttribute("data-state", "missing");
-      await expect(line).toContainText(`${set.folder} · not found on this machine`);
+      await expect(line).toContainText(set.folder);
+      await expect(row.getByRole("group", { name: "Facts" })).toContainText(
+        `${set.folder}· not found on this machine`,
+      );
       expect(world.terminal()).toHaveLength(before);
       await expect(row.locator('[data-part="tile"]')).toHaveAttribute("data-state", "ready");
       expect(await violations(page)).toEqual([]);
@@ -180,7 +183,7 @@ test.describe("[M6.page.e2e.open-other-space] Open with an agent registered for 
 });
 
 test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folder in the file manager", () => {
-  test("the row's folder button and the expanded folder line show the task's folder; a folder that went is said and nothing opens @one-browser", async ({
+  test("the row's folder button and the window's show the task's folder; a folder that went is said and nothing opens @one-browser", async ({
     page,
     world,
   }) => {
@@ -211,17 +214,21 @@ test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folde
       // The service resolved the task's own folder: the page sent no path.
       expect(world.folders().slice(before)).toEqual([realpathSync.native(folder)]);
 
-      // Expanded, the folder line has the same action beside its copy button.
+      // In the task's window, the header has the same action, and the folder's chip its path.
       await row.locator('[data-part="title"]').click();
-      const line = row.locator('[data-part="place"]');
-      await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
-      await line.getByRole("button", { name: "Open in the file manager" }).click();
+      await expect(row.locator('[data-part="place"]')).toHaveAttribute("data-state", "here", {
+        timeout: SLOW_MS,
+      });
+      const show = row
+        .locator('[data-part="window-tools"]')
+        .getByRole("button", { name: "Open in the file manager" });
+      await show.click();
       await expect.poll(() => world.folders().length, { timeout: SLOW_MS }).toBe(before + 2);
       expect(await violations(page)).toEqual([]);
 
       // The folder goes: the click says so, and nothing is asked of the file manager.
       rmSync(folder, { recursive: true });
-      await line.getByRole("button", { name: "Open in the file manager" }).click();
+      await show.click();
       await expect(
         page.getByRole("status").filter({
           hasText: "Folder not found on this computer. Nothing was opened.",
@@ -389,7 +396,7 @@ test.describe("[A7.3.14.m6-11.e2e.pack] Shift+Copy puts the context pack on the 
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     const copy = row
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Copy ${world.spare.title}` });
     await expect(copy).toHaveAttribute("data-tip", /Shift-click copies the context pack/u);
     await copy.click({ modifiers: ["Shift"] });

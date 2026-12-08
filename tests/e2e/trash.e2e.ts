@@ -150,10 +150,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     await page.keyboard.press("Escape");
     await expect(rowOf(page, one).locator('[data-part="tile"]')).toHaveCount(0);
     await both(page, "trash-card");
-    await shown
-      .locator('[data-part="facts"] [data-part="restore"], dd [data-part="restore"]')
-      .first()
-      .click();
+    await shown.getByRole("group", { name: "Facts" }).locator('[data-part="restore"]').click();
     await expect(thing(page)).toHaveText(titled(one), { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Back in Open, in Home", {
       timeout: SLOW_MS,
