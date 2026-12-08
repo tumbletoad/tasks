@@ -409,7 +409,7 @@ export function runOptionsOf(value: unknown): RunOptions | undefined {
   if (entries.some(([key, on]) => !known.includes(key) || typeof on !== "boolean")) {
     return undefined;
   }
-  return Object.fromEntries(entries) as RunOptions;
+  return Object.fromEntries(entries);
 }
 
 /**

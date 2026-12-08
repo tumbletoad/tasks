@@ -714,7 +714,7 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
         </I18n>,
       );
     });
-    const text = host.textContent ?? "";
+    const text = host.textContent;
     expect(text).toContain("background run on Large, low effort, fast, ultracode, read only");
     expect(text).toContain("background run, edits only");
     expect(text).not.toContain("full access");
