@@ -182,6 +182,11 @@ export class LiveCore {
     return this.#awaiting ? undefined : this.#cursor;
   }
 
+  /** The instances the service named since the snapshot: the next publish carries them. */
+  setInstances(instances: readonly Instance[]): void {
+    this.#instances = instances;
+  }
+
   /** Asks for a fresh snapshot (a gap, or the transport's own reason). */
   resnapshot(): void {
     this.#awaiting = true;

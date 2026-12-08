@@ -756,7 +756,8 @@ function cursorOf(value: unknown): Cursor | undefined {
     : undefined;
 }
 
-function instancesOf(value: unknown): Instance[] {
+/** The agent instances a feed message names, each checked by its shape. */
+export function instancesOf(value: unknown): Instance[] {
   if (!Array.isArray(value)) return [];
   return value.filter(
     (i): i is Instance =>

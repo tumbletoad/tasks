@@ -314,6 +314,7 @@ export class HttpApp {
   readonly #routes: RouteTable;
   readonly #unrevoke: () => void;
   readonly #unmachine: () => void;
+  readonly #unmodels: () => void;
   #conn = 0;
   #blocked = false;
 
@@ -392,6 +393,10 @@ export class HttpApp {
     this.#unmachine =
       options.machine?.onChange(() => {
         this.feed.machineChanged();
+      }) ?? (() => undefined);
+    this.#unmodels =
+      options.runs?.onModels?.(() => {
+        this.feed.instancesChanged();
       }) ?? (() => undefined);
   }
 
@@ -505,6 +510,7 @@ export class HttpApp {
     for (const socket of this.#sockets.keys()) socket.destroy();
     this.#unrevoke();
     this.#unmachine();
+    this.#unmodels();
   }
 
   #date(): Date {

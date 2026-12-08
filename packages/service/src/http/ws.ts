@@ -290,6 +290,13 @@ class FeedSocket {
   }
 
   /** Sends this machine's settings of the page, when the service has them. */
+  /** Names the space's instances again, after one's models changed (a phone chooses none). */
+  instances(space: string): void {
+    if (this.#phone !== undefined || this.#closed) return;
+    const instances = this.#hub.options.instances?.(space) ?? [];
+    void this.#send({ type: "instances", instances }).catch(() => undefined);
+  }
+
   machine(): void {
     if (this.#phone !== undefined) return;
     const preferences = this.#hub.options.machine?.();
@@ -918,6 +925,13 @@ export class FeedHub {
     for (const [id, entry] of this.#watched) {
       if (space !== undefined && id !== space) continue;
       for (const socket of entry.sockets) socket.pump();
+    }
+  }
+
+  /** An instance's models changed: every open tab of a space gets its instances again. */
+  instancesChanged(): void {
+    for (const [id, entry] of this.#watched) {
+      for (const socket of entry.sockets) socket.instances(id);
     }
   }
 

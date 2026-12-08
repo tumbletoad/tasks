@@ -1302,6 +1302,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             return instance !== undefined && runsWith(instance);
           },
           models: (key) => runs.models(key),
+          onModels: (listener) => runs.onModels(listener),
         },
         onChange: () => {
           try {

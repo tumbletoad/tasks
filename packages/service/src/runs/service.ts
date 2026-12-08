@@ -306,6 +306,7 @@ export class RunService {
   #ending: () => void = () => undefined;
   /** Who hears that a person queued or stopped a run, by whichever way they asked. */
   readonly #changed = new Set<(space: string) => void>();
+  readonly #modelsChanged = new Set<() => void>();
   readonly #models: InstanceModels | undefined;
   /** Resolves once the service began to close: an update's hold ends with it. */
   readonly closing: Promise<void> = new Promise((resolve) => {
@@ -333,8 +334,7 @@ export class RunService {
             agents: options.agents,
             cwd: options.stateDir,
             changed: () => {
-              for (const space of options.spaces())
-                if (space.id !== undefined) this.#tell(space.id);
+              for (const listener of this.#modelsChanged) listener();
             },
           });
     this.#supervisor = new Supervisor({
@@ -620,6 +620,14 @@ export class RunService {
    */
   models(instance: string): readonly RunModel[] | undefined {
     return this.#models?.of(instance);
+  }
+
+  /** Hears that an instance's models changed: its program listed others than before. */
+  onModels(listener: () => void): () => void {
+    this.#modelsChanged.add(listener);
+    return () => {
+      this.#modelsChanged.delete(listener);
+    };
   }
 
   /** Hears each run a person queues or stops, from the page or `ttasks run`. */

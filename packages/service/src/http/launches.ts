@@ -132,6 +132,8 @@ export interface UiRunPort {
   continuable(run: RunRecord): Promise<{ readonly ok: boolean }>;
   /** Hears each run a person queues or stops, here or with `ttasks run`. */
   onChange?(listener: (space: string) => void): () => void;
+  /** Hears that an instance's models changed (RunService.onModels). */
+  onModels?(listener: () => void): () => void;
 }
 
 /**
