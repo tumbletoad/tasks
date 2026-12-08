@@ -2,7 +2,7 @@
 // fixture data, at 1,440 and 390 px: a click anywhere in a row's title column expands it, while its
 // star and a selection of its text do not; in the card, a note's Remove is a bin in sight without
 // hover, the folder line's icon opens the folder chooser by mouse and by keyboard, the default
-// effort levels sit on one line, and Move to Trash is an icon, the last control on the Created line.
+// effort levels sit on one line, and Move to Trash is in the window's menu.
 // Screenshots go to the results folder for review.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";

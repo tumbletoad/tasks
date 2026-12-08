@@ -358,6 +358,32 @@ a + .muted,
   font-variant-numeric: tabular-nums;
 }
 
+/* A small line: who made the task or changed it, and when, beside a quiet dot in the marks' column. */
+.changeDot {
+  justify-self: center;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--k-control);
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.3em;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  color: var(--k-muted);
+}
+
+.change > time::before {
+  content: "·";
+  margin-inline-end: 0.3em;
+}
+
 .text {
   margin: 1px 0 0;
   color: var(--k-text);
@@ -1077,13 +1103,6 @@ a + .muted,
     box-shadow: none;
   }
 
-  /* The Created line takes the rest of its line, so Move to Trash sits at its far end. */
-  .body .facts dd:has(> .foot) {
-    flex-grow: 1;
-    padding-inline-end: 0;
-    box-shadow: none;
-  }
-
   .body .segButton {
     padding: 0 10px;
   }
@@ -1097,20 +1116,11 @@ a + .muted,
 
 @media (forced-colors: active) {
   .mark,
+  .changeDot,
   .button {
     border: 1px solid ButtonText;
     box-shadow: none;
   }
-}
-
-/* The facts' last line: Created, and Move to Trash at its far end, away from the controls used
-   every day. */
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 24px;
 }
 
 /* A text with its pen at the end of its first line: the description. */

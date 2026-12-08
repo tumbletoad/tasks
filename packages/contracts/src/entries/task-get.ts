@@ -133,6 +133,33 @@ const RemovedNote = NoteOutput.omit({ cut: true, slice: true }).extend({
     .describe("When it was taken back, and by whom"),
 });
 
+/** The most of a task's changes a digest lists, beside its creation: the newest. */
+export const TASK_CHANGES = 200;
+
+/** What a change of the task did, as its thread says it: one thing each. */
+const TASK_CHANGE_KINDS = [
+  "created",
+  "title",
+  "brief",
+  "description",
+  "source",
+  "page",
+  "moved",
+] as const;
+
+/** Who made the task, or changed its words, sources, pages or place, and when. */
+const TaskChange = z.strictObject({
+  at: At,
+  by: Author,
+  what: z.enum(TASK_CHANGE_KINDS).describe("What it did"),
+  name: z
+    .string()
+    .max(300)
+    .describe("page: the page's title; moved: where it was before")
+    .optional(),
+  to: z.string().max(300).describe("moved: where it went").optional(),
+});
+
 const LogOutput = z.strictObject({
   ref: z.string().regex(patterns.entryRef).describe("Log ordinal, such as l3"),
   kind: z.enum(LOG_KINDS).describe("Entry kind"),
@@ -376,6 +403,11 @@ export const TaskGetResult = z.union([
       .array(RemovedNote)
       .max(REMOVED_NOTES)
       .describe("For the user only: notes taken back, newest first, to read and put back")
+      .optional(),
+    changes: z
+      .array(TaskChange)
+      .max(TASK_CHANGES + 1)
+      .describe("For the user only: its creation, then its changes a thread shows, oldest first")
       .optional(),
     skills: Skills,
     skills_unread: SkillsUnread,

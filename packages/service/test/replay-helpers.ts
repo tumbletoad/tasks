@@ -569,10 +569,12 @@ const TIMED = /(?:^|_)(?:at|since)$/u;
 
 /**
  * What a reader sees, without what every new commit gives anew: its as_of, the versions and seqs it
- * counts, the times the clock gave and the IDs of commits.
+ * counts, the times the clock gave, the IDs of commits, and a digest's list of the task's changes,
+ * to which an Undo and a Redo add.
  */
 const content = (seen: unknown): string =>
-  JSON.stringify(seen, (key, value: unknown) => {
+  JSON.stringify(seen, function (this: Record<string, unknown>, key, value: unknown) {
+    if (key === "changes" && this["view"] === "digest") return undefined;
     if (typeof value === "number" && (COUNTED.has(key) || TIMED.test(key))) return "<n>";
     if (key === "as_of" || key === "cursor") return "<as_of>";
     if (typeof value !== "string") return value;

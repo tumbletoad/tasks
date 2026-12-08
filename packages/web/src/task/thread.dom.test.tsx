@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { Receipt, ReceiptState, Run } from "../api.ts";
 import { I18n } from "../i18n/intl.tsx";
-import type { DetailLog, DetailNote } from "./detail.ts";
+import type { DetailLog, DetailNote, TaskChange } from "./detail.ts";
 import { Thread, type EntryEdit } from "./Thread.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -77,6 +77,9 @@ function render(
     onRemove?: (note: DetailNote) => void;
     log?: readonly DetailLog[];
     edit?: EntryEdit;
+    changes?: readonly TaskChange[];
+    partial?: boolean;
+    readSince?: number;
   } = {},
 ): void {
   act(() => {
@@ -760,5 +763,114 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     expect(buttons()).toEqual([]);
     draw([run({ instance: "gone", resumable: true })], () => undefined);
     expect(buttons()).toEqual([]);
+  });
+});
+
+describe("[A5.task.changes.web.thread] small lines say who made the task and who changed it", () => {
+  const change = (
+    what: TaskChange["what"],
+    by: string,
+    minutes: number,
+    name?: string,
+    to?: string,
+  ): TaskChange => ({
+    at: new Date(AT + minutes * 60_000).toISOString(),
+    by,
+    what,
+    ...(name === undefined ? {} : { name }),
+    ...(to === undefined ? {} : { to }),
+  });
+  /** Each small line as it reads: who, what, and when. */
+  const lines = () =>
+    entries()
+      .filter((e) => e.dataset["entry"] === "change")
+      .map((e) => [...(e.querySelector("p")?.children ?? [])].map((part) => part.textContent));
+
+  test("the first line says who made the task and when: the person, an agent by its name, or the import", () => {
+    render([], [], undefined, { changes: [change("created", "user", 0)] });
+    expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
+    render([], [], undefined, { changes: [change("created", "agent:claude:se_1", 0)] });
+    expect(lines()).toEqual([["Claude Code · work", "created this task", "Nov 12"]]);
+    render([], [], undefined, { changes: [change("created", "import", 0)] });
+    expect(lines()).toEqual([["Import", "created this task", "Nov 12"]]);
+  });
+
+  test("one actor's changes with nothing between them are one line at the last time; a note between keeps them apart", () => {
+    const changes = [
+      change("created", "agent:claude", 0),
+      change("brief", "agent:claude", 1),
+      change("description", "agent:claude", 2),
+      change("source", "agent:claude", 3),
+      change("source", "agent:claude", 3),
+      change("title", "user", 4),
+      change("page", "user", 5, "Request rules"),
+      change("moved", "user", 6, "Home", "Lumen"),
+      change("brief", "agent:claude", 8),
+    ];
+    render([note("n1", "Fixture note", [], AT + 7 * 60_000)], [], undefined, { changes });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual([
+      "change",
+      "change",
+      "change",
+      "note",
+      "change",
+    ]);
+    expect(lines()).toEqual([
+      ["Claude Code · work", "created this task", "Nov 12"],
+      ["Claude Code · work", "changed the brief and the description and added 2 sources", "Nov 12"],
+      [
+        "You",
+        "changed the title, added the page Request rules, and moved it from Home to Lumen",
+        "Nov 12",
+      ],
+      ["Claude Code · work", "changed the brief", "Nov 12"],
+    ]);
+    const merged = entries()[1]?.querySelector("time")?.getAttribute("datetime");
+    expect(merged).toBe(new Date(AT + 3 * 60_000).toISOString());
+  });
+
+  test("moves that follow each other say where the first began and the last ended, and none when that is one place", () => {
+    const there = [
+      change("created", "user", 0),
+      change("moved", "user", 1, "Home", "Lumen"),
+      change("moved", "user", 2, "Lumen", "Garden"),
+    ];
+    render([], [], undefined, { changes: there });
+    expect(lines()).toEqual([
+      ["You", "created this task", "Nov 12"],
+      ["You", "moved it from Home to Garden", "Nov 12"],
+    ]);
+    const back = [...there.slice(0, 2), change("moved", "user", 2, "Lumen", "Home")];
+    render([], [], undefined, { changes: back });
+    expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
+    // A note between two moves keeps them apart: each says its own.
+    render([note("n1", "Fixture note", [], AT + 90_000)], [], undefined, { changes: there });
+    expect(lines().slice(1)).toEqual([
+      ["You", "moved it from Home to Lumen", "Nov 12"],
+      ["You", "moved it from Lumen to Garden", "Nov 12"],
+    ]);
+  });
+
+  test("while older entries are still to be read, the changes among them wait, so a line shown never takes in more", () => {
+    const changes = [
+      change("created", "user", 0),
+      change("title", "user", 3),
+      change("brief", "user", 6),
+      change("title", "user", 9),
+    ];
+    const read = [note("n7", "Fixture note", [], AT + 5 * 60_000)];
+    // Notes and log entries are whole from the note on: the title before it waits for the read
+    // that reaches back to it, and the two changes after it are one line, before and after.
+    render(read, [], undefined, { changes, partial: true, readSince: AT + 5 * 60_000 });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual(["note", "change"]);
+    expect(lines()).toEqual([["You", "changed the title and the brief", "Nov 12"]]);
+    render(read, [], undefined, { changes, partial: false });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual([
+      "change",
+      "change",
+      "note",
+      "change",
+    ]);
+    expect(lines().at(-1)).toEqual(["You", "changed the title and the brief", "Nov 12"]);
   });
 });

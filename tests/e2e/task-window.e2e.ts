@@ -196,11 +196,14 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
       page.locator("[data-part='window-dialog'] img, [data-part='window-dialog'] script"),
     ).toHaveCount(0);
 
-    // The thread: the last six entries, then Earlier shows the rest. A note to agents says so.
+    // The thread: the last six entries, then Earlier shows the rest, first the line that says who
+    // made the task. A note to agents says so.
     const entries = body.locator("[data-entry]");
     await expect(entries).toHaveCount(6);
     await body.locator('[data-part="earlier"]').click();
-    await expect(entries).toHaveCount(8);
+    await expect(entries).toHaveCount(9);
+    await expect(entries.first()).toHaveAttribute("data-entry", "change");
+    await expect(entries.first()).toContainText("created this task");
     await expect(body.locator('[data-entry="note"]')).toContainText("to agents");
     await expect(body.locator('[data-entry="log"]').first()).toContainText("evidence");
 
@@ -216,12 +219,10 @@ test.describe("[A7.3.12.m5-06.e2e.expanded] The task's window: each fact once, u
     await expect(chosen("Priority")).toHaveText("P1");
     await expect(chosen("Effort")).toHaveText("M");
     await expect(fact("Project")).toHaveText("Lumen › Lumen portal");
-    // Created today: "today" alone, so today's date stays the strip's.
-    await expect(fact("Created")).toHaveText("today");
     await expect(fact("Due")).not.toHaveText("");
     // The folder is the last of them, labelled as the others are.
     await expect(fact("Folder").locator('[data-part="place"]')).toBeVisible();
-    expect(await facts.count()).toBe(7);
+    expect(await facts.count()).toBe(6);
 
     // The row under the window keeps its own controls: it does not grow.
     const row = page.locator(`main li[data-task="${ref}"]`);

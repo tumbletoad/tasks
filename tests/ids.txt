@@ -474,6 +474,7 @@ A3.pages.service
 A3.pages.trail
 A3.pages.trail-sections
 A3.source.detach
+A3.task.changes
 A3.trash
 A3.trash.cli
 A4.3.11.5.run.answer
@@ -793,6 +794,8 @@ A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
 A5.source.detach
+A5.task.changes.web.read
+A5.task.changes.web.thread
 A5.text.add.e2e
 A5.text.add.web.card
 A5.text.escape.e2e

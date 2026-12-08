@@ -209,6 +209,7 @@ import {
   taskKey,
   logOf,
   noteOf,
+  changeOf,
   sourceOf,
   taskRow,
   text,
@@ -4538,8 +4539,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ...ranges,
         ...(named === undefined ? {} : { named }),
         trash: true,
-        // The notes the person took back are theirs to read and put back, never an agent's.
+        // The notes the person took back are theirs to read and put back, never an agent's; so is
+        // the thread's line of who made and changed the task.
         removed: sections.length === 0 && call.principal.audience === "user",
+        changes: sections.length === 0 && call.principal.audience === "user",
       });
     // What is known above the task, and its own pages: with the digest and with every sections
     // read, since many agents read only sections. The trail is read after the task, in reads of
@@ -4568,6 +4571,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const map = tree === undefined ? {} : { map: await mapOf(reader, tree) };
     const notes = named === undefined ? {} : { notes: read.named.map(noteOf) };
     const removed = read.removedNotes.map(noteOf);
+    const changes = read.changes.map(changeOf);
     // The connection is this task's session: its later calls need no task.
     const bound = sessionTask(sessionIn(call)) === String(read.row["id"]);
     // What the person asked this launch's agent to do: the note the launch names. The launch named
@@ -4610,6 +4614,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         trail: library.trail,
         ...notes,
         ...(removed.length === 0 ? {} : { removed_notes: removed }),
+        ...(changes.length === 0 ? {} : { changes }),
       };
     } else {
       const logLimit = typeof input["log_limit"] === "number" ? input["log_limit"] : 20;
