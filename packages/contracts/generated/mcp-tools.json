@@ -7,7 +7,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Use often while working: log progress, evidence, decisions, blockers or questions on a task. kind note records a note for the user, only when the user asks for one. With on, instead of task: a decision or fact that belongs to a project, the space or a page.",
+      "description": "Use often while working: log progress, evidence, decisions, blockers or questions on a task. kind note records a note for the user, only when the user asks for one. on, instead of task: what belongs to a project, the space or a page. files attaches files, such as a screenshot.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -15,6 +15,17 @@
             "description": "When a log entry was made, only for older work: ISO date or instant",
             "maxLength": 40,
             "type": "string"
+          },
+          "files": {
+            "description": "Files to attach by path, relative to your working folder; 25 MB each at most",
+            "items": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
           },
           "kind": {
             "default": "progress",
@@ -565,6 +576,32 @@
       },
       "name": "delete_tasks",
       "title": "Move tasks to the Trash"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Use when an entry of a task lists a file you need, such as a screenshot: copies it to a folder of its own on this computer and returns its path to read.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "The file's ID, as the entry that carries it lists it",
+            "maxLength": 29,
+            "pattern": "^at_[0-9a-hjkmnp-tv-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "name": "get_file",
+      "title": "Read an attached file"
     },
     {
       "_meta": {
