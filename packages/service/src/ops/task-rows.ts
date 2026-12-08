@@ -9,6 +9,7 @@
 import {
   ENDED_RUN_STATES,
   isOpenRun,
+  lastUsed,
   RECORDED,
   type EndedRunState,
   type LastUsed,
@@ -403,12 +404,7 @@ function lastOf(open: unknown, newest: unknown): LastUsed | undefined {
   const runRow = parsed(newest);
   const { instance: run, model, effort } = isPlain(runRow) ? runRow : {};
   if (typeof open !== "string" && typeof run !== "string") return undefined;
-  return {
-    ...(typeof open === "string" ? { open } : {}),
-    ...(typeof run === "string" ? { run } : {}),
-    ...(typeof model === "string" ? { model } : {}),
-    ...(typeof effort === "string" ? { effort } : {}),
-  };
+  return lastUsed({ open, run, model, effort });
 }
 
 /** A question's start, at most `QUESTION_CHARS` UTF-16 units, cut between graphemes. */

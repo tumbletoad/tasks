@@ -19,6 +19,7 @@ import {
 import {
   APP_TOOLS_STATES,
   OUTCOME_REASONS,
+  MODEL_ID,
   RUN_ADAPTERS,
   RUN_CLEANUPS,
   RUN_EVIDENCE_FIELDS,
@@ -506,6 +507,9 @@ const isOf = <T extends string>(values: readonly T[], value: unknown): value is 
 const optionalNumber = (value: unknown): boolean =>
   value === undefined || typeof value === "number";
 
+const optionalName = (value: unknown): value is string | undefined =>
+  value === undefined || (typeof value === "string" && MODEL_ID.test(value));
+
 /** A run row as a RunRecord, checked: a row that is not one is a damaged space. */
 export function decodeRun(row: SpaceRunRow): RunRecord {
   const bad = (column: string): never => {
@@ -549,7 +553,10 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
   if (result === undefined) return bad("result");
   const budget = limits["budget_usd"];
   const dueAt = spec["due_at"];
+  // Each becomes one argument of the agent program: read back under the check it was written with.
   const { model, effort } = spec;
+  if (!optionalName(model)) return bad("model");
+  if (!optionalName(effort)) return bad("effort");
   return {
     id: row.id,
     task: row.node_id,
@@ -566,8 +573,8 @@ export function decodeRun(row: SpaceRunRow): RunRecord {
       ...(typeof limits["idle_ms"] === "number" ? { idleMs: limits["idle_ms"] } : {}),
       ...(typeof budget === "number" ? { budgetUsd: budget } : {}),
     },
-    ...(typeof model === "string" ? { model } : {}),
-    ...(typeof effort === "string" ? { effort } : {}),
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
     ...(typeof dueAt === "number" ? { dueAt } : {}),
     state,
     reason: reason as RunRecord["reason"],

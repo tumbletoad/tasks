@@ -3,13 +3,13 @@
 // config home), in the machine's state folder, which is no project of the person's. Neither
 // program keeps a conversation, a history line or a project of an ask.
 //
-// Answers are kept in memory. A listing gets what is known at once, and an answer older than
-// ASK_AGAIN_MS, or none, asks again in the background; the new answer is told as a change. One
-// ask per instance at a time; an ask that fails keeps the answer before it, and is tried again only
-// once ASK_AGAIN_MS passed.
-import { spawn } from "node:child_process";
+// Answers are kept in memory. A listing, and each poll of the feed while a page looks, gets what
+// is known at once; an answer older than ASK_AGAIN_MS, or none, asks again in the background, and
+// the new answer is told as a change that reaches the open pages. One ask per instance at a time;
+// an ask that fails keeps the answer before it, and is tried again only once ASK_AGAIN_MS passed.
 import type { RunModel } from "@ttasks/contracts/runs";
 import type { Instance } from "@ttasks/launch";
+import { startHelper, type Helper } from "@ttasks/launch/helpers";
 import { CLAUDE_MODELS, codexModels, type ModelAsk } from "@ttasks/runs";
 import { instanceProgram, type InstanceProgram, type RunAgents } from "./agent.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
@@ -78,6 +78,11 @@ export class InstanceModels {
     return known.models;
   }
 
+  /** Asks each instance that runs whose answer is due: called while a page looks. */
+  askDue(): void {
+    for (const instance of this.#options.agents.instances()) this.of(instance.id);
+  }
+
   async #ask(instance: Instance, known: Known): Promise<void> {
     const { agents, cwd } = this.#options;
     let models: readonly RunModel[] | undefined;
@@ -98,27 +103,49 @@ export class InstanceModels {
   }
 }
 
-/** Starts the program without a window, asks, and ends it once answered or after ASK_MS. */
-const askProgram: AskProgram = (program, ask, cwd) =>
-  new Promise((resolve) => {
-    const child = spawn(program.command, [...program.args, ...ask.args], {
-      cwd,
+/** At most this much output is read from an ask: a program that sends more has no answer. */
+const ASK_OUTPUT_BYTES = 8 * 1024 * 1024;
+
+/** After its answer, how long a program may take to exit by itself before it is ended. */
+const EXIT_MS = 5_000;
+
+/**
+ * Starts the program through the helper runner, asks, and ends it with everything it started:
+ * once it answered and had EXIT_MS to exit, or at ASK_MS. An ask whose program sends more than
+ * ASK_OUTPUT_BYTES has no answer.
+ */
+export const askProgram: AskProgram = async (program, ask, cwd) => {
+  let helper: Helper;
+  try {
+    helper = startHelper([program.command, ...program.args, ...ask.args], {
       env: program.env,
-      stdio: ["pipe", "pipe", "ignore"],
-      windowsHide: true,
+      cwd,
+      deadlineMs: ASK_MS,
+      stdin: true,
+      stdout: true,
     });
-    let answer: readonly RunModel[] | undefined;
-    let end = setTimeout(() => child.kill(), ASK_MS);
-    const settle = (): void => {
-      clearTimeout(end);
-      resolve(answer);
-    };
-    child.once("error", settle);
-    child.once("close", settle);
-    void ask.ask({ stdin: child.stdin, stdout: child.stdout }).then((models) => {
-      answer = models;
-      // Its input ended with the answer, and the program exits by itself: one that stays is ended.
-      clearTimeout(end);
-      end = setTimeout(() => child.kill(), 5_000);
-    });
+  } catch {
+    return undefined;
+  }
+  const { stdin, stdout } = helper.child;
+  if (stdin === null || stdout === null) {
+    helper.stop();
+    return undefined;
+  }
+  let read = 0;
+  stdout.on("data", (chunk: Buffer) => {
+    read += chunk.length;
+    if (read > ASK_OUTPUT_BYTES) helper.stop();
   });
+  const answer = await ask.ask({ stdin, stdout }).catch(() => undefined);
+  let wait: NodeJS.Timeout | undefined;
+  await Promise.race([
+    helper.ended,
+    new Promise((resolve) => {
+      wait = setTimeout(resolve, EXIT_MS);
+    }),
+  ]);
+  clearTimeout(wait);
+  helper.stop();
+  return read > ASK_OUTPUT_BYTES ? undefined : answer;
+};

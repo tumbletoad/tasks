@@ -113,6 +113,8 @@ export interface FeedOptions {
   readonly installed?: () => string | undefined;
   /** The Agent Monitor's pace, which each tab's watch message sets. None: watch is ignored. */
   readonly agents?: Pick<MonitorPace, "watch" | "leave">;
+  /** Each poll of a watched space: what is due only while a page looks (an instance's models). */
+  readonly polled?: () => void;
 }
 
 /**
@@ -639,6 +641,7 @@ class FeedSocket {
       return;
     }
     const reader = found.reader;
+    let resumed = false;
     try {
       let start: Cursor | undefined = cursor;
       if (cursor !== undefined && copy !== undefined && copy !== found.copy) {
@@ -661,6 +664,7 @@ class FeedSocket {
           start = snapshot.cursor;
         } else {
           this.#facts = JSON.stringify(factsOf(found, this.#hub.options.host));
+          resumed = true;
         }
       } else {
         const snapshot = await readSnapshot(reader, this.#here(), this.#hub.options.now());
@@ -671,6 +675,8 @@ class FeedSocket {
       if (this.#closed || generation !== this.#generation || start === undefined) return;
       this.#space = found.id;
       this.#cursor = start;
+      // A tab that resumes gets no snapshot: the instances it held may have changed meanwhile.
+      if (resumed && found.id !== undefined) this.instances(found.id);
       this.#hub.watch(this);
       this.pump();
     } catch {
@@ -903,6 +909,7 @@ export class FeedHub {
       { kind: "feed_poll", conn: undefined, ms: this.options.limits.feedPollMs },
       () => {
         this.poke(space);
+        this.options.polled?.();
         poll.refresh();
       },
     );

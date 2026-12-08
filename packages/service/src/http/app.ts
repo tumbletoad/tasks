@@ -381,6 +381,9 @@ export class HttpApp {
       ...(options.visible === undefined ? {} : { visible: options.visible }),
       ...(options.installed === undefined ? {} : { installed: options.installed }),
       ...(this.agents === undefined ? {} : { agents: this.agents }),
+      polled: () => {
+        options.runs?.askDue?.();
+      },
     });
     const ops = new Set<string>(httpRoutes.map((r) => r.entry));
     this.#routes = {

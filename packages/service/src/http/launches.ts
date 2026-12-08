@@ -20,6 +20,7 @@ import { AppError, RequestId } from "@ttasks/contracts";
 import { NODE_RUN_WAITS } from "@ttasks/storage";
 import {
   isOpenRun,
+  lastUsed,
   MODEL_ID,
   ranWith,
   RECORDED,
@@ -132,6 +133,8 @@ export interface UiRunPort {
   continuable(run: RunRecord): Promise<{ readonly ok: boolean }>;
   /** Hears each run a person queues or stops, here or with `ttasks run`. */
   onChange?(listener: (space: string) => void): () => void;
+  /** Asks each instance whose models are due, while a page looks (RunService.askDue). */
+  askDue?(): void;
   /** Hears that an instance's models changed (RunService.onModels). */
   onModels?(listener: () => void): () => void;
 }
@@ -512,13 +515,7 @@ export class UiLaunches {
     const { reader } = this.#space(spaceRef, copy);
     if (reader === undefined) return {};
     const [row] = await reader.all(LAST_SQL, { machine: this.#options.host.machine.id });
-    const { open, run, model, effort } = row ?? {};
-    return {
-      ...(typeof open === "string" ? { open } : {}),
-      ...(typeof run === "string" ? { run } : {}),
-      ...(typeof model === "string" ? { model } : {}),
-      ...(typeof effort === "string" ? { effort } : {}),
-    };
+    return lastUsed(row ?? {});
   }
 
   /**

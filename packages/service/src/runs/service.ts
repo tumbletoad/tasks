@@ -622,6 +622,11 @@ export class RunService {
     return this.#models?.of(instance);
   }
 
+  /** Asks each instance that runs whose models are due (InstanceModels.askDue). */
+  askDue(): void {
+    this.#models?.askDue();
+  }
+
   /** Hears that an instance's models changed: its program listed others than before. */
   onModels(listener: () => void): () => void {
     this.#modelsChanged.add(listener);

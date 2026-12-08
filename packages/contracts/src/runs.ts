@@ -682,3 +682,16 @@ export interface LastUsed {
   readonly model?: string;
   readonly effort?: string;
 }
+
+/** A LastUsed from stored values: a model or effort level that is not one argument is left out. */
+export const lastUsed = ({
+  open,
+  run,
+  model,
+  effort,
+}: Readonly<Record<string, unknown>>): LastUsed => ({
+  ...(typeof open === "string" ? { open } : {}),
+  ...(typeof run === "string" ? { run } : {}),
+  ...(typeof model === "string" && MODEL_ID.test(model) ? { model } : {}),
+  ...(typeof effort === "string" && MODEL_ID.test(effort) ? { effort } : {}),
+});

@@ -1,8 +1,12 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { RunModel } from "@ttasks/contracts/runs";
+import { CLAUDE_MODELS } from "@ttasks/runs";
 import type { Instance } from "@ttasks/launch";
 import type { InstanceProgram, RunAgents } from "../src/runs/agent.ts";
-import { ASK_AGAIN_MS, InstanceModels, type AskProgram } from "../src/runs/models.ts";
+import { ASK_AGAIN_MS, askProgram, InstanceModels, type AskProgram } from "../src/runs/models.ts";
 
 const CODEX: Instance = {
   id: "codex",
@@ -126,6 +130,27 @@ describe("[A4.3.11.models.kept] the models an instance offers: asked of its prog
     expect(w.models.of("codex")).toEqual([SMALL]);
   });
 
+  test("while a page looks, each poll asks an instance whose answer is due, and only then", async () => {
+    const w = world();
+    w.models.askDue();
+    await w.settle();
+    expect(w.asks).toHaveLength(1);
+    w.asks[0]?.answer([LARGE]);
+    await w.settle();
+    w.models.askDue();
+    w.pass(ASK_AGAIN_MS - 1);
+    w.models.askDue();
+    await w.settle();
+    expect(w.asks).toHaveLength(1);
+    w.pass(1);
+    w.models.askDue();
+    await w.settle();
+    expect(w.asks).toHaveLength(2);
+    w.asks[1]?.answer([LARGE, SMALL]);
+    await w.settle();
+    expect(w.told()).toBe(2);
+  });
+
   test("an instance that cannot run offers no models and starts nothing", async () => {
     const w = world();
     w.set([{ ...CODEX, enabled: false }]);
@@ -133,5 +158,51 @@ describe("[A4.3.11.models.kept] the models an instance offers: asked of its prog
     expect(w.models.of("gone")).toBeUndefined();
     await w.settle();
     expect(w.asks).toHaveLength(0);
+  });
+});
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+describe("[A4.3.11.models.ended] an ask ends with what its program started", () => {
+  test("a program that exits without an answer and leaves a child holding its output: the ask has no answer and ends, and so does the child", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ttasks-models-"));
+    const pidFile = join(dir, "child.pid");
+    // The child shares the program's output and would hold it open for good.
+    const script = [
+      'const { spawn } = require("node:child_process");',
+      'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1e6)"], { stdio: ["ignore", "inherit", "ignore"] });',
+      `require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
+      "process.exit(0);",
+    ].join("\n");
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined),
+    );
+    let pid = 0;
+    try {
+      const models = await askProgram(
+        { command: process.execPath, args: ["-e", script], env },
+        { args: [], ask: CLAUDE_MODELS.ask },
+        dir,
+      );
+      expect(models).toBeUndefined();
+      pid = Number(readFileSync(pidFile, "utf8"));
+      // On Windows what a program left after its exit cannot be found (the helper runner's limit).
+      if (process.platform !== "win32") {
+        for (let i = 0; i < 200 && alive(pid); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        expect(alive(pid)).toBe(false);
+      }
+    } finally {
+      if (pid > 0 && alive(pid)) process.kill(pid, "SIGKILL");
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
