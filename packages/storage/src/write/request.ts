@@ -40,7 +40,9 @@ import {
   RUN_PERMISSIONS,
   RUN_REQUEST_MAX_BYTES,
   RUN_STATES,
+  runOptionsOf,
   TEXT_CAP_BYTES,
+  type RunOptions,
   type RunState,
 } from "@ttasks/contracts/runs";
 import { isId, isNodeId, type Id } from "../ids.ts";
@@ -576,6 +578,8 @@ export interface RunCreate {
   /** The model and its effort level as the agent program names them; without, the app's own. */
   model?: string;
   effort?: string;
+  /** The options switched on or off; without one, the app's own default. */
+  options?: RunOptions;
 }
 
 /**
@@ -1517,6 +1521,12 @@ const modelOf = (f: Fields, key: string): string => {
   return value;
 };
 
+const optionsOf = (f: Fields, key: string): RunOptions => {
+  const options = runOptionsOf(f.raw(key));
+  if (options === undefined) f.fail("VALIDATION_FAILED", "Expected run options on or off", key);
+  return options;
+};
+
 const reasonOf = (f: Fields): string => {
   const reason = f.raw("reason");
   if (typeof reason !== "string" || !CODE.test(reason)) {
@@ -1583,6 +1593,7 @@ export function runCreateFields<P>(f: Fields, where: (f: Fields) => P): In<RunCr
   if (f.has("session")) create.session = f.id("session", "se");
   if (f.has("model")) create.model = modelOf(f, "model");
   if (f.has("effort")) create.effort = modelOf(f, "effort");
+  if (f.has("options")) create.options = optionsOf(f, "options");
   return create;
 }
 
