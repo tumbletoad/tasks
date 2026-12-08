@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 //
 // This machine's settings as the page holds them: a change shows at once, stays once the service
-// kept it whether or not the feed has said so yet, and goes back when the service refuses it.
+// kept it whether or not the feed has said so yet, and goes back when the service refuses it. A
+// folder shown with `~` is copied from the root with the home the feed said.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Api } from "../api.ts";
 import type { MachinePreference } from "../store/messages.ts";
-import { useMachineControl, type MachineControl } from "./machine.ts";
+import { fullPath, useMachineControl, type MachineControl } from "./machine.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -130,5 +131,20 @@ describe("[A7.3.12.m5-11.machine-page] the page's copy of this machine's setting
       await done[2];
     });
     expect(control.theme).toBe("sumi");
+  });
+
+  test("a folder under the home is copied from the root once the feed said the home", () => {
+    act(() => {
+      root.render(<Probe api={fakeApi().api} />);
+    });
+    expect(fullPath("~/work/portal", control.home)).toBe("~/work/portal");
+    act(() => {
+      control.receive(FEED, "/home/mira");
+    });
+    expect(fullPath("~/work/portal", control.home)).toBe("/home/mira/work/portal");
+    expect(fullPath("~", control.home)).toBe("/home/mira");
+    expect(fullPath("~\\work", "C:\\Users\\mira")).toBe("C:\\Users\\mira\\work");
+    expect(fullPath("/srv/~share", control.home)).toBe("/srv/~share");
+    expect(fullPath("~other/x", control.home)).toBe("~other/x");
   });
 });

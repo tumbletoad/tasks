@@ -57,13 +57,15 @@ describe("[A7.3.12.m5-11.machine-settings] this machine's settings, kept in mach
         (await send(port, { path: "/", headers: { "sec-fetch-site": "none" } })).body;
       expect(await shell()).toContain('data-theme="system"');
 
-      // An open tab gets this machine's settings right after hello.
+      // An open tab gets this machine's settings right after hello, and the person's home: what
+      // a folder's `~` stands for when the page copies it.
       const tab = await openFeed(port, token);
       const first = await tab.next(isMachine);
       expect(first["preferences"]).toEqual([
         { key: "ui.theme", value: "system", state: "default" },
         { key: "ui.single_keys", value: true, state: "default" },
       ]);
+      expect(first["home"]).toEqual(expect.stringMatching(/./u));
 
       // Only a signed-in page, a key of the page's and a value of its shape.
       const set = (body: unknown, auth = true) =>

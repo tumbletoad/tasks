@@ -456,6 +456,7 @@
   "place.repo": " [{repo}]",
   "place.repoTip": "The Git repository in this folder",
   "place.copy": "Copy path",
+  "place.copyFull": "Copy the full path",
   "place.show": "Open in the file manager",
   "place.copied": "Path copied",
 

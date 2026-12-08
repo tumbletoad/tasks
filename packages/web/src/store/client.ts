@@ -46,7 +46,7 @@ export interface LiveOptions {
   /** The token is no longer good: the page forgets it. */
   readonly onSignedOut: () => void;
   /** This machine's settings of the page, as the feed carries them (the theme, the keys). */
-  readonly onMachine?: (preferences: readonly MachinePreference[]) => void;
+  readonly onMachine?: (preferences: readonly MachinePreference[], home?: string) => void;
   /** The frame clock (tests pass their own). */
   readonly frames?: FrameClock;
   /** Whether the tab is visible and focused (tests pass their own). Read only while watched. */
@@ -291,7 +291,8 @@ export class Live {
         this.#hello(message.build);
       } else if (message.type === "installed") {
         this.store.setInstalled(message.version, this.#running);
-      } else if (message.type === "machine") this.#options.onMachine?.(message.preferences);
+      } else if (message.type === "machine")
+        this.#options.onMachine?.(message.preferences, message.home);
       else if (message.type === "agents") {
         if (this.#watching > 0 && !this.getState().stale) this.agents.show(message.view);
       } else this.store.push(message);

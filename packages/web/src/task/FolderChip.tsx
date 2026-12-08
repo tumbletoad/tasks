@@ -1,13 +1,15 @@
 // The folder's chip, last among the task's facts: its icon and where the task opens here (its own
 // folder or its project's, the home as `~`), a folder on another machine, or the work folder. The
 // path shows in full when it fits and is cut in its middle when it does not, so its last folder
-// stays in sight. A click on the path copies it; a drag over it selects part of it. The icon
+// stays in sight. A click on the path copies it in full, from the root; a drag over it selects part
+// of it. The icon
 // chooses another folder for the task, or none. After an Open refused on the folder, words after
 // the chip are the ways on.
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
+import { fullPath, useMachine } from "../app/machine.ts";
 import { FolderDialog, refusalText } from "../folder/FolderDialog.tsx";
 import folderCss from "../folder/Folder.module.css";
 import type { FolderWrites } from "../folder/writes.ts";
@@ -21,6 +23,7 @@ import type { Detail } from "./detail.ts";
 
 const chip = classes(chipCss, [
   "folder",
+  "value",
   "folderIcon",
   "path",
   "head",
@@ -49,9 +52,10 @@ export function folderHere(task: TaskRow, detail: Detail | undefined, launches: 
 function Path({ path, muted }: { readonly path: string; readonly muted: boolean }) {
   const t = useT();
   const say = useToast();
+  const { home } = useMachine();
   const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
   const copy = () => {
-    navigator.clipboard.writeText(path).then(
+    navigator.clipboard.writeText(fullPath(path, home)).then(
       () => {
         say(t("place.copied"));
       },
@@ -69,8 +73,8 @@ function Path({ path, muted }: { readonly path: string; readonly muted: boolean 
       data-machine=""
       data-muted={muted || undefined}
       dir="ltr"
-      aria-description={t("place.copy")}
-      data-tip={t("place.copy")}
+      aria-description={t("place.copyFull")}
+      data-tip={t("place.copyFull")}
       onClick={(event: MouseEvent) => {
         // A drag that selected part of the path is a selection, not a click.
         if (!(window.getSelection()?.isCollapsed ?? true)) return;
@@ -230,7 +234,7 @@ export function FolderChip({
     const missing = shown.words !== undefined;
     return (
       <>
-        <span className={chip.folder} data-part="place" data-state={missing ? "missing" : "here"}>
+        <span className={`${chip.folder} ${chip.value}`} data-part="place" data-state={missing ? "missing" : "here"}>
           {lead(<FolderIcon />, own === undefined ? "folder.chooseOwn" : "folder.changeOwn")}
           <Path path={shown.path} muted={missing} />
         </span>
@@ -249,7 +253,7 @@ export function FolderChip({
   if (elsewhere !== undefined) {
     return (
       <>
-        <span className={chip.folder} data-part="place" data-state="elsewhere">
+        <span className={`${chip.folder} ${chip.value}`} data-part="place" data-state="elsewhere">
           {lead(<FolderElsewhereIcon />, "folder.chooseHere")}
           <span className={chip.quiet} data-machine="" dir="auto">
             {t("place.elsewhere", { machine: elsewhere })}
@@ -264,7 +268,7 @@ export function FolderChip({
   if (task.place !== undefined || !launches) return null;
   return (
     <>
-      <span className={chip.folder} data-part="place" data-state="work_folder">
+      <span className={`${chip.folder} ${chip.value}`} data-part="place" data-state="work_folder">
         {lead(<FolderIcon />, "folder.choose")}
         <span className={chip.quiet} data-tip={t("place.workFolderTip")}>
           {t("place.workFolder")}
