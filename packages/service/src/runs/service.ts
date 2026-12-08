@@ -16,6 +16,7 @@ import {
   RUN_LIMITS,
   type NewRun,
   type RunLimits,
+  type RunModel,
   type RunRecord,
 } from "@ttasks/contracts/runs";
 import {
@@ -76,6 +77,7 @@ import {
   type RunAgents,
 } from "./agent.ts";
 import { runAdapter, runsWith } from "./drivers.ts";
+import { InstanceModels } from "./models.ts";
 import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
 
@@ -155,6 +157,9 @@ export interface RunRequest {
   /** The person's request, or null for "work on this task". */
   readonly request: string | null;
   readonly requestId: string;
+  /** The model and its effort level, as the instance's program names them; without, the app's own. */
+  readonly model?: string;
+  readonly effort?: string;
 }
 
 /** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
@@ -184,6 +189,7 @@ async function sameAsked(
     asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
   if (run.request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
+  if (run.model !== asked.model || run.effort !== asked.effort) return false;
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -300,6 +306,7 @@ export class RunService {
   #ending: () => void = () => undefined;
   /** Who hears that a person queued or stopped a run, by whichever way they asked. */
   readonly #changed = new Set<(space: string) => void>();
+  readonly #models: InstanceModels | undefined;
   /** Resolves once the service began to close: an update's hold ends with it. */
   readonly closing: Promise<void> = new Promise((resolve) => {
     this.#ending = resolve;
@@ -319,6 +326,17 @@ export class RunService {
       async () => (await this.probe()).available,
     );
     this.#files = new RunFiles(join(options.stateDir, RUNS_FOLDER));
+    this.#models =
+      options.agents === undefined
+        ? undefined
+        : new InstanceModels({
+            agents: options.agents,
+            cwd: options.stateDir,
+            changed: () => {
+              for (const space of options.spaces())
+                if (space.id !== undefined) this.#tell(space.id);
+            },
+          });
     this.#supervisor = new Supervisor({
       lanes: () => [...this.#lanes.values()],
       limits: () => this.#settings().limits,
@@ -577,6 +595,8 @@ export class RunService {
           ),
           permission: runPermission(instance),
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
+          ...(asked.model === undefined ? {} : { model: asked.model }),
+          ...(asked.effort === undefined ? {} : { effort: asked.effort }),
         },
         asked.requestId,
       )
@@ -592,6 +612,14 @@ export class RunService {
     void this.#supervisor.round();
     this.#tell(space);
     return queued;
+  }
+
+  /**
+   * The models a run of the instance with this key can choose, as its program last listed them;
+   * undefined while not known or when the program cannot say (InstanceModels).
+   */
+  models(instance: string): readonly RunModel[] | undefined {
+    return this.#models?.of(instance);
   }
 
   /** Hears each run a person queues or stops, from the page or `ttasks run`. */

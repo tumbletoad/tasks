@@ -1301,6 +1301,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             const instance = instances.find((i) => i.id === key);
             return instance !== undefined && runsWith(instance);
           },
+          models: (key) => runs.models(key),
         },
         onChange: () => {
           try {

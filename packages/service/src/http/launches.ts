@@ -20,11 +20,14 @@ import { AppError, RequestId } from "@ttasks/contracts";
 import { NODE_RUN_WAITS } from "@ttasks/storage";
 import {
   isOpenRun,
+  MODEL_ID,
+  ranWith,
   RECORDED,
   RUN_REQUEST_MAX_BYTES,
   type Instance,
   type LastUsed,
   type ReadRunState,
+  type RunModel,
   type RunRecord,
 } from "@ttasks/contracts/runs";
 import {
@@ -108,11 +111,15 @@ export interface FolderShown {
 export interface UiRunPort {
   /** Whether the instance with this key can work on a task in the background. */
   runnable(instance: string): boolean;
+  /** The models a run of it can choose, when its program said (RunService.models). */
+  models?(instance: string): readonly RunModel[] | undefined;
   queueTask(
     space: string,
     asked: {
       readonly task: string;
       readonly instance?: string;
+      readonly model?: string;
+      readonly effort?: string;
       readonly request: string | null;
       readonly requestId: string;
     },
@@ -146,6 +153,10 @@ export interface UiRunLive {
 export interface UiRun {
   readonly id: string;
   readonly instance: string;
+  /** The model it ran with as the program reported it, else the one it named; none: not known. */
+  readonly model?: string;
+  /** The effort level, as the model. */
+  readonly effort?: string;
   /** `recorded`: open in a restored copy that is not claimed, so nothing of it runs now. */
   readonly state: ReadRunState;
   readonly reason: string | null;
@@ -190,6 +201,7 @@ export function uiRun(run: RunRecord, live: UiRunLive = {}, continuable = false)
   return {
     id: run.id,
     instance: run.instance,
+    ...ranWith(run),
     state: live.recorded === true ? RECORDED : run.state,
     reason: run.reason,
     ...(waiting === undefined ? {} : { waiting }),
@@ -287,6 +299,7 @@ function checkInstances(list: readonly UiInstance[]): UiInstance[] {
       ring: item.ring,
       ...(item.route === undefined ? {} : { route: item.route }),
       ...(item.runs === true ? { runs: true } : {}),
+      ...(item.runs === true && item.models !== undefined ? { models: item.models } : {}),
     });
   }
   return out;
@@ -303,9 +316,10 @@ const LAST_OPEN =
   "FROM launches WHERE machine_id = $machine AND route <> 'clipboard' AND state <> 'failed' " +
   "ORDER BY created_at DESC, id DESC LIMIT 1";
 const LAST_SQL =
-  `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, ` +
-  "(SELECT instance_id FROM main.runs WHERE machine_id = $machine ORDER BY queued_at DESC, id DESC " +
-  "LIMIT 1) AS run";
+  `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, r.instance_id AS run, ` +
+  "json_extract(r.spec, '$.model') AS model, json_extract(r.spec, '$.effort') AS effort " +
+  "FROM (SELECT 1) LEFT JOIN (SELECT instance_id, spec FROM main.runs WHERE machine_id = $machine " +
+  "ORDER BY queued_at DESC, id DESC LIMIT 1) r";
 
 const LIST_SQL =
   "SELECT id, reference, instance_id, route, state, reason, detail FROM launches " +
@@ -437,11 +451,11 @@ export class UiLaunches {
     const runs = this.#options.runs;
     if (port === undefined) return [];
     return checkInstances(
-      port
-        .instances(space)
-        .map((tile) =>
-          runs?.runnable(tile.key) === true ? { ...tile, runs: true as const } : tile,
-        ),
+      port.instances(space).map((tile) => {
+        if (runs?.runnable(tile.key) !== true) return tile;
+        const models = runs.models?.(tile.key);
+        return { ...tile, runs: true as const, ...(models === undefined ? {} : { models }) };
+      }),
     );
   }
 
@@ -496,10 +510,12 @@ export class UiLaunches {
     const { reader } = this.#space(spaceRef, copy);
     if (reader === undefined) return {};
     const [row] = await reader.all(LAST_SQL, { machine: this.#options.host.machine.id });
-    const { open, run } = row ?? {};
+    const { open, run, model, effort } = row ?? {};
     return {
       ...(typeof open === "string" ? { open } : {}),
       ...(typeof run === "string" ? { run } : {}),
+      ...(typeof model === "string" ? { model } : {}),
+      ...(typeof effort === "string" ? { effort } : {}),
     };
   }
 
@@ -603,10 +619,16 @@ export class UiLaunches {
     copy?: string,
   ): Promise<UiRun> {
     const runs = this.#runs();
-    const { instance, text, request_id: requestId } = input;
+    const { instance, text, request_id: requestId, model, effort } = input;
     const task = runTarget(input);
     if (instance !== undefined && (typeof instance !== "string" || !INSTANCE_KEY.test(instance))) {
       throw invalid("Expected an instance's key.", "instance");
+    }
+    if (model !== undefined && (typeof model !== "string" || !MODEL_ID.test(model))) {
+      throw invalid("Expected a model as its agent app names it.", "model");
+    }
+    if (effort !== undefined && (typeof effort !== "string" || !MODEL_ID.test(effort))) {
+      throw invalid("Expected an effort level as its agent app names it.", "effort");
     }
     if (typeof requestId !== "string" || !RequestId.safeParse(requestId).success) {
       throw invalid("Expected a request ID.", "request_id");
@@ -624,6 +646,8 @@ export class UiLaunches {
     const queued = await runs.queueTask(space.id ?? "", {
       task,
       ...(instance === undefined ? {} : { instance }),
+      ...(model === undefined ? {} : { model }),
+      ...(effort === undefined ? {} : { effort }),
       request: words,
       requestId,
     });
