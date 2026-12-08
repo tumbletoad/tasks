@@ -911,6 +911,23 @@ a + .muted,
   opacity: 0.6;
 }
 
+/* An agent whose models open beside it: Run's menu. */
+.more {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--k-muted);
+}
+
+.why + .more {
+  margin-inline-start: 0;
+}
+
+.more svg {
+  width: 14px;
+  height: 14px;
+  transform: rotate(-90deg);
+}
+
 /* Why an agent cannot do it now, after its name. */
 .why {
   margin-inline-start: auto;
