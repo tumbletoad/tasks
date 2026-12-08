@@ -39,6 +39,7 @@ export {
   REQUEST_CHARS,
   SUBTASKS,
   REQUEST_LAUNCHES,
+  TASK_CHANGES,
   TaskGetResult,
 } from "./entries/task-get.ts";
 export { TaskReopenResult } from "./entries/task-reopen.ts";

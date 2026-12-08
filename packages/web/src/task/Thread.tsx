@@ -13,7 +13,9 @@
 // session's request, is always in sight: it takes the note back, and the card's removed line puts
 // it back. A pen on every note and log entry, whoever wrote it, opens its words to correct
 // (TextEditor.tsx), once the card holds all of them; a corrected one says so after its time. A session's and a run's entries are
-// records of what happened: no pen.
+// records of what happened: no pen. Who made the task, and who changed its words, sources, pages
+// or place, are small lines with no message (the digest's changes); one actor's changes that follow
+// each other with nothing between them share a line.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { localDate } from "@ttasks/contracts/day";
 import type { Instance } from "@ttasks/contracts/runs";
@@ -23,13 +25,13 @@ import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { AppMark } from "../app/AppMark.tsx";
 import { ViewIcon } from "../app/Icons.tsx";
-import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
+import { useList, useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
 import { modelName } from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { TEXT_MAX, type TextPart } from "../unsent.ts";
-import type { DetailLog, DetailNote, Edited } from "./detail.ts";
+import type { DetailLog, DetailNote, Edited, TaskChange } from "./detail.ts";
 import css from "./Task.module.css";
 import { Markdown } from "./markdown.tsx";
 import { Asked, RunBody } from "./RunBody.tsx";
@@ -50,6 +52,8 @@ const styles = classes(css, [
   "acts",
   "act",
   "again",
+  "change",
+  "changeDot",
 ]);
 
 /** The entries shown before "Earlier". */
@@ -145,7 +149,7 @@ interface Item {
   readonly text: string;
   /** Plain text (a receipt's words), or the Markdown of a note or a log entry. */
   readonly markdown: boolean;
-  readonly kind: "note" | "log" | "session" | "run";
+  readonly kind: "note" | "log" | "session" | "run" | "change";
   readonly state?: string;
   /** What the person asked the session's agent: the note its launch names. */
   readonly asked?: DetailNote;
@@ -159,6 +163,10 @@ interface Item {
   readonly inT3?: () => void;
   /** A run's entry: its record, drawn by RunBody in place of the text. */
   readonly run?: Run;
+  /** A small line's changes, oldest first: one actor's, with nothing else between them. */
+  readonly changes?: readonly TaskChange[];
+  /** What a small line's changes did, in words. */
+  readonly said?: string;
   /** A note's or a log entry's words, for the person to correct. */
   readonly words?: {
     readonly ref: TextPart;
@@ -180,6 +188,10 @@ export function when(ms: number, clock: Clock): string {
 
 export interface ThreadProps {
   readonly notes: readonly DetailNote[];
+  /** Who made the task and changed its words, sources, pages or place: small lines. */
+  readonly changes?: readonly TaskChange[];
+  /** From when on the thread holds every note and log entry: 0 when it holds them all. */
+  readonly readSince?: number;
   readonly log: readonly DetailLog[];
   readonly receipts: readonly Receipt[];
   /** The task's background runs, oldest first. */
@@ -235,6 +247,8 @@ function scrollerOf(element: HTMLElement): Pick<Window, "scrollBy"> {
 
 export function Thread({
   notes,
+  changes = [],
+  readSince = 0,
   log,
   receipts,
   runs = [],
@@ -255,6 +269,7 @@ export function Thread({
 }: ThreadProps) {
   const t = useT();
   const say = useToast();
+  const joined = useList();
   const [all, setAll] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   /** The entry that was the oldest shown when the person asked for earlier ones, and where it was. */
@@ -419,20 +434,65 @@ export function Thread({
       run,
     });
   }
+  // A change's key holds while more arrive: its instant and what it did, counted among its like.
+  const seen = new Map<string, number>();
+  for (const change of changes) {
+    // While older notes and log entries are still to be read, the changes among them wait with
+    // them: a line once shown never takes in more.
+    if (readSince > 0 && Date.parse(change.at) <= readSince) continue;
+    const like = `${change.at}:${change.what}`;
+    const count = seen.get(like) ?? 0;
+    seen.set(like, count + 1);
+    items.push({
+      key: `c:${like}:${String(count)}`,
+      at: Date.parse(change.at),
+      who: actorShown(change.by, instances, t).who,
+      mark: "",
+      text: "",
+      markdown: false,
+      kind: "change",
+      changes: [change],
+    });
+  }
   // An instant the page cannot read sorts first rather than vanish.
   items.sort(
     (a, b) =>
       (Number.isFinite(a.at) ? a.at : 0) - (Number.isFinite(b.at) ? b.at : 0) ||
       (a.key < b.key ? -1 : 1),
   );
+  // Agents keep a task's words current: one actor's changes with nothing between them are one line,
+  // at the last one's time. The creation keeps its own line.
+  for (let k = items.length - 1; k > 0; k -= 1) {
+    const later = items[k];
+    const earlier = items[k - 1];
+    if (
+      later?.changes !== undefined &&
+      earlier?.changes !== undefined &&
+      later.who === earlier.who &&
+      earlier.changes[0]?.what !== "created" &&
+      later.changes[0]?.what !== "created"
+    ) {
+      items.splice(k - 1, 2, {
+        ...earlier,
+        at: later.at,
+        changes: [...earlier.changes, ...later.changes],
+      });
+    }
+  }
+  // A line says what its changes did; one whose moves end where they began says nothing, and goes.
+  const lines = items.flatMap((item) => {
+    if (item.changes === undefined) return [item];
+    const said = changeWords(item.changes, t, joined);
+    return said === "" ? [] : [{ ...item, said }];
+  });
 
   // Nothing moves under focus: an entry that holds focus is not pushed out of the last
   // six by an entry that arrives; the window grows to keep it until focus leaves it.
-  const held = focused === undefined ? -1 : items.findIndex((item) => item.key === focused);
+  const held = focused === undefined ? -1 : lines.findIndex((item) => item.key === focused);
   const hidden = all
     ? 0
-    : Math.max(0, Math.min(items.length - SHOWN_ENTRIES, held < 0 ? Infinity : held));
-  const shown = items.slice(hidden);
+    : Math.max(0, Math.min(lines.length - SHOWN_ENTRIES, held < 0 ? Infinity : held));
+  const shown = lines.slice(hidden);
   const clock = useClock(false);
   const first = shown[0]?.key;
   /** Earlier entries go above the one shown first: it is kept where the person sees it. */
@@ -460,7 +520,7 @@ export function Thread({
       {t("thread.runsFailed")}
     </p>
   );
-  if (items.length === 0 && !older) {
+  if (lines.length === 0 && !older) {
     return runsFailed ? failedRuns : <p className={styles.line}>{t("thread.empty")}</p>;
   }
   return (
@@ -507,69 +567,138 @@ export function Thread({
           if (next === null || !event.currentTarget.contains(next)) setFocused(undefined);
         }}
       >
-        {shown.map((item) => (
-          <EntryLine
-            key={item.key}
-            item={item}
-            time={Number.isFinite(item.at) && item.at > 0 ? when(item.at, clock) : undefined}
-            edit={edit}
-            onStop={onStop}
-            onContinue={continueIn(item.run)}
-            reply={
-              reply === undefined || item.run === undefined
-                ? undefined
-                : (more) => (item.run === undefined ? more : reply(item.run, item.who, more))
-            }
-            acts={
-              <>
-                {item.kind === "log" ? (
-                  <button
-                    type="button"
-                    className={styles.act}
-                    data-quiet=""
-                    aria-label={t("thread.copyEntry", { who: item.who })}
-                    data-tip={t("thread.copy")}
-                    onClick={() => {
-                      navigator.clipboard.writeText(item.text).then(
-                        () => {
-                          say(t("row.copied"));
-                        },
-                        () => {
-                          say(t("row.copyFailed"));
-                        },
-                      );
-                    }}
-                  >
-                    {t("thread.copy")}
-                  </button>
-                ) : null}
-                {item.note === undefined || onRemove === undefined ? null : (
-                  <button
-                    type="button"
-                    className={styles.act}
-                    data-part="remove-note"
-                    aria-label={t(
-                      item.kind === "session"
-                        ? "thread.removeRequest"
-                        : item.note.author === "user"
-                          ? "thread.removeMine"
-                          : "thread.removeNote",
-                      { who: item.who },
-                    )}
-                    data-tip={t("thread.remove")}
-                    onClick={() => {
-                      if (item.note !== undefined) onRemove(item.note);
-                    }}
-                  >
-                    <ViewIcon view="trash" />
-                  </button>
-                )}
-              </>
-            }
-          />
-        ))}
+        {shown.map((item) =>
+          item.changes !== undefined ? (
+            <ChangeLine
+              key={item.key}
+              item={item}
+              time={Number.isFinite(item.at) && item.at > 0 ? when(item.at, clock) : undefined}
+            />
+          ) : (
+            <EntryLine
+              key={item.key}
+              item={item}
+              time={Number.isFinite(item.at) && item.at > 0 ? when(item.at, clock) : undefined}
+              edit={edit}
+              onStop={onStop}
+              onContinue={continueIn(item.run)}
+              reply={
+                reply === undefined || item.run === undefined
+                  ? undefined
+                  : (more) => (item.run === undefined ? more : reply(item.run, item.who, more))
+              }
+              acts={
+                <>
+                  {item.kind === "log" ? (
+                    <button
+                      type="button"
+                      className={styles.act}
+                      data-quiet=""
+                      aria-label={t("thread.copyEntry", { who: item.who })}
+                      data-tip={t("thread.copy")}
+                      onClick={() => {
+                        navigator.clipboard.writeText(item.text).then(
+                          () => {
+                            say(t("row.copied"));
+                          },
+                          () => {
+                            say(t("row.copyFailed"));
+                          },
+                        );
+                      }}
+                    >
+                      {t("thread.copy")}
+                    </button>
+                  ) : null}
+                  {item.note === undefined || onRemove === undefined ? null : (
+                    <button
+                      type="button"
+                      className={styles.act}
+                      data-part="remove-note"
+                      aria-label={t(
+                        item.kind === "session"
+                          ? "thread.removeRequest"
+                          : item.note.author === "user"
+                            ? "thread.removeMine"
+                            : "thread.removeNote",
+                        { who: item.who },
+                      )}
+                      data-tip={t("thread.remove")}
+                      onClick={() => {
+                        if (item.note !== undefined) onRemove(item.note);
+                      }}
+                    >
+                      <ViewIcon view="trash" />
+                    </button>
+                  )}
+                </>
+              }
+            />
+          ),
+        )}
       </ol>
     </>
+  );
+}
+
+/** The words a change names, in the order a line says them. */
+const WORDS: readonly (readonly [TaskChange["what"], MessageId])[] = [
+  ["title", "change.title"],
+  ["brief", "change.brief"],
+  ["description", "change.description"],
+];
+
+/**
+ * A run of one actor's changes in words: "changed the brief and the description and added a
+ * source", or nothing when all it did was move the task and back.
+ */
+function changeWords(
+  changes: readonly TaskChange[],
+  t: Translate,
+  list: (items: readonly string[]) => string,
+): string {
+  if (changes[0]?.what === "created") return t("change.created");
+  const of = (what: TaskChange["what"]) => changes.filter((change) => change.what === what);
+  const words = WORDS.filter(([what]) => of(what).length > 0).map(([, id]) => t(id));
+  const pages = of("page");
+  const [page] = pages;
+  const sources = of("source").length;
+  const added = [
+    ...(pages.length === 1 && page?.name !== undefined
+      ? [t("change.page", { name: page.name })]
+      : pages.length > 0
+        ? [t("change.pages", { count: pages.length })]
+        : []),
+    ...(sources > 0 ? [t("change.sources", { count: sources })] : []),
+  ];
+  // Moved more than once: from where the first move began to where the last ended.
+  const moves = of("moved");
+  const from = moves[0]?.name ?? "";
+  const to = moves.at(-1)?.to ?? "";
+  return list([
+    ...(words.length > 0 ? [t("change.changed", { what: list(words) })] : []),
+    ...(added.length > 0 ? [t("change.added", { what: list(added) })] : []),
+    ...(moves.length === 0 || from === to ? [] : [t("change.moved", { from, to })]),
+  ]);
+}
+
+/** A small line: who made the task, or changed it, and when; no mark, no message. */
+function ChangeLine({ item, time }: { readonly item: Item; readonly time: string | undefined }) {
+  return (
+    <li data-entry-key={item.key} tabIndex={-1} className={styles.entry} data-entry="change">
+      <span className={styles.changeDot} aria-hidden="true" />
+      <p className={styles.change}>
+        <span className={styles.who} dir="auto">
+          {item.who}
+        </span>
+        <span>{item.said}</span>
+        {time === undefined ? null : (
+          <time className={styles.when} dateTime={new Date(item.at).toISOString()}>
+            {time}
+          </time>
+        )}
+      </p>
+    </li>
   );
 }
 

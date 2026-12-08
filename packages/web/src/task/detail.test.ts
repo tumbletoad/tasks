@@ -243,3 +243,29 @@ describe("[A5.entry.correct.web.whole] the card knows which texts it holds whole
     expect(all.log.map((l) => [l.text, l.partial])).toEqual([["Checked the site", undefined]]);
   });
 });
+
+describe("[A5.task.changes.web.read] from when a read holds every note and log entry", () => {
+  const note = (at: string) => ({
+    ref: "n1",
+    author: "user",
+    for_agents: false,
+    at,
+    text: "Fixture",
+  });
+  const log = (at: string) => ({
+    ref: "l1",
+    kind: "progress" as const,
+    author: "user",
+    at,
+    text: "Fixture",
+  });
+  test("a read that went past both holds them all; one that stopped holds a section from its oldest entry read, and nothing of one it never reached", () => {
+    const whole = { instructions: [], description: "", notes: [note("2026-11-12T10:00:00Z")] };
+    expect(mergePages(FACTS, [{ ...whole, log: [], sources: [] }], false).readSince).toBe(0);
+    // It stopped among the notes: the log, read after them, is not read at all.
+    expect(mergePages(FACTS, [whole], true).readSince).toBe(Number.POSITIVE_INFINITY);
+    // It stopped in the log: the notes are whole, the log is whole from its oldest entry read.
+    const inLog = { ...whole, log: [log("2026-11-12T12:00:00Z"), log("2026-11-12T11:00:00Z")] };
+    expect(mergePages(FACTS, [inLog], true).readSince).toBe(Date.parse("2026-11-12T11:00:00Z"));
+  });
+});

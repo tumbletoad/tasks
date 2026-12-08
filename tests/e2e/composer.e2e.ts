@@ -364,7 +364,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note, Open and Co
     await expect(composer).toBeFocused();
     release();
     // The thread comes in below: the words and the focus stay.
-    await expect(row.getByText("Nothing logged yet.")).toBeVisible({ timeout: SLOW_MS });
+    await expect(row.getByText("created this task")).toBeVisible({ timeout: SLOW_MS });
     await expect(composer).toHaveValue("Change the brief: before Friday");
     await expect(composer).toBeFocused();
     await page.unrouteAll({ behavior: "wait" });

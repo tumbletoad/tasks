@@ -86,6 +86,8 @@ and turning a task into a routine or back. Anything else you change back by doin
 are told who changed what, and that step leaves your history.</li>
 <li>A task&#39;s history (<code>ttasks show &lt;task&gt; --section history</code>) names each Undo and Redo, and the change
 it took back or made again.</li>
+<li>A task&#39;s updates in its window start with who made it and when, and say who changed its title,
+brief or description, added a source or a page, or moved it to another project.</li>
 <li>Your undo history survives a restart and is shared by your windows and the command line. In the
 page, Undo reaches only what that tab did since it opened and since your last change Undo does not
 cover, so it never takes back something you did not expect; <code>ttasks undo</code> reaches the rest.</li>
@@ -109,6 +111,7 @@ data format.</li>
 <li>A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
 Undo.</li>
 <li>A new project whose creation you undid is archived, not gone.</li>
+<li>A task&#39;s updates show its newest 200 such changes; its history has every one.</li>
 </ul>
 <h2 id="routines">Routines</h2>
 <ul>
