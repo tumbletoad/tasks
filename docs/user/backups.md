@@ -25,7 +25,9 @@ It makes a backup of your space and tries a restore of it. Do this before a chan
 unsure about, such as letting an agent reorganise a whole project.
 
 To keep a copy off this computer, run `ttasks space export`. It writes one file into the space's
-`exports/` folder: copy that file to a drive or a place you trust.
+`exports/` folder: copy that file to a drive or a place you trust. Backups keep the files attached
+to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space's
+backups folder as a whole.
 
 ## Look inside an older backup
 
@@ -57,7 +59,8 @@ ttasks space restore <backup> --in-place
 ```
 
 This replaces your space with the backup. The space as it was is kept beside it, in its own
-folder.
+folder. When neither the backup nor your space holds a file a note attaches, the restore names it
+and stops; add `--without-missing-files` to restore every task and note without those files.
 
 ## When a space does not open
 
