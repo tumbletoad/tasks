@@ -24,6 +24,8 @@ type RemovedOutput = NonNullable<DigestView["removed_notes"]>[number];
 type LogOutput = NonNullable<Sections["log"]>[number];
 /** A level above the task as its trail gives it: its newest source and link, and how many more. */
 export type TrailLevel = NonNullable<DigestView["trail"]>[number];
+/** Who made the task, or changed its words, sources, pages or place, and when. */
+export type TaskChange = NonNullable<DigestView["changes"]>[number];
 
 /** The person corrected an entry's words: when, and who (`user`). */
 export interface Edited {
@@ -80,6 +82,8 @@ export interface Detail {
   readonly partial: boolean;
   /** The levels above the task, nearest first: none on a space without a library. */
   readonly above: readonly TrailLevel[];
+  /** Its creation, then its changes a thread shows, oldest first. */
+  readonly changes: readonly TaskChange[];
 }
 
 /** A read of a thread: its detail, and what a read of the entries before it goes on from. */
@@ -89,6 +93,7 @@ export interface ThreadRead {
   readonly above: readonly TrailLevel[];
   readonly named: readonly NoteOutput[];
   readonly removed: readonly RemovedOutput[];
+  readonly changes: readonly TaskChange[];
   readonly pages: readonly Sections[];
   /** Where the next page starts; none when the read reached the first entry. */
   readonly before?: string;
@@ -150,6 +155,7 @@ export function mergePages(
   named: readonly NoteOutput[] = [],
   removed: readonly RemovedOutput[] = [],
   above: readonly TrailLevel[] = [],
+  changes: readonly TaskChange[] = [],
 ): Detail {
   const whole = new Map(named.map((note) => [note.ref, note]));
   const paged = [
@@ -203,6 +209,7 @@ export function mergePages(
     learnings: [...new Set(learnings)],
     partial,
     above,
+    changes,
   };
 }
 
@@ -271,14 +278,16 @@ const threadRead = (
   above: readonly TrailLevel[],
   named: readonly NoteOutput[],
   removed: readonly RemovedOutput[],
+  changes: readonly TaskChange[],
   pages: readonly Sections[],
   before: string | undefined,
 ): ThreadRead => ({
-  detail: mergePages(facts, pages, before !== undefined, named, removed, above),
+  detail: mergePages(facts, pages, before !== undefined, named, removed, above, changes),
   facts,
   above,
   named,
   removed,
+  changes,
   pages,
   ...(before === undefined ? {} : { before }),
 });
@@ -307,6 +316,7 @@ export async function readDetail(
     facts.trail ?? [],
     facts.notes ?? [],
     facts.removed_notes ?? [],
+    facts.changes ?? [],
     read.pages,
     read.before,
   );
@@ -325,6 +335,7 @@ export async function readOlder(
     from.above,
     from.named,
     from.removed,
+    from.changes,
     [...from.pages, ...read.pages],
     read.before,
   );

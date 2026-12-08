@@ -193,7 +193,7 @@ test.describe("[A5.while-away.e2e.older] a long thread reads back to its first e
       });
     }
     const row = await openTask(page, world, ref);
-    const thread = row.getByRole("list", { name: "Notes, log, sessions and runs" });
+    const thread = row.getByRole("list", { name: "Updates" });
     await expect(thread).toContainText(`Note ${String(NOTES)}:`, { timeout: SLOW_MS });
     await row.locator('[data-part="earlier"]').click();
     const older = row.getByRole("button", { name: "Older entries" });

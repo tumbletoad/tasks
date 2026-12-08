@@ -34,7 +34,7 @@ const read = async (caller: Caller, input: Json): Promise<Json> =>
 /** The digest's changes as `what by name`, in order. */
 const changes = async (task: string): Promise<string[]> =>
   (((await read(user, { task }))["changes"] ?? []) as Json[]).map((c) =>
-    [c["what"], c["by"], c["name"]].filter((v) => v !== undefined).join(" "),
+    [c["what"], c["by"], c["name"]].filter((v) => typeof v === "string").join(" "),
   );
 
 async function create(caller: Caller, draft: Json): Promise<string> {

@@ -177,9 +177,7 @@ export async function trashFrom(window: Locator): Promise<void> {
 /** Waits for an open window's thread: its notes, sessions and runs are drawn. */
 export async function threadDrawn(window: Locator): Promise<void> {
   await expect(
-    window
-      .getByRole("list", { name: "Notes, log, sessions and runs" })
-      .or(window.getByText("Nothing logged yet.")),
+    window.getByRole("list", { name: "Updates" }).or(window.getByText("Nothing logged yet.")),
   ).toBeVisible({ timeout: SLOW_MS });
 }
 

@@ -1323,10 +1323,6 @@ export function TaskWindow({
         },
       }
     : undefined;
-  // A row read from search knows no creation time (Completed): the digest's says it.
-  const created = detail?.task.created === undefined ? Number.NaN : Date.parse(detail.task.created);
-  const facts =
-    task.created_at <= 0 && Number.isFinite(created) ? { ...task, created_at: created } : task;
   const shown = detail !== undefined && read;
   const hidden = unresolved !== undefined;
   const behindTitle =
@@ -1455,6 +1451,7 @@ export function TaskWindow({
               <hr className={styles.hairline} />
               <Thread
                 notes={detail.notes}
+                changes={detail.changes}
                 log={detail.log}
                 receipts={receipts}
                 runs={runs}
@@ -1537,7 +1534,7 @@ export function TaskWindow({
       side={
         <div hidden={hidden}>
           <Facts
-            task={facts}
+            task={task}
             clock={clock}
             folder={
               shown ? (
