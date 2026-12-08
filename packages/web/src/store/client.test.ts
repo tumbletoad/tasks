@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { SignedOut, StaleBuild, type Api } from "../api.ts";
+import { openers } from "../row/launch.ts";
+import { runners } from "../task/runs.ts";
 import { Live } from "./client.ts";
 
 const SPACE = "sp_00000000000000000000000000";
@@ -329,6 +331,33 @@ describe("[A5.3.15.web.live] the tab's feed client", () => {
     live.stop();
     live.refresh();
     expect(socket().sent.filter((m) => m["type"] === "subscribe")).toHaveLength(2);
+  });
+
+  test("an instance that only runs here is listed, from the snapshot and the feed: Run offers it and Open does not", async () => {
+    const live = start();
+    await vi.advanceTimersByTimeAsync(0);
+    socket().receive({ type: "hello", build: "b" });
+    const opens = {
+      key: "claude",
+      app: "Claude Code",
+      label: "Claude Code",
+      target: "claude-cli",
+      route: "terminal",
+    };
+    const runsOnly = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      target: "codex-cli",
+      runs: true,
+    };
+    receive({ ...snapshot(5, [task("a", "One")]), instances: [opens, runsOnly] });
+    expect(live.getState().instances.map((i) => i.key)).toEqual(["claude", "codex"]);
+    receive({ type: "instances", instances: [opens, runsOnly] });
+    const instances = live.getState().instances;
+    expect(openers(instances).map((i) => i.key)).toEqual(["claude"]);
+    expect(runners(instances).map((i) => i.key)).toEqual(["codex"]);
+    live.stop();
   });
 
   test("the instances named again after a snapshot, with a model list the service learned, apply in order after it, and a batch after keeps them", async () => {
