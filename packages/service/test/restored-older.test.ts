@@ -73,8 +73,8 @@ function olderCopy(name: string): string {
   return folder;
 }
 
-/** This build's steps, its 1.1 failing on the copy's rows after it ran. */
-const FAILING_1_1: readonly SchemaStep[] = SCHEMA_STEPS.map((step, i) =>
+/** This build's steps, its newest failing on the copy's rows after it ran. */
+const FAILING_NEWEST: readonly SchemaStep[] = SCHEMA_STEPS.map((step, i) =>
   i === SCHEMA_STEPS.length - 1
     ? {
         ...step,
@@ -97,7 +97,7 @@ async function expectNotBroughtForward(work: Promise<unknown>, backup: string): 
 }
 
 describe("[A1.5.migration.rehearsal] an update's trial of this build's own step on a space an earlier build made", () => {
-  test("the real 1.1 rehearses on a copy, and the space stays at 1.0", async () => {
+  test("this build's steps rehearse on a copy, and the space stays at 1.0", async () => {
     const checked = await checkedDriver();
     const older = olderCopy("older-rehearsed");
     const scratch = join(w.root, "backups-rehearsed");
@@ -106,7 +106,7 @@ describe("[A1.5.migration.rehearsal] an update's trial of this build's own step 
     expect(outcome).toMatchObject({
       state: "rehearsed",
       from: { major: 1, minor: 0 },
-      to: { major: 1, minor: 1 },
+      to: SCHEMA_STEPS.at(-1)?.revision,
     });
     const header = readFileSync(join(older, "space.db")).readUInt32BE(60);
     expect(header).toBe(1000);
@@ -151,13 +151,13 @@ describe("[A1.5.restore.older-backup] an older backup restored into a new folder
     });
     const target = join(w.root, "restored-failing");
     await expectNotBroughtForward(
-      restoreBackupWith(checked, newest.file, target, {}, { steps: FAILING_1_1 }),
+      restoreBackupWith(checked, newest.file, target, {}, { steps: FAILING_NEWEST }),
       basename(newest.file),
     );
     expect(existsSync(target)).toBe(false);
     // The newest is the one it stops at: an older one in its place would lose the work after it.
     await expectNotBroughtForward(
-      restoreLatest(checked, backupDir, SPACE, target, {}, { steps: FAILING_1_1 }),
+      restoreLatest(checked, backupDir, SPACE, target, {}, { steps: FAILING_NEWEST }),
       basename(newest.file),
     );
     expect(existsSync(target)).toBe(false);

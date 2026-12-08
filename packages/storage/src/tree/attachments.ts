@@ -1,0 +1,87 @@
+// The files a note or a run carries. Their bytes are already in the space's store
+// (attachments/store.ts); an operation names each by its hash, size and name, and the writer
+// records a row for it once the store holds that file whole. The writer serializes this look with
+// the clean-up, so a file it finds stays.
+import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
+import { storedFile, isSha256 } from "../attachments/store.ts";
+import { misuse } from "../errors.ts";
+import type { Fields } from "../write/request.ts";
+import { TreeProblem } from "./fields.ts";
+import type { Tx } from "./tx.ts";
+
+/** A file in the store an operation attaches: its hash, its size and the name it is shown by. */
+export interface Upload {
+  readonly sha256: string;
+  readonly size: number;
+  readonly name: string;
+}
+
+/** A bound on one operation's list, so a request stays a request; a person never meets it. */
+const UPLOADS_PER_WRITE = 1000;
+
+/** The longest name a file is shown by, in characters. */
+export const FILE_NAME_CHARS = 255;
+
+/** The files an operation attaches, from the list at `key`. */
+export function readUploads(f: Fields, key: string): Upload[] {
+  return f.each(key, UPLOADS_PER_WRITE).map((u) => {
+    const sha256 = u.raw("sha256");
+    if (!isSha256(sha256)) return u.fail("VALIDATION_FAILED", "Expected a SHA-256 in hex", "sha256");
+    const upload = {
+      sha256,
+      size: u.int("size", 0, ATTACHMENT_MAX_BYTES),
+      name: u.text("name", { chars: FILE_NAME_CHARS, line: true }),
+    };
+    u.done();
+    return upload;
+  });
+}
+
+/** Where the files go: on a note, or on a run's request. */
+export type AttachedTo = { readonly note_id: string } | { readonly run_id: string };
+
+/**
+ * One row per file, on `owner`'s node. A file the store no longer holds whole, such as an upload
+ * left unnamed past the clean-up, is refused by its place in the list, so the caller can ask for
+ * that one file again and keep the rest of what it wrote.
+ */
+export function attachFiles(
+  tx: Tx,
+  uploads: readonly Upload[] | undefined,
+  owner: string,
+  to: AttachedTo,
+  node: string | null,
+  key = "uploads",
+): string[] {
+  if (uploads === undefined || uploads.length === 0) return [];
+  const root = tx.folder;
+  if (root === undefined) throw misuse("A writer without its space folder attaches no file");
+  return uploads.map((upload, i) => {
+    const held = storedFile(root, upload.sha256);
+    if (held?.size !== upload.size) {
+      throw new TreeProblem(
+        "NOT_FOUND",
+        "This file is no longer here: attach it again",
+        `${key}.${String(i)}`,
+      );
+    }
+    const id = tx.newId("at");
+    tx.create(
+      "attachments",
+      {
+        id,
+        owner_id: owner,
+        note_id: "note_id" in to ? to.note_id : null,
+        run_id: "run_id" in to ? to.run_id : null,
+        name: upload.name,
+        type: held.type,
+        size: upload.size,
+        sha256: upload.sha256,
+        created_at: tx.at,
+        created_by: tx.author,
+      },
+      node,
+    );
+    return id;
+  });
+}

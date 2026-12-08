@@ -55,6 +55,7 @@ import {
   type Check,
   type Input,
 } from "./commands.ts";
+import { attachFiles, readUploads, type Upload } from "./attachments.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -240,6 +241,7 @@ const runCreate: Run = (tx, input) => {
     },
     null,
   );
+  attachFiles(tx, input["uploads"] as Upload[] | undefined, task, { run_id: id }, null);
   return { run: { id } };
 };
 
@@ -391,7 +393,12 @@ export const RUNS: Readonly<Record<string, Command>> = {
   "run.create": {
     check: (f) => {
       const due = f.has("due_at") ? f.instant("due_at") : undefined;
-      return { ...withFolder(f, runCreateFields), ...(due === undefined ? {} : { due_at: due }) };
+      const uploads = f.has("uploads") ? readUploads(f, "uploads") : undefined;
+      return {
+        ...withFolder(f, runCreateFields),
+        ...(due === undefined ? {} : { due_at: due }),
+        ...(uploads === undefined ? {} : { uploads }),
+      };
     },
     ...recorded("run.create", runCreate),
   },
