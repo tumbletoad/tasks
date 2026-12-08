@@ -468,6 +468,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
             account: "old",
           }),
           account({ key: "a6", sameAs: "work", account: "other" }),
+          account({ key: "a7", app: "cursor", appName: "cursor", account: "own" }),
         ],
       ),
       trouble: null,
@@ -480,6 +481,17 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
       ["Claude Code", "api"],
       ["Claude Code", "old", "Max"],
       ["Claude Code", "other", "Max"],
+      ["Cursor", "own", "Max"],
+    ]);
+    // Each app's lab mark before its name; an app the page has no mark for keeps its name alone.
+    expect(accounts.map((a) => a.querySelector("[data-mark]")?.getAttribute("data-mark"))).toEqual([
+      "claude",
+      "openai",
+      "claude",
+      "claude",
+      "claude",
+      "claude",
+      undefined,
     ]);
     const windows = (a: Element | undefined) =>
       [...(a?.querySelectorAll('[data-part="window"]') ?? [])].map((w) =>

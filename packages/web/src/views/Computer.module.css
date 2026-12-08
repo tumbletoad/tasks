@@ -118,6 +118,18 @@
   color: var(--k-muted);
 }
 
+/* The app's name after its mark, which stands on the text's middle. */
+.app {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.app > svg {
+  width: 12px;
+  height: 12px;
+}
+
 .meta > span + span::before {
   content: "·";
   margin-inline-end: 6px;
