@@ -65,7 +65,7 @@ export function AppMark({
     if (app === undefined) return null;
     return (
       <span className={`${styles.letter} ${className}`} data-mark="letter" aria-hidden="true">
-        {app.trim().slice(0, 1).toUpperCase()}
+        {Array.from(app.trim())[0]?.toUpperCase()}
       </span>
     );
   }
