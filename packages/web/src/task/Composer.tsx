@@ -7,9 +7,10 @@
 // above the field, with Send again, Copy and Discard. Near its limit the strip says how much more
 // fits.
 //
-// Run is one button with a menu beside it of every agent that can run, grouped by app: the agent
-// the task last ran with, else the one the space last ran with here, else the first in Settings'
-// order. One picked in the menu runs, and once the service queued it, it is the button's. Without
+// Run is one button with a menu beside it of every agent that can run, grouped by app, with the
+// models of an app that lists them: the agent the task last ran with, else the one the space last
+// ran with here, else the first in Settings' order. One picked in the menu runs, and once the
+// service queued it, it is the button's. Without
 // text the agent works on the task. A refusal keeps the words. A finished task runs nothing: Reopen
 // stands where Run would, on Run's key, until the task is open again.
 //
@@ -35,6 +36,7 @@ import {
   MenuSection,
   MenuTrigger,
   Popover,
+  SubmenuTrigger,
   Toolbar,
 } from "react-aria-components";
 import { requestId } from "../api.ts";
@@ -53,7 +55,7 @@ import { RunIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { runners } from "./runs.ts";
-import { agentFor, byApp } from "../row/launch.ts";
+import { byApp, modelName, runFor, type RunChoice } from "../row/launch.ts";
 import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 import { typingIn } from "../kept.ts";
 import {
@@ -87,6 +89,7 @@ const styles = classes(css, [
   "agents",
   "agent",
   "why",
+  "more",
   "wide",
   "limit",
 ]);
@@ -113,11 +116,19 @@ export interface ComposerProps {
   readonly onOpen: () => void;
 }
 
+/** The submenu item that runs on the app's own model: no model ID holds white space. */
+const APP_DEFAULT = " app-default";
+
 /**
  * The menu beside Open or Run: every agent that can do it, grouped by app in Settings' order, the
  * button's own checked. A pick does it with that agent; one that is held says why and is off, and
  * one that refused its last try says why and tries again, where the answer offers Start or Pair.
+ * Run's (`models`) lists under an agent whose app listed its models the app's default and each of
+ * them, the button's own checked: a pick runs that agent on it.
  */
+/** The width the models' menu takes beside the agents' (`.agents`' least), with a gutter. */
+const SUBMENU_ROOM_PX = 236;
+
 export function AgentMenu({
   part,
   className,
@@ -125,6 +136,7 @@ export function AgentMenu({
   label,
   list,
   current,
+  models,
   name,
   held,
   refused,
@@ -138,18 +150,28 @@ export function AgentMenu({
   readonly label: string;
   readonly list: readonly Instance[];
   readonly current: Instance;
+  /** Run's: the models are offered, and `current` runs on `model`, or the app's default. */
+  readonly models?: { readonly model?: string | undefined };
   /** What the item says it does: "Open in Codex · work". */
   readonly name: (instance: Instance) => string;
   /** Why an agent cannot do it now; none: every one can. */
   readonly held?: (instance: Instance) => string | undefined;
   /** Why an agent refused its last try here; it can be picked again. */
   readonly refused?: (instance: Instance) => string | undefined;
-  readonly pick: (instance: Instance) => void;
+  readonly pick: (instance: Instance, model?: string) => void;
 }) {
-  if (list.length < 2) return null;
+  const t = useT();
+  const button = useRef<HTMLButtonElement>(null);
+  const offered = (instance: Instance) => (models === undefined ? [] : (instance.models ?? []));
+  // The agents' menu ends where its button does: the models open beside it where the window has
+  // room to its right, else above their agent (a phone).
+  const beside = () =>
+    window.innerWidth - (button.current?.getBoundingClientRect().right ?? 0) >= SUBMENU_ROOM_PX;
+  if (list.length < 2 && !list.some((i) => offered(i).length > 0)) return null;
   return (
     <MenuTrigger>
       <Button
+        ref={button}
         className={className ?? `${styles.button} ${styles.others}`}
         data-part={part}
         data-default={main ? "" : undefined}
@@ -172,12 +194,16 @@ export function AgentMenu({
             <MenuSection key={group.app} id={group.app} aria-label={group.app}>
               {group.instances.map((instance) => {
                 const why = held?.(instance) ?? refused?.(instance);
-                return (
+                const choices = offered(instance);
+                const item = (
                   <MenuItem
                     key={instance.key}
                     id={instance.key}
                     className={styles.agent}
                     data-ring={instance.ring}
+                    data-current={
+                      choices.length > 0 && instance.key === current.key ? "" : undefined
+                    }
                     textValue={name(instance)}
                   >
                     <span className={styles.glyph} aria-hidden="true">
@@ -185,7 +211,49 @@ export function AgentMenu({
                     </span>
                     <span>{name(instance)}</span>
                     {why === undefined ? null : <span className={styles.why}>{why}</span>}
+                    {choices.length === 0 ? null : (
+                      <span className={styles.more} aria-hidden="true">
+                        <ChevronDownIcon />
+                      </span>
+                    )}
                   </MenuItem>
+                );
+                if (choices.length === 0) return item;
+                const chosen =
+                  instance.key === current.key ? (models?.model ?? APP_DEFAULT) : undefined;
+                const side = beside();
+                return (
+                  <SubmenuTrigger key={instance.key}>
+                    {item}
+                    <Popover
+                      className={styles.agents}
+                      placement={side ? "end top" : "top end"}
+                      offset={side ? -4 : 4}
+                    >
+                      <Menu
+                        aria-label={name(instance)}
+                        selectionMode="single"
+                        selectedKeys={chosen === undefined ? [] : [chosen]}
+                        onAction={(key) => {
+                          pick(instance, key === APP_DEFAULT ? undefined : String(key));
+                        }}
+                      >
+                        <MenuItem id={APP_DEFAULT} className={styles.agent}>
+                          {t("composer.appDefault")}
+                        </MenuItem>
+                        {choices.map((model) => (
+                          <MenuItem
+                            key={model.id}
+                            id={model.id}
+                            className={styles.agent}
+                            textValue={model.name}
+                          >
+                            {model.name}
+                          </MenuItem>
+                        ))}
+                      </Menu>
+                    </Popover>
+                  </SubmenuTrigger>
                 );
               })}
             </MenuSection>
@@ -600,14 +668,14 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
     [space, task.id, t],
   );
 
-  /** Run with `instance`: one at a time from here. */
-  const run = (instance: Instance) => {
+  /** Run with the chosen agent and model: one at a time from here. */
+  const run = (choice: RunChoice) => {
     if (starting.current !== undefined) return;
     const request = words;
     const draft = text;
     starting.current = request;
     setRunningFrom(true);
-    void actions.run(task, instance, request === "" ? undefined : request).then((queued) => {
+    void actions.run(task, choice, request === "" ? undefined : request).then((queued) => {
       starting.current = undefined;
       setRunningFrom(false);
       // The service holds the words in the run: they went somewhere.
@@ -617,17 +685,23 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
 
   const runKeys = keysOf("run-first", singleKeys);
   const runs = runners(instances);
-  const runner = agentFor(runs, "run", task, last);
+  const choice = runFor(runs, task, last);
   const finished = task.lifecycle !== "active";
   /** Run's key on a finished task: Reopen, the step before any run. */
-  const runOrReopen = (instance: Instance) => {
+  const runOrReopen = (chosen: RunChoice) => {
     if (finished) edits.reopen(task);
-    else run(instance);
+    else run(chosen);
   };
+  /** The chosen agent, with its model when the choice names one: "Codex · Large". */
+  const choiceLabel = ({ instance, model }: RunChoice) =>
+    model === undefined
+      ? instance.label
+      : t("composer.withModel", { label: instance.label, model: modelName(instance, model) });
   // A task without a folder of its own runs in the space's work folder, as Open does.
-  const runTip = (instance: Instance) =>
+  const runTip = (chosen: RunChoice) =>
     t(task.place === undefined ? "composer.runTipWorkFolder" : "composer.runTip", {
-      label: instance.label,
+      agent: choiceLabel(chosen),
+      label: chosen.instance.label,
       words: words === "" ? "task" : "words",
     });
 
@@ -645,14 +719,14 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
             event.preventDefault();
             // A held key repeats: one press is one run.
             if (event.repeat) return;
-            if (runner === undefined) say(t("composer.noRunner"));
-            else runOrReopen(runner);
+            if (choice === undefined) say(t("composer.noRunner"));
+            else runOrReopen(choice);
           }
         }}
       />
       <Toolbar className={styles.strip} aria-label={t("strip.label")} data-part="strip">
         <NoteButton f={f} tip="composer.noteTip" />
-        {runner === undefined ? null : finished ? (
+        {choice === undefined ? null : finished ? (
           <button
             type="button"
             className={styles.button}
@@ -679,16 +753,16 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
               type="button"
               className={styles.button}
               data-part="run"
-              data-ring={runner.ring}
-              aria-label={t("composer.run", { label: runner.label })}
+              data-ring={choice.instance.ring}
+              aria-label={t("composer.run", { label: choiceLabel(choice) })}
               aria-disabled={runningFrom}
               aria-keyshortcuts={ariaKeys(runKeys, mac)}
-              aria-description={runTip(runner)}
-              data-tip={runTip(runner)}
+              aria-description={runTip(choice)}
+              data-tip={runTip(choice)}
               onClick={(event) => {
                 // A double click is one Run, even when the first one's answer came in between.
                 if (event.detail > 1) return;
-                run(runner);
+                run(choice);
               }}
               onKeyDown={(event) => {
                 // A held Enter repeats the button's click: one press is one Run.
@@ -706,9 +780,12 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
               part="run-other"
               label={t("composer.runOther")}
               list={runs}
-              current={runner}
+              current={choice.instance}
+              models={{ model: choice.model }}
               name={(instance) => t("composer.run", { label: instance.label })}
-              pick={run}
+              pick={(instance, model) => {
+                run({ instance, ...(model === undefined ? {} : { model }) });
+              }}
             />
           </span>
         )}

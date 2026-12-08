@@ -331,6 +331,33 @@ describe("[A5.3.15.web.live] the tab's feed client", () => {
     live.refresh();
     expect(socket().sent.filter((m) => m["type"] === "subscribe")).toHaveLength(2);
   });
+
+  test("the instances named again after a snapshot, with a model list the service learned, apply in order after it, and a batch after keeps them", async () => {
+    const live = start();
+    await vi.advanceTimersByTimeAsync(0);
+    socket().receive({ type: "hello", build: "b" });
+    const instance = {
+      key: "claude",
+      app: "Claude Code",
+      label: "Claude Code",
+      glyph: "C",
+      ring: 0,
+      route: "cli",
+      runs: true,
+    };
+    const models = [{ id: "model-small", name: "Model Small" }];
+    // Both arrive before a frame runs: the snapshot's instances do not replace the newer ones.
+    socket().receive({ ...snapshot(5, [task("a", "One")]), instances: [instance] });
+    receive({ type: "instances", instances: [{ ...instance, models }] });
+    expect(live.getState().instances[0]?.models).toEqual(models);
+    receive({ type: "instances", instances: [{ ...instance, models: [] }] });
+    expect(live.getState().instances[0]?.models).toEqual([]);
+    receive({ type: "instances", instances: [{ ...instance, models }] });
+    receive(batch(5, 6, [taskEvent(task("a", "Two"), 6)]));
+    expect(live.getState().tasks.get("a")?.title).toBe("Two");
+    expect(live.getState().instances[0]?.models).toEqual(models);
+    live.stop();
+  });
 });
 
 describe("[A5.3.15.web.installed] the page and a newer installed version", () => {

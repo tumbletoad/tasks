@@ -9,6 +9,7 @@
 import {
   ENDED_RUN_STATES,
   isOpenRun,
+  lastUsed,
   RECORDED,
   type EndedRunState,
   type LastUsed,
@@ -199,7 +200,9 @@ const newestRun = (where: string, order = "r.queued_at DESC, r.id DESC") =>
  */
 const NEWEST_RUN =
   "(SELECT json_object('id', r.id, 'state', r.state, 'reason', r.reason, 'instance', " +
-  "r.instance_id, 'at', r.ended_at, 'answered', json_extract(r.result, '$.text_final'), " +
+  "r.instance_id, 'model', json_extract(r.spec, '$.model'), " +
+  "'effort', json_extract(r.spec, '$.effort'), 'at', r.ended_at, " +
+  "'answered', json_extract(r.result, '$.text_final'), " +
   `'error', substr(json_extract(r.result, '$.error'), 1, ${CUT})) ` +
   "FROM main.runs r WHERE r.node_id = t.id ORDER BY r.queued_at DESC, r.id DESC LIMIT 1)";
 
@@ -394,17 +397,14 @@ function ranOf(value: unknown): CompactRan | undefined {
 }
 
 /**
- * The row's `last`, from the instance of its newest Open and of its newest run (`x_run_last`), or
- * nothing when the task was never opened in an agent or run.
+ * The row's `last`, from the instance of its newest Open and of its newest run (`x_run_last`) with
+ * that run's model, or nothing when the task was never opened in an agent or run.
  */
 function lastOf(open: unknown, newest: unknown): LastUsed | undefined {
   const runRow = parsed(newest);
-  const run = isPlain(runRow) ? runRow["instance"] : undefined;
+  const { instance: run, model, effort } = isPlain(runRow) ? runRow : {};
   if (typeof open !== "string" && typeof run !== "string") return undefined;
-  return {
-    ...(typeof open === "string" ? { open } : {}),
-    ...(typeof run === "string" ? { run } : {}),
-  };
+  return lastUsed({ open, run, model, effort });
 }
 
 /** A question's start, at most `QUESTION_CHARS` UTF-16 units, cut between graphemes. */

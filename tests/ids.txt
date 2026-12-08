@@ -501,6 +501,10 @@ A4.3.11.codex.driver
 A4.3.11.codex.run
 A4.3.11.drivers.answer-orders
 A4.3.11.json-rpc.lines
+A4.3.11.models
+A4.3.11.models.ended
+A4.3.11.models.kept
+A4.3.11.models.node
 A4.3.11.run.answer-cut
 A4.3.11.run.brief-as-typed
 A4.3.11.run.brief-asks-in-log

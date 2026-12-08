@@ -133,7 +133,7 @@ async function startRun(
   env["FAKE_CLAUDE_SCENARIO"] = JSON.stringify(scenario);
   await b.host.start(queued.id, () => ({
     command: program?.command ?? "",
-    args: [...(program?.args ?? []), ...claudeArgs("full-access")],
+    args: [...(program?.args ?? []), ...claudeArgs({ permission: "full-access" })],
     cwd: work,
     env,
     open: claudeDriver({ request: REQUEST }),

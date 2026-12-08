@@ -24,6 +24,7 @@ import { useToast } from "../app/frame.ts";
 import { ViewIcon } from "../app/Icons.tsx";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
+import { modelName } from "../row/launch.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { TEXT_MAX, type TextPart } from "../unsent.ts";
@@ -406,7 +407,15 @@ export function Thread({
       who: label,
       mark: instance?.glyph ?? label.slice(0, 2),
       ...(instance === undefined ? {} : { ring: instance.ring }),
-      mode: t("thread.run"),
+      mode:
+        run.model === undefined
+          ? t("thread.run")
+          : run.effort === undefined
+            ? t("thread.runOn", { model: modelName(instance, run.model) })
+            : t("thread.runOnEffort", {
+                model: modelName(instance, run.model),
+                effort: run.effort,
+              }),
       text: "",
       markdown: false,
       kind: "run",
