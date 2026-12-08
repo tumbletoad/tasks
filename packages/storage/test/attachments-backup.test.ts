@@ -20,7 +20,12 @@ import { DATABASE_FILE } from "../src/manifest.ts";
 import { openReader } from "../src/open.ts";
 import { recoverSpace } from "../src/restore/recover.ts";
 import { restoreLatest, rescueSpace } from "../src/restore/rescue.ts";
-import { restoreBackup, restoreInPlace, verifyBackupFile } from "../src/restore/restore.ts";
+import {
+  restoreBackup,
+  restoreBackupWith,
+  restoreInPlace,
+  verifyBackupFile,
+} from "../src/restore/restore.ts";
 import { openSpace } from "../src/space.ts";
 import { TreeSpaceWriter } from "../src/tree/space-writer.ts";
 import { backupsBeside, treeDigest } from "./backup-helpers.ts";
@@ -287,6 +292,20 @@ describe("[A1.5.attachments.export] the attached files in an export", () => {
     expect(restored.missing).toEqual([{ name: "invoice.txt", sha256: sha(INVOICE) }]);
     expect(await notes(target)).toBe(2);
     expect(readFileSync(storedPath(target, sha(SCAN)))).toEqual(Buffer.from(SCAN));
+  });
+
+  test("a bundle that brings every file restores on a disk that holds only it and the reserve", async () => {
+    const checked = await checkedDriver();
+    const { folder } = await spaceWithFiles();
+    const bundle = await exportBundle(checked, folder, { mode: "backup" });
+    // The disk had room for the bundle's files as they were unpacked, and has none to spare after.
+    let asked = 0;
+    const freeBytes = () =>
+      (asked += 1) === 1 ? BUNDLE_POLICY.freeSpaceReserveBytes + 64 * 1024 * 1024 : 0;
+    const target = join(folders.make(), "from-bundle");
+    const restored = await restoreBackupWith(checked, bundle.file, target, {}, { freeBytes });
+    expect(restored.missing).toEqual([]);
+    expect(readFileSync(storedPath(target, sha(INVOICE)))).toEqual(Buffer.from(INVOICE));
   });
 
   test("an export that outgrows a limit names it before it writes anything", async () => {

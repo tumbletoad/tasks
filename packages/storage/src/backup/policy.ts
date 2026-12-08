@@ -62,7 +62,9 @@ export const BUNDLE_POLICY: Readonly<BundlePolicy> = Object.freeze({
 
 /** The refusal for a passed limit. The message names the limit, never a path or a value. */
 export const limitExceeded = (limit: string): StorageError =>
-  new StorageError("BUNDLE_LIMIT_EXCEEDED", `The archive passes the bundle limit for ${limit}`);
+  new StorageError("BUNDLE_LIMIT_EXCEEDED", `The archive passes the bundle limit for ${limit}`, {
+    limit,
+  });
 
 /** Refuses a database larger than the policy allows, before anything is written or extracted. */
 export function checkDatabaseSize(bytes: number, policy: BundlePolicy): void {

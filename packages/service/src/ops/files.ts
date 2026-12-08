@@ -75,6 +75,23 @@ export type FileReader = (path: string, at: number) => Promise<unknown>;
 const lastPart = (path: string): string =>
   path.split(/[/\\]/u).findLast((part) => part !== "") ?? "";
 
+/**
+ * A file the store did not take, in the caller's words: one too large (the one at `at` when it
+ * is named), or a disk too full to keep it.
+ */
+export function receiveRefusal(error: unknown, at?: string): unknown {
+  if (!(error instanceof StorageError)) return error;
+  if (error.code === "ATTACHMENT_TOO_LARGE") return fileTooLarge(at);
+  if (error.code === "BUNDLE_LIMIT_EXCEEDED") {
+    return new AppError({
+      code: "too_large",
+      message: "The disk is too full to keep the file: 1 GB stays free for the space's backups.",
+      hint: "Free some disk space and attach it again.",
+    });
+  }
+  return error;
+}
+
 /** The refusal of a file larger than an attached file may be, the one at `at` when it is named. */
 export const fileTooLarge = (at?: string): AppError =>
   new AppError({
@@ -111,11 +128,7 @@ export async function readPaths(
     try {
       received = await receiveFile(folder, source());
     } catch (error) {
-      if (refused !== undefined) throw refused;
-      if (error instanceof StorageError && error.code === "ATTACHMENT_TOO_LARGE") {
-        throw fileTooLarge(at);
-      }
-      throw error;
+      throw refused ?? receiveRefusal(error, at);
     }
     await writer.publishFile(received);
     uploads.push({ sha256: received.sha256, size: received.size, name: shownName(lastPart(path)) });

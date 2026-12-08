@@ -5,9 +5,9 @@
 import { readFileSync } from "node:fs";
 import { AppError } from "@ttasks/contracts";
 import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
-import { receiveFile, StorageError, storedPath } from "@ttasks/storage";
+import { receiveFile, storedPath } from "@ttasks/storage";
 import { invalid } from "../ops/errors.ts";
-import { fileLost, fileTooLarge, readAttached } from "../ops/files.ts";
+import { fileLost, readAttached, receiveRefusal } from "../ops/files.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { tabSpace } from "./launches.ts";
 
@@ -35,9 +35,7 @@ export async function uploadFile(
   try {
     received = await receiveFile(folder, body);
   } catch (error) {
-    if (error instanceof StorageError && error.code === "ATTACHMENT_TOO_LARGE")
-      throw fileTooLarge();
-    throw error;
+    throw receiveRefusal(error);
   }
   await writer.publishFile(received);
   return { sha256: received.sha256, size: received.size };

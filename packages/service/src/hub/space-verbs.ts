@@ -250,7 +250,7 @@ function failure(error: unknown): AppError {
     return filesMissing(error.files ?? []);
   }
   if (error instanceof AdminFailed || error instanceof StorageError) {
-    return new AppError(storageFailureBody(error.code, error.backup));
+    return new AppError(storageFailureBody(error.code, error.backup, error.limit));
   }
   return new AppError({ code: "internal", message: "Something went wrong in the service." });
 }

@@ -334,7 +334,7 @@ function acceptRestored(
 /**
  * The rows of the files the database at `place.db` names that `have` does not bring, nor, when
  * restoring in place, the live space's store (see the header). The free disk space, less the
- * policy's reserve, must hold the files a restore copies.
+ * policy's reserve, must hold the files a restore still copies.
  */
 function bringFiles(
   checked: CheckedDriver,
@@ -346,20 +346,19 @@ function bringFiles(
 ): MissingFile[] {
   const conn = openReader(checked, place.db, busy(options));
   try {
-    const named = namedFiles(conn);
-    if (named.length === 0) return [];
+    const wanted = namedFiles(conn).filter((f) => !have(f));
+    if (wanted.length === 0) return [];
     if (files.copy) {
       checkFreeSpace(
-        named.reduce((sum, f) => sum + f.size, 0),
+        wanted.reduce((sum, f) => sum + f.size, 0),
         (seams.freeBytes ?? freeBytes)(place.folder),
         seams.policy ?? BUNDLE_POLICY,
       );
     }
     const { live } = files;
-    const lost = named
+    const lost = wanted
       .filter(
         (f) =>
-          !have(f) &&
           !(
             files.copy &&
             live !== undefined &&

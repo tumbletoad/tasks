@@ -169,6 +169,7 @@ export interface SerializedStorageError {
   attempt?: MigrationAttempt;
   backup?: string;
   files?: MissingFile[];
+  limit?: string;
 }
 
 export class StorageError extends Error {
@@ -182,6 +183,8 @@ export class StorageError extends Error {
   readonly backup: string | undefined;
   /** FILES_MISSING's: the files, by the names a person gave them. Never in the message. */
   readonly files: readonly MissingFile[] | undefined;
+  /** BUNDLE_LIMIT_EXCEEDED's: which limit, in the words of the policy (backup/policy.ts). */
+  readonly limit: string | undefined;
 
   constructor(
     code: StorageErrorCode,
@@ -191,6 +194,7 @@ export class StorageError extends Error {
       attempt?: MigrationAttempt | undefined;
       backup?: string | undefined;
       files?: readonly MissingFile[] | undefined;
+      limit?: string | undefined;
     } = {},
   ) {
     // Never a cause: a binding's error can carry data, and a cause prints with the error.
@@ -200,6 +204,7 @@ export class StorageError extends Error {
     this.attempt = options.attempt;
     this.backup = options.backup;
     this.files = options.files;
+    this.limit = options.limit;
   }
 
   /** Whether the same request may be retried unchanged. */
@@ -219,6 +224,7 @@ export class StorageError extends Error {
       ...(this.attempt === undefined ? {} : { attempt: { ...this.attempt } }),
       ...(this.backup === undefined ? {} : { backup: this.backup }),
       ...(this.files === undefined ? {} : { files: this.files.map((f) => ({ ...f })) }),
+      ...(this.limit === undefined ? {} : { limit: this.limit }),
     };
   }
 
@@ -228,6 +234,7 @@ export class StorageError extends Error {
       attempt: value.attempt,
       backup: value.backup,
       files: value.files,
+      limit: value.limit,
     });
   }
 }

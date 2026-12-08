@@ -21,8 +21,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   SPACE_VERSION_UNKNOWN: OLDER_FORMAT,
   BACKUP_INVALID: "The backup does not verify.",
   BACKUP_FAILED: "The backup or export failed. Nothing was changed.",
-  BUNDLE_LIMIT_EXCEEDED:
-    "The disk lacks the free space for it, with 1 GB to spare, or it is over a size limit.",
+  BUNDLE_LIMIT_EXCEEDED: "The disk lacks the free space for it, with 1 GB to spare.",
   BUNDLE_INVALID: "The bundle is not a valid export of a space, or does not verify.",
   EXPORT_SECRET_FOUND: `A file of the space lies in ${PRODUCT_NAME}'s secrets folder. Nothing was exported.`,
   SPACE_SCHEMA_FOREIGN: `The space's database holds tables, indexes or views that ${PRODUCT_NAME} does not make, so a restore would refuse its bundle. Nothing was exported.`,
@@ -42,7 +41,27 @@ const notBroughtForward = (backup: string | undefined): string =>
   `to its format. The backup is intact: it restores in place, or with the version of ` +
   `${PRODUCT_NAME} that made it. No older backup was restored in its place.`;
 
-export function storageFailureBody(code: string | undefined, backup?: string): ErrorBody {
+/** A bundle's size limits by the policy's words for them (backup/policy.ts), as a person reads them. */
+const LIMITS: Readonly<Record<string, string>> = {
+  "space.db": "the space's database is over 16 GB",
+  "an attachment": "an attached file is over 25 MB",
+  "data.jsonl": "its data is over 16 GB",
+  "a file": "a file in it is over 64 MB",
+  "the number of entries": "it holds more than 1,000,000 files",
+  "the total expanded size": "it is over 64 GB in all",
+};
+
+/** BUNDLE_LIMIT_EXCEEDED by the limit it passed: the disk's free space, or a bundle's size. */
+const overLimit = (limit: string | undefined): string | undefined => {
+  const over = limit === undefined ? undefined : LIMITS[limit];
+  return over === undefined ? undefined : `It is over a limit of a bundle: ${over}.`;
+};
+
+export function storageFailureBody(
+  code: string | undefined,
+  backup?: string,
+  limit?: string,
+): ErrorBody {
   const cause = code ?? "STORAGE_WORKER_FAILED";
   if (cause === "BACKUP_NOT_BROUGHT_FORWARD") {
     return a1ErrorBody(cause, notBroughtForward(backup));
@@ -56,7 +75,11 @@ export function storageFailureBody(code: string | undefined, backup?: string): E
       data: { cause, issues: [{ path: "space", message: "Not in a state for this" }] },
     };
   }
-  const body = a1ErrorBody(cause, MESSAGES[cause] ?? `The space's storage failed (${cause}).`);
+  const message =
+    (cause === "BUNDLE_LIMIT_EXCEEDED" ? overLimit(limit) : undefined) ??
+    MESSAGES[cause] ??
+    `The space's storage failed (${cause}).`;
+  const body = a1ErrorBody(cause, message);
   // No other backup of this build's helps: the way is the older version.
   return cause === "SPACE_VERSION_UNKNOWN"
     ? { ...body, hint: `Use the version of ${PRODUCT_NAME} that made it.` }

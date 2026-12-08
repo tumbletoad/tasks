@@ -145,9 +145,11 @@ try {
   // can name a path.
   const code = (error as { code?: unknown } | null)?.code;
   const backup = error instanceof StorageError ? error.backup : undefined;
+  const limit = error instanceof StorageError ? error.limit : undefined;
   reply({
     ok: false,
     ...(typeof code === "string" ? { code } : {}),
     ...(backup === undefined ? {} : { backup }),
+    ...(limit === undefined ? {} : { limit }),
   });
 }

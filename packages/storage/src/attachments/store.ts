@@ -35,6 +35,7 @@ import {
 import { dirname, join } from "node:path";
 import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
 import { makeDir } from "@ttasks/files";
+import { BUNDLE_POLICY, checkFreeSpace, freeBytes } from "../backup/policy.ts";
 import { misuse, StorageError } from "../errors.ts";
 import {
   closeQuietly,
@@ -96,7 +97,9 @@ function makeFolder(folder: string): void {
 /**
  * Streams `source` into a new temporary file in `<root>/attachments`, flushed to disk. Past
  * `limit` bytes it stops, removes what it wrote and throws ATTACHMENT_TOO_LARGE; any other failure
- * removes it too. The caller publishes it (publishReceived) or removes it.
+ * removes it too. A disk that would keep less than the backups' free-space reserve with a file of
+ * `limit` bytes takes none (BUNDLE_LIMIT_EXCEEDED). The caller publishes it (publishReceived) or
+ * removes it.
  */
 export async function receiveFile(
   root: string,
@@ -105,6 +108,7 @@ export async function receiveFile(
 ): Promise<Received> {
   const folder = join(root, STORE_FOLDER);
   makeFolder(folder);
+  checkFreeSpace(limit, freeBytes(folder), BUNDLE_POLICY);
   const temp = `${RECEIVE_PREFIX}${temporaryTag()}`;
   const path = join(folder, temp);
   const fd = fsCall(() => createFileExact(path, FILE_MODE));
