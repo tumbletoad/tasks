@@ -447,7 +447,7 @@ export function Thread({
       key: `c:${like}:${String(count)}`,
       at: Date.parse(change.at),
       who: actorShown(change.by, instances, t).who,
-      mark: "",
+      mark: { letters: "" },
       text: "",
       markdown: false,
       kind: "change",
