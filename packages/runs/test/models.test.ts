@@ -29,7 +29,7 @@ function program(answer: (message: Record<string, unknown>, say: (line: unknown)
 }
 
 describe("[A4.3.11.models] asking an agent program which models a run can choose", () => {
-  test("Claude Code: its initialize answer lists the models without its own default, each with fast mode and ultracode as the program offers them, and the input ends", async () => {
+  test("Claude Code: its initialize answer lists the models without its own default, each with fast mode, on as the account's session is, and ultracode as the program offers them, and the input ends", async () => {
     let model = "";
     const claude = program((message, say) => {
       const request = message["request"] as Record<string, unknown>;
@@ -44,6 +44,7 @@ describe("[A4.3.11.models] asking an agent program which models a run can choose
         say({ type: "system", subtype: "status" });
         answer({
           commands: [],
+          fast_mode_state: "on",
           models: [
             { value: "default", displayName: "Default", supportsEffort: true },
             {
@@ -75,7 +76,7 @@ describe("[A4.3.11.models] asking an agent program which models a run can choose
         id: "model-large",
         name: "Large",
         efforts: ["low", "high"],
-        options: { fast: false, ultracode: false },
+        options: { fast: true, ultracode: false },
       },
       { id: "model-small[1m]", name: "Small" },
     ]);

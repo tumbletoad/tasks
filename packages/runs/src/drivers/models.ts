@@ -101,7 +101,9 @@ function claudeControl(stdin: Writable, stdout: Readable) {
 /**
  * Claude Code in print mode with JSON lines both ways, without the person's MCP servers: a list
  * needs none of them started. Its `initialize` answer lists the account's models and whether each
- * has fast mode; the entry `default` is the app's own choice, which a run takes by naming no model.
+ * has fast mode, and whether a session such as a run's is fast without asking
+ * (`fast_mode_state`); the entry `default` is the app's own choice, which a run takes by naming no
+ * model.
  * Whether a model can take ultracode is the program's `get_settings` answer once the ask's own
  * session is on that model (`set_model`): ultracode also needs the person's workflows switched on.
  * Neither request starts a turn or writes the person's settings.
@@ -121,6 +123,7 @@ export const CLAUDE_MODELS: ModelAsk = {
     try {
       const answer = await control.request({ subtype: "initialize" });
       if (answer === undefined) return undefined;
+      const fast = answer["fast_mode_state"] === "on";
       const models: (RunModel | undefined)[] = [];
       for (const m of array(answer["models"]) ?? []) {
         const model = record(m) ?? {};
@@ -134,7 +137,7 @@ export const CLAUDE_MODELS: ModelAsk = {
             ? undefined
             : record((await control.request({ subtype: "get_settings" }))?.["applied"]);
         const options: RunOptions = {
-          ...(model["supportsFastMode"] === true ? { fast: false } : {}),
+          ...(model["supportsFastMode"] === true ? { fast } : {}),
           ...(applied?.["ultracodeAvailable"] === true
             ? { ultracode: applied["ultracode"] === true }
             : {}),

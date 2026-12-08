@@ -1,8 +1,8 @@
 // `ttasks run` (runs/*): a background run of a task, with the agent working in the task's folder
 // on its own, and what a person needs beside it at the command line.
 //
-//   ttasks run <task> [--instance <id>] [--model <model>] [--effort <level>] [--fast]
-//                     [--ultracode] [--access <access>] [--wait] [<request> | -]
+//   ttasks run <task> [--instance <id>] [--model <model>] [--effort <level>] [--fast | --no-fast]
+//                     [--ultracode] [--access <access>] [--input <file>] [--wait] [<request> | -]
 //   ttasks run list [<task>]
 //   ttasks run show <run>
 //   ttasks run stop <run>
@@ -15,8 +15,10 @@ import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import {
   DEFAULT_RUN_PERMISSION,
   FINAL_RUN_STATES,
+  optionsOn,
   RECORDED,
   RUN_OPTIONS,
+  runOptionsOf,
   RUN_PERMISSIONS,
   type RunOption,
   type RunOptions,
@@ -30,7 +32,8 @@ import { asAppError, newRequestId, readInput } from "./verbs.ts";
 
 /** `ttasks run --help` and `ttasks help run`. */
 export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--model <model>] [--effort <level>]
-                [--fast] [--ultracode] [--access <access>] [--wait] [<request> | -]
+                [--fast | --no-fast] [--ultracode] [--access <access>] [--input <file>] [--wait]
+                [<request> | -]
        ${CLI_NAME} run list [<task>]
        ${CLI_NAME} run show <run>
        ${CLI_NAME} run stop <run>
@@ -45,9 +48,11 @@ export const RUN_HELP = `Usage: ${CLI_NAME} run <task> [--instance <id>] [--mode
                      Without it, the app's default
   --effort <level>   The model's effort level, as the app names it: low, high...
   --fast             The app's faster service, on a model that has it (it uses more of your plan)
+  --no-fast          The standard service, on a model that is fast by default
   --ultracode        Claude Code's ultracode: the agent plans the work as workflows of agents
-  --access <access>  full-access (the default), auto-edit (it edits files in the task's folder,
-                     and runs only the commands your agent setup allows) or read-only
+  --access <access>  full-access (the default), auto-edit (it changes files in the task's folder;
+                     anything else only as your agent setup allows) or read-only (it reads and
+                     changes no file)
   --wait             Wait for the run to end and print its answer
   <request>          Your words for the agent; - reads them from stdin. Without them it works
                      on the task.
@@ -86,7 +91,11 @@ export function runLine(run: Shown, now = Date.now()): string {
   const task = typeof run["task"] === "string" ? run["task"] : "-";
   const model = typeof run["model"] === "string" ? ` ${run["model"]}` : "";
   const effort = typeof run["effort"] === "string" ? ` (${run["effort"]})` : "";
-  const options = Array.isArray(run["options"]) ? run["options"].map((o) => ` ${String(o)}`) : [];
+  const asked = runOptionsOf(run["options"]);
+  const options = optionsOn({
+    ...(asked === undefined ? {} : { options: asked }),
+    ...(typeof run["fast"] === "boolean" ? { fast: run["fast"] } : {}),
+  }).map((option) => ` ${option}`);
   const access =
     typeof run["permission"] === "string" && run["permission"] !== DEFAULT_RUN_PERMISSION
       ? ` ${run["permission"]}`
@@ -159,10 +168,11 @@ const START_FLAGS: Readonly<Record<string, "instance" | "model" | "effort" | "ac
   "--access": "access",
 };
 
-/** The flags that switch an option on. */
-const OPTION_FLAGS: Readonly<Record<string, RunOption>> = {
-  "--fast": "fast",
-  "--ultracode": "ultracode",
+/** The flags that switch an option, each the option and on or off. */
+const OPTION_FLAGS: Readonly<Record<string, readonly [RunOption, boolean]>> = {
+  "--fast": ["fast", true],
+  "--no-fast": ["fast", false],
+  "--ultracode": ["ultracode", true],
 };
 
 interface Start {
@@ -216,10 +226,12 @@ async function startOf(io: Io, globals: Globals, args: readonly string[]): Promi
       if (value === undefined) throw new UsageError(`${CLI_NAME} run ${arg} takes a value`);
       set[field] = value;
     } else if (arg === "--wait") wait = true;
-    else if (OPTION_FLAGS[arg] !== undefined) options[OPTION_FLAGS[arg]] = true;
-    else if (arg.startsWith("--"))
+    else if (OPTION_FLAGS[arg] !== undefined) {
+      const [option, on] = OPTION_FLAGS[arg];
+      options[option] = on;
+    } else if (arg.startsWith("--"))
       throw new UsageError(
-        `${CLI_NAME} run takes --instance, --model, --effort, --fast, --ultracode, --access and --wait`,
+        `${CLI_NAME} run takes --instance, --model, --effort, --fast, --no-fast, --ultracode, --access and --wait`,
       );
     else words.push(arg);
   }

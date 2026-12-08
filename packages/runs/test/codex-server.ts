@@ -107,6 +107,18 @@ export interface FakeCodex {
   readonly done: Promise<number>;
 }
 
+/** The models `model/list` answers with, as Codex lists them. */
+const MODELS = [
+  {
+    model: "model-quick",
+    displayName: "Quick",
+    supportedReasoningEfforts: [],
+    serviceTiers: [{ id: "priority", name: "Fast" }],
+    defaultServiceTier: "default",
+  },
+  { model: "model-plain", displayName: "Plain", supportedReasoningEfforts: [], serviceTiers: [] },
+];
+
 /** Serves `scenario` on a pair of streams: the client's output in, its input out. */
 export function serveCodex(input: Readable, output: Writable, scenario: FakeScenario): FakeCodex {
   const lines = readFixture(scenario.fixture);
@@ -181,6 +193,11 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
           },
         });
       }
+      return;
+    }
+    // A model ask lists two models: one with a faster tier and one without.
+    if (message["method"] === "model/list") {
+      send({ id: message["id"], result: { data: MODELS, nextCursor: null } });
       return;
     }
     send({

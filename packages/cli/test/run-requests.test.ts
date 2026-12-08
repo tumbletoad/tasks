@@ -194,14 +194,13 @@ describe("[A4.3.11.run.requests] ttasks run sends the person's words from --inpu
     }
   });
 
-  test("[A4.3.11.run.options] --fast, --ultracode and --access reach the run, from the arguments and from --input", async () => {
+  test("[A4.3.11.run.options] --fast, --no-fast and --access reach the run, from the arguments and from --input; ultracode, which Codex has not, is refused", async () => {
     const hold = service?.runs.hold();
     try {
       const flags = await user([
         "run",
         task,
         "--fast",
-        "--ultracode",
         "--access",
         "read-only",
         "--json",
@@ -210,12 +209,17 @@ describe("[A4.3.11.run.requests] ttasks run sends the person's words from --inpu
       ]);
       expect(flags.code, flags.stdout + flags.stderr).toBe(0);
       expect(flags.calls.find((c) => c.method === "runs/start")?.params).toMatchObject({
-        options: { fast: true, ultracode: true },
+        options: { fast: true },
         permission: "read-only",
       });
       expect(JSON.parse(flags.stdout)).toMatchObject({
-        options: ["fast", "ultracode"],
+        options: { fast: true },
         permission: "read-only",
+      });
+      const standard = await user(["run", task, "--no-fast", "--json", "--space", second]);
+      expect(standard.code, standard.stdout + standard.stderr).toBe(0);
+      expect(standard.calls.find((c) => c.method === "runs/start")?.params).toMatchObject({
+        options: { fast: false },
       });
       const input = await user(["run", "--input", "-", "--json", "--space", second], {
         stdin: JSON.stringify({ task, fast: false, access: "auto-edit" }),
@@ -227,10 +231,47 @@ describe("[A4.3.11.run.requests] ttasks run sends the person's words from --inpu
       });
       const plain = await user(["run", task, "--json", "--space", second]);
       expect(JSON.parse(plain.stdout)).toMatchObject({ permission: "full-access" });
-      for (const ran of [flags, input, plain]) {
+      const listed = await user(["run", "list", task, "--space", second]);
+      expect(listed.stdout).toContain(" fast read-only");
+      for (const ran of [flags, standard, input, plain]) {
         const id = (JSON.parse(ran.stdout) as { id: string }).id;
         expect((await user(["run", "stop", id, "--space", second])).code).toBe(0);
       }
+      // Once the model list is known, an option the model does not offer is not kept.
+      service?.runs.askDue();
+      await expect.poll(() => service?.runs.models("codex"), { timeout: 30_000 }).toBeDefined();
+      const plainModel = await user([
+        "run",
+        task,
+        "--model",
+        "model-plain",
+        "--fast",
+        "--json",
+        "--space",
+        second,
+      ]);
+      expect(plainModel.code, plainModel.stdout + plainModel.stderr).toBe(0);
+      expect(JSON.parse(plainModel.stdout)).not.toHaveProperty("options");
+      const quick = await user([
+        "run",
+        task,
+        "--model",
+        "model-quick",
+        "--fast",
+        "--json",
+        "--space",
+        second,
+      ]);
+      expect(JSON.parse(quick.stdout)).toMatchObject({ options: { fast: true } });
+      for (const ran of [plainModel, quick]) {
+        const id = (JSON.parse(ran.stdout) as { id: string }).id;
+        expect((await user(["run", "stop", id, "--space", second])).code).toBe(0);
+      }
+      const before = (await runsIn(second)).length;
+      const ultra = await user(["run", task, "--ultracode", "--space", second]);
+      expect(ultra.code).not.toBe(0);
+      expect(ultra.stderr + ultra.stdout).toContain("cannot use ultracode");
+      expect(await runsIn(second)).toHaveLength(before);
       // An access a run does not have is the person's typing error: nothing is asked.
       const odd = await user(["run", task, "--access", "inherit", "--space", second]);
       expect(odd.code).toBe(2);

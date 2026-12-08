@@ -81,7 +81,7 @@ import {
   type BuiltRun,
   type RunAgents,
 } from "./agent.ts";
-import { runAdapter, runsWith } from "./drivers.ts";
+import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
 import { InstanceModels } from "./models.ts";
 import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
@@ -227,7 +227,11 @@ async function sameAsked(
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
   if (run.model !== asked.model || run.effort !== asked.effort) return false;
   if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
-  if (JSON.stringify(run.options ?? {}) !== JSON.stringify(asked.options ?? {})) return false;
+  // An option the model did not offer was not stored: the stored ones are as asked.
+  const stored = run.options ?? {};
+  if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
+    return false;
+  }
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -615,13 +619,30 @@ export class RunService {
               folder.folder === undefined ? {} : { folder: folder.folder },
             );
     }
+    const adapter = runAdapter(instance);
+    const cannot = RUN_OPTIONS.find(
+      (o) => asked.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
+    );
+    if (cannot !== undefined) {
+      throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
+    }
+    // An option the model's known list does not offer goes, as the page drops it.
+    const listed =
+      asked.model === undefined
+        ? undefined
+        : this.models(instance.id)?.find((m) => m.id === asked.model);
+    const options = Object.fromEntries(
+      Object.entries(asked.options ?? {}).filter(
+        ([o]) => listed === undefined || Object.hasOwn(listed.options ?? {}, o),
+      ),
+    );
     const settings = this.#settings();
     const queued = await hosted.machine
       .queue(
         {
           task: task.id,
           instance: instance.id,
-          adapter: runAdapter(instance),
+          adapter,
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
           request: words ?? workOn(task.ref),
@@ -635,9 +656,7 @@ export class RunService {
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
           ...(asked.model === undefined ? {} : { model: asked.model }),
           ...(asked.effort === undefined ? {} : { effort: asked.effort }),
-          ...(asked.options === undefined || Object.keys(asked.options).length === 0
-            ? {}
-            : { options: asked.options }),
+          ...(Object.keys(options).length === 0 ? {} : { options }),
         },
         asked.requestId,
       )
