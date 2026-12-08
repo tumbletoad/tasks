@@ -61,6 +61,7 @@ const chip = classes(chipCss, [
   "back",
   "field",
   "unsaved",
+  "value",
 ]);
 const pick = classes(pickerCss, ["pill", "empty"]);
 const { cue } = classes(priorityCss, ["cue"]);
@@ -447,7 +448,7 @@ function ChipMenu({
   return (
     <MenuTrigger>
       <Button
-        className={`${pick.pill} ${empty ? pick.empty : ""} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
+        className={`${pick.pill} ${chip.value} ${empty ? pick.empty : ""} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
         data-part={part}
         data-priority={priority}
         aria-label={t("fact.control", { label, value: shown })}
@@ -515,7 +516,7 @@ function Still({
 }) {
   return (
     <span
-      className={`${pick.pill} ${chip.still} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
+      className={`${pick.pill} ${chip.value} ${chip.still} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
       data-part={part}
       data-priority={priority}
       {...(tip === undefined ? {} : { "data-tip": tip, "aria-description": tip, tabIndex: 0 })}
@@ -580,7 +581,7 @@ export function Facts({
           {/* The way back for a task finished by mistake or too soon, or moved to the Trash. */}
           <button
             type="button"
-            className={`${pick.pill} ${chip.back}`}
+            className={`${pick.pill} ${chip.value} ${chip.back}`}
             data-part={trashed ? "restore" : "reopen"}
             onClick={() => {
               if (trashed) edits.restore(task);
@@ -637,7 +638,7 @@ export function Facts({
         {task.inbox ? (
           <button
             type="button"
-            className={`${pick.pill} ${chip.back}`}
+            className={`${pick.pill} ${chip.value} ${chip.back}`}
             data-part="triage"
             onClick={() => {
               edits.edit(task, triageChange(task.status));
@@ -647,7 +648,7 @@ export function Facts({
           </button>
         ) : null}
         {waiting ? (
-          <span className={`${pick.pill} ${chip.field}`}>
+          <span className={`${pick.pill} ${chip.value} ${chip.field}`}>
             <PersonIcon />
             <WaitingOn task={task} onEditing={setWaitingOpen} />
           </span>
