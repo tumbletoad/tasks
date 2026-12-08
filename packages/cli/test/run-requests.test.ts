@@ -68,7 +68,7 @@ beforeAll(async () => {
       .space_id;
   [first, second] = folders.map(idOf) as [string, string];
   secondFolder = folders[1] ?? "";
-  const scenario = { fixture: "windows-tool", answer: "Done.", pace: 0.3 };
+  const scenario = { fixture: "windows-tool", answer: "Done.", pace: 0.3, models: true };
   registerSpaces(
     home,
     folders,

@@ -44,6 +44,8 @@ export interface FakeScenario {
   readonly pace?: number;
   /** `thread/started` comes before the `thread/start` answer, as a busy server may send it. */
   readonly startedFirst?: boolean;
+  /** `model/list` answers with the models it lists: one with a faster tier, one without. */
+  readonly models?: boolean;
   /** The server goes on after its stdin ended, as a server that hangs would. */
   readonly ignoreEnd?: boolean;
   /** The folder `thread/start` says the thread works in, in place of the recording's; null: none. */
@@ -107,7 +109,7 @@ export interface FakeCodex {
   readonly done: Promise<number>;
 }
 
-/** The models `model/list` answers with, as Codex lists them. */
+/** The models `model/list` answers with in a scenario that lists them, as Codex lists them. */
 const MODELS = [
   {
     model: "model-quick",
@@ -195,8 +197,7 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
       }
       return;
     }
-    // A model ask lists two models: one with a faster tier and one without.
-    if (message["method"] === "model/list") {
+    if (scenario.models === true && message["method"] === "model/list") {
       send({ id: message["id"], result: { data: MODELS, nextCursor: null } });
       return;
     }
