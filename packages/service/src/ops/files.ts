@@ -8,6 +8,7 @@ import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits"
 import { makeDir } from "@ttasks/files";
 import {
   copyStored,
+  hashFile,
   receiveFile,
   StorageError,
   storedPath,
@@ -181,8 +182,8 @@ function portableName(name: string): string {
 /** How long a copy handed out stays. */
 const COPY_MS = 24 * 60 * 60 * 1000;
 
-/** Removes the copies in `folder` handed out more than a day ago. */
-function sweepCopies(folder: string, now: number): void {
+/** Removes the copies in `folder` handed out more than a day ago: the service's hourly upkeep. */
+export function sweepCopies(folder: string, now: number): void {
   let names: string[];
   try {
     names = readdirSync(folder);
@@ -209,24 +210,19 @@ export const fileLost = (): AppError =>
 
 /**
  * Copies `file` out of the store of the space at `space` into `<copies>/<file ID>/<its name>`, for
- * a caller to read, and returns its path. A copy handed out before is handed out again; copies
- * older than a day go first.
+ * a caller to read, and returns its path. A copy handed out before is handed out again while its
+ * bytes are still the file's; one someone changed is replaced.
  */
 export function handOut(space: string, file: AttachedRow, copies: string, now: number): string {
-  sweepCopies(copies, now);
   const folder = join(copies, file.id);
   makeDir(folder);
   const path = join(folder, portableName(file.name));
   const date = new Date(now);
-  try {
-    if (lstatSync(path).size === file.size) {
-      utimesSync(folder, date, date);
-      return path;
-    }
-    rmSync(path, { force: true });
-  } catch {
-    // Not copied yet.
+  if (hashFile(path)?.sha256 === file.sha256) {
+    utimesSync(folder, date, date);
+    return path;
   }
+  rmSync(path, { force: true });
   const copied = copyStored(storedPath(space, file.sha256), file.sha256, file.size, path);
   if (copied !== "copied") throw fileLost();
   utimesSync(folder, date, date);
@@ -252,15 +248,15 @@ export function planRunFiles(files: readonly AttachedRow[], folder: string): Pla
 }
 
 /**
- * Copies a run's files out of the store of the space at `space` to their places. A file the store
- * lost is left out: the run starts without it.
+ * Copies a run's files out of the store of the space at `space` to their places, and says of each
+ * whether it is there. A file the store lost is left out: the run starts without it.
  */
-export function copyRunFiles(space: string, planned: readonly PlannedFile[]): void {
-  for (const { file, path } of planned) {
+export function copyRunFiles(space: string, planned: readonly PlannedFile[]): boolean[] {
+  return planned.map(({ file, path }) => {
     makeDir(dirname(path));
     rmSync(path, { force: true });
-    copyStored(storedPath(space, file.sha256), file.sha256, file.size, path);
-  }
+    return copyStored(storedPath(space, file.sha256), file.sha256, file.size, path) === "copied";
+  });
 }
 
 /** A file's reference in a text: `](attachment:<its ID>)`, the form a writer links it by. */

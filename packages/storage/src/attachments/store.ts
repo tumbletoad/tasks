@@ -189,7 +189,7 @@ function wholeAt(path: string, sha256: string, size: number): boolean {
  * The SHA-256 and size of the regular file at `path`, read through a descriptor that follows no
  * link, or undefined when nothing, or no regular file, is there.
  */
-function hashFile(path: string): { sha256: string; size: number } | undefined {
+export function hashFile(path: string): { sha256: string; size: number } | undefined {
   let fd: number;
   try {
     fd = openSync(path, constants.O_RDONLY | NO_FOLLOW);

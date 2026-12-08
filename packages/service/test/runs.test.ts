@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { PassThrough, Readable } from "node:stream";
 import { buildRunHelper } from "@ttasks/launcher-win/build";
 import type { NewRun, RunRecord } from "@ttasks/contracts/runs";
-import { newId, receiveFile, type Id } from "@ttasks/storage";
+import { newId, receiveFile, storedPath, type Id } from "@ttasks/storage";
 import {
   RunFiles,
   RUNS_FOLDER,
@@ -965,6 +965,7 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
       say: () => undefined,
       runs: { groups },
       launch: { shimCommand: [process.execPath] },
+      http: { ports: [0], persist: false },
     });
     running.push(service);
     await service.spacesSettled;
@@ -983,11 +984,7 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
       requestId: "runs-files-run-000001",
     };
     const run = await service.runs.queueTask(spaceId, asked);
-    console.log(
-      JSON.stringify(
-        await runUntil(service, spaceId, run.id, (r) => r.state !== "queued", "the run"),
-      ),
-    );
+    await runUntil(service, spaceId, run.id, (r) => r.state !== "queued", "the run");
     const copy = join(stateOf(home), RUNS_FOLDER, run.id, "files", "shot.png");
     expect(readFileSync(copy)).toEqual(shot);
     // The request names the file where the person put it, by its copy; the list names it too.
@@ -995,14 +992,36 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
     const inJson = JSON.stringify(copy).slice(1, -1);
     expect(brief).toContain(`What is wrong in ![shot.png](${inJson})?`);
     expect(brief).toContain(`- ${inJson}`);
+    // The page's list of the task's runs names the run's files.
+    const listed = await service.http?.app.launches.runs(spaceId, { task });
+    expect(listed?.find((r) => r.id === run.id)?.files).toMatchObject([
+      { name: "shot.png", type: "application/octet-stream", size: shot.length },
+    ]);
 
     // The same request again is the same run; under the same ID with another file, it is refused.
     expect((await service.runs.queueTask(spaceId, asked)).id).toBe(run.id);
     const other = { ...(await publish(Buffer.from("Another file.\n"))), name: "shot.png" };
-    await expect(
-      service.runs.queueTask(spaceId, { ...asked, uploads: [other] }),
-    ).rejects.toMatchObject({ code: "request_id_conflict" });
+    for (const uploads of [[other], [{ ...asked.uploads[0], name: "renamed.png" }]]) {
+      await expect(
+        service.runs.queueTask(spaceId, { ...asked, uploads: uploads as typeof asked.uploads }),
+      ).rejects.toMatchObject({ code: "request_id_conflict" });
+    }
+
+    // A file lost from the space before its run starts: the run starts, and its brief says so.
+    const log = Buffer.from("A log, as fixture bytes.\n");
+    const next = await service.runs.queueTask(spaceId, {
+      task,
+      request: "And this one?",
+      uploads: [{ ...(await publish(log)), name: "app.log" }],
+      requestId: "runs-files-run-000002",
+    });
+    rmSync(storedPath(folder, createHash("sha256").update(log).digest("hex")));
     boxes.finish(run.id);
     expect(await service.runs.ended(spaceId, run.id)).toMatchObject({ state: "succeeded" });
+    said.length = 0;
+    await runUntil(service, spaceId, next.id, (r) => r.state !== "queued", "the next run");
+    expect(said.join("")).toContain("- app.log (not available: lost from this space)");
+    boxes.finish(next.id);
+    expect(await service.runs.ended(spaceId, next.id)).toMatchObject({ state: "succeeded" });
   }, 120_000);
 });

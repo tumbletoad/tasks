@@ -203,8 +203,9 @@ async function sameAsked(
   if (request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
   if (run.model !== asked.model || run.effort !== asked.effort) return false;
-  const sent = (asked.uploads ?? []).map((u) => u.sha256).join();
-  if (files.map((f) => f.sha256).join() !== sent) return false;
+  const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
+  const sent = JSON.stringify((asked.uploads ?? []).map(named));
+  if (JSON.stringify(files.map(named)) !== sent) return false;
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -980,9 +981,9 @@ export class RunService {
       return {
         command: () => {
           // The run's folder is there now: its tools file and the files the person attached go in
-          // before its program starts.
+          // before its program starts, and its brief says which of them are there.
           if (toolsFile !== undefined) this.#files.writePrivate(run.id, TOOLS_FILE, toolsFile);
-          if (space !== undefined) copyRunFiles(space, files);
+          const copied = space === undefined ? [] : copyRunFiles(space, files);
           this.#tickets.set(ticket, {
             space: lane.space,
             copy: served.copy,
@@ -994,7 +995,7 @@ export class RunService {
             this.#tickets.delete(ticket);
           };
           void lane.host.hosting(run.id).then(forget, forget);
-          return command;
+          return command(copied);
         },
       };
     }

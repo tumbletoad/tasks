@@ -123,8 +123,11 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     expect(copy).toMatchObject({ id: files[0], name: "shot.png", type: "image/png" });
     expect(copy["path"]).toBe(join(w.home, "state", "files", String(files[0]), "shot.png"));
     expect(readFileSync(String(copy["path"]))).toEqual(PNG);
-    // Asked again, the same copy.
+    // Asked again, the same copy; one someone changed is replaced by the file's own bytes.
     expect((await call("file.get", { file: files[0] }))["path"]).toBe(copy["path"]);
+    writeFileSync(String(copy["path"]), "changed");
+    expect((await call("file.get", { file: files[0] }))["path"]).toBe(copy["path"]);
+    expect(readFileSync(String(copy["path"]))).toEqual(PNG);
 
     // A file whose bytes the space lost is said as lost; its note keeps it by name.
     rmSync(storedPath(spaceFolder(), sha(TEXT)));

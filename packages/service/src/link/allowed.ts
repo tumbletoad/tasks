@@ -132,23 +132,26 @@ const TASK_GET: Spec = {
   notes: [NOTE],
   removed_notes: [NOTE],
 };
-const RUN: Spec = keep(
-  "id",
-  "state",
-  "reason",
-  "waiting",
-  "quiet_since",
-  "queued_at",
-  "started_at",
-  "ended_at",
-  "asked",
-  "outcome",
-  "answer",
-  "answer_final",
-  "answer_cut",
-  "refused",
-  "version",
-);
+const RUN: Spec = {
+  ...keep(
+    "id",
+    "state",
+    "reason",
+    "waiting",
+    "quiet_since",
+    "queued_at",
+    "started_at",
+    "ended_at",
+    "asked",
+    "outcome",
+    "answer",
+    "answer_final",
+    "answer_cut",
+    "refused",
+    "version",
+  ),
+  files: [FILE],
+};
 
 /** A task's row in a phone's feed: its own fields, never where it opens or its last agents. */
 export const FEED_TASK: Spec = {

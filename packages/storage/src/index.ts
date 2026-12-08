@@ -99,7 +99,7 @@ export {
 export { NODE_IO, type FileIo } from "./files.ts";
 // The files attached to notes and runs: a caller streams a file into the space's store, its
 // writer publishes it, and a reader copies one out.
-export { copyStored, receiveFile, storedPath } from "./attachments/store.ts";
+export { copyStored, hashFile, receiveFile, storedPath } from "./attachments/store.ts";
 export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,
