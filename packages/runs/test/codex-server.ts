@@ -140,6 +140,8 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
   const ids = new Map<unknown, unknown>();
   /** TTasks's own server as the client's thread/start named it. */
   let tasksServer: Json | undefined;
+  /** The service tier the client's thread/start asked for, which its answer reports as Codex does. */
+  let tier: unknown;
   const finalItems = new Set<unknown>();
   let thread: unknown;
   let turn: unknown;
@@ -201,6 +203,7 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
           const config = isObject(message["params"]) ? message["params"]["config"] : undefined;
           const entry = isObject(config) ? config["mcp_servers.ttasks"] : undefined;
           tasksServer = isObject(entry) ? entry : undefined;
+          tier = isObject(message["params"]) ? message["params"]["serviceTier"] : undefined;
         }
         if (method === scenario.stallAt) stalled = true;
         return true;
@@ -340,6 +343,9 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
       }
       if (message["method"] === "turn/completed") await heldWhile(scenario.holdWhile);
       const result = isObject(message["result"]) ? message["result"] : undefined;
+      if (typeof tier === "string" && result !== undefined && "serviceTier" in result) {
+        result["serviceTier"] = tier === "fast" ? "priority" : tier;
+      }
       if (scenario.startedFirst === true && isObject(result?.["thread"])) {
         send({ method: "thread/started", params: { thread: result["thread"] } });
       }

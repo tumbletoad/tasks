@@ -448,7 +448,12 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     });
     expect(events).toContainEqual({ kind: "native-id", id: SESSION });
     // The model Claude Code names at its start is the one the run's thread names.
-    expect(events).toContainEqual({ kind: "model", model: "fixture-model-1", effort: null });
+    expect(events).toContainEqual({
+      kind: "model",
+      model: "fixture-model-1",
+      effort: null,
+      fast: false,
+    });
     // The work settles before anything is closed; closing the input is what lets the program exit.
     expect(await openAtSettle).toBe(true);
     await fake.inputEnded;
@@ -492,6 +497,14 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     );
     expect(full).not.toContain("--model");
     expect(full).not.toContain("--effort");
+    // The options a run switches are settings of the run, on or off over the person's own.
+    const options = claudeArgs({
+      permission: "full-access",
+      options: { fast: true, ultracode: false },
+    });
+    const at = options.indexOf("--settings");
+    expect(JSON.parse(options[at + 1] ?? "")).toEqual({ fastMode: true, ultracode: false });
+    expect(full).not.toContain("--settings");
     const file = JSON.parse(
       claudeToolsFile({
         command: "/opt/ttasks/bin/ttasks",

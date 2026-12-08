@@ -860,8 +860,12 @@ export class RunHost {
       this.#evidence(flow, { native_id: event.id });
     } else if (event.kind === "model" && !flow.modelSeen) {
       flow.modelSeen = true;
-      const { model, effort } = event;
-      this.#evidence(flow, { model, ...(effort === null ? {} : { effort }) });
+      const { model, effort, fast } = event;
+      this.#evidence(flow, {
+        model,
+        ...(effort === null ? {} : { effort }),
+        ...(fast === null ? {} : { fast: fast ? "on" : "off" }),
+      });
     }
   }
 
