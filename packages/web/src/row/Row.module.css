@@ -436,10 +436,8 @@ a.source:hover {
   fill: currentColor;
 }
 
-/* The launch tile: the instance's monogram in a small box whose 1 px outline is its ring colour,
-   muted. A 30 x 24 target around an 18 px box. */
+/* The launch tile: the instance's app mark in a small box. A 30 x 24 target around an 18 px box. */
 .tile {
-  --k-ring: var(--k-control);
   position: relative;
   display: grid;
   place-items: center;
@@ -448,15 +446,16 @@ a.source:hover {
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 0.75rem;
   color: var(--k-text-2);
   cursor: pointer;
 }
 
-/* At rest the tile's outline is neutral, so an agent's colour never reads as a row's state; it
-   shows the agent's colour on hover, on focus and while its run works. */
+.tile [data-mark] {
+  position: relative;
+  width: 12px;
+  height: 12px;
+}
+
 .tile::before {
   content: "";
   position: absolute;
@@ -466,37 +465,8 @@ a.source:hover {
   transition: background-color var(--k-quick) var(--k-quick-ease);
 }
 
-.tile:is(:hover, :focus-visible, [data-state="running"])::before {
-  box-shadow: inset 0 0 0 1px var(--k-ring);
-}
-
 .tile:hover::before {
   background: var(--k-bg);
-}
-
-.tile[data-ring="1"] {
-  --k-ring: var(--k-slot-1);
-}
-.tile[data-ring="2"] {
-  --k-ring: var(--k-slot-2);
-}
-.tile[data-ring="3"] {
-  --k-ring: var(--k-slot-3);
-}
-.tile[data-ring="4"] {
-  --k-ring: var(--k-slot-4);
-}
-.tile[data-ring="5"] {
-  --k-ring: var(--k-slot-5);
-}
-.tile[data-ring="6"] {
-  --k-ring: var(--k-slot-6);
-}
-.tile[data-ring="7"] {
-  --k-ring: var(--k-slot-7);
-}
-.tile[data-ring="8"] {
-  --k-ring: var(--k-slot-8);
 }
 
 .tile[data-state="opening"]::after,

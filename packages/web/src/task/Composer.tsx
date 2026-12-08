@@ -47,6 +47,7 @@ import {
 } from "react-aria-components";
 import { requestId } from "../api.ts";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { useMachine } from "../app/machine.ts";
@@ -218,15 +219,12 @@ export function AgentMenu({
                     key={instance.key}
                     id={instance.key}
                     className={styles.agent}
-                    data-ring={instance.ring}
                     data-current={
                       choices.length > 0 && instance.key === current.key ? "" : undefined
                     }
                     textValue={name(instance)}
                   >
-                    <span className={styles.glyph} aria-hidden="true">
-                      {instance.glyph}
-                    </span>
+                    <AppMark target={instance.target} app={instance.app} />
                     <span>{name(instance)}</span>
                     {why === undefined ? null : <span className={styles.why}>{why}</span>}
                     {choices.length === 0 ? null : (
@@ -853,7 +851,6 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
               data-part="open"
               data-default=""
               data-state={tileState(busy, first.key)}
-              data-ring={first.ring}
               data-instance={first.key}
               aria-disabled={held(first) !== undefined}
               aria-label={openName(first)}
@@ -870,9 +867,7 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
                 if (event.key === "Enter" && event.repeat) event.preventDefault();
               }}
             >
-              <span className={styles.glyph} aria-hidden="true">
-                {first.glyph}
-              </span>
+              <AppMark target={first.target} app={first.app} className={styles.glyph} />
               {/* Both labels hold the button's width: reading that a session runs never moves
                   the buttons after it under a press. */}
               <span className={styles.label}>
@@ -931,7 +926,6 @@ export function Composer({ task, busy, instances, last, cannot, actions }: Compo
               type="button"
               className={styles.button}
               data-part="run"
-              data-ring={choice.instance.ring}
               aria-label={t("composer.run", { label: choiceLabel(choice) })}
               aria-disabled={runningFrom}
               aria-keyshortcuts={ariaKeys(runKeys, mac)}

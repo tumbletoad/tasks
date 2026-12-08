@@ -111,6 +111,7 @@ import {
   type T3Activity,
   type T3Route,
   type T3Unavailable,
+  type TargetId,
 } from "@ttasks/launch";
 import { errorCode, errorType } from "../hub/crash.ts";
 import type { Logger } from "../hub/log.ts";
@@ -132,7 +133,6 @@ import {
   codexHomeOf,
   COPY,
   COPY_INSTANCE,
-  glyphOf,
   LaunchFolderUnavailable,
   LaunchFolderUnmarked,
   LaunchUnavailable,
@@ -144,7 +144,6 @@ import {
   type OpenTaskResult,
 } from "./open.ts";
 
-/** An instance as the page draws its tile: a key, a label, a monogram and a ring slot. */
 /**
  * An agent app that is busy with a task on this machine: an Open of it is on its way, or a session
  * of it runs. The page holds Open while one is opening and offers another while one runs.
@@ -162,10 +161,8 @@ export interface LaunchInstance {
   readonly app: string;
   /** Its name as every place shows it (instanceNames): "Codex", or "Codex · work" beside another. */
   readonly label: string;
-  /** A neutral monogram: "Cx". */
-  readonly glyph: string;
-  /** One of the eight ring slots. */
-  readonly ring: number;
+  /** Its app's target: "codex-cli". */
+  readonly target: TargetId;
   /** How Open opens it here; absent when it cannot, and it only runs in the background. */
   readonly route?: Route;
 }
@@ -718,12 +715,11 @@ export class LaunchService {
       .map((instance) => ({ ...instance, app: appName(instance) }));
     const names = instanceNames(named);
     const nameOf = (id: string) => names[named.findIndex((n) => n.id === id)];
-    return shown.map(({ instance, route }, i) => ({
+    return shown.map(({ instance, route }) => ({
       key: instance.id,
       app: appName(instance),
       label: nameOf(instance.id) ?? instance.label,
-      glyph: glyphOf(instance),
-      ring: (i % 8) + 1,
+      target: instance.target,
       ...(route === undefined ? {} : { route }),
     }));
   }

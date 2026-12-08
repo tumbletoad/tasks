@@ -41,7 +41,9 @@ import {
   type Route,
 } from "@ttasks/contracts/launches";
 import {
+  CUSTOM_TARGET_ID,
   INSTANCE_KEY,
+  isBuiltInTarget,
   LAUNCH_ID,
   TASK_ID,
   TERMINAL_APPS,
@@ -281,8 +283,6 @@ export interface UiReceipt {
 /** A note's entry reference, as a launch's evidence names its request. */
 const NOTE_REF = /^n[1-9][0-9]{0,5}$/u;
 
-const MONOGRAM = /^[A-Za-z0-9]{1,2}$/;
-
 /** The port's instances, checked: an entry that is not one is left out, never guessed. */
 function checkInstances(list: readonly UiInstance[]): UiInstance[] {
   const seen = new Set<string>();
@@ -296,10 +296,7 @@ function checkInstances(list: readonly UiInstance[]): UiInstance[] {
       item.label.length > 40 ||
       typeof item.app !== "string" ||
       item.app.length > 40 ||
-      !MONOGRAM.test(item.glyph) ||
-      !Number.isInteger(item.ring) ||
-      item.ring < 1 ||
-      item.ring > 8 ||
+      !(isBuiltInTarget(item.target) || CUSTOM_TARGET_ID.test(item.target)) ||
       (item.route !== undefined && !isRoute(item.route)) ||
       (item.route === undefined && item.runs !== true)
     ) {
@@ -310,8 +307,7 @@ function checkInstances(list: readonly UiInstance[]): UiInstance[] {
       key: item.key,
       app: item.app,
       label: item.label,
-      glyph: item.glyph,
-      ring: item.ring,
+      target: item.target,
       ...(item.route === undefined ? {} : { route: item.route }),
       ...(item.runs === true ? { runs: true } : {}),
       ...(item.runs === true && item.models !== undefined ? { models: item.models } : {}),

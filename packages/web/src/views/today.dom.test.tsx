@@ -457,7 +457,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({
       ...snapshot([...TASKS, asking]),
-      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     });
     await settle();
     const needs = document.querySelector<HTMLElement>('[data-part="today-questions"]');
@@ -762,7 +762,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({
       ...snapshot(TASKS),
-      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     });
     const crash = TASKS[1] as TaskRow;
     apply(
@@ -785,7 +785,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({
       ...snapshot(TASKS),
-      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     });
     // Two sessions of one instance, each changing a task: one name.
     apply(

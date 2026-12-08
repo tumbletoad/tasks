@@ -20,8 +20,7 @@ const CLAUDE: Instance = {
   key: "claude",
   app: "Claude Code",
   label: "Claude Code · work",
-  glyph: "Cc",
-  ring: 1,
+  target: "claude-cli",
   route: "terminal",
 };
 
@@ -220,8 +219,7 @@ describe("[A4.3.4.1.t3.open] a T3 Code launch's entry brings its thread up in T3
                 key: "t3",
                 app: "T3 Code",
                 label: "T3 Code",
-                glyph: "T3",
-                ring: 2,
+                target: "t3",
                 route: "t3-mcp",
               },
             ]}
@@ -345,13 +343,12 @@ describe("[A5.while-away.web.thread-older] Earlier shows what the page holds, th
 });
 
 describe("[A5.web.actor-names] the thread names an agent as the person knows it, from the labels real connections record", () => {
-  test("a note of a launched session and a log entry of the instance's tools by its label and monogram, a shell's as Agent, and who corrected one", () => {
+  test("a note of a launched session and a log entry of the instance's tools by its label and app mark, a shell's as Agent, and who corrected one", () => {
     const codex: Instance = {
       key: "codex-work",
       app: "Codex",
       label: "Codex · work",
-      glyph: "Cx",
-      ring: 4,
+      target: "codex-cli",
     };
     const session = "agent:codex-work:se_0123456789abcdefghjkmnpq";
     const notes: DetailNote[] = [
@@ -379,15 +376,15 @@ describe("[A5.web.actor-names] the thread names an agent as the person knows it,
     });
     expect(
       entries().map((e) => [
-        e.querySelector("[aria-hidden='true']")?.textContent,
-        e.dataset["ring"],
+        e.querySelector("[data-mark]")?.getAttribute("data-mark") ??
+          e.querySelector("[aria-hidden='true']")?.textContent,
         e.querySelector("[dir='auto']")?.textContent,
         e.querySelector("[data-part='edited']")?.textContent,
       ]),
     ).toEqual([
-      ["Cx", "4", "Codex · work", undefined],
-      ["A", undefined, "Agent", undefined],
-      ["Cx", "4", "Codex · work", "edited by Codex · work"],
+      ["openai", "Codex · work", undefined],
+      ["A", "Agent", undefined],
+      ["openai", "Codex · work", "edited by Codex · work"],
     ]);
     expect(host.textContent).not.toContain("agent:");
   });
