@@ -84,6 +84,35 @@ export const RunIcon = () => (
   </Icon>
 );
 
+/** A task's status: a ring, the check circle's shape. */
+export const StatusIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="6.5" />
+  </Icon>
+);
+
+/** A priority: a flag. */
+export const FlagIcon = () => (
+  <Icon>
+    <path d="M6 20.5v-16M6 4.5h10.5l-2 4 2 4H6" />
+  </Icon>
+);
+
+/** An effort: three bars rising. */
+export const EffortIcon = () => (
+  <Icon>
+    <path d="M7 18v-3M12 18v-6.5M17 18V8" />
+  </Icon>
+);
+
+/** A due date: a calendar page. */
+export const CalendarIcon = () => (
+  <Icon>
+    <rect x="4.5" y="5.5" width="15" height="14" rx="2" />
+    <path d="M4.5 10h15M9 3.5v4M15 3.5v4" />
+  </Icon>
+);
+
 /** The late due's clock glyph: late and due-soon differ by text and by this shape. */
 export const ClockIcon = () => (
   <Icon>

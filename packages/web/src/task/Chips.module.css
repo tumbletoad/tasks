@@ -1,0 +1,417 @@
+/*
+ * The task's window, in one column: the reference that ends the header's path, the tools before
+ * the menu, and the row of fact chips under the title. A chip is the pickers' pill at its own
+ * width (Picker.module.css); the row wraps on a narrow window. Tokens only.
+ */
+
+/* Under the title and the brief, with the text's indent. */
+.facts {
+  --pill-width: auto;
+  margin-top: 10px;
+}
+
+.facts[hidden] {
+  display: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A fact that only reads. */
+.still {
+  cursor: default;
+}
+
+/* A priority in its hue, as the rows' circles show it (priority.module.css sets the hue). */
+.tinted {
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--ring);
+  color: var(--ring);
+}
+
+.tinted svg {
+  color: inherit;
+}
+
+/* Reopen, Restore, Move to Open: the way back, in the accent, beside the status. */
+.back {
+  color: var(--k-accent);
+  font-weight: 500;
+}
+
+.back:hover {
+  background: var(--k-hover);
+}
+
+/* Who the task waits on: a field in a chip. */
+.field {
+  width: auto;
+  cursor: text;
+}
+
+.field > input {
+  width: 14ch;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+.field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--k-focus);
+}
+
+.unsaved:empty {
+  display: none;
+}
+
+.unsaved {
+  margin-top: 6px;
+}
+
+/* A chip's choices. */
+.menu {
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 32px));
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 10px;
+  background: var(--k-raised);
+  color: var(--k-text);
+}
+
+.menu [role="menu"] {
+  display: grid;
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-focused] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.item[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.item[aria-checked="true"] {
+  color: var(--k-text);
+  font-weight: 600;
+}
+
+.item > svg {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--k-accent);
+}
+
+.words {
+  display: grid;
+  min-width: 0;
+}
+
+/* What an effort level means, under its name. */
+.tip {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--k-muted);
+}
+
+/* The folder: its icon, which chooses, and its path, which copies. Never wider than the row. */
+.folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 10px 0 4px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--k-line-strong);
+  font-size: 0.8125rem;
+}
+
+.folderIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--k-muted);
+}
+
+button.folderIcon {
+  cursor: pointer;
+}
+
+button.folderIcon:hover,
+button.folderIcon[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+button.folderIcon:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+/* The path on one line: the folders above give way first, cut in the middle; the last stays. */
+.path {
+  display: flex;
+  min-width: 0;
+  font-family: var(--k-font-mono);
+  font-variant-ligatures: none;
+  font-size: 0.75rem;
+  color: var(--k-text);
+  white-space: pre;
+  cursor: copy;
+  user-select: text;
+}
+
+.path[data-muted] {
+  color: var(--k-muted);
+}
+
+.path:hover .tail,
+.path:hover .head {
+  text-decoration: underline;
+  text-decoration-color: var(--k-line-strong);
+  text-underline-offset: 3px;
+}
+
+.path:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+.head {
+  flex: 0 1 auto;
+  min-width: 1.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quiet {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--k-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The task's reference at the path's end: a button that moves the task, a little apart. Its
+   data-part lifts it over the path's rules for links. */
+.ref[data-part] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  overflow: visible;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--k-text);
+}
+
+button.ref[data-part] {
+  padding-inline-end: 4px;
+  background: var(--k-sunken);
+  box-shadow: inset 0 0 0 1px var(--k-line);
+  cursor: pointer;
+}
+
+button.ref[data-part]:hover,
+button.ref[data-part][aria-expanded="true"] {
+  background: var(--k-hover);
+  text-decoration: none;
+}
+
+button.ref[data-part][data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+button.ref > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--k-muted);
+}
+
+/* Open in an agent app, in the header: its agent's mark and name, then the menu of the others. */
+.openSplit {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-end: 2px;
+}
+
+.open,
+.openOther {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+}
+
+.open {
+  gap: 8px;
+  min-width: 0;
+  padding: 0 6px 0 8px;
+  border-radius: 6px 0 0 6px;
+}
+
+.openOther {
+  justify-content: center;
+  width: 22px;
+  padding: 0;
+  border-radius: 0 6px 6px 0;
+  color: var(--k-muted);
+}
+
+.openOther > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Alone, without the others' menu, Open has its own corners. */
+.open:last-child {
+  border-radius: 6px;
+}
+
+.open:hover,
+.openOther:hover,
+.openOther[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.open[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.open:focus-visible,
+.openOther[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.glyph {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 3px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--k-ring, var(--k-control));
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 0.75rem;
+}
+
+.open[data-state="running"] .glyph {
+  box-shadow: inset 0 0 0 1px var(--k-accent);
+  color: var(--k-accent);
+}
+
+.open[data-ring="1"] {
+  --k-ring: var(--k-slot-1);
+}
+.open[data-ring="2"] {
+  --k-ring: var(--k-slot-2);
+}
+.open[data-ring="3"] {
+  --k-ring: var(--k-slot-3);
+}
+.open[data-ring="4"] {
+  --k-ring: var(--k-slot-4);
+}
+.open[data-ring="5"] {
+  --k-ring: var(--k-slot-5);
+}
+.open[data-ring="6"] {
+  --k-ring: var(--k-slot-6);
+}
+.open[data-ring="7"] {
+  --k-ring: var(--k-slot-7);
+}
+.open[data-ring="8"] {
+  --k-ring: var(--k-slot-8);
+}
+
+.label {
+  display: inline-grid;
+  min-width: 0;
+}
+
+.label > * {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label > [data-off] {
+  visibility: hidden;
+}
+
+/* A phone: Open is its agent's mark, so the path keeps its room. */
+@media (max-width: 719px) {
+  .label {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .glyph,
+  .folder,
+  button.ref[data-part] {
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+}

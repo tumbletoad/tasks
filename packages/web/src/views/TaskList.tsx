@@ -24,7 +24,7 @@ import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { starChange, statusChange, triageChange } from "../edit/change.ts";
 import { useEditState, useEdits } from "../edit/useEdits.ts";
-import { askFor, savedWords } from "../task/composer.ts";
+import { askFor } from "../task/composer.ts";
 import {
   areaSlots,
   groupTasks,
@@ -899,21 +899,19 @@ export function TaskList({
       // Open (`launch.open`). A link whose app may drop the brief (Claude Desktop, the Codex
       // app) puts it on the clipboard too.
       // A folder whose marker says it may be another one opens only when the person says so: the
-      // toast asks, and its action opens it there and marks it. The composer's words stay in its
-      // field until then. Once the service saved them on the task the field clears, as for Note.
-      // An Open without an answer may have saved them and opened: until the service answers, the
-      // same Open (task, instance and what it carries, "Open anyway" included) carries the same
-      // request ID, also after a reload and from another tab, so it neither saves the words twice
-      // nor opens a second window. An Open the service answers with a session that already runs
+      // toast asks, and its action opens it there and marks it. An Open without an answer may have
+      // opened: until the service answers, the same Open (task, instance and what it carries,
+      // "Open anyway" included) carries the same request ID, also after a reload and from another
+      // tab, so it does not open a second window. An Open the service answers with a session that already runs
       // starts nothing: the read of busy shows it Running.
       open: (
         task: TaskRow,
         instance: Instance,
-        { text, draft, request, another = false, run }: OpenWith = {},
+        { request, another = false, run }: OpenWith = {},
       ) => {
         const key = `open\n${task.id}\n${instance.key}`;
         const name = openName(live.spaceId ?? "", task.id, instance.key);
-        const asked = openAsked(another, text, request, run);
+        const asked = openAsked(another, request, run);
         const launch = (markFolder: boolean): Promise<Receipt | undefined> => {
           watched.current.add(task.id);
           const id = unansweredOpens.idFor(name, asked);
@@ -921,7 +919,6 @@ export function TaskList({
             .openLaunch(task.id, instance.key, id, {
               markFolder,
               another,
-              ...(text === undefined ? {} : { text }),
               ...(request === undefined ? {} : { request }),
               ...(run === undefined ? {} : { run }),
             })
@@ -931,10 +928,6 @@ export function TaskList({
               refuse(task.id, undefined);
               shown(task, receipt);
               loadBusy();
-              const space = live.spaceId;
-              if (text !== undefined && space !== undefined && opened.note !== undefined) {
-                savedWords(space, task.id, draft ?? text);
-              }
               return (await answers.opened(opened, instance)) ? receipt : undefined;
             })
             .catch((error: unknown) => {
@@ -990,13 +983,10 @@ export function TaskList({
       },
       // Copy: the pointer brief, as a launch of its own whose reference an agent redeems.
       // Shift+Copy: the context pack, for an app without the tools.
-      copy: (task, pack = false, text) => {
+      copy: (task, pack = false) => {
         watched.current.add(task.id);
         return api
-          .openLaunch(task.id, undefined, requestId(), {
-            pack,
-            ...(text === undefined ? {} : { text }),
-          })
+          .openLaunch(task.id, undefined, requestId(), { pack })
           .then(({ receipt, copy }) => {
             shown(task, receipt);
             return copy === undefined ? false : toClipboard(copy, pack);

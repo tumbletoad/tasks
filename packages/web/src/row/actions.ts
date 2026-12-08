@@ -10,11 +10,7 @@ export type AskField = "brief" | "description" | "sources" | "outcome" | "learni
 
 /** What an Open carries besides its task and instance. */
 export interface OpenWith {
-  /** The composer's words, the launch's request. */
-  readonly text?: string;
-  /** The composer's draft they came from, let go once the words are on the task. */
-  readonly draft?: string;
-  /** A note of the person's already on the task, the launch's request in place of `text`. */
+  /** A note of the person's on the task: the launch's request. */
   readonly request?: string;
   /** A second session, although the app runs the task here. */
   readonly another?: boolean;
@@ -30,8 +26,8 @@ export interface RowActions {
    */
   readonly show: (task: Pick<TaskRow, "ref">, how?: "rename") => void;
   /**
-   * Open the task in an instance, with the composer's `text` as the request, which is saved on the
-   * task, or with `request`, a note of the person's already there: the receipt of the launch the
+   * Open the task in an instance, with a note of the person's as the request when `carried` names
+   * one: the receipt of the launch the
    * service recorded or returned, or undefined when it recorded none or the brief an app takes by
    * paste did not reach the clipboard. Without `another`, an app that runs the task here already
    * gives that session; with it, a second one starts.
@@ -41,11 +37,8 @@ export interface RowActions {
     instance: Instance,
     carried?: OpenWith,
   ) => Promise<Receipt | undefined>;
-  /**
-   * Copy the pointer brief, or with `pack` (Shift+Copy) the context pack, with the
-   * composer's `text`. True once it is on the clipboard.
-   */
-  readonly copy: (task: TaskRow, pack?: boolean, text?: string) => Promise<boolean>;
+  /** Copy the pointer brief, or with `pack` (Shift+Copy) the context pack. True once copied. */
+  readonly copy: (task: TaskRow, pack?: boolean) => Promise<boolean>;
   /** Shows the task's folder in the file manager of the computer the service runs on. */
   readonly folder: (task: TaskRow) => void;
   /** A read shows the task's folder changed since an Open was refused on it: the refusal is over. */

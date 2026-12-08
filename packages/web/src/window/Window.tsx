@@ -2,10 +2,10 @@
 // behind it, so its scroll, its rows and its focus are where they were when the window closes.
 // Below 720 px the window is the whole screen.
 //
-// `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, which a task fills today and a
-// routine and a project later: a header with the path, a menu and Close, a heading under it, the
-// main column, and the properties in one narrow column beside it (behind Details on a phone), with a
-// foot fixed under the main column. A window with parts of its own (Settings) has a navigation
+// `WindowOverlay` is the overlay; `WindowFrame` the layout inside it: a header with the path, the
+// window's tools and Close, a heading under it, the main column, and the properties in one narrow
+// column beside it (behind Details on a phone), with a foot fixed under the main column. A task's
+// window has no properties column: its facts stand with its heading, and its text takes the width. A window with parts of its own (Settings) has a navigation
 // column on the left instead of the properties; on a phone it shows either that column or the main
 // one. The frame does not know it sits in an overlay.
 import {
@@ -141,7 +141,7 @@ export interface WindowFrameProps {
   readonly path: ReactNode;
   /** The way back to what the window showed before it, when it followed a link. */
   readonly back?: { readonly label: string; readonly go: () => void } | undefined;
-  /** The rare actions: a menu button. */
+  /** The window's own actions before Close: its tools, then a menu of the rare ones. */
   readonly menu?: ReactNode;
   readonly onClose: () => void;
   /** Before the heading, such as a check box. */

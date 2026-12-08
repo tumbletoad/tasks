@@ -1,7 +1,7 @@
 /*
  * The window over the page. From 720 px: a fixed size, the header across the top, the heading and the
  * main column on the left with the foot fixed under it, the properties in one 336 px column on the
- * right. Only the main column and the properties scroll, each in itself, so nothing that grows
+ * right; a window without properties (a task's) is one column. Only the main column and the properties scroll, each in itself, so nothing that grows
  * moves what is being read. Below 720 px: the whole screen, one scrolling column, the header stuck
  * to the top and the foot to the bottom, the properties behind Details under the heading. A window
  * with a navigation column has it on the left instead of the properties, and on a phone shows either
@@ -67,6 +67,16 @@
     "main side"
     "foot side";
   height: 100%;
+}
+
+/* One column, the text across the window's whole width: a window without properties. */
+.frame:not(:has(> .side, > .nav)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "head"
+    "title"
+    "main"
+    "foot";
 }
 
 .frame:has(> .nav) {

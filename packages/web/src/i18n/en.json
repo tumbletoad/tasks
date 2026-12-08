@@ -295,7 +295,6 @@
   "row.openInT3": "Open in T3",
   "row.openReadOnly": "Nothing was opened: {why}.",
   "row.openUnanswered": "{product} did not answer, so {label} may be opening. Press Open again to be sure: it does not open twice.",
-  "row.openedEarlier": "{label} already had this task open or opening. What you typed is saved on the task as a note.",
   "row.openedWithout": "Opened in {label} without {what}, which this way of opening cannot carry. A terminal can, where one is set up: see {cli} doctor.",
   "row.briefSent": "{label} got the prompt sent: this version cannot hold it in its prompt box for you to send. Update it to choose the model first.",
   "row.leftOut": "{what, select, arguments {your extra arguments} environment {your environment variables} home {the account you chose for it} other {your {what} setting}}",
@@ -458,6 +457,7 @@
   "place.repo": " [{repo}]",
   "place.repoTip": "The Git repository in this folder",
   "place.copy": "Copy path",
+  "place.copyPath": "{path}: copy the path",
   "place.show": "Open in the file manager",
   "place.copied": "Path copied",
 
@@ -469,9 +469,6 @@
   "fact.due": "Due",
   "fact.dueAt": "{date}, {time}",
   "fact.areaProject": "{area} › {project}",
-  "fact.created": "Created",
-  "fact.createdValue": "{date} · {age}",
-  "fact.createdToday": "today",
 
   "status.open": "Open",
   "status.waiting": "Waiting",
@@ -496,6 +493,7 @@
   "window.copyLink": "Copy link",
   "window.linkCopied": "Link copied",
   "window.path": "Where it is",
+  "window.move": "{ref}: move to another project",
   "window.back": "Back to {title}",
   "window.details": "Details",
   "window.hideDetails": "Hide details",
@@ -1076,6 +1074,8 @@
 
   "fact.control": "{label}, {value}",
   "fact.noDate": "No date",
+  "fact.noPriority": "No priority",
+  "fact.noEffort": "No effort",
   "fact.moveTo": "Move to {status}",
   "fact.waitingPlaceholder": "Who or what",
 
@@ -1206,6 +1206,8 @@
   "folder.change": "Change",
   "folder.changeOwn": "Change this task's folder",
   "folder.chooseOwn": "Choose a folder for this task",
+  "folder.chooseAnother": "Choose another folder",
+  "folder.noFolder": "No folder",
   "folder.clear": "Clear",
   "folder.forProject": "Folder for {project}",
   "folder.forTask": "Folder for {ref}",
