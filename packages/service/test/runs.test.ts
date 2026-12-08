@@ -984,7 +984,14 @@ describe("[A1.5.attachments.run] a run's request brings the person's files into 
       requestId: "runs-files-run-000001",
     };
     const run = await service.runs.queueTask(spaceId, asked);
-    await runUntil(service, spaceId, run.id, (r) => r.state !== "queued", "the run");
+    // `starting` lands before the files are copied; the agent starts after them.
+    await runUntil(
+      service,
+      spaceId,
+      run.id,
+      (r) => r.state !== "queued" && r.state !== "starting",
+      "the run",
+    );
     const copy = join(stateOf(home), RUNS_FOLDER, run.id, "files", "shot.png");
     expect(readFileSync(copy)).toEqual(shot);
     // The request names the file where the person put it, by its copy; the list names it too.
