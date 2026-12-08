@@ -128,16 +128,23 @@ test.describe("[S2.tree.web.walk] a tree space tells a person where each task is
       // is in its label and its tip.
       const shown = await openButton.evaluate((button) => {
         const box = button.getBoundingClientRect();
-        const words = [...button.querySelectorAll("span")].filter(
+        const mark = button.querySelector("[data-mark]")?.getBoundingClientRect();
+        const words = [...button.querySelectorAll("span:not([data-mark])")].filter(
           (span) => span.getClientRects().length > 0 && span.children.length === 0,
         );
         return {
-          words: words.map((span) => span.getAttribute("aria-hidden")),
+          words: words.length,
           inside: box.left >= 0 && box.right <= window.innerWidth,
-          cut: words.some((span) => span.scrollWidth > span.clientWidth + 1),
+          mark:
+            mark !== undefined &&
+            mark.width > 0 &&
+            mark.left >= box.left &&
+            mark.right <= box.right &&
+            mark.top >= box.top &&
+            mark.bottom <= box.bottom,
         };
       });
-      expect(shown).toEqual({ words: ["true"], inside: true, cut: false });
+      expect(shown).toEqual({ words: 0, inside: true, mark: true });
       await picture(page, "walk-open-button-390.png");
     } finally {
       await context.close();

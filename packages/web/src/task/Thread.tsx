@@ -447,7 +447,6 @@ export function Thread({
       key: `c:${like}:${String(count)}`,
       at: Date.parse(change.at),
       who: actorShown(change.by, instances, t).who,
-      // A change's line has its dot, not a mark.
       mark: { letters: "" },
       text: "",
       markdown: false,
