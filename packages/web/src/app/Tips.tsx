@@ -84,9 +84,14 @@ export function Tips() {
       const element = tipOf(event.target);
       if (element !== undefined && element === event.target && element.matches(":focus-visible")) {
         show(element, 0, true);
-      } else hide();
+      } else if (element === undefined || element !== current) hide();
+      // Else the focus follows the mouse onto what it rests on, as in a menu: its label still comes.
     };
-    const onBlur = () => {
+    const onBlur = (event: FocusEvent) => {
+      if (tipOf(event.target) === current) hide();
+    };
+    // A press is an answer: the label of what was pressed goes.
+    const onPress = () => {
       hide();
     };
     const onKey = (event: KeyboardEvent) => {
@@ -106,6 +111,7 @@ export function Tips() {
     };
     document.addEventListener("pointerover", onOver);
     document.addEventListener("focusin", onFocus);
+    document.addEventListener("pointerdown", onPress, true);
     document.addEventListener("focusout", onBlur);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("scroll", onScroll, true);
@@ -113,6 +119,7 @@ export function Tips() {
       clearTimeout(timer);
       document.removeEventListener("pointerover", onOver);
       document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("focusout", onBlur);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("scroll", onScroll, true);

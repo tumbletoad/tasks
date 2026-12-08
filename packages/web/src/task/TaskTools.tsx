@@ -7,6 +7,7 @@
 // button's. While the app runs the task here the button says it opens another session.
 import { useContext, useMemo, useState } from "react";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { useMachine } from "../app/machine.ts";
 import { useToast } from "../app/frame.ts";
@@ -30,7 +31,7 @@ import type { TaskRow } from "@ttasks/client/store";
 import { AgentMenu } from "./Composer.tsx";
 import css from "./Chips.module.css";
 
-const styles = classes(css, ["open", "openSplit", "openOther", "glyph", "label"]);
+const styles = classes(css, ["open", "openSplit", "openOther", "label"]);
 
 /** Open as the window offers it: the agent it opens in, and how it opens in each. */
 export interface Opener {
@@ -164,7 +165,6 @@ export function TaskTools({
             className={styles.open}
             data-part="open"
             data-state={opener.state(first)}
-            data-ring={first.ring}
             data-instance={first.key}
             aria-disabled={held(first) !== undefined}
             aria-keyshortcuts={ariaKeys(keysOf("open-first", singleKeys), mac)}
@@ -181,9 +181,7 @@ export function TaskTools({
               if (event.key === "Enter" && event.repeat) event.preventDefault();
             }}
           >
-            <span className={styles.glyph} aria-hidden="true">
-              {first.glyph}
-            </span>
+            <AppMark target={first.target} app={first.app} />
             {/* Both labels hold the button's width: reading that a session runs never moves the
                 tools after it. */}
             <span className={styles.label} aria-hidden="true">

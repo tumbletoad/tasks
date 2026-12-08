@@ -357,50 +357,6 @@ button.ref > svg {
   outline-offset: -2px;
 }
 
-.glyph {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  min-width: 22px;
-  height: 18px;
-  padding: 0 3px;
-  border-radius: 5px;
-  box-shadow: inset 0 0 0 1px var(--k-ring, var(--k-control));
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 0.75rem;
-}
-
-.open[data-state="running"] .glyph {
-  box-shadow: inset 0 0 0 1px var(--k-accent);
-  color: var(--k-accent);
-}
-
-.open[data-ring="1"] {
-  --k-ring: var(--k-slot-1);
-}
-.open[data-ring="2"] {
-  --k-ring: var(--k-slot-2);
-}
-.open[data-ring="3"] {
-  --k-ring: var(--k-slot-3);
-}
-.open[data-ring="4"] {
-  --k-ring: var(--k-slot-4);
-}
-.open[data-ring="5"] {
-  --k-ring: var(--k-slot-5);
-}
-.open[data-ring="6"] {
-  --k-ring: var(--k-slot-6);
-}
-.open[data-ring="7"] {
-  --k-ring: var(--k-slot-7);
-}
-.open[data-ring="8"] {
-  --k-ring: var(--k-slot-8);
-}
-
 .label {
   display: inline-grid;
   min-width: 0;
@@ -425,7 +381,6 @@ button.ref > svg {
 }
 
 @media (forced-colors: active) {
-  .glyph,
   .folder,
   button.ref[data-part] {
     border: 1px solid ButtonText;
