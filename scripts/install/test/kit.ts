@@ -775,9 +775,11 @@ export function runProgram(
   args: readonly string[],
   env: Record<string, string | undefined> = {},
 ): Ran {
+  // stdin is the null device: Node's stdin pipe is a socket on macOS, which `script` stops on.
   const result = spawnSync(file, args, {
     env: testEnv(env),
     encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
     timeout: 300_000,
   });

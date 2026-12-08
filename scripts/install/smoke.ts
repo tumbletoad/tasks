@@ -13,10 +13,11 @@
 //      install carries it: one more install, whose own service is asked for the Agents page's
 //      picture, from what the core read, with a decoy `ttam` and `ttam-core` first on the PATH that
 //      leave a mark if anything starts them. The page's own reader decodes a picture; About names
-//      the pinned build as the running monitor's; nothing started a decoy. After `ttasks uninstall` the core is gone, and the decoys and a TTAM
-//      settings file in the home folder are as they were. On Windows the runners are elevated,
-//      where the service refuses to run. The core reads the runner's agent apps, of which there
-//      are none, and no file of TTasks's holds a provider's,
+//      the pinned build as the running monitor's; nothing started a decoy. After `ttasks uninstall`
+//      at a terminal the core is gone, and the decoys and a TTAM settings file in the home folder
+//      are as they were. On Windows the runners are elevated, where the service refuses to run.
+//      The core reads the runner's agent apps, of which there are none, and no file of TTasks's
+//      holds a provider's,
 //   5. the command that runs the installed acceptance next: pnpm accept smoke --installed <work>/home.
 // <work> must not exist: it is made user-only (on Windows: this user, SYSTEM and Administrators
 // alone, so the roots in it are trusted) and left in place for the acceptance.
@@ -151,7 +152,15 @@ async function monitorCase(release: Release, work: string): Promise<void> {
   check(!existsSync(mark), "a decoy on the PATH was started");
   console.log("smoke: the install's own TTAM Core answered its service, and no decoy ran");
 
-  const removed = runProgram(stableCommand(root), ["uninstall", "--yes"], env);
+  // Only a person at a terminal uninstalls: `script` gives the command one.
+  const uninstall = [stableCommand(root), "uninstall", "--yes"];
+  const removed = runProgram(
+    "script",
+    process.platform === "darwin"
+      ? ["-q", "/dev/null", ...uninstall]
+      : ["-qec", uninstall.map((word) => `'${word}'`).join(" "), "/dev/null"],
+    env,
+  );
   check(removed.status === 0, "ttasks uninstall failed", removed);
   check(!existsSync(join(root, "versions")), "the uninstall left the program and its core");
   check(
