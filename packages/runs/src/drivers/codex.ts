@@ -868,15 +868,16 @@ export function codexDriver(session: CodexSession): OpenDriver {
         if (state.thread === null) {
           state.thread = id;
           report({ kind: "native-id", id });
-          const model = string(thread?.["model"]);
-          if (model !== undefined && MODEL_ID.test(model)) {
-            const effort = session.effort ?? string(thread?.["reasoningEffort"]) ?? null;
-            report({
-              kind: "model",
-              model,
-              effort: effort !== null && MODEL_ID.test(effort) ? effort : null,
-            });
-          }
+        }
+        // Only the answer names the model, also when `thread/started` named the thread first.
+        const model = string(thread?.["model"]);
+        if (model !== undefined && MODEL_ID.test(model)) {
+          const effort = session.effort ?? string(thread?.["reasoningEffort"]) ?? null;
+          report({
+            kind: "model",
+            model,
+            effort: effort !== null && MODEL_ID.test(effort) ? effort : null,
+          });
         }
         if (state.stopping || done) return;
         const elsewhere = await outside(

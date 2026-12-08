@@ -99,6 +99,9 @@ export const CLAUDE_MODELS: ModelAsk = {
       stdout.once("end", () => {
         settle(undefined);
       });
+      stdout.once("close", () => {
+        settle(undefined);
+      });
       stdout.once("error", () => {
         settle(undefined);
       });

@@ -138,6 +138,15 @@ describe("[A4.3.11.codex.driver] the codex driver against the recorded app serve
     expect(await fake.done).toBe(0);
   });
 
+  test("a thread Codex names before it answers the start still reports the model it runs on", async () => {
+    const { driver, fake, events } = bench({ fixture: "windows-plain", startedFirst: true });
+    await driver.settled;
+    expect(events.filter((event) => event.kind === "native-id")).toHaveLength(1);
+    expect(events).toContainEqual({ kind: "model", model: "fixture-model-1", effort: "medium" });
+    driver.close();
+    expect(await fake.done).toBe(0);
+  });
+
   test("a narrower mode per instance runs the thread in Codex's own sandbox, and nobody is asked", async () => {
     for (const [permission, sandbox] of [
       ["auto-edit", "workspace-write"],

@@ -42,6 +42,8 @@ export interface FakeScenario {
   readonly stallAt?: string;
   /** The recorded gaps between server lines, times this. Default 0: no gaps. */
   readonly pace?: number;
+  /** `thread/started` comes before the `thread/start` answer, as a busy server may send it. */
+  readonly startedFirst?: boolean;
   /** The server goes on after its stdin ended, as a server that hangs would. */
   readonly ignoreEnd?: boolean;
   /** The folder `thread/start` says the thread works in, in place of the recording's; null: none. */
@@ -337,6 +339,10 @@ export function serveCodex(input: Readable, output: Writable, scenario: FakeScen
         }
       }
       if (message["method"] === "turn/completed") await heldWhile(scenario.holdWhile);
+      const result = isObject(message["result"]) ? message["result"] : undefined;
+      if (scenario.startedFirst === true && isObject(result?.["thread"])) {
+        send({ method: "thread/started", params: { thread: result["thread"] } });
+      }
       send(message);
       if (message["method"] === "turn/started" && isObject(params["turn"])) {
         turn = params["turn"]["id"];
