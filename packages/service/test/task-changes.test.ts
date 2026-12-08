@@ -31,10 +31,10 @@ const update = async (caller: Caller, task: string, input: Json): Promise<void> 
 };
 const read = async (caller: Caller, input: Json): Promise<Json> =>
   (await opCall(host(), caller, { op: "task.get", input, space: space.spaceId })) as Json;
-/** The digest's changes as `what by name`, in order. */
+/** The digest's changes as `what by name to`, in order. */
 const changes = async (task: string): Promise<string[]> =>
   (((await read(user, { task }))["changes"] ?? []) as Json[]).map((c) =>
-    [c["what"], c["by"], c["name"]].filter((v) => typeof v === "string").join(" "),
+    [c["what"], c["by"], c["name"], c["to"]].filter((v) => typeof v === "string").join(" "),
   );
 
 async function create(caller: Caller, draft: Json): Promise<string> {
@@ -83,7 +83,7 @@ describe("[A3.task.changes] who made a task and changed it, for its thread", () 
       "description user",
       "source user",
       "page agent:unknown Fixture page",
-      "moved user Home",
+      "moved user Home Lumen",
     ]);
     const listed = (await read(user, { task }))["changes"] as Json[];
     const times = listed.map((c) => Date.parse(String(c["at"])));
@@ -95,6 +95,28 @@ describe("[A3.task.changes] who made a task and changed it, for its thread", () 
     await update(user, task, { set: { status: "waiting", priority: 1 } });
     await call(agent, "entry.add", { task, kind: "progress", text: "Fixture progress" });
     expect(await changes(task)).toEqual(["created user"]);
+  });
+
+  test("an edit that stands undone is no line, nor its Undo; a Redo brings the edit back at its own time", async () => {
+    const task = await create(user, { title: "Fixture to rename", under: "Home" });
+    await update(user, task, { set: { title: "Fixture renamed" } });
+    const edited = ((await read(user, { task }))["changes"] as Json[])[1]?.["at"];
+    await call(user, "history.undo", {});
+    expect(await changes(task)).toEqual(["created user"]);
+    await call(user, "history.redo", {});
+    const back = (await read(user, { task }))["changes"] as Json[];
+    expect(back.map((c) => c["what"])).toEqual(["created", "title"]);
+    expect(back[1]?.["at"]).toBe(edited);
+    // An Undo another actor's newer work held back leaves the edit standing, and its line.
+    await update(user, task, { set: { brief: "Fixture brief" } });
+    await update(agent, task, { set: { brief: "Fixture agent's brief" } });
+    await call(user, "history.undo", {});
+    expect(await changes(task)).toEqual([
+      "created user",
+      "title user",
+      "brief user",
+      "brief agent:unknown",
+    ]);
   });
 
   test("an agent's read and a read of sections carry none", async () => {

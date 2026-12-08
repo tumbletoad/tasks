@@ -84,6 +84,11 @@ export interface Detail {
   readonly above: readonly TrailLevel[];
   /** Its creation, then its changes a thread shows, oldest first. */
   readonly changes: readonly TaskChange[];
+  /**
+   * From when on the pages read hold every note and log entry: 0 when they hold them all, Infinity
+   * when they hold none of a kind.
+   */
+  readonly readSince: number;
 }
 
 /** A read of a thread: its detail, and what a read of the entries before it goes on from. */
@@ -141,6 +146,34 @@ function joined<T extends { ref: string; text: string; slice?: Slice | undefined
   }
   return out.map(({ entry, first, last }) =>
     holdsAll(first, last) ? entry : { ...entry, partial: true as const },
+  );
+}
+
+/**
+ * From when on `pages` hold every note and log entry. The sections come in their order, each newest
+ * first: one a page went past is whole, and one it stopped in is whole from its oldest entry read.
+ */
+function readSince(pages: readonly Sections[], partial: boolean): number {
+  if (!partial) return 0;
+  const after = (later: readonly (keyof Sections)[]) =>
+    pages.some((page) => later.some((key) => page[key] !== undefined));
+  const lists = [
+    {
+      entries: pages.flatMap((p) => p.instructions ?? []),
+      whole: after(["description", "notes", "log", "sources", "outcome"]),
+    },
+    { entries: pages.flatMap((p) => p.notes ?? []), whole: after(["log", "sources", "outcome"]) },
+    { entries: pages.flatMap((p) => p.log ?? []), whole: after(["sources", "outcome"]) },
+  ];
+  return Math.max(
+    0,
+    ...lists
+      .filter((list) => !list.whole)
+      .map((list) =>
+        list.entries.length === 0
+          ? Number.POSITIVE_INFINITY
+          : Math.min(...list.entries.map((entry) => Date.parse(entry.at))),
+      ),
   );
 }
 
@@ -210,6 +243,7 @@ export function mergePages(
     partial,
     above,
     changes,
+    readSince: readSince(pages, partial),
   };
 }
 

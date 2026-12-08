@@ -157,6 +157,7 @@ const TaskChange = z.strictObject({
     .max(300)
     .describe("page: the page's title; moved: where it was before")
     .optional(),
+  to: z.string().max(300).describe("moved: where it went").optional(),
 });
 
 const LogOutput = z.strictObject({

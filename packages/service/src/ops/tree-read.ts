@@ -209,8 +209,9 @@ const TREE: Record<string, Statement> = {
   /**
    * Who made the task and when, as its node records it, then the newest `$changes` of its changes
    * a person reads in its thread, oldest first: its title, brief or description set, a source
-   * linked or a page made on it, and a move to another parent. What the request that made it
-   * wrote with it is its creation.
+   * linked or a page made on it, and a move to another parent, with where from and where to. What
+   * the request that made it wrote with it is its creation. An edit that stands undone, and an
+   * Undo or a Redo itself, is none: a Redo brings back the edit it makes again.
    */
   changes: {
     sql:
@@ -219,8 +220,12 @@ const TREE: Record<string, Statement> = {
       "WHEN c.entity = 'pages' THEN 'page' WHEN c.field = 'place' THEN 'moved' " +
       "ELSE c.field END AS what, CASE WHEN c.entity = 'pages' THEN " +
       "(SELECT title FROM pages WHERE id = c.entity_id) WHEN c.field = 'place' THEN " +
-      "(SELECT title FROM nodes WHERE id = json_extract(c.before, '$.parent_id')) END AS name " +
-      "FROM changes c JOIN t ON c.node_id = t.id WHERE c.seq <> t.created_seq AND (" +
+      "(SELECT title FROM nodes WHERE id = json_extract(c.before, '$.parent_id')) END AS name, " +
+      "CASE WHEN c.field = 'place' THEN (SELECT title FROM nodes " +
+      "WHERE id = json_extract(c.after, '$.parent_id')) END AS place " +
+      "FROM changes c JOIN t ON c.node_id = t.id JOIN commits u ON u.seq = c.seq " +
+      "WHERE c.seq <> t.created_seq AND u.kind NOT IN ('undo', 'redo') AND u.undone_by IS NULL " +
+      "AND (" +
       "(c.entity = 'nodes' AND c.entity_id = t.id AND c.action = 'set' AND " +
       "(c.field IN ('title', 'brief', 'description') OR (c.field = 'place' AND " +
       "json_extract(c.before, '$.parent_id') IS NOT json_extract(c.after, '$.parent_id')))) OR " +
@@ -231,10 +236,10 @@ const TREE: Record<string, Statement> = {
       "SELECT n.created_seq AS seq, 0 AS n, n.created_at AS at, CASE WHEN x.kind = 'import' OR " +
       "EXISTS (SELECT 1 FROM commits k WHERE k.seq = n.created_seq AND k.origin = 'import') " +
       "THEN 'import' WHEN x.kind = 'human' THEN 'user' ELSE x.label END AS actor, " +
-      "'created' AS what, NULL AS name FROM nodes n JOIN t ON n.id = t.id " +
+      "'created' AS what, NULL AS name, NULL AS place FROM nodes n JOIN t ON n.id = t.id " +
       "JOIN actors x ON x.id = n.created_by WHERE $changes > 0 UNION ALL " +
       "SELECT w.seq, w.n, k.at, CASE WHEN k.origin = 'import' THEN 'import' " +
-      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END, w.what, w.name FROM w " +
+      "WHEN x.kind = 'human' THEN 'user' ELSE x.label END, w.what, w.name, w.place FROM w " +
       "JOIN commits k ON k.seq = w.seq JOIN actors x ON x.id = k.author_id ORDER BY 1, 2",
     mode: "all",
   },

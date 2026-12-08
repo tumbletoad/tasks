@@ -165,6 +165,8 @@ interface Item {
   readonly run?: Run;
   /** A small line's changes, oldest first: one actor's, with nothing else between them. */
   readonly changes?: readonly TaskChange[];
+  /** What a small line's changes did, in words. */
+  readonly said?: string;
   /** A note's or a log entry's words, for the person to correct. */
   readonly words?: {
     readonly ref: TextPart;
@@ -188,6 +190,8 @@ export interface ThreadProps {
   readonly notes: readonly DetailNote[];
   /** Who made the task and changed its words, sources, pages or place: small lines. */
   readonly changes?: readonly TaskChange[];
+  /** From when on the thread holds every note and log entry: 0 when it holds them all. */
+  readonly readSince?: number;
   readonly log: readonly DetailLog[];
   readonly receipts: readonly Receipt[];
   /** The task's background runs, oldest first. */
@@ -244,6 +248,7 @@ function scrollerOf(element: HTMLElement): Pick<Window, "scrollBy"> {
 export function Thread({
   notes,
   changes = [],
+  readSince = 0,
   log,
   receipts,
   runs = [],
@@ -264,6 +269,7 @@ export function Thread({
 }: ThreadProps) {
   const t = useT();
   const say = useToast();
+  const joined = useList();
   const [all, setAll] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   /** The entry that was the oldest shown when the person asked for earlier ones, and where it was. */
@@ -432,12 +438,12 @@ export function Thread({
       run,
     });
   }
-  // While older notes and log entries are still to be read, the changes before them wait with them.
-  const from = partial ? Math.min(...[...notes, ...log].map((entry) => Date.parse(entry.at))) : 0;
   // A change's key holds while more arrive: its instant and what it did, counted among its like.
   const seen = new Map<string, number>();
   for (const change of changes) {
-    if (Date.parse(change.at) < from) continue;
+    // While older notes and log entries are still to be read, the changes among them wait with
+    // them: a line once shown never takes in more.
+    if (readSince > 0 && Date.parse(change.at) <= readSince) continue;
     const like = `${change.at}:${change.what}`;
     const count = seen.get(like) ?? 0;
     seen.set(like, count + 1);
@@ -477,14 +483,20 @@ export function Thread({
       });
     }
   }
+  // A line says what its changes did; one whose moves end where they began says nothing, and goes.
+  const lines = items.flatMap((item) => {
+    if (item.changes === undefined) return [item];
+    const said = changeWords(item.changes, t, joined);
+    return said === "" ? [] : [{ ...item, said }];
+  });
 
   // Nothing moves under focus: an entry that holds focus is not pushed out of the last
   // six by an entry that arrives; the window grows to keep it until focus leaves it.
-  const held = focused === undefined ? -1 : items.findIndex((item) => item.key === focused);
+  const held = focused === undefined ? -1 : lines.findIndex((item) => item.key === focused);
   const hidden = all
     ? 0
-    : Math.max(0, Math.min(items.length - SHOWN_ENTRIES, held < 0 ? Infinity : held));
-  const shown = items.slice(hidden);
+    : Math.max(0, Math.min(lines.length - SHOWN_ENTRIES, held < 0 ? Infinity : held));
+  const shown = lines.slice(hidden);
   const clock = useClock(false);
   const first = shown[0]?.key;
   /** Earlier entries go above the one shown first: it is kept where the person sees it. */
@@ -512,7 +524,7 @@ export function Thread({
       {t("thread.runsFailed")}
     </p>
   );
-  if (items.length === 0 && !older) {
+  if (lines.length === 0 && !older) {
     return runsFailed ? failedRuns : <p className={styles.line}>{t("thread.empty")}</p>;
   }
   return (
@@ -640,7 +652,10 @@ const WORDS: readonly (readonly [TaskChange["what"], MessageId])[] = [
   ["description", "change.description"],
 ];
 
-/** A run of one actor's changes in words: "changed the brief and the description and added a source". */
+/**
+ * A run of one actor's changes in words: "changed the brief and the description and added a
+ * source", or nothing when all it did was move the task and back.
+ */
 function changeWords(
   changes: readonly TaskChange[],
   t: Translate,
@@ -660,25 +675,19 @@ function changeWords(
         : []),
     ...(sources > 0 ? [t("change.sources", { count: sources })] : []),
   ];
-  // Moved more than once: from where it was before the first.
-  const [moved] = of("moved");
+  // Moved more than once: from where the first move began to where the last ended.
+  const moves = of("moved");
+  const from = moves[0]?.name ?? "";
+  const to = moves.at(-1)?.to ?? "";
   return list([
     ...(words.length > 0 ? [t("change.changed", { what: list(words) })] : []),
     ...(added.length > 0 ? [t("change.added", { what: list(added) })] : []),
-    ...(moved === undefined
-      ? []
-      : [
-          moved.name === undefined
-            ? t("change.movedHere")
-            : t("change.moved", { from: moved.name }),
-        ]),
+    ...(moves.length === 0 || from === to ? [] : [t("change.moved", { from, to })]),
   ]);
 }
 
 /** A small line: who made the task, or changed it, and when; no mark, no message. */
 function ChangeLine({ item, time }: { readonly item: Item; readonly time: string | undefined }) {
-  const t = useT();
-  const list = useList();
   return (
     <li data-entry-key={item.key} tabIndex={-1} className={styles.entry} data-entry="change">
       <span className={styles.changeDot} aria-hidden="true" />
@@ -686,7 +695,7 @@ function ChangeLine({ item, time }: { readonly item: Item; readonly time: string
         <span className={styles.who} dir="auto">
           {item.who}
         </span>
-        <span>{changeWords(item.changes ?? [], t, list)}</span>
+        <span>{item.said}</span>
         {time === undefined ? null : (
           <time className={styles.when} dateTime={new Date(item.at).toISOString()}>
             {time}

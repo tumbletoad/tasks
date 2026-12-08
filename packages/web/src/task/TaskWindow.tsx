@@ -1452,6 +1452,7 @@ export function TaskWindow({
               <Thread
                 notes={detail.notes}
                 changes={detail.changes}
+                readSince={detail.readSince}
                 log={detail.log}
                 receipts={receipts}
                 runs={runs}

@@ -557,8 +557,7 @@
   "change.page": "the page {name}",
   "change.pages": "{count, plural, one {a page} other {# pages}}",
   "change.sources": "{count, plural, one {a source} other {# sources}}",
-  "change.moved": "moved it here from {from}",
-  "change.movedHere": "moved it here",
+  "change.moved": "moved it from {from} to {to}",
 
   "receipt.dispatching": "Opening in {label}…",
   "receipt.dispatchedTerminal": "Opening…",
