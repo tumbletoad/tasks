@@ -43,7 +43,7 @@ export const TaskUpdateInput = z.strictObject({
   set: z
     .strictObject({
       title: TitleInput.describe("Title: read skill writing-tasks first").optional(),
-      brief: BriefInput.describe("One line: where it stands and the next step").optional(),
+      brief: BriefInput.describe("One line: what the task is now").optional(),
       status: safeLine(40).describe("A status of the space").optional(),
       inbox: z
         .boolean()

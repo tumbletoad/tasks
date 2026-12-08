@@ -113,7 +113,7 @@
               "additionalProperties": false,
               "properties": {
                 "brief": {
-                  "description": "One line: where it stands and the next step",
+                  "description": "One line: what the task is now",
                   "maxLength": 240,
                   "type": "string"
                 },
@@ -304,7 +304,7 @@
               "additionalProperties": false,
               "properties": {
                 "brief": {
-                  "description": "One line: where it stands and the next step",
+                  "description": "One line: what the task is now",
                   "maxLength": 240,
                   "type": "string"
                 },
@@ -1118,7 +1118,7 @@
             "description": "Fields to change",
             "properties": {
               "brief": {
-                "description": "One line: where it stands and the next step",
+                "description": "One line: what the task is now",
                 "maxLength": 240,
                 "type": "string"
               },

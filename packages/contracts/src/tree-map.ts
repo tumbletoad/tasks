@@ -35,7 +35,7 @@ export const TreeRow = z.strictObject({
   due: DueOutput.describe("Due date, or a due time with its zone").optional(),
   waiting_on: z.string().describe("Who or what it waits on").optional(),
   finished: z.string().regex(patterns.instant).describe("When it was finished").optional(),
-  brief: z.string().describe("One line: what it is, or a task's next step").optional(),
+  brief: z.string().describe("One line: what it is").optional(),
   description: z
     .string()
     .describe("Its description, on the rows a map may show in full")

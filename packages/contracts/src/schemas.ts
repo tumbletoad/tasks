@@ -167,7 +167,7 @@ export const UnderOutput = z
 /** One task to create. */
 export const TaskDraft = z.strictObject({
   title: TitleInput.describe("Title"),
-  brief: BriefInput.describe("One line: where it stands and the next step").optional(),
+  brief: BriefInput.describe("One line: what the task is now").optional(),
   under: UnderInput.describe(
     'Path ("Home/Garden"), ID or task (M-14); only its last level may be new',
   ).optional(),
@@ -442,7 +442,7 @@ export const CompactTaskRow = z.strictObject({
   id: TaskId,
   ref: TaskRef,
   title: z.string().describe("Title"),
-  brief: z.string().describe("One line: where it stands and the next step").optional(),
+  brief: z.string().describe("One line: what the task is now").optional(),
   lifecycle: Lifecycle,
   status: z.string().describe("Status key"),
   inbox: z.boolean().describe("In the Inbox"),
