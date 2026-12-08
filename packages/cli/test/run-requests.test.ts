@@ -194,6 +194,53 @@ describe("[A4.3.11.run.requests] ttasks run sends the person's words from --inpu
     }
   });
 
+  test("[A4.3.11.run.options] --fast, --ultracode and --access reach the run, from the arguments and from --input", async () => {
+    const hold = service?.runs.hold();
+    try {
+      const flags = await user([
+        "run",
+        task,
+        "--fast",
+        "--ultracode",
+        "--access",
+        "read-only",
+        "--json",
+        "--space",
+        second,
+      ]);
+      expect(flags.code, flags.stdout + flags.stderr).toBe(0);
+      expect(flags.calls.find((c) => c.method === "runs/start")?.params).toMatchObject({
+        options: { fast: true, ultracode: true },
+        permission: "read-only",
+      });
+      expect(JSON.parse(flags.stdout)).toMatchObject({
+        options: ["fast", "ultracode"],
+        permission: "read-only",
+      });
+      const input = await user(["run", "--input", "-", "--json", "--space", second], {
+        stdin: JSON.stringify({ task, fast: false, access: "auto-edit" }),
+      });
+      expect(input.code, input.stdout + input.stderr).toBe(0);
+      expect(input.calls.find((c) => c.method === "runs/start")?.params).toMatchObject({
+        options: { fast: false },
+        permission: "auto-edit",
+      });
+      const plain = await user(["run", task, "--json", "--space", second]);
+      expect(JSON.parse(plain.stdout)).toMatchObject({ permission: "full-access" });
+      for (const ran of [flags, input, plain]) {
+        const id = (JSON.parse(ran.stdout) as { id: string }).id;
+        expect((await user(["run", "stop", id, "--space", second])).code).toBe(0);
+      }
+      // An access a run does not have is the person's typing error: nothing is asked.
+      const odd = await user(["run", task, "--access", "inherit", "--space", second]);
+      expect(odd.code).toBe(2);
+      expect(odd.stderr + odd.stdout).toContain("full-access, auto-edit, read-only");
+      expect(odd.calls.filter((c) => c.method.startsWith("runs/"))).toEqual([]);
+    } finally {
+      hold?.release();
+    }
+  });
+
   test("an --input that cannot be read, or holds what the run does not take, starts nothing", async () => {
     const before = (await runsIn(second)).length;
     const missing = await user(["run", task, "--input", join(root, "none.json"), "--json"], {

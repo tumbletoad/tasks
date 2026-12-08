@@ -123,7 +123,7 @@ import {
   type OpenTaskRequest,
 } from "../launch/index.ts";
 import { runsWith } from "../runs/drivers.ts";
-import { RunService, type RunOptions } from "../runs/service.ts";
+import { RunService, type RunSetup } from "../runs/service.ts";
 import { Bridges, sessionPort, type BindingEvent } from "../binding/index.ts";
 import {
   noteWorkingUntilDone,
@@ -265,7 +265,7 @@ export interface StartOptions {
    */
   readonly http?: HttpStart;
   /** Background runs: the process groups, ttasks-run.exe and the host's times, for tests. */
-  readonly runs?: RunOptions;
+  readonly runs?: RunSetup;
   /**
    * The page's agent apps: the environment and home folder they are looked for in, the home the
    * page shows as `~`, and how long each app's version and status command may take, for tests.

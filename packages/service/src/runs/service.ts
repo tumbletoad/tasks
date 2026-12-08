@@ -10,13 +10,19 @@ import { dirname, join } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import {
+  DEFAULT_RUN_PERMISSION,
   FINAL_RUN_STATES,
   isOpenRun,
   normaliseRunText,
   RUN_LIMITS,
+  RUN_OPTIONS,
+  RUN_PERMISSIONS,
+  runOptionsOf,
   type NewRun,
   type RunLimits,
   type RunModel,
+  type RunOptions,
+  type RunPermission,
   type RunRecord,
 } from "@ttasks/contracts/runs";
 import {
@@ -71,7 +77,6 @@ import {
   homeEvidence,
   runBriefHash,
   runFolder,
-  runPermission,
   workOn,
   type BuiltRun,
   type RunAgents,
@@ -85,7 +90,7 @@ import { readRoutine } from "../ops/routines.ts";
 const CONTINUE_STOP_MS = 120_000;
 
 /** What a start of the service may set for runs. Tests pass their process groups or times. */
-export interface RunOptions {
+export interface RunSetup {
   /** This platform's process groups. Default: the cgroup or job process groups (`processGroups()`). */
   readonly groups?: ProcessGroups;
   /** Where no process group can be made. Default: the agent's process tree as TTasks finds it. */
@@ -100,7 +105,7 @@ export interface RunOptions {
   readonly roundMs?: number | null;
 }
 
-export interface RunServiceOptions extends RunOptions {
+export interface RunServiceOptions extends RunSetup {
   /** This machine (`m_` ID). */
   readonly machine: string;
   /** The install's machine state folder: run folders go in `<state>/runs`. */
@@ -160,6 +165,37 @@ export interface RunRequest {
   /** The model and its effort level, as the instance's program names them; without, the app's own. */
   readonly model?: string;
   readonly effort?: string;
+  /** The options switched on or off; without one, the app's own default. */
+  readonly options?: RunOptions;
+  /** The run's access; without, full access. */
+  readonly permission?: RunPermission;
+}
+
+/** The options a start switches, each on or off, from what a caller sent. */
+export function askedOptions(value: unknown): RunOptions | undefined {
+  if (value === undefined || value === null) return undefined;
+  const options = runOptionsOf(value);
+  if (options === undefined) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not run options: ${RUN_OPTIONS.join(" and ")}, each on (true) or off (false).`,
+      data: { field: "options" },
+    });
+  }
+  return options;
+}
+
+/** The access a start asks for, from what a caller sent. */
+export function askedPermission(value: unknown): RunPermission | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!(RUN_PERMISSIONS as readonly unknown[]).includes(value)) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not an access a run can have: ${RUN_PERMISSIONS.join(", ")}.`,
+      data: { field: "permission" },
+    });
+  }
+  return value as RunPermission;
 }
 
 /** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
@@ -190,6 +226,8 @@ async function sameAsked(
   if (run.request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
   if (run.model !== asked.model || run.effort !== asked.effort) return false;
+  if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
+  if (JSON.stringify(run.options ?? {}) !== JSON.stringify(asked.options ?? {})) return false;
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -593,10 +631,13 @@ export class RunService {
             words !== null && words.trim() !== "",
             routine !== undefined,
           ),
-          permission: runPermission(instance),
+          permission: asked.permission ?? DEFAULT_RUN_PERMISSION,
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
           ...(asked.model === undefined ? {} : { model: asked.model }),
           ...(asked.effort === undefined ? {} : { effort: asked.effort }),
+          ...(asked.options === undefined || Object.keys(asked.options).length === 0
+            ? {}
+            : { options: asked.options }),
         },
         asked.requestId,
       )

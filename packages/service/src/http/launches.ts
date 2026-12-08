@@ -29,6 +29,9 @@ import {
   type LastUsed,
   type ReadRunState,
   type RunModel,
+  type RunOption,
+  type RunOptions,
+  type RunPermission,
   type RunRecord,
 } from "@ttasks/contracts/runs";
 import {
@@ -53,7 +56,7 @@ import { launchError } from "../ops/handlers.ts";
 import { readOnly, type OpsHost, type ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, type TaskFolder } from "../ops/read.ts";
 import { workOn } from "../runs/agent.ts";
-import { runAnswer } from "../runs/service.ts";
+import { askedOptions, askedPermission, runAnswer } from "../runs/service.ts";
 import type { HttpLog } from "./events.ts";
 
 /** An instance as the page draws its tile, with a route Open knows. */
@@ -121,6 +124,8 @@ export interface UiRunPort {
       readonly instance?: string;
       readonly model?: string;
       readonly effort?: string;
+      readonly options?: RunOptions;
+      readonly permission?: RunPermission;
       readonly request: string | null;
       readonly requestId: string;
     },
@@ -162,6 +167,10 @@ export interface UiRun {
   readonly model?: string;
   /** The effort level, as the model. */
   readonly effort?: string;
+  /** The options that were on: fast as the program reported it, else as asked. */
+  readonly options?: readonly RunOption[];
+  /** The access it had. */
+  readonly permission: RunPermission;
   /** `recorded`: open in a restored copy that is not claimed, so nothing of it runs now. */
   readonly state: ReadRunState;
   readonly reason: string | null;
@@ -322,9 +331,20 @@ const LAST_OPEN =
   "ORDER BY created_at DESC, id DESC LIMIT 1";
 const LAST_SQL =
   `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, r.instance_id AS run, ` +
-  "json_extract(r.spec, '$.model') AS model, json_extract(r.spec, '$.effort') AS effort " +
+  "json_extract(r.spec, '$.model') AS model, json_extract(r.spec, '$.effort') AS effort, " +
+  "json_extract(r.spec, '$.options') AS options, json_extract(r.spec, '$.permission') AS permission " +
   "FROM (SELECT 1) LEFT JOIN (SELECT instance_id, spec FROM main.runs WHERE machine_id = $machine " +
   "ORDER BY queued_at DESC, id DESC LIMIT 1) r";
+
+/** A JSON text a query returned, read; undefined for anything else. */
+function jsonOf(value: unknown): unknown {
+  if (typeof value !== "string") return undefined;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
 const LIST_SQL =
   "SELECT id, reference, instance_id, route, state, reason, detail FROM launches " +
@@ -515,7 +535,7 @@ export class UiLaunches {
     const { reader } = this.#space(spaceRef, copy);
     if (reader === undefined) return {};
     const [row] = await reader.all(LAST_SQL, { machine: this.#options.host.machine.id });
-    return lastUsed(row ?? {});
+    return lastUsed({ ...row, options: jsonOf(row?.["options"]) });
   }
 
   /**
@@ -619,6 +639,8 @@ export class UiLaunches {
   ): Promise<UiRun> {
     const runs = this.#runs();
     const { instance, text, request_id: requestId, model, effort } = input;
+    const options = askedOptions(input["options"]);
+    const permission = askedPermission(input["permission"]);
     const task = runTarget(input);
     if (instance !== undefined && (typeof instance !== "string" || !INSTANCE_KEY.test(instance))) {
       throw invalid("Expected an instance's key.", "instance");
@@ -647,6 +669,8 @@ export class UiLaunches {
       ...(instance === undefined ? {} : { instance }),
       ...(model === undefined ? {} : { model }),
       ...(effort === undefined ? {} : { effort }),
+      ...(options === undefined ? {} : { options }),
+      ...(permission === undefined ? {} : { permission }),
       request: words,
       requestId,
     });

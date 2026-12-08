@@ -133,7 +133,10 @@ describe("[S2.tree.run-ends] what came of a background run, on its task's row an
     expect(ran("finished")).toMatchObject({ state: "succeeded" });
     expect(ran("finished")).not.toHaveProperty("answered");
     // The newest run also names the agent the task last ran with, which Run offers again.
-    expect(w.row(refs["finished"] ?? "")?.["last"]).toEqual({ run: "codex-work" });
+    expect(w.row(refs["finished"] ?? "")?.["last"]).toEqual({
+      run: "codex-work",
+      permission: "full-access",
+    });
     expect(ran("asked")).toMatchObject({ state: "failed", reason: "needs_input" });
     // The agent's error on one line, its end too: a driver says there what to do.
     expect(ran("failed")).toMatchObject({

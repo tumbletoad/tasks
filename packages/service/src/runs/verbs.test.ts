@@ -85,3 +85,65 @@ describe("[A4.3.11.run.answer-cut] ttasks run show says whether the answer it sh
     });
   });
 });
+
+describe("[A4.3.11.run.options] a run's options and access, from the start to what it shows", () => {
+  /** `runs/start` over a service that records what it was asked and queues `run`. */
+  function start(params: Record<string, unknown>) {
+    const asked: unknown[] = [];
+    const runs = {
+      queueTask: (_space: string, request: unknown) => {
+        asked.push(request);
+        return Promise.resolve(record({ state: "queued" }));
+      },
+      show: () => Promise.resolve(undefined),
+      live: () => ({}),
+    } as unknown as RunService;
+    const verbs = runVerbs({ runs, space: () => ({ id: "sp_x" }) as unknown as UsableSpace });
+    const started =
+      verbs["runs/start"]?.(
+        { task: "M-14", request_id: "run-options-start-0001", ...params },
+        "cli-interactive",
+      ) ?? Promise.reject(new Error());
+    return { asked, started };
+  }
+
+  test("the options switched and the access reach the run; none of them is the app's default and full access", async () => {
+    const named = start({ options: { fast: true, ultracode: false }, permission: "read-only" });
+    await named.started;
+    expect(named.asked[0]).toMatchObject({
+      options: { fast: true, ultracode: false },
+      permission: "read-only",
+    });
+    const plain = start({});
+    await plain.started;
+    expect(plain.asked[0]).not.toHaveProperty("options");
+    expect(plain.asked[0]).not.toHaveProperty("permission");
+  });
+
+  test("an option or an access a run does not take is refused, and nothing is queued", async () => {
+    for (const params of [
+      { options: { turbo: true } },
+      { options: { fast: "yes" } },
+      { permission: "inherit" },
+    ]) {
+      const odd = start(params);
+      await expect(odd.started).rejects.toMatchObject({ code: "invalid_input" });
+      expect(odd.asked).toEqual([]);
+    }
+  });
+
+  test("it shows the options that were on, fast as the app reported it, and its access", async () => {
+    const asked = record({ options: { fast: true, ultracode: true }, permission: "auto-edit" });
+    expect(await show(asked)).toMatchObject({
+      options: ["fast", "ultracode"],
+      permission: "auto-edit",
+    });
+    // The app said the run was not fast: it shows as not fast.
+    const refused = record({ ...asked, evidence: { fast: "off" } });
+    expect(await show(refused)).toMatchObject({ options: ["ultracode"] });
+    // A model that is fast by default, reported so, shows as fast although nothing was asked.
+    const byDefault = record({ evidence: { fast: "on" } });
+    expect(await show(byDefault)).toMatchObject({ options: ["fast"], permission: "full-access" });
+    expect(await show(record({}))).not.toHaveProperty("options");
+  });
+});

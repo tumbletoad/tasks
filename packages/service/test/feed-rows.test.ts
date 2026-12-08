@@ -454,20 +454,24 @@ describe("[M6.page.last-agents] a task's row names the agents it was last opened
         place: null,
         request: "Fixture request",
         briefHash: "0123456789abcdef".repeat(4),
-        permission: "full-access",
+        permission: "read-only",
         limits: RUN_LIMITS.task,
+        model: "model-small",
+        options: { fast: true, ultracode: false },
       },
       rid(),
     );
-    expect(await lastOf(from)).toEqual({
+    // The run's agent with what it asked for, which Run offers again: its access too.
+    const last = {
       open: "claude-work",
       run: "codex-personal",
-    });
+      model: "model-small",
+      options: { fast: true, ultracode: false },
+      permission: "read-only",
+    };
+    expect(await lastOf(from)).toEqual(last);
     const snapshot = await readSnapshot(reader, here);
-    expect(snapshot.tasks.find((r) => r["id"] === task)?.["last"]).toEqual({
-      open: "claude-work",
-      run: "codex-personal",
-    });
+    expect(snapshot.tasks.find((r) => r["id"] === task)?.["last"]).toEqual(last);
   });
 });
 
