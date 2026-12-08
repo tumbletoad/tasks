@@ -15,13 +15,14 @@
 //                   and runs out within 5 days or ran out (warn)
 //   sessions        the agent connections open now, and how many are the session of an agent
 //                   TTasks opened or of a background run
-//   monitor         the Agent Monitor (TTAM), found as the service would start it, in the
-//                   environment launch.env read (looked up once per report): whether its version
-//                   fits, and what to do when not. TTasks works without it: skip when it is missing
+//   monitor         TTAM Core, the Agent Monitor the install carries, started as the service
+//                   starts it, in the environment launch.env read, with its input closed: whether
+//                   it answers and fits. A core that is missing or does not is a damaged install:
+//                   the one-line install mends it (warn)
 //
 // Rows hold words, counts, dates and instance IDs only: never a path, a variable's name or value,
 // a token or a task. None of them fails the report: each names what launches lose, and the fix.
-import { CLI_NAME, MONITOR_COMMAND, MONITOR_NAME, PRODUCT_NAME } from "@ttasks/brand";
+import { CLI_NAME, MONITOR_NAME, PRODUCT_NAME } from "@ttasks/brand";
 
 import type { Session } from "./connect.ts";
 
@@ -338,46 +339,38 @@ const named = (build: unknown): string => {
   return `${MONITOR_NAME} ${build["version"]}${commit}`;
 };
 
+/** What mends a damaged install. */
+const REINSTALL = `Run ${PRODUCT_NAME}'s one-line install again.`;
+
 /** `monitor`: `doctor/launch`'s `monitor`. */
 export function monitorCheck(answer: unknown): Check {
   const id = "monitor";
   if (!isObject(answer)) return { id, status: "skip", detail: "The service did not answer." };
   if (answer["fits"] === true) {
-    return { id, status: "ok", detail: `${named(answer["build"])} is found and fits.` };
+    return { id, status: "ok", detail: `${named(answer["build"])} answers and fits.` };
   }
   const problem = isObject(answer["problem"]) ? answer["problem"] : {};
-  const warn = (detail: string): Check => ({ id, status: "warn", detail });
-  switch (problem["kind"]) {
-    case "not_installed":
-      if (problem["reason"] === "script") {
-        return warn(
-          `The ${MONITOR_COMMAND} on the PATH is a script, and ${PRODUCT_NAME} runs none. Put the ${MONITOR_COMMAND} program itself on the PATH.`,
-        );
-      }
-      if (problem["reason"] === "no_query") {
-        return warn(
-          `This ${MONITOR_NAME} has no ${MONITOR_COMMAND} query. Update ${MONITOR_NAME}.`,
-        );
-      }
-      return {
-        id,
-        status: "skip",
-        detail: `${MONITOR_NAME} is not installed. ${PRODUCT_NAME} works without it; with it on the PATH, the Agents page shows every agent on this computer.`,
-      };
-    case "does_not_fit":
-      return warn(
-        `${named(problem["found"])} does not fit this ${PRODUCT_NAME}. Update ${problem["monitor"] === "newer" ? PRODUCT_NAME : MONITOR_NAME}.`,
-      );
-    default:
-      if (problem["reason"] === "not_ending") {
-        return warn(
-          `${MONITOR_NAME} did not end when its input closed, so it would not end with ${PRODUCT_NAME} either. Update ${MONITOR_NAME}.`,
-        );
-      }
-      return warn(
-        `${MONITOR_NAME} did not start as expected (${typeof problem["reason"] === "string" ? problem["reason"] : "unknown"}). Run: ${MONITOR_COMMAND} doctor`,
-      );
+  const warn = (detail: string): Check => ({
+    id,
+    status: "warn",
+    detail: `${detail} ${REINSTALL}`,
+  });
+  if (problem["kind"] === "not_installed" && problem["reason"] !== "no_query") {
+    return warn(
+      `${MONITOR_NAME} is missing, so the Agents page shows no other agent on this computer and no plan usage.`,
+    );
   }
+  if (problem["kind"] !== "failed") {
+    return warn(`${named(problem["found"])} does not fit this ${PRODUCT_NAME}.`);
+  }
+  if (problem["reason"] === "not_ending") {
+    return warn(
+      `${MONITOR_NAME} did not end when its input closed, so it would not end with ${PRODUCT_NAME} either.`,
+    );
+  }
+  return warn(
+    `${MONITOR_NAME} did not start as expected (${typeof problem["reason"] === "string" ? problem["reason"] : "unknown"}).`,
+  );
 }
 
 /**

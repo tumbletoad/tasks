@@ -37,7 +37,7 @@ Each page answers one question and reads in a few minutes. Read them in order th
 
 - [Keys](./keys.md): every key, by where it works.
 - [The command line](./command-line.md): the `ttasks` commands you may need.
-- [Update or remove TTasks](./update-and-remove.md): new versions, going back, and uninstalling.
+- [Update or remove TTasks](./update-and-remove.md): new versions, going back, mending, and uninstalling.
 - [Your phone](./phone.md): the Android app.
 
 What TTasks promises about your work, and where that protection stops, is in

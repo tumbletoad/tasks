@@ -239,34 +239,21 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     expect(headings()).toEqual(["Working", "On this computer", "Plan usage"]);
   });
 
-  test("not installed, a script, too old: one quiet line and no part of its own", async () => {
+  test("a monitor that is missing or does not fit is a damaged install: one quiet line and no part of its own", async () => {
     await mount();
+    const mend = "Run TTasks's one-line install again to see every agent on this computer here.";
     show({ picture: null, trouble: { kind: "not_installed", reason: "not_found" } });
-    expect(text("monitor-note")).toBe(
-      "With TTAM installed, this page also shows every agent on this computer.",
-    );
+    expect(text("monitor-note")).toBe(`TTAM Core is missing from TTasks. ${mend}`);
     expect(text("computer")).toBeUndefined();
     expect(headings()).toEqual(["Working"]);
-    show({ picture: null, trouble: { kind: "not_installed", reason: "script" } });
-    expect(text("monitor-note")).toContain("is a script, which TTasks does not run");
+    const unfit = `This TTAM Core does not fit TTasks. ${mend}`;
     show({ picture: null, trouble: { kind: "not_installed", reason: "no_query" } });
-    expect(text("monitor-note")).toBe(
-      "This TTAM is too old for TTasks. Update TTAM to see every agent on this computer here.",
-    );
-  });
-
-  test("a monitor that does not fit names the side to update, and older or newer only when known", async () => {
-    await mount();
+    expect(text("monitor-note")).toBe(unfit);
     const found = { version: "0.9.0", build: null };
-    show({ picture: null, trouble: { kind: "does_not_fit", monitor: "newer", found } });
-    expect(text("monitor-note")).toContain("newer than TTasks can read. Update TTasks");
-    show({ picture: null, trouble: { kind: "does_not_fit", monitor: "older", found } });
-    expect(text("monitor-note")).toContain("older than TTasks can read. Update TTAM");
-    // The versions fit, the snapshot does not: neither older nor newer.
-    show({ picture: null, trouble: { kind: "does_not_fit", monitor: "other_shape", found } });
-    expect(text("monitor-note")).toBe(
-      "This TTAM does not fit TTasks. Update TTAM to see the agents on this computer.",
-    );
+    for (const monitor of ["newer", "older", "other_shape"] as const) {
+      show({ picture: null, trouble: { kind: "does_not_fit", monitor, found } });
+      expect(text("monitor-note")).toBe(unfit);
+    }
   });
 
   test("looking, settling, no agents at all", async () => {
@@ -277,7 +264,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     expect(text("monitor-status")).toBe("Still looking: an agent may be missing for a moment.");
     expect(sessions()).toHaveLength(1);
     show({ picture: picture([]), trouble: null });
-    expect(text("monitor-status")).toBe("TTAM sees no agent on this computer.");
+    expect(text("monitor-status")).toBe("TTAM Core sees no agent on this computer.");
     // Plan usage still shows without a session.
     expect(text("usage")).toContain("6% used");
   });
@@ -285,20 +272,22 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
   test("failed and not updating: what to do, and how old the picture is", async () => {
     await mount();
     show({ picture: null, trouble: { kind: "failed", reason: "exited" } });
-    expect(text("monitor-status")).toBe("TTAM stopped answering. If this lasts, run ttam doctor.");
+    expect(text("monitor-status")).toBe(
+      "TTAM Core stopped answering. If this lasts, run ttasks doctor.",
+    );
     show({
       picture: picture([session(1)], [], { ageMs: 3 * MIN }),
       trouble: { kind: "failed", reason: "exited" },
     });
     expect(text("monitor-status")).toBe(
-      "TTAM stopped answering. If this lasts, run ttam doctor. Not updating: this is what TTAM saw 3 min ago.",
+      "TTAM Core stopped answering. If this lasts, run ttasks doctor. Not updating: this is what TTAM Core saw 3 min ago.",
     );
     expect(sessions()).toHaveLength(1);
     // Its states no longer look live.
     expect(stale()).toEqual(["true"]);
     show({ picture: picture([session(1)], [], { ageMs: 2 * MIN }), trouble: { kind: "slow" } });
     expect(text("monitor-status")).toBe(
-      "TTAM has not answered for a while. Not updating: this is what TTAM saw 2 min ago.",
+      "TTAM Core has not answered for a while. Not updating: this is what TTAM Core saw 2 min ago.",
     );
     show({ picture: picture([session(1)]), trouble: null });
     expect(stale()).toEqual([undefined, undefined]);
@@ -315,7 +304,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     // The monitor stops answering: both parts say so, and no check is said to run.
     show({ picture: now, trouble: { kind: "failed", reason: "exited" } });
     expect(stale()).toEqual(["true", "true"]);
-    expect(text("usage-status")).toBe("Not updating: this is what TTAM saw 1 min ago.");
+    expect(text("usage-status")).toBe("Not updating: this is what TTAM Core saw 1 min ago.");
     expect(text("account")).not.toContain("Checking now");
     // The feed is cut (the service restarts): the page's own bar says why, the parts how old.
     show({ picture: now, trouble: null });
@@ -323,8 +312,8 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
       live.agents.cut();
     });
     expect(stale()).toEqual(["true", "true"]);
-    expect(text("monitor-status")).toBe("Not updating: this is what TTAM saw 1 min ago.");
-    expect(text("usage-status")).toBe("Not updating: this is what TTAM saw 1 min ago.");
+    expect(text("monitor-status")).toBe("Not updating: this is what TTAM Core saw 1 min ago.");
+    expect(text("usage-status")).toBe("Not updating: this is what TTAM Core saw 1 min ago.");
     expect(text("account")).not.toContain("Checking now");
     // Cut before any picture: it is not looking either.
     show({ picture: null, trouble: null });
@@ -342,7 +331,7 @@ describe("[A5.agents.web-page] the Agents page shows the monitor's every state i
     await mount();
     show({ picture: null, trouble: { kind: "slow" } });
     expect(text("monitor-note")).toBeUndefined();
-    expect(text("monitor-status")).toBe("TTAM has not answered for a while.");
+    expect(text("monitor-status")).toBe("TTAM Core has not answered for a while.");
   });
 
   test("what needs you first, then what works, then the rest as they started; unknown is never idle", async () => {
@@ -621,7 +610,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
       "Idle",
       "At a shell",
       "State unknown",
-      "Not seen by TTAM",
+      "Not seen by TTAM Core",
     ]);
     // "On this computer" lists only the agent no row above shows.
     expect(sessions().map(([title]) => title)).toEqual(["Agent of no task"]);
@@ -748,7 +737,7 @@ describe("[A5.agents.web-merge] an agent working on a task of this space is show
         (li) => li.textContent,
       );
     expect(states("M-1")[0]).toBe("Background runNeeds you");
-    expect(states("M-2")).toEqual(["Agent in a terminalNot seen by TTAM"]);
+    expect(states("M-2")).toEqual(["Agent in a terminalNot seen by TTAM Core"]);
   });
 
   test("a conversation of an earlier run resumed by hand is an agent of its own beside the current run", async () => {

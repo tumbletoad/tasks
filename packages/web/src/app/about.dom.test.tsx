@@ -194,7 +194,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
       TTasks: "0.4.0, build r40",
       "This page": "0.4.0, build r40",
       "This window": "0.4.0, build r40",
-      TTAM: "0.2.1, build m21",
+      "TTAM Core": "0.2.1, build m21",
       System: "Windows 10.0.0 x64",
       Program: "~\\AppData\\Local\\Programs\\ttasks\\0.4.0",
       Data: "~\\.ttasks",
@@ -277,7 +277,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
       monitor: { fits: false, problem: { kind: "not_installed", reason: "not_found" } },
     };
     await render();
-    expect(facts()["TTAM"]).toBe("Not installed");
+    expect(facts()["TTAM Core"]).toBe("Missing");
     act(() => {
       root.unmount();
     });
@@ -294,7 +294,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
       },
     };
     await render();
-    expect(facts()["TTAM"]).toBe("0.9.0 · Newer than TTasks can read");
+    expect(facts()["TTAM Core"]).toBe("0.9.0 · Does not fit TTasks");
   });
 
   test("Copy details holds each part's version and the platform, and no place, token or name", async () => {
@@ -310,7 +310,7 @@ describe("[A7.3.12.settings.about.page] Settings > About", () => {
         "TTasks: 0.4.0, build r40",
         "This page: 0.4.0, build r40",
         "This window: 0.3.0, build r30",
-        "TTAM: Did not answer",
+        "TTAM Core: Did not answer",
         "System: Windows 10.0.0 x64",
         "",
       ].join("\n"),

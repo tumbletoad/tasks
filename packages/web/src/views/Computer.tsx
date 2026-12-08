@@ -1,10 +1,10 @@
-// The Agents page's parts from the Agent Monitor (TTAM), under TTasks' own rows: "On this
+// The Agents page's parts from the Agent Monitor (TTAM Core), under TTasks' own rows: "On this
 // computer", every agent running here with its state that the rows above do not show already,
 // each with a link to the task TTasks started it for when it has one (in this space or another),
 // and "Plan usage", each account's limits.
-// They come below the rows so that their arrival never moves what the person reads. A tab without
-// TTAM shows one quiet line. While it watches, the tab tells the service, which asks TTAM at the
-// tab's pace; the picture lives in memory only and is dropped when the page unmounts.
+// They come below the rows so that their arrival never moves what the person reads. A tab whose
+// monitor is missing or does not fit shows one quiet line. While it watches, the tab tells the
+// service, which asks the monitor at the tab's pace; the picture lives in memory only and is dropped when the page unmounts.
 //
 // Each state says what it is in words: what needs you first, then what works, then the rest in
 // the order they started, so a new agent joins at the end of its group. Unknown is shown as
@@ -125,14 +125,19 @@ function useNow(): number {
   return now;
 }
 
-/** Without TTAM, or with one that does not fit: the one quiet line that stands for the parts. */
+/**
+ * A monitor that is missing or does not fit, which a damaged install has: the one quiet line that
+ * stands for the parts.
+ */
 function noteOf(view: AgentsView, t: Translate): string | undefined {
   const trouble = view.trouble;
   if (view.picture !== null || trouble === null) return undefined;
   if (trouble.kind === "not_installed") {
-    return t("computer.notInstalled", { why: trouble.reason });
+    return t("computer.damaged", {
+      problem: trouble.reason === "not_found" ? "missing" : "does_not_fit",
+    });
   }
-  if (trouble.kind === "does_not_fit") return t("computer.doesNotFit", { side: trouble.monitor });
+  if (trouble.kind === "does_not_fit") return t("computer.damaged", { problem: "does_not_fit" });
   return undefined;
 }
 

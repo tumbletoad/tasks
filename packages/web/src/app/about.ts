@@ -31,11 +31,11 @@ function monitorText(t: Translate, monitor: AboutView["monitor"]): string {
   const problem = monitor.problem;
   const why = t("about.monitorWhy", {
     why:
-      problem.kind === "not_installed"
-        ? problem.reason
-        : problem.kind === "does_not_fit"
-          ? problem.monitor
-          : "failed",
+      problem.kind === "failed"
+        ? "failed"
+        : problem.kind === "not_installed" && problem.reason === "not_found"
+          ? "missing"
+          : "does_not_fit",
   });
   const found = problem.kind === "does_not_fit" ? problem.found : null;
   return found === null ? why : `${buildText(t, found)} · ${why}`;

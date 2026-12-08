@@ -1,8 +1,8 @@
 // The Agents page with the Agent Monitor end to end, in Chromium and Firefox, against the real
-// service process: without TTAM the page is as it was plus one quiet line; with the test kit's
-// fake `ttam`, steered through the world, every state of the monitor in words, at 1,440 and
-// 390 px and in both themes, axe clean, with nothing to reach by pointer only and nothing of the
-// monitor in the browser's storage or in a URL. The fake holds each passing state (before its
+// service process: without a monitor the page is as it was plus one quiet line; with the test
+// kit's fake TTAM Core, steered through the world, every state of the monitor in words, at 1,440
+// and 390 px and in both themes, axe clean, with nothing to reach by pointer only and nothing of
+// the monitor in the browser's storage or in a URL. The fake holds each passing state (before its
 // hello, or before an answer) until the test has checked it: no state waits on a real answer's
 // time. Fixture data only.
 import { expect, type Page } from "@playwright/test";
@@ -68,20 +68,20 @@ async function shots(page: Page, world: World, name: string): Promise<void> {
 async function notCurrent(page: Page): Promise<void> {
   await expect(computer(page)).toHaveAttribute("data-stale", "true", { timeout: SLOW_MS });
   await expect(usage(page)).toHaveAttribute("data-stale", "true");
-  await expect(status(page)).toContainText("Not updating: this is what TTAM saw");
-  await expect(usageStatus(page)).toContainText("Not updating: this is what TTAM saw");
+  await expect(status(page)).toContainText("Not updating: this is what TTAM Core saw");
+  await expect(usageStatus(page)).toContainText("Not updating: this is what TTAM Core saw");
   // Nothing in either part speaks of now.
   await expect(usage(page)).not.toContainText("Checking now");
 }
 
-test.describe("[A5.agents.e2e.none] without TTAM the Agents page is as it was, plus one quiet line", () => {
-  test("TTasks' own part, one line about TTAM, and no part of the monitor", async ({
+test.describe("[A5.agents.e2e.none] without a monitor the Agents page is as it was, plus one quiet line", () => {
+  test("TTasks' own part, one line about the missing monitor, and no part of the monitor", async ({
     page,
     world,
   }) => {
     await openAgents(page, world);
     await expect(note(page)).toHaveText(
-      "With TTAM installed, this page also shows every agent on this computer.",
+      "TTAM Core is missing from TTasks. Run TTasks's one-line install again to see every agent on this computer here.",
       { timeout: SLOW_MS },
     );
     await expect(computer(page)).toHaveCount(0);
@@ -90,11 +90,11 @@ test.describe("[A5.agents.e2e.none] without TTAM the Agents page is as it was, p
 });
 
 test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents page, in both themes and at both widths", () => {
-  test("looking, settling, agents and plan usage, reasons from TTAM, none running, a lost service, not updating, failed, not installed and either side to update", async ({
+  test("looking, settling, agents and plan usage, reasons from TTAM Core, none running, a lost service, not updating, failed, missing and not fitting", async ({
     browser,
     monitored: world,
   }) => {
-    // Eleven states, two themes, two widths, and a restart of the service.
+    // Ten states, two themes, two widths, and a restart of the service.
     test.setTimeout(600_000);
     const context = await browser.newContext({
       bypassCSP: true,
@@ -160,7 +160,7 @@ test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents 
       const place = (await row.boundingBox())?.y;
       expect(place).toBeDefined();
       world.monitor("no_agents");
-      await expect(status(page)).toHaveText("TTAM sees no agent on this computer.", {
+      await expect(status(page)).toHaveText("TTAM Core sees no agent on this computer.", {
         timeout: SLOW_MS,
       });
       await expect(title).toBeFocused();
@@ -170,7 +170,7 @@ test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents 
       await expect(title).toBeFocused();
       expect((await row.boundingBox())?.y).toBe(place);
       world.monitor("no_agents");
-      await expect(status(page)).toHaveText("TTAM sees no agent on this computer.", {
+      await expect(status(page)).toHaveText("TTAM Core sees no agent on this computer.", {
         timeout: SLOW_MS,
       });
       await shots(page, world, "empty");
@@ -191,7 +191,7 @@ test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents 
 
       // Not updating: an answer is held, and is soon overdue.
       world.monitor("hold");
-      await expect(status(page)).toContainText("TTAM has not answered for a while.", {
+      await expect(status(page)).toContainText("TTAM Core has not answered for a while.", {
         timeout: SLOW_MS,
       });
       await notCurrent(page);
@@ -203,35 +203,29 @@ test.describe("[A5.agents.e2e.screens] every state of the monitor on the Agents 
       // Failed: the child ends mid-answer, again each time it is started.
       world.monitor("die");
       await expect(status(page)).toContainText(
-        "TTAM stopped answering. If this lasts, run ttam doctor.",
+        "TTAM Core stopped answering. If this lasts, run ttasks doctor.",
         { timeout: SLOW_MS },
       );
       await notCurrent(page);
       await expect(sessions(page)).toHaveCount(7);
       await shots(page, world, "failed");
 
-      // Not installed: the next start finds no TTAM. Only the quiet line is left.
+      // Missing: the next start finds no monitor. Only the quiet line is left.
       world.monitor("none");
       await expect(note(page)).toHaveText(
-        "With TTAM installed, this page also shows every agent on this computer.",
+        "TTAM Core is missing from TTasks. Run TTasks's one-line install again to see every agent on this computer here.",
         { timeout: SLOW_MS },
       );
       await expect(computer(page)).toHaveCount(0);
-      await shots(page, world, "not-installed");
+      await shots(page, world, "missing");
 
-      // Does not fit, either way: opening the page looks again.
+      // Does not fit: opening the page looks again.
       world.monitor("version=9,2");
       await openAgents(page, world);
-      await expect(note(page)).toContainText("newer than TTasks can read. Update TTasks", {
+      await expect(note(page)).toContainText("This TTAM Core does not fit TTasks. Run TTasks's", {
         timeout: SLOW_MS,
       });
-      await shots(page, world, "newer");
-      world.monitor("version=4,1");
-      await openAgents(page, world);
-      await expect(note(page)).toContainText("older than TTasks can read. Update TTAM", {
-        timeout: SLOW_MS,
-      });
-      await shots(page, world, "older");
+      await shots(page, world, "does-not-fit");
 
       // Nothing of the monitor in the browser's storage, or in any address the page asked for.
       const kept = await page.evaluate(async () => {
