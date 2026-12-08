@@ -96,6 +96,10 @@ export {
 // openSpaceWriter (which migrates first), claimSpace, restoreInPlace and recoverSpace. The
 // functions below read a space or write only new files.
 export { NODE_IO, type FileIo } from "./files.ts";
+// The files attached to notes and runs: a caller streams a file into the space's store, its
+// writer publishes it, and a reader copies one out.
+export { copyStored, receiveFile, storedPath, type Received } from "./attachments/store.ts";
+export type { MissingFile } from "./attachments/named.ts";
 export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,

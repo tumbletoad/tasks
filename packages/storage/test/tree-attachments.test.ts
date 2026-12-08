@@ -91,6 +91,31 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     expect(ok(fx.send("note.add", { on: "M-1", body: "Paid" }))).not.toHaveProperty("files");
   });
 
+  test("a text names its own file at a place by the file's place in its write, and keeps it by ID", async () => {
+    task();
+    await publish(PNG);
+    await publish(TEXT);
+    const said = ok(
+      fx.send("note.add", {
+        on: "M-1",
+        body: "The scan: ![scan.png](attachment:2). The invoice is below.",
+        uploads: [upload(TEXT, "invoice.txt"), upload(PNG, "scan.png")],
+      }),
+    ) as { note: { id: string }; files: string[] };
+    const body = fx.conn.prepare("SELECT body FROM notes WHERE id = $id").get({ id: said.note.id });
+    expect(body?.["body"]).toBe(
+      `The scan: ![scan.png](attachment:${String(said.files[1])}). The invoice is below.`,
+    );
+    // A place the write has no file for is refused, and nothing is written.
+    const refused = fx.send("note.add", {
+      on: "M-1",
+      body: "![scan.png](attachment:3)",
+      uploads: [upload(PNG, "scan.png")],
+    });
+    expect(refused.error).toMatchObject({ code: "VALIDATION_FAILED", field: "body" });
+    expect(fx.conn.prepare("SELECT count(*) AS n FROM attachments").get()?.["n"]).toBe(2);
+  });
+
   test("a file the store no longer holds whole is refused by its place, and nothing is written", async () => {
     task();
     await publish(PNG);

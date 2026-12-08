@@ -41,19 +41,23 @@ export function readUploads(f: Fields, key: string): Upload[] {
 /** Where the files go: on a note, or on a run's request. */
 export type AttachedTo = { readonly note_id: string } | { readonly run_id: string };
 
+/** A file a write attaches, checked in the store, with the ID its row will have. */
+export interface Minted {
+  readonly id: string;
+  readonly upload: Upload;
+  readonly type: string;
+}
+
 /**
- * One row per file, on `owner`'s node. A file the store no longer holds whole, such as an upload
- * left unnamed past the clean-up, is refused by its place in the list, so the caller can ask for
- * that one file again and keep the rest of what it wrote.
+ * The files a write attaches, each found whole in the store and given its ID. A file the store no
+ * longer holds whole, such as an upload left unnamed past the clean-up, is refused by its place in
+ * the list, so the caller can ask for that one file again and keep the rest of what it wrote.
  */
-export function attachFiles(
+export function mintFiles(
   tx: Tx,
   uploads: readonly Upload[] | undefined,
-  owner: string,
-  to: AttachedTo,
-  node: string | null,
   key = "uploads",
-): string[] {
+): Minted[] {
   if (uploads === undefined || uploads.length === 0) return [];
   const root = tx.folder;
   if (root === undefined) throw misuse("A writer without its space folder attaches no file");
@@ -66,7 +70,34 @@ export function attachFiles(
         `${key}.${String(i)}`,
       );
     }
-    const id = tx.newId("at");
+    return { id: tx.newId("at"), upload, type: held.type };
+  });
+}
+
+/**
+ * A text's references to the files its own write attaches, `](attachment:N)` for the write's Nth
+ * file, made the files' IDs: `](attachment:at_…)`, the form a text names one of its files by at a
+ * place in it. A number the write has no file for is refused at `key`.
+ */
+export function linkFiles(text: string, minted: readonly Minted[], key: string): string {
+  return text.replace(/\]\(attachment:(\d{1,4})\)/gu, (_whole, n: string) => {
+    const file = minted[Number(n) - 1];
+    if (file === undefined) {
+      throw new TreeProblem("VALIDATION_FAILED", "The text names a file it does not attach", key);
+    }
+    return `](attachment:${file.id})`;
+  });
+}
+
+/** One row per minted file, on `owner`'s node. */
+export function recordFiles(
+  tx: Tx,
+  minted: readonly Minted[],
+  owner: string,
+  to: AttachedTo,
+  node: string | null,
+): string[] {
+  return minted.map(({ id, upload, type }) => {
     tx.create(
       "attachments",
       {
@@ -75,7 +106,7 @@ export function attachFiles(
         note_id: "note_id" in to ? to.note_id : null,
         run_id: "run_id" in to ? to.run_id : null,
         name: upload.name,
-        type: held.type,
+        type,
         size: upload.size,
         sha256: upload.sha256,
         created_at: tx.at,
