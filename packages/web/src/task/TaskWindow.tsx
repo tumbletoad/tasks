@@ -1516,11 +1516,7 @@ export function TaskWindow({
                             label={label}
                             onSend={(words) =>
                               actions
-                                .run(
-                                  task,
-                                  replyChoice(instance, run),
-                                  words,
-                                )
+                                .run(task, replyChoice(instance, run), words)
                                 .then((queued) => queued !== undefined)
                             }
                           >

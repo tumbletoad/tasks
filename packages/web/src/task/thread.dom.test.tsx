@@ -719,7 +719,7 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     expect(text).not.toContain("full access");
     // Hovering the line says what each did.
     const tips = [...host.querySelectorAll("span[title]")].map((s) => s.getAttribute("title"));
-    expect(tips).toContainEqual(expect.stringContaining("changes no file"));
+    expect(tips).toContainEqual(expect.stringContaining("runs no command and changes no file"));
     expect(tips).toContainEqual(expect.stringMatching(/^The app's faster service.*workflows/u));
   });
 

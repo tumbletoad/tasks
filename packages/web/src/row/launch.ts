@@ -369,6 +369,14 @@ export const ACCESS_WORDS: Readonly<
   "read-only": { name: "run.access.read", tip: "run.access.readTip" },
 };
 
+/**
+ * The values the words of a run's access and options take for `instance`: its app, as a tip that
+ * differs by app selects it (`claude`, `codex`).
+ */
+export const wordsFor = (instance: Instance | undefined): { readonly app: string } => ({
+  app: instance?.target.replace(/-cli$/u, "") ?? "",
+});
+
 /** What a person reads for each option of a run: its name, and what it does. */
 export const OPTION_WORDS: Readonly<
   Record<RunOption, { readonly name: MessageId; readonly tip: MessageId }>

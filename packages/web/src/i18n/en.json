@@ -530,7 +530,7 @@
   "run.access.edits": "Edits only",
   "run.access.editsTip": "It changes files in the task's folder, and does anything else only as the app's own setup allows.",
   "run.access.read": "Read only",
-  "run.access.readTip": "It reads and searches, and changes no file, whatever your own setup allows.",
+  "run.access.readTip": "{app, select, claude {It reads and searches files, and runs no command and changes no file, whatever your own setup allows.} codex {It reads, and runs commands only in a sandbox that lets them change no file.} other {It reads and changes no file.}}",
   "run.option.fast": "Fast",
   "run.option.fastTip": "The app's faster service, which uses more of your plan.",
   "run.option.ultracode": "Ultracode",
