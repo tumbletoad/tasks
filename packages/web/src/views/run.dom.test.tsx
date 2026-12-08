@@ -40,8 +40,7 @@ const CODEX: Instance = {
   key: "codex-work",
   app: "Codex",
   label: "Codex",
-  glyph: "Cx",
-  ring: 1,
+  target: "codex-cli",
   route: "terminal",
   runs: true,
 };
@@ -296,8 +295,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
       key: CODEX.key,
       app: CODEX.app,
       label: CODEX.label,
-      glyph: CODEX.glyph,
-      ring: CODEX.ring,
+      target: CODEX.target,
       runs: true,
     };
     act(() => {

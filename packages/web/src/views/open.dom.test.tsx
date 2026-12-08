@@ -36,8 +36,7 @@ const CLAUDE: Instance = {
   key: "claude-work",
   app: "Claude Code",
   label: "Claude Code",
-  glyph: "Cc",
-  ring: 1,
+  target: "claude-cli",
   route: "terminal",
 };
 

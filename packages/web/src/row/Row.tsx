@@ -27,6 +27,7 @@ import { useIntl } from "react-intl";
 import { aboveTitle, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { agentMarker } from "../task/runs.ts";
 import { placeFact, sourceFacts } from "../task/sources.ts";
+import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { readOnly, type RowActions } from "./actions.ts";
 import { tileClick, type BusyOf } from "./launch.ts";
@@ -243,7 +244,6 @@ function Slots({
             className={styles.tile}
             data-part="tile"
             data-state={launch.state}
-            data-ring={launch.instance?.ring}
             data-instance={launch.instance?.key}
             aria-label={
               launch.instance === undefined
@@ -263,7 +263,11 @@ function Slots({
               else if (action === "copy") void actions.copy(task, event.shiftKey);
             }}
           >
-            {launch.state === "copy_only" ? <CopyIcon /> : launch.instance?.glyph}
+            {launch.state === "copy_only" ? (
+              <CopyIcon />
+            ) : launch.instance === undefined ? null : (
+              <AppMark target={launch.instance.target} app={launch.instance.app} />
+            )}
           </button>
         )}
       </span>

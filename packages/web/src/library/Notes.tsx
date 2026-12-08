@@ -18,7 +18,7 @@ import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { actorShown, whoWords } from "../actor.ts";
 import { Markdown } from "../task/markdown.tsx";
-import { when } from "../task/Thread.tsx";
+import { Mark, when } from "../task/Thread.tsx";
 import thread from "../task/Task.module.css";
 import {
   DRAFT_MAX,
@@ -366,7 +366,7 @@ function NoteItem({
   const edits = useEdits();
   const clock = useClock(false);
   const { instances } = useLive();
-  const { who, mark, ring } = actorShown(note.by, instances, t);
+  const { who, mark } = actorShown(note.by, instances, t);
   const mode = MODE[note.kind];
   const part = note.ref as `n${number}` | `l${number}`;
   const correct = (words: string, from: string | undefined) =>
@@ -405,10 +405,9 @@ function NoteItem({
       className={entry.entry}
       data-entry={note.kind === "note" ? "note" : "log"}
       data-ref={note.ref}
-      data-ring={ring}
     >
       <span className={entry.mark} aria-hidden="true">
-        {mark}
+        <Mark mark={mark} />
       </span>
       <div>
         <div className={entry.meta}>

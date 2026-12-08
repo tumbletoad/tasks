@@ -56,8 +56,8 @@ describe("[A5.3.6.web.tile] the launch tile's states and clicks", () => {
 describe("[A5.3.6.web.tile] the agent a task's Open uses by default", () => {
   test("the task's last choice, else the space's, else the first; an instance that is gone counts as none", () => {
     const list: Instance[] = [
-      { key: "codex", app: "Codex", label: "Codex", glyph: "Cx", ring: 0, route: "terminal" },
-      { key: "t3-codex", app: "T3 Code", label: "T3 Code", glyph: "T3", ring: 1, route: "t3-mcp" },
+      { key: "codex", app: "Codex", label: "Codex", target: "codex-cli", route: "terminal" },
+      { key: "t3-codex", app: "T3 Code", label: "T3 Code", target: "t3", route: "t3-mcp" },
     ];
     const task = (last?: TaskRow["last"]): TaskRow =>
       ({

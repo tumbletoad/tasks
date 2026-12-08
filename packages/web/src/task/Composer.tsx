@@ -41,6 +41,7 @@ import {
 } from "react-aria-components";
 import { requestId } from "../api.ts";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { useMachine } from "../app/machine.ts";
@@ -79,7 +80,6 @@ const styles = classes(css, [
   "input",
   "strip",
   "button",
-  "glyph",
   "hint",
   "split",
   "others",
@@ -129,7 +129,6 @@ const SUBMENU_ROOM_PX = 236;
 export function AgentMenu({
   part,
   className,
-  main = false,
   label,
   list,
   current,
@@ -142,8 +141,6 @@ export function AgentMenu({
   readonly part: "open-other" | "run-other";
   /** How the button looks, where it is not the strip's. */
   readonly className?: string;
-  /** It is the strip's main action's, drawn as that action is. */
-  readonly main?: boolean;
   readonly label: string;
   readonly list: readonly Instance[];
   readonly current: Instance;
@@ -171,7 +168,6 @@ export function AgentMenu({
         ref={button}
         className={className ?? `${styles.button} ${styles.others}`}
         data-part={part}
-        data-default={main ? "" : undefined}
         aria-label={label}
       >
         <ChevronDownIcon />
@@ -197,15 +193,12 @@ export function AgentMenu({
                     key={instance.key}
                     id={instance.key}
                     className={styles.agent}
-                    data-ring={instance.ring}
                     data-current={
                       choices.length > 0 && instance.key === current.key ? "" : undefined
                     }
                     textValue={name(instance)}
                   >
-                    <span className={styles.glyph} aria-hidden="true">
-                      {instance.glyph}
-                    </span>
+                    <AppMark target={instance.target} app={instance.app} />
                     <span>{name(instance)}</span>
                     {why === undefined ? null : <span className={styles.why}>{why}</span>}
                     {choices.length === 0 ? null : (
@@ -750,7 +743,6 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
               type="button"
               className={styles.button}
               data-part="run"
-              data-ring={choice.instance.ring}
               aria-label={t("composer.run", { label: choiceLabel(choice) })}
               aria-disabled={runningFrom}
               aria-keyshortcuts={ariaKeys(runKeys, mac)}

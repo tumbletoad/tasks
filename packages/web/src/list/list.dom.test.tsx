@@ -67,7 +67,7 @@ function snapshot(tasks: readonly TaskRow[]): SnapshotMessage {
     tasks,
     nodes: nodesOf(SPACE.id, areaNode({ id: "a_1", title: "Lumen", position: "a" }, SPACE.id)),
     instances: [
-      { key: "cx", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 6, route: "terminal" },
+      { key: "cx", app: "Codex", label: "Codex · work", target: "codex-cli", route: "terminal" },
     ],
   };
 }
