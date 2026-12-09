@@ -816,7 +816,7 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await pictures(page, world, "panel-page", [1920, 1280, 900]);
     await page.setViewportSize({ width: 1920, height: 900 });
 
-    await shown.locator('[data-part="page-to-main"]').click();
+    await shown.locator('[data-part="to-main"]').click();
     await expect(page).toHaveURL(new RegExp(`/page/${ref}$`, "u"), { timeout: SLOW_MS });
     await expect(tab(page, ref)).toHaveCount(0);
     await expect(tab(page, own)).toHaveAttribute("data-shown", "true");
@@ -960,7 +960,7 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await follow(first);
     await follow(second);
     await expect(tabs(page)).toHaveCount(3);
-    await body(page, "panel-page", ref).locator('[data-part="page-to-main"]').click();
+    await body(page, "panel-page", ref).locator('[data-part="to-main"]').click();
     await expect(page).toHaveURL(new RegExp(`/page/${ref}$`, "u"), { timeout: SLOW_MS });
     await expect(tab(page, second)).toHaveAttribute("data-shown", "true");
   });

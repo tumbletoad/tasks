@@ -5,9 +5,11 @@
 // change the feed tells of brings its line without a reload. While the person reads (scrolled down,
 // the pointer or focus on a line) a new line goes on above without moving the line they read; at
 // the top with nothing held it comes into sight. Older lines load as the end comes near, and
-// "Older" stays for the keyboard.
+// "Older" stays for the keyboard. In the side panel it scrolls in its own element (scroller.ts).
 import { Link } from "@tanstack/react-router";
 import { PageLink } from "../library/parts.tsx";
+import { scrollerOf } from "../list/scroller.ts";
+import { usePanelClick } from "../panel/context.ts";
 import {
   useContext,
   useEffect,
@@ -67,27 +69,38 @@ function Sep() {
   );
 }
 
-/** A thing a line names, as a link to it: a task opens (in the Trash when it is there). */
+/**
+ * A thing a line names, as a link to it: a task opens (in the Trash when it is there). A task and a
+ * routine open in the side panel as every link to them does.
+ */
 function TargetLink({ target, space }: { readonly target: Target; readonly space: string }) {
   const t = useT();
+  const click = usePanelClick();
   if (target.name === "") return <>{t("activity.unnamed")}</>;
+  const { ref } = target;
   const link =
-    target.kind === "task" && target.ref !== undefined ? (
+    target.kind === "task" && ref !== undefined ? (
       <Link
         to="/s/$space/task/$task"
-        params={{ space, task: target.ref }}
+        params={{ space, task: ref }}
         className={styles.task}
         dir="auto"
+        onClick={(event) => {
+          click(event, { kind: "task", ref, title: target.name });
+        }}
       >
         {target.name}
       </Link>
-    ) : target.kind === "routine" && target.ref !== undefined && target.trash !== true ? (
+    ) : target.kind === "routine" && ref !== undefined && target.trash !== true ? (
       <Link
         to="/s/$space/$view"
         params={{ space, view: "routines" }}
-        search={{ routine: target.ref }}
+        search={{ routine: ref }}
         className={styles.task}
         dir="auto"
+        onClick={(event) => {
+          click(event, { kind: "routine", ref, title: target.name });
+        }}
       >
         {target.name}
       </Link>
@@ -197,11 +210,12 @@ function Line({
   );
 }
 
-/** The line at the top of the screen, and where it is: the place a reader keeps. */
+/** The line at the top of what the log shows, and where it is: the place a reader keeps. */
 function readPlace(root: HTMLElement | null): { seq: string; top: number } | undefined {
+  const { top } = scrollerOf(root).seen();
   for (const item of root?.querySelectorAll<HTMLElement>(":scope > [data-seq]") ?? []) {
     const box = item.getBoundingClientRect();
-    if (box.bottom > 0) return { seq: item.dataset["seq"] ?? "", top: box.top };
+    if (box.bottom > top) return { seq: item.dataset["seq"] ?? "", top: box.top };
   }
   return undefined;
 }
@@ -231,7 +245,7 @@ export function ActivityPage() {
   const [announcement, setAnnouncement] = useState("");
   if (top !== shownTop.current) {
     const reading =
-      window.scrollY > 0 ||
+      scrollerOf(root.current).at() > 0 ||
       pointer.current ||
       (root.current?.contains(document.activeElement) ?? false);
     if (shownTop.current !== undefined && reading) place.current = readPlace(root.current);
@@ -244,7 +258,7 @@ export function ActivityPage() {
     const item = root.current?.querySelector(`[data-seq="${kept.seq}"]`);
     if (item === null || item === undefined) return;
     const moved = item.getBoundingClientRect().top - kept.top;
-    if (Math.abs(moved) > 0.5) window.scrollBy(0, moved);
+    if (Math.abs(moved) > 0.5) scrollerOf(root.current).by(moved);
   }, [state.lines]);
 
   // A line that came is announced once, the newest of them.
@@ -268,7 +282,7 @@ export function ActivityPage() {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void log.older();
       },
-      { rootMargin: AHEAD },
+      { root: button.closest("[data-scroller]"), rootMargin: AHEAD },
     );
     observer.observe(button);
     return () => {

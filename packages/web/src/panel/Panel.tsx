@@ -140,24 +140,25 @@ export function usePanelHost(
   // A tab's thing that became another kind (a task a routine, or back) shows as that kind, also
   // when it changed while its tab was not shown, or the page was away.
   const rows = useLive();
+  const t = useT();
   useEffect(() => {
     for (const tab of state.tabs) {
-      const kind = liveKind(rows, tab);
+      const kind = liveKind(rows, tab, t);
       if (kind !== tab.kind) keptMoves.change(tab.ref, { kind, pen: tab.pen });
     }
-  }, [rows, state.tabs, keptMoves]);
+  }, [rows, state.tabs, keptMoves, t]);
   const [backAsked, setBackAsked] = useState(0);
   const back = useCallback(() => {
     setBackAsked((n) => n + 1);
   }, []);
   const open = useCallback<Panel["open"]>(
     ({ kind, ref, title, from, pen }, focus) => {
-      const found = KINDS[kind].find(live.getState(), ref);
+      const found = KINDS[kind].find(live.getState(), ref, t);
       moves.add({ kind, ref, title: title ?? found?.title ?? ref, from, pen });
       // A panel in the main view's place hides the list: the person goes in with the task.
       if (focus || covers) setFocusAsked((n) => n + 1);
     },
-    [live, moves, covers],
+    [live, moves, covers, t],
   );
   const reveal = useCallback(() => {
     setPulse((n) => n + 1);
@@ -310,8 +311,8 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   now.current = { shown, shownItem };
   const toMain = useCallback(() => {
     const { shown: tab, shownItem: item } = now.current;
-    focusBack(tab, item ?? (tab && KINDS[tab.kind].find(live.getState(), tab.ref)));
-  }, [live]);
+    focusBack(tab, item ?? (tab && KINDS[tab.kind].find(live.getState(), tab.ref, t)));
+  }, [live, t]);
   // Asked for it: after the render that lets the main view take the focus again.
   useEffect(() => {
     if (host.backAsked > 0) toMain();
@@ -472,7 +473,7 @@ function Tab({
   const live = useLive();
   const { moves } = host;
   const kind = KINDS[tab.kind];
-  const inLive = useMemo(() => kind.find(live, tab.ref), [kind, live, tab.ref]);
+  const inLive = useMemo(() => kind.find(live, tab.ref, t), [kind, live, tab.ref, t]);
   const item = read ?? inLive;
   const title = item?.title ?? tab.title;
   // A title changed since the tab was made is the tab's from now on.

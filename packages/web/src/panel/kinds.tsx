@@ -3,17 +3,17 @@
 // every kind alike: the tabs, the one shown, the opener, the focus, a thing that became another
 // kind, and what this browser keeps of them.
 //
-// A task, a routine and a project stand in the window's frame, as their windows do; a page as on
-// its screen. What is typed in one is kept for the thing (unsent.ts), so a tab that goes and comes
+// A task, a routine and a project stand in the window's frame, as their windows do; a page and a
+// view (Activity, Agents) as on their screens, under the same frame's header. What is typed in one is kept for the thing (unsent.ts), so a tab that goes and comes
 // back, or moves between window and panel, finds it. A thing that no longer exists keeps its tab,
 // which says so.
 import { useEffect, useState, type ComponentType } from "react";
 import { trail } from "@ttasks/client/store";
-import { areaSlots } from "@ttasks/client/today";
+import { areaSlots, VIEW_LABEL } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { MainViewIcon, ViewIcon } from "../app/Icons.tsx";
 import { ProjectCard } from "../app/ProjectWindow.tsx";
-import { useT } from "../i18n/intl.tsx";
+import { useT, type Translate } from "../i18n/intl.tsx";
 import { PageView } from "../library/PageScreen.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
 import { LoopIcon } from "../routine/Routine.tsx";
@@ -25,19 +25,21 @@ import type { LiveState } from "../store/store.ts";
 import { focusRowOf } from "../task/Tasks.tsx";
 import chipCss from "../task/Chips.module.css";
 import { PathEnd, WindowPath } from "../task/WindowPath.tsx";
+import { ActivityPage } from "../views/Activity.tsx";
+import { AgentsPage } from "../views/Agents.tsx";
 import { FrameHead, frameClass } from "../window/Window.tsx";
 import { usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
 import { PanelTask, taskItem } from "./PanelTask.tsx";
 import type { PanelKey, PanelTab } from "./state.ts";
 
-const styles = classes(css, ["mark", "loop", "dot", "icon", "frame", "page", "gone"]);
+const styles = classes(css, ["mark", "loop", "dot", "icon", "frame", "scroll", "view", "gone"]);
 const { cue } = classes(priorityCss, ["cue"]);
 const chip = classes(chipCss, ["openSplit", "open", "label"]);
 
 export interface PanelKind {
-  /** The thing in the live rows; none when they do not hold it. */
-  readonly find: (state: LiveState, ref: string) => Item | undefined;
+  /** The thing in the live rows, named in the page's words; none when they do not hold it. */
+  readonly find: (state: LiveState, ref: string, t: Translate) => Item | undefined;
   readonly Body: ComponentType<BodyProps>;
   /** Where it opens outside the panel: its window over the page, or its address in the main view. */
   readonly outside:
@@ -100,6 +102,31 @@ function PanelProject({ tab, out }: BodyProps) {
   );
 }
 
+/**
+ * Open in the main view, the one act that makes a page or a view beside the list useful: named
+ * where the header has room, its mark alone where it has not.
+ */
+function ToMain({ out }: { readonly out: () => void }) {
+  const t = useT();
+  return (
+    <span className={chip.openSplit}>
+      <button
+        type="button"
+        className={chip.open}
+        data-part="to-main"
+        aria-label={t("panel.toMain")}
+        data-tip={t("panel.toMain")}
+        onClick={out}
+      >
+        <MainViewIcon />
+        <span className={chip.label} aria-hidden="true">
+          <span>{t("panel.toMain")}</span>
+        </span>
+      </button>
+    </span>
+  );
+}
+
 function PanelPage({ tab, out }: BodyProps) {
   const panel = usePanel();
   // A page just made opens with its pen once: its tab forgets that as the page comes.
@@ -107,7 +134,6 @@ function PanelPage({ tab, out }: BodyProps) {
   useEffect(() => {
     if (fresh) panel?.moves.change(tab.ref, { kind: "page" });
   }, [fresh, panel, tab.ref]);
-  const t = useT();
   const state = useLive();
   const row = [...state.pages.values()].find((p) => p.ref === tab.ref);
   return (
@@ -119,30 +145,48 @@ function PanelPage({ tab, out }: BodyProps) {
             end={<PathEnd>{tab.ref}</PathEnd>}
           />
         }
-        menu={
-          // The one act that makes a page beside a task useful: named where the header has room.
-          <span className={chip.openSplit}>
-            <button
-              type="button"
-              className={chip.open}
-              data-part="page-to-main"
-              aria-label={t("panel.toMain")}
-              data-tip={t("panel.toMain")}
-              onClick={out}
-            >
-              <MainViewIcon />
-              <span className={chip.label} aria-hidden="true">
-                <span>{t("panel.toMain")}</span>
-              </span>
-            </button>
-          </span>
-        }
+        menu={<ToMain out={out} />}
       />
-      <div className={styles.page}>
+      <div className={styles.scroll}>
         <PageView page={tab.ref} fresh={fresh} inPanel />
       </div>
     </div>
   );
+}
+
+/** The views a tab can hold: the view's own page, under the frame's header, in its own scroll. */
+const VIEWS = { activity: ActivityPage, agents: AgentsPage } as const;
+
+/** A view as a kind: its reference is its name, and it is always there. */
+function viewKind(view: keyof typeof VIEWS): PanelKind {
+  const Page = VIEWS[view];
+  return {
+    find: (_state, ref, t) =>
+      ref === view
+        ? {
+            title: t(VIEW_LABEL[view]),
+            mark: (
+              <span className={styles.icon} aria-hidden="true">
+                <ViewIcon view={view} />
+              </span>
+            ),
+          }
+        : undefined,
+    Body: function PanelView({ out }: BodyProps) {
+      const t = useT();
+      return (
+        <div className={`${frameClass} ${styles.frame}`} data-part="panel-view" data-ref={view}>
+          <FrameHead path={<PathEnd>{t(VIEW_LABEL[view])}</PathEnd>} menu={<ToMain out={out} />} />
+          <div className={styles.scroll} data-scroller="">
+            <div className={styles.view}>
+              <Page />
+            </div>
+          </div>
+        </div>
+      );
+    },
+    outside: { main: (space) => `/s/${space}/${view}` },
+  };
 }
 
 export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
@@ -214,6 +258,8 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
     outside: { main: (space, ref) => `/s/${space}/page/${ref}` },
     toRow: (ref) => focusInMain(`a[data-part="page-row"][href$="/page/${CSS.escape(ref)}"]`),
   },
+  activity: viewKind("activity"),
+  agents: viewKind("agents"),
 };
 
 const KEYS = Object.keys(KINDS) as readonly PanelKey[];
@@ -222,9 +268,9 @@ const KEYS = Object.keys(KINDS) as readonly PanelKey[];
  * The kind whose live rows hold a tab's thing now: its own, else the one it became (a task that
  * became a routine, or one back), else its own still while no kind holds it.
  */
-export function liveKind(state: LiveState, tab: PanelTab): PanelKey {
-  if (KINDS[tab.kind].find(state, tab.ref) !== undefined) return tab.kind;
-  return KEYS.find((key) => KINDS[key].find(state, tab.ref) !== undefined) ?? tab.kind;
+export function liveKind(state: LiveState, tab: PanelTab, t: Translate): PanelKey {
+  if (KINDS[tab.kind].find(state, tab.ref, t) !== undefined) return tab.kind;
+  return KEYS.find((key) => KINDS[key].find(state, tab.ref, t) !== undefined) ?? tab.kind;
 }
 
 /** The mark of a tab whose thing is not known: the plain circle. */

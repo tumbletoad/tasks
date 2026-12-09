@@ -214,18 +214,23 @@
   animation: arrive var(--k-quick) var(--k-quick-ease);
 }
 
-/* A page reads as on its screen, under the frame's header, in the panel's width, and scrolls. */
-.page {
+/* A page or a view reads as on its screen, under the frame's header, in the panel's width, and
+   scrolls on its own. */
+.scroll {
   grid-area: main;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-/* Its words start where a window's heading does. */
-.page > article {
+/* A page's words start where a window's heading does. */
+.scroll > article {
   max-width: none;
   padding: 20px 24px 48px 56px;
+}
+
+.view {
+  padding: 12px 16px 48px;
 }
 
 @keyframes arrive {

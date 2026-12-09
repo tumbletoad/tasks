@@ -1,9 +1,11 @@
 // The one list component: a grouped sequence of items (items.ts) laid out in
-// the page's own scroll. Lists over 200 rows are virtualised with TanStack Virtual against the
-// window: the visible items plus 10 above and below are mounted, group headings are items too, and
-// each item sits at its offset through a custom property set in the CSSOM (no style attribute in
-// markup, so the CSP holds). Shorter lists are not virtualised at all. Both modes render the same
-// structure with the same keys, so a list that crosses the threshold keeps its rows and focus.
+// the page's own scroll, or in a view's own in the side panel (scroller.ts). Lists over 200 rows in
+// the page are virtualised with TanStack Virtual against the window: the visible items plus 10
+// above and below are mounted, group headings are items too, and each item sits at its offset
+// through a custom property set in the CSSOM (no style attribute in markup, so the CSP holds).
+// Shorter lists, and every list in the side panel, are not virtualised at all. Both modes render
+// the same structure with the same keys, so a list that crosses the threshold keeps its rows and
+// focus.
 //
 // - Rows: a `ul` per project or group, its rows with `aria-posinset` and `aria-setsize`, so a
 //   screen reader hears the true size; areas and projects are `role="group"` named by their title.
@@ -21,6 +23,7 @@
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from "@tanstack/react-virtual";
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -47,7 +50,9 @@ import {
   shift,
   type Places,
 } from "../theme/motion.ts";
+import { InPanel } from "../panel/context.ts";
 import css from "./List.module.css";
+import { scrollerOf, type Scroller } from "./scroller.ts";
 import {
   moveFrom,
   type GroupItem,
@@ -269,6 +274,8 @@ export function List({
   const t = useT();
   const { singleKeys } = useMachine();
   const root = useRef<HTMLDivElement>(null);
+  // In the side panel the list scrolls in its view's own element, beside the page's.
+  const docked = useContext(InPanel) !== undefined;
   const [focused, setFocused] = useState<string | undefined>(undefined);
   const shownBefore = useRef<Items | undefined>(undefined);
   const live = useMemo(() => withHeld(given, shownBefore.current, focused), [given, focused]);
@@ -300,7 +307,7 @@ export function List({
   const current =
     focused !== undefined && !given.index.has(focused) && index.has(focused) ? focused : chosen;
   // What is drawn decides, so a press that holds the list never switches its layout.
-  const virtual = shown.rows > VIRTUAL_ABOVE;
+  const virtual = shown.rows > VIRTUAL_ABOVE && !docked;
   const [margin, setMargin] = useState(0);
 
   const currentAt = current === undefined ? undefined : index.get(current);
@@ -353,7 +360,11 @@ export function List({
     }
     if (was !== undefined) {
       const mine = movesExpected();
-      anchor.current = readAnchor(root.current, mine ? undefined : focused);
+      anchor.current = readAnchor(
+        root.current,
+        scrollerOf(root.current, TOP),
+        mine ? undefined : focused,
+      );
       const before = mine ? places(root.current) : undefined;
       if (before !== undefined) {
         parting(root.current, (key) => shown.index.has(key));
@@ -381,14 +392,12 @@ export function List({
       if (element !== undefined) top = restingTop(element);
     }
     if (top === undefined) return;
-    // No further than the page's end: Safari would go past it, where the other browsers stop.
-    const end = document.documentElement.scrollHeight - window.innerHeight;
-    const to = Math.min(window.scrollY + top - before.top, end);
-    if (Math.abs(to - window.scrollY) > 0.5) window.scrollTo(0, to);
+    if (Math.abs(top - before.top) > 0.5) scrollerOf(root.current).by(top - before.top);
   }, [shown, index, virtual, virtualizer]);
   // Once a change from elsewhere is in place, and the list kept its anchor: the scroll it stands at.
   useLayoutEffect(() => {
-    for (const landing of landings.current) landing.scroll ??= window.scrollY;
+    const at = scrollerOf(root.current).at();
+    for (const landing of landings.current) landing.scroll ??= at;
   }, [shown]);
   // The empty line that takes the place of the last row the person took away fades in as the row
   // folds away: one change, not a line under a row.
@@ -483,7 +492,7 @@ export function List({
     let moved = false;
     for (const landing of landings.current) {
       if (landing.scroll === undefined) continue;
-      const y = event.clientY + window.scrollY - landing.scroll;
+      const y = event.clientY + scrollerOf(root.current).at() - landing.scroll;
       const at = landing.rows.findIndex((row) => row.top <= y && y < row.bottom);
       if (at < 0 || landing.rows[at]?.key === there) continue;
       moved = true;
@@ -773,11 +782,12 @@ function elementOf(root: HTMLElement | null, key: string): HTMLElement | undefin
 
 /**
  * The row to keep in place across an update, and where it stands on screen: the focused row, or
- * else the first item below the top bar. Read at rest, as the place after the update is: a row
+ * else the first item in sight. Read at rest, as the place after the update is: a row
  * still moving into its place is kept where it is going.
  */
 function readAnchor(
   root: HTMLElement | null,
+  scroller: Scroller,
   focused: string | undefined,
 ): { key: string; top: number } | undefined {
   if (root === null) return undefined;
@@ -786,11 +796,12 @@ function readAnchor(
     if (element !== undefined) return { key: focused, top: restingTop(element) };
   }
   let best: { key: string; top: number } | undefined;
+  const seen = scroller.seen();
   for (const element of root.querySelectorAll<HTMLElement>("[data-key]")) {
     const key = element.dataset["key"];
     const top = restingTop(element);
     const bottom = top + element.offsetHeight;
-    if (key === undefined || bottom <= TOP || top >= window.innerHeight) continue;
+    if (key === undefined || bottom <= seen.top || top >= seen.bottom) continue;
     if (best === undefined || top < best.top) best = { key, top };
   }
   return best;
