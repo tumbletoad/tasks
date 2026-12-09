@@ -411,7 +411,12 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     finished.length = 0;
     card(routine({ title: "Weekly review", entries: 23 }), []);
     act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-pause"]')?.click();
+      container.querySelector<HTMLButtonElement>('[data-part="routine-status"]')?.click();
+    });
+    act(() => {
+      [...document.querySelectorAll<HTMLElement>('[data-part="routine-status-choice"]')]
+        .find((item) => item.textContent === "Paused")
+        ?.click();
     });
     expect(paused).toEqual(["pause Weekly review"]);
     fromMenu("routine-finish");
@@ -449,12 +454,12 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(document.querySelector('[data-part="routine-finish"]')).toBeNull();
     expect(trashed).toEqual(["Weekly review"]);
   });
-  test("its properties and actions stand where they were drawn when its times done arrive with the read", () => {
+  test("its facts stand where they were drawn when its times done arrive with the read", () => {
     const water = routine({ title: "Water the plants", entries: 1 });
-    const upToActions = () => container.querySelector("dl")?.outerHTML;
+    const upToActions = () => container.querySelector('[role="group"]')?.outerHTML;
     card(water, undefined);
     const before = upToActions();
-    expect(before).toContain("routine-pause");
+    expect(before).toContain("routine-status");
     card(water, [
       { due: { date: "2026-12-05" }, state: "done", at: "2026-12-05T09:00:00.000Z", by: "user" },
     ]);

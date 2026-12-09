@@ -1,9 +1,8 @@
-// A routine's window: what a person needs each time it comes back, in a task's frame and with its
+// A routine's window: what a person needs each time it comes back, in a task's shape and with its
 // parts (see RoutineWindow). Finishing for good is the one action behind a dialog: it is the only one
 // that ends a routine, and the box never does it. A finished routine's window reads its words and
 // notes, and changes nothing but where it is: the Trash.
-import { ProjectLink } from "../app/project-link.tsx";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Dialog,
@@ -20,7 +19,8 @@ import { localDate } from "@ttasks/contracts/day";
 import { parseRepeat } from "@ttasks/contracts/repeat";
 import { formatRule, parseRule } from "@ttasks/contracts/schedule";
 import { trail, type RoutineRow, type TaskRow } from "@ttasks/client/store";
-import { areaSlots, formatDay, type Clock } from "@ttasks/client/today";
+import { formatDay, type Clock } from "@ttasks/client/today";
+import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { MoreIcon } from "../app/Icons.tsx";
@@ -28,6 +28,7 @@ import { Session } from "../context.ts";
 import { Unsaved } from "../edit/Unsaved.tsx";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
+import { CalendarIcon, PersonIcon, RunIcon, StatusIcon } from "../row/icons.tsx";
 import { dayTone, priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
@@ -38,14 +39,15 @@ import { useLive } from "../store/hooks.ts";
 import { useRoutineActions, type RoutineCardActions, type RoutineChange } from "./actions.ts";
 import { useRoutineWindow } from "./address.ts";
 import { LoopIcon, type RoutineActions } from "./Routine.tsx";
-import { PlacePath } from "../task/PlacePath.tsx";
+import { ChipMenu, Chips, chipClass, Still } from "../task/Chip.tsx";
+import chipCss from "../task/Chips.module.css";
 import { runners } from "../task/runs.ts";
 import { runOf, whenOf, whoOf } from "./model.ts";
 import { AreaPicker } from "../task/AreaPicker.tsx";
 import { NoteComposer } from "../task/Composer.tsx";
 import type { DetailNote } from "../task/detail.ts";
-import { Fact } from "../task/Facts.tsx";
 import { Description } from "../task/TaskWindow.tsx";
+import { moverOf, PathEnd, WindowPath } from "../task/WindowPath.tsx";
 import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
@@ -64,6 +66,7 @@ const styles = classes(css, [
   "label",
   "brief",
   "quiet",
+  "lines",
   "preview",
   "late",
   "part",
@@ -72,22 +75,12 @@ const styles = classes(css, [
   "head",
   "onRequest",
   "finishActions",
-  "when",
 ]);
+const chip = classes(chipCss, ["facts", "openSplit", "open", "label"]);
 const loop = classes(css, ["box", "still"]);
 const { cue } = classes(priorityCss, ["cue"]);
 // The task window's own rows, fields and menu: the windows are one thing to the person.
-const card = classes(cardCss, [
-  "hairline",
-  "dot",
-  "line",
-  "facts",
-  "move",
-  "menu",
-  "menuItem",
-  "titleEdit",
-  "waitingField",
-]);
+const card = classes(cardCss, ["hairline", "line", "menu", "menuItem", "titleEdit"]);
 const sheet = classes(setupCss, [
   "overlay",
   "modal",
@@ -116,12 +109,14 @@ export interface RoutineRead {
 }
 
 /**
- * A routine in its window, over the page the person is in (routine/address.ts): the routine's
- * frame is a task's. The loop box logs this time and never finishes it; the title is corrected in
- * place, the brief under it as a task's. The main column holds what it is (an agent's words, the
- * description), its times done newest first and its notes; the properties when it comes back (the
- * schedule in words, read back as the person types), who does it, where it is, and Pause or
- * Resume. "Finish routine…" and Move to Trash are in the menu, the note's field at the foot.
+ * A routine in its window, over the page the person is in (routine/address.ts), in a task's shape.
+ * The loop box logs this time and never finishes it; the title is corrected in place, the brief
+ * under it as a task's, and its reference ends the header's path and moves it. Its facts are chips
+ * under the brief: whether it comes back or is paused, its schedule in words (read back as the
+ * person types), when it comes next with Skip once it is due, who does it, and how an agent's run
+ * stands. An agent's Run now is in the header, as a task's Open is; "Finish routine…", Stop
+ * repeating and Move to Trash are in its menu. The main column holds what it is (an agent's words,
+ * the description), its times done newest first and its notes, the note's field at the foot.
  */
 function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
   const windows = useRoutineWindow();
@@ -198,37 +193,66 @@ export function RoutineCard({
   const list = useList();
   const priority = priorityOf(routine.priority);
   const tip = priorityTip(priority);
-  const scheduleOf = (r: RoutineRow) => {
-    const rule = parseRule(r.rule);
-    return rule === undefined ? r.rule : scheduleWords(rule, { t, list, locale: clock.locale });
-  };
+  const schedule = useSchedule(routine, clock, actions);
+  const agent =
+    routine.by === "you" ? undefined : state.instances.find((i) => i.key === routine.by);
+  const due = active && !routine.paused && routine.due_date <= clock.today;
   return (
     <>
       <WindowFrame
         id={routine.id}
         path={
-          path.length === 0 ? (
-            <span>{t("nav.routines")}</span>
-          ) : (
-            path.flatMap((node, i) => [
-              ...(i === 0 ? [] : [<span key={`sep${String(i)}`} data-sep="" aria-hidden="true" />]),
-              <ProjectLink key={node.id} node={node} />,
-            ])
-          )
+          <WindowPath
+            nodes={path}
+            end={
+              active ? (
+                <AreaPicker
+                  task={pickedAs(routine)}
+                  trigger={moverOf(t("window.move", { ref: routine.ref }), routine.ref)}
+                />
+              ) : (
+                <PathEnd>{routine.ref}</PathEnd>
+              )
+            }
+          />
         }
         menu={
-          <RoutineMenu
-            routine={routine}
-            onFinish={() => {
-              setFinishing(true);
-            }}
-            onToTask={() => {
-              actions.toTask(routine);
-            }}
-            onTrash={() => {
-              actions.trash(routine);
-            }}
-          />
+          <>
+            {active && routine.by !== "you" ? (
+              <span className={chip.openSplit}>
+                <button
+                  type="button"
+                  className={chip.open}
+                  data-part="routine-run-now"
+                  aria-label={t("routine.run")}
+                  onClick={() => {
+                    actions.run(routine);
+                  }}
+                >
+                  {agent === undefined ? (
+                    <RunIcon />
+                  ) : (
+                    <AppMark target={agent.target} app={agent.app} />
+                  )}
+                  <span className={chip.label} aria-hidden="true">
+                    <span>{t("routine.run")}</span>
+                  </span>
+                </button>
+              </span>
+            ) : null}
+            <RoutineMenu
+              routine={routine}
+              onFinish={() => {
+                setFinishing(true);
+              }}
+              onToTask={() => {
+                actions.toTask(routine);
+              }}
+              onTrash={() => {
+                actions.trash(routine);
+              }}
+            />
+          </>
         }
         onClose={onClose}
         lead={
@@ -257,7 +281,99 @@ export function RoutineCard({
           )
         }
         heading={active ? <Title routine={routine} actions={actions} /> : routine.title}
-        title={<Brief routine={routine} actions={actions} />}
+        title={
+          <>
+            <Brief routine={routine} actions={actions} />
+            <div className={chip.facts}>
+              <Chips>
+                {active ? (
+                  <ChipMenu
+                    part="routine-status"
+                    label={t("fact.status")}
+                    value={routine.paused ? "paused" : "active"}
+                    shown={t(routine.paused ? "routine.paused" : "routine.active")}
+                    icon={<StatusIcon />}
+                    choices={[
+                      { key: "active", text: t("routine.active") },
+                      { key: "paused", text: t("routine.paused") },
+                    ]}
+                    onChoose={(key) => {
+                      (key === "paused" ? actions.pause : actions.resume)(routine);
+                    }}
+                  />
+                ) : (
+                  <Still part="routine-when" label={t("fact.status")} icon={<StatusIcon />}>
+                    {capital(t(when.id, when.values), clock)}
+                  </Still>
+                )}
+                {active ? (
+                  schedule.chip
+                ) : (
+                  <Still
+                    part="routine-schedule-words"
+                    label={t("routine.schedule")}
+                    icon={<LoopIcon />}
+                  >
+                    {scheduleOf(routine, clock, t, list)}
+                  </Still>
+                )}
+                {/* A paused routine comes back only once resumed: it has no day. */}
+                {active && !routine.paused ? (
+                  <Still
+                    part="routine-when"
+                    label={t("routine.when")}
+                    icon={<CalendarIcon />}
+                    tone={dayTone(routine.due_date, clock.today)}
+                  >
+                    {capital(t(when.id, when.values), clock)}
+                  </Still>
+                ) : null}
+                {/* Its open time due, it can be skipped here as on its row. */}
+                {due ? (
+                  <button
+                    type="button"
+                    className={chipClass.back}
+                    data-part="routine-skip"
+                    aria-label={t("routine.skipThis", { title: routine.title })}
+                    onClick={() => {
+                      actions.skip(routine);
+                    }}
+                  >
+                    {t("routine.skip")}
+                  </button>
+                ) : null}
+                {active && routine.by !== "you" ? (
+                  <Who routine={routine} actions={actions} />
+                ) : (
+                  <Still
+                    part="routine-who-words"
+                    label={t("routine.who")}
+                    icon={
+                      agent === undefined ? (
+                        <PersonIcon />
+                      ) : (
+                        <AppMark target={agent.target} app={agent.app} />
+                      )
+                    }
+                  >
+                    {routine.by === "you"
+                      ? t("routine.whoYou")
+                      : whoOf(routine, state.instances, t)}
+                  </Still>
+                )}
+                {active && run !== undefined ? (
+                  <Still part="routine-run" label={t("routine.run")} icon={<RunIcon />}>
+                    {capital(t(run.id, run.values), clock)}
+                  </Still>
+                ) : null}
+              </Chips>
+              <div className={styles.lines}>
+                {active ? schedule.lines : null}
+                <Unsaved task={routine.id} field="under" />
+              </div>
+            </div>
+          </>
+        }
         main={
           <div data-part="routine-card">
             {routine.by === "you" ? null : <Words routine={routine} actions={actions} />}
@@ -355,90 +471,6 @@ export function RoutineCard({
               </p>
             ) : null}
           </div>
-        }
-        side={
-          <dl className={card.facts} aria-label={t("fact.label")} data-editable="">
-            {active ? (
-              <Schedule routine={routine} clock={clock} actions={actions} />
-            ) : (
-              <Fact label={t("routine.schedule")}>
-                <span data-part="routine-schedule-words">{scheduleOf(routine)}</span>
-              </Fact>
-            )}
-            <Fact label={t("routine.when")}>
-              {/* A paused routine comes back only once resumed: it has no day. */}
-              <span
-                data-part="routine-when"
-                className={active && routine.paused ? styles.quiet : styles.when}
-                data-tone={
-                  active && !routine.paused ? dayTone(routine.due_date, clock.today) : undefined
-                }
-              >
-                {active && routine.paused ? t("routine.whenPaused") : t(when.id, when.values)}
-              </span>
-              {/* Its open time due, it can be skipped here as on its row. */}
-              {active && !routine.paused && routine.due_date <= clock.today ? (
-                <div>
-                  <button
-                    type="button"
-                    className={card.move}
-                    data-part="routine-skip"
-                    aria-label={t("routine.skipThis", { title: routine.title })}
-                    onClick={() => {
-                      actions.skip(routine);
-                    }}
-                  >
-                    {t("routine.skip")}
-                  </button>
-                </div>
-              ) : null}
-            </Fact>
-            {active && routine.by !== "you" ? (
-              <Who routine={routine} actions={actions} />
-            ) : (
-              <Fact label={t("routine.who")}>
-                <span data-part="routine-who-words">{whoOf(routine, state.instances, t)}</span>
-              </Fact>
-            )}
-            <Fact label={t("fact.project")}>
-              <Where routine={routine} />
-            </Fact>
-            {active ? (
-              <Fact label={t("fact.status")}>
-                <div>
-                  <button
-                    type="button"
-                    className={card.move}
-                    data-part="routine-pause"
-                    onClick={() => {
-                      (routine.paused ? actions.resume : actions.pause)(routine);
-                    }}
-                  >
-                    {t(routine.paused ? "routine.resume" : "routine.pause")}
-                  </button>
-                </div>
-                {routine.by === "you" ? null : (
-                  <div>
-                    <button
-                      type="button"
-                      className={card.move}
-                      data-part="routine-run-now"
-                      onClick={() => {
-                        actions.run(routine);
-                      }}
-                    >
-                      {t("routine.run")}
-                    </button>
-                    {run === undefined ? null : (
-                      <p className={styles.preview} data-part="routine-run">
-                        {t(run.id, run.values)}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </Fact>
-            ) : null}
-          </dl>
         }
         foot={active ? <NoteComposer owner={routine.id} /> : undefined}
       />
@@ -668,26 +700,39 @@ function Title({
   );
 }
 
-/** When it comes back, in words, read back as the person types; saved on Enter or when left. */
-function Schedule({
-  routine,
-  clock,
-  actions,
-}: {
-  readonly routine: RoutineRow;
-  readonly clock: Clock;
-  readonly actions: RoutineCardActions;
-}) {
+/** Words that begin a chip: their first letter a capital, as a chip's value is. */
+const capital = (words: string, clock: Clock): string =>
+  words.charAt(0).toLocaleUpperCase(clock.locale) + words.slice(1);
+
+/** The routine's schedule in words, or its stored rule where no words say it. */
+function scheduleOf(
+  routine: RoutineRow,
+  clock: Clock,
+  t: ReturnType<typeof useT>,
+  list: ReturnType<typeof useList>,
+): string {
+  const rule = parseRule(routine.rule);
+  return rule === undefined ? routine.rule : scheduleWords(rule, { t, list, locale: clock.locale });
+}
+
+/**
+ * When it comes back, in words, as a field in a chip: saved on Enter or when left. What the person
+ * types is read back under the chips until it is saved, and a paused Refresh says there that it
+ * runs when pressed.
+ */
+function useSchedule(
+  routine: RoutineRow,
+  clock: Clock,
+  actions: RoutineCardActions,
+): { readonly chip: ReactNode; readonly lines: ReactNode } {
   const t = useT();
   const list = useList();
   const id = useId();
   const save = useSave(routine, actions);
-  const wording = { t, list, locale: clock.locale };
-  const rule = parseRule(routine.rule);
   const [words, setWords, worded] = useKept(
     routine,
     "schedule",
-    rule === undefined ? routine.rule : scheduleWords(rule, wording),
+    scheduleOf(routine, clock, t, list),
     (typed) => {
       const read = parseRepeat(typed, clock.today);
       return read !== undefined && formatRule(read) === routine.rule;
@@ -702,37 +747,47 @@ function Schedule({
   // A paused Refresh runs when it is pressed: its schedule is what Resume would put on.
   const onRequest = routine.role === "refresh" && routine.paused;
   const label = t(onRequest ? "refresh.scheduleOnResume" : "routine.schedule");
-  return (
-    <Fact label={label}>
-      {onRequest ? <OnRequest routine={routine} clock={clock} /> : null}
-      <input
-        className={card.waitingField}
-        data-part="routine-schedule"
-        aria-label={label}
-        aria-describedby={`${id}-read`}
-        aria-invalid={read === undefined}
-        value={words}
-        dir="auto"
-        onChange={(event) => {
-          setWords(event.target.value);
-        }}
-        onBlur={() => {
-          if (!pageLeaving()) saveRule();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) saveRule();
-        }}
-      />
-      <p
-        id={`${id}-read`}
-        className={read === undefined ? `${styles.preview} ${styles.late}` : styles.preview}
-        data-part="routine-schedule-preview"
-        aria-live="polite"
-      >
-        {read === undefined ? t("routine.notASchedule") : scheduleWords(read, wording)}
-      </p>
-    </Fact>
-  );
+  return {
+    chip: (
+      <span className={chipClass.field}>
+        <LoopIcon />
+        <input
+          data-part="routine-schedule"
+          aria-label={label}
+          aria-describedby={`${id}-read`}
+          aria-invalid={read === undefined}
+          value={words}
+          dir="auto"
+          onChange={(event) => {
+            setWords(event.target.value);
+          }}
+          onBlur={() => {
+            if (!pageLeaving()) saveRule();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) saveRule();
+          }}
+        />
+      </span>
+    ),
+    lines: (
+      <>
+        {onRequest ? <OnRequest routine={routine} clock={clock} /> : null}
+        <p
+          id={`${id}-read`}
+          className={read === undefined ? `${styles.preview} ${styles.late}` : styles.preview}
+          data-part="routine-schedule-preview"
+          aria-live="polite"
+        >
+          {!worded
+            ? null
+            : read === undefined
+              ? t("routine.notASchedule")
+              : scheduleWords(read, { t, list, locale: clock.locale })}
+        </p>
+      </>
+    ),
+  };
 }
 
 /**
@@ -806,8 +861,9 @@ function Brief({
 }
 
 /**
- * The routine as the task's picker reads a row: its place, reference and version. What it says of a
- * task's list does not apply to a routine, which is in no list but Routines.
+ * The routine as the task's picker reads a row, from the end of its window's path: its place,
+ * reference and version. What it says of a task's list does not apply to a routine, which is in no
+ * list but Routines.
  */
 const pickedAs = (routine: RoutineRow): TaskRow => ({
   ...routine,
@@ -815,33 +871,6 @@ const pickedAs = (routine: RoutineRow): TaskRow => ({
   inbox: false,
   created_at: 0,
 });
-
-/**
- * Where the routine is: a routine is a tree's, so its place is a project. One that comes back is
- * moved by the task's picker; a finished one names the projects it is in, as a task's card does,
- * and none in the space itself.
- */
-function Where({ routine }: { readonly routine: RoutineRow }) {
-  const state = useLive();
-  if (routine.lifecycle === "active") {
-    return (
-      <span data-part="routine-where">
-        <AreaPicker task={pickedAs(routine)} />
-        <Unsaved task={routine.id} field="under" />
-      </span>
-    );
-  }
-  const path = trail(state.nodes, routine.parent);
-  const [area] = path;
-  if (area === undefined) return null;
-  const slot = areaSlots(state.nodes).get(area.id) ?? 1;
-  return (
-    <span data-part="routine-where">
-      <span className={`${card.dot} slot-${String(slot)}`} aria-hidden="true" data-slot={slot} />
-      <PlacePath titles={path.map((node) => node.title)} />
-    </span>
-  );
-}
 
 /** The routine's notes as get_task's sections give them, as a task's thread holds them. */
 function notesOf(sections: {
@@ -866,10 +895,7 @@ type NoteView = NonNullable<
 /** A paused Refresh runs when the person presses it: its schedule waits for Resume. */
 function OnRequest({ routine, clock }: { readonly routine: RoutineRow; readonly clock: Clock }) {
   const t = useT();
-  const list = useList();
-  const rule = parseRule(routine.rule);
-  const words =
-    rule === undefined ? routine.rule : scheduleWords(rule, { t, list, locale: clock.locale });
+  const words = scheduleOf(routine, clock, t, useList());
   return (
     <p className={styles.onRequest} data-part="routine-on-request">
       {t("refresh.onRequest", {
@@ -892,26 +918,25 @@ function Who({
   const { instances } = useLive();
   const save = useSave(routine, actions);
   const agents = runners(instances);
-  const here = agents.some((i) => i.key === routine.by);
+  const agent = instances.find((i) => i.key === routine.by);
+  const named = whoOf(routine, instances, t);
   return (
-    <Fact label={t("routine.who")}>
-      <select
-        className={card.waitingField}
-        data-part="routine-who"
-        aria-label={t("routine.who")}
-        value={routine.by}
-        onChange={(event) => {
-          if (event.target.value !== routine.by) save({ agent: event.target.value });
-        }}
-      >
-        {here ? null : <option value={routine.by}>{whoOf(routine, instances, t)}</option>}
-        {agents.map((agent) => (
-          <option key={agent.key} value={agent.key}>
-            {agent.label}
-          </option>
-        ))}
-      </select>
-    </Fact>
+    <ChipMenu
+      part="routine-who"
+      label={t("routine.who")}
+      value={routine.by}
+      shown={named}
+      icon={
+        agent === undefined ? <PersonIcon /> : <AppMark target={agent.target} app={agent.app} />
+      }
+      choices={[
+        ...(agents.some((i) => i.key === routine.by) ? [] : [{ key: routine.by, text: named }]),
+        ...agents.map((i) => ({ key: i.key, text: i.label })),
+      ]}
+      onChoose={(key) => {
+        save({ agent: key });
+      }}
+    />
   );
 }
 
