@@ -4,10 +4,11 @@
 // kind, and what this browser keeps of them.
 //
 // A task, a routine and a project stand in the window's frame, as their windows do; a page and a
-// view (Activity, Agents) as on their screens, under the same frame's header. What is typed in one is kept for the thing (unsent.ts), so a tab that goes and comes
-// back, or moves between window and panel, finds it. A thing that no longer exists keeps its tab,
-// which says so.
-import { useEffect, useState, type ComponentType } from "react";
+// view (Activity, Agents) as on their screens, a page under the same frame's header.
+// Each body names where the focus starts in it (PanelFocus). What is typed in one is kept for the
+// thing (unsent.ts), so a tab that goes and comes back, or moves between window and panel, finds
+// it. A thing that no longer exists keeps its tab, which says so.
+import { useContext, useEffect, useState, type ComponentType } from "react";
 import { trail } from "@ttasks/client/store";
 import { areaSlots, VIEW_LABEL } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
@@ -28,7 +29,7 @@ import { PathEnd, WindowPath } from "../task/WindowPath.tsx";
 import { ActivityPage } from "../views/Activity.tsx";
 import { AgentsPage } from "../views/Agents.tsx";
 import { FrameHead, frameClass } from "../window/Window.tsx";
-import { usePanel, type BodyProps, type Item } from "./context.ts";
+import { PanelFocus, usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
 import { PanelTask, taskItem } from "./PanelTask.tsx";
 import type { PanelKey, PanelTab } from "./state.ts";
@@ -107,32 +108,8 @@ function PanelProject({ tab, out }: BodyProps) {
   );
 }
 
-/**
- * A page's Open in the main view, the one act that makes it beside the list useful: named
- * where the header has room, its mark alone where it has not.
- */
-function ToMain({ out }: { readonly out: () => void }) {
-  const t = useT();
-  return (
-    <span className={chip.openSplit}>
-      <button
-        type="button"
-        className={chip.open}
-        data-part="to-main"
-        aria-label={t("panel.toMain")}
-        data-tip={t("panel.toMain")}
-        onClick={out}
-      >
-        <MainViewIcon />
-        <span className={chip.label} aria-hidden="true">
-          <span>{t("panel.toMain")}</span>
-        </span>
-      </button>
-    </span>
-  );
-}
-
 function PanelPage({ tab, out }: BodyProps) {
+  const t = useT();
   const panel = usePanel();
   // A page just made opens with its pen once: its tab forgets that as the page comes.
   const [fresh] = useState(tab.pen === true);
@@ -150,7 +127,25 @@ function PanelPage({ tab, out }: BodyProps) {
             end={<PathEnd>{tab.ref}</PathEnd>}
           />
         }
-        menu={<ToMain out={out} />}
+        // Open in the main view, the one act that makes a page beside the list useful: named where
+        // the header has room, its mark alone where it has not.
+        menu={
+          <span className={chip.openSplit}>
+            <button
+              type="button"
+              className={chip.open}
+              data-part="to-main"
+              aria-label={t("panel.toMain")}
+              data-tip={t("panel.toMain")}
+              onClick={out}
+            >
+              <MainViewIcon />
+              <span className={chip.label} aria-hidden="true">
+                <span>{t("panel.toMain")}</span>
+              </span>
+            </button>
+          </span>
+        }
       />
       <div className={styles.scroll}>
         <PageView page={tab.ref} fresh={fresh} inPanel />
@@ -183,7 +178,13 @@ function viewKind(view: keyof typeof VIEWS): PanelKind {
     Body: function PanelView() {
       return (
         <div className={`${frameClass} ${styles.frame}`} data-part="panel-view" data-ref={view}>
-          <div className={styles.scroll} data-scroller="" data-panel-focus="" tabIndex={-1}>
+          <div
+            ref={useContext(PanelFocus)}
+            className={styles.scroll}
+            data-scroller=""
+            data-panel-focus=""
+            tabIndex={-1}
+          >
             <div className={styles.view}>
               <Page />
             </div>

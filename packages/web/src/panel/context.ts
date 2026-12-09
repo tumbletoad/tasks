@@ -9,6 +9,7 @@ import {
   useRef,
   type MouseEvent,
   type ReactNode,
+  type RefCallback,
 } from "react";
 import { commandHeld } from "../keys/keymap.ts";
 import type { PanelKey, PanelMoves, PanelState, PanelTab } from "./state.ts";
@@ -63,12 +64,21 @@ export interface Panel {
    * and one in a window too narrow for both goes away, its tabs kept, until there is room.
    */
   readonly leave: () => void;
-  /** The focus goes back to the main view once it shows: the shown thing's row, else the list. */
-  readonly back: () => void;
+  /**
+   * The person goes back to the main view: the panel gives it back when it stands in its place,
+   * and once it shows, the focus goes to the row there of `from`'s thing (the shown tab's when
+   * none is named), else to the list, else to the view.
+   */
+  readonly toMain: (from?: PanelFrom) => void;
   /** Counts each answer and each ask for the focus, so the panel acts on every one. */
   readonly pulse: number;
   readonly focusAsked: number;
-  readonly backAsked: number;
+}
+
+/** A tab whose thing's row the focus goes back to, and its thing as the tab last showed it. */
+export interface PanelFrom {
+  readonly tab: PanelTab;
+  readonly item: Item | undefined;
 }
 
 export const PanelContext = createContext<Panel | undefined>(undefined);
@@ -77,6 +87,12 @@ export const usePanel = (): Panel | undefined => useContext(PanelContext);
 
 /** The tab a part of the page stands in, inside the panel; none outside it. */
 export const InPanel = createContext<PanelTab | undefined>(undefined);
+
+/**
+ * Where the focus starts in the body of the tab a part of the page stands in: each body names its
+ * own (a heading, a view's scroll) as it is drawn, and the panel's focus goes there when asked.
+ */
+export const PanelFocus = createContext<RefCallback<HTMLElement> | undefined>(undefined);
 
 /**
  * Opens a thing in the panel where the person asks for it there (`"panel"`: the command key, a
