@@ -132,6 +132,15 @@ const erase =
     return true;
   };
 
+/**
+ * The page's keys that ProseMirror would take: it prevents Escape's default, and Ctrl+B's (Cmd+B
+ * on macOS) against the browser's bold. The window closes on Escape, and the side menu toggles on
+ * Ctrl+B, each only when the key is left alone.
+ */
+const pagesKey = (event: KeyboardEvent): boolean =>
+  event.key === "Escape" ||
+  ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b");
+
 const newLine = (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
   dispatch?.(state.tr.insertText("\n").scrollIntoView());
   return true;
@@ -231,8 +240,7 @@ export class PromptEditor {
           this.#text = text;
           this.options.onChange(text);
         },
-        // ProseMirror prevents Escape's default, and the window closes only on an Escape left alone.
-        handleDOMEvents: { keydown: (_view, event) => event.key === "Escape" },
+        handleDOMEvents: { keydown: (_view, event) => pagesKey(event) },
         handleKeyDown: (_view, event) => {
           if (composing(event)) return false;
           this.options.onKeyDown(event);
