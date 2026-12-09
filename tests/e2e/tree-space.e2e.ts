@@ -13,6 +13,7 @@ import {
   eachTheme,
   hold,
   openRow,
+  pathOf,
   picture,
   signIn,
   taskWindow,
@@ -141,9 +142,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(card.getByText("The corner is not square")).toBeVisible({ timeout: SLOW_MS });
     await expect(card.getByText("Measured twice, both walls.")).toBeVisible();
     await expect(card.getByRole("link", { name: /Corner measurements/ })).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
-    ).toBeVisible();
+    await expect(pathOf(card)).toHaveText(["Home", "Renovation", "Kitchen", "Worktop"]);
     await expect(card.locator('[data-part="copy"]')).toBeVisible();
     await expect(card.getByRole("button", { name: /^Open in / }).first()).toBeVisible();
     await expect(card.locator('[data-part="place"]')).toBeVisible();
@@ -176,16 +175,15 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     // A move to the fourth level, from the card's place.
     await page.goto(`${world.origin}/s/${tree.id}/task/${tree.handles.ref}`);
     const card = taskWindow(page, tree.handles.ref);
-    const pill = card.getByRole("button", { name: "Project, Home › Renovation › Kitchen" });
+    await expect(pathOf(card)).toHaveText(["Home", "Renovation", "Kitchen"]);
+    const pill = card.locator('[data-part="area"]');
     await pill.click();
     await page.keyboard.type("Worktop");
     await expect(page.getByRole("option").first()).toHaveText(
       "Home › Renovation › Kitchen › Worktop",
     );
     await page.keyboard.press("Enter");
-    await expect(
-      card.getByRole("button", { name: "Project, Home › Renovation › Kitchen › Worktop" }),
-    ).toBeVisible();
+    await expect(pathOf(card)).toHaveText(["Home", "Renovation", "Kitchen", "Worktop"]);
     await card.locator('[data-part="window-close"]').click();
     await expect(card).toHaveCount(0);
     await expect(entry(page, "Worktop")).toHaveAccessibleName("Worktop, 3 tasks", {
@@ -678,7 +676,7 @@ test.describe("[S2.tree.e2e.move-lands] a task moved into a project shows at onc
     const card = await openRow(page, ref);
     held = [];
     const answered = page.waitForResponse("**/api/v1/op/task.update");
-    await card.getByRole("button", { name: "Project, Writing" }).click();
+    await card.locator('[data-part="area"]').click();
     await page.keyboard.type("Essays");
     await expect(page.getByRole("option").first()).toHaveText("Writing › Essays");
     await page.keyboard.press("Enter");

@@ -71,8 +71,8 @@ export function SpaceSession({
       build: auth.build,
       onSpace: () => undefined,
       onSignedOut: auth.signedOut,
-      onMachine: (preferences) => {
-        machine.current.receive(preferences);
+      onMachine: (preferences, home) => {
+        machine.current.receive(preferences, home);
       },
     });
     loaded.live = live;

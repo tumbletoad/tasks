@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { answerOf, picture, pictures, signIn, stopClock, taskWindow } from "./page.ts";
+import { answerOf, pathOf, picture, pictures, signIn, stopClock, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -28,7 +28,8 @@ const nameField = (page: Page) => dialog(page).getByRole("textbox", { name: "Nam
 const newProject = (page: Page) =>
   menu(page).getByRole("button", { name: "New project", exact: true });
 const card = (page: Page, ref: string) => taskWindow(page, ref);
-const pill = (page: Page, ref: string) => card(page, ref).locator('[data-part="area"]');
+/** The reference that ends a task window's path: it moves the task to another project. */
+const move = (page: Page, ref: string) => card(page, ref).locator('[data-part="area"]');
 const places = (page: Page) => page.getByRole("listbox", { name: "Project" }).getByRole("option");
 const link = (page: Page, name: string) =>
   menu(page).getByRole("link", { name: new RegExp(`^${name}(?:,|$)`, "u") });
@@ -111,11 +112,7 @@ async function holdReplies(
 /** Opens a task's card on its own address. */
 async function cardOf(page: Page, world: World, ref: string): Promise<void> {
   await page.goto(`${world.origin}/s/${treeOf(world).id}/task/${ref}`);
-  // On a phone the properties are behind Details.
-  if ((page.viewportSize()?.width ?? 1440) < 720) {
-    await card(page, ref).locator('[data-part="window-details"]').click({ timeout: SLOW_MS });
-  }
-  await expect(pill(page, ref)).toBeVisible({ timeout: SLOW_MS });
+  await expect(move(page, ref)).toBeVisible({ timeout: SLOW_MS });
 }
 
 test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as today's are held", () => {
@@ -450,14 +447,14 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
 
     // A typo: the project it is close to comes first and Enter takes it; a new one is only offered.
     await cardOf(page, world, tree.insurance.ref);
-    await pill(page, tree.insurance.ref).click();
+    await move(page, tree.insurance.ref).click();
     await expect(field).toBeFocused();
     await page.keyboard.type("Sedlings");
     await expect(places(page).first()).toHaveText("Seedlings");
     await expect(page.locator('[data-part="new-area"]')).toHaveText("New project “Sedlings”");
     await expect(places(page).first()).toHaveAttribute("data-focused", "true");
     await page.keyboard.press("Enter");
-    await expect(pill(page, tree.insurance.ref)).toHaveAccessibleName("Project, Seedlings", {
+    await expect(pathOf(card(page, tree.insurance.ref))).toHaveText(["Seedlings"], {
       timeout: SLOW_MS,
     });
 
@@ -469,20 +466,20 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     });
     await cardOf(page, world, tree.electrician.ref);
     await expect(link(page, "Seedlings")).toHaveCount(0, { timeout: SLOW_MS });
-    await pill(page, tree.electrician.ref).click();
+    await move(page, tree.electrician.ref).click();
     await page.keyboard.type("Sedlings");
     await expect(places(page).first()).toHaveText("New project “Sedlings”");
     await expect(places(page).last()).toHaveAccessibleName("Seedlings");
     await expect(places(page).last()).toHaveAccessibleDescription("archived");
     await page.keyboard.press("Enter");
-    await expect(pill(page, tree.electrician.ref)).toHaveAccessibleName("Project, Sedlings", {
+    await expect(pathOf(card(page, tree.electrician.ref))).toHaveText(["Sedlings"], {
       timeout: SLOW_MS,
     });
 
     // A new name close to a live one: that one first, and the first Down stays on it; the new one
     // is the second Down away, and Enter makes it.
     await cardOf(page, world, tree.handles.ref);
-    await pill(page, tree.handles.ref).click();
+    await move(page, tree.handles.ref).click();
     await page.keyboard.type("Sedling");
     await expect(places(page).first()).toHaveText("Sedlings");
     await expect(places(page).nth(1)).toHaveText("New project “Sedling”");
@@ -491,7 +488,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.keyboard.press("ArrowDown");
     await expect(places(page).nth(1)).toHaveAttribute("data-focused", "true");
     await page.keyboard.press("Enter");
-    await expect(pill(page, tree.handles.ref)).toHaveAccessibleName("Project, Sedling", {
+    await expect(pathOf(card(page, tree.handles.ref))).toHaveText(["Sedling"], {
       timeout: SLOW_MS,
     });
     await expect(link(page, "Sedling")).toBeVisible();
@@ -502,8 +499,8 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.keyboard.press("Control+z");
     await expect(toast(page)).toHaveText("Undone");
     await expect(thing(page)).toHaveText(tree.handles.title);
-    await expect(pill(page, tree.handles.ref)).toHaveAccessibleName(
-      "Project, Home › Renovation › Kitchen",
+    await expect(pathOf(card(page, tree.handles.ref))).toHaveText(
+      ["Home", "Renovation", "Kitchen"],
       {
         timeout: SLOW_MS,
       },
@@ -520,47 +517,51 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     const ref = tree.quote.ref;
     await open(page, world, "/today");
     await cardOf(page, world, ref);
-    await expect(pill(page, ref)).toHaveAccessibleName(
-      "Project, Home › Renovation › Kitchen › Worktop",
-    );
-    await pill(page, ref).click();
+    await expect(pathOf(card(page, ref))).toHaveText(["Home", "Renovation", "Kitchen", "Worktop"]);
+    await move(page, ref).click();
     await expect(places(page).first()).toHaveText("No project");
     await page.keyboard.type("no project");
     await expect(places(page)).toHaveText(["No project"]);
     await both(page, "picker-no-project");
     await page.keyboard.press("Enter");
-    await expect(pill(page, ref)).toHaveAccessibleName("Project, No project");
+    await expect(pathOf(card(page, ref))).toHaveCount(0);
     await page.reload();
-    await expect(pill(page, ref)).toHaveAccessibleName("Project, No project", {
+    await expect(pathOf(card(page, ref))).toHaveCount(0, {
       timeout: SLOW_MS,
     });
-    await pill(page, ref).click();
+    await move(page, ref).click();
     await expect(places(page).first()).toHaveAttribute("data-current", "true");
   });
 
-  test("the card names a task's place by its whole path where it fits; where it does not, the top, a cut and the levels nearest the task, with the whole path as the tip", async ({
+  test("the window's path names each level of a task's place, top first, each a link to its project, and ends with the task's reference, whole, at 1,440, 390 and 320 px", async ({
     page,
     tree: world,
   }) => {
     const tree = treeOf(world);
     await open(page, world, "/today");
-    const path = (ref: string) => pill(page, ref).locator('[data-part="place-path"]');
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
-      await cardOf(page, world, tree.handles.ref);
-      await expect(path(tree.handles.ref)).toHaveText("Home › Renovation › Kitchen");
-      await expect(path(tree.handles.ref)).not.toHaveAttribute("data-tip");
-      // A wide window gives its properties a narrow column; a phone's, its whole width.
       await cardOf(page, world, tree.measure.ref);
-      const whole = "Home › Renovation › Kitchen › Worktop";
-      if (width === 1440) {
-        await expect(path(tree.measure.ref)).toHaveText(/^Home › … › (?:Kitchen › )?Worktop$/u);
-        await expect(path(tree.measure.ref)).toHaveAttribute("data-tip", whole);
-      } else {
-        await expect(path(tree.measure.ref)).toHaveText(whole);
-        await expect(path(tree.measure.ref)).not.toHaveAttribute("data-tip");
-      }
-      await expect(pill(page, tree.measure.ref)).toHaveAccessibleName(`Project, ${whole}`);
+      const path = pathOf(card(page, tree.measure.ref));
+      await expect(path).toHaveText(["Home", "Renovation", "Kitchen", "Worktop"]);
+      await expect(path.last()).toHaveAttribute("href", /\/project\//u);
+      await expect(move(page, tree.measure.ref)).toHaveText(tree.measure.ref);
+      // The reference and its arrow show whole, inside the header's path where a person sees it;
+      // the names give way first.
+      const seen = await move(page, tree.measure.ref).evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const shown = button.closest('[data-part="window-path"]')?.getBoundingClientRect();
+        const arrow = button.querySelector("svg")?.getBoundingClientRect();
+        return (
+          shown !== undefined &&
+          arrow !== undefined &&
+          box.left >= shown.left - 1 &&
+          box.right <= shown.right + 1 &&
+          arrow.right <= box.right + 1 &&
+          button.scrollWidth <= button.clientWidth + 1
+        );
+      });
+      expect(seen, `the reference whole at ${String(width)} px`).toBe(true);
       await picture(page, `place-path-${String(width)}.png`);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -584,7 +585,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.clock.install();
     await open(page, world, "/today");
     await cardOf(page, world, tree.rivers.ref);
-    await pill(page, tree.rivers.ref).click();
+    await move(page, tree.rivers.ref).click();
     await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
     await stopClock(page);
     await page.keyboard.type(garden.slice(0, -1));
@@ -601,7 +602,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(page.locator('[role="option"][data-focused="true"]')).toHaveCount(1);
     await page.keyboard.press("Enter");
     await page.clock.resume();
-    await expect(pill(page, tree.rivers.ref)).toHaveAccessibleName(`Project, ${garden}`, {
+    await expect(pathOf(card(page, tree.rivers.ref))).toHaveText([garden], {
       timeout: SLOW_MS,
     });
     expect(sent).toEqual([expect.objectContaining({ action: "create", path: garden })]);
@@ -615,7 +616,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await page.clock.install();
     await open(page, world, "/today");
     await cardOf(page, world, tree.insurance.ref);
-    await pill(page, tree.insurance.ref).click();
+    await move(page, tree.insurance.ref).click();
     await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
     await page.keyboard.type("Greenhouse");
     await expect(places(page).first()).toHaveText("New project “Greenhouse”");
@@ -629,7 +630,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await held.release();
     await page.clock.runFor(1_000);
     await page.clock.resume();
-    await expect(pill(page, tree.insurance.ref)).toHaveAccessibleName("Project, Greenhouse", {
+    await expect(pathOf(card(page, tree.insurance.ref))).toHaveText(["Greenhouse"], {
       timeout: SLOW_MS,
     });
     await expect(link(page, "Greenhouse")).toHaveCount(1);
@@ -659,7 +660,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await route.continue();
     });
     await cardOf(page, world, tree.quote.ref);
-    await pill(page, tree.quote.ref).click();
+    await move(page, tree.quote.ref).click();
     await expect(page.getByRole("searchbox", { name: "Find a project" })).toBeFocused();
     await page.keyboard.type("Orchard");
     await stopClock(page);
@@ -681,7 +682,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       { timeout: SLOW_MS },
     );
     await expect(link(page, "Orchard")).toBeVisible();
-    await expect(pill(page, tree.quote.ref)).toHaveAccessibleName("Project, Shed", {
+    await expect(pathOf(card(page, tree.quote.ref))).toHaveText(["Shed"], {
       timeout: SLOW_MS,
     });
   });

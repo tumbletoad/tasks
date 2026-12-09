@@ -11,6 +11,7 @@ import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  choose,
   eachTheme,
   LINE_END,
   LINE_START,
@@ -135,7 +136,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     for (const twin of twins) await expect(rowOf(page, twin)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(change).toHaveCount(0);
 
-    // A link to a task in the Trash opens it there, expanded and read-only, with Restore.
+    // A link to a task in the Trash opens it there, expanded and read-only, with Restore; neither
+    // Open nor Copy until it is back, and Copy link stays.
     await removeTasks(world, [one]);
     await page.goto(`${world.origin}/s/${space}/task/${one}`);
     await expect(page).toHaveURL(new RegExp(`/s/${space}/trash\\?task=${one}$`, "u"), {
@@ -143,21 +145,21 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     });
     const shown = taskWindow(page, one);
     await expect(shown.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
+    const tools = shown.locator('[data-part="window-tools"]');
+    await expect(tools.locator('[data-part="open"], [data-part="copy"]')).toHaveCount(0);
     await shown.locator('[data-part="window-menu"]').click();
     await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(rowOf(page, one).locator('[data-part="tile"]')).toHaveCount(0);
     await both(page, "trash-card");
-    await shown
-      .locator('[data-part="facts"] [data-part="restore"], dd [data-part="restore"]')
-      .first()
-      .click();
+    await shown.getByRole("group", { name: "Facts" }).locator('[data-part="restore"]').click();
     await expect(thing(page)).toHaveText(titled(one), { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Back in Open, in Home", {
       timeout: SLOW_MS,
     });
     await expect(shown.locator('[data-part="in-trash"]')).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(tools.locator('[data-part="copy"]')).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 
@@ -312,10 +314,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     });
     await openTask(other, world, ref);
     const card = taskWindow(other, ref);
-    await card
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
+    await choose(card, "priority", "P1");
     const note = `Ask for the deposit back (${tag})`;
     const draft = `And the parking ticket (${tag})`;
     await card.locator('[data-part="composer"]').fill(note);
@@ -677,7 +676,7 @@ test.describe("[A5.trash.e2e.terminal] An agent in a terminal on a removed task 
     await openTask(page, world, ref);
     const row = taskWindow(page, ref);
     await row
-      .getByRole("toolbar", { name: "Act on this task" })
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
     await expect(row.locator('[data-entry][data-state="running"]')).toBeVisible({

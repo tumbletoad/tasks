@@ -722,7 +722,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     await settle();
     expect(updates).toHaveLength(1);
     const card = windowOf(id);
-    const line = card?.querySelector('[data-part="unsaved"]');
+    const line = card?.querySelector('[data-part="unsaved"][data-field="title"]');
     // The typed title is shown, with Copy and Discard, and no Try again that would fail again.
     expect(line?.getAttribute("data-reason")).toBe("finished");
     expect(line?.querySelector('[data-part="unsaved-value"]')?.textContent).toBe("Task 1, fixed");
@@ -732,7 +732,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     // Reopened, the title offers Try again.
     apply(batch(12, [task(1, { lifecycle: "active", version: 3 })], ["lifecycle"]));
     const again = document.querySelector(
-      `[data-part="window-dialog"][data-key="${id}"] [data-part="unsaved"]`,
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="unsaved"][data-field="title"]`,
     );
     expect(again?.getAttribute("data-reason")).toBe("failed");
     expect(again?.querySelector('[data-part="apply-mine"]')).not.toBeNull();
@@ -867,7 +867,10 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       const line = document.querySelector(
         '[data-part="window-dialog"][data-key="t_00001"] [data-part="unsaved"]',
       );
-      expect(line?.closest("dd, div")?.querySelector('[data-part="triage"]')).not.toBeNull();
+      // Its line stands right under the chips, among them the Inbox's exit.
+      const facts = windowOf("t_00001")?.querySelector('[role="group"][aria-label="Facts"]');
+      expect(facts?.querySelector('[data-part="triage"]')).not.toBeNull();
+      expect(facts?.nextElementSibling?.contains(line ?? null)).toBe(true);
       expect(line?.querySelector('[data-part="keep-theirs"]')).not.toBeNull();
       act(() => {
         line?.querySelector<HTMLElement>('[data-part="apply-mine"]')?.click();

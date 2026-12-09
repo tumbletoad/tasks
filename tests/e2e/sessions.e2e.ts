@@ -1,7 +1,7 @@
 // An agent session that ended blocks nothing, in Chromium and Firefox against the real service
 // process: Open, then the agent's end in each way it comes (it quits, its window closes, its shim
-// is killed, the service restarts while it runs or while it ends), and what the thread, the strip
-// and the row's tile show after it. The fake agent runs until the test releases it.
+// is killed, the service restarts while it runs or while it ends), and what the thread, the
+// window's Open and the row's tile show after it. The fake agent runs until the test releases it.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
@@ -22,16 +22,16 @@ async function expanded(page: Page, world: World, ref: string) {
   return parts(taskOn(page, ref));
 }
 
-/** A task's row and its window: the row's title and tile, the window's strip and thread. */
+/** A task's row and its window: the row's title and tile, the window's tools and thread. */
 function parts(row: Locator) {
-  const strip = row.getByRole("toolbar");
+  const tools = row.locator('[data-part="window-tools"]');
   return {
     row,
     title: row.locator('[data-part="title"]'),
     close: row.locator('[data-part="window-close"]'),
     tile: row.locator('[data-part="tile"]'),
-    open: strip.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` }),
-    another: strip.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` }),
+    open: tools.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` }),
+    another: tools.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` }),
     entries: (state: string) => row.locator(`[data-entry="session"][data-state="${state}"]`),
     /** The words of the session entries in this state. */
     words: (state: string) =>
@@ -65,7 +65,7 @@ function shimOf(world: World, before: number): number {
   return pid;
 }
 
-/** Opens the task's agent in the strip and waits until its session runs. */
+/** Opens the task's agent from its window and waits until its session runs. */
 async function openRunning(world: World, p: ReturnType<typeof parts>): Promise<number> {
   const before = world.terminal().length;
   const running = await p.entries("running").count();
@@ -76,7 +76,7 @@ async function openRunning(world: World, p: ReturnType<typeof parts>): Promise<n
 }
 
 test.describe("[A5.3.9.e2e.session-end] A session that ended blocks nothing", () => {
-  test("the agent quits: the thread says it ended and how long it ran, and Open works again in the strip and on the tile, in a second tab too @one-browser", async ({
+  test("the agent quits: the thread says it ended and how long it ran, and Open works again in the window and on the tile, in a second tab too @one-browser", async ({
     page,
     world,
   }) => {

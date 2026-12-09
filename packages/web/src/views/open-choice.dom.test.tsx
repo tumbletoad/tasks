@@ -281,8 +281,11 @@ async function showWith(instances: readonly Instance[]) {
   await expand(TASK);
 }
 
+/** A control of the task's: Open and its menu in the window's header, Run and its menu in the strip. */
 const part = (name: string) =>
-  document.querySelector<HTMLButtonElement>(`[data-part="strip"] [data-part="${name}"]`);
+  document.querySelector<HTMLButtonElement>(
+    `[data-part="window-dialog"] header [data-part="${name}"], [data-part="strip"] [data-part="${name}"]`,
+  );
 const tileOf = (task: TaskRow) => rowOf(task)?.querySelector<HTMLElement>('[data-part="tile"]');
 /** What the Open button says it opens in. */
 const openSays = () => part("open")?.querySelector("span > span:not([data-off])")?.textContent;
@@ -580,7 +583,9 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
       return agent(`a${String(i)}`, app, `${app} · ${String(i)}`);
     });
     await showWith(fifteen);
-    expect(document.querySelectorAll('[data-part="strip"] [data-part="open"]')).toHaveLength(1);
+    expect(
+      document.querySelectorAll('[data-part="window-dialog"] header [data-part="open"]'),
+    ).toHaveLength(1);
     click(part("open-other"));
     await settle();
     expect(groups()).toEqual(apps);

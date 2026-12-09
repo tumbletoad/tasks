@@ -124,12 +124,6 @@ export interface Opened {
   readonly receipt: Receipt;
   /** Text for the clipboard. */
   readonly copy: string | undefined;
-  /**
-   * Where the words went: `request` and `note` are on the task (the note `note`), `inline` in the
-   * copy, `none` when none were given.
-   */
-  readonly text: "none" | "inline" | "note" | "request";
-  readonly note: string | undefined;
   /** What the instance sets that this way of opening could not carry: a permission by name. */
   readonly leftOut: readonly string[];
   /** T3 Code: false when the thread exists and did not come up, so Open in T3 can bring it. */
@@ -728,7 +722,6 @@ export class Api {
     {
       on,
       pack = false,
-      text,
       request,
       markFolder = false,
       another = false,
@@ -737,7 +730,6 @@ export class Api {
       /** A project's ID or "space", in place of a task. */
       readonly on?: string;
       readonly pack?: boolean;
-      readonly text?: string;
       readonly request?: string;
       readonly markFolder?: boolean;
       readonly another?: boolean;
@@ -750,7 +742,6 @@ export class Api {
       ...(instance === undefined ? {} : { instance }),
       // Shift+Copy: the context pack in place of the pointer brief.
       ...(pack ? { pack: true } : {}),
-      ...(text === undefined || text.trim() === "" ? {} : { text }),
       ...(request === undefined ? {} : { request }),
       // The person chose to open the task in a folder whose marker is gone or another's.
       ...(markFolder ? { mark_folder: true } : {}),
@@ -777,8 +768,6 @@ export class Api {
         ...(result.text === "request" && result.note !== undefined ? { request: result.note } : {}),
       },
       copy: result.copy,
-      text: result.text,
-      note: result.note,
       leftOut: launch.left_out ?? [],
       ...(result.link_opened === undefined ? {} : { linkOpened: result.link_opened }),
       ...(result.brief_sent === true ? { briefSent: true as const } : {}),

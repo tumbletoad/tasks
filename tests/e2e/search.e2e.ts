@@ -450,7 +450,7 @@ test.describe("[A5.3.13.e2e.search-now] A search result changes the task as it s
     await openSearch(page, world, word);
     await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
     const row = taskWindow(page, ref);
-    await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Checked off");
+    await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Status, Checked off");
 
     // The page's read of the task waits, then fails once.
     let answer: () => void = () => undefined;
@@ -501,7 +501,7 @@ test.describe("[A5.3.13.e2e.search-now] A search result changes the task as it s
     failing = false;
     await away(() => addTasks(world, [{ title: "Sweep the yard", inbox: true }]));
     await expect(unresolved).toHaveCount(0, { timeout: SLOW_MS });
-    await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Dropped");
+    await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Status, Dropped");
     await expect(row.locator('[data-part="reopen"]')).toBeVisible();
     // Nothing the stale card offered went out: the task is as the other person left it.
     expect((await read(world, ref)).task).toMatchObject({ lifecycle: "archived" });
