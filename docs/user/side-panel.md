@@ -1,28 +1,39 @@
-# Keep a task beside the list
+# Keep work beside the list
 
-The side panel keeps tasks open beside the list, so you can read one while you work through
-another. Each task in it is a tab.
+The side panel keeps tasks, routines, projects and pages open beside the list, so you can read one
+while you work through another. Each one in it is a tab.
 
-## Open a task in the side panel
+## Open something in the side panel
 
-- Ctrl+click its title, or press Ctrl+Enter on its row. The focus stays in the list.
-- Right-click the task and choose **Open in the side panel**.
-- In a task's window, click **Open in the side panel** in its header.
+- Ctrl+click a task's or a routine's title, or press Ctrl+Enter on its row. The focus stays in the
+  list.
+- Ctrl+click a link to a page, a routine or a project, wherever it stands.
+- Right-click a task or a routine and choose **Open in the side panel**.
+- In the window of a task, a routine or a project, click **Open in the side panel** in its header.
 
-A task that is already there shows its tab instead of opening twice. A subtask you open from a
-task in the panel opens as a tab beside it.
+Something that is already there shows its tab instead of opening twice. A link you follow inside
+the panel, to a subtask, a page or a project, opens as a tab beside the one you clicked it in. A
+page you make there opens beside it too, ready to write in. A middle click on a link opens it in a
+new browser tab, as always.
 
 The panel's button at the top right shows and hides it, and so does Ctrl+Alt+B. Hiding it keeps
 its tabs, and what you typed in them.
 
 ## Tabs
 
-Click a tab to show its task. Close it with its ×, a middle click, or Delete. Right-click a tab
-for **Open as a window**, **Close** and **Close the others**. In the panel, **Open as a window**
-in the task's header does the same: the task moves to a window over the list with what you typed.
+Click a tab to show what it holds. Close it with its ×, a middle click, or Delete. Right-click a
+tab for **Open as a window** (a page: **Open in the main view**), **Close** and **Close the
+others**. The same button stands in the panel itself: in the header of a task, a routine or a
+project, and at the top of a page. What you typed goes along.
 
-Clicking a task in the list opens its window as usual. For the task the panel already shows, its
-tab answers instead and the focus goes into it. Esc in the panel takes you back to the list.
+After **Open in the main view**, the panel shows the tab you opened the page from again.
+
+Clicking a task or a routine in the list opens its window as usual. For the one the panel already
+shows, its tab answers instead and the focus goes into it. Esc in the panel takes you back to the
+list.
+
+Something that no longer exists keeps its tab, which says so. A task that becomes a routine, or a
+routine that stops repeating, stays in its tab.
 
 ## Width
 
