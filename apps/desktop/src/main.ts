@@ -102,8 +102,10 @@ import {
 import { readScale, scaleKeyOf, SCALES, scaleText, stepScale, type ScaleStep } from "./scale.ts";
 import {
   commandStepOf,
+  leastWidth,
   lightsAt,
   overlayOf,
+  stepThrough,
   swipeStepOf,
   titleBarOf,
   type HistoryStep,
@@ -348,6 +350,11 @@ function setScale(next: number, tell: boolean): void {
   scale = next;
   win.webContents.setZoomFactor(next);
   fitTitleBar();
+  // The row keeps room for a title at the new scale: a narrower window widens to it.
+  const least = leastWidth(next);
+  win.setMinimumSize(least, MIN_SIZE.height);
+  const [width = least, height = MIN_SIZE.height] = win.getSize();
+  if (width < least && !win.isMaximized() && !win.isFullScreen()) win.setSize(least, height);
   if (tell) win.webContents.send(SCALED, next);
   try {
     atomicWrite(scaleFile, scaleText(next), 0o600);
@@ -373,9 +380,7 @@ function fitTitleBar(): void {
 /** One step through the page's history, as a mouse's side button asks; none on the status page. */
 function stepHistory(step: HistoryStep | undefined): void {
   if (win === undefined || step === undefined || !showsPage()) return;
-  const history = win.webContents.navigationHistory;
-  if (step === "back" && history.canGoBack()) history.goBack();
-  else if (step === "forward" && history.canGoForward()) history.goForward();
+  stepThrough(win.webContents.navigationHistory, step);
 }
 
 function openOutside(url: string): void {
@@ -399,7 +404,7 @@ function createWindow(target: Target): void {
   const window = new BrowserWindow({
     ...(bounds ?? DEFAULT_SIZE),
     ...bar,
-    minWidth: MIN_SIZE.width,
+    minWidth: leastWidth(scale),
     minHeight: MIN_SIZE.height,
     show: false,
     autoHideMenuBar: true,

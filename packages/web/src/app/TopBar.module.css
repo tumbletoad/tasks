@@ -7,6 +7,7 @@
   min-width: 0;
   max-width: 520px;
   margin-inline: auto;
+  container: top-bar / inline-size;
 }
 
 /* The field: at most 440 px, a pill, with its `/` hint. */
@@ -268,6 +269,25 @@
   border-radius: 50%;
   background: var(--k-late);
   content: "";
+}
+
+/* Where the row is short of room (a narrow window, a large scale, the system's controls), Refresh
+   goes first, then the field's `/` hint, so the field keeps room for a title a person can read. The
+   window's least width (apps/desktop/src/title-bar.ts) leaves it that room. */
+@container top-bar (width < 280px) {
+  .refresh {
+    display: none;
+  }
+}
+
+@container top-bar (width < 240px) {
+  .input {
+    padding-inline-end: 12px;
+  }
+
+  .hint {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -44,7 +44,8 @@
 /*
  * In the app's window the top row moves the window. The grip (index.html) covers the row from
  * before the page draws, on every screen; what a person presses, types in or drags, and every
- * surface that opens over the row, is taken out of it. A browser ignores both.
+ * surface that opens over the row, is taken out of it: by its role, or by `data-surface` where it
+ * has none. A browser ignores both.
  */
 .grip {
   position: fixed;
@@ -64,9 +65,11 @@
   label,
   [role="separator"],
   [role="dialog"],
+  [role="alertdialog"],
   [role="menu"],
   [role="listbox"],
-  [role="tooltip"]
+  [role="tooltip"],
+  [data-surface]
 ) {
   -webkit-app-region: no-drag;
 }

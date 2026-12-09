@@ -25,6 +25,18 @@ export const overlayOf = (zoom: number, dark: boolean) => ({
   height: overlayHeight(zoom),
 });
 
+/**
+ * The row's least width at a zoom of 1, in CSS pixels: the side menu's button (62 with its room;
+ * Back and Forward stand aside below 600), a field a title reads in (160), New task and its gap
+ * (40). Refresh and the field's `/` hint give way first (TopBar.module.css).
+ */
+const LEAST_ROW = 270;
+/** The system's controls at the row's end or start, in points at every zoom: Windows' are widest. */
+const CONTROLS = 140;
+
+/** The window's least width for the app's zoom, in points: the row scales, the controls do not. */
+export const leastWidth = (zoom: number): number => Math.round(LEAST_ROW * zoom) + CONTROLS;
+
 /** Where macOS puts the lights: their centre on the row's middle at the app's zoom. */
 export const lightsAt = (zoom: number) => ({
   x: LIGHTS_X,
@@ -64,4 +76,18 @@ export function swipeStepOf(direction: string): HistoryStep | undefined {
   if (direction === "left") return "back";
   if (direction === "right") return "forward";
   return undefined;
+}
+
+/** What a step needs of the window's history (Electron's `navigationHistory`). */
+export interface History {
+  canGoBack(): boolean;
+  goBack(): void;
+  canGoForward(): boolean;
+  goForward(): void;
+}
+
+/** One step through `history`, where there is one to take. */
+export function stepThrough(history: History, step: HistoryStep): void {
+  if (step === "back" && history.canGoBack()) history.goBack();
+  else if (step === "forward" && history.canGoForward()) history.goForward();
 }

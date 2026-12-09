@@ -5,8 +5,10 @@ import {
   lightsAt,
   overlayHeight,
   overlayOf,
+  stepThrough,
   swipeStepOf,
   titleBarOf,
+  type History,
 } from "../src/title-bar.ts";
 import { SCALES } from "../src/scale.ts";
 
@@ -51,5 +53,28 @@ describe("[A2.desktop.title-bar] the page's top row is the window's bar, with th
       expect(commandStepOf(other)).toBeUndefined();
     }
     expect(swipeStepOf("up")).toBeUndefined();
+
+    // A history of three screens, at the middle one.
+    let at = 1;
+    const history: History = {
+      canGoBack: () => at > 0,
+      goBack: () => {
+        at -= 1;
+      },
+      canGoForward: () => at < 2,
+      goForward: () => {
+        at += 1;
+      },
+    };
+    stepThrough(history, "back");
+    expect(at).toBe(0);
+    stepThrough(history, "back");
+    expect(at).toBe(0);
+    stepThrough(history, "forward");
+    expect(at).toBe(1);
+    stepThrough(history, "forward");
+    expect(at).toBe(2);
+    stepThrough(history, "forward");
+    expect(at).toBe(2);
   });
 });
