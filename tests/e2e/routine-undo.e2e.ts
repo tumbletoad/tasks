@@ -69,7 +69,7 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
     await expect(toast(page)).toHaveText("Undone");
   });
 
-  test("a new schedule, and Undo puts the one before back", async ({
+  test("a new schedule, and Undo puts the one before back; two new schedules, and two Ctrl+Z put back the first", async ({
     page,
     agentRoutines: world,
   }) => {
@@ -79,13 +79,26 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
       rule: "FREQ=WEEKLY;BYDAY=SU",
     });
     const schedule = window.locator('[data-part="routine-schedule"]');
+    const reschedule = async (words: string, shown: string) => {
+      await schedule.fill(words);
+      await schedule.press("Enter");
+      await expect(schedule).toHaveValue(shown, { timeout: SLOW_MS });
+      await expect(toast(page)).toHaveText("Changed");
+    };
     await expect(schedule).toHaveValue("Every Sunday");
-    await schedule.fill("every monday");
-    await schedule.press("Enter");
-    await expect(toast(page)).toHaveText("Changed", { timeout: SLOW_MS });
-    await expect(schedule).toHaveValue("Every Monday");
+    await reschedule("every monday", "Every Monday");
     await toastAction(page).click();
     await expect(schedule).toHaveValue("Every Sunday", { timeout: SLOW_MS });
+
+    await reschedule("every monday", "Every Monday");
+    await reschedule("every tuesday", "Every Tuesday");
+    await window.locator('[data-part="window-heading"]').focus();
+    await page.keyboard.press("Control+z");
+    await expect(schedule).toHaveValue("Every Monday", { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Undone");
+    await page.keyboard.press("Control+z");
+    await expect(schedule).toHaveValue("Every Sunday", { timeout: SLOW_MS });
+    await expect(toast(page)).toHaveText("Undone");
   });
 
   test("an agent's routine handed to another agent, and Undo gives it back to the first", async ({

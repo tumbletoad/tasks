@@ -442,6 +442,55 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     expect(was["instruction"]).toBe("Water them.");
   });
 
+  test("one request that changes a routine's title and schedule is taken back whole, and made again whole", () => {
+    const id = chore();
+    const title = () => fx.conn.prepare("SELECT title FROM nodes WHERE id = $id").get({ id });
+    const was = { title: title(), rule: routine(id)["rule"], open: open(id) };
+    ok(
+      send("routine.set", { routine: id, title: "Water the ferns", rule: "FREQ=WEEKLY;BYDAY=SU" }),
+    );
+    const changed = { title: title(), rule: routine(id)["rule"], open: open(id) };
+    expect(changed).toEqual({
+      title: { title: "Water the ferns" },
+      rule: "FREQ=WEEKLY;BYDAY=SU",
+      open: { due_date: "2026-12-06", due_at: null },
+    });
+    ok(send("undo", {}));
+    expect({ title: title(), rule: routine(id)["rule"], open: open(id) }).toEqual(was);
+    ok(send("redo", {}));
+    expect({ title: title(), rule: routine(id)["rule"], open: open(id) }).toEqual(changed);
+  });
+
+  test("two new schedules, one after the other, are taken back one after the other", () => {
+    const id = chore();
+    ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=MO" }));
+    ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=TU" }));
+    expect(open(id)).toEqual({ due_date: "2026-12-08", due_at: null });
+    ok(send("undo", {}));
+    expect(routine(id)["rule"]).toBe("FREQ=WEEKLY;BYDAY=MO");
+    expect(open(id)).toEqual({ due_date: "2026-12-07", due_at: null });
+    ok(send("undo", {}));
+    expect(routine(id)["rule"]).toBe("FREQ=WEEKLY;BYDAY=SA");
+    expect(open(id)).toEqual({ due_date: "2026-12-05", due_at: null });
+    ok(send("redo", {}));
+    ok(send("redo", {}));
+    expect(routine(id)["rule"]).toBe("FREQ=WEEKLY;BYDAY=TU");
+  });
+
+  test("a change that moves only the open time is no step: Undo takes back the change before it", () => {
+    const id = chore();
+    ok(send("routine.set", { routine: id, title: "Water the ferns" }));
+    // A week late, the same schedule again moves the late time on, and nothing else.
+    now = t(9);
+    ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=SA" }));
+    expect(open(id)).toEqual({ due_date: "2026-12-12", due_at: null });
+    ok(send("undo", {}));
+    expect(fx.conn.prepare("SELECT title FROM nodes WHERE id = $id").get({ id })).toEqual({
+      title: "Water the plants",
+    });
+    expect(open(id)).toEqual({ due_date: "2026-12-12", due_at: null });
+  });
+
   test("Undo takes back a done and a skip, unless the routine changed since", () => {
     const id = chore();
     now = t(4);

@@ -209,6 +209,11 @@ function kindBack(conn: Connection, changes: readonly Stored[], id: string): Cal
   };
 }
 
+/** A change that a routine's pause or open time came along with: an entry, the Trash, an archive. */
+const along = (c: Stored): boolean =>
+  c.entity === "occurrences" ||
+  (c.entity === "nodes" && (c.field === "deleted" || c.field === "archived"));
+
 /** The ordinary commands that write back what `changes` held before, row by row. */
 function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
   const rows = new Map<string, Stored[]>();
@@ -377,9 +382,10 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       });
       continue;
     }
-    // A routine's own setting goes back as it was kept. Beside an entry, the Trash or an archive,
-    // its open time goes back with the entry, and its pause and a cancelled run stay.
-    if (first.entity === "routines" && changes.every((c) => c.entity === "routines")) {
+    // A routine's own settings go back as they were kept, beside its words when one request changed
+    // both. Beside an entry, the Trash or an archive, its open time goes back with the entry, and
+    // its pause and a cancelled run stay.
+    if (first.entity === "routines" && !changes.some(along)) {
       const routines: Record<string, unknown> = {};
       for (const c of group) if (c.field !== null) routines[c.field] = parsed(c.before);
       calls.push({ command: "routine.back", input: { node: id, routines } });
@@ -587,9 +593,11 @@ function newerOn(
     const routine = { entity: "routines", id: c.id, field: null, task: null };
     if (work.add({ since, principal, anyone: true, ...routine })) moved = true;
   }
-  // A routine's open time written back under a schedule changed since would follow the old one.
+  // An entry's open time written back under a schedule changed since, even back to what it was,
+  // would follow the old one. A step that set the schedule itself is held by its own fields above.
   for (const c of changes) {
     if (c.entity !== "routines" || c.field !== "open") continue;
+    if (!changes.some((d) => d.entity === "occurrences" && d.node === c.id)) continue;
     const schedule = { entity: "routines", id: c.id, field: "schedule", task: null };
     if (work.add({ since, principal, anyone: true, ...schedule })) moved = true;
   }
