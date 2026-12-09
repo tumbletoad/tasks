@@ -64,6 +64,7 @@ import { openBelow, type TaskRow } from "@ttasks/client/store";
 import { FinishDialog } from "../task/FinishDialog.tsx";
 import { rowOfFacts } from "../task/detail.ts";
 import { mergeRuns, runRefusal, withStops } from "../task/runs.ts";
+import { lostUpload } from "../files/attach.ts";
 import css from "./TaskList.module.css";
 import { openAsked, openName, runName, unansweredOpens, unansweredRuns } from "./unanswered.ts";
 
@@ -1018,13 +1019,13 @@ export function TaskList({
       // answer, or with the service's internal failure, the run may have been queued: until the
       // service answers it, also after a reload, the same Run carries the same request ID, so the
       // service gives that run back instead of starting a second.
-      run: (task, choice, text) => {
+      run: (task, choice, text, files) => {
         watched.current.add(task.id);
         const { instance } = choice;
         const name = runName(live.spaceId ?? "", task.id);
-        const id = unansweredRuns.idFor(name, runAsked(choice, text));
+        const id = unansweredRuns.idFor(name, runAsked(choice, text, files?.uploads));
         return api
-          .startRun(task.id, runAgent(choice), id, text)
+          .startRun(task.id, runAgent(choice), id, text, files?.uploads)
           .then((run) => {
             const again = unansweredRuns.again(name, id);
             unansweredRuns.answered(name, id);
@@ -1051,6 +1052,11 @@ export function TaskList({
             const readOnly = readOnlyReason(error);
             if (readOnly !== undefined) {
               say(t("run.readOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }));
+              return undefined;
+            }
+            const lost = lostUpload(error);
+            if (lost !== undefined && files !== undefined) {
+              files.lost(lost);
               return undefined;
             }
             const refused = runRefusal(error);

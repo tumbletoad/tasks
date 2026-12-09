@@ -13,6 +13,9 @@
 // run. Pressed without words, the agent works on the task. A refusal keeps the words. A finished
 // task runs nothing: Reopen is on its status, and Run says so.
 //
+// Files go with the words (files/barFiles.ts): a note or a run waits while one is still uploading,
+// and says which one did not upload.
+//
 // Enter saves a note, Ctrl+Enter (Command on a Mac) runs what is typed, Ctrl+Shift+Enter opens the
 // task as the window's Open does, and Shift+Enter is a new line (keymap.ts). A run starts only on
 // a deliberate press: Ctrl+Enter with nothing typed says so and starts nothing.
@@ -63,15 +66,27 @@ import {
   letGoChoice,
   onDraft,
   readDraft,
+  readDraftFiles,
   readNotes,
   useChoice,
   useNotes,
   wordsOf,
   type NoteRequest,
 } from "../unsent.ts";
+import {
+  lostUpload,
+  readableSent,
+  sending as outgoingOf,
+  shownFiles,
+  type DraftFile,
+} from "../files/attach.ts";
+import { useBar, type Bar, type BarFile } from "../files/barFiles.ts";
+import { BarFiles } from "../files/BarFiles.tsx";
+import type { UploadedFile } from "../api.ts";
+import { replaceReferences } from "@ttasks/contracts/file-references";
 import { AgentPicker } from "./AgentPicker.tsx";
 import { onAsk } from "./composer.ts";
-import { PromptField, type PromptFieldHandle } from "./PromptField.tsx";
+import { PromptField, type ChipFile, type PromptFieldHandle } from "./PromptField.tsx";
 import keptCss from "../edit/Unsaved.module.css";
 import css from "./Composer.module.css";
 
@@ -163,7 +178,7 @@ function KeptNotes({
   return notes.map((note) => (
     <p key={note.id} className={noteLine.line} data-part="kept-note" role="status">
       <span className={noteLine.value} dir="auto">
-        {note.words}
+        {readableSent(note.words, note.uploads)}
       </span>
       <span className={noteLine.why}>
         {t(flying?.has(note.id) === true ? "composer.noteOnItsWay" : "composer.noteKept")}
@@ -184,9 +199,9 @@ function KeptNotes({
         type="button"
         className={noteLine.act}
         data-part="copy-kept-note"
-        aria-label={t("edit.copyValue", { value: note.words })}
+        aria-label={t("edit.copyValue", { value: readableSent(note.words, note.uploads) })}
         onClick={() => {
-          navigator.clipboard.writeText(note.words).then(
+          navigator.clipboard.writeText(readableSent(note.words, note.uploads)).then(
             () => {
               say(t("row.copied"));
             },
@@ -225,10 +240,25 @@ export function KeptDraft({ task }: { readonly task: TaskRow }) {
   const space = live.spaceId ?? "";
   const [text, setText] = useState(() => readDraft(space, task.id));
   useEffect(() => onDraft(space, task.id, setText), [space, task.id]);
+  const files = readDraftFiles(space, task.id);
+  const shown = shownFiles(
+    text,
+    files.map((file): BarFile => ({
+      ...file,
+      state: file.upload === undefined ? "missing" : "kept",
+    })),
+  );
   return (
     <>
-      <KeptNotes task={task.id} shown={[wordsOf(text)]} />
-      {text === "" ? null : <PromptField value={text} label={t("composer.label")} />}
+      <KeptNotes task={task.id} shown={[outgoingOf(wordsOf(text), files).words]} />
+      {text === "" ? null : (
+        <PromptField
+          value={text}
+          label={t("composer.label")}
+          files={chipFiles(files)}
+          above={shown.length === 0 ? undefined : <BarFiles files={shown} />}
+        />
+      )}
       <p className={styles.trash} data-part="strip-trash">
         {t("composer.inTrash")}
       </p>
@@ -248,8 +278,30 @@ interface Field {
   readonly setText: (text: string) => void;
   /** The words the person typed: shown, and kept as the draft. */
   readonly write: (next: string) => void;
-  /** The words the field holds, as they would go. */
+  /** The words the field holds, as they would go: each chip names its file's place among `uploads`. */
   readonly words: string;
+  /** Nothing to send: no words and no file. */
+  readonly empty: boolean;
+  readonly bar: Bar;
+  /** The files that go with the words: each dropped or picked, and each pasted one whose chip stands. */
+  readonly shown: readonly BarFile[];
+  /** What the field's chips show of their files. */
+  readonly chips: ReadonlyMap<number, ChipFile>;
+  /** Adds files: pasted ones (`inline`) give the slots whose chips go at the caret. */
+  readonly addFiles: (files: File[], inline: boolean) => readonly number[];
+  /** Takes a file out, and its chips from the text. */
+  readonly removeFile: (file: BarFile) => void;
+  /**
+   * Does `action` once the files can go: at once, or when the last upload is done. A file that did
+   * not upload stops it, and the person hears which.
+   */
+  readonly whenReady: (action: () => void) => void;
+  /** The words and files as they go now, with the slots they came from. */
+  readonly outgoing: () => {
+    readonly words: string;
+    readonly uploads: readonly UploadedFile[];
+    readonly slots: readonly number[];
+  };
   /**
    * The words of `draft` went somewhere: the kept draft and the field clear, each only while it
    * is still that very draft, so whatever the person typed since stays, a space included (here, in
@@ -257,11 +309,13 @@ interface Field {
    * note of them was `saved`: a Run posts no note, so a note that was not saved stays until its own
    * answer or the person's Discard.
    */
-  readonly sent: (draft: string, saved?: boolean) => void;
+  readonly sent: (draft: string, saved?: boolean, slots?: readonly number[]) => void;
   /** Note: saves the field's words as a note, or brings the empty field into focus. */
   readonly addNote: () => void;
   /** Sends a kept note again, with the request ID it shows. */
   readonly again: (note: NoteRequest) => void;
+  /** The store no longer holds the `index`th file sent: it goes again, or is asked for. */
+  readonly lostFile: (slots: readonly number[], index: number) => void;
   /** The words of the note on their way from this tab. */
   readonly onItsWay: string | undefined;
   /** Every note this composer sent and has no answer for yet, by request ID. */
@@ -286,14 +340,20 @@ function useField(owner: string, answers: () => number): Field {
   const sending = useRef<string | undefined>(undefined);
   const [onItsWay, setOnItsWay] = useState<string | undefined>(undefined);
   const [flying, setFlying] = useState<ReadonlySet<string>>(new Set());
+  const bar = useBar(api, space, owner, (name) => {
+    say(t("attached.tooLarge", { name }));
+  });
+  /** A press that waits for an upload to end. */
+  const [held, setHeld] = useState<(() => void) | undefined>(undefined);
 
   const write = (next: string) => {
     setText(next);
     keepDraft(space, owner, next);
   };
 
-  const sent = (draft: string, saved = false) => {
+  const sent = (draft: string, saved = false, slots: readonly number[] = []) => {
     letGo(space, { kind: "draft", task: owner, text: draft });
+    bar.sent(slots);
     if (now.current === draft) setText("");
     const words = wordsOf(draft);
     if (!saved || sending.current === words) return;
@@ -315,7 +375,13 @@ function useField(owner: string, answers: () => number): Field {
    * Sends `words` as a note: kept until the service holds them, which then lets them go, and the
    * `draft` they came from.
    */
-  const note = (words: string, known?: string, draft = words) => {
+  const note = (
+    words: string,
+    uploads: readonly UploadedFile[] = [],
+    known?: string,
+    draft = words,
+    slots: readonly number[] = [],
+  ) => {
     if (sending.current === words) return;
     // The same words again (after a failure, a reload, or from another tab) are the same request:
     // the service saves them once. A kept note sent again goes with the ID it shows, also when
@@ -323,7 +389,7 @@ function useField(owner: string, answers: () => number): Field {
     const id =
       known ?? readNotes(space, owner).find((kept) => kept.words === words)?.id ?? requestId();
     if (flying.has(id)) return;
-    keepNote(space, owner, { words, id });
+    keepNote(space, owner, { words, id, ...(uploads.length === 0 ? {} : { uploads }) });
     sending.current = words;
     setOnItsWay(words);
     setFlying((before) => new Set(before).add(id));
@@ -342,7 +408,13 @@ function useField(owner: string, answers: () => number): Field {
     // Sent through the store, so its echo in the feed reads as this tab's own.
     const posted = live.write(
       (request) =>
-        api.client.entry.add({ task: owner, kind: "note", text: words, request_id: request }),
+        api.client.entry.add({
+          task: owner,
+          kind: "note",
+          text: words,
+          ...(uploads.length === 0 ? {} : { uploads: [...uploads] }),
+          request_id: request,
+        }),
       undefined,
       id,
     );
@@ -350,12 +422,20 @@ function useField(owner: string, answers: () => number): Field {
       () => {
         done();
         letGo(space, { kind: "note", task: owner, id });
-        sent(draft, true);
+        sent(draft, true, slots);
         if (answered > 1) say(t("composer.noteAnswers"));
       },
       (error: unknown) => {
         done();
         if (live.failed(error)) return;
+        const lost = lostUpload(error);
+        if (lost !== undefined && slots.length > 0) {
+          // The note waits for the file again, and goes once it is back: the person sees why.
+          letGo(space, { kind: "note", task: owner, id });
+          lostFile(slots, lost);
+          whenReady(addNote);
+          return;
+        }
         const readOnly = readOnlyReason(error);
         say(
           readOnly === undefined
@@ -366,7 +446,54 @@ function useField(owner: string, answers: () => number): Field {
     );
   };
 
-  const words = wordsOf(text);
+  const shown = shownFiles(text, bar.files);
+  /** The files as drawn now, for a press that waits. */
+  const files = useRef(bar.files);
+  files.current = bar.files;
+  const outgoing = () => {
+    const kept = readDraftFiles(space, owner);
+    return {
+      ...outgoingOf(wordsOf(now.current), kept),
+      slots: shownFiles(now.current, kept).map((file) => file.slot),
+    };
+  };
+  const { words } = outgoingOf(wordsOf(text), bar.files);
+  const empty = words === "" && shown.length === 0;
+
+  const whenReady = (action: () => void) => {
+    const going = shownFiles(now.current, files.current);
+    if (going.some((file) => file.state === "uploading")) {
+      setHeld(() => action);
+      return;
+    }
+    setHeld(undefined);
+    const waits = going.find((file) => file.state !== "kept");
+    if (waits === undefined) action();
+    else say(t("attached.waits", { name: waits.name }));
+  };
+  // A press held for an upload goes once no upload of the files it sends is under way.
+  useEffect(() => {
+    if (held === undefined || shown.some((file) => file.state === "uploading")) return;
+    whenReady(held);
+  });
+
+  const lostFile = (slots: readonly number[], index: number) => {
+    const slot = slots[index];
+    if (slot !== undefined) bar.lost(slot);
+  };
+
+  function addNote(): void {
+    const out = outgoing();
+    if (out.words === "" && out.slots.length === 0) {
+      field.current?.focus();
+      return;
+    }
+    whenReady(() => {
+      const ready = outgoing();
+      note(ready.words, ready.uploads, undefined, now.current, ready.slots);
+    });
+  }
+
   return {
     space,
     owner,
@@ -376,17 +503,46 @@ function useField(owner: string, answers: () => number): Field {
     setText,
     write,
     words,
+    empty,
+    bar,
+    shown,
+    chips: useMemo(() => chipFiles(bar.files), [bar.files]),
+    addFiles: (files, inline) => bar.add(files, inline),
+    removeFile: (file) => {
+      if (file.inline) {
+        write(
+          replaceReferences(now.current, ({ target }) =>
+            target === String(file.slot) ? "" : undefined,
+          ),
+        );
+      }
+      bar.remove(file.slot);
+    },
+    whenReady,
+    outgoing,
     sent,
-    addNote: () => {
-      if (words === "") field.current?.focus();
-      else note(words, undefined, text);
-    },
+    addNote,
     again: (kept) => {
-      note(kept.words, kept.id);
+      note(kept.words, kept.uploads, kept.id);
     },
+    lostFile,
     onItsWay,
     flying,
   };
+}
+
+/** What each file's chip shows of it, by its slot. */
+function chipFiles(files: readonly DraftFile[]): ReadonlyMap<number, ChipFile> {
+  return new Map(
+    files.map((file) => [
+      file.slot,
+      {
+        name: file.name,
+        size: file.size,
+        ...(file.thumb === undefined ? {} : { thumb: file.thumb }),
+      },
+    ]),
+  );
 }
 
 /**
@@ -428,6 +584,13 @@ function Bar({
         label={t("composer.label")}
         placeholder={t(placeholder)}
         maxLength={DRAFT_MAX}
+        files={f.chips}
+        onFiles={f.addFiles}
+        above={
+          f.shown.length === 0 ? undefined : (
+            <BarFiles bar={f.bar} files={f.shown} onRemove={f.removeFile} />
+          )
+        }
         tools={
           <Toolbar className={styles.tools} aria-label={t("strip.label")} data-part="strip">
             {tools}
@@ -456,14 +619,14 @@ function useKeyed(action: ActionId): { keys: string | undefined; tip: (tip: stri
 function NoteButton({ f, tip }: { readonly f: Field; readonly tip: MessageId }) {
   const t = useT();
   const keyed = useKeyed("note");
-  const says = t(f.words === "" ? "composer.noteEmpty" : tip);
+  const says = t(f.empty ? "composer.noteEmpty" : tip);
   return (
     <button
       type="button"
       className={styles.round}
       data-part="note"
       aria-label={t("composer.note")}
-      aria-disabled={f.words === ""}
+      aria-disabled={f.empty}
       aria-keyshortcuts={keyed.keys}
       aria-description={says}
       data-tip={keyed.tip(says)}
@@ -509,7 +672,7 @@ export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
   const say = useToast();
   const keyed = useKeyed("run-first");
   const f = useField(task.id, () => questionsWaiting(task));
-  const { space, field, text, setText, words, sent } = f;
+  const { space, field, setText, sent } = f;
   /** A Run on its way from here: the words it carries, until the service answered. */
   const starting = useRef<string | undefined>(undefined);
   const [runningFrom, setRunningFrom] = useState(false);
@@ -536,18 +699,34 @@ export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
     [space, task.id, t],
   );
 
-  /** Run with the chosen agent and model: one at a time from here. */
+  /** Run with the chosen agent and model, once its files are uploaded: one at a time from here. */
   const run = (choice: RunChoice) => {
     if (starting.current !== undefined) return;
-    const request = words;
-    const draft = text;
-    starting.current = request;
-    setRunningFrom(true);
-    void actions.run(task, choice, request === "" ? undefined : request).then((queued) => {
-      starting.current = undefined;
-      setRunningFrom(false);
-      // The service holds the words in the run: they went somewhere.
-      if (queued !== undefined && request !== "") sent(draft);
+    f.whenReady(() => {
+      if (starting.current !== undefined) return;
+      const { words: request, uploads, slots } = f.outgoing();
+      const draft = f.latest();
+      starting.current = request;
+      setRunningFrom(true);
+      void actions
+        .run(task, choice, request === "" ? undefined : request, {
+          uploads,
+          // The run waits for the file again, and starts once it is back.
+          lost: (index) => {
+            f.lostFile(slots, index);
+            f.whenReady(() => {
+              run(choice);
+            });
+          },
+        })
+        .then((queued) => {
+          starting.current = undefined;
+          setRunningFrom(false);
+          // The service holds the words and the files in the run: they went somewhere.
+          if (queued !== undefined && (request !== "" || slots.length > 0)) {
+            sent(draft, false, slots);
+          }
+        });
     });
   };
 
@@ -575,7 +754,7 @@ export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
       ? t("composer.reopenTip")
       : t(task.place === undefined ? "composer.runTipWorkFolder" : "composer.runTip", {
           agent: choiceLabel(chosen),
-          words: words === "" ? "task" : "words",
+          words: f.empty ? "task" : "words",
           may: may(chosen),
         });
 
@@ -595,13 +774,13 @@ export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
           if (choice === undefined) say(t("composer.noRunner"));
           else if (finished) say(t("composer.reopenTip"));
           // The whole task is Run's, pressed: a key with nothing typed is no request.
-          else if (words === "") say(t("composer.runNeedsWords"));
+          else if (f.empty) say(t("composer.runNeedsWords"));
           else run(choice);
         }
       }}
       tools={
         <>
-          <Left text={text} />
+          <Left text={f.text} />
           {choice === undefined ? null : (
             <AgentPicker list={runs} choice={choice} onChoose={choose} />
           )}

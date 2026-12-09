@@ -20,6 +20,7 @@ import {
   signIn,
   violations,
   watchViolations,
+  expectWords,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -446,15 +447,17 @@ test.describe("[A7.3.12.m5-08.e2e.ask] An agent-only field starts a request in t
     await expect(composer).toBeVisible({ timeout: SLOW_MS });
     await row.locator('[data-part="context"]').click();
     await expect(composer).toBeFocused();
-    await expect(composer).toHaveValue("Change the description: ");
+    await expectWords(composer, "Change the description: ");
     await page.keyboard.type("add the holiday hours");
     await row.locator('[data-part="summary"]').click();
-    await expect(composer).toHaveValue(
+    await expectWords(
+      composer,
       "Change the description: add the holiday hours\nChange the brief: ",
     );
     // Nothing was sent, and the draft survives a reload.
     await page.reload();
-    await expect(composer).toHaveValue(
+    await expectWords(
+      composer,
       "Change the description: add the holiday hours\nChange the brief: ",
       { timeout: SLOW_MS },
     );

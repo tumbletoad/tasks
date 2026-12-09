@@ -20,7 +20,7 @@ import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { readDraft } from "../unsent.ts";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
-import { PROMPT_FIELD } from "../../test/prompt-field.ts";
+import { fieldText, PROMPT_FIELD, typeIn } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -248,7 +248,7 @@ const settle = () =>
   });
 
 const composer = () =>
-  document.querySelector<HTMLTextAreaElement>(
+  document.querySelector<HTMLElement>(
     `[data-part="window-dialog"][data-key="${TASK.id}"] ${PROMPT_FIELD}`,
   );
 const runButton = () =>
@@ -257,15 +257,7 @@ const runButton = () =>
   );
 
 const type = (value: string) => {
-  act(() => {
-    const field = composer();
-    if (field === null) return;
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
-      field,
-      value,
-    );
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  typeIn(composer(), value);
 };
 
 const click = (detail: number) => {
@@ -321,7 +313,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     click(1);
     await settle();
     // No answer: the words stay, and pressing again is the same request.
-    expect(composer()?.value).toBe("Check it");
+    expect(fieldText(composer())).toBe("Check it");
     click(1);
     await settle();
     click(1);
@@ -329,7 +321,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     expect(started).toHaveLength(3);
     expect(started[1]).toEqual(started[0]);
     expect(started[2]).toEqual(started[0]);
-    expect(composer()?.value).toBe("");
+    expect(fieldText(composer())).toBe("");
   });
 
   test("pressed again and answered with a run that already ended (done, failed or stopped), the words stay and the page says so; the next press is a new run", async () => {
@@ -342,7 +334,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     click(1);
     await settle();
     expect(started[1]?.id).toBe(started[0]?.id);
-    expect(composer()?.value).toBe("Check it");
+    expect(fieldText(composer())).toBe("Check it");
     expect(toasts.at(-1)).toBe(
       "This request was already taken: its run is in the thread. Press Run again to start a new one.",
     );
@@ -350,7 +342,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     click(1);
     await settle();
     expect(started[2]?.id).not.toBe(started[0]?.id);
-    expect(composer()?.value).toBe("");
+    expect(fieldText(composer())).toBe("");
   });
 
   test("a first press answered with a run that ended at once is that run, and clears the words", async () => {
@@ -359,7 +351,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     type("Check it");
     click(1);
     await settle();
-    expect(composer()?.value).toBe("");
+    expect(fieldText(composer())).toBe("");
     expect(toasts).toEqual([]);
   });
 
@@ -518,7 +510,7 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
     await open();
     // No answer: the page says Codex may be opening, and pressing again is the same request,
     // which the service replays: one launch. Open does not take what is typed.
-    expect(composer()?.value).toBe("Check it");
+    expect(fieldText(composer())).toBe("Check it");
     expect(toasts.at(-1)).toMatch(/did not answer, so Codex may be opening/u);
     await reopen();
     await open();
@@ -526,7 +518,7 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
     await open();
     // The refusal of the third press says nothing of the first two, which may have opened.
     expect(opens.map((o) => o.id === opens[0]?.id)).toEqual([true, true, true, true]);
-    expect(composer()?.value).toBe("Check it");
+    expect(fieldText(composer())).toBe("Check it");
     // A first press refused did nothing: pressed again, it is a new Open.
     await open();
     await open();
@@ -665,7 +657,7 @@ describe("[M6.page.run-as-typed] Run sends the words as typed, and lets go only 
     type("\n    const a = 1;\n    return a;\n");
     answer();
     await settle();
-    expect(composer()?.value).toBe("\n    const a = 1;\n    return a;\n");
+    expect(fieldText(composer())).toBe("\n    const a = 1;\n    return a;\n");
     expect(readDraft(SPACE.id, TASK.id)).toBe("\n    const a = 1;\n    return a;\n");
     // A trailing space is an edit too.
     startAnswer = () =>
@@ -680,13 +672,13 @@ describe("[M6.page.run-as-typed] Run sends the words as typed, and lets go only 
     type("Check it ");
     answer();
     await settle();
-    expect(composer()?.value).toBe("Check it ");
+    expect(fieldText(composer())).toBe("Check it ");
     // Unchanged, the words go once the service holds them.
     startAnswer = queued;
     type("Check that");
     click(1);
     await settle();
-    expect(composer()?.value).toBe("");
+    expect(fieldText(composer())).toBe("");
     expect(readDraft(SPACE.id, TASK.id)).toBe("");
   });
 });

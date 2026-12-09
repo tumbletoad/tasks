@@ -292,7 +292,7 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
         await picture(shot, `files-${theme}-390.png`);
         // At the thread's end the last note stands above the composer, not under it.
         const ends = await noteWith(window, "And the log from Tuesday.").evaluate((last) => {
-          const field = last.closest('[role="dialog"]')?.querySelector("textarea");
+          const field = last.closest('[role="dialog"]')?.querySelector('[data-part="composer"]');
           let frame = field?.parentElement ?? null;
           while (frame !== null && getComputedStyle(frame).overflowY !== "auto") {
             frame = frame.parentElement;

@@ -15,6 +15,8 @@ import { USER_LIMITS } from "@ttasks/contracts/limits";
 import { lastUsed, type LastUsed } from "@ttasks/contracts/runs";
 import type { ActionKeeper, KeptAction, Unsaved, UnsavedKeeper } from "./edit/edits.ts";
 import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
+import type { UploadedFile } from "./api.ts";
+import { draftFilesOf, type DraftFile } from "./files/attach.ts";
 
 /** The composer's own limit: a longer draft is not kept. */
 export const DRAFT_MAX = 20_000;
@@ -25,6 +27,8 @@ export const BRIEF_MAX = USER_LIMITS.brief;
 export const TEXT_MAX = Math.min(USER_LIMITS.description, USER_LIMITS.note);
 
 const draftName = (space: string, task: string) => `draft.${space}.${task}`;
+/** The files beside the draft, which its text names by their slots. */
+const filesName = (space: string, task: string) => `files.${space}.${task}`;
 /** Each note on its way is kept under its own request ID. */
 const notePrefix = (space: string, task: string) => `note.${space}.${task}`;
 const titlePrefix = (space: string, task: string) => `title.${space}.${task}.`;
@@ -35,7 +39,16 @@ const editName = (space: string, task: string, field: string, id: string) =>
   `${editPrefix(space)}${task}.${field}.${id}`;
 const editNames = (space: string): string[] => browserKept.names(editPrefix(space));
 const choiceName = (space: string, task: string) => `choice.${space}.${task}`;
-const KINDS = ["draft.", "note.", "title.", "text.", "edit.", "action.", "choice."] as const;
+const KINDS = [
+  "draft.",
+  "files.",
+  "note.",
+  "title.",
+  "text.",
+  "edit.",
+  "action.",
+  "choice.",
+] as const;
 
 const listeners = new Set<() => void>();
 let hearing: (() => void) | undefined;
@@ -108,6 +121,22 @@ export function onDraft(space: string, task: string, listener: (text: string) =>
   });
 }
 
+/** The files beside the task's draft (files/attach.ts). */
+export function readDraftFiles(space: string, task: string): DraftFile[] {
+  return draftFilesOf(browserKept.json(filesName(space, task)));
+}
+
+/** Keeps the files beside the task's draft; none lets them go. */
+export function keepDraftFiles(space: string, task: string, files: readonly DraftFile[]): void {
+  keep(filesName(space, task), files.length === 0 ? undefined : JSON.stringify(files));
+}
+
+/** The files beside the task's draft, as this tab and the others change them. */
+export function useDraftFiles(space: string, task: string): DraftFile[] {
+  const kept = useSyncExternalStore(onUnsent, () => browserKept.read(filesName(space, task)));
+  return useMemo(() => readDraftFiles(space, task), [kept, space, task]);
+}
+
 // The run a person chose on a task's chip, one per task for the browser, beside its draft: it
 // survives what the draft survives until a run takes it.
 
@@ -143,20 +172,41 @@ export function letGoChoice(space: string, task: string, kept: string): void {
 // each under its own request ID, so a second note sent before the first one's answer takes nothing
 // of it.
 
-/** A note on its way: its words and the request ID that saves them once, also after a reload. */
+/**
+ * A note on its way: its words, the files it attaches and the request ID that saves them once,
+ * also after a reload.
+ */
 export interface NoteRequest {
   readonly words: string;
   readonly id: string;
+  readonly uploads?: readonly UploadedFile[];
 }
 
 const NOTE_ID = /^[0-9a-f-]{36}$/u;
 
 function noteOf(value: unknown): NoteRequest | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { words, id } = value as { words?: unknown; id?: unknown };
-  if (typeof words !== "string" || words === "" || words.length > DRAFT_MAX) return undefined;
+  const { words, id, uploads } = value as { words?: unknown; id?: unknown; uploads?: unknown };
+  if (typeof words !== "string" || words.length > DRAFT_MAX) return undefined;
   if (typeof id !== "string" || !NOTE_ID.test(id)) return undefined;
-  return { words, id };
+  const files = uploadsOf(uploads);
+  if (words === "" && files.length === 0) return undefined;
+  return { words, id, ...(files.length === 0 ? {} : { uploads: files }) };
+}
+
+function uploadsOf(value: unknown): UploadedFile[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) return [];
+    const { sha256, size, name } = item as Record<string, unknown>;
+    return typeof sha256 === "string" &&
+      /^[0-9a-f]{64}$/u.test(sha256) &&
+      typeof size === "number" &&
+      typeof name === "string" &&
+      name !== ""
+      ? [{ sha256, size, name }]
+      : [];
+  });
 }
 
 /** The task's notes on their way, each with the name it is kept under. */
@@ -883,7 +933,9 @@ export type Held =
 export function letGo(space: string, held: Held): void {
   switch (held.kind) {
     case "draft":
-      if (readDraft(space, held.task) === held.text) keep(draftName(space, held.task), undefined);
+      if (readDraft(space, held.task) !== held.text) return;
+      browserKept.keep(filesName(space, held.task), undefined);
+      keep(draftName(space, held.task), undefined);
       return;
     case "note":
       for (const { name, note } of notesAt(space, held.task)) {
@@ -924,6 +976,7 @@ export function unsentTasks(space: string): string[] {
 /** Lets go of everything kept under `task`: a name that is no task's at all (leftovers.ts). */
 export function forgetTask(space: string, task: string): void {
   browserKept.keep(draftName(space, task), undefined);
+  browserKept.keep(filesName(space, task), undefined);
   for (const name of browserKept.names(`${notePrefix(space, task)}.`)) {
     browserKept.keep(name, undefined);
   }

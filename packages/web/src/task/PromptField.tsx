@@ -1,25 +1,42 @@
 // The prompt bar's field: the text a person writes, the files above it, and the bar's tools. It is
-// the one place that knows how the text is held (a textarea for now): what is outside it reads the
+// the one place that knows how the text is held (prompt-editor.ts): what is outside it reads the
 // text through `value` and acts on it through the handle.
 //
 // One line at rest, the tools beside the text. A text that does not fit beside them, or that holds
 // a new line, takes the bar's whole width and the tools go under it. It grows with the text up to
-// half the window's height, then scrolls: the height comes from a hidden copy of the text that
-// the container sizes to, so it follows the words in every browser.
+// half the window's height, then scrolls.
+//
+// Files come in three ways once `onFiles` is given: pasted, they stand where the caret was as
+// chips; dropped anywhere on the bar or picked with the clip, they stand above the text alone.
 import {
   forwardRef,
+  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
   useRef,
+  useState,
+  type DragEvent,
   type ReactNode,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import { ClipIcon } from "../row/icons.tsx";
+import { shortName } from "../files/attach.ts";
+import { ChipFace, chipClass, sizeWords } from "../files/Files.tsx";
+import { PromptEditor, type ChipPlace, type EditorOptions } from "./prompt-editor.ts";
 import css from "./PromptField.module.css";
 
-const styles = classes(css, ["bar", "text", "above", "tools", "attach"]);
+const styles = classes(css, ["bar", "text", "above", "tools", "attach", "pick"]);
+
+/** What a chip in the text shows of its file. */
+export interface ChipFile {
+  readonly name: string;
+  readonly size: number;
+  /** A picture's small copy. */
+  readonly thumb?: string | undefined;
+}
 
 export interface PromptFieldHandle {
   /** Brings the field into focus; with `end`, the caret goes after the text and it scrolls into view. */
@@ -41,88 +58,162 @@ export interface PromptFieldProps {
   readonly maxLength?: number;
   /** What stands above the text: the files that go with it. */
   readonly above?: ReactNode;
-  /** Adds a file; the clip that does it shows only once this is given. */
-  readonly onAttach?: () => void;
+  /** The files the text's chips name, by their slots (files/attach.ts). */
+  readonly files?: ReadonlyMap<number, ChipFile>;
+  /**
+   * Adds files, which shows the clip and takes a drop. Pasted ones are `inline`: the slots it gives
+   * back get their chips at the caret.
+   */
+  readonly onFiles?: (files: File[], inline: boolean) => readonly number[];
   /** The bar's tools, at its end. */
   readonly tools?: ReactNode;
 }
 
+const NO_FILES: ReadonlyMap<number, ChipFile> = new Map();
+
 export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(function PromptField(
-  { value, onChange, onKeyDown, label, placeholder, maxLength, above, onAttach, tools },
+  { value, onChange, onKeyDown, label, placeholder, maxLength, above, files, onFiles, tools },
   handle,
 ) {
   const t = useT();
-  const area = useRef<HTMLTextAreaElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const editor = useRef<PromptEditor | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const [chips, setChips] = useState<readonly ChipPlace[]>([]);
+  const known = files ?? NO_FILES;
+  const slots = useMemo(() => new Set(known.keys()), [known]);
+  const options: EditorOptions = {
+    value,
+    files: slots,
+    editable: onChange !== undefined,
+    label,
+    placeholder,
+    maxLength,
+    styles: { field: styles.text, chip: chipClass },
+    onChange: (text) => {
+      onChange?.(text);
+    },
+    onChips: setChips,
+    onKeyDown: (event) => {
+      onKeyDown?.(event);
+    },
+    onPaste: (pasted, room) => onFiles?.(pasted, room) ?? [],
+  };
+  const latest = useRef(options);
+  latest.current = options;
+
+  useLayoutEffect(() => {
+    if (host.current === null) return undefined;
+    const made = new PromptEditor(host.current, latest.current);
+    editor.current = made;
+    return () => {
+      made.destroy();
+      editor.current = null;
+    };
+  }, []);
+  // Every render: the editor calls back with what this render knows.
+  useEffect(() => {
+    editor.current?.setOptions(latest.current);
+  });
+  // Before the browser draws, so a value set and focused within one click is there to focus.
+  useLayoutEffect(() => {
+    editor.current?.setFiles(slots);
+  }, [slots]);
+  useLayoutEffect(() => {
+    editor.current?.setValue(value);
+  }, [value]);
+
   useImperativeHandle(
     handle,
     () => ({
       focus: ({ end = false } = {}) => {
-        const element = area.current;
-        if (element === null) return;
-        element.focus({ preventScroll: end });
-        if (!end) return;
-        element.setSelectionRange(element.value.length, element.value.length);
-        element.scrollTop = element.scrollHeight;
-        // Focus alone leaves a field under the window's sticky parts: its scroll margin clears them.
-        element.scrollIntoView({ block: "nearest" });
+        editor.current?.focus(end);
       },
       insert: (text) => {
-        const element = area.current;
-        if (element === null || onChange === undefined) return;
-        const { selectionStart, selectionEnd, value: before } = element;
-        const next = before.slice(0, selectionStart) + text + before.slice(selectionEnd);
-        if (maxLength !== undefined && next.length > maxLength) return;
-        flushSync(() => {
-          onChange(next);
-        });
-        const caret = selectionStart + text.length;
-        element.focus();
-        element.setSelectionRange(caret, caret);
+        editor.current?.insert(text);
       },
-      focused: () => document.hasFocus() && document.activeElement === area.current,
+      focused: () => editor.current?.focused() ?? false,
     }),
-    [onChange, maxLength],
+    [],
   );
-  const readOnly = onChange === undefined;
+
+  const add = (list: FileList | null | undefined) => {
+    const picked = [...(list ?? [])];
+    if (picked.length > 0) onFiles?.(picked, false);
+  };
+  const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+  const drops =
+    onFiles === undefined
+      ? {}
+      : {
+          onDragOver: (event: DragEvent) => {
+            if (!carriesFiles(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            setDropping(true);
+          },
+          onDragLeave: (event: DragEvent) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setDropping(false);
+            }
+          },
+          onDrop: (event: DragEvent) => {
+            setDropping(false);
+            if (!carriesFiles(event)) return;
+            event.preventDefault();
+            add(event.dataTransfer.files);
+          },
+        };
+
   return (
     <div
       className={styles.bar}
       data-part="prompt-bar"
       data-lines={value.includes("\n") ? "many" : undefined}
+      data-dropping={dropping ? "" : undefined}
+      {...drops}
     >
       {above === undefined ? null : <div className={styles.above}>{above}</div>}
-      {onAttach === undefined ? null : (
-        <button
-          type="button"
-          className={styles.attach}
-          data-part="attach"
-          aria-label={t("composer.attach")}
-          data-tip={t("composer.attach")}
-          onClick={onAttach}
-        >
-          <ClipIcon />
-        </button>
+      {onFiles === undefined ? null : (
+        <>
+          <button
+            type="button"
+            className={styles.attach}
+            data-part="attach"
+            aria-label={t("composer.attach")}
+            data-tip={t("composer.attach")}
+            onClick={() => picker.current?.click()}
+          >
+            <ClipIcon />
+          </button>
+          <input
+            ref={picker}
+            className={styles.pick}
+            type="file"
+            multiple
+            tabIndex={-1}
+            aria-hidden="true"
+            data-part="attach-picker"
+            onChange={(event) => {
+              add(event.currentTarget.files);
+              event.currentTarget.value = "";
+            }}
+          />
+        </>
       )}
-      <div className={styles.text} data-copy={value === "" ? (placeholder ?? " ") : value}>
-        <textarea
-          ref={area}
-          data-part="composer"
-          aria-label={label}
-          placeholder={placeholder}
-          rows={1}
-          maxLength={maxLength}
-          readOnly={readOnly}
-          dir="auto"
-          value={value}
-          onChange={(event) => {
-            onChange?.(event.target.value);
-          }}
-          onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-            if (event.nativeEvent.isComposing) return;
-            onKeyDown?.(event.nativeEvent);
-          }}
-        />
-      </div>
+      <div ref={host} />
+      {chips.map((chip) => {
+        const file = known.get(chip.slot);
+        if (file === undefined) return null;
+        const name = shortName(file.name);
+        chip.dom.dataset["tip"] = name === file.name ? "" : file.name;
+        return createPortal(
+          <ChipFace name={name} size={sizeWords(file.size, t)} thumb={file.thumb} />,
+          chip.dom,
+          chip.id,
+        );
+      })}
       {tools === undefined ? null : <div className={styles.tools}>{tools}</div>}
     </div>
   );

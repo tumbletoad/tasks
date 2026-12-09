@@ -18,6 +18,7 @@ import {
   promptField,
   showsSpace,
   signIn,
+  expectWords,
 } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
@@ -329,7 +330,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
       "The filters are under Saved now",
       { timeout: SLOW_MS },
     );
-    await expect(promptField(opened)).toHaveValue("");
+    await expectWords(promptField(opened), "");
     await opened.locator('[data-part="routine-check"]').click();
     await expect(toast(page)).toHaveText("This time is done");
     await expect(thing(page)).toHaveText(REVIEW);

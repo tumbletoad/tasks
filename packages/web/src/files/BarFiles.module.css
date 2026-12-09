@@ -1,0 +1,100 @@
+/* The files above the prompt bar's text: tiles in a row, and the lines of those not uploaded. */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Room above for the crosses, which stand over each tile's corner. */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 48px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 8px;
+  background: var(--k-sunken);
+  color: var(--k-muted);
+}
+
+.tile > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.tile > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tile[data-state="uploading"] > :not(.cross) {
+  opacity: 0.45;
+  animation: uploading 1.1s var(--k-calm-ease) infinite alternate;
+}
+
+.tile:is([data-state="failed"], [data-state="missing"]) {
+  border-color: var(--k-late);
+}
+
+.kind {
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+
+/* Small on the tile's corner; its reach is larger than it looks, for a finger. */
+.cross {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--k-text);
+  color: var(--k-bg);
+  cursor: pointer;
+}
+
+.cross::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.cross svg {
+  width: 9px;
+  height: 9px;
+}
+
+@keyframes uploading {
+  to {
+    opacity: 0.8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile[data-state="uploading"] > :not(.cross) {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cross {
+    border: 1px solid CanvasText;
+  }
+}

@@ -26,6 +26,7 @@ import {
   threadDrawn,
   violations,
   watchViolations,
+  expectWords,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -382,7 +383,7 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     expect(reached).toContain("button:add-context");
     expect(reached).toContain("button:status");
     expect(reached).toContain("a:Van rental");
-    const composer = reached.indexOf("textarea:composer");
+    const composer = reached.indexOf("div:composer");
     // After the field, the bar's tools: one stop, on the agent chip.
     expect(reached[composer + 1]).toBe("button:agent");
     expect(reached.indexOf("a:Van rental")).toBeLessThan(composer);
@@ -628,7 +629,7 @@ test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while word
     await composer.fill("Ask about the weather first");
     await outside();
     await expect(dialog).toBeVisible();
-    await expect(composer).toHaveValue("Ask about the weather first");
+    await expectWords(composer, "Ask about the weather first");
     await composer.fill("");
 
     // With no field holding the keys, the same click closes the window.
