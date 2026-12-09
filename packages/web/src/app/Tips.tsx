@@ -16,11 +16,15 @@ const REST_MS = 500;
 /** How long the label waits for the pointer to come onto it before it goes. */
 const GRACE_MS = 150;
 const GAP = 6;
+/** Beside a tall element, clear of the resize cursor's arrows. */
+const BESIDE = 14;
 const MARGIN = 8;
 
 interface Shown {
   readonly text: string;
   readonly anchor: DOMRect;
+  /** Where the mouse rested, from the window's top. */
+  readonly at?: number | undefined;
 }
 
 const tipOf = (target: EventTarget | null): HTMLElement | undefined => {
@@ -43,7 +47,7 @@ export function Tips() {
     let visible = false;
     /** The label shows for keyboard focus, not for the mouse. */
     let focused = false;
-    const show = (element: HTMLElement, delay: number, byFocus = false) => {
+    const show = (element: HTMLElement, delay: number, byFocus = false, at?: number) => {
       clearTimeout(timer);
       current = element;
       focused = byFocus;
@@ -51,7 +55,7 @@ export function Tips() {
         const text = element.dataset["tip"];
         if (!element.isConnected || text === undefined || text === "") return;
         visible = true;
-        setShown({ text, anchor: element.getBoundingClientRect() });
+        setShown({ text, anchor: element.getBoundingClientRect(), at });
       }, delay);
     };
     const hide = () => {
@@ -78,7 +82,7 @@ export function Tips() {
         return;
       }
       // From one labelled element to the next, the label follows at once.
-      show(element, visible ? 0 : REST_MS);
+      show(element, visible ? 0 : REST_MS, false, event.clientY);
     };
     const onFocus = (event: FocusEvent) => {
       const element = tipOf(event.target);
@@ -126,7 +130,9 @@ export function Tips() {
     };
   }, []);
 
-  // Below its element, or above when there is no room; never past the window's edges.
+  // Below its element, or above when there is no room; beside an element as tall as an edge that
+  // drags a width, toward the window's middle, where the mouse rests on it. Never past the window's
+  // edges.
   useLayoutEffect(() => {
     const element = label.current;
     if (shown === undefined || element === null) {
@@ -134,14 +140,22 @@ export function Tips() {
       return;
     }
     const { width, height } = element.getBoundingClientRect();
-    const { anchor } = shown;
-    const below = anchor.bottom + GAP;
-    const top = below + height > window.innerHeight - MARGIN ? anchor.top - GAP - height : below;
-    const left = Math.min(
-      Math.max(MARGIN, anchor.left + anchor.width / 2 - width / 2),
-      window.innerWidth - MARGIN - width,
-    );
-    setPlace({ left, top: Math.max(MARGIN, top) });
+    const { anchor, at } = shown;
+    let left: number;
+    let top: number;
+    if (anchor.height > window.innerHeight / 2) {
+      const toLeft = anchor.left > window.innerWidth - anchor.right;
+      left = toLeft ? anchor.left - BESIDE - width : anchor.right + BESIDE;
+      top = (at ?? anchor.top + anchor.height / 2) - height / 2;
+    } else {
+      const below = anchor.bottom + GAP;
+      left = anchor.left + anchor.width / 2 - width / 2;
+      top = below + height > window.innerHeight - MARGIN ? anchor.top - GAP - height : below;
+    }
+    setPlace({
+      left: Math.min(Math.max(MARGIN, left), window.innerWidth - MARGIN - width),
+      top: Math.min(Math.max(MARGIN, top), window.innerHeight - MARGIN - height),
+    });
   }, [shown]);
 
   if (shown === undefined) return null;

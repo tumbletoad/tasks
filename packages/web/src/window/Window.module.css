@@ -1,5 +1,6 @@
 /*
- * The window over the page. From 720 px: a fixed size, one column, the header across the top, the
+ * The window over the page. From 720 px: the person's width (--k-window-width, which WindowEdges.tsx
+ * keeps) within the room the page has, a fixed height, one column, the header across the top, the
  * heading, the main column and the foot fixed under it. Only the main column scrolls, so nothing
  * that grows moves what is being read. Below 720 px: the whole screen, one scrolling column, the
  * header stuck to the top and the foot to the bottom. A window with a navigation column has it on
@@ -21,17 +22,74 @@
 .modal {
   /* What a field inside sizes to: the prompt bar grows to half of it. */
   --k-window-height: min(880px, 100dvh - 48px);
-  width: min(1040px, 100%);
+  width: min(var(--k-window-width), 100%);
   height: min(880px, 100%);
+  /* Never taller than the overlay for what it holds: the main column scrolls instead. */
+  min-height: 0;
   border: 1px solid var(--k-line-strong);
   border-radius: 12px;
   background: var(--k-raised);
-  overflow: hidden;
 }
 
 .dialog {
+  position: relative;
   height: 100%;
   outline: none;
+}
+
+/* The handles: just outside the window's border on each side, so they never cover its scroll bar.
+   Unseen until a pointer is on one, the width is held, or the keyboard's focus is on it. */
+.edge {
+  position: absolute;
+  inset-block: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.edge[data-side="start"] {
+  inset-inline-start: -8px;
+}
+
+.edge[data-side="end"] {
+  inset-inline-end: -8px;
+}
+
+.edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+}
+
+.edge[data-side="start"]::after {
+  inset-inline-end: 0;
+}
+
+.edge[data-side="end"]::after {
+  inset-inline-start: 0;
+}
+
+.edge:hover::after,
+.modal[data-resizing] .edge::after {
+  background: var(--k-line-strong);
+}
+
+.edge:focus-visible {
+  outline: none;
+}
+
+.edge:focus-visible::after {
+  background: var(--k-focus);
+}
+
+/* While an edge is held the pointer may cross the page: it keeps the resize cursor and selects no
+   text. */
+.overlay:has(> .modal[data-resizing]),
+.overlay:has(> .modal[data-resizing]) * {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /*
@@ -61,6 +119,9 @@
 .frame {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* The window's corners, inside its border. */
+  overflow: hidden;
+  border-radius: 11px;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "head"
@@ -106,6 +167,8 @@
 
 .head {
   grid-area: head;
+  /* What stands in the header fits the window's width, which the person sets (Chips.module.css). */
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -298,6 +361,11 @@
     border-radius: 0;
   }
 
+  /* The whole screen has no width to drag. */
+  .edge {
+    display: none;
+  }
+
   .fit .dialog,
   .fit .frame {
     height: 100%;
@@ -308,6 +376,7 @@
   /* The main column takes the rest, so the foot stays at the window's foot. */
   .frame {
     grid-template-rows: auto auto 1fr auto;
+    border-radius: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }

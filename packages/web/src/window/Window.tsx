@@ -1,6 +1,7 @@
 // A window over the page: one at a time, centered over the view, which stays mounted and dimmed
 // behind it, so its scroll, its rows and its focus are where they were when the window closes.
-// Below 720 px the window is the whole screen.
+// Its width is the person's (WindowEdges.tsx), but for Settings. Below 720 px the window is the
+// whole screen.
 //
 // `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, one column: a header with the
 // path, the window's tools and Close, a heading with what stands with it (a brief, the facts as
@@ -21,6 +22,7 @@ import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useFocusReturn } from "../library/parts.tsx";
 import css from "./Window.module.css";
+import { WIDTH_PROPERTY, WINDOW_USUAL, WindowEdges, useWindowWidth } from "./WindowEdges.tsx";
 import { dimMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
@@ -65,6 +67,7 @@ export function WindowOverlay({
   name,
   onClose,
   fit = false,
+  ownWidth = false,
   children,
 }: {
   readonly label: string;
@@ -74,8 +77,21 @@ export function WindowOverlay({
   readonly onClose: () => void;
   /** As tall as what it holds, up to a task window's height: a thing still being written. */
   readonly fit?: boolean;
+  /** Its own usual width, which the person does not drag: Settings. */
+  readonly ownWidth?: boolean;
   readonly children: ReactNode;
 }) {
+  const width = useWindowWidth();
+  const drawn = ownWidth ? WINDOW_USUAL : width.kept;
+  const modal = useRef<HTMLDivElement>(null);
+  // On the page's root: the toast stands beside the window, and reads its width there too.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty(WIDTH_PROPERTY, `${String(drawn)}px`);
+    return () => {
+      root.style.removeProperty(WIDTH_PROPERTY);
+    };
+  }, [drawn]);
   const typedAtPress = useRef(false);
   // On the window and in its capture phase, so it runs before the overlay's own listeners.
   useEffect(() => {
@@ -115,7 +131,7 @@ export function WindowOverlay({
         if (!open) onClose();
       }}
     >
-      <Modal className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
+      <Modal ref={modal} className={fit ? `${styles.modal} ${styles.fit}` : styles.modal}>
         <Dialog
           className={styles.dialog}
           aria-label={label}
@@ -125,6 +141,7 @@ export function WindowOverlay({
           data-ref={name}
         >
           <div className={styles.frame}>{children}</div>
+          {ownWidth ? null : <WindowEdges width={width} modal={modal} />}
         </Dialog>
       </Modal>
     </ModalOverlay>
