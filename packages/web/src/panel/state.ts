@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { browserKept } from "../kept.ts";
 
 /** The kinds of thing a tab holds (kinds.tsx). */
-export const PANEL_KEYS = ["task", "routine", "project", "page"] as const;
+const PANEL_KEYS = ["task", "routine", "project", "page"] as const;
 export type PanelKey = (typeof PANEL_KEYS)[number];
 
 /**

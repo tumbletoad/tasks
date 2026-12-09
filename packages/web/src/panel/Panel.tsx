@@ -33,9 +33,9 @@ import { isMac } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
 import { useLive } from "../store/hooks.ts";
 import { focusRowOf } from "../task/Tasks.tsx";
-import { InPanel, type Panel, type PanelMode } from "./context.ts";
+import { InPanel, type Item, type Panel, type PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
-import { KINDS, plainMark, useOutside, type Item } from "./kinds.tsx";
+import { KINDS, plainMark, useOutside } from "./kinds.tsx";
 import {
   LIST_LEAST,
   PANEL_LEAST,

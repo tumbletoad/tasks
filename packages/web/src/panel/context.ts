@@ -2,12 +2,37 @@
 // link's Ctrl+click, a window's "Open in the side panel", and a link followed inside the panel,
 // which opens a tab beside the one it stands in. A page without a panel (a test's) has none: the
 // thing opens its own way.
-import { createContext, useCallback, useContext, useRef, type MouseEvent } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { commandHeld } from "../keys/keymap.ts";
 import type { PanelKey, PanelMoves, PanelState, PanelTab } from "./state.ts";
 
 /** Where the panel stands: not shown, beside the main view, or in its place. */
 export type PanelMode = "hidden" | "beside" | "cover";
+
+/** A tab's thing as its tab shows it. */
+export interface Item {
+  readonly title: string;
+  /** The mark the thing has in a list. */
+  readonly mark: ReactNode;
+  /** Its row's key in a list, where the focus goes back when its tab closes. */
+  readonly row?: string | undefined;
+}
+
+/** What the body of a kind of tab is given (kinds.tsx). */
+export interface BodyProps {
+  readonly tab: PanelTab;
+  /** What the body read of its thing, for its tab: newer than the live rows, or none. */
+  readonly onRead: (item: Item | undefined) => void;
+  /** Takes the thing out of the panel to where its kind opens outside it. */
+  readonly out: () => void;
+}
 
 /** A thing to open as a tab: its kind and reference, and its title when the opener has it. */
 export interface PanelThing {

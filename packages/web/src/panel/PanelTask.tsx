@@ -3,21 +3,38 @@
 // a window offers "Open in the side panel"; the tabs close it, so it has no Close. A task that no
 // longer exists keeps its tab, which says so; one that becomes a routine stays in it as one.
 import { useEffect, useMemo } from "react";
+import type { TaskRow } from "@ttasks/client/store";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { RowActions } from "../row/actions.ts";
+import { priorityOf } from "../row/model.ts";
+import priorityCss from "../row/priority.module.css";
 import { useLive, useServes } from "../store/hooks.ts";
 import { useAgentApps } from "../task/follow.tsx";
 import { FollowedTaskWindow, useShownTask } from "../task/Tasks.tsx";
 import { useTaskRow } from "../task/useTaskRow.ts";
 import { frameClass } from "../window/Window.tsx";
-import { usePanel } from "./context.ts";
-import { taskItem, type BodyProps } from "./kinds.tsx";
+import { usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
 
-const styles = classes(css, ["frame", "gone"]);
+const styles = classes(css, ["frame", "gone", "mark"]);
+const { cue } = classes(priorityCss, ["cue"]);
 const NO_INSTANCES: readonly Instance[] = [];
+
+/** A task as its tab shows it: the check circle, its priority's ring and filled once done. */
+export const taskItem = (row: TaskRow): Item => ({
+  title: row.title,
+  row: row.id,
+  mark: (
+    <span
+      className={`${styles.mark} ${cue}`}
+      data-priority={priorityOf(row.priority)}
+      data-done={row.lifecycle !== "active" || undefined}
+      aria-hidden="true"
+    />
+  ),
+});
 
 export function PanelTask({ tab, onRead, out }: BodyProps) {
   const t = useT();

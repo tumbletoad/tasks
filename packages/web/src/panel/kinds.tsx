@@ -7,15 +7,8 @@
 // back, or moves between window and panel, finds it. A thing that no longer exists keeps its tab,
 // which says so.
 import { useRouter } from "@tanstack/react-router";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
-import { trail, type TaskRow } from "@ttasks/client/store";
+import { useCallback, useContext, useEffect, useState, type ComponentType } from "react";
+import { trail } from "@ttasks/client/store";
 import { areaSlots } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { ViewIcon } from "../app/Icons.tsx";
@@ -34,30 +27,13 @@ import { useLive } from "../store/hooks.ts";
 import type { LiveState } from "../store/store.ts";
 import { useShownTask } from "../task/Tasks.tsx";
 import { frameClass } from "../window/Window.tsx";
-import { usePanel } from "./context.ts";
+import { usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
-import { PanelTask } from "./PanelTask.tsx";
+import { PanelTask, taskItem } from "./PanelTask.tsx";
 import type { PanelKey, PanelTab } from "./state.ts";
 
 const styles = classes(css, ["mark", "loop", "dot", "icon", "frame", "page", "gone"]);
 const { cue } = classes(priorityCss, ["cue"]);
-
-/** A tab's thing as its tab shows it. */
-export interface Item {
-  readonly title: string;
-  /** The mark the thing has in a list. */
-  readonly mark: ReactNode;
-  /** Its row's key in a list, where the focus goes back when its tab closes. */
-  readonly row?: string | undefined;
-}
-
-export interface BodyProps {
-  readonly tab: PanelTab;
-  /** What the body read of its thing, for its tab: newer than the live rows, or none. */
-  readonly onRead: (item: Item | undefined) => void;
-  /** Takes the thing out of the panel to where its kind opens outside it. */
-  readonly out: () => void;
-}
 
 export interface PanelKind {
   /** The thing in the live rows; none when they do not hold it. */
@@ -66,19 +42,6 @@ export interface PanelKind {
   /** Where it opens outside the panel: in a window over the page, or in the main view. */
   readonly outside: "window" | "main";
 }
-
-export const taskItem = (row: TaskRow): Item => ({
-  title: row.title,
-  row: row.id,
-  mark: (
-    <span
-      className={`${styles.mark} ${cue}`}
-      data-priority={priorityOf(row.priority)}
-      data-done={row.lifecycle !== "active" || undefined}
-      aria-hidden="true"
-    />
-  ),
-});
 
 const routineOf = (state: LiveState, ref: string) =>
   [...state.routines.values()].find((r) => r.ref === ref && r.deleted_at === undefined);
