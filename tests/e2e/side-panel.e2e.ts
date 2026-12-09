@@ -13,6 +13,7 @@ import {
   eachTheme,
   expectWords,
   inWindow,
+  openRow,
   picture,
   promptField,
   showsSpace,
@@ -1614,5 +1615,100 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await log.locator('[data-part="file-owner"]').click();
     await expect(body(page, "panel-project", tree.worktop.id)).toBeVisible({ timeout: SLOW_MS });
     await expect(fileTabOf).toHaveCount(1);
+  });
+});
+
+test.describe("[A7.3.13.e2e.own-links] a link in a text to a thing of this space opens in TTasks", () => {
+  test("an address of a task or a page in a note or a page's text, at another port, opens in place, beside a panel tab it stands in, and in the panel by the command key; an address of elsewhere opens a new tab", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    const own = await ownTask(world, tree, "Fixture plane the boards");
+    const other = await ownTask(world, tree, "Fixture glue the frame");
+    const written = (await world.op(tree.id, "page.write", {
+      action: "create",
+      on: own,
+      title: "Fixture glue times",
+      body: `Fixture: clamp for an hour, then http://127.0.0.1:1/s/${tree.id}/task/${other}.`,
+    })) as { target: string };
+    const sheet = written.target;
+    await world.op(tree.id, "entry.add", {
+      task: own,
+      kind: "note",
+      text: `Fixture: the times are in [the sheet](http://localhost:2/s/${tree.id}/page/${sheet}); the maker says https://glue.example/times.`,
+    });
+    await worktop(page, world, 1920);
+    const noteIn = (scope: Locator) =>
+      scope.locator('[data-entry="note"]', { hasText: "the times are in" });
+
+    // A plain click opens the page in place, in this browser tab.
+    const window = await openRow(page, own);
+    const elsewhere = noteIn(window).getByRole("link", { name: "https://glue.example/times" });
+    await expect(elsewhere).toHaveAttribute("target", "_blank");
+    await expect(elsewhere).toHaveAttribute("href", "https://glue.example/times");
+    await noteIn(window).getByRole("link", { name: "the sheet" }).click();
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/page/${sheet}$`, "u"), {
+      timeout: SLOW_MS,
+    });
+    expect(page.context().pages()).toHaveLength(1);
+
+    // The page's bare address of a task shows its reference; the command key opens it beside.
+    const toOther = page.getByRole("main").getByRole("link", { name: other, exact: true });
+    await toOther.click({ modifiers: ["ControlOrMeta"], timeout: SLOW_MS });
+    await expect(shownTask(page, other)).toBeVisible({ timeout: SLOW_MS });
+    await expect(page).toHaveURL(new RegExp(`/page/${sheet}$`, "u"));
+
+    // Inside a panel tab, a plain click opens the page as a tab beside it.
+    await page.goto(new URL(`/s/${tree.id}/project/${tree.worktop.id}`, page.url()).href);
+    const task = await intoPanel(page, own);
+    await noteIn(task).getByRole("link", { name: "the sheet" }).click();
+    await expect(body(page, "panel-page", sheet)).toBeVisible({ timeout: SLOW_MS });
+    await expect(tab(page, sheet)).toHaveAttribute("data-shown", "true");
+    await expect(page).toHaveURL(new RegExp(`/project/${tree.worktop.id}$`, "u"));
+    expect(page.context().pages()).toHaveLength(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a link in the Preview of a page being edited opens outside, and the editor stays open with what was typed", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const make = async (title: string) =>
+      (
+        (await world.op(tree.id, "page.write", {
+          action: "create",
+          on: tree.worktop.id,
+          title,
+          body: "Fixture: to be written.",
+        })) as { target: string }
+      ).target;
+    const editing = await make("Fixture clamp order");
+    const linked = await make("Fixture clamp sizes");
+    await worktop(page, world, 1920);
+    await page.goto(new URL(`/s/${tree.id}/page/${editing}`, page.url()).href);
+    const main = page.getByRole("main");
+    await main.locator('[data-part="page-body"] [data-part="pen"]').click({ timeout: SLOW_MS });
+    const words = `Fixture: the sizes are in http://127.0.0.1:1/s/${tree.id}/page/${linked}`;
+    await textBox(main).fill(words);
+    await main.locator('[data-part="text-preview-toggle"]').click();
+    const link = main.locator('[data-part="text-preview"]').getByRole("link");
+    await expect(link).toHaveAttribute("target", "_blank");
+    // The new tab itself is the browser's: held back here, after the page has had the click.
+    await page.evaluate(() => {
+      window.addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+        },
+        { once: true },
+      );
+    });
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/page/${editing}$`, "u"));
+    await main.locator('[data-part="text-preview-toggle"]').click();
+    await expect(textBox(main)).toHaveValue(words);
   });
 });
