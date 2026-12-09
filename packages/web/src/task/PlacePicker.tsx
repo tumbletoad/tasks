@@ -83,6 +83,7 @@ export function PlacePicker({
       ) : (
         <Button
           {...(className === undefined ? {} : { className })}
+          data-part="in"
           {...(name === undefined ? {} : { "aria-label": name })}
           isDisabled={isDisabled}
         >

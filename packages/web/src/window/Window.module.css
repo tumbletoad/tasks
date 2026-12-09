@@ -1,11 +1,10 @@
 /*
- * The window over the page. From 720 px: a fixed size, the header across the top, the heading and the
- * main column on the left with the foot fixed under it, the properties in one 336 px column on the
- * right; a window that says it has no properties (a task's) is one column. Only the main column and the properties scroll, each in itself, so nothing that grows
- * moves what is being read. Below 720 px: the whole screen, one scrolling column, the header stuck
- * to the top and the foot to the bottom, the properties behind Details under the heading. A window
- * with a navigation column has it on the left instead of the properties, and on a phone shows either
- * it or the main column, with Back to the list in the header. Tokens only.
+ * The window over the page. From 720 px: a fixed size, one column, the header across the top, the
+ * heading, the main column and the foot fixed under it. Only the main column scrolls, so nothing
+ * that grows moves what is being read. Below 720 px: the whole screen, one scrolling column, the
+ * header stuck to the top and the foot to the bottom. A window with a navigation column has it on
+ * the left, and on a phone shows either it or the main column, with Back to the list in the header.
+ * Tokens only.
  */
 
 .overlay {
@@ -61,24 +60,14 @@
 
 .frame {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 336px;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "head head"
-    "title side"
-    "main side"
-    "foot side";
-  height: 100%;
-}
-
-/* One column, the text across the window's whole width: a window without properties. */
-.frame[data-columns="one"] {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "head"
     "title"
     "main"
     "foot";
+  height: 100%;
 }
 
 .frame:has(> .nav) {
@@ -275,10 +264,6 @@
   padding-top: 1px;
 }
 
-.details {
-  display: none;
-}
-
 .main {
   grid-area: main;
   min-height: 0;
@@ -287,16 +272,6 @@
   /* Room for the bar, shown or not: the text keeps its width and ends where the foot's does. */
   scrollbar-gutter: stable;
   padding: 12px calc(24px - var(--k-bar)) 24px 56px;
-}
-
-.side {
-  grid-area: side;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  padding: 20px calc(16px - var(--k-bar)) 24px 16px;
-  border-inline-start: 1px solid var(--k-line);
 }
 
 /* A container: what stands in the foot fits its own width, which the window's columns set. */
@@ -330,22 +305,11 @@
     max-height: none;
   }
 
+  /* The main column takes the rest, so the foot stays at the window's foot. */
   .frame {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas:
-      "head"
-      "title"
-      "side"
-      "main"
-      "foot";
+    grid-template-rows: auto auto 1fr auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-  }
-
-  /* No properties row: the main column takes the rest, so the foot stays at the window's foot. */
-  .frame[data-columns="one"] {
-    grid-template-rows: auto auto 1fr auto;
   }
 
   .head {
@@ -358,33 +322,6 @@
 
   .title {
     padding: 16px 16px 4px;
-  }
-
-  .details {
-    display: inline-flex;
-    grid-column: 2;
-    justify-self: start;
-    margin-top: 8px;
-    padding: 4px 10px;
-    border: 0;
-    border-radius: 999px;
-    box-shadow: inset 0 0 0 1px var(--k-line-strong);
-    background: none;
-    font: inherit;
-    font-size: 0.8125rem;
-    color: var(--k-text-2);
-    cursor: pointer;
-  }
-
-  .side {
-    display: none;
-    overflow: visible;
-    padding: 12px 16px 4px 52px;
-    border: 0;
-  }
-
-  .side[data-open] {
-    display: block;
   }
 
   .frame:has(> .nav) {
@@ -446,7 +383,6 @@
 }
 
 @media (max-width: 479px) {
-  .side,
   .main {
     padding-inline-start: 16px;
   }

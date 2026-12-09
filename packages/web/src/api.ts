@@ -857,16 +857,16 @@ export class Api {
   }
 
   /**
-   * Shows the task's folder in the file manager of the computer the service runs on, which the
-   * answer names. The service reads the folder from the task.
+   * Shows the folder of a task or a project, by its ID, in the file manager of the computer the
+   * service runs on, which the answer names. The service reads the folder from the task or project.
    */
-  async showFolder(task: string): Promise<{
+  async showFolder(owner: string): Promise<{
     readonly opened: boolean;
     readonly machine: string | undefined;
   }> {
     const reply = await this.#result<{ result?: unknown; machine?: unknown }>(
       "/api/v1/launch/folder",
-      { task },
+      { task: owner },
     );
     return {
       // "unknown": the file manager was asked and did not say whether it opened the folder.

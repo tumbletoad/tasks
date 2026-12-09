@@ -51,19 +51,6 @@
   font-size: 0.875em;
 }
 
-/* A routine's day in its window: late a red pill, today moss, as a task's due says them. */
-.when[data-tone="late"] {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--k-late-soft);
-  color: var(--k-late);
-}
-
-.when[data-tone="today"] {
-  color: var(--k-accent);
-  font-weight: 600;
-}
-
 .late {
   color: var(--k-late);
 }
@@ -320,4 +307,14 @@
 /* A routine in the Trash: its round box marks it, as on its row, and checks nothing off. */
 .trashedBox {
   align-self: center;
+}
+
+/* Under a routine's chips: its schedule's words read back while they are typed, a paused Refresh's
+   word, a move that was not saved. */
+.lines > * {
+  margin-top: 6px;
+}
+
+.lines > .preview:empty {
+  display: none;
 }

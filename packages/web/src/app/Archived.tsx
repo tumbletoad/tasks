@@ -121,18 +121,27 @@ export function useArchive(): (group: Pick<NodeRow, "id" | "title">) => Promise<
   };
 }
 
+/**
+ * What keeps a project archived: the nearest archived project from it up, itself or one it is in,
+ * since unarchiving that one brings it back. None for a live project.
+ */
+export function shelvedOf(
+  nodes: Parameters<typeof trail>[0],
+  project: string,
+): { readonly shelved: NodeRow; readonly byArea: boolean } | undefined {
+  const path = trail(nodes, project);
+  const shelved = path[path.findLastIndex((node) => node.state === "archived")];
+  return shelved === undefined ? undefined : { shelved, byArea: shelved.id !== project };
+}
+
 export function ArchivedLine({ project }: { readonly project: string }) {
   const t = useT();
   const unarchive = useUnarchive();
   const state = useLive();
-  const path = trail(state.nodes, project);
-  // The nearest archived one: unarchiving it is what brings this project back.
-  const at = path.findLastIndex((node) => node.state === "archived");
-  const shelved = path[at];
-  if (shelved === undefined) return null;
+  const found = shelvedOf(state.nodes, project);
+  if (found === undefined) return null;
+  const { shelved, byArea } = found;
   const name = shelved.title;
-  // A live project under an archived one: that one keeps it archived, and the button names it.
-  const byArea = shelved.id !== project;
 
   return (
     <div className={styles.line} data-part="archived-line">
