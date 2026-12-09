@@ -267,6 +267,46 @@ button.folderIcon:focus-visible {
   white-space: nowrap;
 }
 
+/* The path's levels before the reference: when the header is short of room, the first levels give
+   way first, each with the separator before it, down to none. */
+.levels {
+  display: flex;
+}
+
+/* Each level gives way a hundred times faster than the one after it: one at a time, the first first. */
+.levels > * {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.levels > :nth-child(1) {
+  flex-shrink: 100000000;
+}
+
+.levels > :nth-child(2) {
+  flex-shrink: 1000000;
+}
+
+.levels > :nth-child(3) {
+  flex-shrink: 10000;
+}
+
+.levels > :last-child {
+  flex-shrink: 1;
+}
+
+.levels > * + :not([data-part="archived"])::before {
+  content: "›";
+  margin-inline: 6px;
+  color: var(--k-muted);
+}
+
+.levels > [data-part="archived"] {
+  margin-inline-start: 6px;
+}
+
 /* The task's reference at the path's end: a button that moves the task, a little apart. Its
    data-part lifts it over the path's rules for links. */
 .ref[data-part] {

@@ -533,23 +533,35 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     await expect(places(page).first()).toHaveAttribute("data-current", "true");
   });
 
-  test("the window's path names each level of a task's place, top first, each a link to its project, and ends with the task's reference, at 1,440 and 390 px", async ({
+  test("the window's path names each level of a task's place, top first, each a link to its project, and ends with the task's reference, whole, at 1,440, 390 and 320 px", async ({
     page,
     tree: world,
   }) => {
     const tree = treeOf(world);
     await open(page, world, "/today");
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
       await cardOf(page, world, tree.measure.ref);
       const path = pathOf(card(page, tree.measure.ref));
       await expect(path).toHaveText(["Home", "Renovation", "Kitchen", "Worktop"]);
       await expect(path.last()).toHaveAttribute("href", /\/project\//u);
       await expect(move(page, tree.measure.ref)).toHaveText(tree.measure.ref);
-      // The reference stays whole at the path's end; the names give way first.
-      expect(
-        await move(page, tree.measure.ref).evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
-      ).toBe(true);
+      // The reference and its arrow show whole, inside the header's path where a person sees it;
+      // the names give way first.
+      const seen = await move(page, tree.measure.ref).evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const shown = button.closest('[data-part="window-path"]')?.getBoundingClientRect();
+        const arrow = button.querySelector("svg")?.getBoundingClientRect();
+        return (
+          shown !== undefined &&
+          arrow !== undefined &&
+          box.left >= shown.left - 1 &&
+          box.right <= shown.right + 1 &&
+          arrow.right <= box.right + 1 &&
+          button.scrollWidth <= button.clientWidth + 1
+        );
+      });
+      expect(seen, `the reference whole at ${String(width)} px`).toBe(true);
       await picture(page, `place-path-${String(width)}.png`);
     }
     await page.setViewportSize({ width: 1440, height: 900 });

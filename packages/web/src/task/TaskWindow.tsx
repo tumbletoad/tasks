@@ -109,7 +109,7 @@ const styles = classes(css, [
   "line",
 ]);
 const line = classes(folderCss, ["act"]);
-const chip = classes(chipCss, ["ref", "facts", "quiet"]);
+const chip = classes(chipCss, ["ref", "facts", "quiet", "levels"]);
 const { cue } = classes(priorityCss, ["cue"]);
 
 export interface TaskWindowProps {
@@ -832,33 +832,33 @@ function TaskPath({
       </button>,
     );
   }
-  parts.push(
-    movable ? (
-      <AreaPicker
-        key="ref"
-        task={task}
-        trigger={{
-          className: chip.ref,
-          label: t("window.move", { ref: task.ref }),
-          children: (
-            <>
-              {task.ref}
-              <ChevronIcon />
-            </>
-          ),
-        }}
-      />
-    ) : (
-      <span key="ref" className={chip.ref} data-part="window-ref">
-        {task.ref}
-      </span>
-    ),
+  const ref = movable ? (
+    <AreaPicker
+      task={task}
+      trigger={{
+        className: chip.ref,
+        label: t("window.move", { ref: task.ref }),
+        children: (
+          <>
+            {task.ref}
+            <ChevronIcon />
+          </>
+        ),
+      }}
+    />
+  ) : (
+    <span className={chip.ref} data-part="window-ref">
+      {task.ref}
+    </span>
   );
-  return (
+  // The levels give way, the first ones first, each with its separator; the reference never does.
+  return parts.length === 0 ? (
+    ref
+  ) : (
     <>
-      {parts.flatMap((part, i) =>
-        i === 0 ? [part] : [<span key={`sep${String(i)}`} data-sep="" aria-hidden="true" />, part],
-      )}
+      <span className={chip.levels}>{parts}</span>
+      <span data-sep="" aria-hidden="true" />
+      {ref}
     </>
   );
 }
