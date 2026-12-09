@@ -271,6 +271,9 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     expect(on("b", { ctrlKey: true })).toBeUndefined();
     expect(on("ArrowLeft", { altKey: true })).toBeUndefined();
     expect(on("ArrowRight", { altKey: true })).toBeUndefined();
+    // Ctrl+Enter where a field decides it itself (a reply, the new task's description) too.
+    expect(mac.commandHeld({ ctrlKey: false, metaKey: true })).toBe(true);
+    expect(mac.commandHeld({ ctrlKey: true, metaKey: false })).toBe(false);
   });
 
   test("the sheet lists what works: without single keys, an action keeps only its other keys", () => {
