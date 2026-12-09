@@ -75,6 +75,7 @@ const SAMPLE = {
   weeks: 15,
   years: 2,
   n: 3,
+  size: "189 KB",
   level: 1,
   priority: 1,
   person: "Tom Haas",

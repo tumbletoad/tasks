@@ -50,6 +50,7 @@ import chipCss from "./Chips.module.css";
 import css from "./Task.module.css";
 import priorityCss from "../row/priority.module.css";
 import { Facts } from "./Facts.tsx";
+import { FileStrip } from "../files/Files.tsx";
 import { FolderChip, folderHere } from "./FolderChip.tsx";
 import { AreaPicker } from "./AreaPicker.tsx";
 import { TaskTools, useOpener } from "./TaskTools.tsx";
@@ -388,7 +389,8 @@ function Sources({
                     at: Date.parse(note.removed.at),
                   })}
                 </div>
-                <Markdown text={note.text} />
+                <Markdown text={note.text} files={note.files} />
+                <FileStrip files={note.files} text={note.text} />
               </div>
               {putBack === undefined || base === undefined ? null : (
                 <span className={styles.acts}>
