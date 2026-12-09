@@ -84,8 +84,8 @@ const UNSAVED_FACTS: readonly Field[] = [
   "under",
 ];
 
-/** A chip's choice of no value: no priority, or no effort. */
-const NONE = "none";
+/** A chip's choice of no value: no priority, or no effort. No level's name starts with `-`. */
+const NONE = "-";
 
 /** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
 export const PRIORITIES = [1, 2, 3] as const;
@@ -502,18 +502,22 @@ function ChipMenu({
 /** A fact that only reads: a finished task's, or one in the Trash. */
 function Still({
   part,
+  label,
   icon,
   priority,
   tip,
   children,
 }: {
   readonly part: string;
+  /** The field's name, as assistive technology says it before the value, as on an open task. */
+  readonly label: string;
   readonly icon: ReactNode;
   readonly priority?: number;
   /** What the value means; the chip takes focus so the keyboard brings it up as the mouse does. */
   readonly tip?: string;
   readonly children: ReactNode;
 }) {
+  const t = useT();
   return (
     <span
       className={`${pick.pill} ${chip.value} ${chip.still} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
@@ -522,6 +526,7 @@ function Still({
       {...(tip === undefined ? {} : { "data-tip": tip, "aria-description": tip, tabIndex: 0 })}
     >
       {icon}
+      <span className="visually-hidden">{t("fact.named", { label })}</span>
       <span dir="auto">{children}</span>
     </span>
   );
@@ -575,7 +580,11 @@ export function Facts({
     return (
       <>
         <div className={chip.chips} role="group" aria-label={t("fact.label")}>
-          <Still part={trashed ? "in-trash" : "lifecycle"} icon={<StatusIcon />}>
+          <Still
+            part={trashed ? "in-trash" : "lifecycle"}
+            label={t("fact.status")}
+            icon={<StatusIcon />}
+          >
             {trashed ? t("fact.inTrash") : statusOf(task, t)}
           </Still>
           {/* The way back for a task finished by mistake or too soon, or moved to the Trash. */}
@@ -591,17 +600,27 @@ export function Facts({
             {t(trashed ? "fact.restore" : "fact.reopen")}
           </button>
           {priority === undefined ? null : (
-            <Still part="priority" icon={<FlagIcon />} priority={priority}>
+            <Still
+              part="priority"
+              label={t("fact.priority")}
+              icon={<FlagIcon />}
+              priority={priority}
+            >
               {t("row.priority", { level: priority })}
             </Still>
           )}
           {sized === undefined ? null : (
-            <Still part="effort" icon={<EffortIcon />} tip={say(levelMsg(sized))}>
+            <Still
+              part="effort"
+              label={t("fact.effort")}
+              icon={<EffortIcon />}
+              tip={say(levelMsg(sized))}
+            >
               {sized.key}
             </Still>
           )}
           {due === undefined ? null : (
-            <Still part="due" icon={<CalendarIcon />} tip={due.tip}>
+            <Still part="due" label={t("fact.due")} icon={<CalendarIcon />} tip={due.tip}>
               {due.text}
             </Still>
           )}

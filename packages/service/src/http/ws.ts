@@ -307,9 +307,11 @@ class FeedSocket {
     const preferences = this.#hub.options.machine?.();
     if (preferences === undefined || this.#closed) return;
     const { home } = this.#hub.options.host;
-    void this.#send({ type: "machine", preferences, ...(home === undefined ? {} : { home }) }).catch(
-      () => undefined,
-    );
+    void this.#send({
+      type: "machine",
+      preferences,
+      ...(home === undefined ? {} : { home }),
+    }).catch(() => undefined);
   }
 
   #timer(kind: HttpTimerKind, ms: number, fire: () => void) {

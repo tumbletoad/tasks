@@ -1096,6 +1096,7 @@
   "toast.changedBy": "{who, select, user {You changed {field} elsewhere} import {The import changed {field}} other {{by} changed {field}}} just now",
 
   "fact.control": "{label}, {value}",
+  "fact.named": "{label}, ",
   "fact.noDate": "No date",
   "fact.noPriority": "No priority",
   "fact.noEffort": "No effort",

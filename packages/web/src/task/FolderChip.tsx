@@ -234,7 +234,11 @@ export function FolderChip({
     const missing = shown.words !== undefined;
     return (
       <>
-        <span className={`${chip.folder} ${chip.value}`} data-part="place" data-state={missing ? "missing" : "here"}>
+        <span
+          className={`${chip.folder} ${chip.value}`}
+          data-part="place"
+          data-state={missing ? "missing" : "here"}
+        >
           {lead(<FolderIcon />, own === undefined ? "folder.chooseOwn" : "folder.changeOwn")}
           <Path path={shown.path} muted={missing} />
         </span>

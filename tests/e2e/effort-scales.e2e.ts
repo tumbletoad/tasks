@@ -191,7 +191,7 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await world.op(space.id, "task.finish", { task: ref, base: read.as_of });
             await page.goto(`${world.origin}${to}`);
             const done = chip(row, "effort");
-            await expect(done).toHaveText(timed, { timeout: SLOW_MS });
+            await expect(done).toHaveText(`Effort, ${timed}`, { timeout: SLOW_MS });
             const heading = row.locator('[data-part="window-heading"]');
             await heading.focus();
             await tabTo(page, done);

@@ -964,7 +964,7 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       task: ref,
       base: (await read(world, ref)).as_of,
     });
-    await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Checked off", {
+    await expect(row.locator('[data-part="lifecycle"]')).toHaveText("Status, Checked off", {
       timeout: SLOW_MS,
     });
     await page.keyboard.press("Enter");

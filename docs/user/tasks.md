@@ -16,9 +16,9 @@ Click a task's title to open it in a window over the view. Esc closes it.
   the same person or agent share a line.
 
 Under the title, a row of chips holds the task's details: status, priority, effort, due date and
-folder. Click one to change it, and click the folder's path to copy it. The path at the top of the
-window names the project the task is in; click the task's reference at its end, such as M-14, to
-move it to another project.
+folder. Click one to change it, and click the folder's path to copy it in full, from the root. The
+path at the top of the window names the project the task is in; click the task's reference at its
+end, such as M-14, to move it to another project.
 
 ## Notes
 

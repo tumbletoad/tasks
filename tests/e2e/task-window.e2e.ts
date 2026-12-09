@@ -299,7 +299,7 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
     await expect(dialog.locator('[data-part="outcome"]')).toContainText(
       `Reports convert from UTC with the clinic's zone ID (${tag}).`,
     );
-    await expect(dialog.locator('[data-part="lifecycle"]')).toHaveText("Checked off");
+    await expect(dialog.locator('[data-part="lifecycle"]')).toHaveText("Status, Checked off");
     // A reload shows it again over its view.
     await page.reload();
     await expect(dialog).toBeVisible({ timeout: SLOW_MS });
