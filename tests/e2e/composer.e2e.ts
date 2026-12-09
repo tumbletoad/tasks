@@ -645,7 +645,9 @@ test.describe("[A7.3.12.m5-07.e2e.keys] The composer's keys: never while an inpu
       }
       field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "" }));
     });
-    // The composition is over: Enter is the note's.
+    // The composition is over: Enter is the note's. Safari sends an input method's confirming Enter
+    // just after the composition ends, so the editor leaves an Enter within 200 ms of it alone.
+    await page.waitForTimeout(250);
     await composer.focus();
     await page.keyboard.press("Enter");
     await expect(notes(page, ref)).toHaveText(["にほんご"], { timeout: SLOW_MS });
@@ -785,14 +787,18 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       )
       .toContain(`Buy a new latch (${tag})`);
     await expect.poll(() => added.length).toBe(2);
-    await expectWords(composer, `Buy a new latch (${tag})`);
+    // The note left the box at the press: it waits above it, not confirmed.
+    const waiting = page
+      .locator('[data-part="unsent-note"]')
+      .filter({ hasText: `Buy a new latch (${tag})` });
+    await expect(waiting).toContainText("Note not confirmed as saved", { timeout: SLOW_MS });
+    await expectWords(composer, "");
 
     await page.reload();
-    await expectWords(composer, `Buy a new latch (${tag})`, { timeout: SLOW_MS });
+    await expect(waiting).toContainText("Note not confirmed as saved", { timeout: SLOW_MS });
     await page.unroute("**/api/v1/op/entry.add");
-    await composer.focus();
-    await page.keyboard.press("Enter");
-    await expectWords(composer, "", { timeout: SLOW_MS });
+    await waiting.getByRole("button", { name: "Send again" }).click();
+    await expect(waiting).toHaveCount(0, { timeout: SLOW_MS });
     await expect(notes(page, ref)).toHaveCount(1);
     expect(added).toHaveLength(3);
     const ids = added.map((r) => (r.postDataJSON() as { request_id: string }).request_id);

@@ -11,7 +11,7 @@ import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { fileReferences } from "@ttasks/contracts/file-references";
 import { chipText, pastedFiles } from "../files/attach.ts";
-import { composing } from "../keys/keymap.ts";
+import { actionOf, composing } from "../keys/keymap.ts";
 
 /** A chip in the text: the element its face is drawn in (PromptField), and its file's slot. */
 export interface ChipPlace {
@@ -167,13 +167,11 @@ const erase =
   };
 
 /**
- * The page's keys that ProseMirror would take: it prevents Escape's default, and Ctrl+B's (Cmd+B
- * on macOS) against the browser's bold. The window closes on Escape, and the side menu toggles on
- * Ctrl+B, each only when the key is left alone.
+ * The page's keys that work in a text field go to the page untouched: ProseMirror would prevent
+ * Escape's default, Mod+B's against the browser's bold, and an arrow's beside a chip, and the page
+ * leaves a prevented key alone.
  */
-const pagesKey = (event: KeyboardEvent): boolean =>
-  event.key === "Escape" ||
-  ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "b");
+const pagesKey = (event: KeyboardEvent): boolean => actionOf(event, "page", false) !== undefined;
 
 const newLine = (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
   dispatch?.(state.tr.insertText("\n").scrollIntoView());

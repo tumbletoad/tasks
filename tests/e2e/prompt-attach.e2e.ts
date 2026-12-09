@@ -790,15 +790,13 @@ test.describe("[M6.page.prompt-editor.e2e] The prompt box as an editor", () => {
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expectWords(composer, "First line\nsecond line");
 
-    // Ctrl+B (Cmd+B on macOS) is the page's, for the side menu: the box neither takes nor blocks it.
-    await page.evaluate(() => {
-      globalThis.addEventListener("keydown", (event) => {
-        if (event.key.toLowerCase() === "b")
-          document.body.dataset["bLeft"] = String(!event.defaultPrevented);
-      });
-    });
+    // Ctrl+B (Cmd+B on macOS) is the page's: it toggles the side menu from the box too.
+    const sideMenu = page.getByRole("navigation", { name: "Views and projects" });
+    const shown = await sideMenu.isVisible();
     await page.keyboard.press("ControlOrMeta+b");
-    await expect(page.locator("body")).toHaveAttribute("data-b-left", "true");
+    await expect(sideMenu).toBeVisible({ visible: !shown });
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect(sideMenu).toBeVisible({ visible: shown });
     await expectWords(composer, "First line\nsecond line");
 
     // Text copied with a picture is text: the file stays out when the words are more than its name.
