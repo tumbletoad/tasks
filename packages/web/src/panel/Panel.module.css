@@ -17,6 +17,14 @@
   background: var(--k-bg);
 }
 
+/* Hidden, it keeps the views it holds drawn out of sight, in their places: a scroll that is not
+   laid out forgets where it was. */
+.panel[data-hidden] {
+  position: fixed;
+  inset-inline-end: 0;
+  visibility: hidden;
+}
+
 .panel[data-panel="cover"] {
   position: fixed;
   inset-block: var(--k-top) 0;

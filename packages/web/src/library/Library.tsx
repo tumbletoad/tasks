@@ -4,8 +4,9 @@
 // description, each with its pen, those not written yet folded behind Details; then its pages by
 // title, New page first where there are none, and Add source and Link a page beside it, the pages of its tasks, and, folded, what comes from the levels above. The lists are the live store's, so an agent's page arrives without a reload and
 // one moved to the Trash leaves; the texts are read from the service, and read again when the feed
-// says they changed. A project's Library is a tab beside its tasks, the space's an entry of the side
-// menu, with the space's notes (Notes.tsx).
+// says they changed. A project's Library is a tab beside its tasks; the space's, with the space's
+// notes (Notes.tsx), is an entry of the side menu that also stands in the side panel. Each lays
+// itself out by its own width.
 import { Link } from "@tanstack/react-router";
 import {
   useContext,
@@ -39,6 +40,7 @@ import { PageList, Penned, useChanged, useFocusReturn } from "./parts.tsx";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, [
+  "place",
   "library",
   "brief",
   "texts",
@@ -401,8 +403,17 @@ const sameTexts = (a: NodeView, b: NodeView): boolean =>
   a.description === b.description &&
   a.for_agents?.text === b.for_agents?.text;
 
-/** A Library: the node's texts, its pages, its tasks' pages, and what comes from above. */
-export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
+/**
+ * A Library: the node's texts, its pages, its tasks' pages, and what comes from above, under `head`
+ * when its page has one.
+ */
+export function NodeLibrary({
+  node,
+  head,
+}: {
+  readonly node: LibraryNode;
+  readonly head?: ReactNode;
+}) {
   const t = useT();
   const { api, live } = useContext(Session);
   const state = useLive();
@@ -477,95 +488,105 @@ export function NodeLibrary({ node }: { readonly node: LibraryNode }) {
     [node, state.pages, state.space?.name, state.nodes],
   );
   // Nothing until the texts are read: the lists below them are drawn once, in their place.
-  if (read === undefined) return <div ref={root} className={styles.library} data-part="library" />;
+  if (read === undefined) {
+    return (
+      <div className={styles.place}>
+        {head}
+        <div ref={root} className={styles.library} data-part="library" />
+      </div>
+    );
+  }
   const writable = state.space?.read_only === undefined;
   const pages = lists.own.length + lists.tasks.length;
   const reread = () => {
     setRound((n) => n + 1);
   };
   return (
-    <div ref={root} className={styles.library} data-part="library">
-      {read === "failed" ? (
-        <p className={styles.quiet} role="status">
-          {t("library.readFailed")}
-          <button
-            type="button"
-            className={styles.more}
-            onClick={() => {
+    <div className={styles.place}>
+      {head}
+      <div ref={root} className={styles.library} data-part="library">
+        {read === "failed" ? (
+          <p className={styles.quiet} role="status">
+            {t("library.readFailed")}
+            <button
+              type="button"
+              className={styles.more}
+              onClick={() => {
+                setRound((n) => n + 1);
+              }}
+            >
+              {t("edit.tryAgain")}
+            </button>
+          </p>
+        ) : (
+          <Texts
+            node={node}
+            read={read}
+            onDone={() => {
+              own.current = true;
               setRound((n) => n + 1);
             }}
-          >
-            {t("edit.tryAgain")}
-          </button>
-        </p>
-      ) : (
-        <Texts
-          node={node}
-          read={read}
-          onDone={() => {
-            own.current = true;
-            setRound((n) => n + 1);
-          }}
-        />
-      )}
-      {newer === undefined ? null : (
-        // Under the texts, not above them: the words being read stay where they are.
-        <p className={styles.notice} role="status" data-part="texts-newer">
-          {newer.last === undefined
-            ? t("library.textsChanged")
-            : t("page.newer", { changed: changed(newer.last.by, Date.parse(newer.last.at)) })}
-          <button
-            type="button"
-            className={styles.act}
-            onClick={() => {
-              setRead(newer);
-              setNewer(undefined);
-            }}
-          >
-            {t("page.showNewest")}
-          </button>
-        </p>
-      )}
-      <section className={styles.section} data-part="own-pages">
-        <h2 className={styles.heading}>{t("library.pages")}</h2>
-        {lists.own.length === 0 ? (
-          <p className={styles.quiet}>{t("library.empty")}</p>
-        ) : (
-          <PageList pages={lists.own} from={from} label={t("library.pages")} />
+          />
         )}
-        {/* One New page in one place: a page that arrives while a title is typed keeps the field. */}
-        {writable ? (
-          <div className={styles.starts}>
-            <NewPage on={target} from={from} first={lists.own.length === 0} />
-            <AddSource on={target} onDone={reread} />
-            <LinkPage
-              on={target}
-              owner={node.kind === "space" ? spaceId : node.id}
-              linked={linked.current}
-              onDone={reread}
-            />
-            {node.kind === "space" ? null : (
-              // Nothing here yet, its tasks' pages included: an agent can build it from them.
-              <BuildLibrary
-                key={pages === 0 ? "build" : "tidy"}
-                node={node}
-                job={pages === 0 ? "build" : "tidy"}
+        {newer === undefined ? null : (
+          // Under the texts, not above them: the words being read stay where they are.
+          <p className={styles.notice} role="status" data-part="texts-newer">
+            {newer.last === undefined
+              ? t("library.textsChanged")
+              : t("page.newer", { changed: changed(newer.last.by, Date.parse(newer.last.at)) })}
+            <button
+              type="button"
+              className={styles.act}
+              onClick={() => {
+                setRead(newer);
+                setNewer(undefined);
+              }}
+            >
+              {t("page.showNewest")}
+            </button>
+          </p>
+        )}
+        <section className={styles.section} data-part="own-pages">
+          <h2 className={styles.heading}>{t("library.pages")}</h2>
+          {lists.own.length === 0 ? (
+            <p className={styles.quiet}>{t("library.empty")}</p>
+          ) : (
+            <PageList pages={lists.own} from={from} label={t("library.pages")} />
+          )}
+          {/* One New page in one place: a page that arrives while a title is typed keeps the field. */}
+          {writable ? (
+            <div className={styles.starts}>
+              <NewPage on={target} from={from} first={lists.own.length === 0} />
+              <AddSource on={target} onDone={reread} />
+              <LinkPage
+                on={target}
+                owner={node.kind === "space" ? spaceId : node.id}
+                linked={linked.current}
+                onDone={reread}
               />
-            )}
-          </div>
-        ) : null}
-      </section>
-      {lists.tasks.length === 0 ? null : (
-        <section className={styles.section} data-part="task-pages">
-          <h2 className={styles.heading}>{t("library.taskPages")}</h2>
-          <PageList pages={lists.tasks} from={from} label={t("library.taskPages")} />
+              {node.kind === "space" ? null : (
+                // Nothing here yet, its tasks' pages included: an agent can build it from them.
+                <BuildLibrary
+                  key={pages === 0 ? "build" : "tidy"}
+                  node={node}
+                  job={pages === 0 ? "build" : "tidy"}
+                />
+              )}
+            </div>
+          ) : null}
         </section>
-      )}
-      {read === "failed" ? null : (
-        <Known node={node} read={known ?? read} from={from} onDone={reread} />
-      )}
-      {node.kind === "space" ? <Notes target="space" owner={spaceId} kind="notes" /> : null}
-      <Above levels={lists.above} from={from} />
+        {lists.tasks.length === 0 ? null : (
+          <section className={styles.section} data-part="task-pages">
+            <h2 className={styles.heading}>{t("library.taskPages")}</h2>
+            <PageList pages={lists.tasks} from={from} label={t("library.taskPages")} />
+          </section>
+        )}
+        {read === "failed" ? null : (
+          <Known node={node} read={known ?? read} from={from} onDone={reread} />
+        )}
+        {node.kind === "space" ? <Notes target="space" owner={spaceId} kind="notes" /> : null}
+        <Above levels={lists.above} from={from} />
+      </div>
     </div>
   );
 }

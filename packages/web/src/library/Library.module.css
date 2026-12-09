@@ -4,7 +4,11 @@
  * 68 characters a line. Tokens only.
  */
 
-/* A Library. */
+/* A Library, laid out by its own width: the main view's, or the side panel's. */
+.place {
+  container: library / inline-size;
+}
+
 .library {
   overflow-wrap: anywhere;
   display: flex;
@@ -477,8 +481,9 @@
   text-decoration: underline;
 }
 
-/* A list of pages: one line each, two at a narrow width. */
+/* A list of pages: one line each, two at a narrow width (its own). */
 .rows {
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -935,9 +940,8 @@
   margin-inline-start: 40px;
 }
 
-@media (max-width: 599px) {
-  .library,
-  .screen {
+@container library (max-width: 599px) {
+  .library {
     padding: 8px 16px 48px;
   }
 
@@ -949,9 +953,11 @@
   .fields .value {
     margin-bottom: 12px;
   }
+}
 
-  /* Narrow, the title and the brief are what a row is for: each the whole width, the brief two
-     lines at most. Who changed it and when follow on a quiet line of their own. */
+/* Narrow, the title and the brief are what a row is for: each the whole width, the brief two
+   lines at most. Who changed it and when follow on a quiet line of their own. */
+@container (max-width: 599px) {
   .row {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
@@ -971,6 +977,12 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     white-space: normal;
+  }
+}
+
+@media (max-width: 599px) {
+  .screen {
+    padding: 8px 16px 48px;
   }
 
   .version {
