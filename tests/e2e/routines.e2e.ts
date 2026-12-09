@@ -211,7 +211,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await closeWindow(page);
     // Undo brings it back from Completed to the Routines page.
     await main(page).focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(finished).toHaveCount(0, { timeout: SLOW_MS });
     await nav.getByRole("link", { name: "Routines", exact: true }).click();
     await expect(section(page, "coming")).toContainText(TITLE, { timeout: SLOW_MS });
@@ -310,7 +310,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     });
     await opened.locator('[data-part="add-context"]').click();
     await page.keyboard.type(STEPS.map((step, i) => `${String(i + 1)}. ${step}`).join("\n"));
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(opened.locator('[data-part="context"] li')).toHaveText(STEPS, {
       timeout: SLOW_MS,
     });

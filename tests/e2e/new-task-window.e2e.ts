@@ -115,7 +115,7 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
     await field(page).fill(`Call the plumber (${tag}) p2 #home`);
-    await field(page).press("Control+Enter");
+    await field(page).press("ControlOrMeta+Enter");
     const win = newWindow(page);
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`);
     await expect(chip(win, "priority")).toHaveText("P2");
@@ -219,7 +219,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
 
     // Shortcuts alone, with no title left.
     await field(page).fill("p1 tomorrow");
-    await field(page).press("Control+Enter");
+    await field(page).press("ControlOrMeta+Enter");
     await expect(chip(win, "priority")).toHaveText("P1");
     await expect(win.locator('[data-part="due"]')).not.toHaveAccessibleName(/No date/u);
     await expect(field(page)).toHaveValue("");
@@ -229,7 +229,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
 
     // The star is carried, and schedule words stay in the title as typed.
     await field(page).fill("Water the ferns every Saturday *");
-    await field(page).press("Control+Enter");
+    await field(page).press("ControlOrMeta+Enter");
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(
       "Water the ferns every Saturday",
     );
@@ -247,12 +247,12 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await signIn(page, world, `/s/${world.mira.id}/inbox`);
     await showsSpace(page, world.mira.name);
     await field(page).fill("Hold the key down");
-    await page.keyboard.down("Control");
+    await page.keyboard.down("ControlOrMeta");
     await page.keyboard.down("Enter");
     await page.keyboard.down("Enter");
     await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
-    await page.keyboard.up("Control");
+    await page.keyboard.up("ControlOrMeta");
     const win = newWindow(page);
     await expect(win.locator('[data-part="new-title"]')).toHaveValue("Hold the key down");
     await expect(win.locator('[data-part="new-title"]')).toBeFocused();

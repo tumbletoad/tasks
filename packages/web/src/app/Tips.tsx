@@ -75,6 +75,7 @@ export function Tips() {
       clearTimeout(leaving);
       leaving = undefined;
       current = undefined;
+      focused = false;
       if (!visible) return;
       visible = false;
       setShown(undefined);
@@ -84,9 +85,10 @@ export function Tips() {
       const element = tipOf(event.target);
       if (element === current) return;
       // Off the element before its label came: it does not come. A label that shows goes as the
-      // mouse leaves it and its element (onMove).
+      // mouse leaves it and its element (onMove). A label focus brings is not the mouse's: the page
+      // moving under a resting mouse (a menu opening) reports the mouse over something else.
       if (element === undefined) {
-        if (!visible) hide();
+        if (!visible && !focused) hide();
         return;
       }
       // From one labelled element to the next, the label follows at once.
