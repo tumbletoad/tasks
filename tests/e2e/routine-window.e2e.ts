@@ -3,7 +3,7 @@
 // keys. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { signIn } from "./page.ts";
+import { chip, choose, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const routineWindow = (page: Page) => page.locator('[data-part="window-dialog"]');
@@ -109,11 +109,10 @@ test.describe("[A5.routines.e2e.window] A routine opens in a window over the pag
       timeout: SLOW_MS,
     });
 
-    // Paused, it has no day.
-    await opened.locator('[data-part="routine-pause"]').click();
-    await expect(opened.locator('[data-part="routine-when"]')).toHaveText("Paused", {
-      timeout: SLOW_MS,
-    });
+    // Paused from its status chip, it has no day.
+    await choose(opened, "routine-status", "Paused");
+    await expect(chip(opened, "routine-status")).toHaveText("Paused", { timeout: SLOW_MS });
+    await expect(opened.locator('[data-part="routine-when"]')).toHaveCount(0);
 
     // An address that names a task and a routine shows one window: the routine's.
     await page.goto(`${world.origin}/s/${tree.id}/today?task=${task ?? ""}&routine=${ref}`);

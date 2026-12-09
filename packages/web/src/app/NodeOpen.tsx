@@ -12,7 +12,7 @@ import { useT } from "../i18n/intl.tsx";
 import { afterRun, agentFor, openers, startsRun } from "../row/launch.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { useLive } from "../store/hooks.ts";
-import { AgentMenu } from "../task/Composer.tsx";
+import { AgentMenu } from "../task/AgentMenu.tsx";
 import { receiptText } from "../task/Thread.tsx";
 import { AppMark } from "./AppMark.tsx";
 import css from "./ProjectScreen.module.css";

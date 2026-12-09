@@ -20,6 +20,7 @@ import { ReadRoutine, RoutineCard, type RoutineEntryView } from "./RoutineCard.t
 import { areaNode, nodesOf, projectNode, TEST_SPACE, treeOf } from "@ttasks/client/test/nodes";
 import { areaSlots } from "@ttasks/client/today";
 import { projectRoutines, routinePlace } from "./model.ts";
+import { promptField } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -406,12 +407,35 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(field("routine-schedule")?.value).toBe("every tuesday");
   });
 
+  test("a schedule saved and then undone stays undone: the field shows the earlier one and leaving it writes nothing", async () => {
+    changed.length = 0;
+    const r = routine({ title: "Water the plants", rule: "FREQ=WEEKLY;BYDAY=MO" });
+    card(r, []);
+    type(field("routine-schedule"), "every tuesday");
+    await enter(field("routine-schedule"));
+    expect(changed).toEqual(['{"rule":"FREQ=WEEKLY;BYDAY=TU"}']);
+    // The routine has it, then Undo takes it back to Mondays.
+    card({ ...r, rule: "FREQ=WEEKLY;BYDAY=TU", version: 2 }, []);
+    card({ ...r, rule: "FREQ=WEEKLY;BYDAY=MO", version: 3 }, []);
+    expect(field("routine-schedule")?.value).toBe("Every Monday");
+    act(() => {
+      field("routine-schedule")?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    await enter(field("routine-schedule"));
+    expect(changed).toEqual(['{"rule":"FREQ=WEEKLY;BYDAY=TU"}']);
+  });
+
   test("Pause, then Finish routine… asks first, and Cancel finishes nothing", () => {
     paused.length = 0;
     finished.length = 0;
     card(routine({ title: "Weekly review", entries: 23 }), []);
     act(() => {
-      container.querySelector<HTMLButtonElement>('[data-part="routine-pause"]')?.click();
+      container.querySelector<HTMLButtonElement>('[data-part="routine-status"]')?.click();
+    });
+    act(() => {
+      [...document.querySelectorAll<HTMLElement>('[data-part="routine-status-choice"]')]
+        .find((item) => item.textContent === "Paused")
+        ?.click();
     });
     expect(paused).toEqual(["pause Weekly review"]);
     fromMenu("routine-finish");
@@ -443,18 +467,18 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       "Empty the inbox",
     );
     expect(field("routine-title")).toBeNull();
-    expect(container.querySelector('[data-part="composer"]')).toBeNull();
+    expect(promptField(container)).toBeNull();
     expect(container.querySelector('[data-part="pen"]')).toBeNull();
     expect(fromMenu("move-to-trash")).not.toBeNull();
     expect(document.querySelector('[data-part="routine-finish"]')).toBeNull();
     expect(trashed).toEqual(["Weekly review"]);
   });
-  test("its properties and actions stand where they were drawn when its times done arrive with the read", () => {
+  test("its facts stand where they were drawn when its times done arrive with the read", () => {
     const water = routine({ title: "Water the plants", entries: 1 });
-    const upToActions = () => container.querySelector("dl")?.outerHTML;
+    const upToActions = () => container.querySelector('[role="group"]')?.outerHTML;
     card(water, undefined);
     const before = upToActions();
-    expect(before).toContain("routine-pause");
+    expect(before).toContain("routine-status");
     card(water, [
       { due: { date: "2026-12-05" }, state: "done", at: "2026-12-05T09:00:00.000Z", by: "user" },
     ]);

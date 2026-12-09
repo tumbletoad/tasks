@@ -23,7 +23,7 @@ import { sayMsg } from "../row/say.ts";
 import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { Latest } from "../latest.ts";
 import { useLive } from "../store/hooks.ts";
-import { AgentMenu } from "../task/Composer.tsx";
+import { AgentMenu } from "../task/AgentMenu.tsx";
 import { Reply } from "../task/Reply.tsx";
 import { RunBody } from "../task/RunBody.tsx";
 import { mergeRuns, runners, runRefusal, runView, withStops } from "../task/runs.ts";

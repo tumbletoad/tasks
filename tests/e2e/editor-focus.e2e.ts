@@ -6,7 +6,7 @@
 // Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { showsSpace, signIn, taskWindow, threadDrawn } from "./page.ts";
+import { taskWindow, threadDrawn, PROMPT_FIELD, promptField, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** What the person goes to as the box closes: a control pressed, or a field given the focus. */
@@ -166,12 +166,12 @@ test.describe("[A5.text.focus.e2e] What a person goes to keeps the keys from a t
   }) => {
     const window = await taskOpen(page, world, "Sort the receipts");
     const saved = window.locator('[data-part="summary"]');
-    const note = window.locator('[data-part="composer"]');
+    const note = promptField(window);
     await briefThen(
       page,
       window.locator('[data-part="add-summary"]'),
       saved,
-      { selector: '[data-part="window-dialog"] [data-part="composer"]', by: "focus" },
+      { selector: `[data-part="window-dialog"] ${PROMPT_FIELD}`, by: "focus" },
       note,
     );
     await page.keyboard.type("Measure twice");

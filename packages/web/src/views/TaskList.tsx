@@ -20,6 +20,7 @@ import {
 import { Refused, requestId, type Receipt, type Run } from "../api.ts";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { useToast } from "../app/frame.ts";
+import { useShowFolder } from "../folder/show.ts";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { starChange, statusChange, triageChange } from "../edit/change.ts";
@@ -42,7 +43,6 @@ import { TaskWindow } from "../task/TaskWindow.tsx";
 import {
   afterRun,
   busyByTask,
-  folderRefusal,
   MARKER_REASONS,
   runAgent,
   runAsked,
@@ -194,6 +194,7 @@ export function TaskList({
   const list = useList();
   const say = useToast();
   const { api, live } = useContext(Session);
+  const showFolder = useShowFolder();
   const state = useLive();
   // A space that cannot open or run tasks yet says so for its first read of what is busy: then its
   // rows and windows offer no agent, and nothing of Open and Run is read again.
@@ -1004,19 +1005,8 @@ export function TaskList({
             return false;
           });
       },
-      // The folder opens on the computer the service runs on: the page is served there only, and
-      // the toast names that computer for a page looked at through a forwarded port.
       folder: (task) => {
-        api.showFolder(task.id).then(
-          ({ opened, machine }) => {
-            say(t("row.folderShown", { machine: machine ?? "", opened: opened ? "yes" : "no" }));
-          },
-          (error: unknown) => {
-            if (live.failed(error)) return;
-            const refused = folderRefusal(error);
-            say(t("row.folderNotShown", { reason: refused?.reason ?? "other" }));
-          },
-        );
+        showFolder(task.id);
       },
       folderChanged: (task) => {
         refuse(task.id, undefined);
@@ -1216,7 +1206,6 @@ export function TaskList({
           id={showingRow.id}
           name={showingRow.ref}
           onClose={closeWindow}
-          oneColumn
         >
           <TaskWindow
             key={showingRow.id}

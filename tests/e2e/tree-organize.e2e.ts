@@ -133,8 +133,7 @@ test.describe("[S2.tree.web.organize] a tree space organised from the page, with
           });
           expect(await axeFound(page)).toEqual([]);
           await picture(page, name("new-project"));
-          // On a phone the place is behind Details; the path above the name says it.
-          if (width === 390) await dialog(page).locator('[data-part="window-details"]').click();
+          // The place ends the path above the name, and changes it.
           await dialog(page)
             .getByRole("button", { name: "Place, Home › Renovation › Kitchen" })
             .click();

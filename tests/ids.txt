@@ -1019,6 +1019,7 @@ M6.page.last-agents
 M6.page.open-choice
 M6.page.open-folder-question
 M6.page.open-once
+M6.page.prompt-field
 M6.page.run-as-typed
 M6.page.run-continue
 M6.page.run-feed

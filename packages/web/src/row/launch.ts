@@ -4,10 +4,12 @@ import type { Busy, Run } from "../api.ts";
 import {
   DEFAULT_RUN_PERMISSION,
   RUN_OPTIONS,
+  RUN_PERMISSIONS,
   type Instance,
   type LastUsed,
   type RunOption,
   type RunOptions,
+  type RunModel,
   type RunPermission,
 } from "@ttasks/contracts/runs";
 import type { MessageId } from "../i18n/intl.tsx";
@@ -248,21 +250,20 @@ export interface RunChoice {
 }
 
 /**
- * The options of `options` that `model` of `instance` offers: a model its list knows offers only
- * those its entry names. While the model or its list is not known, they stay as they are.
+ * The options of `options` that `model` of `instance` offers: those its entry in the list names.
+ * The app's default model, and one the list does not know, offer none: a run never asks for an
+ * option the menu does not show.
  */
 function optionsFor(
   instance: Instance,
   model: string | undefined,
   options: RunOptions | undefined,
 ): { options?: RunOptions } {
-  const listed = model === undefined ? undefined : instance.models?.find((m) => m.id === model);
-  const offered = listed === undefined ? undefined : (listed.options ?? {});
-  const kept =
-    offered === undefined || options === undefined
-      ? options
-      : Object.fromEntries(Object.entries(options).filter(([key]) => Object.hasOwn(offered, key)));
-  return kept === undefined || Object.keys(kept).length === 0 ? {} : { options: kept };
+  const offered = offeredModel(instance, model)?.options ?? {};
+  const kept = Object.fromEntries(
+    Object.entries(options ?? {}).filter(([key]) => Object.hasOwn(offered, key)),
+  );
+  return Object.keys(kept).length === 0 ? {} : { options: kept };
 }
 
 /**
@@ -295,15 +296,31 @@ function stillOffered(
 }
 
 /**
- * The choice a pick in Run's menu makes from `choice`: another instance or model, keeping the
- * access, and the options the new model offers.
+ * The choice a pick of another instance or model makes from `choice`: it keeps the access, the
+ * effort level where the new model lists it, and the options the new model offers.
  */
-export const picked = (choice: RunChoice, instance: Instance, model?: string): RunChoice => ({
-  instance,
-  ...(model === undefined ? {} : { model }),
-  ...optionsFor(instance, model, choice.options),
-  permission: choice.permission,
-});
+export function picked(choice: RunChoice, instance: Instance, model?: string): RunChoice {
+  const { effort } = choice;
+  const kept = effort !== undefined && offeredModel(instance, model)?.efforts?.includes(effort);
+  return {
+    instance,
+    ...(model === undefined ? {} : { model }),
+    ...(kept === true ? { effort } : {}),
+    ...optionsFor(instance, model, choice.options),
+    permission: choice.permission,
+  };
+}
+
+/** `model` as `instance`'s list has it, with its efforts and options; none while it is not listed. */
+export const offeredModel = (
+  instance: Instance,
+  model: string | undefined,
+): RunModel | undefined =>
+  model === undefined ? undefined : instance.models?.find((m) => m.id === model);
+
+/** The account part of an instance's name ("work" of "Codex · work"); none when it is the app's only one. */
+export const accountOf = ({ app, label }: Instance): string | undefined =>
+  label.startsWith(`${app} · `) ? label.slice(app.length + 3) : undefined;
 
 /**
  * What Run starts without a choice, of the instances in `list`: the instance with the model and
@@ -328,13 +345,43 @@ export function runFor(
 }
 
 /**
- * What answers a run's question: a run as the one that asked, with its model, effort, options and
- * access, so an answer never runs with more access than the question did.
+ * What Run starts on a task: the choice the person made on its chip that no run took yet (`kept`),
+ * else `runFor`'s. When the kept agent is gone, `runFor` names the agent and the kept access stays:
+ * only the person changes the access they chose.
+ */
+export function chosenRun(
+  list: readonly Instance[],
+  kept: LastUsed | undefined,
+  task: { readonly last?: LastUsed },
+  space: LastUsed,
+): RunChoice | undefined {
+  const instance = list.find((one) => one.key === kept?.run);
+  const permission = kept?.permission;
+  if (instance !== undefined) {
+    return {
+      instance,
+      ...stillOffered(instance, kept),
+      permission: permission ?? runFor(list, task, space)?.permission ?? DEFAULT_RUN_PERMISSION,
+    };
+  }
+  const choice = runFor(list, task, space);
+  return choice === undefined || permission === undefined ? choice : { ...choice, permission };
+}
+
+/** The narrower of two accesses. */
+const narrower = (a: RunPermission, b: RunPermission): RunPermission =>
+  RUN_PERMISSIONS.indexOf(a) > RUN_PERMISSIONS.indexOf(b) ? a : b;
+
+/**
+ * What answers a run's question: a run as the one that asked, with its model, effort and options,
+ * and the narrower of its access and the access the task's chip now names (`now`): an answer never
+ * runs with more access than the question did, or than the person chose since.
  */
 export const replyChoice = (
   instance: Instance,
   { model, effort, options, permission }: Pick<Run, "model" | "effort" | "options" | "permission">,
-): RunChoice => ({ instance, model, effort, options, permission });
+  now: RunPermission = permission,
+): RunChoice => ({ instance, model, effort, options, permission: narrower(permission, now) });
 
 /** The last choice after the service took a run of `choice`: its Open stays. */
 export const afterRun = (

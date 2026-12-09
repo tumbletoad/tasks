@@ -61,8 +61,8 @@ Press `g`, then:
 |---|---|
 | Enter | Save what you typed as a note |
 | Shift+Enter | A new line |
-| Ctrl+Enter | Open in the agent the Open button names |
-| Ctrl+Shift+Enter | Run with the agent the Run button names, with what you typed |
+| Ctrl+Enter | Run what you typed with the agent on the chip |
+| Ctrl+Shift+Enter | Open in the agent the Open button names |
 
 ## Single-letter keys off
 

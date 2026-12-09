@@ -111,20 +111,14 @@
   }
 }
 
-/* A window is open (window/Window.tsx, from 720 px): the toast stands at the window's right. With
-   a properties column, in its empty lower corner, clear of the composer and the main column. In one
-   column, just above the foot, clear of the composer and its actions. The sizes are the window's
-   own: min(1040px, 100% - 48px) wide, min(880px, 100% - 48px) high, centred, the properties column
-   336 px. */
+/* A window is open (window/Window.tsx, from 720 px): the toast stands at the window's right, just
+   above its foot, clear of the composer and its actions. The sizes are the window's own:
+   min(1040px, 100% - 48px) wide, min(880px, 100% - 48px) high, centred. */
 @media (min-width: 720px) {
   :global(body:has([data-window])) .toast {
     inset-inline-start: auto;
     inset-inline-end: calc((100vw - min(1040px, 100vw - 48px)) / 2 + 16px);
-    inset-block-end: calc((100vh - min(880px, 100vh - 48px)) / 2 + 16px);
-    max-width: 304px;
-  }
-
-  :global(body:has([data-columns="one"])) .toast {
     inset-block-end: calc(var(--k-foot, (100vh - min(880px, 100vh - 48px)) / 2) + 8px);
+    max-width: 304px;
   }
 }

@@ -16,6 +16,7 @@ import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
+import { PROMPT_FIELD } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -232,10 +233,11 @@ const click = (button: HTMLButtonElement | null, detail: number) => {
 
 const openKeys = (repeat: boolean) => {
   act(() => {
-    document.querySelector(`${card} [data-part="composer"]`)?.dispatchEvent(
+    document.querySelector(`${card} ${PROMPT_FIELD}`)?.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Enter",
         ctrlKey: true,
+        shiftKey: true,
         repeat,
         bubbles: true,
         cancelable: true,

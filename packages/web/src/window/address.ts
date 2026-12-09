@@ -48,7 +48,10 @@ export function withWindow(href: string, key: WindowKey, value: string | undefin
 
 export interface AddressWindow {
   readonly href: (value: string) => string;
-  /** Opens it at `value` over the page, or goes there when it is open. */
+  /**
+   * Opens it at `value` over the page, or goes there when it is open: another project or routine
+   * is a new place in the history, another section of Settings is not.
+   */
   readonly open: (value: string) => void;
   readonly close: () => void;
 }
@@ -60,12 +63,13 @@ export function useAddressWindow(key: WindowKey): AddressWindow {
       href: (value: string) => withWindow(router.state.location.href, key, value),
       open: (value: string) => {
         const now = router.state.location;
-        const open = valueOf(now.search, key) !== undefined;
+        const shown = valueOf(now.search, key);
+        const replace = shown !== undefined && (key === "settings" || shown === value);
         // The page under it stays where it was scrolled to.
         void router.navigate({
           href: withWindow(now.href, key, value),
-          state: { ...kept(now.state), [key]: !open || now.state[key] === true },
-          replace: open,
+          state: { ...kept(now.state), [key]: !replace || now.state[key] === true },
+          replace,
           resetScroll: false,
         });
       },

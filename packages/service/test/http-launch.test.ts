@@ -385,7 +385,7 @@ describe("[A4.3.9.http.launch-tile] the page's launch tile on the hub's launch m
   );
 
   test(
-    "the folder button shows the task's own folder in the file manager, read from the task; a folder that is gone or no file manager is said, and nothing else starts",
+    "the folder button shows the task's own folder in the file manager, read from the task, and a project's from the project; a folder that is gone or no file manager is said, and nothing else starts",
     SLOW,
     async () => {
       const shown: string[] = [];
@@ -445,6 +445,21 @@ describe("[A4.3.9.http.launch-tile] the page's launch tile on the hub's launch m
       expect((await show({ task: folder })).status).toBe(400);
       expect((await show({ task: task.id }, false)).status).toBe(401);
 
+      // A project's, by its ID, as a run names it.
+      const site = join(w.root, "work", "lumen", "site");
+      mkdirSync(site, { recursive: true });
+      const made = (await user.call("op/call", {
+        op: "folder.manage",
+        input: {
+          action: "add_project",
+          project: "Site",
+          folder: site,
+          request_id: "folder-test-proj-00001",
+        },
+      })) as { owner: { id: string } };
+      expect((await show({ task: made.owner.id })).status).toBe(200);
+      expect(shown[3]).toBe(realpathSync.native(site));
+
       answer = "no_session";
       const none = await show({ task: task.id });
       expect(none.status).toBe(400);
@@ -459,7 +474,7 @@ describe("[A4.3.9.http.launch-tile] the page's launch tile on the hub's launch m
       expect(JSON.parse(gone.body)).toMatchObject({
         error: { data: { field: "task", reason: "path_missing" } },
       });
-      expect(shown).toHaveLength(4);
+      expect(shown).toHaveLength(5);
     },
   );
 

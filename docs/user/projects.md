@@ -6,12 +6,13 @@ project, or in none.
 
 ## Make a project
 
-Press the **+** at the foot of the side menu. Give the project a name, choose where it goes under
-Place (Top level, or inside another project), and press **Add project**. You can choose its
-folder there too, or later. On a project's screen, **New project** makes one inside it.
+Press the **+** at the foot of the side menu. Give the project a name, choose where it goes from
+the path at the top of the window (Top level, or inside another project), and press **Add
+project**. You can choose its folder there too, or later. On a project's screen, **New project**
+makes one inside it.
 
-In a task's window, typing a name no project has under Project offers **New project** with that
-name, and files the task in it.
+In a task's window, typing a name no project has in the list its reference opens offers **New
+project** with that name, and files the task in it.
 
 ## A project's screen
 
@@ -29,6 +30,12 @@ or at the top, with everything under it. **Archive** takes the project out of th
 open tasks stay in your views and its routines pause. Archived projects are listed under
 **Archived** below your projects, and **Unarchive** on one brings it back.
 
+## A project's window
+
+A project named in a task's path, in a list or in search opens in a window over the page, laid out
+as a task's. Its name at the end of the path moves it, its folder is a chip under its brief, and
+**Archive** is in its `...` menu. **Open the project** goes to its screen.
+
 ## A folder for the project
 
 A project can have a folder on this computer: the place where its work lives, such as a code
@@ -36,7 +43,7 @@ checkout or a folder of documents. **Choose folder** on the project's screen set
 
 The folder is where an agent starts when you hand it a task. A task without a folder of its own
 uses the nearest folder above it, so one folder on a project serves every task in it. A task
-that needs another folder gets one in its window, under Folder.
+that needs another folder gets one in its window, from the icon on its folder chip.
 
 TTasks never moves or deletes your files. More on folders, and their limits, is under
 [Projects and folders](../promises-and-limits.md#projects-and-folders).

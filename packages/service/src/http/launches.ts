@@ -17,7 +17,7 @@
 // reference. A run as the page reads it holds the person's request and the agent's answer, task
 // text that travels in a request's or a response's body only.
 import { AppError, RequestId, Uploads } from "@ttasks/contracts";
-import { NODE_RUN_WAITS } from "@ttasks/storage";
+import { NODE_RUN_WAITS, type WorkerConnection } from "@ttasks/storage";
 import {
   isOpenRun,
   lastUsed,
@@ -57,7 +57,7 @@ import { copyGone, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { launchError } from "../ops/handlers.ts";
 import { runFiles } from "../ops/files.ts";
 import { readOnly, type OpsHost, type ServedSpace } from "../ops/index.ts";
-import { readLaunchTask, type TaskFolder } from "../ops/read.ts";
+import { readLaunchTask, readProjectFolderAll, type TaskFolder } from "../ops/read.ts";
 import { workOn } from "../runs/agent.ts";
 import { askedOptions, askedPermission, runAnswer } from "../runs/service.ts";
 import type { HttpLog } from "./events.ts";
@@ -473,6 +473,24 @@ export interface UiLaunchesOptions {
 /** The page's tiles, receipts and runs, over the hub's launch service and runs. */
 const PROJECT_ID = /^p_[0-7][0-9a-hjkmnp-tv-z]{25}$/;
 
+/** A project's folder on `machine`, as a task's folder names it; none is refused. */
+async function projectFolder(
+  reader: WorkerConnection,
+  project: string,
+  machine: string,
+): Promise<TaskFolder> {
+  const rows = await readProjectFolderAll(reader, project);
+  const here = rows.find((row) => row.machine === machine);
+  if (here !== undefined) return { kind: "project", path: here.stored, owner: project };
+  const elsewhere = rows[0];
+  if (elsewhere !== undefined) return { kind: "other_machine", machine: elsewhere.machineName };
+  throw new AppError({
+    code: "invalid_input",
+    message: "This project has no folder on this computer.",
+    data: { field: "task", reason: "path_missing" },
+  });
+}
+
 /**
  * What a run works on, as the page names it in `task`: a task's or a project's ID, or `space`, as
  * a run's record names its node.
@@ -558,9 +576,10 @@ export class UiLaunches {
   }
 
   /**
-   * Shows a task's folder in this computer's file manager: the folder the task itself names here,
-   * never a path the page sends. A folder that is gone, on another computer, or a file, and a
-   * computer where no file manager answers, are refused with the reason.
+   * Shows a task's folder, or a project's, in this computer's file manager: the folder the task or
+   * the project itself names here, never a path the page sends. A folder that is gone, on another
+   * computer, or a file, a project with no folder, and a computer where no file manager answers, are
+   * refused with the reason.
    */
   async showFolder(
     spaceRef: string | undefined,
@@ -568,8 +587,8 @@ export class UiLaunches {
     copy?: string,
   ): Promise<FolderShown> {
     const { task } = input;
-    if (typeof task !== "string" || !TASK_ID.test(task)) {
-      throw invalid("Expected a task ID.", "task");
+    if (typeof task !== "string" || ![TASK_ID, PROJECT_ID].some((id) => id.test(task))) {
+      throw invalid("Expected the ID of a task or a project.", "task");
     }
     const space = this.#space(spaceRef, copy);
     const show = this.#options.port?.showFolder?.bind(this.#options.port);
@@ -580,10 +599,12 @@ export class UiLaunches {
       });
     }
     const { machine } = this.#options.host;
-    const read = await readLaunchTask(space.reader, task, machine.id);
+    const folder = PROJECT_ID.test(task)
+      ? await projectFolder(space.reader, task, machine.id)
+      : (await readLaunchTask(space.reader, task, machine.id)).folder;
     let result: OpenResult;
     try {
-      result = await show(space.id, read.folder);
+      result = await show(space.id, folder);
     } catch (error) {
       throw launchError(error);
     }

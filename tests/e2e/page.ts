@@ -133,6 +133,14 @@ export function taskWindow(page: Page, ref: string): Locator {
   return page.locator(`[data-part="window-dialog"][data-ref="${ref}"]`);
 }
 
+/** What finds the prompt bar's field, where a note or a request is typed. */
+export const PROMPT_FIELD = '[data-part="composer"]';
+
+/** The prompt bar's field in `scope`. */
+export function promptField(scope: Page | Locator): Locator {
+  return scope.locator(PROMPT_FIELD);
+}
+
 /**
  * Opens a task's window through its link, signed in, and waits for its thread: its notes,
  * sessions and runs are drawn. Returns the window.

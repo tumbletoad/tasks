@@ -1,5 +1,6 @@
 // The new task's window: a task's frame before the task exists. Its title, brief and description,
-// and the properties one add takes. Add task makes it in one write, and the same window then shows
+// and the facts one add takes, as the task's chips with the values a new task starts with; where it
+// goes ends the header's path, as a task's reference does. Add task makes it in one write, and the same window then shows
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The top field stays the quick way.
 import { effortOptions, trail } from "@ttasks/client/store";
@@ -20,6 +21,7 @@ import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useKeyLabel } from "../keys/labels.ts";
+import { EffortIcon, FlagIcon, PersonIcon, StarIcon, StatusIcon } from "../row/icons.tsx";
 import { dayTone, levelMsg } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
@@ -27,27 +29,24 @@ import { useLive } from "../store/hooks.ts";
 import { BRIEF_MAX, TEXT_MAX, TITLE_MAX } from "../unsent.ts";
 import { useNewTaskWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
+import { ChipMenu, Chips, chipClass } from "./Chip.tsx";
 import { DuePill } from "./DuePicker.tsx";
-import { Fact, PRIORITIES, Segmented, shortDate, STATUS_LABEL } from "./Facts.tsx";
+import { PRIORITIES, shortDate, STATUS_LABEL } from "./Facts.tsx";
 import { addOf, empty, emptyDraft, keepDraft, readDraft, same, type NewDraft } from "./newDraft.ts";
 import { pathText } from "./PlacePath.tsx";
 import { PlacePicker } from "./PlacePicker.tsx";
-import pickerCss from "./Picker.module.css";
+import chipCss from "./Chips.module.css";
 import taskCss from "./Task.module.css";
+import { moverOf } from "./WindowPath.tsx";
 import editorCss from "./TextEditor.module.css";
 
 // The task window's own fields, rows and buttons: the two windows are one thing to the person.
-const task = classes(taskCss, [
-  "titleEdit",
-  "brief",
-  "facts",
-  "waitingField",
-  "strip",
-  "button",
-  "hint",
-]);
+const task = classes(taskCss, ["titleEdit", "brief", "strip", "button", "hint"]);
+const chip = classes(chipCss, ["facts"]);
 const editor = classes(editorCss, ["box", "field"]);
-const picker = classes(pickerCss, ["pill"]);
+
+/** A chip's choice of no value: no priority, or no effort. No level's name starts with `-`. */
+const NONE = "-";
 
 /**
  * Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. A key held down
@@ -162,14 +161,34 @@ export function NewTaskWindow({
   };
 
   const statuses = state.scales.statuses;
+  const statusName = (key: string) => {
+    const id = STATUS_LABEL[key];
+    return id === undefined ? key : t(id);
+  };
+  const status = draft.status ?? "open";
   const level = draft.priority;
+  const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
   const efforts = effortOptions(state.scales, draft.effort ?? "");
+  const mover = moverOf(t("fact.control", { label: t("fact.project"), value: where }), where);
   return (
     <WindowOverlay label={t("new.label")} id="new-task" name="new" onClose={windows.close} fit>
       <WindowFrame
         id="new-task"
         start={title}
-        path={<span dir="auto">{where}</span>}
+        path={
+          <PlacePicker
+            label={t("fact.project")}
+            value={draft.place}
+            onChange={(next) => {
+              set({ place: next });
+            }}
+            isDisabled={sending}
+            className={mover.className}
+            name={mover.label}
+          >
+            {mover.children}
+          </PlacePicker>
+        }
         onClose={windows.close}
         headingLabel={t("new.label")}
         heading={
@@ -196,27 +215,135 @@ export function NewTaskWindow({
           </span>
         }
         title={
-          <div className={`${task.brief} ${editor.box}`}>
-            <input
-              className={editor.field}
-              data-part="new-brief"
-              data-rest=""
-              aria-label={t("new.brief")}
-              placeholder={t("new.briefPlaceholder")}
-              value={draft.brief}
-              maxLength={BRIEF_MAX}
-              readOnly={sending}
-              dir="auto"
-              onChange={(event) => {
-                set({ brief: event.target.value });
-              }}
-              onKeyDown={(event) => {
-                if (!adds(event, true)) return;
-                event.preventDefault();
-                add();
-              }}
-            />
-          </div>
+          <>
+            <div className={`${task.brief} ${editor.box}`}>
+              <input
+                className={editor.field}
+                data-part="new-brief"
+                data-rest=""
+                aria-label={t("new.brief")}
+                placeholder={t("new.briefPlaceholder")}
+                value={draft.brief}
+                maxLength={BRIEF_MAX}
+                readOnly={sending}
+                dir="auto"
+                onChange={(event) => {
+                  set({ brief: event.target.value });
+                }}
+                onKeyDown={(event) => {
+                  if (!adds(event, true)) return;
+                  event.preventDefault();
+                  add();
+                }}
+              />
+            </div>
+            <div className={chip.facts} inert={sending}>
+              <Chips>
+                <ChipMenu
+                  part="status"
+                  label={t("fact.status")}
+                  value={status}
+                  shown={statusName(status)}
+                  icon={<StatusIcon />}
+                  choices={statuses.map((key) => ({ key, text: statusName(key) }))}
+                  onChoose={(next) => {
+                    set({ status: next });
+                  }}
+                />
+                {status === "waiting" ? (
+                  <span className={chipClass.field}>
+                    <PersonIcon />
+                    <input
+                      data-part="new-waiting"
+                      aria-label={t("fact.waitingOn")}
+                      placeholder={t("fact.waitingPlaceholder")}
+                      value={draft.waiting_on ?? ""}
+                      maxLength={USER_LIMITS.waitingOn}
+                      dir="auto"
+                      onChange={(event) => {
+                        set({ waiting_on: event.target.value });
+                      }}
+                    />
+                  </span>
+                ) : null}
+                <ChipMenu
+                  part="priority"
+                  label={t("fact.priority")}
+                  value={priority === undefined ? NONE : String(priority)}
+                  shown={
+                    priority === undefined
+                      ? t("fact.noPriority")
+                      : t("row.priority", { level: priority })
+                  }
+                  icon={<FlagIcon />}
+                  empty={priority === undefined}
+                  priority={priority}
+                  choices={[
+                    ...PRIORITIES.map((n) => ({
+                      key: String(n),
+                      text: t("row.priority", { level: n }),
+                    })),
+                    { key: NONE, text: t("edit.none") },
+                  ]}
+                  onChoose={(key) => {
+                    set({ priority: key === NONE ? undefined : Number(key) });
+                  }}
+                />
+                <ChipMenu
+                  part="effort"
+                  label={t("fact.effort")}
+                  value={draft.effort ?? NONE}
+                  shown={draft.effort ?? t("fact.noEffort")}
+                  icon={<EffortIcon />}
+                  empty={draft.effort === undefined}
+                  choices={[
+                    ...efforts.map((option) => ({
+                      key: option.key,
+                      text: option.key,
+                      aside:
+                        option.time === undefined
+                          ? undefined
+                          : t("effort.time", {
+                              amount: option.time.amount,
+                              unit: option.time.unit,
+                            }),
+                      tip: sayMsg(t, levelMsg(option)),
+                    })),
+                    { key: NONE, text: t("edit.none") },
+                  ]}
+                  onChoose={(key) => {
+                    set({ effort: key === NONE ? undefined : key });
+                  }}
+                />
+                <DuePill
+                  open={dueOpen}
+                  onOpenChange={setDueOpen}
+                  shown={draft.due === undefined ? undefined : shortDate(draft.due, clock, t)}
+                  tip={undefined}
+                  tone={draft.due === undefined ? undefined : dayTone(draft.due, clock.today)}
+                  current={draft.due}
+                  clock={clock}
+                  onPick={(date) => {
+                    set({ due: date });
+                    setDueOpen(false);
+                  }}
+                />
+                <button
+                  type="button"
+                  className={`${chipClass.value} ${draft.focus === true ? "" : chipClass.empty}`}
+                  data-part="new-star"
+                  aria-label={t("row.star")}
+                  aria-pressed={draft.focus === true}
+                  onClick={() => {
+                    set({ focus: draft.focus === true ? undefined : true });
+                  }}
+                >
+                  <StarIcon />
+                  <span>{t(draft.focus === true ? "capture.star" : "new.notStarred")}</span>
+                </button>
+              </Chips>
+            </div>
+          </>
         }
         main={
           <div className={editor.box}>
@@ -242,114 +369,6 @@ export function NewTaskWindow({
               }}
             />
           </div>
-        }
-        side={
-          <dl className={task.facts} aria-label={t("fact.label")} data-editable="" inert={sending}>
-            <Fact label={t("fact.project")}>
-              <PlacePicker
-                label={t("fact.project")}
-                value={draft.place}
-                onChange={(next) => {
-                  set({ place: next });
-                }}
-                className={picker.pill}
-                name={t("fact.control", { label: t("fact.project"), value: where })}
-              >
-                <span dir="auto">{where}</span>
-              </PlacePicker>
-            </Fact>
-            <Fact label={t("fact.status")}>
-              <Segmented
-                label={t("fact.status")}
-                part="status"
-                options={statuses.map((key) => {
-                  const id = STATUS_LABEL[key];
-                  return { key, text: id === undefined ? key : t(id) };
-                })}
-                value={draft.status ?? "open"}
-                clearable={false}
-                onChange={(next) => {
-                  set({ status: next });
-                }}
-              />
-            </Fact>
-            {draft.status === "waiting" ? (
-              <Fact label={t("fact.waitingOn")}>
-                <input
-                  className={task.waitingField}
-                  data-part="new-waiting"
-                  aria-label={t("fact.waitingOn")}
-                  value={draft.waiting_on ?? ""}
-                  maxLength={USER_LIMITS.waitingOn}
-                  dir="auto"
-                  onChange={(event) => {
-                    set({ waiting_on: event.target.value });
-                  }}
-                />
-              </Fact>
-            ) : null}
-            <Fact label={t("fact.priority")}>
-              <Segmented
-                label={t("fact.priority")}
-                part="priority"
-                options={PRIORITIES.map((n) => ({
-                  key: String(n),
-                  text: t("row.priority", { level: n }),
-                  tone: String(n),
-                }))}
-                value={level === 1 || level === 2 || level === 3 ? String(level) : undefined}
-                clearable
-                onChange={(next) => {
-                  set({ priority: next === undefined ? undefined : Number(next) });
-                }}
-              />
-            </Fact>
-            <Fact label={t("fact.effort")}>
-              <Segmented
-                label={t("fact.effort")}
-                part="effort"
-                options={efforts.map((option) => ({
-                  key: option.key,
-                  text: option.key,
-                  tip: sayMsg(t, levelMsg(option)),
-                }))}
-                value={draft.effort}
-                clearable
-                onChange={(next) => {
-                  set({ effort: next });
-                }}
-              />
-            </Fact>
-            <Fact label={t("fact.due")}>
-              <DuePill
-                open={dueOpen}
-                onOpenChange={setDueOpen}
-                shown={draft.due === undefined ? undefined : shortDate(draft.due, clock, t)}
-                tip={undefined}
-                tone={draft.due === undefined ? undefined : dayTone(draft.due, clock.today)}
-                current={draft.due}
-                clock={clock}
-                onPick={(date) => {
-                  set({ due: date });
-                  setDueOpen(false);
-                }}
-              />
-            </Fact>
-            <Fact label={t("row.star")}>
-              <button
-                type="button"
-                className={picker.pill}
-                data-part="new-star"
-                aria-label={t("row.star")}
-                aria-pressed={draft.focus === true}
-                onClick={() => {
-                  set({ focus: draft.focus === true ? undefined : true });
-                }}
-              >
-                <span>{t(draft.focus === true ? "capture.star" : "new.notStarred")}</span>
-              </button>
-            </Fact>
-          </dl>
         }
         foot={
           <div className={task.strip}>

@@ -17,6 +17,7 @@ import type { SnapshotMessage } from "@ttasks/client/store";
 import { keepDraft, keepNote, readDraft, readNotes } from "../unsent.ts";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
+import { promptField } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -240,7 +241,7 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
     expect(shown?.querySelector('[data-part="in-trash"]')).not.toBeNull();
     expect(shown?.querySelector('[data-part="context"]')).not.toBeNull();
     // The draft is shown as it is kept, to read and copy.
-    const field = shown?.querySelector<HTMLTextAreaElement>('[data-part="composer"]');
+    const field = promptField(shown);
     expect(field?.value).toBe(DRAFT);
 
     // Every field that starts a request to an agent on a live task: the summary, the context, the
@@ -262,7 +263,7 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
       });
     }
     // The composer's keys: Note, Open and Run.
-    if (field !== null && field !== undefined) {
+    if (field !== null) {
       press(field, "Enter");
       press(field, "Enter", { ctrlKey: true });
       press(field, "Enter", { ctrlKey: true, shiftKey: true });
@@ -275,7 +276,7 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
 
     expect(readDraft(SPACE.id, TASK)).toBe(DRAFT);
     expect(readNotes(SPACE.id, TASK)).toEqual([note]);
-    expect(card()?.querySelector<HTMLTextAreaElement>('[data-part="composer"]')?.value).toBe(DRAFT);
+    expect(promptField(card())?.value).toBe(DRAFT);
     expect(calls.filter((name) => !READS.has(name))).toEqual([]);
     // No control that writes is offered at all.
     expect(card()?.querySelector("[data-ask]")).toBeNull();

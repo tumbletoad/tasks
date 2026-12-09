@@ -1,0 +1,116 @@
+/*
+ * One line at rest, a pill: the text, then the tools. The text's own width is that of its longest
+ * line (the hidden copy's), so once it does not fit beside the tools it takes a row of its own and
+ * the tools wrap under it. The radius is half the one-line height: a pill at rest, round corners
+ * when tall.
+ */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 22px;
+  background: var(--k-bg);
+  transition: border-color var(--k-quick) var(--k-quick-ease);
+}
+
+.bar:focus-within {
+  border-color: var(--k-control);
+}
+
+.above {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+/* The copy sizes the cell, the field fills it: as tall as its words, then it scrolls. */
+.text {
+  position: relative;
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.bar[data-lines="many"] > .text {
+  flex-basis: 100%;
+}
+
+.text::after,
+.text > textarea {
+  padding: 6px 4px;
+  font: inherit;
+  line-height: 1.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text::after {
+  content: attr(data-copy) " ";
+  display: block;
+  max-height: calc(var(--k-window-height, 100dvh) / 2);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.text > textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Ask scrolls the field into view clear of the window's sticky parts. */
+  scroll-margin: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--k-text);
+  resize: none;
+  outline: none;
+}
+
+.text > textarea::placeholder {
+  color: var(--k-muted);
+}
+
+.tools {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.attach {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.attach:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .bar {
+    border-color: CanvasText;
+  }
+}

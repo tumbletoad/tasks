@@ -568,161 +568,12 @@ a + .muted,
   }
 }
 
-/* Facts: one calm block. Short muted labels, and every control on one 30 px rhythm with the same
-   outline and corners: the option grids, the due date and the area. */
-.facts {
-  grid-area: facts;
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  row-gap: 10px;
-  column-gap: 8px;
-  align-content: start;
-  align-items: center;
-  margin: 0;
-  padding-top: 2px;
-}
-
-.facts dt {
-  font-size: 0.75rem;
-  line-height: 1rem;
-  color: var(--k-muted);
-}
-
-.facts dd {
-  min-width: 0;
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
-  color: var(--k-text-2);
-  overflow-wrap: anywhere;
-}
-
-.dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 7px;
-  border-radius: 50%;
-  vertical-align: 1px;
-  background: var(--k-slot);
-}
-
-/* A segmented control: its options on one line in cells of one width while their names
-   fit there, wrapping only when they do not; the chosen one on hover's surface with a control line.
-   A cell is never narrower than its name, nor wider than the control. */
-.seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--k-line-strong);
-}
-
-/* A name wider than the whole control wraps rather than being cut: two cut names could read the
-   same. */
-.segButton {
-  flex: 1 1 0;
-  min-width: fit-content;
-  min-height: 26px;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  font-size: 0.75rem;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  color: var(--k-muted);
-  cursor: pointer;
-}
-
-.seg[data-part="priority"] .segButton,
-.seg[data-part="effort"] .segButton {
-  font-size: 0.8125rem;
-}
-
-.segButton[data-hovered] {
-  color: var(--k-text);
-}
-
-.segButton[data-selected] {
-  background: var(--k-hover);
-  box-shadow: inset 0 0 0 1px var(--k-control);
-  color: var(--k-text);
-}
-
-/* A chosen priority in its hue, as the rows' circles show it. */
-.segButton[data-selected][data-tone="1"] {
-  background: var(--k-late-soft);
-  box-shadow: inset 0 0 0 1px var(--k-late);
-  color: var(--k-late);
-}
-
-.segButton[data-selected][data-tone="2"] {
-  background: var(--k-due-soft);
-  box-shadow: inset 0 0 0 1px var(--k-due);
-  color: var(--k-due);
-}
-
-.segButton[data-selected][data-tone="3"] {
-  background: var(--k-waiting-soft);
-  box-shadow: inset 0 0 0 1px var(--k-waiting);
-  color: var(--k-waiting);
-}
-
-.segButton[data-focus-visible] {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 1px;
-}
-/* "Move to Open" beside the status while the task is in the Inbox. */
-.move {
-  margin: 6px 0 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--k-accent);
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-/* Beside a finished task's status, on its line. */
-.reopen {
-  margin: 0 0 0 8px;
-}
-
-/* Who it waits on: an outlined text field. */
-.waitingField {
-  width: 100%;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--k-control);
-  background: transparent;
-  color: var(--k-text);
-  font-size: 0.8125rem;
-}
-
-.waitingField::placeholder {
-  color: var(--k-muted);
-}
-
 /* Someone else changed a value while it is being edited. */
 .plain {
   display: block;
   margin-top: 4px;
   font-size: 0.75rem;
   color: var(--k-late);
-}
-
-/* The composer, at the top of the content: its field, then the strip of where its text goes. */
-.composer {
-  grid-area: composer;
-  min-width: 0;
-  margin-bottom: 18px;
 }
 
 .input {
@@ -754,7 +605,7 @@ a + .muted,
   cursor: pointer;
 }
 
-/* One row at every width: an agent's name gives way before the strip would wrap. */
+/* A window's actions, in one row. */
 .strip {
   display: flex;
   align-items: center;
@@ -763,36 +614,6 @@ a + .muted,
 
 .strip > * {
   flex: none;
-}
-
-/* Note stands a little apart from the agents. */
-.button[data-part="note"] {
-  margin-right: 8px;
-}
-
-/* Open or Run, and beside it the menu of every agent that can: one control, two halves. */
-.split {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.strip > .split {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* Run says "Run" alone: it never gives way, Open's agent's name does. */
-.strip > .split:has([data-part="run"]) {
-  flex: none;
-}
-
-.split > .button:first-child {
-  min-width: 0;
-}
-
-.split > .button:first-child:not(:last-child) {
-  border-start-end-radius: 2px;
-  border-end-end-radius: 2px;
 }
 
 .others {
@@ -869,7 +690,7 @@ a + .muted,
   opacity: 0.6;
 }
 
-/* An agent whose models open beside it: Run's menu. */
+/* An agent whose models open beside it: a project's Run. */
 .more {
   display: inline-flex;
   margin-inline-start: auto;
@@ -895,23 +716,18 @@ a + .muted,
   color: var(--k-muted);
 }
 
-/* Narrow, Run is its icon. The width is the foot's. */
+/* Narrow, the keys go. The width is the foot's. */
 @container (max-width: 549px) {
   .strip {
     gap: 4px;
   }
 
-  .strip .hint,
-  .strip .wide {
+  .strip .hint {
     display: none;
-  }
-
-  .button[data-part="note"] {
-    margin-right: 0;
   }
 }
 
-/* How much more fits, near the composer's limit: said before a click, never after. */
+/* How much more fits, near a field's limit: said before a click, never after. */
 .limit {
   font-size: 0.75rem;
   color: var(--k-muted);
@@ -960,7 +776,7 @@ a + .muted,
   color: var(--k-text-2);
 }
 
-/* Open, the strip's main action: Ctrl+Enter presses it. */
+/* A window's main action. */
 .button[data-default] {
   box-shadow: none;
   background: var(--k-accent);
