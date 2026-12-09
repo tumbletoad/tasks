@@ -82,9 +82,11 @@
   display: flex;
   gap: 4px;
   margin-inline-start: -8px;
+  margin-inline-end: auto;
 }
 
-/* The tabs, and Move to… and New project together at the far end of their line. */
+/* The tabs, and the actions together at the far end of their line; a line too narrow for both
+   moves the actions under the tabs, starting where they start. */
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -97,14 +99,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  margin-inline-start: auto;
+  margin-inline-start: -8px;
 }
 
 .add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-inline-start: auto;
   padding: 4px 8px;
   border: 0;
   border-radius: 8px;
@@ -115,10 +116,6 @@
   color: var(--k-muted);
   white-space: nowrap;
   cursor: pointer;
-}
-
-.add + .add {
-  margin-inline-start: 0;
 }
 
 .add:hover {
@@ -213,15 +210,6 @@
 @container library (max-width: 599px) {
   .head {
     padding-inline-start: 16px;
-  }
-
-  /* Open, Run and Copy start under the name: there is no room beside it. */
-  .head .acts {
-    margin-inline-start: -8px;
-  }
-
-  .head .add {
-    margin-inline-start: 0;
   }
 }
 
