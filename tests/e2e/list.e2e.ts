@@ -257,7 +257,7 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
     await launched.locator('[data-part="title"]').click();
     const opened = page.locator('[data-part="window-dialog"]');
     await opened
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
     const tile = launched.locator('[data-part="tile"]');

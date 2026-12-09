@@ -5,7 +5,7 @@
 import { expect, type Page } from "@playwright/test";
 import { day } from "./days.ts";
 import { test } from "./fixture.ts";
-import { picture, signIn } from "./page.ts";
+import { choose, picture, signIn } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -61,7 +61,7 @@ test.describe("[P1.tree.e2e] what the person just did stays true on a tree space
     await open(page, world, "/inbox");
     await row(page, title).locator('[data-part="title"]').click();
     const task = page.locator('[data-part="window-dialog"]');
-    await task.locator('[data-part="status"]').getByText("Waiting", { exact: true }).click();
+    await choose(task, "status", "Waiting");
     const exit = task.locator('[data-part="triage"]');
     await expect(exit).toHaveText("Move to Waiting", { timeout: SLOW_MS });
     await pictures(page, "inbox-exit-waiting");

@@ -31,6 +31,12 @@ lists only what is built; each section ends with its limits.
   of one app share request IDs: a change sent with an ID another chat used counts as already done
   when it is the same, and is refused when it differs.
 - Settings are not on Undo: you change them back by changing them again.
+- A file attached to a note or to a run's request is at most 25 MB. It stays in the space as long
+  as the space does, also after its note is taken back or deleted: taking a note back frees no
+  room.
+- A file added to a note that is never sent is removed after a week: attach it again.
+- A file is not kept when it would leave the disk less than 1 GB free, which the space's backups
+  need.
 
 ## Undo, history and the Trash
 
@@ -41,6 +47,8 @@ lists only what is built; each section ends with its limits.
   are told who changed what, and that step leaves your history.
 - A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change
   it took back or made again.
+- A task's updates in its window start with who made it and when, and say who changed its title,
+  brief or description, added a source or a page, or moved it to another project.
 - Your undo history survives a restart and is shared by your windows and the command line. In the
   page, Undo reaches only what that tab did since it opened and since your last change Undo does not
   cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
@@ -64,6 +72,7 @@ lists only what is built; each section ends with its limits.
 - A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
   Undo.
 - A new project whose creation you undid is archived, not gone.
+- A task's updates show its newest 200 such changes; its history has every one.
 
 ## Routines
 
@@ -123,12 +132,20 @@ lists only what is built; each section ends with its limits.
   copy's newest and says which, so name a backup to choose it yourself. When the disk is full or
   fails, it says so and restores no older one in its place.
 - `ttasks space rescue` writes every readable row saved before it began, also while the space is in
-  use.
+  use, and copies each readable attached file beside them.
 - A restored copy cannot be edited until you make it the current copy, and says which backup it came
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
 - A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
   the old data readable, and an older TTasks never writes a newer data format.
+- Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
+  space still holds is never counted as verified, so clean-up keeps an older one that has it.
+- A lost file never stops a restore or sends it to an older backup: every task and note comes back,
+  each file that a backup or the space still holds whole comes with it, and the restore names the
+  files none held. Restoring over a space asks before it goes on without one. A damaged file inside
+  an export holds back only itself.
+- A file the space lost that its backups still hold is not lost: a restore brings it back. A file
+  neither holds is named by the backup you make, by its restore and by `ttasks doctor`.
 - An export that holds text shaped like a secret, such as an access token, is still written, and
   says what kind and where without printing it.
 - Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
@@ -138,6 +155,9 @@ lists only what is built; each section ends with its limits.
 
 - Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
   loses them with the space.
+- A space's backups share one copy of each attached file in their folder. Clean-up never removes
+  one, so the folder keeps every file the space ever held, and a single backup file is no copy of
+  the files without its folder.
 
 ## Your spaces on this computer
 
@@ -211,6 +231,9 @@ lists only what is built; each section ends with its limits.
   recorded as its app; two chats of one app cannot act on each other's task.
 - An agent stays in the space it connected to, and through its registered connection reaches only
   the spaces you granted it.
+- An agent attaches a file by its path where it runs, and its own connection sends the file: TTasks
+  never opens a path an agent names. It reads an attached file through a copy of its own, made
+  again when it changed, which goes after a day. The page never names a path: it uploads the file.
 - An agent that asks what is on today gets what your Today shows, when your browser and the service
   share a time zone.
 - Every note is visible to agents until you take it back. A note you take back is hidden from every
@@ -255,10 +278,9 @@ lists only what is built; each section ends with its limits.
 - The brief holds the task's reference and title, never its notes. The title can stand on the
   agent's command line and in its session history, never in a link. Words too long for a copied
   brief are kept as a note, never cut.
-- What you type before Open never goes on a command line or in a link. It is saved on the task as
-  your request before anything starts, so a failed launch does not lose it. Pressing Open again
-  after it got no answer, in that browser within a day, saves the words once and opens the agent
-  once.
+- A request given with Open, as `ttasks brief --text` gives one, never goes on a command line or in
+  a link. It is saved on the task before anything starts, so a failed launch does not lose it.
+- Pressing Open again after it got no answer, in that browser within a day, opens the agent once.
 - A Claude Code instance with a home of its own gets none of your environment's account variables
   (`ANTHROPIC_*`, `CLAUDE_CODE_USE_*`, `CLAUDE_CODE_OAUTH_*`) and never opens in the default account
   instead.
@@ -275,7 +297,7 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- What you typed before Open is a note on the task: every agent that loads the task later reads it.
+- A request given with Open is a note on the task: every agent that loads the task later reads it.
 - A login that was found may not work, and one that was not found may.
 - A cloud provider's own credentials (`AWS_*`, `GOOGLE_*`) stay in every instance's environment, and
   a federation profile shared by all homes can outrank a home's own sign-in.
@@ -294,6 +316,14 @@ lists only what is built; each section ends with its limits.
 ## Background runs
 
 - Only you start a run, yourself or through a routine you made.
+- A run works on the model you chose, else on the app's default, and its line names the model the
+  app said it ran on, and Fast only when the app said it served the run that way. To list an app's
+  models and what each offers, TTasks asks the app itself, as that app entry's account, at most
+  every half hour while the page is open: the ask starts no conversation, adds nothing to the app's
+  history and leaves its settings as they were.
+- A run never has more access than you last chose for its task, unless you choose it: Run, and Reply
+  to a run's question, keep the access of the run before it. A read-only Claude Code run has no
+  tool that changes a file or runs a command, whatever your own setup allows.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
   only the blank lines and spaces around it and invisible characters go. The composer clears only if
   it still holds what you sent.
@@ -314,14 +344,24 @@ lists only what is built; each section ends with its limits.
   and a server it left running holds it until you stop it.
 - A Claude Code run gets TTasks's tools in a file in its folder, whose ticket opens your space only
   while the run runs.
-- A run's folder keeps the agent's raw output, which is task text, for 14 days or the newest 200
-  runs, and goes only once the answer is in the run's record. The agent app's own history keeps the
+- The files you attach to a run's request are copied into its folder before it starts, and the
+  agent reads them there. Its brief names a file the space lost, which the run goes without.
+- A run's folder keeps the agent's raw output, which is task text, and its files for 14 days or the
+  newest 200 runs, and goes only once the answer is in the run's record. The agent app's own history keeps the
   conversation, as it keeps any session.
 
 **Limits**
 
 - Where the system gives a run no process group, a program the agent started may outlive Stop.
 - A crash during a run keeps its answer as of the agent's last finished message.
+- A routine's run, and a run from `ttasks run` without `--access`, has full access and the app's
+  own options.
+- A read-only or edits-only run still uses the other MCP servers of your own setup as that setup
+  allows; one of them that writes can change a file.
+- Continue opens a run's conversation with the access of that app's Open, which can be more than
+  the run had.
+- Where Claude Code does not say whether a run of it is fast without asking, the Run menu shows
+  Fast off.
 
 ## The Agent Monitor
 
@@ -355,6 +395,7 @@ lists only what is built; each section ends with its limits.
   file, opens nothing.
 - Task text cannot run scripts or load remote images, and a website you visit cannot read or change
   your tasks through the page.
+- An attached file never runs in the page: a picture is shown, and any other file is only saved.
 - A field sends only what you typed in it. What you are typing stays when an agent changes that
   field or finishes the task.
 - An edit that failed or conflicted stays, also after a reload, until you decide; Try again shows
@@ -385,6 +426,8 @@ lists only what is built; each section ends with its limits.
 - Outside a view's list of tasks, such as a project's routines, the steps in a task's window, the
   side menu and a library page, what you aim at can still move under a press when an agent changes
   it: that press does nothing, or acts on what moved there.
+- A file the space lost shows as not available; one that is not a picture says so only once you
+  press it.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's
@@ -407,7 +450,8 @@ lists only what is built; each section ends with its limits.
   works once and for five minutes. Anyone on your network who sees the code could use it first.
 - The phone checks that it reached the computer the code named, and its key never leaves the phone.
 - A paired phone reads and edits only the space it was paired for, and is told nothing of this
-  computer: not its folders, agent apps, backups or name. It writes only a captured task, a
+  computer: not its folders, agent apps, backups or name. It shows a note's files by name; their
+  contents stay on this computer. It writes only a captured task, a
   check-off or its Undo, a subtask and a note.
 - A phone never starts or stops an agent unless you switched Run on for it; a note from it starts
   none.

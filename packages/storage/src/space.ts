@@ -104,6 +104,7 @@ import {
   type PragmaSetting,
   type Role,
 } from "./open.ts";
+import { hasAttachments } from "./attachments/named.ts";
 import { defaultRefPrefix } from "./refs.ts";
 import {
   decodeSpaceRow,
@@ -706,10 +707,16 @@ export function openSpaceWith(
 ): OpenedSpace {
   const found = inspectSpace(checked, folder, options, seams);
   if (found.role === "writer") return beginWriter(checked, found, seams).finish();
+  let conn = found.probe;
+  if (found.reasons.includes("older_revision") && !hasAttachments(conn)) {
+    // Served at a revision from before files: its reads find none (open.ts readsWithoutFiles).
+    conn.close();
+    conn = openReader(checked, found.dbPath, { ...found.timeout, withoutFiles: true });
+  }
   return {
     folder: found.dir,
     role: "reader",
-    conn: found.probe,
+    conn,
     space: found.facts.space,
     revision: found.facts.revision,
     readOnlyReasons: found.reasons,

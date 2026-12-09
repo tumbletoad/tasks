@@ -23,6 +23,21 @@ A1.3.16.prefs.effort-stored
 A1.3.16.prefs.machine
 A1.3.16.prefs.read
 A1.3.16.prefs.registry
+A1.5.attachments.asked
+A1.5.attachments.backup
+A1.5.attachments.bridge
+A1.5.attachments.clients
+A1.5.attachments.doctor
+A1.5.attachments.export
+A1.5.attachments.lost
+A1.5.attachments.older-read-only
+A1.5.attachments.rows
+A1.5.attachments.run
+A1.5.attachments.run-brief
+A1.5.attachments.service
+A1.5.attachments.store
+A1.5.attachments.view
+A1.5.attachments.view.e2e
 A1.5.backup.bundle-limits
 A1.5.backup.crash-windows
 A1.5.backup.failure-shown
@@ -57,6 +72,7 @@ A1.5.errors.codes
 A1.5.history.across-restart
 A1.5.history.runs
 A1.5.ids.property
+A1.5.migration.attachments
 A1.5.migration.barrier
 A1.5.migration.proven-barrier
 A1.5.migration.rehearsal
@@ -475,6 +491,7 @@ A3.pages.service
 A3.pages.trail
 A3.pages.trail-sections
 A3.source.detach
+A3.task.changes
 A3.trash
 A3.trash.cli
 A4.3.11.5.run.answer
@@ -502,6 +519,10 @@ A4.3.11.codex.driver
 A4.3.11.codex.run
 A4.3.11.drivers.answer-orders
 A4.3.11.json-rpc.lines
+A4.3.11.models
+A4.3.11.models.ended
+A4.3.11.models.kept
+A4.3.11.models.node
 A4.3.11.run.answer-cut
 A4.3.11.run.brief-as-typed
 A4.3.11.run.brief-asks-in-log
@@ -509,6 +530,7 @@ A4.3.11.run.brief-node
 A4.3.11.run.door
 A4.3.11.run.door-claude
 A4.3.11.run.logged-question
+A4.3.11.run.options
 A4.3.11.run.reply-brief
 A4.3.11.run.reply-kept
 A4.3.11.run.reply-quoted
@@ -695,6 +717,7 @@ A5.3.6.http.row-children
 A5.3.6.web.draft-mark
 A5.3.6.web.render-row
 A5.3.6.web.row-columns
+A5.3.6.web.run-options
 A5.3.6.web.tile
 A5.3.7.e2e.card-controls
 A5.3.7.e2e.effort-scales
@@ -788,6 +811,8 @@ A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
 A5.source.detach
+A5.task.changes.web.read
+A5.task.changes.web.thread
 A5.text.add.e2e
 A5.text.add.web.card
 A5.text.escape.e2e
@@ -984,6 +1009,7 @@ M6.page.e2e.needs-nodes
 M6.page.e2e.open-other-space
 M6.page.e2e.refused
 M6.page.e2e.run
+M6.page.e2e.run-access
 M6.page.e2e.run-ends
 M6.page.e2e.run-finished
 M6.page.e2e.run-node
@@ -998,6 +1024,7 @@ M6.page.run-continue
 M6.page.run-feed
 M6.page.run-finished
 M6.page.run-follow
+M6.page.run-given
 M6.page.run-once
 M6.page.run-row
 M6.page.run-view

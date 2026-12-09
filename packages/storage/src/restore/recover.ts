@@ -17,6 +17,7 @@
 // and a read-only copy, whose mark is in the database and so stays. Accepted, the copy gets the
 // space.json its database implies, as a writer's open writes it.
 //
+// The space's attached files get a second name in the new folder (attachments/store.ts linkStore).
 // The copy's files are flushed, then the folder is swapped in for the live one exactly as a
 // restore in place is (folders.ts). The live folder, journal and all, is kept as
 // `<slug>.replaced-<utc>`. The space keeps its incarnation: this is its own last committed state,
@@ -41,6 +42,7 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
+import { linkStore } from "../attachments/store.ts";
 import { misuse, StorageError } from "../errors.ts";
 import { FOLDER_MODE, fsCall, fsyncFolder, makeDirExact, removeQuietly } from "../files.ts";
 import {
@@ -142,6 +144,9 @@ export function recoverSpaceWith(
       ...(options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs }),
       ...(seams.steps === undefined ? {} : { steps: seams.steps }),
     });
+    // The attached files go with the database: each a second name of the same file, kept in the
+    // replaced folder too.
+    linkStore(names.live, names.staging);
     writeManifest(names.staging, manifestFor(space, step, appVersion));
     settle(names.staging);
     fsyncFolder(names.staging);

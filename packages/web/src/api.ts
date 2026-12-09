@@ -11,7 +11,7 @@
 import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
 import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
-import type { LastUsed } from "@ttasks/contracts/runs";
+import type { LastUsed, RunOptions, RunPermission } from "@ttasks/contracts/runs";
 import { TOKEN_SHAPE } from "./stored.ts";
 
 /** The headers the service reads (its http/app.ts): names from the identifier, never a display name. */
@@ -38,6 +38,15 @@ export function copyGoneWhy(error: unknown): "closed" | "replaced" | undefined {
 export interface Run {
   readonly id: string;
   readonly instance: string;
+  /** The model it ran with, as its program said, else the one it named; none: not known. */
+  readonly model?: string;
+  readonly effort?: string;
+  /** The options it asked for, an option asked off included. */
+  readonly options?: RunOptions;
+  /** Whether it ran fast, as its program said; absent where it did not say. */
+  readonly fast?: boolean;
+  /** The access it had. */
+  readonly permission: RunPermission;
   readonly state: string;
   readonly reason: string | null;
   /** Why a queued run waits. */
@@ -64,6 +73,13 @@ export interface Run {
   readonly version: number;
   /** On a project or the space: its question still waits for the person, as the service decides. */
   readonly waits?: true;
+  /** The files the person attached to the request, which `asked` names by their IDs. */
+  readonly files?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly type: string;
+    readonly size: number;
+  }[];
 }
 
 /** The states a launch's record moves through. */
@@ -115,12 +131,6 @@ export interface Opened {
   readonly receipt: Receipt;
   /** Text for the clipboard. */
   readonly copy: string | undefined;
-  /**
-   * Where the words went: `request` and `note` are on the task (the note `note`), `inline` in the
-   * copy, `none` when none were given.
-   */
-  readonly text: "none" | "inline" | "note" | "request";
-  readonly note: string | undefined;
   /** What the instance sets that this way of opening could not carry: a permission by name. */
   readonly leftOut: readonly string[];
   /** T3 Code: false when the thread exists and did not come up, so Open in T3 can bring it. */
@@ -386,6 +396,7 @@ export async function redeem(code: string): Promise<string | null> {
 /** The entries that only read: a tab that saves nothing more may still send these. */
 export const READ_ENTRIES: ReadonlySet<string> = new Set([
   "activity.list",
+  "file.get",
   "page.history",
   "page.read",
   "page.trashed",
@@ -450,6 +461,26 @@ function unknownOp(reply: { status: number; body: string }): boolean {
   }
 }
 
+/** The service's refusal in an answer, as an error with its code, words, data and hint. */
+function refusal(reply: { status: number; body: string }): Refused {
+  let error: { code?: unknown; message?: unknown; data?: unknown; hint?: unknown } | undefined;
+  try {
+    error = (JSON.parse(reply.body) as { error?: typeof error }).error;
+  } catch {
+    error = undefined;
+  }
+  const { code, message, data, hint } = error ?? {};
+  return new Refused(
+    reply.status,
+    typeof code === "string" ? code : "unknown",
+    typeof message === "string" && message.length <= 1000 ? message : undefined,
+    typeof data === "object" && data !== null && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : {},
+    typeof hint === "string" && hint.length <= 1000 ? hint : undefined,
+  );
+}
+
 /** A session's calls: its token, the page's build, the tab's space and the copy it loaded. */
 export class Api {
   readonly #token: string;
@@ -480,6 +511,11 @@ export class Api {
   }
 
   async post(path: string, body: string): Promise<{ status: number; body: string }> {
+    return this.#checked(path, await postJson(path, body, this.#headers(path)));
+  }
+
+  /** The headers of a call: the token, the page's build, the tab's space and its copy. */
+  #headers(path: string): Record<string, string> {
     const space = this.#space();
     if (space !== undefined && this.#ended() && changes(path)) {
       throw new Refused(0, "space_unavailable", undefined, { reason: "replaced" });
@@ -489,7 +525,11 @@ export class Api {
     if (this.#build !== "") headers[BUILD_HEADER] = this.#build;
     if (space !== undefined) headers[SPACE_HEADER] = space;
     if (copy !== undefined) headers[COPY_HEADER] = copy;
-    const reply = await postJson(path, body, headers);
+    return headers;
+  }
+
+  /** An answer, once it is known not to be a signing out or another build of the service. */
+  #checked<R extends { status: number; body: string }>(path: string, reply: R): R {
     if (reply.status === 401) throw new SignedOut();
     if (reply.status === 409 && reply.body.includes('"reason":"build"')) {
       throw new StaleBuild(staleService(reply.body));
@@ -500,26 +540,35 @@ export class Api {
 
   async #result<T>(path: string, input: unknown): Promise<T> {
     const reply = await this.post(path, JSON.stringify(input));
-    const parsed = JSON.parse(reply.body) as {
-      result?: T;
-      error?: { code?: unknown; message?: unknown; data?: unknown; hint?: unknown };
-    };
-    if (reply.status !== 200 || parsed.result === undefined) {
-      const code = parsed.error?.code;
-      const message = parsed.error?.message;
-      const data = parsed.error?.data;
-      const hint = parsed.error?.hint;
-      throw new Refused(
-        reply.status,
-        typeof code === "string" ? code : "unknown",
-        typeof message === "string" && message.length <= 1000 ? message : undefined,
-        typeof data === "object" && data !== null && !Array.isArray(data)
-          ? (data as Record<string, unknown>)
-          : {},
-        typeof hint === "string" && hint.length <= 1000 ? hint : undefined,
-      );
-    }
+    const parsed = JSON.parse(reply.body) as { result?: T };
+    if (reply.status !== 200 || parsed.result === undefined) throw refusal(reply);
     return parsed.result;
+  }
+
+  /**
+   * `POST /api/v1/files/read`: an attached file's bytes. A file the space lost is refused with
+   * `not_found`; `signal` drops the read.
+   */
+  async readFile(file: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+    const path = "/api/v1/files/read";
+    const send = () =>
+      fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...this.#headers(path) },
+        body: JSON.stringify({ file }),
+        credentials: "omit",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+        ...(signal === undefined ? {} : { signal }),
+      });
+    // A read is done once however often it comes: sent once more when its connection is lost.
+    const reply = await send().catch((error: unknown) => {
+      if (signal?.aborted === true) throw error;
+      return send();
+    });
+    if (reply.status === 200) return reply.arrayBuffer();
+    throw refusal(this.#checked(path, { status: reply.status, body: await reply.text() }));
   }
 
   /** What a new space of this name gets unless the person chooses: its prefix and its folder. */
@@ -718,7 +767,6 @@ export class Api {
     {
       on,
       pack = false,
-      text,
       request,
       markFolder = false,
       another = false,
@@ -727,7 +775,6 @@ export class Api {
       /** A project's ID or "space", in place of a task. */
       readonly on?: string;
       readonly pack?: boolean;
-      readonly text?: string;
       readonly request?: string;
       readonly markFolder?: boolean;
       readonly another?: boolean;
@@ -740,7 +787,6 @@ export class Api {
       ...(instance === undefined ? {} : { instance }),
       // Shift+Copy: the context pack in place of the pointer brief.
       ...(pack ? { pack: true } : {}),
-      ...(text === undefined || text.trim() === "" ? {} : { text }),
       ...(request === undefined ? {} : { request }),
       // The person chose to open the task in a folder whose marker is gone or another's.
       ...(markFolder ? { mark_folder: true } : {}),
@@ -767,8 +813,6 @@ export class Api {
         ...(result.text === "request" && result.note !== undefined ? { request: result.note } : {}),
       },
       copy: result.copy,
-      text: result.text,
-      note: result.note,
       leftOut: launch.left_out ?? [],
       ...(result.link_opened === undefined ? {} : { linkOpened: result.link_opened }),
       ...(result.brief_sent === true ? { briefSent: true as const } : {}),
@@ -837,14 +881,30 @@ export class Api {
   }
 
   /**
-   * Run: `instance` works in the background on the task, the project or the space `on` names (a
-   * task's or a project's ID, or `space`), with `text` as its request, or without one on what it is
-   * there. The words go in the body, never a URL. The same `id` again is the same run.
+   * Run: the instance `agent` names works in the background on the task, the project or the space
+   * `on` names (a task's or a project's ID, or `space`), on the model and effort it names or the
+   * app's own, with `text` as its request, or without one on what it is there. The words go in the
+   * body, never a URL. The same `id` again is the same run.
    */
-  async startRun(on: string, instance: string, id: string, text?: string): Promise<Run> {
+  async startRun(
+    on: string,
+    agent: {
+      readonly instance: string;
+      readonly model?: string | undefined;
+      readonly effort?: string | undefined;
+      readonly options?: RunOptions | undefined;
+      readonly permission?: RunPermission | undefined;
+    },
+    id: string,
+    text?: string,
+  ): Promise<Run> {
     const reply = await this.#result<{ run: Run }>("/api/v1/launch/run", {
       task: on,
-      instance,
+      instance: agent.instance,
+      ...(agent.model === undefined ? {} : { model: agent.model }),
+      ...(agent.effort === undefined ? {} : { effort: agent.effort }),
+      ...(agent.options === undefined ? {} : { options: agent.options }),
+      ...(agent.permission === undefined ? {} : { permission: agent.permission }),
       request_id: id,
       ...(text === undefined || text.trim() === "" ? {} : { text }),
     });

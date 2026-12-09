@@ -23,6 +23,9 @@ import {
   RUN_ADAPTERS,
   RUN_EVIDENCE_FIELDS,
   RUN_EVIDENCE_ID,
+  RUN_EVIDENCE_TEXT,
+  MODEL_ID,
+  runOptionsOf,
   RUN_LIMIT_BOUNDS,
   RUN_PERMISSIONS,
   RUN_REQUEST_MAX_BYTES,
@@ -31,6 +34,7 @@ import {
   takesReason,
   TEXT_CAP_BYTES,
   type NewRun,
+  type RunUpload,
   type RunEvidence,
   type RunEvidenceKey,
   type RunLimits,
@@ -472,8 +476,8 @@ function checkLimits(value: unknown): RunLimits {
 export function checkNewRun(value: unknown): NewRun {
   if (typeof value !== "object" || value === null) return refuseRun("", "Expected a run");
   const input = value as Record<string, unknown>;
-  const { task, machine, instance, adapter, place, session, request, briefHash } = input;
-  const { permission, limits, ...more } = input;
+  const { task, machine, instance, adapter, place, session, request, uploads, briefHash } = input;
+  const { permission, limits, model, effort, options, ...more } = input;
   const known = new Set([
     "task",
     "machine",
@@ -482,6 +486,7 @@ export function checkNewRun(value: unknown): NewRun {
     "place",
     "session",
     "request",
+    "uploads",
     "briefHash",
   ]);
   if (Object.entries(more).some(([key, v]) => !known.has(key) && v !== undefined)) {
@@ -516,6 +521,20 @@ export function checkNewRun(value: unknown): NewRun {
   if (!(RUN_PERMISSIONS as readonly unknown[]).includes(permission)) {
     return refuseRun("permission", "A run takes a permission mode of its own, never inherit");
   }
+  if (model !== undefined && !matches(MODEL_ID, model)) {
+    return refuseRun("model", "Expected a model as its agent program names it");
+  }
+  if (effort !== undefined && !matches(MODEL_ID, effort)) {
+    return refuseRun("effort", "Expected an effort level as its agent program names it");
+  }
+  // The space's writer checks each file as it attaches it.
+  if (uploads !== undefined && !Array.isArray(uploads)) {
+    return refuseRun("uploads", "Expected a list of files");
+  }
+  const switched = options === undefined ? undefined : runOptionsOf(options);
+  if (options !== undefined && switched === undefined) {
+    return refuseRun("options", "Expected run options on or off");
+  }
   return {
     task,
     machine,
@@ -524,9 +543,15 @@ export function checkNewRun(value: unknown): NewRun {
     place,
     ...(session === undefined ? {} : { session }),
     request: stored,
+    ...(uploads === undefined || uploads.length === 0
+      ? {}
+      : { uploads: uploads as readonly RunUpload[] }),
     briefHash,
     permission: permission as NewRun["permission"],
     limits: checkLimits(limits),
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(switched === undefined ? {} : { options: switched }),
   };
 }
 
@@ -540,8 +565,8 @@ export function runEvidenceProblem(evidence: unknown): string | undefined {
     if (!Object.hasOwn(RUN_EVIDENCE_FIELDS, key)) return "patch.evidence";
     const kind = RUN_EVIDENCE_FIELDS[key as RunEvidenceKey];
     const fits =
-      kind === "id"
-        ? typeof value === "string" && RUN_EVIDENCE_ID.test(value)
+      kind === "id" || kind === "name"
+        ? typeof value === "string" && RUN_EVIDENCE_TEXT[kind].test(value)
         : isEvidenceValue(kind, value);
     if (!fits) return `patch.evidence.${key}`;
   }

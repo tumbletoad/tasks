@@ -34,11 +34,15 @@ import {
   RUN_CLEANUPS,
   RUN_EVIDENCE_FIELDS,
   RUN_EVIDENCE_ID,
+  RUN_EVIDENCE_TEXT,
+  MODEL_ID,
   RUN_LIMIT_BOUNDS,
   RUN_PERMISSIONS,
   RUN_REQUEST_MAX_BYTES,
   RUN_STATES,
+  runOptionsOf,
   TEXT_CAP_BYTES,
+  type RunOptions,
   type RunState,
 } from "@ttasks/contracts/runs";
 import { isId, isNodeId, type Id } from "../ids.ts";
@@ -571,6 +575,11 @@ export interface RunCreate {
   brief_hash: string;
   permission: string;
   limits: RunLimitsRow;
+  /** The model and its effort level as the agent program names them; without, the app's own. */
+  model?: string;
+  effort?: string;
+  /** The options switched on or off; without one, the app's own default. */
+  options?: RunOptions;
 }
 
 /**
@@ -1069,8 +1078,10 @@ function runEvidence(f: Fields, key: string): RunEvidence {
     }
     const kind = RUN_EVIDENCE_FIELDS[name as keyof typeof RUN_EVIDENCE_FIELDS];
     const fits =
-      kind === "id" ? typeof item === "string" && RUN_EVIDENCE_ID.test(item) : inRange(item, kind);
-    if (!fits) f.fail("VALIDATION_FAILED", "Expected an ID, an instant or a count", key);
+      kind === "id" || kind === "name"
+        ? typeof item === "string" && RUN_EVIDENCE_TEXT[kind].test(item)
+        : inRange(item, kind);
+    if (!fits) f.fail("VALIDATION_FAILED", "Expected an ID, a name, an instant or a count", key);
     evidence[name] = item as string | number | boolean;
   }
   return evidence;
@@ -1501,6 +1512,21 @@ const briefHashOf = (f: Fields): string => {
   return hash;
 };
 
+/** A model or an effort level as its agent program names it. */
+const modelOf = (f: Fields, key: string): string => {
+  const value = f.raw(key);
+  if (typeof value !== "string" || !MODEL_ID.test(value)) {
+    f.fail("VALIDATION_FAILED", "Expected a name as the agent program gives it", key);
+  }
+  return value;
+};
+
+const optionsOf = (f: Fields, key: string): RunOptions => {
+  const options = runOptionsOf(f.raw(key));
+  if (options === undefined) f.fail("VALIDATION_FAILED", "Expected run options on or off", key);
+  return options;
+};
+
 const reasonOf = (f: Fields): string => {
   const reason = f.raw("reason");
   if (typeof reason !== "string" || !CODE.test(reason)) {
@@ -1565,6 +1591,9 @@ export function runCreateFields<P>(f: Fields, where: (f: Fields) => P): In<RunCr
     request: f.text("request", { bytes: RUN_REQUEST_MAX_BYTES }),
   };
   if (f.has("session")) create.session = f.id("session", "se");
+  if (f.has("model")) create.model = modelOf(f, "model");
+  if (f.has("effort")) create.effort = modelOf(f, "effort");
+  if (f.has("options")) create.options = optionsOf(f, "options");
   return create;
 }
 

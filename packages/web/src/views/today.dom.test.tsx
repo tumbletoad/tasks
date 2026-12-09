@@ -457,7 +457,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({
       ...snapshot([...TASKS, asking]),
-      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     });
     await settle();
     const needs = document.querySelector<HTMLElement>('[data-part="today-questions"]');
@@ -498,6 +498,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
                 answer: "Fixture space?",
                 answer_final: true,
                 answer_cut: false,
+                permission: "full-access",
                 version: 3,
                 waits: true,
               },
@@ -513,6 +514,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
                 answer: null,
                 answer_final: false,
                 answer_cut: false,
+                permission: "full-access",
                 version: 2,
               },
             ]
@@ -760,7 +762,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({
       ...snapshot(TASKS),
-      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     });
     const crash = TASKS[1] as TaskRow;
     apply(
@@ -783,7 +785,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     await mount(<TodayPage onExpand={() => undefined} />);
     apply({
       ...snapshot(TASKS),
-      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 }],
+      instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
     });
     // Two sessions of one instance, each changing a task: one name.
     apply(
@@ -849,8 +851,10 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     // An agent completes it: the window says it is checked off, though the live rows no longer
     // hold it.
     apply(agentUpdate([{ ...moved, lifecycle: "completed", version: 3 }], ["lifecycle"]));
-    expect(card()?.textContent).toContain("StatusChecked off");
-    expect(card()?.textContent).not.toContain("StatusOpen");
+    expect(card()?.querySelector('[data-part="lifecycle"]')?.textContent).toBe(
+      "Status, Checked off",
+    );
+    expect(card()?.querySelector('[data-part="status"]')).toBeNull();
 
     // Escape closes it.
     press(card()?.querySelector('[data-part="window-heading"]'), "Escape");

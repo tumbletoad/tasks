@@ -1,6 +1,7 @@
 // What a row's controls do (Row.tsx), apart from the row so the task's window can take it too
 // without a cycle.
 import type { Instance } from "@ttasks/contracts/runs";
+import type { RunChoice } from "./launch.ts";
 import type { Receipt, Run } from "../api.ts";
 import type { TaskRow } from "@ttasks/client/store";
 import type { RowMove } from "./model.ts";
@@ -10,11 +11,7 @@ export type AskField = "brief" | "description" | "sources" | "outcome" | "learni
 
 /** What an Open carries besides its task and instance. */
 export interface OpenWith {
-  /** The composer's words, the launch's request. */
-  readonly text?: string;
-  /** The composer's draft they came from, let go once the words are on the task. */
-  readonly draft?: string;
-  /** A note of the person's already on the task, the launch's request in place of `text`. */
+  /** A note of the person's on the task: the launch's request. */
   readonly request?: string;
   /** A second session, although the app runs the task here. */
   readonly another?: boolean;
@@ -30,8 +27,8 @@ export interface RowActions {
    */
   readonly show: (task: Pick<TaskRow, "ref">, how?: "rename") => void;
   /**
-   * Open the task in an instance, with the composer's `text` as the request, which is saved on the
-   * task, or with `request`, a note of the person's already there: the receipt of the launch the
+   * Open the task in an instance, with a note of the person's as the request when `carried` names
+   * one: the receipt of the launch the
    * service recorded or returned, or undefined when it recorded none or the brief an app takes by
    * paste did not reach the clipboard. Without `another`, an app that runs the task here already
    * gives that session; with it, a second one starts.
@@ -41,11 +38,8 @@ export interface RowActions {
     instance: Instance,
     carried?: OpenWith,
   ) => Promise<Receipt | undefined>;
-  /**
-   * Copy the pointer brief, or with `pack` (Shift+Copy) the context pack, with the
-   * composer's `text`. True once it is on the clipboard.
-   */
-  readonly copy: (task: TaskRow, pack?: boolean, text?: string) => Promise<boolean>;
+  /** Copy the pointer brief, or with `pack` (Shift+Copy) the context pack. True once copied. */
+  readonly copy: (task: TaskRow, pack?: boolean) => Promise<boolean>;
   /** Shows the task's folder in the file manager of the computer the service runs on. */
   readonly folder: (task: TaskRow) => void;
   /** A read shows the task's folder changed since an Open was refused on it: the refusal is over. */
@@ -53,10 +47,11 @@ export interface RowActions {
   /** Brings a T3 Code launch's thread up in T3 Code. */
   readonly openInT3: (launch: string) => void;
   /**
-   * Run: `instance` works on the task in the background, with the composer's `text` as its
-   * request. The run the service queued, or undefined when it queued none (it said why).
+   * Run: the chosen instance works on the task in the background, on the chosen model or the app's
+   * default, with the composer's `text` as its request. The run the service queued, or undefined
+   * when it queued none (it said why).
    */
-  readonly run: (task: TaskRow, instance: Instance, text?: string) => Promise<Run | undefined>;
+  readonly run: (task: TaskRow, choice: RunChoice, text?: string) => Promise<Run | undefined>;
   /** Stop a run of the task: it answers at once, and the thread follows the run's record. */
   readonly stop: (task: TaskRow, run: Run) => void;
   readonly star: (task: TaskRow, on: boolean) => void;

@@ -14,6 +14,7 @@ import { noteRemove } from "./entries/note-remove.ts";
 import { pageHistory } from "./entries/page-history.ts";
 import { pageRead } from "./entries/page-read.ts";
 import { pageTrashed } from "./entries/page-trashed.ts";
+import { fileGet } from "./entries/file-get.ts";
 import { pageWrite } from "./entries/page-write.ts";
 import { prefsManage } from "./entries/prefs-manage.ts";
 import { receiptGet } from "./entries/receipt-get.ts";
@@ -71,6 +72,8 @@ export const registry = [
   pageTrashed,
   pageWrite,
   nodeInstruct,
+  // After M-14's note carries a file in the world.
+  fileGet,
 ] as const satisfies readonly AnyEntry[];
 
 type Registry = (typeof registry)[number];

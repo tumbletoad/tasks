@@ -172,7 +172,7 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
 });
 
 test.describe("[M6.page.run-once] A Run pressed again after a reload is the same Run", () => {
-  test("a Run sent just before a reload, and pressed again on the words the reload kept, starts one run", async ({
+  test("a Run the service took, whose answer a reload lost, pressed again on the words the reload kept, starts one run", async ({
     page,
     runs: world,
   }) => {
@@ -181,27 +181,43 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
     // The run works until it is stopped: the press again is answered with a run still working.
     // A run that already ended is answered otherwise (the test after this one).
     world.codex(ref, ["hold"]);
-    await openTask(page, world, ref);
-    const composer = composerOf(page, ref);
-    // Each Run reaches the service late: the first one is still on its way when the page reloads.
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // What the space last ran with stays on its way: both presses are on Run's default choice.
+    await page.route("**/api/v1/launch/busy", async (route) => {
+      await released;
+      await route.continue().catch(() => undefined);
+    });
+    // The first Run reaches the service, which queues its run, and its answer is held until the
+    // page has reloaded: the page never hears it.
     const sent: string[] = [];
-    let answered = 0;
+    let recorded: () => void = () => undefined;
+    const queued = new Promise<void>((resolve) => {
+      recorded = resolve;
+    });
     await page.route("**/api/v1/launch/run", async (route) => {
       sent.push((route.request().postDataJSON() as { request_id: string }).request_id);
-      await new Promise((resolve) => setTimeout(resolve, 1_500));
       const response = await answerOf(route);
-      answered += 1;
+      if (sent.length === 1) {
+        recorded();
+        await released;
+      }
       await route.fulfill({ response }).catch(() => undefined);
     });
+    await openTask(page, world, ref);
+    const composer = composerOf(page, ref);
     const words = `Only the guest network (${tag})`;
     await composer.fill(words);
     await runButton(page, ref).click();
+    await queued;
     await page.reload();
     await expect(composer).toHaveValue(words, { timeout: SLOW_MS });
     await runButton(page, ref).click();
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
-    await expect.poll(() => answered, { timeout: SLOW_MS }).toBe(2);
-    await page.unroute("**/api/v1/launch/run");
+    release();
+    await page.unrouteAll({ behavior: "wait" });
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);
     await page.reload();
@@ -1094,5 +1110,46 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
       () => opened.locator('[data-part="run"]').scrollIntoViewIfNeeded(),
       world,
     );
+  });
+});
+
+test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
+  test("a run asked with Fast and Read only says so in the thread; Reply to its question and the next Run keep both", async ({
+    page,
+    runs: world,
+  }) => {
+    const ref = await addTask(world, "Read the meeting notes");
+    world.codex(ref, ["ask", "answer", "answer"]);
+    await openTask(page, world, ref);
+    // The page's own menu for options is not drawn yet: the first Run asks with them as it will.
+    await page.route("**/api/v1/launch/run", (route) =>
+      route.continue({
+        postData: JSON.stringify({
+          ...(route.request().postDataJSON() as object),
+          options: { fast: true },
+          permission: "read-only",
+        }),
+      }),
+    );
+    await runButton(page, ref).click();
+    const first = runsOf(page, ref).nth(0);
+    await expect(stateOf(first)).toContainText("Needs you", { timeout: SLOW_MS });
+    await expect(first).toContainText("fast, read only");
+    await page.unroute("**/api/v1/launch/run");
+
+    // The answer runs as the run that asked.
+    await taskWindow(page, ref).locator('[data-part="reply"]').getByRole("textbox").fill("Yes");
+    await taskWindow(page, ref)
+      .getByRole("button", { name: `Reply to ${CODEX_INSTANCE.label}` })
+      .click();
+    const reply = runsOf(page, ref).nth(1);
+    await expect(stateOf(reply)).toContainText("Done.", { timeout: SLOW_MS });
+    await expect(reply).toContainText("fast, read only");
+
+    await runButton(page, ref).click();
+    const next = runsOf(page, ref).nth(2);
+    await expect(stateOf(next)).toContainText("Done.", { timeout: SLOW_MS });
+    await expect(next).toContainText("fast, read only");
+    await runPictures(page, "run-access", () => next.scrollIntoViewIfNeeded(), world);
   });
 });

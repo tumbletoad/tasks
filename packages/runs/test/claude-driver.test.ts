@@ -447,13 +447,20 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
       message: { role: "user", content: [{ type: "text", text: "Look into the export." }] },
     });
     expect(events).toContainEqual({ kind: "native-id", id: SESSION });
+    // The model Claude Code names at its start is the one the run's thread names.
+    expect(events).toContainEqual({
+      kind: "model",
+      model: "fixture-model-1",
+      effort: null,
+      fast: false,
+    });
     // The work settles before anything is closed; closing the input is what lets the program exit.
     expect(await openAtSettle).toBe(true);
     await fake.inputEnded;
   });
 
   test("the arguments: print mode with JSON lines both ways, prompts to the driver, the permission in Claude Code's own modes, and no request", () => {
-    const full = claudeArgs("full-access", "/state/runs/ru_x/tools.json");
+    const full = claudeArgs({ permission: "full-access" }, "/state/runs/ru_x/tools.json");
     expect(full).toEqual([
       "-p",
       "--input-format",
@@ -468,17 +475,51 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
       "--mcp-config",
       "/state/runs/ru_x/tools.json",
     ]);
-    expect(claudeArgs("auto-edit")).toEqual(
+    expect(claudeArgs({ permission: "auto-edit" })).toEqual(
       expect.arrayContaining(["acceptEdits", "--allowedTools", "mcp__ttasks"]),
     );
-    // Read-only is a mode that brings every prompt of the person's own setup to the driver.
-    const narrow = claudeArgs("read-only");
+    // Read-only is a mode that brings every prompt of the person's own setup to the driver, with
+    // the tools that change files and the shells denied, over any allow rule of the person's.
+    const narrow = claudeArgs({ permission: "read-only" });
     expect(narrow).toEqual(expect.arrayContaining(["--permission-mode", "default"]));
+    const denied = narrow.slice(narrow.indexOf("--disallowedTools") + 1);
+    expect(denied).toEqual(
+      expect.arrayContaining(["Edit", "Write", "NotebookEdit", "Bash", "PowerShell"]),
+    );
+    expect(claudeArgs({ permission: "auto-edit" })).not.toContain("--disallowedTools");
     expect(narrow).not.toContain("--mcp-config");
     // No mode narrows the person's own tools.
     for (const mode of ["full-access", "auto-edit", "read-only"] as const) {
-      expect(claudeArgs(mode)).not.toContain("--tools");
+      expect(claudeArgs({ permission: mode })).not.toContain("--tools");
     }
+    // A run that names a model and an effort level gets them as Claude Code's own flags.
+    const chosen = claudeArgs({
+      permission: "full-access",
+      model: "model-small[1m]",
+      effort: "low",
+    });
+    expect(chosen).toEqual(
+      expect.arrayContaining(["--model", "model-small[1m]", "--effort", "low"]),
+    );
+    expect(full).not.toContain("--model");
+    expect(full).not.toContain("--effort");
+    // A mode below full access reads the files the person attached without asking.
+    const files = "/state/runs/ru_x/files";
+    expect(claudeArgs({ permission: "read-only" }, undefined, [files]).slice(-2)).toEqual([
+      "--add-dir",
+      files,
+    ]);
+    expect(claudeArgs({ permission: "full-access" }, undefined, [files])).not.toContain(
+      "--add-dir",
+    );
+    // The options a run switches are settings of the run, on or off over the person's own.
+    const options = claudeArgs({
+      permission: "full-access",
+      options: { fast: true, ultracode: false },
+    });
+    const at = options.indexOf("--settings");
+    expect(JSON.parse(options[at + 1] ?? "")).toEqual({ fastMode: true, ultracode: false });
+    expect(full).not.toContain("--settings");
     const file = JSON.parse(
       claudeToolsFile({
         command: "/opt/ttasks/bin/ttasks",

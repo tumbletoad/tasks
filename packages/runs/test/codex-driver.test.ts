@@ -102,10 +102,18 @@ describe("[A4.3.11.codex.driver] the codex driver against the recorded app serve
       kind: "native-id",
       id: "00000000-0000-4000-8000-000000000002",
     });
+    // The model the person's own Codex setup chose, as the thread's start says it.
+    expect(events).toContainEqual({
+      kind: "model",
+      model: "fixture-model-1",
+      effort: "medium",
+      fast: false,
+    });
     const [turn] = sent(fake, "turn/start");
     expect(turn?.["params"]).toMatchObject({
       input: [{ type: "text", text: "Look into the export." }],
     });
+    expect(turn?.["params"]).not.toHaveProperty("effort");
     // No cwd: the thread works in the server's own folder, and Codex records no trust for it.
     const [thread] = sent(fake, "thread/start");
     expect(thread?.["params"]).toEqual({
@@ -118,6 +126,56 @@ describe("[A4.3.11.codex.driver] the codex driver against the recorded app serve
           env: { TTASKS_TICKET: "0123456789ABCDEFGHJKMNPQ" },
         },
       },
+    });
+    driver.close();
+    expect(await fake.done).toBe(0);
+  });
+
+  test("a run that names a model and an effort level starts its thread on that model and its turn at that level", async () => {
+    const { driver, fake } = bench(
+      { fixture: "windows-plain" },
+      { model: "model-small", effort: "low" },
+    );
+    await driver.settled;
+    expect(sent(fake, "thread/start")[0]?.["params"]).toMatchObject({ model: "model-small" });
+    expect(sent(fake, "turn/start")[0]?.["params"]).toMatchObject({ effort: "low" });
+    driver.close();
+    expect(await fake.done).toBe(0);
+  });
+
+  test("Fast asks Codex for its faster service tier, and the thread's start says whether it got it", async () => {
+    const fast = bench({ fixture: "windows-plain" }, { options: { fast: true } });
+    await fast.driver.settled;
+    expect(sent(fast.fake, "thread/start")[0]?.["params"]).toMatchObject({ serviceTier: "fast" });
+    expect(fast.events).toContainEqual(expect.objectContaining({ kind: "model", fast: true }));
+    fast.driver.close();
+    expect(await fast.fake.done).toBe(0);
+    // Off asks for the standard tier, also on a model that is fast by default.
+    const standard = bench({ fixture: "windows-plain" }, { options: { fast: false } });
+    await standard.driver.settled;
+    expect(sent(standard.fake, "thread/start")[0]?.["params"]).toMatchObject({
+      serviceTier: "default",
+    });
+    expect(standard.events).toContainEqual(expect.objectContaining({ kind: "model", fast: false }));
+    standard.driver.close();
+    expect(await standard.fake.done).toBe(0);
+    // Ultracode is Claude Code's: nothing of it reaches Codex.
+    const other = bench({ fixture: "windows-plain" }, { options: { ultracode: true } });
+    await other.driver.settled;
+    expect(sent(other.fake, "thread/start")[0]?.["params"]).not.toHaveProperty("serviceTier");
+    other.driver.close();
+    expect(await other.fake.done).toBe(0);
+  });
+
+  test("a thread Codex names before it answers the start still reports the model it runs on", async () => {
+    const { driver, fake, events } = bench({ fixture: "windows-plain", startedFirst: true });
+    await driver.settled;
+    expect(events.filter((event) => event.kind === "native-id")).toHaveLength(1);
+    expect(events).toContainEqual({
+      kind: "model",
+      model: "fixture-model-1",
+      effort: "medium",
+      fast: false,
     });
     driver.close();
     expect(await fake.done).toBe(0);

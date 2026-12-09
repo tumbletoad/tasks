@@ -24,6 +24,9 @@ import {
   ANSWER_CAP_BYTES,
   TEXT_CAP_BYTES,
   type ProcessExit,
+  RUN_OPTIONS,
+  type RunOption,
+  type RunOptions,
   type RunPermission,
 } from "@ttasks/contracts/runs";
 import { MCP_SERVER_KEY, PRODUCT_ID, PRODUCT_NAME } from "@ttasks/brand";
@@ -55,11 +58,53 @@ const MODES: Readonly<Record<RunPermission, readonly string[]>> = {
   "auto-edit": ["--permission-mode", "acceptEdits", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
   // Not `dontAsk`: it refuses a question before this driver hears it, and the run would end as if
   // done. In `default`, whatever the person's setup does not allow reaches the driver as a prompt.
-  "read-only": ["--permission-mode", "default", "--allowedTools", `mcp__${MCP_SERVER_KEY}`],
+  // The tools that change files and the shells are denied: a deny outranks the person's own allow
+  // rules, so their setup cannot give a read-only run a write.
+  "read-only": [
+    "--permission-mode",
+    "default",
+    "--allowedTools",
+    `mcp__${MCP_SERVER_KEY}`,
+    "--disallowedTools",
+    "Edit",
+    "Write",
+    "NotebookEdit",
+    "Bash",
+    "PowerShell",
+  ],
 };
 
-/** The arguments after the program: print mode, the permission, and the tools file when given. */
-export function claudeArgs(permission: RunPermission, toolsFile?: string): string[] {
+/** What a run asks of Claude Code: its permission, and the model, effort and options it names. */
+export interface ClaudeRun {
+  readonly permission: RunPermission;
+  readonly model?: string;
+  readonly effort?: string;
+  readonly options?: RunOptions;
+}
+
+/** Claude Code's settings key of each option: given for the run, over the person's own. */
+const SETTINGS: Readonly<Record<RunOption, string>> = {
+  fast: "fastMode",
+  ultracode: "ultracode",
+};
+
+/**
+ * The arguments after the program: print mode, the permission, the model and effort when the run
+ * names them, the options it switched as settings of the run, the tools file when given, and
+ * the folders outside the working folder the run reads, such as the files the person attached,
+ * which a mode below full access would otherwise ask about.
+ */
+export function claudeArgs(
+  run: ClaudeRun,
+  toolsFile?: string,
+  reads: readonly string[] = [],
+): string[] {
+  const settings = Object.fromEntries(
+    RUN_OPTIONS.flatMap((option) => {
+      const on = run.options?.[option];
+      return on === undefined ? [] : [[SETTINGS[option], on]];
+    }),
+  );
   return [
     "-p",
     "--input-format",
@@ -69,8 +114,12 @@ export function claudeArgs(permission: RunPermission, toolsFile?: string): strin
     "--verbose",
     "--permission-prompt-tool",
     "stdio",
-    ...MODES[permission],
+    ...MODES[run.permission],
+    ...(run.model === undefined ? [] : ["--model", run.model]),
+    ...(run.effort === undefined ? [] : ["--effort", run.effort]),
+    ...(Object.keys(settings).length === 0 ? [] : ["--settings", JSON.stringify(settings)]),
     ...(toolsFile === undefined ? [] : ["--mcp-config", toolsFile]),
+    ...(run.permission === "full-access" ? [] : reads.flatMap((folder) => ["--add-dir", folder])),
   ];
 }
 

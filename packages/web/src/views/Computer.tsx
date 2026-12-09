@@ -11,6 +11,7 @@
 // unknown, never as idle.
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { AppMark } from "../app/AppMark.tsx";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
@@ -40,6 +41,7 @@ const styles = classes(css, [
   "nested",
   "inner",
   "account",
+  "app",
   "windows",
   "window",
   "bar",
@@ -165,7 +167,12 @@ function statusOf(view: AgentsView, current: boolean, t: Translate, since: numbe
 
 function App({ app, name }: { readonly app: string; readonly name: string }) {
   const t = useT();
-  return <span>{t("computer.app", { app, name })}</span>;
+  return (
+    <span className={styles.app}>
+      <AppMark target={app} />
+      {t("computer.app", { app, name })}
+    </span>
+  );
 }
 
 /** The task TTasks started the agent for: a link that opens it on its own space's Agents page. */

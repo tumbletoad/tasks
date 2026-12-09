@@ -1,5 +1,5 @@
 // This machine's settings of the page, as every component reads them: the theme and whether
-// single-letter keys work. The service keeps them (machine.toml) and the feed brings each change,
+// single-letter keys work; and the person's home, so a folder shown with `~` is copied whole. The service keeps them (machine.toml) and the feed brings each change,
 // so every tab and every browser on this machine follows. A change applies here at once and goes
 // to the service; when the service refuses it, the page goes back to what the service holds.
 import {
@@ -28,11 +28,13 @@ interface MachineSettings {
 }
 
 export interface MachineControl extends MachineSettings {
+  /** The person's home here, as the feed said it: none before it did, or on a phone. */
+  readonly home: string | undefined;
   /** Resolves once the service kept it; rejects when it did not, and the page shows the old one. */
   setTheme(choice: ThemeChoice): Promise<void>;
   setSingleKeys(on: boolean): Promise<void>;
   /** The feed's `machine` message. */
-  receive(preferences: readonly MachinePreference[]): void;
+  receive(preferences: readonly MachinePreference[], home?: string): void;
   /** The calls that name no space: Open's terminal. None on a page without a sign-in. */
   readonly api: Api | undefined;
 }
@@ -41,6 +43,7 @@ const DEFAULTS: MachineSettings = { theme: DEFAULT_THEME, singleKeys: true };
 
 export const MachineContext = createContext<MachineControl>({
   ...DEFAULTS,
+  home: undefined,
   setTheme: () => Promise.resolve(),
   setSingleKeys: () => Promise.resolve(),
   receive: () => undefined,
@@ -48,6 +51,12 @@ export const MachineContext = createContext<MachineControl>({
 });
 
 export const useMachine = (): MachineControl => useContext(MachineContext);
+
+/** A folder as shown, the home as `~`, written out from the root with `home`: what a copy holds. */
+export function fullPath(shown: string, home: string | undefined): string {
+  if (home === undefined || !/^~(?:[/\\]|$)/u.test(shown)) return shown;
+  return home + shown.slice(1);
+}
 
 type Key = "ui.theme" | "ui.single_keys";
 type Kept = Awaited<ReturnType<Api["setMachinePreference"]>>;
@@ -77,6 +86,7 @@ export function useMachineControl(api: Api | undefined): MachineControl {
   /** Each key's changes, sent one at a time. */
   const turns = useRef(new Map<Key, Turns<Kept>>());
 
+  const [home, setHome] = useState<string | undefined>(undefined);
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -137,15 +147,16 @@ export function useMachineControl(api: Api | undefined): MachineControl {
   );
 
   const receive = useCallback(
-    (preferences: readonly MachinePreference[]) => {
+    (preferences: readonly MachinePreference[], said?: string) => {
       held.current = settingsOf(preferences, held.current ?? DEFAULTS);
+      if (said !== undefined) setHome(said);
       settle();
     },
     [settle],
   );
 
   return useMemo(
-    () => ({ ...shown, setTheme, setSingleKeys, receive, api }),
-    [shown, setTheme, setSingleKeys, receive, api],
+    () => ({ ...shown, home, setTheme, setSingleKeys, receive, api }),
+    [shown, home, setTheme, setSingleKeys, receive, api],
   );
 }

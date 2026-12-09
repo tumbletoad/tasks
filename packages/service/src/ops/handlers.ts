@@ -170,6 +170,7 @@ import {
   type Face,
   type PathOf,
 } from "./errors.ts";
+import { handOut, readAttached, readPaths, type Upload } from "./files.ts";
 import type { FolderMarkers } from "./marker.ts";
 import { repoName } from "./repo.ts";
 import { SearchCursors } from "../search/cursors.ts";
@@ -209,6 +210,7 @@ import {
   taskKey,
   logOf,
   noteOf,
+  changeOf,
   sourceOf,
   taskRow,
   text,
@@ -332,6 +334,8 @@ export interface OpsHost {
   readonly home?: string;
   /** TTasks's own data folder (the TTasks home): no folder is bound inside it. */
   readonly dataFolder?: string;
+  /** Where `file.get` hands out copies of attached files (`<state>/files`). None: it hands none. */
+  readonly filesFolder?: string;
   /** The person's skills folder (`<TTasks home>/skills`). None: the default skills alone. */
   readonly skillsFolder?: string;
   /** The markers in projects' and tasks' folders (marker.ts). None: no folder is marked. */
@@ -1537,6 +1541,24 @@ async function markConnected(call: Call, launch: FoundLaunch): Promise<void> {
   } catch {
     // Tried again at the next read.
   }
+}
+
+/**
+ * The files an entry.add names by path, read into the space's store first. A path names a file
+ * where the caller runs, a command line or an agent's process, which sends its bytes: the page
+ * uploads its files instead.
+ */
+async function attachedPaths(call: Call): Promise<Upload[]> {
+  const paths = call.input["files"] as string[] | undefined;
+  if (paths === undefined) return [];
+  const read = call.caller.readFile;
+  if (read === undefined) {
+    throw invalid("files", "The page uploads a file instead of naming its path");
+  }
+  const writer = writerOf(call.space);
+  const folder = call.space.folder;
+  if (folder === undefined) throw spaceUnavailable("not_served", false, call.space.state);
+  return readPaths(read, folder, writer, paths);
 }
 
 /** The session a call's connection is, if it is one. */
@@ -3416,6 +3438,18 @@ async function madeEntry(view: View, stored: WriteResult): Promise<string> {
   return formatEntryRef(row["kind"] === "note" ? "note" : "log", Number(row["ordinal"]));
 }
 
+/** The files a write attached, in its order. */
+async function madeFiles(view: View, stored: WriteResult): Promise<{ files?: string[] }> {
+  const rows = await now(view, (reader) =>
+    reader.all("SELECT id FROM attachments WHERE created_seq = $seq ORDER BY rowid", {
+      seq: stored.seq,
+    }),
+  );
+  return rows === undefined || rows.length === 0
+    ? {}
+    : { files: rows.map((row) => String(row["id"])) };
+}
+
 const entryAnswer: Answer = async (view, stored) => {
   const on = heldOn(stored);
   const done = on === undefined ? opAt(stored, 0) : undefined;
@@ -3423,6 +3457,7 @@ const entryAnswer: Answer = async (view, stored) => {
     result: "logged",
     ...(done === undefined ? { on } : { task: refOf(done) }),
     entry: done === undefined ? await madeEntry(view, stored) : done.entry,
+    ...(stored.answer?.["files"] === true ? await madeFiles(view, stored) : {}),
     kind: stored.answer?.["kind"],
     as_of: stored.as_of,
     ...replayed(stored),
@@ -4538,8 +4573,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         ...ranges,
         ...(named === undefined ? {} : { named }),
         trash: true,
-        // The notes the person took back are theirs to read and put back, never an agent's.
+        // The notes the person took back are theirs to read and put back, never an agent's; so is
+        // the thread's line of who made and changed the task.
         removed: sections.length === 0 && call.principal.audience === "user",
+        changes: sections.length === 0 && call.principal.audience === "user",
       });
     // What is known above the task, and its own pages: with the digest and with every sections
     // read, since many agents read only sections. The trail is read after the task, in reads of
@@ -4568,6 +4605,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     const map = tree === undefined ? {} : { map: await mapOf(reader, tree) };
     const notes = named === undefined ? {} : { notes: read.named.map(noteOf) };
     const removed = read.removedNotes.map(noteOf);
+    const changes = read.changes.map(changeOf);
     // The connection is this task's session: its later calls need no task.
     const bound = sessionTask(sessionIn(call)) === String(read.row["id"]);
     // What the person asked this launch's agent to do: the note the launch names. The launch named
@@ -4610,6 +4648,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         trail: library.trail,
         ...notes,
         ...(removed.length === 0 ? {} : { removed_notes: removed }),
+        ...(changes.length === 0 ? {} : { changes }),
       };
     } else {
       const logLimit = typeof input["log_limit"] === "number" ? input["log_limit"] : 20;
@@ -4921,17 +4960,37 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       (input["task"] === undefined && anchor !== undefined && anchor.kind !== "task"
         ? { owner: anchor.id, on: anchor.kind === "space" ? "space" : anchor.id }
         : undefined);
+    const target = holder === undefined ? { task: await taskOf(call) } : { on: holder.owner };
+    const uploads = [
+      ...(await attachedPaths(call)),
+      ...((input["uploads"] as Upload[] | undefined) ?? []),
+    ];
     const sent: TreeCommand = {
       command: "note.add",
       input: {
-        ...(holder === undefined ? { task: await taskOf(call) } : { on: holder.owner }),
+        ...target,
         body,
         kind,
         ...(input["for_agents"] === true ? { for_agents: true } : {}),
         ...(at === undefined ? {} : { at }),
+        ...(uploads.length === 0 ? {} : { uploads }),
       },
     };
-    return answerOf(call, await submit(call, sent, { answer: { kind, ...holder } }));
+    const answer = { kind, ...holder, ...(uploads.length === 0 ? {} : { files: true }) };
+    return answerOf(call, await submit(call, sent, { answer }));
+  },
+
+  "file.get": async (call) => {
+    const { space, host } = call;
+    const reader = readerOf(space);
+    const id = String(call.input["file"]);
+    const file = await readAttached(reader, id);
+    if (host.filesFolder === undefined || space.folder === undefined) {
+      throw spaceUnavailable("not_served", false, space.state);
+    }
+    const now = (host.now ?? Date.now)();
+    const path = handOut(space.folder, file, host.filesFolder, now);
+    return { id: file.id, name: file.name, type: file.type, size: file.size, path };
   },
 
   "note.remove": async (call) => {

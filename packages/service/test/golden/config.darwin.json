@@ -47,7 +47,6 @@
         "configHome": "/Users/mira/.claude-work",
         "env": {},
         "openPermission": "inherit",
-        "runPermission": "inherit",
         "extraArgs": [],
         "viaLoginShell": true,
         "remoteAllowed": false,

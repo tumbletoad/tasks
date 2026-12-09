@@ -409,6 +409,35 @@ export function runStoreContract(
         store.createRun(await runInput({ request: null as unknown as string }), requestId()),
       );
       expect(silent).toMatchObject({ code: "invalid", field: "request" });
+      // A model and an effort level are kept as given; one that reads as a flag is refused.
+      const named = await store.createRun(
+        await runInput({ model: "model-large[1m]", effort: "high" }),
+        requestId(),
+      );
+      expect(await store.readRun(named.id)).toMatchObject({
+        model: "model-large[1m]",
+        effort: "high",
+      });
+      expect(run).not.toHaveProperty("model");
+      const flag = await refusal(
+        store.createRun(await runInput({ model: "--dangerous" }), requestId()),
+      );
+      expect(flag).toMatchObject({ code: "invalid", field: "model" });
+      // The options a run switches are kept, on and off; one a run does not take is refused.
+      const switched = await store.createRun(
+        await runInput({ options: { fast: true, ultracode: false } }),
+        requestId(),
+      );
+      expect(await store.readRun(switched.id)).toMatchObject({
+        options: { fast: true, ultracode: false },
+      });
+      expect(run).not.toHaveProperty("options");
+      for (const options of [{ turbo: true }, { fast: "yes" }, ["fast"]]) {
+        const odd = await refusal(
+          store.createRun(await runInput({ options } as never), requestId()),
+        );
+        expect(odd).toMatchObject({ code: "invalid", field: "options" });
+      }
     });
 
     test("only the run edges, with each state's reasons, and every one read back as returned", async () => {
@@ -483,12 +512,18 @@ export function runStoreContract(
       expect(same).toEqual(claimed);
       backend.advance(1_000);
       const running = await store.transitionRun(claimed.id, seenRun(claimed), "running", {
-        evidence: { pid: 4242, pid_started_at: 1_800_000_000_000, native_id: "thread-0001" },
+        evidence: {
+          pid: 4242,
+          pid_started_at: 1_800_000_000_000,
+          native_id: "thread-0001",
+          model: "model-small",
+        },
       });
       expect(running.evidence).toEqual({
         pid: 4242,
         pid_started_at: 1_800_000_000_000,
         native_id: "thread-0001",
+        model: "model-small",
       });
       expect(running.startedAt).toBe(running.at.running);
       const early = await refusal(

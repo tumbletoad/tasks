@@ -38,7 +38,7 @@ function holdFirst(earlier: (body: string) => string) {
 }
 
 test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () => {
-  test("a late receipt list keeps Running; a Running tile opens the task's window, and the strip opens another only on purpose @one-browser", async ({
+  test("a late receipt list keeps Running; a Running tile opens the task's window, and the window's Open opens another only on purpose @one-browser", async ({
     page,
     world,
   }) => {
@@ -48,8 +48,7 @@ test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () =>
     const row = taskOn(page, world.spare.ref);
     const main = row.locator('[data-part="title"]');
     const tile = row.locator('[data-part="tile"]');
-    // The row's one tile is the effective instance's. The window's strip has a button per
-    // instance, which opens like a Ready tile.
+    // The row's one tile is the effective instance's. The window's Open opens like a Ready tile.
     await expect(tile).toHaveAccessibleName(`Open in ${FAKE_INSTANCE.label}`);
     await Promise.all([page.waitForResponse("**/api/v1/launch/list"), main.click()]);
     const card = taskWindow(page, world.spare.ref);
@@ -70,10 +69,10 @@ test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () =>
     });
     await page.route("**/api/v1/launch/list", list.handler);
     const before = world.terminal().length;
-    const strip = row
-      .getByRole("toolbar")
+    const open = row
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
-    await strip.click();
+    await open.click();
     // This launch's entry: the seeded space holds no running session.
     const running = row.locator('[data-entry][data-state="running"]');
     await expect(running).toBeVisible({ timeout: SLOW_MS });
@@ -94,9 +93,9 @@ test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () =>
     await expect(card).toBeVisible();
     await page.waitForTimeout(1_000);
     expect(world.terminal()).toHaveLength(before + 1);
-    // The strip says the session runs, and opens a second one when the person asks for it.
+    // Open says the session runs, and opens a second one when the person asks for it.
     const another = row
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` });
     await expect(another).toHaveAttribute("data-state", "running");
     await expect(another).toHaveAttribute("aria-disabled", "false");
@@ -106,12 +105,12 @@ test.describe("[A7.3.9.m2-13.e2e.races] Late answers and repeated clicks", () =>
     await expect(row.locator('[data-entry][data-state="running"]')).toHaveCount(2, {
       timeout: SLOW_MS,
     });
-    // Both end: nothing runs, and the strip and the tile open again.
+    // Both end: nothing runs, and Open and the tile open again.
     world.release(world.spare.ref);
     await expect(row.locator('[data-entry][data-state="ended"]')).toHaveCount(2, {
       timeout: SLOW_MS,
     });
-    await expect(strip).toHaveAttribute("data-state", "ready");
+    await expect(open).toHaveAttribute("data-state", "ready");
     await expect(tile).toHaveAttribute("data-state", "ready");
   });
 });

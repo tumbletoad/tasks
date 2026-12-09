@@ -4,8 +4,9 @@
 // what Enter takes, so a live area whose name is close to what was typed comes first and a typo
 // lands in the area meant. A name no area has is offered as a new area below it, and archived areas
 // and projects come last, marked. Escape closes, and focus returns to the pill. "No project" takes
-// the task out of every project.
-import { useContext, useMemo, useState } from "react";
+// the task out of every project. A task's window opens it from the task's reference in its path
+// instead of a pill.
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { Button, DialogTrigger, Popover } from "react-aria-components";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
@@ -45,7 +46,18 @@ const NEW_AREA = "new-area";
 /** An area's longest name. */
 const AREA_NAME = 120;
 
-export function AreaPicker({ task }: { readonly task: TaskRow }) {
+export function AreaPicker({
+  task,
+  trigger,
+}: {
+  readonly task: TaskRow;
+  /** The button that opens the list in place of the pill: its look, its face and its name. */
+  readonly trigger?: {
+    readonly className: string;
+    readonly label: string;
+    readonly children: ReactNode;
+  };
+}) {
   const t = useT();
   const say = useToast();
   const { api } = useContext(Session);
@@ -166,29 +178,35 @@ export function AreaPicker({ task }: { readonly task: TaskRow }) {
         if (!isOpen) setTyped("");
       }}
     >
-      <Button
-        className={shown === undefined ? `${styles.pill} ${styles.empty}` : styles.pill}
-        data-part="area"
-        aria-label={t("fact.control", {
-          label: t(w.fact),
-          value:
-            shown === undefined
-              ? t(w.none)
-              : shelved
-                ? t("area.archivedName", { name: shown })
-                : shown,
-        })}
-      >
-        {area === undefined ? null : (
-          <span className={`${styles.dot} slot-${String(slot ?? 1)}`} aria-hidden="true" />
-        )}
-        {shown === undefined ? <span>{t(w.none)}</span> : <PlacePath titles={titles} />}
-        {shelved ? (
-          <span className={styles.mark} aria-hidden="true">
-            {t("area.archived")}
-          </span>
-        ) : null}
-      </Button>
+      {trigger === undefined ? (
+        <Button
+          className={shown === undefined ? `${styles.pill} ${styles.empty}` : styles.pill}
+          data-part="area"
+          aria-label={t("fact.control", {
+            label: t(w.fact),
+            value:
+              shown === undefined
+                ? t(w.none)
+                : shelved
+                  ? t("area.archivedName", { name: shown })
+                  : shown,
+          })}
+        >
+          {area === undefined ? null : (
+            <span className={`${styles.dot} slot-${String(slot ?? 1)}`} aria-hidden="true" />
+          )}
+          {shown === undefined ? <span>{t(w.none)}</span> : <PlacePath titles={titles} />}
+          {shelved ? (
+            <span className={styles.mark} aria-hidden="true">
+              {t("area.archived")}
+            </span>
+          ) : null}
+        </Button>
+      ) : (
+        <Button className={trigger.className} data-part="area" aria-label={trigger.label}>
+          {trigger.children}
+        </Button>
+      )}
       <Popover ref={surfaceMotion} className={styles.popover} placement="bottom start">
         <PlaceList
           label={t(w.label)}

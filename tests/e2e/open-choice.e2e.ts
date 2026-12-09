@@ -46,11 +46,12 @@ async function addTask(world: World, title: string): Promise<string> {
   return ref;
 }
 
-const stripOf = (page: Page, ref: string) =>
-  taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
-const openOf = (page: Page, ref: string) => stripOf(page, ref).locator('[data-part="open"]');
+/** The window's tools beside its menu: Open, Copy and the folder. */
+const toolsOf = (page: Page, ref: string) =>
+  taskWindow(page, ref).locator('[data-part="window-tools"]');
+const openOf = (page: Page, ref: string) => toolsOf(page, ref).locator('[data-part="open"]');
 const menuButton = (page: Page, ref: string) =>
-  stripOf(page, ref).getByRole("button", { name: "Open with another agent" });
+  toolsOf(page, ref).getByRole("button", { name: "Open with another agent" });
 const menu = (page: Page) => page.getByRole("menu", { name: "Open with another agent" });
 
 /** The agent the next Open asks for, as the page sends it. */
@@ -82,7 +83,7 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
         const first = await opensWith(page, () => openOf(page, ref).click());
         expect(first).toBe("fake-agent");
         await expect(
-          stripOf(page, ref).getByRole("button", {
+          toolsOf(page, ref).getByRole("button", {
             name: "Open another in Claude Code",
             exact: true,
           }),
@@ -133,16 +134,18 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
 
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        await expect(stripOf(page, other)).toBeVisible();
-        const strip = await stripOf(page, other).boundingBox();
+        await expect(toolsOf(page, other)).toBeVisible();
+        const tools = await toolsOf(page, other).boundingBox();
         const open = await openOf(page, other).boundingBox();
-        const copy = await stripOf(page, other).locator('[data-part="copy"]').boundingBox();
-        // One row: Open and Copy, the strip's two ends, on the same line.
+        const close = await taskWindow(page, other)
+          .locator('[data-part="window-close"]')
+          .boundingBox();
+        // One row: Open and Close, the tools' two ends, on the same line.
         expect(
-          Math.abs((open?.y ?? 0) - (copy?.y ?? 1)),
+          Math.abs((open?.y ?? 0) - (close?.y ?? 1)),
           `one row at ${String(width)}`,
         ).toBeLessThan(8);
-        expect(strip?.height ?? 99).toBeLessThan(48);
+        expect(tools?.height ?? 99).toBeLessThan(48);
         expect(await sideways(page), `sideways at ${String(width)}`).toBeLessThanOrEqual(0);
         expect(await axeFound(page, [`li[data-task="${other}"]`])).toEqual([]);
         await menuButton(page, other).click();
@@ -183,7 +186,7 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
     }
   });
 
-  test("the strip with one, five and fifteen agents, and the open menu, in both themes at both widths", async ({
+  test("the window's tools with one, five and fifteen agents, and the open menu, in both themes at both widths", async ({
     page,
   }) => {
     test.skip(!pictures(), "pictures only");
@@ -200,7 +203,6 @@ test.describe("[M6.e2e.open-choice] One Open button names its agent; the others 
           await openTask(page, world, ref);
           for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 900 });
-            await stripOf(page, ref).scrollIntoViewIfNeeded();
             await picture(taskWindow(page, ref), `open-${name}-${theme}-${String(width)}.png`);
             if (agents.length > 0) {
               await menuButton(page, ref).click();

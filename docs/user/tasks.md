@@ -10,11 +10,15 @@ Click a task's title to open it in a window over the view. Esc closes it.
 - **Description**: what deserves more words.
 - **Subtasks**: smaller tasks under the task, each checked off by itself.
 - **Knowledge**: the pages and sources that belong to this task. **+ Page** writes a new page.
-- **Notes and log**: everything written on the task, oldest first: your notes, what agents
-  logged, and the agent sessions and runs on it.
+- **Updates**: everything on the task, oldest first: who made it, your notes, what agents logged,
+  and the agent sessions and runs on it. A short line says who changed the title, the brief or
+  the description, added a source or a page, or moved it, and when; changes one after another by
+  the same person or agent share a line.
 
-The column on the right holds the task's details: Status, Priority, Effort, Due, Project and its
-Folder. Each one changes with a click.
+Under the title, a row of chips holds the task's details: status, priority, effort, due date and
+folder. Click one to change it, and click the folder's path to copy it in full, from the root. The
+path at the top of the window names the project the task is in; click the task's reference at its
+end, such as M-14, to move it to another project.
 
 ## Notes
 
@@ -22,7 +26,19 @@ Type in **Add a note or ask an agent** at the foot of the window and press Enter
 a note. Agents that work on the task read your notes, so a note is also how you tell them
 something. A note has a pen to correct it and a bin to take it back.
 
-With an agent app set up, the same field hands the task to an agent with what you typed. See
+A note can carry files, such as a screenshot, of up to 25 MB each. From a terminal:
+
+```sh
+ttasks note M-14 "The export, as the clinic sees it" --files screenshot.png
+```
+
+An agent that works on the task reads the note's files, and attaches its own the same way.
+
+In the window, a note shows each picture as a small preview: click it to see it large, and to
+save it. Any other file shows its name and size: click it to save it.
+
+With an agent app set up, **Open** at the top of the window opens the task in it, and **Run**
+under the field hands what you typed to an agent that works in the background. See
 [Hand a task to an agent](./open-in-an-agent.md).
 
 ## Check it off

@@ -88,6 +88,7 @@ export function openTree(
   const spaceId = conn.prepare("SELECT space_id FROM space").get()?.["space_id"] as Id<"sp">;
   const writer = new TreeWriter(conn, {
     machineId: on.machine,
+    folder,
     ...(at === undefined ? {} : { at }),
     ...(on.clock === undefined ? {} : { clock: on.clock }),
   });

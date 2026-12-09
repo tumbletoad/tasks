@@ -978,7 +978,13 @@ describe("[A1.5.backup.trial-restore] verified means the restore's own steps ran
     // Every check before the first write passes for the newer one: its files, its digests,
     // integrity_check, its facts, its revision and its exact schema.
     const parent = folders.make();
-    await unpackBackup(checked, newer.file, join(parent, "unpacked.db"), {}, { steps });
+    await unpackBackup(
+      checked,
+      newer.file,
+      { db: join(parent, "unpacked.db"), folder: parent },
+      {},
+      { steps },
+    );
 
     // Verification, marking and retention together: the plan would remove the older backup. The
     // newer one's first write fails with SQLITE_ERROR (an integer overflow), which names no damage:

@@ -113,6 +113,8 @@ export interface FeedOptions {
   readonly installed?: () => string | undefined;
   /** The Agent Monitor's pace, which each tab's watch message sets. None: watch is ignored. */
   readonly agents?: Pick<MonitorPace, "watch" | "leave">;
+  /** Each poll of a watched space: what is due only while a page looks (an instance's models). */
+  readonly polled?: () => void;
 }
 
 /**
@@ -289,12 +291,27 @@ class FeedSocket {
     return this.#phone === undefined ? this.#hub.here() : undefined;
   }
 
-  /** Sends this machine's settings of the page, when the service has them. */
+  /** Names the space's instances again, after one's models changed (a phone chooses none). */
+  instances(space: string): void {
+    if (this.#phone !== undefined || this.#closed) return;
+    const instances = this.#hub.options.instances?.(space) ?? [];
+    void this.#send({ type: "instances", instances }).catch(() => undefined);
+  }
+
+  /**
+   * Sends this machine's settings of the page, when the service has them, and the person's home:
+   * a folder the page shows with `~` is copied whole.
+   */
   machine(): void {
     if (this.#phone !== undefined) return;
     const preferences = this.#hub.options.machine?.();
     if (preferences === undefined || this.#closed) return;
-    void this.#send({ type: "machine", preferences }).catch(() => undefined);
+    const { home } = this.#hub.options.host;
+    void this.#send({
+      type: "machine",
+      preferences,
+      ...(home === undefined ? {} : { home }),
+    }).catch(() => undefined);
   }
 
   #timer(kind: HttpTimerKind, ms: number, fire: () => void) {
@@ -632,6 +649,7 @@ class FeedSocket {
       return;
     }
     const reader = found.reader;
+    let resumed = false;
     try {
       let start: Cursor | undefined = cursor;
       if (cursor !== undefined && copy !== undefined && copy !== found.copy) {
@@ -654,6 +672,7 @@ class FeedSocket {
           start = snapshot.cursor;
         } else {
           this.#facts = JSON.stringify(factsOf(found, this.#hub.options.host));
+          resumed = true;
         }
       } else {
         const snapshot = await readSnapshot(reader, this.#here(), this.#hub.options.now());
@@ -664,6 +683,8 @@ class FeedSocket {
       if (this.#closed || generation !== this.#generation || start === undefined) return;
       this.#space = found.id;
       this.#cursor = start;
+      // A tab that resumes gets no snapshot: the instances it held may have changed meanwhile.
+      if (resumed && found.id !== undefined) this.instances(found.id);
       this.#hub.watch(this);
       this.pump();
     } catch {
@@ -896,6 +917,7 @@ export class FeedHub {
       { kind: "feed_poll", conn: undefined, ms: this.options.limits.feedPollMs },
       () => {
         this.poke(space);
+        this.options.polled?.();
         poll.refresh();
       },
     );
@@ -918,6 +940,13 @@ export class FeedHub {
     for (const [id, entry] of this.#watched) {
       if (space !== undefined && id !== space) continue;
       for (const socket of entry.sockets) socket.pump();
+    }
+  }
+
+  /** An instance's models changed: every open tab of a space gets its instances again. */
+  instancesChanged(): void {
+    for (const [id, entry] of this.#watched) {
+      for (const socket of entry.sockets) socket.instances(id);
     }
   }
 

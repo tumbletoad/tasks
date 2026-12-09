@@ -10,7 +10,7 @@ import { z } from "zod";
 import { USER_LIMITS } from "./limits.ts";
 import { under, type Pairs } from "./define.ts";
 import { EFFORT_KEY_MAX } from "./preferences.ts";
-import { ENDED_RUN_STATES, ROW_RUN_STATES } from "./runs.ts";
+import { ENDED_RUN_STATES, ROW_RUN_STATES, RUN_PERMISSIONS, type RunOption } from "./runs.ts";
 import { safeLine, safeName, safeText } from "./safe-text.ts";
 
 export { USER_LIMITS };
@@ -520,8 +520,18 @@ export const CompactTaskRow = z.strictObject({
     .strictObject({
       open: z.string().describe("The instance of its newest Open that was not refused").optional(),
       run: z.string().describe("The instance of its newest run").optional(),
+      model: z.string().describe("The model its newest run named").optional(),
+      effort: z.string().describe("The effort level its newest run named").optional(),
+      options: z
+        .strictObject({
+          fast: z.boolean().describe("Fast: the app's faster service").optional(),
+          ultracode: z.boolean().describe("Ultracode: Claude Code's workflows").optional(),
+        } satisfies Record<RunOption, unknown>)
+        .describe("The options its newest run switched on or off")
+        .optional(),
+      permission: z.enum(RUN_PERMISSIONS).describe("The access its newest run had").optional(),
     })
-    .describe("The agent instances it was last opened in and last ran with")
+    .describe("The agent instances it was last opened in and ran with, and what that run asked")
     .optional(),
   questions: WaitingQuestions,
   questions_more: Count.describe("How many more questions wait").optional(),

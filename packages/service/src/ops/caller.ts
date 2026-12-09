@@ -45,9 +45,14 @@ export interface Caller {
   readonly binding?: Binding;
   /**
    * The bridge's working folder as its bind frame said: a best-effort app's link launch is marked
-   * Connected only from the folder its link named. It decides nothing else.
+   * Connected only from the folder its link named.
    */
   readonly folder?: string;
+  /**
+   * Asks the caller's own process for a chunk of a file it attaches by path (`READ_FILE`): the
+   * file is read where the caller runs. Absent for the page, which uploads its files first.
+   */
+  readonly readFile?: (path: string, at: number) => Promise<unknown>;
   /**
    * Whether the caller's face shows an entry's result whole: an agent's tool text has a budget.
    * A page of search then holds only the rows it shows, so its cursor goes on from the first row

@@ -1,7 +1,7 @@
 /*
  * The window over the page. From 720 px: a fixed size, the header across the top, the heading and the
  * main column on the left with the foot fixed under it, the properties in one 336 px column on the
- * right. Only the main column and the properties scroll, each in itself, so nothing that grows
+ * right; a window that says it has no properties (a task's) is one column. Only the main column and the properties scroll, each in itself, so nothing that grows
  * moves what is being read. Below 720 px: the whole screen, one scrolling column, the header stuck
  * to the top and the foot to the bottom, the properties behind Details under the heading. A window
  * with a navigation column has it on the left instead of the properties, and on a phone shows either
@@ -69,6 +69,16 @@
   height: 100%;
 }
 
+/* One column, the text across the window's whole width: a window without properties. */
+.frame[data-columns="one"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "head"
+    "title"
+    "main"
+    "foot";
+}
+
 .frame:has(> .nav) {
   grid-template-columns: 232px minmax(0, 1fr);
   grid-template-areas:
@@ -83,7 +93,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 10px;
+  scrollbar-gutter: stable;
+  padding: 12px calc(10px - var(--k-bar)) 12px 10px;
   border-inline-end: 1px solid var(--k-line);
   background: var(--k-sunken);
 }
@@ -271,7 +282,9 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 24px 24px 56px;
+  /* Room for the bar, shown or not: the text keeps its width and ends where the foot's does. */
+  scrollbar-gutter: stable;
+  padding: 12px calc(24px - var(--k-bar)) 24px 56px;
 }
 
 .side {
@@ -279,7 +292,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px 16px 24px;
+  scrollbar-gutter: stable;
+  padding: 20px calc(16px - var(--k-bar)) 24px 16px;
   border-inline-start: 1px solid var(--k-line);
 }
 
@@ -324,6 +338,11 @@
       "foot";
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /* No properties row: the main column takes the rest, so the foot stays at the window's foot. */
+  .frame[data-columns="one"] {
+    grid-template-rows: auto auto 1fr auto;
   }
 
   .head {
@@ -378,6 +397,7 @@
 
   .nav {
     overflow: visible;
+    padding-inline-end: 10px;
     border: 0;
     background: none;
   }
@@ -407,7 +427,9 @@
     display: none;
   }
 
+  /* As tall as the thread: the frame scrolls, and the foot follows the thread's end. */
   .main {
+    min-height: auto;
     overflow: visible;
     padding: 8px 16px 20px 52px;
   }

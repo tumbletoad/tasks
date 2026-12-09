@@ -319,7 +319,9 @@ test.describe("[A7.3.12.m5-04.e2e.today] Today: its date, its numbers and its se
         // A Focus task in its window over Today.
         await row(page, tasks.star).locator('[data-part="title"]').click();
         const opened = taskWindow(page, tasks.star);
-        await expect(opened.locator("dl")).toBeVisible({ timeout: SLOW_MS });
+        await expect(opened.getByRole("group", { name: "Facts" })).toBeVisible({
+          timeout: SLOW_MS,
+        });
         await picture(page, `today-${theme}-1440-window.png`);
         expect(await axeFound(page, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
           [],

@@ -23,7 +23,7 @@ export const VERSIONS =
   "fv TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(fv)), " +
   "fp TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(fp))";
 
-const ONE_LINE = (column: string, max: number): string =>
+export const ONE_LINE = (column: string, max: number): string =>
   `CHECK (length(${column}) <= ${String(max)} AND instr(${column}, char(10)) = 0)`;
 
 /** The statements that make an empty tree space, in order. */

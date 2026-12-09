@@ -1459,9 +1459,7 @@ describe("[A5.3.12.web.undo] check-off with its hold, undo and redo, and their c
 
   test("a toast names an agent as the page does: its instance's label for each of its sessions, and Agent for one that did not say who it is", async () => {
     const w = new World([task(1)]);
-    w.instances = [
-      { key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 2 },
-    ];
+    w.instances = [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }];
     const kept = (n: number, newer_work: unknown[]) => () => ({
       result: "kept",
       commit: `op_${String(n).padStart(26, "0")}`,

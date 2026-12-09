@@ -36,6 +36,7 @@ import {
   type JSONRPCMessage,
   type Transport,
 } from "@modelcontextprotocol/server";
+import { AskedRequests } from "../local/asked.ts";
 import { EraTracker, malformedClaim, missingVersion, unsupportedVersion } from "./eras.ts";
 
 /** What the transport needs of a connection: McpChannel. */
@@ -165,6 +166,8 @@ export class ChannelTransport implements Transport {
   #heldBytes = 0;
   #closed = false;
   readonly #ended: (() => void) | undefined;
+  /** The service's own requests to the bridge. */
+  readonly #asked = new AskedRequests("ttasks:");
 
   constructor(
     channel: LineChannel,
@@ -254,6 +257,17 @@ export class ChannelTransport implements Transport {
     return this.#enqueue(JSON.stringify(out));
   }
 
+  /**
+   * Asks the bridge, as for the bytes of a file the agent attaches, while the tool call `signal`
+   * belongs to waits, and resolves with its result (local/asked.ts says when it fails).
+   */
+  ask(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    if (this.#closed) return Promise.reject(new Error("The connection closed"));
+    return this.#asked.ask((id) => {
+      void this.#enqueue(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+    }, signal);
+  }
+
   close(): Promise<void> {
     if (!this.#closed) this.#channel.close();
     this.#end();
@@ -284,6 +298,13 @@ export class ChannelTransport implements Transport {
     } catch {
       this.#report("not_a_message");
       this.#malformed(line);
+      return;
+    }
+    if (
+      !("method" in message) &&
+      "id" in message &&
+      this.#asked.answered(message.id, "result" in message ? { value: message.result } : undefined)
+    ) {
       return;
     }
     if ("method" in message && "id" in message && isId(message.id)) {
@@ -317,7 +338,7 @@ export class ChannelTransport implements Transport {
       return;
     }
     if (isObject(value)) {
-      // A response (the endpoint asks nothing) or a notification gets no answer, even malformed.
+      // A response or a notification gets no answer, even malformed.
       if (Object.hasOwn(value, "result") || Object.hasOwn(value, "error")) return;
       if (typeof value["method"] === "string" && !Object.hasOwn(value, "id")) return;
     }
@@ -479,6 +500,7 @@ export class ChannelTransport implements Transport {
     this.#heldBytes = 0;
     this.#inFlight.clear();
     this.#inFlightBytes = 0;
+    this.#asked.close();
     for (const item of this.#queue.splice(0)) item.sent();
     this.#queuedBytes = 0;
     try {

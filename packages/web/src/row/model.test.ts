@@ -47,16 +47,14 @@ const CX: Instance = {
   key: "cx",
   app: "Codex",
   label: "Codex · work",
-  glyph: "Cx",
-  ring: 6,
+  target: "codex-cli",
   route: "terminal",
 };
 const CC: Instance = {
   key: "cc",
   app: "Claude Code",
   label: "Claude Code · work",
-  glyph: "Cc",
-  ring: 2,
+  target: "claude-cli",
   route: "terminal",
 };
 
@@ -100,7 +98,7 @@ function read(model: RowModel) {
     priority: model.priority,
     starred: model.starred,
     tile: model.launch.state,
-    glyph: model.launch.instance?.glyph,
+    target: model.launch.instance?.target,
     description: model.description.map(say),
   };
 }
@@ -126,7 +124,7 @@ describe("[A5.3.6.web.render-row] renderRow, one case per view", () => {
       priority: 1,
       starred: false,
       tile: "ready",
-      glyph: "Cx",
+      target: "codex-cli",
       description: [
         "Brightside Bikes",
         "due Tuesday 17 November",

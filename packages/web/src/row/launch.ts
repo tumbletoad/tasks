@@ -1,7 +1,16 @@
 // The launch tile: which state it shows for the effective instance, and what a click
 // on it does. Pure, so every state is a unit test.
-import type { Busy } from "../api.ts";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import type { Busy, Run } from "../api.ts";
+import {
+  DEFAULT_RUN_PERMISSION,
+  RUN_OPTIONS,
+  type Instance,
+  type LastUsed,
+  type RunOption,
+  type RunOptions,
+  type RunPermission,
+} from "@ttasks/contracts/runs";
+import type { MessageId } from "../i18n/intl.tsx";
 import type { TaskRow } from "@ttasks/client/store";
 
 /**
@@ -224,6 +233,176 @@ export const agentFor = (
     list.find((i) => i.key === last?.[kind]);
   return found(task.last) ?? found(space) ?? list[0];
 };
+
+/**
+ * What a Run starts: an instance, the model and effort level it names, if any, the options it
+ * switches and its access. The access is always named, the default as the service stores it, so
+ * the same Run is the same text before and after the service recorded it (`runAsked`).
+ */
+export interface RunChoice {
+  readonly instance: Instance;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+  readonly options?: RunOptions | undefined;
+  readonly permission: RunPermission;
+}
+
+/**
+ * The options of `options` that `model` of `instance` offers: a model its list knows offers only
+ * those its entry names. While the model or its list is not known, they stay as they are.
+ */
+function optionsFor(
+  instance: Instance,
+  model: string | undefined,
+  options: RunOptions | undefined,
+): { options?: RunOptions } {
+  const listed = model === undefined ? undefined : instance.models?.find((m) => m.id === model);
+  const offered = listed === undefined ? undefined : (listed.options ?? {});
+  const kept =
+    offered === undefined || options === undefined
+      ? options
+      : Object.fromEntries(Object.entries(options).filter(([key]) => Object.hasOwn(offered, key)));
+  return kept === undefined || Object.keys(kept).length === 0 ? {} : { options: kept };
+}
+
+/**
+ * What of `last` `instance` still offers. A model its known list no longer has goes, with its
+ * effort and options, and the run takes the app's default; while the list is not known, the model
+ * stays.
+ */
+function stillOffered(
+  instance: Instance,
+  last: LastUsed | undefined,
+): Omit<RunChoice, "instance" | "permission"> {
+  const { model, effort, options } = last ?? {};
+  if (model === undefined) {
+    return { ...(effort === undefined ? {} : { effort }), ...optionsFor(instance, model, options) };
+  }
+  if (instance.models === undefined) {
+    return {
+      model,
+      ...(effort === undefined ? {} : { effort }),
+      ...optionsFor(instance, model, options),
+    };
+  }
+  const offered = instance.models.find((m) => m.id === model);
+  if (offered === undefined) return {};
+  return {
+    model,
+    ...(effort !== undefined && offered.efforts?.includes(effort) ? { effort } : {}),
+    ...optionsFor(instance, model, options),
+  };
+}
+
+/**
+ * The choice a pick in Run's menu makes from `choice`: another instance or model, keeping the
+ * access, and the options the new model offers.
+ */
+export const picked = (choice: RunChoice, instance: Instance, model?: string): RunChoice => ({
+  instance,
+  ...(model === undefined ? {} : { model }),
+  ...optionsFor(instance, model, choice.options),
+  permission: choice.permission,
+});
+
+/**
+ * What Run starts without a choice, of the instances in `list`: the instance with the model and
+ * effort the task's last run named, else the space's last run here, else the first instance on
+ * the app's default (`agentFor`). The access is the task's last run's, whichever instance it ran
+ * on, else the space's last run's, else the default: a run never has more than the person last
+ * chose.
+ */
+export function runFor(
+  list: readonly Instance[],
+  task: { readonly last?: LastUsed },
+  space: LastUsed,
+): RunChoice | undefined {
+  const instance = agentFor(list, "run", task, space);
+  if (instance === undefined) return undefined;
+  const from = [task.last, space].find((last) => last?.run === instance.key);
+  return {
+    instance,
+    ...stillOffered(instance, from),
+    permission: task.last?.permission ?? space.permission ?? DEFAULT_RUN_PERMISSION,
+  };
+}
+
+/**
+ * What answers a run's question: a run as the one that asked, with its model, effort, options and
+ * access, so an answer never runs with more access than the question did.
+ */
+export const replyChoice = (
+  instance: Instance,
+  { model, effort, options, permission }: Pick<Run, "model" | "effort" | "options" | "permission">,
+): RunChoice => ({ instance, model, effort, options, permission });
+
+/** The last choice after the service took a run of `choice`: its Open stays. */
+export const afterRun = (
+  { open }: LastUsed,
+  { instance, model, effort, options, permission }: RunChoice,
+): LastUsed => ({
+  ...(open === undefined ? {} : { open }),
+  run: instance.key,
+  ...(model === undefined ? {} : { model }),
+  ...(effort === undefined ? {} : { effort }),
+  ...(options === undefined ? {} : { options }),
+  permission,
+});
+
+/** Whether two last choices are the same, field by field. */
+export const sameLast = (a: LastUsed, b: LastUsed): boolean =>
+  a.open === b.open &&
+  a.run === b.run &&
+  a.model === b.model &&
+  a.effort === b.effort &&
+  a.permission === b.permission &&
+  RUN_OPTIONS.every((option) => a.options?.[option] === b.options?.[option]);
+
+/** Whether a change of the feed is a run that was queued: the space's last choice may follow it. */
+export const startsRun = (change: { readonly type: string; readonly created: boolean }): boolean =>
+  change.type === "run" && change.created;
+
+/** What a person reads for each access level of a run: its name, and what it lets the run do. */
+export const ACCESS_WORDS: Readonly<
+  Record<RunPermission, { readonly name: MessageId; readonly tip: MessageId }>
+> = {
+  "full-access": { name: "run.access.full", tip: "run.access.fullTip" },
+  "auto-edit": { name: "run.access.edits", tip: "run.access.editsTip" },
+  "read-only": { name: "run.access.read", tip: "run.access.readTip" },
+};
+
+/**
+ * The values the words of a run's access and options take for `instance`: its app, as a tip that
+ * differs by app selects it (`claude`, `codex`).
+ */
+export const wordsFor = (instance: Instance | undefined): { readonly app: string } => ({
+  app: instance?.target.replace(/-cli$/u, "") ?? "",
+});
+
+/** What a person reads for each option of a run: its name, and what it does. */
+export const OPTION_WORDS: Readonly<
+  Record<RunOption, { readonly name: MessageId; readonly tip: MessageId }>
+> = {
+  fast: { name: "run.option.fast", tip: "run.option.fastTip" },
+  ultracode: { name: "run.option.ultracode", tip: "run.option.ultracodeTip" },
+};
+
+/** What the service is asked to run of a choice (`Api.startRun`'s agent). */
+export const runAgent = ({ instance, model, effort, options, permission }: RunChoice) => ({
+  instance: instance.key,
+  model,
+  effort,
+  options,
+  permission,
+});
+
+/** A choice and the person's words as one text: the same text again is the same Run. */
+export const runAsked = (choice: RunChoice, text: string | undefined): string =>
+  JSON.stringify([runAgent(choice), text ?? ""]);
+
+/** The model of a choice as its instance names it: its name in the list, else as given. */
+export const modelName = (instance: Instance | undefined, model: string): string =>
+  instance?.models?.find((m) => m.id === model)?.name ?? model;
 
 /**
  * Why an instance refused the last Open the page asked of it, by its key: the service's code, such

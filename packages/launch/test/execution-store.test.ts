@@ -5,7 +5,7 @@ import { cutRunText, normaliseRunText, RUN_LIMITS } from "@ttasks/contracts/runs
 import { storageNormaliseText, type LaunchSpace, type WorkerLaunchSpace } from "@ttasks/testkit";
 import { describe, expect, test } from "vitest";
 import { isLaunchRef, launchRefCheck, REF_ALPHABET } from "@ttasks/contracts/launches";
-import { decodeLaunch, SpaceExecutionStore } from "../src/space-store.ts";
+import { decodeLaunch, decodeRun, SpaceExecutionStore } from "../src/space-store.ts";
 import { ExecutionRefused } from "../src/store.ts";
 import { executionStoreContract } from "./execution-store-contract.ts";
 import { runStoreContract } from "./run-store-contract.ts";
@@ -197,6 +197,51 @@ describe("[A4.5.execution-store.contract] a launch row read back from the space"
     ]) {
       expect(() => decodeLaunch(damaged)).toThrow(/invalid/);
     }
+  });
+});
+
+describe("[A4.5.execution-store.contract] a run row read back from the space", () => {
+  const row = {
+    id: "ru_0000000000000000000000000a",
+    node_id: "t_0000000000000000000000000b",
+    session_id: null,
+    instance_id: "claude-work",
+    machine_id: "m_0000000000000000000000000c",
+    adapter: "claude-print",
+    request: "Look into the export.",
+    spec: {
+      brief_hash: "f".repeat(64),
+      limits: { max_turns: 50 },
+      permission: "auto-edit",
+      model: "model-large",
+      effort: "high",
+    },
+    state: "queued",
+    reason: null,
+    attempt: 1,
+    evidence: {},
+    at: { queued: 1 },
+    result: null,
+    queued_at: 1,
+    started_at: null,
+    ended_at: null,
+    version: 1,
+  };
+
+  test("a model or an effort level that would not pass as one argument is a damaged row", () => {
+    expect(decodeRun(row)).toMatchObject({ model: "model-large", effort: "high" });
+    for (const spec of [
+      { ...row.spec, model: "--dangerous" },
+      { ...row.spec, effort: "two words" },
+      { ...row.spec, model: 7 },
+      { ...row.spec, options: { turbo: true } },
+      { ...row.spec, options: { fast: 1 } },
+    ]) {
+      expect(() => decodeRun({ ...row, spec })).toThrow(/invalid/);
+    }
+    expect(decodeRun({ ...row, spec: { ...row.spec, options: { fast: true } } })).toMatchObject({
+      options: { fast: true },
+    });
   });
 });
 

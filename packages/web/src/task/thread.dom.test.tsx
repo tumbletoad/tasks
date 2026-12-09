@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { Receipt, ReceiptState, Run } from "../api.ts";
 import { I18n } from "../i18n/intl.tsx";
-import type { DetailLog, DetailNote } from "./detail.ts";
+import type { DetailLog, DetailNote, TaskChange } from "./detail.ts";
 import { Thread, type EntryEdit } from "./Thread.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,8 +20,7 @@ const CLAUDE: Instance = {
   key: "claude",
   app: "Claude Code",
   label: "Claude Code · work",
-  glyph: "Cc",
-  ring: 1,
+  target: "claude-cli",
   route: "terminal",
 };
 
@@ -78,6 +77,9 @@ function render(
     onRemove?: (note: DetailNote) => void;
     log?: readonly DetailLog[];
     edit?: EntryEdit;
+    changes?: readonly TaskChange[];
+    partial?: boolean;
+    readSince?: number;
   } = {},
 ): void {
   act(() => {
@@ -220,8 +222,7 @@ describe("[A4.3.4.1.t3.open] a T3 Code launch's entry brings its thread up in T3
                 key: "t3",
                 app: "T3 Code",
                 label: "T3 Code",
-                glyph: "T3",
-                ring: 2,
+                target: "t3",
                 route: "t3-mcp",
               },
             ]}
@@ -345,13 +346,12 @@ describe("[A5.while-away.web.thread-older] Earlier shows what the page holds, th
 });
 
 describe("[A5.web.actor-names] the thread names an agent as the person knows it, from the labels real connections record", () => {
-  test("a note of a launched session and a log entry of the instance's tools by its label and monogram, a shell's as Agent, and who corrected one", () => {
+  test("a note of a launched session and a log entry of the instance's tools by its label and app mark, a shell's as Agent, and who corrected one", () => {
     const codex: Instance = {
       key: "codex-work",
       app: "Codex",
       label: "Codex · work",
-      glyph: "Cx",
-      ring: 4,
+      target: "codex-cli",
     };
     const session = "agent:codex-work:se_0123456789abcdefghjkmnpq";
     const notes: DetailNote[] = [
@@ -379,15 +379,15 @@ describe("[A5.web.actor-names] the thread names an agent as the person knows it,
     });
     expect(
       entries().map((e) => [
-        e.querySelector("[aria-hidden='true']")?.textContent,
-        e.dataset["ring"],
+        e.querySelector("[data-mark]")?.getAttribute("data-mark") ??
+          e.querySelector("[aria-hidden='true']")?.textContent,
         e.querySelector("[dir='auto']")?.textContent,
         e.querySelector("[data-part='edited']")?.textContent,
       ]),
     ).toEqual([
-      ["Cx", "4", "Codex · work", undefined],
-      ["A", undefined, "Agent", undefined],
-      ["Cx", "4", "Codex · work", "edited by Codex · work"],
+      ["openai", "Codex · work", undefined],
+      ["A", "Agent", undefined],
+      ["openai", "Codex · work", "edited by Codex · work"],
     ]);
     expect(host.textContent).not.toContain("agent:");
   });
@@ -661,6 +661,7 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     answer: "The export drops the time zone.",
     answer_final: true,
     answer_cut: false,
+    permission: "full-access",
     version: 6,
     ...patch,
   });
@@ -684,6 +685,46 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     });
   };
   const buttons = () => [...host.querySelectorAll<HTMLElement>("[data-part='run-continue']")];
+
+  test("[M6.page.run-given] a run's line names what it was given beyond its model: fast, ultracode, an access short of full", () => {
+    const models = [{ id: "model-large", name: "Large" }];
+    act(() => {
+      root ??= createRoot(host);
+      root.render(
+        <I18n>
+          <Thread
+            notes={[]}
+            log={[]}
+            receipts={[]}
+            runs={[
+              run({
+                model: "model-large",
+                effort: "low",
+                // Asked standard, the program said it ran fast: the line says what it said.
+                options: { fast: false, ultracode: true },
+                fast: true,
+                permission: "read-only",
+              }),
+              run({ id: "ru_00r5mfcw5rfzxb9enb2vg50z3h", permission: "auto-edit" }),
+              run({ id: "ru_00r5mfcw5rfzxb9enb2vg50z3j" }),
+            ]}
+            instances={[{ ...CLAUDE, models }]}
+            partial={false}
+            onStop={() => undefined}
+            onContinue={() => undefined}
+          />
+        </I18n>,
+      );
+    });
+    const text = host.textContent;
+    expect(text).toContain("background run on Large, low effort, fast, ultracode, read only");
+    expect(text).toContain("background run, edits only");
+    expect(text).not.toContain("full access");
+    // Hovering the line says what each did.
+    const tips = [...host.querySelectorAll("span[title]")].map((s) => s.getAttribute("title"));
+    expect(tips).toContainEqual(expect.stringContaining("runs no command and changes no file"));
+    expect(tips).toContainEqual(expect.stringMatching(/^The app's faster service.*workflows/u));
+  });
 
   test("an ended run's Continue opens it in the run's instance; a working one offers Stop and continue beside Stop", () => {
     const pressed: [string, string][] = [];
@@ -722,5 +763,114 @@ describe("[M6.page.run-continue] a run that holds its agent's conversation offer
     expect(buttons()).toEqual([]);
     draw([run({ instance: "gone", resumable: true })], () => undefined);
     expect(buttons()).toEqual([]);
+  });
+});
+
+describe("[A5.task.changes.web.thread] small lines say who made the task and who changed it", () => {
+  const change = (
+    what: TaskChange["what"],
+    by: string,
+    minutes: number,
+    name?: string,
+    to?: string,
+  ): TaskChange => ({
+    at: new Date(AT + minutes * 60_000).toISOString(),
+    by,
+    what,
+    ...(name === undefined ? {} : { name }),
+    ...(to === undefined ? {} : { to }),
+  });
+  /** Each small line as it reads: who, what, and when. */
+  const lines = () =>
+    entries()
+      .filter((e) => e.dataset["entry"] === "change")
+      .map((e) => [...(e.querySelector("p")?.children ?? [])].map((part) => part.textContent));
+
+  test("the first line says who made the task and when: the person, an agent by its name, or the import", () => {
+    render([], [], undefined, { changes: [change("created", "user", 0)] });
+    expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
+    render([], [], undefined, { changes: [change("created", "agent:claude:se_1", 0)] });
+    expect(lines()).toEqual([["Claude Code · work", "created this task", "Nov 12"]]);
+    render([], [], undefined, { changes: [change("created", "import", 0)] });
+    expect(lines()).toEqual([["Import", "created this task", "Nov 12"]]);
+  });
+
+  test("one actor's changes with nothing between them are one line at the last time; a note between keeps them apart", () => {
+    const changes = [
+      change("created", "agent:claude", 0),
+      change("brief", "agent:claude", 1),
+      change("description", "agent:claude", 2),
+      change("source", "agent:claude", 3),
+      change("source", "agent:claude", 3),
+      change("title", "user", 4),
+      change("page", "user", 5, "Request rules"),
+      change("moved", "user", 6, "Home", "Lumen"),
+      change("brief", "agent:claude", 8),
+    ];
+    render([note("n1", "Fixture note", [], AT + 7 * 60_000)], [], undefined, { changes });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual([
+      "change",
+      "change",
+      "change",
+      "note",
+      "change",
+    ]);
+    expect(lines()).toEqual([
+      ["Claude Code · work", "created this task", "Nov 12"],
+      ["Claude Code · work", "changed the brief and the description and added 2 sources", "Nov 12"],
+      [
+        "You",
+        "changed the title, added the page Request rules, and moved it from Home to Lumen",
+        "Nov 12",
+      ],
+      ["Claude Code · work", "changed the brief", "Nov 12"],
+    ]);
+    const merged = entries()[1]?.querySelector("time")?.getAttribute("datetime");
+    expect(merged).toBe(new Date(AT + 3 * 60_000).toISOString());
+  });
+
+  test("moves that follow each other say where the first began and the last ended, and none when that is one place", () => {
+    const there = [
+      change("created", "user", 0),
+      change("moved", "user", 1, "Home", "Lumen"),
+      change("moved", "user", 2, "Lumen", "Garden"),
+    ];
+    render([], [], undefined, { changes: there });
+    expect(lines()).toEqual([
+      ["You", "created this task", "Nov 12"],
+      ["You", "moved it from Home to Garden", "Nov 12"],
+    ]);
+    const back = [...there.slice(0, 2), change("moved", "user", 2, "Lumen", "Home")];
+    render([], [], undefined, { changes: back });
+    expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
+    // A note between two moves keeps them apart: each says its own.
+    render([note("n1", "Fixture note", [], AT + 90_000)], [], undefined, { changes: there });
+    expect(lines().slice(1)).toEqual([
+      ["You", "moved it from Home to Lumen", "Nov 12"],
+      ["You", "moved it from Lumen to Garden", "Nov 12"],
+    ]);
+  });
+
+  test("while older entries are still to be read, the changes among them wait, so a line shown never takes in more", () => {
+    const changes = [
+      change("created", "user", 0),
+      change("title", "user", 3),
+      change("brief", "user", 6),
+      change("title", "user", 9),
+    ];
+    const read = [note("n7", "Fixture note", [], AT + 5 * 60_000)];
+    // Notes and log entries are whole from the note on: the title before it waits for the read
+    // that reaches back to it, and the two changes after it are one line, before and after.
+    render(read, [], undefined, { changes, partial: true, readSince: AT + 5 * 60_000 });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual(["note", "change"]);
+    expect(lines()).toEqual([["You", "changed the title and the brief", "Nov 12"]]);
+    render(read, [], undefined, { changes, partial: false });
+    expect(entries().map((e) => e.dataset["entry"])).toEqual([
+      "change",
+      "change",
+      "note",
+      "change",
+    ]);
+    expect(lines().at(-1)).toEqual(["You", "changed the title and the brief", "Nov 12"]);
   });
 });

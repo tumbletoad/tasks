@@ -24,7 +24,7 @@ import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { starChange, statusChange, triageChange } from "../edit/change.ts";
 import { useEditState, useEdits } from "../edit/useEdits.ts";
-import { askFor, savedWords } from "../task/composer.ts";
+import { askFor } from "../task/composer.ts";
 import {
   areaSlots,
   groupTasks,
@@ -40,9 +40,14 @@ import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
 import { TaskWindow } from "../task/TaskWindow.tsx";
 import {
+  afterRun,
   busyByTask,
   folderRefusal,
   MARKER_REASONS,
+  runAgent,
+  runAsked,
+  sameLast,
+  startsRun,
   type BusyOf,
   type Cannot,
   type FolderRefusal,
@@ -241,7 +246,7 @@ export function TaskList({
   /** The agents the space last opened a task in and ran one with here: Open's and Run's default. */
   const [last, setLast] = useState<LastUsed>({});
   const used = useCallback((next: LastUsed) => {
-    setLast((before) => (before.open === next.open && before.run === next.run ? before : next));
+    setLast((before) => (sameLast(before, next) ? before : next));
   }, []);
   /** Why an instance refused its last Open from here: its menu item says so until one goes through. */
   const [cannot, setCannot] = useState<Cannot>(new Map());
@@ -482,12 +487,15 @@ export function TaskList({
 
   // A launch event refreshes what busies the agent apps, for every row, and the receipts of its
   // task, which the tab follows from then on: a tile mirrors a launch made in another tab or at the
-  // terminal. A run event refreshes the runs of a task the tab follows: every tab, and a reload,
+  // terminal. A new run refreshes the space's last choice with them, so Run follows a run started
+  // elsewhere. A run event refreshes the runs of a task the tab follows: every tab, and a reload,
   // shows a run as the service has it. A fresh snapshot refreshes all.
   useEffect(
     () =>
       live.onChanges(({ changes, reset }) => {
-        if (reset || changes.some((change) => change.type === "launch")) loadBusy();
+        if (reset || changes.some((change) => change.type === "launch" || startsRun(change))) {
+          loadBusy();
+        }
         const named = new Set<string>(reset ? watched.current : []);
         const ran = new Set<string>(reset ? watched.current : []);
         for (const change of changes) {
@@ -899,21 +907,19 @@ export function TaskList({
       // Open (`launch.open`). A link whose app may drop the brief (Claude Desktop, the Codex
       // app) puts it on the clipboard too.
       // A folder whose marker says it may be another one opens only when the person says so: the
-      // toast asks, and its action opens it there and marks it. The composer's words stay in its
-      // field until then. Once the service saved them on the task the field clears, as for Note.
-      // An Open without an answer may have saved them and opened: until the service answers, the
-      // same Open (task, instance and what it carries, "Open anyway" included) carries the same
-      // request ID, also after a reload and from another tab, so it neither saves the words twice
-      // nor opens a second window. An Open the service answers with a session that already runs
+      // toast asks, and its action opens it there and marks it. An Open without an answer may have
+      // opened: until the service answers, the same Open (task, instance and what it carries,
+      // "Open anyway" included) carries the same request ID, also after a reload and from another
+      // tab, so it does not open a second window. An Open the service answers with a session that already runs
       // starts nothing: the read of busy shows it Running.
       open: (
         task: TaskRow,
         instance: Instance,
-        { text, draft, request, another = false, run }: OpenWith = {},
+        { request, another = false, run }: OpenWith = {},
       ) => {
         const key = `open\n${task.id}\n${instance.key}`;
         const name = openName(live.spaceId ?? "", task.id, instance.key);
-        const asked = openAsked(another, text, request, run);
+        const asked = openAsked(another, request, run);
         const launch = (markFolder: boolean): Promise<Receipt | undefined> => {
           watched.current.add(task.id);
           const id = unansweredOpens.idFor(name, asked);
@@ -921,7 +927,6 @@ export function TaskList({
             .openLaunch(task.id, instance.key, id, {
               markFolder,
               another,
-              ...(text === undefined ? {} : { text }),
               ...(request === undefined ? {} : { request }),
               ...(run === undefined ? {} : { run }),
             })
@@ -931,10 +936,6 @@ export function TaskList({
               refuse(task.id, undefined);
               shown(task, receipt);
               loadBusy();
-              const space = live.spaceId;
-              if (text !== undefined && space !== undefined && opened.note !== undefined) {
-                savedWords(space, task.id, draft ?? text);
-              }
               return (await answers.opened(opened, instance)) ? receipt : undefined;
             })
             .catch((error: unknown) => {
@@ -990,13 +991,10 @@ export function TaskList({
       },
       // Copy: the pointer brief, as a launch of its own whose reference an agent redeems.
       // Shift+Copy: the context pack, for an app without the tools.
-      copy: (task, pack = false, text) => {
+      copy: (task, pack = false) => {
         watched.current.add(task.id);
         return api
-          .openLaunch(task.id, undefined, requestId(), {
-            pack,
-            ...(text === undefined ? {} : { text }),
-          })
+          .openLaunch(task.id, undefined, requestId(), { pack })
           .then(({ receipt, copy }) => {
             shown(task, receipt);
             return copy === undefined ? false : toClipboard(copy, pack);
@@ -1030,21 +1028,19 @@ export function TaskList({
       // answer, or with the service's internal failure, the run may have been queued: until the
       // service answers it, also after a reload, the same Run carries the same request ID, so the
       // service gives that run back instead of starting a second.
-      run: (task, instance, text) => {
+      run: (task, choice, text) => {
         watched.current.add(task.id);
-        const asked = `${instance.key}\n${text ?? ""}`;
+        const { instance } = choice;
         const name = runName(live.spaceId ?? "", task.id);
-        const id = unansweredRuns.idFor(name, asked);
+        const id = unansweredRuns.idFor(name, runAsked(choice, text));
         return api
-          .startRun(task.id, instance.key, id, text)
+          .startRun(task.id, runAgent(choice), id, text)
           .then((run) => {
             const again = unansweredRuns.again(name, id);
             unansweredRuns.answered(name, id);
             refuse(task.id, undefined);
             showRun(task.id, run);
-            setLast((before) =>
-              before.run === instance.key ? before : { ...before, run: instance.key },
-            );
+            setLast((before) => afterRun(before, choice));
             // A press again answered with a run that already ended: that request was taken
             // before. The words stay, and the next press is a new run.
             if (again && run.ended_at !== null) {
@@ -1220,6 +1216,7 @@ export function TaskList({
           id={showingRow.id}
           name={showingRow.ref}
           onClose={closeWindow}
+          oneColumn
         >
           <TaskWindow
             key={showingRow.id}

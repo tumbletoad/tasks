@@ -106,8 +106,6 @@ interface DetectRule {
 export interface TargetDef {
   readonly id: BuiltInTargetId;
   readonly label: string;
-  /** Neutral monogram; no vendor logos. */
-  readonly glyph: string;
   /** Primary first, then fallbacks. */
   readonly routes: readonly RouteDef[];
   readonly instances: "per-home" | "single";
@@ -152,7 +150,6 @@ export const CATALOGUE: readonly TargetDef[] = [
   {
     id: "t3",
     label: "T3 Code",
-    glyph: "T3",
     routes: [
       {
         kind: "t3-mcp",
@@ -184,7 +181,6 @@ export const CATALOGUE: readonly TargetDef[] = [
   {
     id: "claude-cli",
     label: "Claude Code",
-    glyph: "Cc",
     routes: [
       {
         // `--prefill` puts the brief in Claude Code's prompt box unsent: the person picks the model
@@ -296,7 +292,6 @@ export const CATALOGUE: readonly TargetDef[] = [
   {
     id: "codex-cli",
     label: "Codex",
-    glyph: "Cx",
     routes: [
       {
         // Codex has no way to start with a prompt in its box unsent: the brief is its first turn.
@@ -363,7 +358,6 @@ export const CATALOGUE: readonly TargetDef[] = [
   {
     id: "claude-desktop",
     label: "Claude Desktop",
-    glyph: "Cd",
     routes: [
       {
         kind: "link",
@@ -388,7 +382,6 @@ export const CATALOGUE: readonly TargetDef[] = [
   {
     id: "codex-app",
     label: "Codex app",
-    glyph: "Ca",
     routes: [
       {
         kind: "link",
@@ -414,7 +407,6 @@ export const CATALOGUE: readonly TargetDef[] = [
   {
     id: "clipboard",
     label: "Copy",
-    glyph: "Cp",
     routes: [
       {
         kind: "clipboard",

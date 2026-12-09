@@ -45,6 +45,7 @@ import {
 } from "@ttasks/contracts";
 import { sessionRecord } from "@ttasks/contracts/launches";
 import { byOf, FIND_TASK } from "./errors.ts";
+import { filesOf } from "./node-notes.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
 import {
   AREA_ID,
@@ -328,11 +329,21 @@ export const noteOf = (row: Row) => {
     text: text(row["body"]),
     ...editedOf(row["edited"]),
     ...(launches.length === 0 ? {} : { request_for: launches }),
+    ...filesOf(row["files"]),
     ...(typeof row["deleted_at"] === "number"
       ? { removed: { at: iso(row["deleted_at"]), by: text(row["removed_by"]) } }
       : {}),
   };
 };
+
+/** A row of a task's changes (tree-read.ts `changes`) as the digest gives it to the person. */
+export const changeOf = (row: Row) => ({
+  at: iso(row["at"]),
+  by: text(row["actor"]),
+  what: text(row["what"]),
+  ...(typeof row["name"] === "string" ? { name: row["name"] } : {}),
+  ...(typeof row["place"] === "string" ? { to: row["place"] } : {}),
+});
 
 function requestFor(value: unknown): { launch: string; instance: string }[] {
   let list: unknown;
@@ -358,6 +369,7 @@ export const logOf = (row: Row) => ({
   at: iso(row["created_at"]),
   text: text(row["body"]),
   ...editedOf(row["edited"]),
+  ...filesOf(row["files"]),
 });
 
 /** An entry's `edited`, from its EDITED column: none for words as they were written. */
@@ -451,6 +463,8 @@ export interface TaskRead {
   /** A tree task's subtasks, the open ones first: at most SUBTASKS, and how many in all. */
   readonly subtasks?: { readonly rows: readonly Row[]; readonly total: number };
   readonly history: Row[];
+  /** Its creation and changes as its thread shows them, oldest first: none unless asked for. */
+  readonly changes: Row[];
   /** The task's own learnings in their order, each with its rank among all of them (`key`). */
   readonly learnings: readonly { readonly key: number; readonly text: string }[];
   /** How many of each the task holds in all. */

@@ -137,6 +137,8 @@ interface Flow {
   limit: TimeLimit | undefined;
   /** The answer last saved while the agent works, so the limit can be saved with it. */
   said: SavedAnswer | undefined;
+  /** The model the agent reported first: evidence keeps one value. */
+  modelSeen: boolean;
   readonly abort: AbortController;
   done: Promise<RunRecord | undefined>;
 }
@@ -525,6 +527,7 @@ export class RunHost {
       session: undefined,
       limit: undefined,
       said: undefined,
+      modelSeen: false,
       abort,
       done: Promise.resolve(undefined),
     };
@@ -854,10 +857,22 @@ export class RunHost {
       flow.said = { text: event.text, final: event.final, cut: event.cut };
       this.#saveAnswer(flow, flow.said);
     } else if (event.kind === "native-id") {
-      void this.#machine.evidence(flow.id, { native_id: event.id }).catch((error: unknown) => {
-        this.#failed("evidence", error);
+      this.#evidence(flow, { native_id: event.id });
+    } else if (event.kind === "model" && !flow.modelSeen) {
+      flow.modelSeen = true;
+      const { model, effort, fast } = event;
+      this.#evidence(flow, {
+        model,
+        ...(effort === null ? {} : { effort }),
+        ...(fast === null ? {} : { fast: fast ? "on" : "off" }),
       });
     }
+  }
+
+  #evidence(flow: Flow, evidence: RunEvidence): void {
+    void this.#machine.evidence(flow.id, evidence).catch((error: unknown) => {
+      this.#failed("evidence", error);
+    });
   }
 
   /** Saves an answer of the run, with the time limit that ended its work once one fired. */

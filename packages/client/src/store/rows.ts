@@ -756,7 +756,8 @@ function cursorOf(value: unknown): Cursor | undefined {
     : undefined;
 }
 
-function instancesOf(value: unknown): Instance[] {
+/** The agent instances a feed message names, each checked by its shape. */
+export function instancesOf(value: unknown): Instance[] {
   if (!Array.isArray(value)) return [];
   return value.filter(
     (i): i is Instance =>
@@ -764,9 +765,9 @@ function instancesOf(value: unknown): Instance[] {
       isString(i["key"]) &&
       isString(i["app"]) &&
       isString(i["label"]) &&
-      isString(i["glyph"]) &&
-      typeof i["ring"] === "number" &&
-      isString(i["route"]),
+      isString(i["target"]) &&
+      // One that cannot be opened here is still listed when it runs: Run offers it.
+      (isString(i["route"]) || (i["route"] === undefined && i["runs"] === true)),
   );
 }
 

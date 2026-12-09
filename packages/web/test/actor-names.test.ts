@@ -9,9 +9,7 @@ import en from "../src/i18n/en.json" with { type: "json" };
 
 const CATALOGUE: Readonly<Record<string, string>> = en;
 const t = (id: string): string => CATALOGUE[id] ?? id;
-const instances = [
-  { key: "codex-work", app: "Codex", label: "Codex · work", glyph: "Cx", ring: 3 },
-];
+const instances = [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }];
 
 describe("[A5.web.actor-names] the page names an agent by its instance's label, never by its stored label", () => {
   test("a launched session, a tools connection, a shell, a hand-made entry, an instance the page does not list, the person and an import", () => {
@@ -45,13 +43,16 @@ describe("[A5.web.actor-names] the page names an agent by its instance's label, 
       "you",
       "the import",
     ]);
-    // The mark beside the name follows it: the instance's monogram and ring, else its initials.
-    expect(actorShown(session, instances, t)).toEqual({ who: "Codex · work", mark: "Cx", ring: 3 });
+    // The mark beside the name follows it: the instance's app, else its initials.
+    expect(actorShown(session, instances, t)).toMatchObject({
+      who: "Codex · work",
+      mark: { target: "codex-cli", app: "Codex" },
+    });
     expect(actorShown("agent:claude-home", instances, t)).toEqual({
       who: "claude-home",
-      mark: "CH",
+      mark: { letters: "CH" },
     });
-    expect(actorShown(shell, instances, t)).toEqual({ who: "Agent", mark: "A" });
+    expect(actorShown(shell, instances, t)).toEqual({ who: "Agent", mark: { letters: "A" } });
   });
 
   test("a change whose author the page does not know names no one, and never an agent", () => {

@@ -7,6 +7,7 @@ export * from "./framing.ts";
 export * from "./jcs.ts";
 export * from "./messages.ts";
 export * from "./proofs.ts";
+export * from "./read-file.ts";
 export {
   connect,
   openLines,

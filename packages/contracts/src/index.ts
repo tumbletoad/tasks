@@ -4,6 +4,7 @@ export * from "./a1-errors.ts";
 export type * from "./about.ts";
 export * from "./define.ts";
 export * from "./errors.ts";
+export * from "./files.ts";
 export * from "./http.ts";
 export * from "./user-only.ts";
 export * from "./operations.ts";
@@ -38,6 +39,7 @@ export {
   REQUEST_CHARS,
   SUBTASKS,
   REQUEST_LAUNCHES,
+  TASK_CHANGES,
   TaskGetResult,
 } from "./entries/task-get.ts";
 export { TaskReopenResult } from "./entries/task-reopen.ts";

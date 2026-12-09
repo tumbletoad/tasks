@@ -193,7 +193,7 @@ test.describe("[A5.while-away.e2e.older] a long thread reads back to its first e
       });
     }
     const row = await openTask(page, world, ref);
-    const thread = row.getByRole("list", { name: "Notes, log, sessions and runs" });
+    const thread = row.getByRole("list", { name: "Updates" });
     await expect(thread).toContainText(`Note ${String(NOTES)}:`, { timeout: SLOW_MS });
     await row.locator('[data-part="earlier"]').click();
     const older = row.getByRole("button", { name: "Older entries" });
@@ -209,7 +209,11 @@ test.describe("[A5.while-away.e2e.older] a long thread reads back to its first e
     await expect(row.locator('[data-part="earlier"]')).toHaveCount(0);
     const kept = thread.locator(`li[data-entry-key="${String(was)}"]`);
     expect(Math.abs(((await kept.boundingBox())?.y ?? 0) - (at ?? 0))).toBeLessThanOrEqual(2);
-    await expect(kept.locator("..").locator("li").first()).toContainText("Note 1:");
+    await expect(kept.locator("..").locator('li[data-entry="note"]').first()).toContainText(
+      "Note 1:",
+    );
+    // Once the first note is read, the line that says who made the task comes before it.
+    await expect(kept.locator("..").locator("li").first()).toContainText("created this task");
   });
 });
 

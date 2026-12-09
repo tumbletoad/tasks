@@ -31,6 +31,7 @@ const run = (patch: Partial<Run> = {}): Run => ({
   answer: null,
   answer_final: false,
   answer_cut: false,
+  permission: "full-access",
   version: 4,
   ...patch,
 });
@@ -336,12 +337,11 @@ describe("[M6.page.run-follow] the page shows a run as the service has it", () =
         key: "codex-work",
         app: "Codex",
         label: "Codex · work",
-        glyph: "Cx",
-        ring: 1,
+        target: "codex-cli",
         route: "terminal",
         runs: true,
       },
-      { key: "claude", app: "Claude", label: "Claude", glyph: "Cl", ring: 2, route: "terminal" },
+      { key: "claude", app: "Claude", label: "Claude", target: "claude-cli", route: "terminal" },
     ];
     expect(
       agentMarker({ id: "ru_1", state: "needs_you", instance: "codex-work" }, instances),

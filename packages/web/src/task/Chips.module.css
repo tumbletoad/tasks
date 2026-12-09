@@ -1,0 +1,446 @@
+/*
+ * The task's window, in one column: the reference that ends the header's path, the tools before
+ * the menu, and the row of fact chips under the title. A chip is the pickers' pill at its own
+ * width (Picker.module.css); the row wraps on a narrow window. Tokens only.
+ */
+
+/* Under the title and the brief, with the text's indent. */
+.facts {
+  --pill-width: auto;
+  margin-top: 10px;
+}
+
+.facts[hidden] {
+  display: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A chip reads as a quiet value: round, on a hairline that firms under the pointer. A priority
+   keeps its hue, a late date its colour, and the waiting field its focus. */
+.chips > .value {
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--k-line);
+}
+
+.chips > .value:hover {
+  box-shadow: inset 0 0 0 1px var(--k-line-strong);
+}
+
+.chips > .value.tinted {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.chips > .value[data-tone="late"] {
+  box-shadow: inset 0 0 0 1px var(--k-late);
+}
+
+.chips > .value/* A fact that only reads. */
+.still {
+  cursor: default;
+}
+
+/* A priority in its hue, as the rows' circles show it (priority.module.css sets the hue). */
+.tinted {
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--ring);
+  color: var(--ring);
+}
+
+.tinted svg {
+  color: inherit;
+}
+
+/* Reopen, Restore, Move to Open: the way back, in the accent, beside the status. */
+.back {
+  color: var(--k-accent);
+  font-weight: 500;
+}
+
+.back:hover {
+  background: var(--k-hover);
+}
+
+/* Who the task waits on: a field in a chip. */
+.field {
+  width: auto;
+  cursor: text;
+}
+
+/* As wide as the name typed, where the browser sizes a field to its words; else a short name's. */
+.field > input {
+  width: 12ch;
+  min-width: 6ch;
+  max-width: 28ch;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+@supports (field-sizing: content) {
+  .field > input {
+    width: auto;
+    field-sizing: content;
+  }
+}
+
+.field > input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--k-focus);
+}
+
+.unsaved:empty {
+  display: none;
+}
+
+.unsaved {
+  margin-top: 6px;
+}
+
+/* A chip's choices. */
+.menu {
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 32px));
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 10px;
+  background: var(--k-raised);
+  color: var(--k-text);
+}
+
+.menu [role="menu"] {
+  display: grid;
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-focused] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.item[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.item[aria-checked="true"] {
+  color: var(--k-text);
+  font-weight: 600;
+}
+
+/* A short word beside a choice: an effort level's time. */
+.aside {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--k-muted);
+}
+
+.check {
+  display: grid;
+  flex: none;
+  width: 16px;
+  margin-inline-start: auto;
+  color: var(--k-accent);
+}
+
+.aside + .check {
+  margin-inline-start: 0;
+}
+
+/* The folder: its icon, which chooses, and its path, which copies. Never wider than the row. */
+.folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px 0 4px;
+  font-size: 0.8125rem;
+}
+
+.folderIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--k-muted);
+}
+
+button.folderIcon {
+  cursor: pointer;
+}
+
+button.folderIcon:hover,
+button.folderIcon[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+button.folderIcon:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+/* The path on one line: the folders above give way first, cut in the middle; the last stays. */
+.path {
+  display: flex;
+  min-width: 0;
+  font-family: var(--k-font-mono);
+  font-variant-ligatures: none;
+  font-size: 0.75rem;
+  color: var(--k-text);
+  white-space: pre;
+  cursor: copy;
+  user-select: text;
+}
+
+.path[data-muted] {
+  color: var(--k-muted);
+}
+
+.path:hover .tail,
+.path:hover .head {
+  text-decoration: underline;
+  text-decoration-color: var(--k-line-strong);
+  text-underline-offset: 3px;
+}
+
+.path:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+/* The folders above give way long before the last one does. */
+.head {
+  flex: 0 1000 auto;
+  min-width: 1.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quiet {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--k-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The path's levels before the reference: when the header is short of room, the first levels give
+   way first, each with the separator before it, down to none. */
+.levels {
+  display: flex;
+}
+
+/* Each level gives way a hundred times faster than the one after it: one at a time, the first first. */
+.levels > * {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.levels > :nth-child(1) {
+  flex-shrink: 100000000;
+}
+
+.levels > :nth-child(2) {
+  flex-shrink: 1000000;
+}
+
+.levels > :nth-child(3) {
+  flex-shrink: 10000;
+}
+
+.levels > :last-child {
+  flex-shrink: 1;
+}
+
+.levels > * + :not([data-part="archived"])::before {
+  content: "›";
+  margin-inline: 6px;
+  color: var(--k-muted);
+}
+
+.levels > [data-part="archived"] {
+  margin-inline-start: 6px;
+}
+
+/* The task's reference at the path's end: a button that moves the task, a little apart. Its
+   data-part lifts it over the path's rules for links. */
+.ref[data-part] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  overflow: visible;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--k-text);
+}
+
+button.ref[data-part] {
+  padding-inline-end: 4px;
+  background: var(--k-sunken);
+  box-shadow: inset 0 0 0 1px var(--k-line);
+  cursor: pointer;
+}
+
+button.ref[data-part]:hover,
+button.ref[data-part][aria-expanded="true"] {
+  background: var(--k-hover);
+  text-decoration: none;
+}
+
+button.ref[data-part][data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+button.ref > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--k-muted);
+}
+
+/* Open in an agent app, in the header: its agent's mark and name, then the menu of the others. */
+.openSplit {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-end: 2px;
+}
+
+.open,
+.openOther {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+}
+
+.open {
+  gap: 8px;
+  text-align: start;
+  min-width: 0;
+  padding: 0 6px 0 8px;
+  border-radius: 6px 0 0 6px;
+}
+
+.openOther {
+  justify-content: center;
+  width: 22px;
+  padding: 0;
+  border-radius: 0 6px 6px 0;
+  color: var(--k-muted);
+}
+
+.openOther > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Alone, without the others' menu, Open has its own corners. */
+.open:last-child {
+  border-radius: 6px;
+}
+
+.open:hover,
+.openOther:hover,
+.openOther[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.open[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.open:focus-visible,
+.openOther[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.label {
+  display: inline-grid;
+  min-width: 0;
+}
+
+.label > * {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label > [data-off] {
+  visibility: hidden;
+}
+
+/* A phone: Open is its agent's mark, so the path keeps its room. */
+@media (max-width: 719px) {
+  .label {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .folder,
+  button.ref[data-part] {
+    border: 1px solid ButtonText;
+    box-shadow: none;
+  }
+}

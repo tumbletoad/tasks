@@ -10,13 +10,21 @@ import { dirname, join } from "node:path";
 import { CLI_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import { AppError } from "@ttasks/contracts";
 import {
+  DEFAULT_RUN_PERMISSION,
   FINAL_RUN_STATES,
   isOpenRun,
   normaliseRunText,
   RUN_LIMITS,
+  RUN_OPTIONS,
+  RUN_PERMISSIONS,
+  runOptionsOf,
   type NewRun,
   type RunLimits,
+  type RunModel,
+  type RunOptions,
+  type RunPermission,
   type RunRecord,
+  type RunUpload,
 } from "@ttasks/contracts/runs";
 import {
   decodeRun,
@@ -70,20 +78,24 @@ import {
   homeEvidence,
   runBriefHash,
   runFolder,
-  runPermission,
   workOn,
   type BuiltRun,
   type RunAgents,
 } from "./agent.ts";
-import { runAdapter, runsWith } from "./drivers.ts";
+import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
+import { InstanceModels } from "./models.ts";
 import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
+import { copyRunFiles, runFiles, sayFiles } from "../ops/files.ts";
+
+/** The folder in a run's folder that holds the files the person attached to its request. */
+const FILES_FOLDER = "files";
 
 /** How long Continue waits for a run it stopped to end before it gives up and opens nothing. */
 const CONTINUE_STOP_MS = 120_000;
 
 /** What a start of the service may set for runs. Tests pass their process groups or times. */
-export interface RunOptions {
+export interface RunSetup {
   /** This platform's process groups. Default: the cgroup or job process groups (`processGroups()`). */
   readonly groups?: ProcessGroups;
   /** Where no process group can be made. Default: the agent's process tree as TTasks finds it. */
@@ -98,7 +110,7 @@ export interface RunOptions {
   readonly roundMs?: number | null;
 }
 
-export interface RunServiceOptions extends RunOptions {
+export interface RunServiceOptions extends RunSetup {
   /** This machine (`m_` ID). */
   readonly machine: string;
   /** The install's machine state folder: run folders go in `<state>/runs`. */
@@ -154,7 +166,43 @@ export interface RunRequest {
   readonly instance?: string;
   /** The person's request, or null for "work on this task". */
   readonly request: string | null;
+  /** The files the person attached to the request, already in the space's store. */
+  readonly uploads?: readonly RunUpload[];
   readonly requestId: string;
+  /** The model and its effort level, as the instance's program names them; without, the app's own. */
+  readonly model?: string;
+  readonly effort?: string;
+  /** The options switched on or off; without one, the app's own default. */
+  readonly options?: RunOptions;
+  /** The run's access; without, full access. */
+  readonly permission?: RunPermission;
+}
+
+/** The options a start switches, each on or off, from what a caller sent. */
+export function askedOptions(value: unknown): RunOptions | undefined {
+  if (value === undefined || value === null) return undefined;
+  const options = runOptionsOf(value);
+  if (options === undefined) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not run options: ${RUN_OPTIONS.join(" and ")}, each on (true) or off (false).`,
+      data: { field: "options" },
+    });
+  }
+  return options;
+}
+
+/** The access a start asks for, from what a caller sent. */
+export function askedPermission(value: unknown): RunPermission | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!(RUN_PERMISSIONS as readonly unknown[]).includes(value)) {
+    throw new AppError({
+      code: "invalid_input",
+      message: `Not an access a run can have: ${RUN_PERMISSIONS.join(", ")}.`,
+      data: { field: "permission" },
+    });
+  }
+  return value as RunPermission;
 }
 
 /** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
@@ -182,8 +230,24 @@ async function sameAsked(
 ): Promise<boolean> {
   const words =
     asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
-  if (run.request !== normaliseRunText(words)) return false;
+  // The run's request names its files by their IDs where the person's named them by place.
+  const files = await runFiles(reader, run.id);
+  const request =
+    run.request === null
+      ? null
+      : sayFiles(run.request, files, (_file, at) => `attachment:${String(at + 1)}`);
+  if (request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
+  if (run.model !== asked.model || run.effort !== asked.effort) return false;
+  const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
+  const sent = JSON.stringify((asked.uploads ?? []).map(named));
+  if (JSON.stringify(files.map(named)) !== sent) return false;
+  if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
+  // An option the model did not offer was not stored: the stored ones are as asked.
+  const stored = run.options ?? {};
+  if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
+    return false;
+  }
   if (run.task === asked.task) return true;
   try {
     return (await readRunTarget(reader, asked.task, machine)).id === run.task;
@@ -300,6 +364,8 @@ export class RunService {
   #ending: () => void = () => undefined;
   /** Who hears that a person queued or stopped a run, by whichever way they asked. */
   readonly #changed = new Set<(space: string) => void>();
+  readonly #modelsChanged = new Set<() => void>();
+  readonly #models: InstanceModels | undefined;
   /** Resolves once the service began to close: an update's hold ends with it. */
   readonly closing: Promise<void> = new Promise((resolve) => {
     this.#ending = resolve;
@@ -319,6 +385,16 @@ export class RunService {
       async () => (await this.probe()).available,
     );
     this.#files = new RunFiles(join(options.stateDir, RUNS_FOLDER));
+    this.#models =
+      options.agents === undefined
+        ? undefined
+        : new InstanceModels({
+            agents: options.agents,
+            cwd: options.stateDir,
+            changed: () => {
+              for (const listener of this.#modelsChanged) listener();
+            },
+          });
     this.#supervisor = new Supervisor({
       lanes: () => [...this.#lanes.values()],
       limits: () => this.#settings().limits,
@@ -559,24 +635,48 @@ export class RunService {
               folder.folder === undefined ? {} : { folder: folder.folder },
             );
     }
+    const adapter = runAdapter(instance);
+    const cannot = RUN_OPTIONS.find(
+      (o) => asked.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
+    );
+    if (cannot !== undefined) {
+      throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
+    }
+    // An option the model's known list does not offer goes, as the page drops it.
+    const listed =
+      asked.model === undefined
+        ? undefined
+        : this.models(instance.id)?.find((m) => m.id === asked.model);
+    const options = Object.fromEntries(
+      Object.entries(asked.options ?? {}).filter(
+        ([o]) => listed === undefined || Object.hasOwn(listed.options ?? {}, o),
+      ),
+    );
     const settings = this.#settings();
     const queued = await hosted.machine
       .queue(
         {
           task: task.id,
           instance: instance.id,
-          adapter: runAdapter(instance),
+          adapter,
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
           request: words ?? workOn(task.ref),
+          ...(asked.uploads === undefined || asked.uploads.length === 0
+            ? {}
+            : { uploads: asked.uploads }),
           briefHash: runBriefHash(
             task.ref,
             task.title,
             words !== null && words.trim() !== "",
             routine !== undefined,
+            (asked.uploads?.length ?? 0) > 0,
           ),
-          permission: runPermission(instance),
+          permission: asked.permission ?? DEFAULT_RUN_PERMISSION,
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
+          ...(asked.model === undefined ? {} : { model: asked.model }),
+          ...(asked.effort === undefined ? {} : { effort: asked.effort }),
+          ...(Object.keys(options).length === 0 ? {} : { options }),
         },
         asked.requestId,
       )
@@ -592,6 +692,27 @@ export class RunService {
     void this.#supervisor.round();
     this.#tell(space);
     return queued;
+  }
+
+  /**
+   * The models a run of the instance with this key can choose, as its program last listed them;
+   * undefined while not known or when the program cannot say (InstanceModels).
+   */
+  models(instance: string): readonly RunModel[] | undefined {
+    return this.#models?.of(instance);
+  }
+
+  /** Asks each instance that runs whose models are due (InstanceModels.askDue). */
+  askDue(): void {
+    this.#models?.askDue();
+  }
+
+  /** Hears that an instance's models changed: its program listed others than before. */
+  onModels(listener: () => void): () => void {
+    this.#modelsChanged.add(listener);
+    return () => {
+      this.#modelsChanged.delete(listener);
+    };
   }
 
   /** Hears each run a person queues or stops, from the page or `ttasks run`. */
@@ -899,19 +1020,30 @@ export class RunService {
       const ticket = newTicket();
       let built: BuiltRun | StartRefusal;
       try {
-        const toolsPath = join(this.#files.folder(run.id), TOOLS_FILE);
-        built = await buildRun(agents, served, run, this.#options.machine, ticket, toolsPath);
+        const folder = this.#files.folder(run.id);
+        built = await buildRun(
+          agents,
+          served,
+          run,
+          this.#options.machine,
+          ticket,
+          join(folder, TOOLS_FILE),
+          join(folder, FILES_FOLDER),
+        );
       } catch (error) {
         if (error instanceof AppError && error.code === "not_found")
           return { refused: "task_closed" };
         throw error;
       }
       if (typeof built === "string") return { refused: built };
-      const { command, toolsFile } = built;
+      const { command, toolsFile, files } = built;
+      const space = served.folder;
       return {
         command: () => {
-          // The run's folder is there now: its tools file goes in before its program starts.
+          // The run's folder is there now: its tools file and the files the person attached go in
+          // before its program starts, and its brief says which of them are there.
           if (toolsFile !== undefined) this.#files.writePrivate(run.id, TOOLS_FILE, toolsFile);
+          const copied = space === undefined ? [] : copyRunFiles(space, files);
           this.#tickets.set(ticket, {
             space: lane.space,
             copy: served.copy,
@@ -923,7 +1055,7 @@ export class RunService {
             this.#tickets.delete(ticket);
           };
           void lane.host.hosting(run.id).then(forget, forget);
-          return command;
+          return command(copied);
         },
       };
     }

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { SignedOut, StaleBuild, type Api } from "../api.ts";
+import { openers } from "../row/launch.ts";
+import { runners } from "../task/runs.ts";
 import { Live } from "./client.ts";
 
 const SPACE = "sp_00000000000000000000000000";
@@ -319,8 +321,7 @@ describe("[A5.3.15.web.live] the tab's feed client", () => {
       key: "claude",
       app: "Claude Code",
       label: "Claude Code",
-      glyph: "C",
-      ring: 0,
+      target: "claude-cli",
       route: "cli",
     };
     receive({ ...snapshot(8, [task("a", "Two")]), instances: [instance] });
@@ -330,6 +331,59 @@ describe("[A5.3.15.web.live] the tab's feed client", () => {
     live.stop();
     live.refresh();
     expect(socket().sent.filter((m) => m["type"] === "subscribe")).toHaveLength(2);
+  });
+
+  test("an instance that only runs here is listed, from the snapshot and the feed: Run offers it and Open does not", async () => {
+    const live = start();
+    await vi.advanceTimersByTimeAsync(0);
+    socket().receive({ type: "hello", build: "b" });
+    const opens = {
+      key: "claude",
+      app: "Claude Code",
+      label: "Claude Code",
+      target: "claude-cli",
+      route: "terminal",
+    };
+    const runsOnly = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      target: "codex-cli",
+      runs: true,
+    };
+    receive({ ...snapshot(5, [task("a", "One")]), instances: [opens, runsOnly] });
+    expect(live.getState().instances.map((i) => i.key)).toEqual(["claude", "codex"]);
+    receive({ type: "instances", instances: [opens, runsOnly] });
+    const instances = live.getState().instances;
+    expect(openers(instances).map((i) => i.key)).toEqual(["claude"]);
+    expect(runners(instances).map((i) => i.key)).toEqual(["codex"]);
+    live.stop();
+  });
+
+  test("the instances named again after a snapshot, with a model list the service learned, apply in order after it, and a batch after keeps them", async () => {
+    const live = start();
+    await vi.advanceTimersByTimeAsync(0);
+    socket().receive({ type: "hello", build: "b" });
+    const instance = {
+      key: "claude",
+      app: "Claude Code",
+      label: "Claude Code",
+      target: "claude-cli",
+      route: "cli",
+      runs: true,
+    };
+    const models = [{ id: "model-small", name: "Model Small" }];
+    // Both arrive before a frame runs: the snapshot's instances do not replace the newer ones.
+    socket().receive({ ...snapshot(5, [task("a", "One")]), instances: [instance] });
+    receive({ type: "instances", instances: [{ ...instance, models }] });
+    expect(live.getState().instances[0]?.models).toEqual(models);
+    receive({ type: "instances", instances: [{ ...instance, models: [] }] });
+    expect(live.getState().instances[0]?.models).toEqual([]);
+    receive({ type: "instances", instances: [{ ...instance, models }] });
+    receive(batch(5, 6, [taskEvent(task("a", "Two"), 6)]));
+    expect(live.getState().tasks.get("a")?.title).toBe("Two");
+    expect(live.getState().instances[0]?.models).toEqual(models);
+    live.stop();
   });
 });
 

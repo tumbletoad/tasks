@@ -10,6 +10,7 @@
 // refetches it when the feed touches the task.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { nodeAt, type Nodes, type TaskRow } from "@ttasks/client/store";
+import type { EntryFile } from "../files/files.ts";
 
 type GetResult = Awaited<ReturnType<Client["task"]["get"]>>;
 type DigestView = Extract<GetResult, { view: "digest" }>;
@@ -24,6 +25,8 @@ type RemovedOutput = NonNullable<DigestView["removed_notes"]>[number];
 type LogOutput = NonNullable<Sections["log"]>[number];
 /** A level above the task as its trail gives it: its newest source and link, and how many more. */
 export type TrailLevel = NonNullable<DigestView["trail"]>[number];
+/** Who made the task, or changed its words, sources, pages or place, and when. */
+export type TaskChange = NonNullable<DigestView["changes"]>[number];
 
 /** The person corrected an entry's words: when, and who (`user`). */
 export interface Edited {
@@ -41,6 +44,7 @@ export interface DetailNote {
   /** The pages read so far hold only part of its text: it cannot be corrected from here. */
   readonly partial?: true;
   readonly forAgents: boolean;
+  readonly files?: readonly EntryFile[];
   /** The launches this note was the person's request for, oldest first, by reference. */
   readonly requestFor?: readonly { readonly launch: string; readonly instance: string }[];
 }
@@ -60,6 +64,7 @@ export interface DetailLog {
   /** The pages read so far hold only part of its text: it cannot be corrected from here. */
   readonly partial?: true;
   readonly logKind: string;
+  readonly files?: readonly EntryFile[];
 }
 
 export interface Detail {
@@ -80,6 +85,13 @@ export interface Detail {
   readonly partial: boolean;
   /** The levels above the task, nearest first: none on a space without a library. */
   readonly above: readonly TrailLevel[];
+  /** Its creation, then its changes a thread shows, oldest first. */
+  readonly changes: readonly TaskChange[];
+  /**
+   * From when on the pages read hold every note and log entry: 0 when they hold them all, Infinity
+   * when they hold none of a kind.
+   */
+  readonly readSince: number;
 }
 
 /** A read of a thread: its detail, and what a read of the entries before it goes on from. */
@@ -89,6 +101,7 @@ export interface ThreadRead {
   readonly above: readonly TrailLevel[];
   readonly named: readonly NoteOutput[];
   readonly removed: readonly RemovedOutput[];
+  readonly changes: readonly TaskChange[];
   readonly pages: readonly Sections[];
   /** Where the next page starts; none when the read reached the first entry. */
   readonly before?: string;
@@ -127,7 +140,8 @@ function joined<T extends { ref: string; text: string; slice?: Slice | undefined
     for (const entry of page) {
       const last = out.at(-1);
       if (last !== undefined && last.entry.ref === entry.ref) {
-        last.entry = { ...last.entry, text: last.entry.text + entry.text };
+        // A part read later brings what the first did not carry, such as the entry's files.
+        last.entry = { ...entry, ...last.entry, text: last.entry.text + entry.text };
         last.last = entry.slice;
       } else {
         out.push({ entry, first: entry.slice, last: entry.slice });
@@ -136,6 +150,34 @@ function joined<T extends { ref: string; text: string; slice?: Slice | undefined
   }
   return out.map(({ entry, first, last }) =>
     holdsAll(first, last) ? entry : { ...entry, partial: true as const },
+  );
+}
+
+/**
+ * From when on `pages` hold every note and log entry. The sections come in their order, each newest
+ * first: one a page went past is whole, and one it stopped in is whole from its oldest entry read.
+ */
+function readSince(pages: readonly Sections[], partial: boolean): number {
+  if (!partial) return 0;
+  const after = (later: readonly (keyof Sections)[]) =>
+    pages.some((page) => later.some((key) => page[key] !== undefined));
+  const lists = [
+    {
+      entries: pages.flatMap((p) => p.instructions ?? []),
+      whole: after(["description", "notes", "log", "sources", "outcome"]),
+    },
+    { entries: pages.flatMap((p) => p.notes ?? []), whole: after(["log", "sources", "outcome"]) },
+    { entries: pages.flatMap((p) => p.log ?? []), whole: after(["sources", "outcome"]) },
+  ];
+  return Math.max(
+    0,
+    ...lists
+      .filter((list) => !list.whole)
+      .map((list) =>
+        list.entries.length === 0
+          ? Number.POSITIVE_INFINITY
+          : Math.min(...list.entries.map((entry) => Date.parse(entry.at))),
+      ),
   );
 }
 
@@ -150,6 +192,7 @@ export function mergePages(
   named: readonly NoteOutput[] = [],
   removed: readonly RemovedOutput[] = [],
   above: readonly TrailLevel[] = [],
+  changes: readonly TaskChange[] = [],
 ): Detail {
   const whole = new Map(named.map((note) => [note.ref, note]));
   const paged = [
@@ -171,6 +214,7 @@ export function mergePages(
     ...(n.edited === undefined ? {} : { edited: n.edited }),
     ...(n.partial === undefined ? {} : { partial: n.partial }),
     forAgents: n.for_agents,
+    ...(n.files === undefined ? {} : { files: n.files }),
     ...(n.request_for === undefined ? {} : { requestFor: n.request_for }),
   });
   const byTime = <E extends { at: string; ref: string }>(a: E, b: E) =>
@@ -195,6 +239,7 @@ export function mergePages(
         ...(l.edited === undefined ? {} : { edited: l.edited }),
         ...(l.partial === undefined ? {} : { partial: l.partial }),
         logKind: l.kind,
+        ...(l.files === undefined ? {} : { files: l.files }),
       }))
       .sort(byTime),
     sources: pages.flatMap((p) => p.sources ?? []),
@@ -203,6 +248,8 @@ export function mergePages(
     learnings: [...new Set(learnings)],
     partial,
     above,
+    changes,
+    readSince: readSince(pages, partial),
   };
 }
 
@@ -271,14 +318,16 @@ const threadRead = (
   above: readonly TrailLevel[],
   named: readonly NoteOutput[],
   removed: readonly RemovedOutput[],
+  changes: readonly TaskChange[],
   pages: readonly Sections[],
   before: string | undefined,
 ): ThreadRead => ({
-  detail: mergePages(facts, pages, before !== undefined, named, removed, above),
+  detail: mergePages(facts, pages, before !== undefined, named, removed, above, changes),
   facts,
   above,
   named,
   removed,
+  changes,
   pages,
   ...(before === undefined ? {} : { before }),
 });
@@ -307,6 +356,7 @@ export async function readDetail(
     facts.trail ?? [],
     facts.notes ?? [],
     facts.removed_notes ?? [],
+    facts.changes ?? [],
     read.pages,
     read.before,
   );
@@ -325,6 +375,7 @@ export async function readOlder(
     from.above,
     from.named,
     from.removed,
+    from.changes,
     [...from.pages, ...read.pages],
     read.before,
   );

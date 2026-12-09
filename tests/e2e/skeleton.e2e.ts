@@ -3,7 +3,7 @@
 //
 // Verify line: Open sends the shim to the fake terminal, the session runs, a log entry appears.
 // Two tabs on two spaces stay on their own space.
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Request } from "@playwright/test";
@@ -40,7 +40,7 @@ test.describe("[A7.3.9.m2-13.e2e.open] Open from the skeleton page", () => {
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     await row
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
       .click();
 
@@ -126,16 +126,19 @@ test.describe("[A4.5.e2e.open-folder] Open uses the task's folder, and says why 
       rmSync(folder, { recursive: true });
       const before = world.terminal().length;
       await row
-        .getByRole("toolbar")
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
         .click();
       const said = page.getByRole("status").filter({
         hasText: `The folder ${set.folder} was not found on this machine. Nothing was started.`,
       });
       await expect(said).toBeVisible({ timeout: SLOW_MS });
-      // The expanded task's folder line says the same at once, not "here" until a reload.
+      // The window's folder chip says the same at once, not "here" until a reload.
       await expect(line).toHaveAttribute("data-state", "missing");
-      await expect(line).toContainText(`${set.folder} · not found on this machine`);
+      await expect(line).toContainText(set.folder);
+      await expect(row.getByRole("group", { name: "Facts" })).toContainText(
+        `${set.folder}· not found on this machine`,
+      );
       expect(world.terminal()).toHaveLength(before);
       await expect(row.locator('[data-part="tile"]')).toHaveAttribute("data-state", "ready");
       expect(await violations(page)).toEqual([]);
@@ -180,7 +183,7 @@ test.describe("[M6.page.e2e.open-other-space] Open with an agent registered for 
 });
 
 test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folder in the file manager", () => {
-  test("the row's folder button and the expanded folder line show the task's folder; a folder that went is said and nothing opens @one-browser", async ({
+  test("the row's folder button and the window's show the task's folder; a folder that went is said and nothing opens @one-browser", async ({
     page,
     world,
   }) => {
@@ -211,17 +214,21 @@ test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folde
       // The service resolved the task's own folder: the page sent no path.
       expect(world.folders().slice(before)).toEqual([realpathSync.native(folder)]);
 
-      // Expanded, the folder line has the same action beside its copy button.
+      // In the task's window, the header has the same action, and the folder's chip its path.
       await row.locator('[data-part="title"]').click();
-      const line = row.locator('[data-part="place"]');
-      await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
-      await line.getByRole("button", { name: "Open in the file manager" }).click();
+      await expect(row.locator('[data-part="place"]')).toHaveAttribute("data-state", "here", {
+        timeout: SLOW_MS,
+      });
+      const show = row
+        .locator('[data-part="window-tools"]')
+        .getByRole("button", { name: "Open in the file manager" });
+      await show.click();
       await expect.poll(() => world.folders().length, { timeout: SLOW_MS }).toBe(before + 2);
       expect(await violations(page)).toEqual([]);
 
       // The folder goes: the click says so, and nothing is asked of the file manager.
       rmSync(folder, { recursive: true });
-      await line.getByRole("button", { name: "Open in the file manager" }).click();
+      await show.click();
       await expect(
         page.getByRole("status").filter({
           hasText: "Folder not found on this computer. Nothing was opened.",
@@ -235,7 +242,7 @@ test.describe("[A5.3.7.e2e.show-folder] the folder button opens the task's folde
 });
 
 test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that may be another one", () => {
-  test("the folder's line names its repository; a checkout replaced at its path starts nothing until the person uses it @one-browser", async ({
+  test("a checkout replaced at its folder's path starts nothing until the person uses it @one-browser", async ({
     page,
     world,
   }) => {
@@ -243,11 +250,7 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
     const temp = mkdtempSync(join(tmpdir(), "ttasks-e2e-marker-"));
     try {
       const folder = join(temp, "portal");
-      mkdirSync(join(folder, ".git"), { recursive: true });
-      writeFileSync(
-        join(folder, ".git", "config"),
-        '[remote "origin"]\n\turl = https://git.example.com/mira/portal-web.git\n',
-      );
+      mkdirSync(folder, { recursive: true });
       const project = test.info().project.name;
       const added = (await world.op(world.mira.id, "task.add", {
         tasks: [{ title: `Tag the portal release (${project})`, inbox: true }],
@@ -268,8 +271,7 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       await row.locator('[data-part="title"]').click();
       const line = row.locator('[data-part="place"]');
       await expect(line).toHaveAttribute("data-state", "here", { timeout: SLOW_MS });
-      await expect(line).toContainText(`${set.folder} [portal-web]`);
-      await picture(page, "open-marker-repo.png");
+      await expect(line).toContainText(set.folder);
 
       // The set answered once the folder was marked, by its marker or, when a busy disk did not
       // write that in time, by what identifies the folder. The checkout is moved aside and an
@@ -278,10 +280,8 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       mkdirSync(folder);
       const before = world.terminal().length;
       const open = row
-        .getByRole("toolbar")
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
-      const composer = row.locator('[data-part="composer"]');
-      await composer.fill("Tag it after the tests pass");
       await open.click();
       const said = page.getByRole("status").filter({
         hasText: `The folder ${set.folder} has no TTasks marker, so it may not be the folder set for this task. Nothing was started.`,
@@ -295,19 +295,16 @@ test.describe("[A4.5.e2e.open-marker] Open asks before it opens a folder that ma
       await picture(page, "open-marker-missing-390.png");
       await page.setViewportSize({ width: 1440, height: 900 });
 
-      // Nothing started, so the words wait in the field.
-      await expect(composer).toHaveValue("Tag it after the tests pass");
-      // The person uses this folder: it opens there with the words, and the field clears once the
-      // agent has them, as after any Open. The folder is the task's now: the next Open asks nothing.
+      // The person uses this folder: it opens there. The folder is the task's now: the next Open
+      // asks nothing.
       await said.getByRole("button", { name: "Use this folder" }).click();
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
-      await expect(composer).toHaveValue("", { timeout: SLOW_MS });
       // While that Open is on its way the button holds a click, which would return the same
       // launch, and the page learns that it is on its way a moment after the answer: the next
       // Open is pressed, as a person would, until the button takes it. It is answered without the
       // question, whether it joins the session that still runs or starts another. The button is
       // found by its part: its name says "Open another" while that session runs.
-      const next = row.locator('[data-part="strip"] [data-part="open"]');
+      const next = row.locator('[data-part="window-tools"] [data-part="open"]');
       let sent: Request | undefined;
       page.on("request", (request) => {
         if (request.url().endsWith("/api/v1/op/launch.open")) sent ??= request;
@@ -346,11 +343,11 @@ test.describe("[A7.3.9.m2-10.e2e.copy] Copy puts the pointer brief on the clipbo
       };
     });
     const row = taskOn(page, world.spare.ref);
-    // Copy sits in the expanded task's strip: expand the row, then copy.
+    // Copy sits in the task window's header: open the window, then copy.
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     const copy = row
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Copy ${world.spare.title}` });
     // What Shift-click does is said to assistive technology too, not only in the hover label.
     await expect(copy).toHaveAccessibleDescription(/Shift-click copies the context pack/u);
@@ -399,7 +396,7 @@ test.describe("[A7.3.14.m6-11.e2e.pack] Shift+Copy puts the context pack on the 
     await row.locator('[data-part="title"]').click();
     await expect(row.locator('[data-part="window-title"]')).toBeVisible();
     const copy = row
-      .getByRole("toolbar")
+      .locator('[data-part="window-tools"]')
       .getByRole("button", { name: `Copy ${world.spare.title}` });
     await expect(copy).toHaveAttribute("data-tip", /Shift-click copies the context pack/u);
     await copy.click({ modifiers: ["Shift"] });

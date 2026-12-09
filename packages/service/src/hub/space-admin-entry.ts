@@ -17,7 +17,13 @@ import {
   StorageError,
 } from "@ttasks/storage";
 import { makeDir } from "./files.ts";
-import { historyView, type AdminJob, type AdminReply, type AdminResult } from "./space-admin.ts";
+import {
+  historyView,
+  missingNames,
+  type AdminJob,
+  type AdminReply,
+  type AdminResult,
+} from "./space-admin.ts";
 
 const reply = (message: AdminReply): void => {
   parentPort?.postMessage(message);
@@ -59,6 +65,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
           compressed_size: sidecar.compressed_size,
         },
         ...(record.searchIndexRemade === true ? { searchIndexDamaged: true as const } : {}),
+        ...missingNames(record.lostFiles ?? []),
       };
     }
     case "export": {
@@ -79,6 +86,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
           size: record.size,
           sha256: record.sha256,
           secrets: record.secrets,
+          ...missingNames(record.missing),
         },
       };
     }
@@ -90,7 +98,11 @@ async function run(job: AdminJob): Promise<AdminResult> {
         job.target,
         job.spaceId === undefined ? {} : { spaceId: job.spaceId },
       );
-      return { kind: "restore", spaceId: restored.space.spaceId };
+      return {
+        kind: "restore",
+        spaceId: restored.space.spaceId,
+        ...missingNames(restored.missing),
+      };
     }
     case "restore-latest": {
       const latest = await restoreLatest(
@@ -106,6 +118,7 @@ async function run(job: AdminJob): Promise<AdminResult> {
         backup: latest.backup,
         history: { ...historyView(latest.history), this_copy: latest.own },
         others: latest.others.map(historyView),
+        ...missingNames(latest.restored.missing),
       };
     }
     case "rescue": {
@@ -120,6 +133,8 @@ async function run(job: AdminJob): Promise<AdminResult> {
         rows: rescued.rows,
         failed: rescued.failed,
         identity: rescued.identity,
+        ...(rescued.files === undefined ? {} : { files: rescued.files }),
+        ...missingNames(rescued.missing),
       };
     }
   }
@@ -132,9 +147,11 @@ try {
   // can name a path.
   const code = (error as { code?: unknown } | null)?.code;
   const backup = error instanceof StorageError ? error.backup : undefined;
+  const limit = error instanceof StorageError ? error.limit : undefined;
   reply({
     ok: false,
     ...(typeof code === "string" ? { code } : {}),
     ...(backup === undefined ? {} : { backup }),
+    ...(limit === undefined ? {} : { limit }),
   });
 }

@@ -114,6 +114,7 @@ import {
 } from "./spaces.ts";
 import type { RefreshBy } from "./view-files.ts";
 import { personSpace, type OpsHost, type ServedSpace } from "../ops/index.ts";
+import { sweepCopies } from "../ops/files.ts";
 import { FolderMarkers, MARKS_FILE } from "../ops/marker.ts";
 import { MemoryGrants, type GrantStore } from "../local/index.ts";
 import {
@@ -123,7 +124,7 @@ import {
   type OpenTaskRequest,
 } from "../launch/index.ts";
 import { runsWith } from "../runs/drivers.ts";
-import { RunService, type RunOptions } from "../runs/service.ts";
+import { RunService, type RunSetup } from "../runs/service.ts";
 import { Bridges, sessionPort, type BindingEvent } from "../binding/index.ts";
 import {
   noteWorkingUntilDone,
@@ -156,6 +157,9 @@ import { within } from "./wait.ts";
 
 /** While it runs, the service looks for an interrupted update every 10 s. */
 const UPDATE_CHECK_MS = 10_000;
+
+/** How often the copies of attached files handed out to agents are looked at. */
+const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Logs what a repair of an interrupted update did, and whether the service must restart so its
@@ -265,7 +269,7 @@ export interface StartOptions {
    */
   readonly http?: HttpStart;
   /** Background runs: the process groups, ttasks-run.exe and the host's times, for tests. */
-  readonly runs?: RunOptions;
+  readonly runs?: RunSetup;
   /**
    * The page's agent apps: the environment and home folder they are looked for in, the home the
    * page shows as `~`, and how long each app's version and status command may take, for tests.
@@ -433,6 +437,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     if (!(error instanceof LayoutError)) throw error;
     throw refuse(say, "invalid_config", `${PRODUCT_NAME}'s service: ${error.message}.`);
   }
+  /** Where copies of attached files are handed out to agents to read. */
+  const filesFolder = join(layout.state, "files");
   // A folder another user can change is never written to: the refusal goes to stderr only. They
   // are judged together, so that one command fixes all of them: in a folder that fails, nothing is
   // made, and a folder that is there is judged too (or named as not seen).
@@ -867,6 +873,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         platform,
         ...(personHome === undefined ? {} : { home: personHome }),
         dataFolder: layout.data,
+        filesFolder,
         skillsFolder: layout.skills,
         markers,
         sessions,
@@ -971,8 +978,11 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           },
           forgettable: (entry: number) => spaceManager().forgettable(entry),
           claim: (entry: number) => spaceManager().claim(entry),
-          restoreInPlace: (entry: number, file: string) =>
-            spaceManager().restoreInPlace(entry, file),
+          restoreInPlace: (
+            entry: number,
+            file: string,
+            options?: { readonly withoutMissingFiles?: boolean },
+          ) => spaceManager().restoreInPlace(entry, file, options),
           recover: (entry: number) => spaceManager().recover(entry),
           folderOf: (entry: number) => spaceManager().folderOf(entry),
           rebuildView: (entry: number, by: RefreshBy) => spaceManager().rebuildView(entry, by),
@@ -980,8 +990,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
           repairSearch: (entry: number) => {
             spaceManager().repairSearch(entry);
           },
-          backedUp: (entry: number, at: number) => {
-            spaceManager().backedUp(entry, at);
+          backedUp: (entry: number, at: number, lost: readonly string[]) => {
+            spaceManager().backedUp(entry, at, lost);
           },
           incarnationOf: (entry: number) => spaceManager().incarnationOf(entry),
         },
@@ -1314,6 +1324,11 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
             const instance = instances.find((i) => i.id === key);
             return instance !== undefined && runsWith(instance);
           },
+          models: (key) => runs.models(key),
+          onModels: (listener) => runs.onModels(listener),
+          askDue: () => {
+            runs.askDue();
+          },
         },
         onChange: () => {
           try {
@@ -1585,10 +1600,17 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
     // service restarts itself after it only on the person's agreement (afterRepair).
     let repairing = false;
     let reported: string | undefined;
+    // The copies of attached files handed out to agents go a day after, checked each hour.
+    let copiesSwept = 0;
     update.timer = setInterval(() => {
       if (repairing || draining !== undefined || aborted) return;
       void noteSeen();
       void retireOld();
+      const now = Date.now();
+      if (now - copiesSwept >= HOUR_MS) {
+        copiesSwept = now;
+        sweepCopies(filesFolder, now);
+      }
       repairing = true;
       void repairIfIdle(updateRepair)
         .then(

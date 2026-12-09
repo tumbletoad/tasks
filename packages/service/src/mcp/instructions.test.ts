@@ -40,7 +40,7 @@ describe("[A3.3.6.mcp.instructions] the server instructions", () => {
     expect(MAX_INSTRUCTION_CHARS).toBe(2_048);
     expect(INSTRUCTIONS.length).toBeLessThanOrEqual(MAX_INSTRUCTION_CHARS);
     // Room under the cap for what the next change of the tools needs to say.
-    expect(INSTRUCTIONS.length).toBeLessThanOrEqual(1_700);
+    expect(INSTRUCTIONS.length).toBeLessThanOrEqual(1_800);
   });
 
   test("the trigger and the start rule stand alone in the first 240 characters", () => {

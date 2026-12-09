@@ -7,6 +7,7 @@
 // throws is a defect; it is caught, counted in `handlerFaults` and the line is skipped, so even a
 // defect never ends a run. Nothing of a skipped line is kept or logged: only its count.
 import { createHash } from "node:crypto";
+import { MODEL_ID } from "@ttasks/contracts/runs";
 import {
   ANSWER_CAP_BYTES,
   LONG_LINE_CAP_BYTES,
@@ -49,6 +50,20 @@ export class ReadContext {
     this.nativeId = id;
     this.out.push({ kind: "native-id", id });
     return true;
+  }
+
+  /**
+   * Reports the model the agent works with, when the program names it as a run may keep it, and
+   * whether it is fast when the program says.
+   */
+  modelSeen(model: string | undefined, effort: string | null, fast: boolean | null): void {
+    if (model === undefined || !MODEL_ID.test(model)) return;
+    this.out.push({
+      kind: "model",
+      model,
+      effort: effort !== null && MODEL_ID.test(effort) ? effort : null,
+      fast,
+    });
   }
 
   sessionSeen(cwd: string | null, appTools: AppToolsState): void {

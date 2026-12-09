@@ -16,16 +16,23 @@
 // note on the task, which the page reads with the task's other notes: a receipt names it by its
 // reference. A run as the page reads it holds the person's request and the agent's answer, task
 // text that travels in a request's or a response's body only.
-import { AppError, RequestId } from "@ttasks/contracts";
+import { AppError, RequestId, Uploads } from "@ttasks/contracts";
 import { NODE_RUN_WAITS } from "@ttasks/storage";
 import {
   isOpenRun,
+  lastUsed,
+  MODEL_ID,
+  ranWith,
   RECORDED,
   RUN_REQUEST_MAX_BYTES,
   type Instance,
   type LastUsed,
   type ReadRunState,
+  type RunModel,
+  type RunOptions,
+  type RunPermission,
   type RunRecord,
+  type RunUpload,
 } from "@ttasks/contracts/runs";
 import {
   isOpenLaunch,
@@ -35,7 +42,9 @@ import {
   type Route,
 } from "@ttasks/contracts/launches";
 import {
+  CUSTOM_TARGET_ID,
   INSTANCE_KEY,
+  isBuiltInTarget,
   LAUNCH_ID,
   TASK_ID,
   TERMINAL_APPS,
@@ -46,11 +55,36 @@ import {
 import { leftOutOf, type LeftOut } from "../launch/open.ts";
 import { copyGone, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { launchError } from "../ops/handlers.ts";
+import { runFiles } from "../ops/files.ts";
 import { readOnly, type OpsHost, type ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, type TaskFolder } from "../ops/read.ts";
 import { workOn } from "../runs/agent.ts";
-import { runAnswer } from "../runs/service.ts";
+import { askedOptions, askedPermission, runAnswer } from "../runs/service.ts";
 import type { HttpLog } from "./events.ts";
+
+/**
+ * The served space a page's request names (its `TTasks-Space`): an ID or a name. `copy`, the
+ * copy the page loaded, must be the one served (copies.ts copyGone).
+ */
+export function tabSpace(
+  spaces: readonly ServedSpace[],
+  ref: string | undefined,
+  copy: string | undefined,
+): ServedSpace {
+  if (ref === undefined) throw invalid("Name the space of this tab.", "space");
+  const found = findSpace(
+    spaces.filter((s) => s.id !== undefined && s.reader !== undefined),
+    ref,
+  );
+  const space = isAmbiguity(found) ? undefined : found;
+  const served = space?.reader !== undefined && space.id !== undefined;
+  if (served && (copy === undefined || space.copy === copy)) return space;
+  if (copy !== undefined) throw copyGone(spaces, ref);
+  throw new AppError({
+    code: "space_unavailable",
+    message: "This space cannot be reached on this machine now.",
+  });
+}
 
 /** An instance as the page draws its tile, with a route Open knows. */
 export interface UiInstance extends Instance {
@@ -108,12 +142,19 @@ export interface FolderShown {
 export interface UiRunPort {
   /** Whether the instance with this key can work on a task in the background. */
   runnable(instance: string): boolean;
+  /** The models a run of it can choose, when its program said (RunService.models). */
+  models?(instance: string): readonly RunModel[] | undefined;
   queueTask(
     space: string,
     asked: {
       readonly task: string;
       readonly instance?: string;
+      readonly model?: string;
+      readonly effort?: string;
+      readonly options?: RunOptions;
+      readonly permission?: RunPermission;
       readonly request: string | null;
+      readonly uploads?: readonly RunUpload[];
       readonly requestId: string;
     },
   ): Promise<RunRecord>;
@@ -125,6 +166,10 @@ export interface UiRunPort {
   continuable(run: RunRecord): Promise<{ readonly ok: boolean }>;
   /** Hears each run a person queues or stops, here or with `ttasks run`. */
   onChange?(listener: (space: string) => void): () => void;
+  /** Asks each instance whose models are due, while a page looks (RunService.askDue). */
+  askDue?(): void;
+  /** Hears that an instance's models changed (RunService.onModels). */
+  onModels?(listener: () => void): () => void;
 }
 
 /**
@@ -146,6 +191,16 @@ export interface UiRunLive {
 export interface UiRun {
   readonly id: string;
   readonly instance: string;
+  /** The model it ran with as the program reported it, else the one it named; none: not known. */
+  readonly model?: string;
+  /** The effort level, as the model. */
+  readonly effort?: string;
+  /** The options it asked for, an option asked off included. */
+  readonly options?: RunOptions;
+  /** Whether it ran fast, as its program reported; absent where the program did not say. */
+  readonly fast?: boolean;
+  /** The access it had. */
+  readonly permission: RunPermission;
   /** `recorded`: open in a restored copy that is not claimed, so nothing of it runs now. */
   readonly state: ReadRunState;
   readonly reason: string | null;
@@ -176,6 +231,17 @@ export interface UiRun {
   readonly version: number;
   /** On a project or the space: its question still waits for the person (`NODE_RUN_WAITS`). */
   readonly waits?: true;
+  /** The files the person attached to the request, which `asked` may name by their IDs. */
+  readonly files?: readonly { id: string; name: string; type: string; size: number }[];
+}
+
+/** A run's files as the page lists them, none when it has none. */
+async function filesOfRun(space: ServedSpace, run: string): Promise<Pick<UiRun, "files">> {
+  if (space.reader === undefined) return {};
+  const files = await runFiles(space.reader, run);
+  return files.length === 0
+    ? {}
+    : { files: files.map(({ id, name, type, size }) => ({ id, name, type, size })) };
 }
 
 /**
@@ -190,6 +256,7 @@ export function uiRun(run: RunRecord, live: UiRunLive = {}, continuable = false)
   return {
     id: run.id,
     instance: run.instance,
+    ...ranWith(run),
     state: live.recorded === true ? RECORDED : run.state,
     reason: run.reason,
     ...(waiting === undefined ? {} : { waiting }),
@@ -254,8 +321,6 @@ export interface UiReceipt {
 /** A note's entry reference, as a launch's evidence names its request. */
 const NOTE_REF = /^n[1-9][0-9]{0,5}$/u;
 
-const MONOGRAM = /^[A-Za-z0-9]{1,2}$/;
-
 /** The port's instances, checked: an entry that is not one is left out, never guessed. */
 function checkInstances(list: readonly UiInstance[]): UiInstance[] {
   const seen = new Set<string>();
@@ -269,10 +334,7 @@ function checkInstances(list: readonly UiInstance[]): UiInstance[] {
       item.label.length > 40 ||
       typeof item.app !== "string" ||
       item.app.length > 40 ||
-      !MONOGRAM.test(item.glyph) ||
-      !Number.isInteger(item.ring) ||
-      item.ring < 1 ||
-      item.ring > 8 ||
+      !(isBuiltInTarget(item.target) || CUSTOM_TARGET_ID.test(item.target)) ||
       (item.route !== undefined && !isRoute(item.route)) ||
       (item.route === undefined && item.runs !== true)
     ) {
@@ -283,10 +345,10 @@ function checkInstances(list: readonly UiInstance[]): UiInstance[] {
       key: item.key,
       app: item.app,
       label: item.label,
-      glyph: item.glyph,
-      ring: item.ring,
+      target: item.target,
       ...(item.route === undefined ? {} : { route: item.route }),
       ...(item.runs === true ? { runs: true } : {}),
+      ...(item.runs === true && item.models !== undefined ? { models: item.models } : {}),
     });
   }
   return out;
@@ -303,9 +365,21 @@ const LAST_OPEN =
   "FROM launches WHERE machine_id = $machine AND route <> 'clipboard' AND state <> 'failed' " +
   "ORDER BY created_at DESC, id DESC LIMIT 1";
 const LAST_SQL =
-  `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, ` +
-  "(SELECT instance_id FROM main.runs WHERE machine_id = $machine ORDER BY queued_at DESC, id DESC " +
-  "LIMIT 1) AS run";
+  `SELECT (SELECT instance_id ${LAST_OPEN}) AS open, r.instance_id AS run, ` +
+  "json_extract(r.spec, '$.model') AS model, json_extract(r.spec, '$.effort') AS effort, " +
+  "json_extract(r.spec, '$.options') AS options, json_extract(r.spec, '$.permission') AS permission " +
+  "FROM (SELECT 1) LEFT JOIN (SELECT instance_id, spec FROM main.runs WHERE machine_id = $machine " +
+  "ORDER BY queued_at DESC, id DESC LIMIT 1) r";
+
+/** A JSON text a query returned, read; undefined for anything else. */
+function jsonOf(value: unknown): unknown {
+  if (typeof value !== "string") return undefined;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
 const LIST_SQL =
   "SELECT id, reference, instance_id, route, state, reason, detail FROM launches " +
@@ -437,11 +511,11 @@ export class UiLaunches {
     const runs = this.#options.runs;
     if (port === undefined) return [];
     return checkInstances(
-      port
-        .instances(space)
-        .map((tile) =>
-          runs?.runnable(tile.key) === true ? { ...tile, runs: true as const } : tile,
-        ),
+      port.instances(space).map((tile) => {
+        if (runs?.runnable(tile.key) !== true) return tile;
+        const models = runs.models?.(tile.key);
+        return { ...tile, runs: true as const, ...(models === undefined ? {} : { models }) };
+      }),
     );
   }
 
@@ -449,24 +523,8 @@ export class UiLaunches {
     for (const off of this.#unlisten) off();
   }
 
-  /**
-   * The served space a request names (its `TTasks-Space`): an ID or a name. `copy`, the
-   * copy the page loaded, must be the one served (copies.ts copyGone).
-   */
   #space(ref: string | undefined, copy: string | undefined): ServedSpace {
-    if (ref === undefined) throw invalid("Name the space of this tab.", "space");
-    const found = findSpace(
-      this.#options.host.spaces().filter((s) => s.id !== undefined && s.reader !== undefined),
-      ref,
-    );
-    const space = isAmbiguity(found) ? undefined : found;
-    const served = space?.reader !== undefined && space.id !== undefined;
-    if (served && (copy === undefined || space.copy === copy)) return space;
-    if (copy !== undefined) throw copyGone(this.#options.host.spaces(), ref);
-    throw new AppError({
-      code: "space_unavailable",
-      message: "This space cannot open tasks on this machine now.",
-    });
+    return tabSpace(this.#options.host.spaces(), ref, copy);
   }
 
   /**
@@ -496,11 +554,7 @@ export class UiLaunches {
     const { reader } = this.#space(spaceRef, copy);
     if (reader === undefined) return {};
     const [row] = await reader.all(LAST_SQL, { machine: this.#options.host.machine.id });
-    const { open, run } = row ?? {};
-    return {
-      ...(typeof open === "string" ? { open } : {}),
-      ...(typeof run === "string" ? { run } : {}),
-    };
+    return lastUsed({ ...row, options: jsonOf(row?.["options"]) });
   }
 
   /**
@@ -603,10 +657,22 @@ export class UiLaunches {
     copy?: string,
   ): Promise<UiRun> {
     const runs = this.#runs();
-    const { instance, text, request_id: requestId } = input;
+    const { instance, text, request_id: requestId, model, effort } = input;
+    const options = askedOptions(input["options"]);
+    const permission = askedPermission(input["permission"]);
     const task = runTarget(input);
+    const uploads =
+      input["uploads"] === undefined ? undefined : Uploads.safeParse(input["uploads"]);
+    if (uploads?.success === false)
+      throw invalid("Expected the files the upload answered.", "uploads");
     if (instance !== undefined && (typeof instance !== "string" || !INSTANCE_KEY.test(instance))) {
       throw invalid("Expected an instance's key.", "instance");
+    }
+    if (model !== undefined && (typeof model !== "string" || !MODEL_ID.test(model))) {
+      throw invalid("Expected a model as its agent app names it.", "model");
+    }
+    if (effort !== undefined && (typeof effort !== "string" || !MODEL_ID.test(effort))) {
+      throw invalid("Expected an effort level as its agent app names it.", "effort");
     }
     if (typeof requestId !== "string" || !RequestId.safeParse(requestId).success) {
       throw invalid("Expected a request ID.", "request_id");
@@ -624,10 +690,15 @@ export class UiLaunches {
     const queued = await runs.queueTask(space.id ?? "", {
       task,
       ...(instance === undefined ? {} : { instance }),
+      ...(model === undefined ? {} : { model }),
+      ...(effort === undefined ? {} : { effort }),
+      ...(options === undefined ? {} : { options }),
+      ...(permission === undefined ? {} : { permission }),
       request: words,
+      ...(uploads === undefined ? {} : { uploads: uploads.data }),
       requestId,
     });
-    return uiRun(queued, runs.live(queued, space));
+    return { ...uiRun(queued, runs.live(queued, space)), ...(await filesOfRun(space, queued.id)) };
   }
 
   /**
@@ -663,6 +734,7 @@ export class UiLaunches {
       shown.map(async ({ run }) => ({
         ...uiRun(run, runs.live(run, space), (await runs.continuable(run)).ok),
         ...(waiting.has(run.id) ? { waits: true as const } : {}),
+        ...(await filesOfRun(space, run.id)),
       })),
     );
     return read.reverse();

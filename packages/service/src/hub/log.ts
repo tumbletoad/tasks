@@ -380,6 +380,12 @@ export const EVENTS = {
       ms: "int",
     },
   },
+  // Files uploaded and never attached, removed from a space's store after a week.
+  "space.files_swept": {
+    lvl: "info",
+    c: "space",
+    fields: { entry: "int", space: "space", removed: "int" },
+  },
   // A call to a space's storage worker that took SLOW_CALL_MS or longer: what it was, how long it
   // waited behind other calls or for its thread, and how long it ran (a slow disk runs long).
   "space.slow_call": {
