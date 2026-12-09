@@ -22,7 +22,7 @@ import {
   Text,
   type Key,
 } from "react-aria-components";
-import { DEFAULT_RUN_PERMISSION, RUN_PERMISSIONS, type Instance } from "@ttasks/contracts/runs";
+import { RUN_PERMISSIONS, type Instance } from "@ttasks/contracts/runs";
 import { AppMark } from "../app/AppMark.tsx";
 import { CheckIcon, ChevronIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
@@ -65,7 +65,7 @@ const styles = classes(css, [
 const APP_DEFAULT = " app-default";
 
 /** What the chip says: the model, after the account where the app has more than one here. */
-export function choiceName({ instance, model }: RunChoice): string {
+function choiceName({ instance, model }: RunChoice): string {
   if (model === undefined) return instance.label;
   const account = accountOf(instance);
   const name = modelName(instance, model);
@@ -102,7 +102,9 @@ export function AgentPicker({
       setOpen(false);
     };
     window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+    };
   }, [open]);
 
   const choose = (next: RunChoice, done: boolean) => {
@@ -331,7 +333,7 @@ function Access({
   readonly onChoose: (choice: RunChoice) => void;
 }) {
   const t = useT();
-  const now = choice.permission ?? DEFAULT_RUN_PERMISSION;
+  const now = choice.permission;
   return (
     <MenuTrigger>
       <Button

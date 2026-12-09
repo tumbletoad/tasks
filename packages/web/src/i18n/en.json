@@ -1528,5 +1528,20 @@
   "new.briefPlaceholder": "One line on what the task is",
   "new.descriptionPlaceholder": "Description, notes, links",
   "new.addReadOnly": "The task was not added: {why}. Its words are still here.",
-  "keys.addInWindow": "Write the new task in its window, with what the field holds"
+  "keys.addInWindow": "Write the new task in its window, with what the field holds",
+  "attached.bytes": "{n, plural, one {# byte} other {# bytes}}",
+  "attached.kb": "{n, number} KB",
+  "attached.mb": "{n, number} MB",
+  "attached.named": "{name} · {size}",
+  "attached.show": "Show {name}, {size}",
+  "attached.save": "Save {name}, {size}",
+  "attached.saveButton": "Save",
+  "attached.close": "Close",
+  "attached.lost": "not available",
+  "attached.lostLong": "This picture is not available: the space lost it. A backup from before may still hold it.",
+  "attached.unread": "The picture could not be read.",
+  "attached.namedBroken": "{name} · cannot be shown",
+  "attached.brokenLong": "This picture cannot be shown here. Save it to open it in another app.",
+  "attached.again": "Try again",
+  "attached.failed": "{name} could not be read. Try again."
 }

@@ -263,7 +263,7 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
       });
     }
     // The composer's keys: Note, Open and Run.
-    if (field !== null && field !== undefined) {
+    if (field !== null) {
       press(field, "Enter");
       press(field, "Enter", { ctrlKey: true });
       press(field, "Enter", { ctrlKey: true, shiftKey: true });

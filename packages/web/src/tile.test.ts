@@ -8,6 +8,7 @@ import {
   picked,
   replyChoice,
   runAgent,
+  runAsked,
   runFor,
   sameLast,
   startsRun,
@@ -188,6 +189,25 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
     expect(sameLast(last, { ...last, options: { fast: true } })).toBe(false);
     expect(startsRun({ type: "run", created: true })).toBe(true);
     expect(startsRun({ type: "run", created: false })).toBe(false);
+  });
+
+  test("Run on the default access asks the same before and after the service recorded its run", () => {
+    const codex: Instance = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      target: "codex-cli",
+      runs: true,
+    };
+    const before = runFor([codex], {}, {});
+    const after = runFor([codex], { last: { run: "codex", permission: "full-access" } }, {});
+    if (before === undefined || after === undefined) throw new Error("no choice");
+    expect(runAsked(after, "Only the guest network")).toBe(
+      runAsked(before, "Only the guest network"),
+    );
+    expect(runAsked({ ...after, permission: "read-only" }, "Only the guest network")).not.toBe(
+      runAsked(before, "Only the guest network"),
+    );
   });
 });
 

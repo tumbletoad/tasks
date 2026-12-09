@@ -129,10 +129,3 @@ export function onKeptUnder(prefix: string, listener: () => void): () => void {
     window.removeEventListener("storage", heard);
   };
 }
-
-/**
- * Whether the person is typing in `element`: it has focus, in the window that has focus. Only
- * then does a field keep its own text when another tab changes what is kept.
- */
-export const typingIn = (element: Element | null): boolean =>
-  element !== null && document.hasFocus() && document.activeElement === element;

@@ -25,6 +25,8 @@ import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { AppMark } from "../app/AppMark.tsx";
 import { ViewIcon } from "../app/Icons.tsx";
+import { FileStrip } from "../files/Files.tsx";
+import type { EntryFile } from "../files/files.ts";
 import { useList, useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { formatInstant, type Clock } from "@ttasks/client/today";
 import { modelName, wordsFor } from "../row/launch.ts";
@@ -149,6 +151,8 @@ interface Item {
   /** What the options and access the mode names did, shown on hovering it. */
   readonly modeTip?: string;
   readonly text: string;
+  /** The files a note or a log entry carries. */
+  readonly files?: readonly EntryFile[] | undefined;
   /** Plain text (a receipt's words), or the Markdown of a note or a log entry. */
   readonly markdown: boolean;
   readonly kind: "note" | "log" | "session" | "run" | "change";
@@ -320,6 +324,7 @@ export function Thread({
           ? { mode: t("thread.toAgents") }
           : {}),
       text: note.text,
+      files: note.files,
       markdown: true,
       kind: "note",
       note,
@@ -355,6 +360,7 @@ export function Thread({
       mark,
       ...(mode === undefined ? {} : { mode: t(mode) }),
       text: entry.text,
+      files: entry.files,
       markdown: true,
       kind: "log",
       words: {
@@ -777,7 +783,9 @@ function EntryLine({
             <span data-part="edited">{item.words.edited}</span>
           )}
         </div>
-        {item.asked === undefined ? null : <Asked words={item.asked.text} part="asked" />}
+        {item.asked === undefined ? null : (
+          <Asked words={item.asked.text} files={item.asked.files} part="asked" />
+        )}
         {item.askedRemoved === true ? (
           <p className={`${styles.text} ${styles.state}`} data-part="asked-removed">
             {t("thread.requestRemoved")}
@@ -811,13 +819,14 @@ function EntryLine({
           </div>
         ) : item.markdown ? (
           <div data-part="entry-text">
-            <Markdown text={text} className={styles.text} />
+            <Markdown text={text} className={styles.text} files={item.files} />
           </div>
         ) : item.text === "" ? null : (
           <p className={`${styles.text} ${styles.state}`} data-part="entry-text" dir="auto">
             {item.text}
           </p>
         )}
+        <FileStrip files={item.files} text={item.markdown ? text : undefined} />
         {edit === undefined || words === undefined ? null : (
           <KeptWords space={edit.space} owner={edit.task} part={words.ref} open={editing} />
         )}
