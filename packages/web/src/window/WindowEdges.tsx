@@ -25,7 +25,7 @@ const styles = classes(css, ["edge"]);
  */
 const LEAST = 560;
 export const WINDOW_USUAL = 1040;
-const MOST = 1200;
+const MOST = 1400;
 /** The room the overlay keeps on each side of a window. */
 const MARGIN = 24;
 /** An arrow key's step, on whose grid the three widths above lie, so the keys reach each of them. */

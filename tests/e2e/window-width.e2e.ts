@@ -25,7 +25,9 @@ import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
 const LEAST = 560;
 const USUAL = 1040;
-const MOST = 1200;
+const MOST = 1400;
+/** A browser window with room for the most width and its margins. */
+const WIDE = { width: 1600, height: 900 } as const;
 
 type Tree = TreeSpace & SpaceInfo;
 
@@ -69,8 +71,8 @@ function png(width: number, height: number): Buffer {
 }
 
 /**
- * A task deep in the tree with what a narrow window has to hold: a long title, the facts as chips, a
- * wide table in its description, and a note with a picture.
+ * A task deep in the tree with what a narrow or wide window has to hold: a long title, the facts as
+ * chips, a long paragraph and a wide table in its description, and a note with a picture.
  */
 async function fullTask(world: World): Promise<string> {
   const tree = treeOf(world);
@@ -85,7 +87,9 @@ async function fullTask(world: World): Promise<string> {
         effort: "M",
         due: "+5d",
         description:
-          "The fitter needs these by Friday.\n\n" +
+          "The fitter needs these by Friday. Measure each run twice, from the wall to the front " +
+          "edge and along the back, and mark where the old wall leans: the stone is cut from these " +
+          "numbers and cannot be trimmed on site, so a few millimetres too long means a new slab.\n\n" +
           "```\n" +
           "Part       Length    Depth   Thickness  Edge   Cut-outs   Supplier    Note\n" +
           "Left run   2,410 mm  620 mm  30 mm      Eased  Sink, tap  Stoneworks  Wall leans 6 mm\n" +
@@ -139,6 +143,24 @@ async function settle(page: Page): Promise<void> {
   await page.mouse.move(4, 4);
 }
 
+/**
+ * The window at a bound by the keys: the least in a 1,440 px browser window, the most in one wide
+ * enough to hold it. The bound and the browser window's width, for a picture's name.
+ */
+async function bound(page: Page, key: "Home" | "End"): Promise<string> {
+  const screen = key === "End" ? WIDE : { width: 1440, height: 900 };
+  await page.setViewportSize(screen);
+  // The page has heard of the new size: the edge's bound follows it.
+  await expect(edge(page)).toHaveAttribute(
+    "aria-valuemax",
+    String(Math.min(MOST, screen.width - 48)),
+  );
+  await edge(page).focus();
+  await page.keyboard.press(key);
+  await widthIs(page, key === "End" ? MOST : LEAST);
+  return key === "End" ? `most-${String(WIDE.width)}` : "least-1440";
+}
+
 /** Holds `handle` and moves the pointer by `dx`, in steps as a hand moves, then lets go. */
 async function drag(page: Page, handle: Locator, dx: number): Promise<void> {
   const box = await handle.boundingBox();
@@ -158,6 +180,7 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     tree: world,
   }) => {
     await watchViolations(page);
+    await page.setViewportSize(WIDE);
     const ref = await fullTask(world);
     const window = await openTask(page, world, ref);
     await widthIs(page, USUAL);
@@ -216,6 +239,7 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     tree: world,
   }) => {
     const tree = treeOf(world);
+    await page.setViewportSize(WIDE);
     await openTask(page, world, tree.rivers.ref);
     const handle = edge(page);
     await handle.focus();
@@ -236,7 +260,7 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     await page.setViewportSize({ width: 1000, height: 900 });
     await widthIs(page, 1000 - 48);
     await expect(handle).toHaveAttribute("aria-valuemax", String(1000 - 48));
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize(WIDE);
     await widthIs(page, MOST);
     await page.reload();
     await expect(handle).toBeVisible({ timeout: SLOW_MS });
@@ -246,7 +270,7 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     await page.setViewportSize({ width: 700, height: 900 });
     await expect(dialog(page)).toBeVisible();
     await expect(handle).toHaveCount(0);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize(WIDE);
     await expect(handle).toBeVisible();
 
     // Settings keeps its own width.
@@ -275,18 +299,15 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
           (element) => element.scrollWidth > element.clientWidth + 1,
         ),
       );
-    for (const [key, name] of [
-      ["Home", "least"],
-      ["End", "most"],
-    ] as const) {
-      await handle.focus();
-      await page.keyboard.press(key);
+    for (const key of ["Home", "End"] as const) {
+      const screen = await bound(page, key);
       await settle(page);
       expect(await sideways()).toBe(false);
       await eachTheme(world, async (theme) => {
-        await picture(page, `window-width-${name}-${theme}-1440.png`);
+        await picture(page, `window-width-${screen}-${theme}.png`);
       });
     }
+    await page.setViewportSize({ width: 1440, height: 900 });
     // The prompt bar's menu at the least width: it opens whole, inside the browser window.
     await handle.focus();
     await page.keyboard.press("Home");
@@ -341,17 +362,14 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
       if (name === "new") await page.locator('[data-part="top-new"]').click();
       await expect(handle).toBeVisible({ timeout: SLOW_MS });
       for (const key of ["Home", "End"] as const) {
-        await handle.focus();
-        await page.keyboard.press(key);
+        const screen = await bound(page, key);
         await settle(page);
         expect(await sideways()).toBe(false);
         await eachTheme(world, async (theme) => {
-          await picture(
-            page,
-            `window-width-${name}-${key === "Home" ? "least" : "most"}-${theme}-1440.png`,
-          );
+          await picture(page, `window-width-${name}-${screen}-${theme}.png`);
         });
       }
+      await page.setViewportSize({ width: 1440, height: 900 });
     }
   });
 });
