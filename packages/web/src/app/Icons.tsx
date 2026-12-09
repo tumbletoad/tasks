@@ -235,9 +235,23 @@ export const MoreIcon = () => (
   </Icon>
 );
 
-export const MenuIcon = () => (
+/** A window with a column at its start: the side menu. */
+export const SideMenuIcon = () => (
   <Icon>
-    <path d="M4 7h16M4 12h16M4 17h16" />
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d="M9.5 4.5v15" />
+  </Icon>
+);
+
+export const PreviousIcon = () => (
+  <Icon>
+    <path d="m14.5 6-6 6 6 6" />
+  </Icon>
+);
+
+export const NextIcon = () => (
+  <Icon>
+    <path d="m9.5 6 6 6-6 6" />
   </Icon>
 );
 

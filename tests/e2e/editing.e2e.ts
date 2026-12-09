@@ -255,10 +255,10 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
 
     // Ctrl+Z undoes it again, and Ctrl+Shift+Z redoes it.
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(rowOf(page, ref)).toBeVisible({ timeout: SLOW_MS });
     await expect.poll(async () => (await read(world, ref)).task.lifecycle).toBe("active");
-    await page.keyboard.press("Control+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(toast(page)).toHaveText("Checked off");
     await expect(thing(page)).toHaveText(`Order the bookshelf (${tag})`);
     await expect.poll(async () => (await read(world, ref)).task.lifecycle).toBe("completed");
@@ -285,7 +285,7 @@ test.describe("[A7.3.12.m5-08.e2e.flow] Edit due, priority and effort, check off
     await page.keyboard.press("Escape");
     await expect(taskWindow(page, third)).toBeHidden();
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveText("Nothing to undo");
     expect((await read(world, next)).task.lifecycle).toBe("completed");
     expect((await read(world, third)).task.priority).toBe(1);
@@ -334,7 +334,7 @@ test.describe("[A7.3.12.m5-08.e2e.conflict] Undo and Apply mine: an agent change
     // Undo: the title is the agent's now, so nothing is overwritten. The toast says who changed
     // which task, with nothing to choose: the person sets the value on the task if they want.
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toContainText("Not undone: ");
     await expect(toast(page)).toHaveText(
       new RegExp(`.+ changed ${ref} since, so it stays as it is$`, "u"),
@@ -393,9 +393,9 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
     await expect.poll(titleOf).toBe(renamed);
     // Both undone, newest first.
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(titleOf).not.toBe(renamed);
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(async () => (await read(world, removed)).task.deleted).toBeUndefined();
     await world.op(
       world.mira.id,
@@ -407,7 +407,7 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
     // Redo would move the task, note and all, to the Trash: kept, naming who changed which task,
     // with nothing to choose.
     const changed = new RegExp(`.+ changed ${removed} since, so it stays as it is$`, "u");
-    await page.keyboard.press("Control+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(toast(page)).toContainText("Not redone: ");
     await expect(toast(page)).toHaveText(changed);
     await expect(toastAction(page)).toHaveCount(0);
@@ -416,7 +416,7 @@ test.describe("[A5.3.12.e2e.redo-passed-over] Redo of a step an agent added to s
 
     // The next Redo brings back the title behind it.
     await page.locator("main").focus();
-    await page.keyboard.press("Control+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
     await expect(toast(page)).toHaveText("Redone");
     await expect(thing(page)).toHaveText(`Order the printer ink (${tag})`);
     await expect.poll(titleOf).toBe(renamed);
@@ -496,7 +496,7 @@ test.describe("[A5.3.11.e2e.unanswered] An undo that gets no answer does not hol
       await route.continue();
     });
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => held).toBe(1);
     // The person stars another task: it shows at once, and waits for the undo.
     const star = rowOf(page, other).locator('[data-part="star"]');
