@@ -289,9 +289,6 @@ test.describe("[A5.3.19.e2e.screens] The shell in Sumi, Washi and System, wide a
         await expect(page.getByRole("dialog", { name: "Views and projects" })).toBeVisible();
         await picture(page, `shell-${theme}-390-drawer.png`);
         await page.keyboard.press("Escape");
-        // The focus leaves the side menu's button it came back to: its label would stand over the
-        // switcher.
-        await page.locator("#main").focus();
         await page.setViewportSize({ width: 1440, height: 900 });
         await spaceSwitcher(page, world.mira.name).click();
         await expect(spaces(page).getByRole("link", { name: world.studio.name })).toBeVisible();
