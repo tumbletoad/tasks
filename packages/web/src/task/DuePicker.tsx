@@ -1,4 +1,4 @@
-// The due date's control: a pill button with the date that opens the date popover.
+// The due date's control: a chip with the date that opens the date popover.
 // The popover holds a text field with a live preview ("Friday 20 November"), five quick picks
 // (Today, Tomorrow, Next Monday, In a week, None) and a month grid. Unparseable text shows "Not a
 // date" and Enter does nothing; a past date says so in the preview. Enter applies and Escape
@@ -23,11 +23,11 @@ import { CalendarIcon } from "../row/icons.tsx";
 import { scheduleWords } from "../row/schedule.ts";
 import { formatDay, type Clock } from "@ttasks/client/today";
 import type { TaskRow } from "@ttasks/client/store";
+import { chipClass } from "./Chip.tsx";
 import css from "./Picker.module.css";
 import { surfaceMotion } from "../theme/motion.ts";
 
 const styles = classes(css, [
-  "pill",
   "empty",
   "popover",
   "dialog",
@@ -166,7 +166,7 @@ export function DuePill({
   return (
     <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>
       <Button
-        className={shown === undefined ? `${styles.pill} ${styles.empty}` : styles.pill}
+        className={shown === undefined ? `${chipClass.value} ${styles.empty}` : chipClass.value}
         data-part="due"
         data-tone={tone}
         aria-label={t("fact.control", { label, value: shown ?? t("fact.noDate") })}

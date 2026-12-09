@@ -1,10 +1,10 @@
-// The folder's chip, last among the task's facts: its icon and where the task opens here (its own
-// folder or its project's, the home as `~`), a folder on another machine, or the work folder. The
-// path shows in full when it fits and is cut in its middle when it does not, so its last folder
-// stays in sight. A click on the path copies it in full, from the root; a drag over it selects part
-// of it. The icon
-// chooses another folder for the task, or none. After an Open refused on the folder, words after
-// the chip are the ways on.
+// The folder's chip, last among the facts: its icon and the folder here (the home as `~`), a folder
+// on another machine, or none. The path shows in full when it fits and is cut in its middle when it
+// does not, so its last folder stays in sight. A click on the path copies it in full, from the root;
+// a drag over it selects part of it. The icon chooses another folder, or none. A task's chip shows
+// where the task opens here (its own folder or its project's, or the work folder), and after an Open
+// refused on the folder, words after the chip are the ways on. A project's chip is
+// folder/ProjectFolder.tsx's, from these parts.
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { classes } from "../app/css.ts";
@@ -34,6 +34,12 @@ const chip = classes(chipCss, [
 ]);
 const line = classes(folderCss, ["act"]);
 
+/** The chip around a folder's icon and its words. */
+export const folderChipClass = `${chip.folder} ${chip.value}`;
+
+/** Words in a folder's chip, or after it: none here, another machine, a path not found. */
+export const folderQuietClass = chip.quiet;
+
 /**
  * Whether the task has a folder on this machine to show in the file manager: a path, or the work
  * folder of a space that opens tasks.
@@ -49,7 +55,7 @@ export function folderHere(task: TaskRow, detail: Detail | undefined, launches: 
 }
 
 /** The path in two parts, so a cut falls in its middle: the folders above, then the last one. */
-function Path({ path, muted }: { readonly path: string; readonly muted: boolean }) {
+export function FolderPath({ path, muted }: { readonly path: string; readonly muted: boolean }) {
   const t = useT();
   const say = useToast();
   const { home } = useMachine();
@@ -93,6 +99,75 @@ function Path({ path, muted }: { readonly path: string; readonly muted: boolean 
   );
 }
 
+/**
+ * The chip's icon: where the folder can change, it chooses one, and an own folder offers none too.
+ * `words` name the choice where there is no own folder to clear.
+ */
+export function FolderLead({
+  icon,
+  words,
+  onChoose,
+  onClear,
+}: {
+  readonly icon: ReactNode;
+  readonly words: MessageId;
+  /** None where the folder does not change here. */
+  readonly onChoose: (() => void) | undefined;
+  /** None where there is no own folder to clear. */
+  readonly onClear: (() => void) | undefined;
+}) {
+  const t = useT();
+  if (onChoose === undefined) {
+    return (
+      <span className={chip.folderIcon} aria-hidden="true">
+        {icon}
+      </span>
+    );
+  }
+  if (onClear === undefined) {
+    return (
+      <button
+        type="button"
+        className={chip.folderIcon}
+        data-part="choose-folder"
+        aria-label={t(words)}
+        data-tip={t(words)}
+        onClick={onChoose}
+      >
+        {icon}
+      </button>
+    );
+  }
+  return (
+    <MenuTrigger>
+      <Button
+        className={chip.folderIcon}
+        data-part="choose-folder"
+        aria-label={t(words)}
+        data-tip={t(words)}
+      >
+        {icon}
+      </Button>
+      <Popover ref={surfaceMotion} className={chip.menu} placement="bottom start" offset={4}>
+        <Menu
+          aria-label={t(words)}
+          onAction={(key) => {
+            if (key === "choose") onChoose();
+            else onClear();
+          }}
+        >
+          <MenuItem id="choose" className={chip.item} data-part="choose-another">
+            {t("folder.chooseAnother")}
+          </MenuItem>
+          <MenuItem id="none" className={chip.item} data-part="clear-folder">
+            {t("folder.noFolder")}
+          </MenuItem>
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
 export function FolderChip({
   task,
   detail,
@@ -132,61 +207,15 @@ export function FolderChip({
       say(refusalText(error, t("folder.notCleared")));
     });
   };
-  /**
-   * The chip's icon: where the task changes, it chooses the folder, and a folder of the task's own
-   * offers none too.
-   */
-  const lead = (icon: ReactNode, words: MessageId) => {
-    if (writes === undefined) {
-      return (
-        <span className={chip.folderIcon} aria-hidden="true">
-          {icon}
-        </span>
-      );
-    }
-    if (own === undefined) {
-      return (
-        <button
-          type="button"
-          className={chip.folderIcon}
-          data-part="choose-folder"
-          aria-label={t(words)}
-          data-tip={t(words)}
-          onClick={choose}
-        >
-          {icon}
-        </button>
-      );
-    }
-    return (
-      <MenuTrigger>
-        <Button
-          className={chip.folderIcon}
-          data-part="choose-folder"
-          aria-label={t("folder.changeOwn")}
-          data-tip={t("folder.changeOwn")}
-        >
-          {icon}
-        </Button>
-        <Popover ref={surfaceMotion} className={chip.menu} placement="bottom start" offset={4}>
-          <Menu
-            aria-label={t("folder.changeOwn")}
-            onAction={(key) => {
-              if (key === "choose") choose();
-              else clear();
-            }}
-          >
-            <MenuItem id="choose" className={chip.item} data-part="choose-another">
-              {t("folder.chooseAnother")}
-            </MenuItem>
-            <MenuItem id="none" className={chip.item} data-part="clear-folder">
-              {t("folder.noFolder")}
-            </MenuItem>
-          </Menu>
-        </Popover>
-      </MenuTrigger>
-    );
-  };
+  /** The chip's icon: where the task changes, it chooses the folder; its own folder, or none. */
+  const lead = (icon: ReactNode, words: MessageId) => (
+    <FolderLead
+      icon={icon}
+      words={own === undefined ? words : "folder.changeOwn"}
+      onChoose={writes === undefined ? undefined : choose}
+      onClear={own === undefined ? undefined : clear}
+    />
+  );
   const ways =
     writes === undefined || refused === undefined ? null : (
       <>
@@ -239,8 +268,8 @@ export function FolderChip({
           data-part="place"
           data-state={missing ? "missing" : "here"}
         >
-          {lead(<FolderIcon />, own === undefined ? "folder.chooseOwn" : "folder.changeOwn")}
-          <Path path={shown.path} muted={missing} />
+          {lead(<FolderIcon />, "folder.chooseOwn")}
+          <FolderPath path={shown.path} muted={missing} />
         </span>
         {missing ? <span className={chip.quiet}>{shown.words}</span> : null}
         {ways}

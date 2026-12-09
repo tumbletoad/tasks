@@ -2,19 +2,16 @@
 // behind it, so its scroll, its rows and its focus are where they were when the window closes.
 // Below 720 px the window is the whole screen.
 //
-// `WindowOverlay` is the overlay; `WindowFrame` the layout inside it: a header with the path, the
-// window's tools and Close, a heading under it, the main column, and the properties in one narrow
-// column beside it (behind Details on a phone), with a foot fixed under the main column. A task's
-// window has no properties column: its facts stand with its heading, and its text takes the width. A window with parts of its own (Settings) has a navigation
-// column on the left instead of the properties; on a phone it shows either that column or the main
-// one. The frame does not know it sits in an overlay.
+// `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, one column: a header with the
+// path, the window's tools and Close, a heading with what stands with it (a brief, the facts as
+// chips), the main column over the window's width, and a foot fixed under it. A window with parts
+// of its own (Settings) has a navigation column on the left; on a phone it shows either that column
+// or the main one. The frame does not know it sits in an overlay.
 import {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -40,10 +37,8 @@ const styles = classes(css, [
   "tool",
   "back",
   "title",
-  "details",
   "main",
   "nav",
-  "side",
   "foot",
 ]);
 
@@ -70,7 +65,6 @@ export function WindowOverlay({
   name,
   onClose,
   fit = false,
-  oneColumn = false,
   children,
 }: {
   readonly label: string;
@@ -80,8 +74,6 @@ export function WindowOverlay({
   readonly onClose: () => void;
   /** As tall as what it holds, up to a task window's height: a thing still being written. */
   readonly fit?: boolean;
-  /** No properties beside the text: the main column takes the window's whole width (a task's). */
-  readonly oneColumn?: boolean;
   readonly children: ReactNode;
 }) {
   const typedAtPress = useRef(false);
@@ -132,9 +124,7 @@ export function WindowOverlay({
           data-key={id}
           data-ref={name}
         >
-          <div className={styles.frame} data-columns={oneColumn ? "one" : undefined}>
-            {children}
-          </div>
+          <div className={styles.frame}>{children}</div>
         </Dialog>
       </Modal>
     </ModalOverlay>
@@ -153,13 +143,11 @@ export interface WindowFrameProps {
   readonly lead?: ReactNode;
   /** The heading: focus starts on it, and again when `id` changes. */
   readonly heading: ReactNode;
-  /** What stands with the heading: a check box, a brief. */
+  /** What stands with the heading: a brief, the facts. */
   readonly title: ReactNode;
   /** Key of what the window shows: focus goes to the heading when it changes. */
   readonly id: string;
   readonly main: ReactNode;
-  /** The properties, one under the other. */
-  readonly side?: ReactNode;
   /** The window's parts, one column on the left; one shows in the main column. */
   readonly nav?: ReactNode;
   /** On a phone, the navigation shows in place of the main column. */
@@ -182,7 +170,6 @@ export function WindowFrame({
   title,
   id,
   main,
-  side,
   nav,
   listing = false,
   foot,
@@ -195,8 +182,6 @@ export function WindowFrame({
   // heading took it as the window came.
   const pathOf = useRef<HTMLElement>(null);
   useFocusReturn(pathOf);
-  const sideId = useId();
-  const [details, setDetails] = useState(false);
   const footing = useFootRoom();
   // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
   // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
@@ -253,34 +238,10 @@ export function WindowFrame({
           {heading}
         </h2>
         {title}
-        {side === undefined ? null : (
-          <button
-            type="button"
-            className={styles.details}
-            data-part="window-details"
-            aria-expanded={details}
-            aria-controls={sideId}
-            onClick={() => {
-              setDetails(!details);
-            }}
-          >
-            {t(details ? "window.hideDetails" : "window.details")}
-          </button>
-        )}
       </div>
       <div className={styles.main} data-part="window-main">
         {main}
       </div>
-      {side === undefined ? null : (
-        <aside
-          id={sideId}
-          className={styles.side}
-          data-open={details || undefined}
-          aria-label={t("window.properties")}
-        >
-          {side}
-        </aside>
-      )}
       {foot === undefined ? null : (
         <div ref={footing} className={styles.foot}>
           {foot}
