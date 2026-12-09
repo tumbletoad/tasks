@@ -394,12 +394,19 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     if (box === null) throw new Error("the routine is not on the screen");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
     const routineMenu = menuOf(page, routineTitle);
-    expect(await entriesOf(routineMenu)).toEqual(["Open", "-", "Status", "Skip"]);
+    expect(await entriesOf(routineMenu)).toEqual([
+      "Open",
+      "Open in the side panel",
+      "-",
+      "Status",
+      "Skip",
+    ]);
     await page.keyboard.press("Escape");
     // Paused by the keys alone: the routine moves to Paused, and the focus goes with it.
     await item.locator('[data-part="routine-open"]').focus();
     await page.keyboard.press("Shift+F10");
     await expect(routineMenu.getByRole("menuitem", { name: "Open", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("menuitemradio", { name: "Active", exact: true })).toBeFocused();
