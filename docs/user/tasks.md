@@ -49,7 +49,9 @@ ttasks note M-14 "The export, as the clinic sees it" --files screenshot.png
 An agent that works on the task reads the note's files, and attaches its own the same way.
 
 In the window, a note shows each picture as a small preview: click it to see it large, and to
-save it. Any other file shows its name and size: click it to save it.
+save it. Any other file shows its name and size: click it to save it. A Markdown file, a text file
+or a picture can also be read in the side panel, beside your work: see
+[Keep work beside the list](./side-panel.md).
 
 With an agent app set up, **Open** at the top of the window opens the task in it, and **Run**
 beside the field hands what you typed to an agent that works in the background. See

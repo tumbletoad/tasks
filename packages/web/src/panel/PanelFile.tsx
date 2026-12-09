@@ -17,15 +17,31 @@ import { FrameHead, frameClass } from "../window/Window.tsx";
 import { PanelFocus, type BodyProps } from "./context.ts";
 import css from "./Panel.module.css";
 
-const styles = classes(css, ["frame", "scroll", "file", "plain", "picture", "cut", "gone"]);
+const styles = classes(css, [
+  "frame",
+  "scroll",
+  "file",
+  "plain",
+  "picture",
+  "cut",
+  "gone",
+  "again",
+]);
 const chip = classes(chipCss, ["openSplit", "open", "label"]);
 const page = classes(libraryCss, ["md"]);
 
-/** The most of a file that is shown: text as text draws at once up to this; Markdown less. */
+/** The most of a file that is shown: what draws at once. Markdown is laid out as a page's words. */
 const SHOWN: { readonly [V in Exclude<FileView, "picture">]: number } = {
   text: 1_000_000,
   markdown: 200_000,
 };
+
+/** The words for each kind of file, over its tab. */
+const KIND_WORDS = {
+  markdown: "file.markdown",
+  text: "file.text",
+  picture: "file.picture",
+} as const;
 
 /** The type a picture's bytes are shown as, by its name's ending. */
 const pictureType = (name: string): string => {
@@ -92,8 +108,8 @@ export function PanelFile({ tab }: BodyProps) {
         path={
           <PathEnd>
             {size === undefined
-              ? t(`file.${view}`)
-              : t("file.about", { kind: t(`file.${view}`), size: sizeWords(size, t) })}
+              ? t(KIND_WORDS[view])
+              : t("file.about", { kind: t(KIND_WORDS[view]), size: sizeWords(size, t) })}
           </PathEnd>
         }
         menu={
@@ -130,10 +146,10 @@ export function PanelFile({ tab }: BodyProps) {
           </p>
         ) : read.state === "failed" ? (
           <p className={styles.gone} role="status" data-part="file-unread">
-            {t("file.unread", { name: tab.title })}{" "}
+            {t("file.unread", { name: tab.title })}
             <button
               type="button"
-              className={chip.open}
+              className={`${chip.open} ${styles.again}`}
               onClick={() => {
                 setRound((n) => n + 1);
               }}

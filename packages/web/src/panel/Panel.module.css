@@ -259,6 +259,10 @@
   margin-inline: auto;
 }
 
+.again {
+  margin-inline-start: 8px;
+}
+
 .cut {
   margin: 16px 0 0;
   padding-top: 12px;

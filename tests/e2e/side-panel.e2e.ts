@@ -5,7 +5,7 @@
 // Pictures in Sumi and Washi at 1,920 and 1,280 px and a narrow window. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { rmSync } from "node:fs";
-import { png, written } from "./files.ts";
+import { lose, png, written } from "./files.ts";
 import { test } from "./fixture.ts";
 import {
   atRest,
@@ -1479,5 +1479,75 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await expect(page.locator('[data-part="picture-view"]')).toBeVisible();
     await page.keyboard.press("Escape");
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("a long file shows what draws at once and says so; a file the space lost keeps its tab and says so; each kind at the panel's least width", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const lostLog = Buffer.from("10:02 Fixture the saw was sharpened\n");
+    const ref = await filedTask(world, tree, "Fixture sharpen the saw", {
+      "saw-notes.md": Buffer.from(
+        shopNotes + "Fixture words of the shop, written out.\n\n".repeat(6000),
+      ),
+      "saw.log": Buffer.from(
+        "09:14 Fixture a line of the saw's log, long as most are\n".repeat(24000),
+      ),
+      "sharpened.log": lostLog,
+      "saw.png": benchSketch,
+    });
+    await worktop(page, world, 1440);
+    await intoPanel(page, ref);
+    const shown = shownTask(page, ref);
+    const edge = page.getByRole("separator", { name: "Side panel width" });
+    await edge.press("Home");
+
+    // Markdown shows its first 200 KB, text its first 1 MB, each saying so.
+    await fileChip(shown, "saw-notes.md").click();
+    const notes = fileTab(page, "saw-notes.md");
+    await expect(notes.locator('[data-part="file-cut"]')).toHaveText(
+      "This shows the first 200 KB of 246 KB. Save the file to read all of it.",
+      { timeout: SLOW_MS },
+    );
+    await notes.getByLabel("saw-notes.md").evaluate((scroll) => {
+      scroll.scrollTop = 0;
+    });
+    await tab(page, ref).click();
+    await fileChip(shown, "saw.log").click();
+    const log = fileTab(page, "saw.log");
+    await expect(log.locator('[data-part="file-cut"]')).toHaveText(
+      "This shows the first 1 MB of 1.3 MB. Save the file to read all of it.",
+      { timeout: SLOW_MS },
+    );
+    await tab(page, ref).click();
+    await pictureOf(shown, "saw.png").click({ modifiers: ["ControlOrMeta"] });
+    await expect(fileTab(page, "saw.png").getByRole("img")).toBeVisible({ timeout: SLOW_MS });
+
+    // At the panel's least width, in both themes.
+    for (const [name, kind] of [
+      ["saw-notes.md", "markdown"],
+      ["saw.log", "text"],
+      ["saw.png", "picture"],
+    ] as const) {
+      await panel(page).locator('[data-part="panel-tab"]', { hasText: name }).click();
+      await edge.blur();
+      await pictures(page, world, `panel-file-${kind}`, [1440]);
+    }
+
+    // The space lost a file: its tab stays, through a reload, and says so.
+    await tab(page, ref).click();
+    await fileChip(shown, "sharpened.log").click();
+    await expect(fileTab(page, "sharpened.log").locator("pre")).toBeVisible({ timeout: SLOW_MS });
+    lose(world, lostLog);
+    await page.reload();
+    const gone = panel(page).locator('[data-part="panel-file"] [data-part="panel-gone"]');
+    await expect(gone).toHaveText("sharpened.log is no longer in this space.", {
+      timeout: SLOW_MS,
+    });
+    await expect(
+      panel(page).locator('[data-part="panel-tab"]', { hasText: "sharpened.log" }),
+    ).toHaveCount(1);
+    await expect(panel(page).locator('[data-part="file-save"]')).toHaveCount(0);
   });
 });
