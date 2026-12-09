@@ -25,6 +25,7 @@ A1.3.16.prefs.read
 A1.3.16.prefs.registry
 A1.5.attachments.asked
 A1.5.attachments.backup
+A1.5.attachments.bar.e2e
 A1.5.attachments.bridge
 A1.5.attachments.clients
 A1.5.attachments.doctor
@@ -1026,6 +1027,7 @@ M6.page.last-agents
 M6.page.open-choice
 M6.page.open-folder-question
 M6.page.open-once
+M6.page.prompt-editor.e2e
 M6.page.prompt-field
 M6.page.run-as-typed
 M6.page.run-continue

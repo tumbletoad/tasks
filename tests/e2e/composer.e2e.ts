@@ -24,6 +24,7 @@ import {
   stopClock,
   violations,
   watchViolations,
+  expectWords,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -143,7 +144,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await note.click({ force: true });
     await expect(composer).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(composer).toHaveValue("");
+    await expectWords(composer, "");
 
     // Enter saves a note; Shift+Enter is a new line.
     await composer.fill(`Ask the landlord about parking (${tag})`);
@@ -152,14 +153,14 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await expect(notes(page, ref)).toHaveText([`Ask the landlord about parking (${tag})`], {
       timeout: SLOW_MS,
     });
-    await expect(composer).toHaveValue("");
+    await expectWords(composer, "");
     await page.keyboard.type("First line");
     await page.keyboard.press("Shift+Enter");
     await page.keyboard.type("Second line");
-    await expect(composer).toHaveValue("First line\nSecond line");
+    await expectWords(composer, "First line\nSecond line");
     await note.click();
     await expect(notes(page, ref)).toHaveCount(2, { timeout: SLOW_MS });
-    await expect(composer).toHaveValue("");
+    await expectWords(composer, "");
     expect(added).toHaveLength(2);
     expect(added[1]?.postDataJSON()).toMatchObject({
       kind: "note",
@@ -179,7 +180,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await expect.poll(async () => (await copied()).length, { timeout: SLOW_MS }).toBe(1);
     expect((await copied())[0]).toContain(ref);
     expect((await copied())[0]).not.toContain("Bring the spare keys");
-    await expect(composer).toHaveValue(`Bring the spare keys (${tag})`);
+    await expectWords(composer, `Bring the spare keys (${tag})`);
     // Shift+Copy: the context pack.
     await copy.click({ modifiers: ["Shift"] });
     await expect(toast(page)).toHaveText("Context pack copied", { timeout: SLOW_MS });
@@ -199,7 +200,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
       undefined,
     ]);
     expect(JSON.stringify(world.terminal().at(-1))).not.toContain("Bring the spare keys");
-    await expect(composer).toHaveValue(`Bring the spare keys (${tag})`);
+    await expectWords(composer, `Bring the spare keys (${tag})`);
     expect(await violations(page)).toEqual([]);
   });
 
@@ -320,7 +321,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     expect(await composer.boundingBox()).toEqual(before);
     await card.locator('[data-part="source"]').getByRole("img").click();
     await expect(composer).toBeFocused();
-    await expect(composer).toHaveValue(/Change the sources/u);
+    await expectWords(composer, /Change the sources/u);
     await expect(composer).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(card).toBeHidden();
@@ -357,23 +358,23 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     // Ask from the brief's words, and type on at once.
     await row.locator('[data-part="summary"] > span').click();
     await page.keyboard.type("before Friday");
-    await expect(composer).toHaveValue("Change the brief: before Friday");
+    await expectWords(composer, "Change the brief: before Friday");
     await expect(composer).toBeFocused();
     release();
     // The thread comes in below: the words and the focus stay.
     await expect(row.getByText("created this task")).toBeVisible({ timeout: SLOW_MS });
-    await expect(composer).toHaveValue("Change the brief: before Friday");
+    await expectWords(composer, "Change the brief: before Friday");
     await expect(composer).toBeFocused();
     await page.unrouteAll({ behavior: "wait" });
 
     // A reload with the reads held: the kept draft shows, and a click into it types on.
     release = await holdReads(page);
     await page.reload();
-    await expect(composer).toHaveValue("Change the brief: before Friday", { timeout: SLOW_MS });
+    await expectWords(composer, "Change the brief: before Friday", { timeout: SLOW_MS });
     await composer.click();
     await page.keyboard.press(LINE_END);
     await page.keyboard.type(" please");
-    await expect(composer).toHaveValue("Change the brief: before Friday please");
+    await expectWords(composer, "Change the brief: before Friday please");
 
     // From the title, Tab reaches the composer.
     await row.locator('[data-part="window-title"]').focus();
@@ -385,7 +386,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     expect(reached).toBe(true);
     await page.keyboard.press(LINE_END);
     await page.keyboard.type("!");
-    await expect(composer).toHaveValue("Change the brief: before Friday please!");
+    await expectWords(composer, "Change the brief: before Friday please!");
     release();
     await page.unrouteAll({ behavior: "wait" });
   });
@@ -406,7 +407,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await composer.fill(`Pick the colour first (${tag})`);
     await open.click();
     await expect(toast(page)).toHaveText(unanswered, { timeout: SLOW_MS });
-    await expect(composer).toHaveValue(`Pick the colour first (${tag})`);
+    await expectWords(composer, `Pick the colour first (${tag})`);
     await page.unroute("**/api/v1/op/launch.open");
 
     // Open sends the brief alone, whatever the field holds, and the session runs.
@@ -430,7 +431,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 2);
     expect(opened[1]?.postDataJSON()).toMatchObject({ another: true });
     expect(opened[1]?.postDataJSON()).not.toHaveProperty("text");
-    await expect(composer).toHaveValue(`Pick the colour first (${tag})`);
+    await expectWords(composer, `Pick the colour first (${tag})`);
     world.release(ref);
   });
 });
@@ -644,7 +645,9 @@ test.describe("[A7.3.12.m5-07.e2e.keys] The composer's keys: never while an inpu
       }
       field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "" }));
     });
-    // The composition is over: Enter is the note's.
+    // The composition is over: Enter is the note's. Safari sends an input method's confirming Enter
+    // just after the composition ends, so the editor leaves an Enter within 200 ms of it alone.
+    await page.waitForTimeout(250);
     await composer.focus();
     await page.keyboard.press("Enter");
     await expect(notes(page, ref)).toHaveText(["にほんご"], { timeout: SLOW_MS });
@@ -664,7 +667,7 @@ test.describe("[A7.3.12.m5-07.e2e.keys] The composer's keys: never while an inpu
     await page.keyboard.press("ControlOrMeta+Enter");
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
-    await expect(composer).toHaveValue("Not sent from the sheet");
+    await expectWords(composer, "Not sent from the sheet");
     expect(added).toHaveLength(1);
     expect(opened).toHaveLength(0);
   });
@@ -735,25 +738,25 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
     await second.goto(`${world.origin}/s/${world.mira.id}/task/${ref}`);
     await showsSpace(second, world.mira.name);
     const other = composerOf(second, ref);
-    await expect(other).toHaveValue(`Ask Ana about the seeds (${tag})`, { timeout: SLOW_MS });
+    await expectWords(other, `Ask Ana about the seeds (${tag})`, { timeout: SLOW_MS });
     // Typed on in the first tab: the second, where nobody types, follows.
     await composer.focus();
     await page.keyboard.press(LINE_END);
     await page.keyboard.type(" and the bulbs");
-    await expect(other).toHaveValue(`Ask Ana about the seeds (${tag}) and the bulbs`);
+    await expectWords(other, `Ask Ana about the seeds (${tag}) and the bulbs`);
 
     await page.reload();
-    await expect(composer).toHaveValue(`Ask Ana about the seeds (${tag}) and the bulbs`, {
+    await expectWords(composer, `Ask Ana about the seeds (${tag}) and the bulbs`, {
       timeout: SLOW_MS,
     });
     // Saved as a note from the second tab: both fields clear, and the browser keeps nothing.
     await stripOf(second, ref).locator('[data-part="note"]').click();
     await expect(notes(second, ref)).toHaveCount(1, { timeout: SLOW_MS });
-    await expect(other).toHaveValue("");
-    await expect(composer).toHaveValue("");
+    await expectWords(other, "");
+    await expectWords(composer, "");
     expect(Object.keys(await kept(page))).toEqual([]);
     await page.reload();
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    await expectWords(composer, "", { timeout: SLOW_MS });
     await second.close();
   });
 
@@ -784,14 +787,18 @@ test.describe("[A7.3.12.m5-07.e2e.reload] Nothing typed is lost by a reload", ()
       )
       .toContain(`Buy a new latch (${tag})`);
     await expect.poll(() => added.length).toBe(2);
-    await expect(composer).toHaveValue(`Buy a new latch (${tag})`);
+    // The note left the box at the press: it waits above it, not confirmed.
+    const waiting = page
+      .locator('[data-part="unsent-note"]')
+      .filter({ hasText: `Buy a new latch (${tag})` });
+    await expect(waiting).toContainText("Note not confirmed as saved", { timeout: SLOW_MS });
+    await expectWords(composer, "");
 
     await page.reload();
-    await expect(composer).toHaveValue(`Buy a new latch (${tag})`, { timeout: SLOW_MS });
+    await expect(waiting).toContainText("Note not confirmed as saved", { timeout: SLOW_MS });
     await page.unroute("**/api/v1/op/entry.add");
-    await composer.focus();
-    await page.keyboard.press("Enter");
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    await waiting.getByRole("button", { name: "Send again" }).click();
+    await expect(waiting).toHaveCount(0, { timeout: SLOW_MS });
     await expect(notes(page, ref)).toHaveCount(1);
     expect(added).toHaveLength(3);
     const ids = added.map((r) => (r.postDataJSON() as { request_id: string }).request_id);
