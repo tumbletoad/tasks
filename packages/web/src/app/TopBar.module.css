@@ -1,9 +1,12 @@
+/* Centred in the top row: the field and its two buttons. */
 .bar {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: 520px;
+  margin-inline: auto;
 }
 
 /* The field: at most 440 px, a pill, with its `/` hint. */
@@ -18,7 +21,7 @@
 
 .input {
   width: 100%;
-  height: 36px;
+  height: 32px;
   padding-block: 0;
   padding-inline: 36px 36px;
   border: 1px solid var(--k-line-strong);

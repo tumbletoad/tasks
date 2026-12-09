@@ -34,7 +34,7 @@ function press(binding: Binding, target: EventTarget | null = document.body, ext
     key: binding.mod === true && binding.shift === true ? binding.key.toUpperCase() : binding.key,
     ctrlKey: binding.mod === true,
     metaKey: false,
-    altKey: false,
+    altKey: binding.alt === true,
     // `?` takes Shift on most layouts; the character is what counts.
     shiftKey: binding.shift === true || binding.key === "?",
     target,

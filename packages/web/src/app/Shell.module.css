@@ -1,10 +1,36 @@
 /* The frame: the sidebar (260 px, or the width the person dragged it to), and the view at most
-   1,160 px wide, left-aligned after the gutter (48 px, 32 px below 1,360 px). */
+   1,160 px wide, left-aligned after the gutter (48 px, 32 px below 1,360 px). `--k-shown` is the
+   side menu's width on screen and `--k-start` the start group's, over the menu or over the view.
+   The rooms keep the row clear of the window's own controls, at either end or both, where the
+   system puts them (`titlebar-area-*`); a browser has none. */
 
 .frame {
+  --k-shown: var(--k-sidebar);
+  --k-room-start: max(14px, env(titlebar-area-x, 0px));
+  --k-room-end: max(
+    16px,
+    calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+  );
+  --k-start: calc(var(--k-room-start) + 32px);
+
   display: grid;
   grid-template-columns: var(--k-sidebar) minmax(0, 1fr);
   min-height: 100vh;
+}
+
+/* In the app's window Back and Forward stand beside the side menu's button. */
+.frame[data-desktop] {
+  --k-start: calc(var(--k-room-start) + 100px);
+}
+
+.frame[data-menu="hidden"] {
+  --k-shown: 0px;
+
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.frame[data-menu="hidden"] .sidebar {
+  display: none;
 }
 
 /* The last step of the first opening: the list arrives as the steps before it did. */
@@ -26,7 +52,8 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 14px 12px 16px;
+  /* The start group stands over the menu's top. */
+  padding: calc(var(--k-top) + 2px) 12px 16px;
   border-inline-end: 1px solid var(--k-line);
   background: var(--k-sunken);
 }
@@ -81,6 +108,12 @@
   max-width: 1160px;
 }
 
+/* The top row: across the whole column, its gutters too, clear of the start group where that
+   stands over the view. */
+.column > .top {
+  max-width: none;
+}
+
 .top {
   position: sticky;
   top: 0;
@@ -89,11 +122,37 @@
   align-items: center;
   gap: 8px;
   height: var(--k-top);
+  margin-inline: calc(-1 * var(--k-gutter));
+  padding-inline: max(16px, calc(var(--k-start) + 16px - var(--k-shown))) var(--k-room-end);
   background: var(--k-bg);
 }
 
-.menu {
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.end:empty {
   display: none;
+}
+
+/* The start group: at the window's start, over the side menu while it shows. */
+.start {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--k-top);
+  padding-inline-start: var(--k-room-start);
+}
+
+.startButton {
+  display: inline-grid;
   flex: none;
   place-items: center;
   width: 32px;
@@ -104,11 +163,19 @@
   background: transparent;
   color: var(--k-muted);
   cursor: pointer;
+  transition:
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
-.menu[data-hovered] {
+.startButton[data-hovered] {
   background: var(--k-hover);
   color: var(--k-text);
+}
+
+.startButton[data-disabled] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .main {
@@ -187,11 +254,12 @@
   background: var(--k-sunken);
 }
 
+/* Clear of the window's own controls where they stand over the drawer's top. */
 .drawerBody {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 14px 12px 16px;
+  padding: max(14px, calc(env(titlebar-area-height, 0px) + 2px)) 12px 16px;
 }
 
 /* The sidebar fills the drawer through the wrapper that closes it on a link. */
@@ -208,14 +276,23 @@
 
 @media (max-width: 1023px) {
   .frame {
+    --k-shown: 0px;
+
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
     display: none;
   }
+}
 
-  .menu {
-    display: inline-grid;
+/* A phone's width: the field keeps the row, and the browser's own keys go back. */
+@media (max-width: 599px) {
+  .frame[data-desktop] {
+    --k-start: calc(var(--k-room-start) + 32px);
+  }
+
+  .startButton[data-history] {
+    display: none;
   }
 }
