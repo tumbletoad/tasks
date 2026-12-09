@@ -42,7 +42,7 @@ import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
-import { menuIsDrawer, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
+import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
 import { Tips } from "./Tips.tsx";
 import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
@@ -64,6 +64,7 @@ const styles = classes(css, [
   "overlay",
   "sidebar",
   "skip",
+  "start",
   "top",
 ]);
 
@@ -334,6 +335,7 @@ export function Shell({ space }: { readonly space: string }) {
             >
               {t("app.skip")}
             </a>
+            <StartGroup menuHidden={menuHidden} drawer={drawer} onSideMenu={toggleSideMenu} />
             <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
               <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
               <SidebarEdge sidebar={sidebar} onDragging={setResizing} />
@@ -388,6 +390,14 @@ export function Shell({ space }: { readonly space: string }) {
             >
               <Modal className={styles.drawer}>
                 <Dialog className={styles.drawerBody} aria-label={t("nav.label")} data-drawer="">
+                  <div className={styles.start}>
+                    <SideMenuButton
+                      expanded
+                      onPress={() => {
+                        setDrawer(false);
+                      }}
+                    />
+                  </div>
                   {/* A link closes the drawer, also the one to the view already on screen. */}
                   <div
                     className={styles.drawerLinks}
@@ -412,7 +422,6 @@ export function Shell({ space }: { readonly space: string }) {
               onDone={done}
               handle={toastHandle}
             />
-            <StartGroup menuHidden={menuHidden} drawer={drawer} onSideMenu={toggleSideMenu} />
             <Sheet isOpen={sheet} onOpenChange={setSheet} />
             <Tips />
           </div>

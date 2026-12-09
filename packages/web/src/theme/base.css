@@ -30,6 +30,13 @@
   --k-gutter: 48px;
   --k-sidebar: 260px;
   --k-top: 48px;
+  /* The top row's ends keep clear of the window's own controls, at either end or both, where the
+     system puts them (`titlebar-area-*`); a browser has none. */
+  --k-room-start: max(14px, env(titlebar-area-x, 0px));
+  --k-room-end: max(
+    16px,
+    calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+  );
   /* A scroll bar's width: a column that keeps room for one takes it off its own end padding. */
   --k-bar: 10px;
 }

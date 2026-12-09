@@ -1,11 +1,21 @@
-// The top row in Chromium, Firefox and WebKit: the side menu's button and Ctrl+B (Cmd+B on a Mac)
-// hide and show the menu on a wide window, also from a text field, and it stays as it was left
-// after a reload; below 1,024 px the same button and key open and close the drawer. In the app's
-// window Back and Forward move through the page's history, a task's window closing on Back, and are
-// dimmed where there is nowhere to go; a browser tab has its own.
+// The top row in Chromium, Firefox and WebKit: the side menu's button, first after the skip link,
+// and Ctrl+B (Cmd+B on a Mac) hide and show the menu on a wide window, also from a text field,
+// whose text and caret the key leaves, and it stays as it was left after a reload; below 1,024 px
+// the same button and key open and close the drawer. In the app's window Back and Forward move
+// through the page's history, are dimmed where there is nowhere to go, and stay in reach over a
+// task's window, which Back closes with what was typed in it kept; a browser tab has its own.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, openRow, picture, showsSpace, signIn } from "./page.ts";
+import {
+  atRest,
+  eachTheme,
+  openRow,
+  picture,
+  promptField,
+  showsSpace,
+  signIn,
+  spaceSwitcher,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 const sideMenu = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
@@ -26,6 +36,12 @@ function inWindow(): void {
       build: null,
     },
   });
+}
+
+/** The page in `theme`, its colours done moving: what a picture shows. */
+async function shown(page: Page, theme: string): Promise<void> {
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await atRest(page);
 }
 
 async function open(page: Page, world: World): Promise<void> {
@@ -52,6 +68,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     const field = await page.getByRole("textbox", { name: "New task" }).boundingBox();
     expect(button !== null && field !== null && field.x > button.x + button.width).toBe(true);
     await eachTheme(world, async (theme) => {
+      await shown(page, theme);
       await picture(page, `top-row-menu-hidden-${theme}.png`);
     });
 
@@ -59,29 +76,89 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     await expect(page.getByRole("textbox", { name: "New task" })).toBeEnabled({ timeout: SLOW_MS });
     await expect(sideMenu(page)).toBeHidden();
 
-    await page.getByRole("textbox", { name: "New task" }).click();
+    // The key is the page's in a text field: it neither types nor moves the caret.
+    const top = page.getByRole("textbox", { name: "New task" });
+    await top.fill("Water the plants");
+    await top.evaluate((input: HTMLInputElement) => {
+      input.setSelectionRange(5, 5);
+      addEventListener("keydown", (event) => {
+        if (event.key === "b") input.dataset.cancelled = String(event.defaultPrevented);
+      });
+    });
     await page.keyboard.press("ControlOrMeta+b");
     await expect(sideMenu(page)).toBeVisible();
+    await expect(top).toHaveAttribute("data-cancelled", "true");
+    await expect(top).toBeFocused();
+    await expect(top).toHaveValue("Water the plants");
+    expect(await top.evaluate((input: HTMLInputElement) => input.selectionStart)).toBe(5);
     await page.keyboard.press("ControlOrMeta+b");
     await expect(sideMenu(page)).toBeHidden();
     await menuButton(page).click();
     await expect(sideMenu(page)).toBeVisible();
   });
 
-  test("below 1,024 px the button opens the drawer, and Ctrl+B closes it", async ({
+  test("the side menu's button comes right after the skip link, at every width", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world);
+    for (const width of [1440, 900, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.getByRole("link", { name: "Skip to the list" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(menuButton(page)).toBeFocused();
+    }
+  });
+
+  test("below 1,024 px the button opens the drawer and, at the same place, closes it, and Ctrl+B does both", async ({
     page,
     world,
   }) => {
     await open(page, world);
     await page.setViewportSize({ width: 900, height: 700 });
     await expect(sideMenu(page)).toBeHidden();
-    await menuButton(page).click();
+    const box = await menuButton(page).boundingBox();
+    if (box === null) throw new Error("The side menu's button is not on screen.");
     const drawer = page.locator("[data-drawer]");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(drawer).toBeVisible();
+    await eachTheme(world, async (theme) => {
+      await shown(page, theme);
+      await picture(page, `top-row-drawer-${theme}.png`);
+    });
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(drawer).toBeHidden();
+    await menuButton(page).click();
     await expect(drawer).toBeVisible();
     await page.keyboard.press("ControlOrMeta+b");
     await expect(drawer).toBeHidden();
     await page.keyboard.press("ControlOrMeta+b");
     await expect(drawer).toBeVisible();
+  });
+
+  test("the button's tip, back with the focus after the drawer closes, never takes the click meant for the space switcher under it", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world);
+    await page.setViewportSize({ width: 900, height: 700 });
+    await menuButton(page).click();
+    await expect(page.locator("[data-drawer]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menuButton(page)).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const tip = page.getByRole("tooltip", { includeHidden: true });
+    await expect(tip).toHaveText(/^Side menu/);
+    const switcher = spaceSwitcher(page, world.mira.name);
+    const covered = await tip.boundingBox();
+    const under = await switcher.boundingBox();
+    expect(
+      covered !== null && under !== null && covered.y + covered.height > under.y,
+      "the tip stands over the switcher",
+    ).toBe(true);
+    await switcher.click();
+    await expect(page.getByRole("link", { name: world.studio.name })).toBeVisible();
+    await expect(tip).toBeHidden();
   });
 
   test("in the app's window Back and Forward move through the page's history, and Back closes a task's window", async ({
@@ -112,6 +189,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     if (ref === null) throw new Error("Today shows no task.");
     const window = await openRow(page, ref);
     await eachTheme(world, async (theme) => {
+      await shown(page, theme);
       await picture(page, `top-row-window-${theme}.png`);
     });
     // The key a browser on the page's system goes back with, also from the window's text field.
@@ -123,5 +201,18 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     );
     await page.keyboard.press(mac ? "Meta+[" : "Alt+ArrowLeft");
     await expect(window).toBeHidden({ timeout: SLOW_MS });
+
+    // The buttons over the window do what the keys do, while the person types in it.
+    await forward(page).click();
+    await expect(window).toBeVisible();
+    await promptField(window).click();
+    await page.keyboard.type("Ask about the parking");
+    await back(page).click();
+    await expect(window).toBeHidden({ timeout: SLOW_MS });
+    await forward(page).click();
+    await expect(promptField(window)).toHaveValue("Ask about the parking");
+    await back(page).click();
+    await expect(window).toBeHidden({ timeout: SLOW_MS });
+    await expect(page).toHaveURL(/\/today$/);
   });
 });

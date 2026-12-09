@@ -1,7 +1,8 @@
 // The start of the top bar: the side menu's button, and in the app's window, which has no browser
 // buttons, Back and Forward through the page's history, where a window over the view closes on
 // Back. In a browser tab the browser's own buttons and keys do that. Where there is nowhere to go a
-// button stays in its place, dimmed.
+// button stays in its place, dimmed. Back and Forward stand over a window and its dim, where a
+// person can reach them as they reach the keys; the side menu's button stays under.
 //
 // On a wide window the button hides and shows the side menu, which stays hidden for this browser
 // like its width (SidebarEdge.tsx); below 1,024 px it opens the menu as a drawer.
@@ -23,7 +24,7 @@ import { NextIcon, PreviousIcon, SideMenuIcon } from "./Icons.tsx";
 import css from "./Shell.module.css";
 import { useViewportWidth } from "./viewport.ts";
 
-const styles = classes(css, ["start", "startButton"]);
+const styles = classes(css, ["start", "history", "startButton"]);
 
 const HIDDEN = "sidebar.hidden";
 
@@ -77,25 +78,39 @@ export function StartGroup({
   readonly drawer: boolean;
   readonly onSideMenu: () => void;
 }) {
-  const t = useT();
   const expanded = useViewportWidth() < DOCKS ? drawer : !menuHidden;
-  const keyed = useKeyed();
-  const side = keyed("side-menu", t("nav.sideMenu"));
   return (
-    <div className={styles.start}>
-      <Button
-        className={styles.startButton}
-        data-part="side-menu"
-        aria-label={t("nav.sideMenu")}
-        aria-expanded={expanded}
-        aria-keyshortcuts={side.aria}
-        data-tip={side.tip}
-        onPress={onSideMenu}
-      >
-        <SideMenuIcon />
-      </Button>
+    <>
+      <div className={styles.start}>
+        <SideMenuButton expanded={expanded} onPress={onSideMenu} />
+      </div>
       {desktop === undefined ? null : <HistoryButtons />}
-    </div>
+    </>
+  );
+}
+
+/** The side menu's button; the open drawer has its own at the same place, which closes it. */
+export function SideMenuButton({
+  expanded,
+  onPress,
+}: {
+  readonly expanded: boolean;
+  readonly onPress: () => void;
+}) {
+  const t = useT();
+  const side = useKeyed()("side-menu", t("nav.sideMenu"));
+  return (
+    <Button
+      className={styles.startButton}
+      data-part="side-menu"
+      aria-label={t("nav.sideMenu")}
+      aria-expanded={expanded}
+      aria-keyshortcuts={side.aria}
+      data-tip={side.tip}
+      onPress={onPress}
+    >
+      <SideMenuIcon />
+    </Button>
   );
 }
 
@@ -106,12 +121,13 @@ function HistoryButtons() {
   const forward = useSyncExternalStore(subscribeHistory, canGoForward);
   const backKeys = keyed("back", t("nav.back"));
   const forwardKeys = keyed("forward", t("nav.forward"));
+  // A top layer for React Aria: a window's modal leaves it reachable, and a press on it is not
+  // outside the window, which would close it before Back does.
   return (
-    <>
+    <div className={styles.history} data-react-aria-top-layer="">
       <Button
         className={styles.startButton}
         data-part="back"
-        data-history=""
         aria-label={t("nav.back")}
         aria-keyshortcuts={backKeys.aria}
         data-tip={backKeys.tip}
@@ -125,7 +141,6 @@ function HistoryButtons() {
       <Button
         className={styles.startButton}
         data-part="forward"
-        data-history=""
         aria-label={t("nav.forward")}
         aria-keyshortcuts={forwardKeys.aria}
         data-tip={forwardKeys.tip}
@@ -136,6 +151,6 @@ function HistoryButtons() {
       >
         <NextIcon />
       </Button>
-    </>
+    </div>
   );
 }
