@@ -159,12 +159,7 @@ function useTrashedWork(named: readonly string[]): ReadonlyMap<string, TaskRow> 
 
 const NO_THREADS: readonly AgentsThread[] = [];
 
-export interface AgentsProps {
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}
-
-export function AgentsPage({ task, onExpand }: AgentsProps) {
+export function AgentsPage() {
   const t = useT();
   const { live } = useContext(Session);
   const edits = useEdits();
@@ -305,8 +300,6 @@ export function AgentsPage({ task, onExpand }: AgentsProps) {
         groups={groups}
         clock={clock}
         empty={t("view.empty.agents")}
-        expand={task}
-        onExpand={onExpand}
         muted={muted}
         beneath={beneath}
       />

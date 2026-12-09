@@ -14,6 +14,7 @@ import { Unserved, Refused, type Api, type Busy, type Opened, type Run } from ".
 import type { Instance } from "@ttasks/contracts/runs";
 import { ToastContext } from "../app/frame.ts";
 import { Session } from "../context.ts";
+import { Tasks, type TasksProps } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -230,12 +231,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(node: ReactNode, api: Api) {
+function mount(node: ReactNode, api: Api, window: Omit<TasksProps, "children"> = {}) {
   act(() => {
     root.render(
       <I18n>
         <ToastContext.Provider value={(text) => toasts.push(text)}>
-          <Session.Provider value={{ api, live }}>{node}</Session.Provider>
+          <Session.Provider value={{ api, live }}>
+            <Tasks {...window}>{node}</Tasks>
+          </Session.Provider>
         </ToastContext.Provider>
       </I18n>,
     );
@@ -961,7 +964,7 @@ describe("[M6.page.run-finished] a finished task is reopened on its status, and 
       root.unmount();
     });
     root = createRoot(container);
-    mount(<TaskList view="open" filter={() => true} empty="" expand={TASK.ref} />, api);
+    mount(<TaskList view="open" filter={() => true} empty="" />, api, { task: TASK.ref });
     await settle();
   });
 

@@ -42,7 +42,6 @@ import { useProjectWrites } from "./projectWrites.ts";
 import { PlusIcon } from "./Icons.tsx";
 import { classes } from "./css.ts";
 import { useTitle } from "./frame.ts";
-import { useTaskWindow } from "../window/history.ts";
 import css from "./ProjectScreen.module.css";
 
 const styles = classes(css, [
@@ -469,16 +468,13 @@ function useGroups(
 
 export function ProjectScreen({
   project,
-  task,
   tab = "tasks",
 }: {
   readonly project: string;
-  readonly task?: string | undefined;
   readonly tab?: Tab;
 }) {
   const t = useT();
   const state = useLive();
-  const onExpand = useTaskWindow();
   const path = useMemo(() => trail(state.nodes, project), [state.nodes, project]);
   const row = path.at(-1);
   useTitle(row?.title ?? "");
@@ -554,8 +550,6 @@ export function ProjectScreen({
             group={group}
             filter={filter}
             empty={empty ? t("project.noOpen") : undefined}
-            expand={task}
-            onExpand={onExpand}
           />
           {/* Under the empty line: a folder is not the next step of a project with no task. */}
           {empty ? <ProjectFolder key="folder" project={project} /> : null}

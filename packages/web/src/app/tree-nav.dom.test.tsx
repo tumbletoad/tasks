@@ -10,6 +10,7 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  useRouterState,
 } from "@tanstack/react-router";
 import { areaNode, nodesOf, projectNode } from "@ttasks/client/test/nodes";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -18,6 +19,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import { FakeFrames } from "../../test/fake-frames.ts";
@@ -136,28 +138,35 @@ afterEach(() => {
 /** The side menu beside a project's screen, at `at`, as the page's routes lay them out. */
 async function mount(at: string) {
   const rootRoute = createRootRoute({
-    component: () => (
-      <I18n>
-        <Session.Provider value={{ api, live }}>
-          <Outlet />
-        </Session.Provider>
-      </I18n>
-    ),
+    component: function Page() {
+      const task = useRouterState({
+        select: (s) => (s.location.search as { task?: string }).task,
+      });
+      return (
+        <I18n>
+          <Session.Provider value={{ api, live }}>
+            <Tasks task={task}>
+              <Outlet />
+            </Tasks>
+          </Session.Provider>
+        </I18n>
+      );
+    },
   });
   const screen = (tab: "tasks" | "library") =>
-    function Screen({ project, task }: { readonly project: string; readonly task?: string }) {
+    function Screen({ project }: { readonly project: string }) {
       return (
         <>
           <nav aria-label="menu">
             <Sidebar space={SPACE.id} shelfOpen={false} onShelf={() => undefined} />
           </nav>
           <main>
-            <ProjectScreen key={project} project={project} task={task} tab={tab} />
+            <ProjectScreen key={project} project={project} tab={tab} />
           </main>
         </>
       );
     };
-  const Tasks = screen("tasks");
+  const Screen = screen("tasks");
   const Library = screen("library");
   const projectRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -165,13 +174,7 @@ async function mount(at: string) {
     validateSearch: (search: Record<string, unknown>): { task?: string } =>
       typeof search["task"] === "string" ? { task: search["task"] } : {},
     component: function Route() {
-      const { task } = projectRoute.useSearch();
-      return (
-        <Tasks
-          project={projectRoute.useParams().project}
-          {...(task === undefined ? {} : { task })}
-        />
-      );
+      return <Screen project={projectRoute.useParams().project} />;
     },
   });
   const libraryRoute = createRoute({
