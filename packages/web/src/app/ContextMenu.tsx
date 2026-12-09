@@ -83,7 +83,8 @@ function browserMenu(event: globalThis.MouseEvent): boolean {
   if (event.shiftKey) return true;
   const target = event.target;
   if (!(target instanceof Element)) return true;
-  if (target.closest("input, textarea, select, [contenteditable], a[href]") !== null) return true;
+  const field = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]';
+  if (target.closest(`${field}, a[href]`) !== null) return true;
   return selected(target);
 }
 

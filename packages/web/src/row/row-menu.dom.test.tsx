@@ -297,4 +297,12 @@ describe("[A5.row-menu.web.browser] the browser's own menu stays where a person 
     expect(rightClick(line)).toBe(true);
     expect(menuName()).toBe("Draft the clinic letter");
   });
+
+  test("the row's own buttons, the check circle among them, open the row's menu", () => {
+    showTasks([task(1, { title: "Draft the clinic letter" })]);
+    for (const part of ["check", "star"]) {
+      expect(rightClick(rowOf(`li[data-task="M-1"] [data-part="${part}"]`))).toBe(true);
+      expect(menuName()).toBe("Draft the clinic letter");
+    }
+  });
 });
