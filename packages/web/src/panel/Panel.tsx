@@ -33,7 +33,9 @@ import { reachList } from "../list/reach.ts";
 import { priorityOf } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { useLive } from "../store/hooks.ts";
+import type { TaskRow } from "@ttasks/client/store";
 import { focusRowOf, useShownTask } from "../task/Tasks.tsx";
+import { useTaskRow } from "../task/useTaskRow.ts";
 import type { Panel, PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
 import { PanelTask } from "./PanelTask.tsx";
@@ -220,8 +222,12 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       host.resize(PANEL_USUAL, true);
     },
   });
-  if (mode === "hidden") return null;
   const shown = state.tabs.find((tab) => tab.ref === state.shown);
+  // The shown tab's task, read as the window reads its own. One that became a routine leaves.
+  const read = useTaskRow(mode === "hidden" ? undefined : shown?.ref, (why) => {
+    if (why === "routine" && shown !== undefined) host.moves.close(shown.ref);
+  });
+  if (mode === "hidden") return null;
   return (
     <aside
       className={styles.panel}
@@ -250,7 +256,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
           {...drag}
         />
       ) : null}
-      <Tabs host={host} />
+      <Tabs host={host} shownRow={read.row} />
       <div
         ref={body}
         className={styles.body}
@@ -264,7 +270,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
             {t("panel.empty", { mod: isMac() ? "⌘" : "Ctrl" })}
           </p>
         ) : (
-          <PanelTask key={shown.ref} tab={shown} />
+          <PanelTask key={shown.ref} tab={shown} read={read} />
         )}
       </div>
     </aside>
@@ -272,7 +278,13 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
 }
 
 /** The strip of tabs: one line, scrolled sideways when they do not fit. */
-function Tabs({ host }: { readonly host: ReturnType<typeof usePanelHost> }) {
+function Tabs({
+  host,
+  shownRow,
+}: {
+  readonly host: ReturnType<typeof usePanelHost>;
+  readonly shownRow: TaskRow | undefined;
+}) {
   const t = useT();
   const { state, moves } = host;
   const strip = useRef<HTMLDivElement>(null);
@@ -320,6 +332,7 @@ function Tabs({ host }: { readonly host: ReturnType<typeof usePanelHost> }) {
           key={tab.ref}
           tab={tab}
           shown={tab.ref === state.shown}
+          read={tab.ref === state.shown ? shownRow : undefined}
           pulse={tab.ref === state.shown ? host.pulse : 0}
           host={host}
           onKeyDown={onKeyDown}
@@ -332,12 +345,15 @@ function Tabs({ host }: { readonly host: ReturnType<typeof usePanelHost> }) {
 function Tab({
   tab,
   shown,
+  read,
   pulse,
   host,
   onKeyDown,
 }: {
   readonly tab: PanelTab;
   readonly shown: boolean;
+  /** The shown tab's task as the panel read it. */
+  readonly read: TaskRow | undefined;
   readonly pulse: number;
   readonly host: ReturnType<typeof usePanelHost>;
   readonly onKeyDown: (event: KeyboardEvent<HTMLElement>, tab: PanelTab) => void;
@@ -345,7 +361,11 @@ function Tab({
   const t = useT();
   const { tasks } = useLive();
   const { moves } = host;
-  const row = useMemo(() => [...tasks.values()].find((r) => r.ref === tab.ref), [tasks, tab.ref]);
+  const inLive = useMemo(
+    () => [...tasks.values()].find((r) => r.ref === tab.ref),
+    [tasks, tab.ref],
+  );
+  const row = read ?? inLive;
   const title = row?.title ?? tab.title;
   // A title changed since the tab was made is the tab's from now on.
   useEffect(() => {

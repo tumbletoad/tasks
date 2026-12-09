@@ -292,6 +292,40 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 
+  test("a tab's task is read as a window reads it: checked off and then moved to the Trash it offers Restore, and a read that fails says so", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = await worktop(page, world, 1920);
+    const ref = tree.measure.ref;
+    const shown = await intoPanel(page, ref);
+    const asOf = async () =>
+      ((await world.op(tree.id, "task.get", { task: ref })) as { as_of: string }).as_of;
+    await world.op(tree.id, "task.finish", { task: ref, outcome: "Measured.", base: await asOf() });
+    await expect(shown.locator('[data-part="reopen"]')).toBeVisible({ timeout: SLOW_MS });
+    await world.op(tree.id, "task.delete", { tasks: [ref], base: await asOf() });
+    await expect(shown.locator('[data-part="restore"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(shown.locator('[data-part="reopen"]')).toHaveCount(0);
+    await expect(tab(page, ref).locator("[data-done]")).toHaveCount(1);
+
+    // After a reload the live rows do not hold it: its read fails, and the tab says so.
+    await page.route("**/api/v1/op/task.get", (route) => route.abort());
+    await page.reload();
+    await expect(panel(page).locator('[data-part="panel-gone"]')).toContainText(
+      "could not be read",
+      { timeout: SLOW_MS },
+    );
+    await page.unroute("**/api/v1/op/task.get");
+    // Shown again, it is read again.
+    await intoPanel(page, tree.quote.ref);
+    await tab(page, ref).getByRole("tab").click();
+    await expect(shownTask(page, ref).locator('[data-part="restore"]')).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    expect(await violations(page)).toEqual([]);
+  });
+
   test("a tab closes by its button, a middle click or its menu, and a task that is gone keeps its tab, which says so", async ({
     page,
     tree: world,

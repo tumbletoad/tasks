@@ -9,7 +9,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -50,10 +49,9 @@ import { FinishDialog } from "./FinishDialog.tsx";
 import { FollowProvider, useAgentApps, useFollowWrites, useTaskFollow } from "./follow.tsx";
 import { runRefusal } from "./runs.ts";
 import { TaskWindow, type TaskWindowProps } from "./TaskWindow.tsx";
+import { useTaskRow } from "./useTaskRow.ts";
 
 const NO_INSTANCES: readonly Instance[] = [];
-/** How often a failed read of the window's task is tried again. */
-const REREAD_MS = 60_000;
 
 /** Puts a task in the address, or none; `gone`: the address's task does not exist. */
 type Expand = (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
@@ -174,7 +172,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   // A space that cannot open or run tasks yet offers no agent in the window.
   const launches = useServes("launch/busy");
   const edits = useEdits();
-  const { leaving: holding, finishing } = useEditState();
+  const { leaving: holding } = useEditState();
   const { today } = useClock(false);
   const { busy, last, cannot } = useAgentApps();
   const reads = useFollowWrites();
@@ -214,22 +212,13 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
       cancelAnimationFrame(frame);
     };
   }, [toConfirm]);
-  /** The window's task, read with `task.get` because the live rows do not hold it. */
-  const [injected, setInjected] = useState<TaskRow | undefined>(undefined);
   /** This tab's Opens still waiting for their answer, by task and instance. */
   const clicks = useRef(new Map<string, Promise<Receipt | undefined>>());
   const changed = useRef(onExpand);
   changed.current = onExpand;
-  /** The window's task as last seen: the window keeps it, whatever the update did. */
-  const held = useRef<TaskRow | undefined>(undefined);
   /** What the callbacks read: one object for every row, for good. */
-  const latest = useRef<{
-    showing: string | undefined;
-    unresolved: string | undefined;
-    today: string;
-  }>({
+  const latest = useRef<{ showing: string | undefined; today: string }>({
     showing: undefined,
-    unresolved: undefined,
     today: "",
   });
   /** The address's task whose `task.get` is on its way: asked once, not at every frame. */
@@ -246,136 +235,27 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   const leaving = useRef<{ ref: string | undefined } | undefined>(undefined);
   /** The address's `task.get`: the newest one applies, and the person's own choice outdates it. */
   const lookups = useRef(new Latest());
-  /** The window's task's read after a fresh snapshot left it out: the newest one applies. */
-  const rereads = useRef(new Latest());
-  /**
-   * The window's task a fresh snapshot left out, until a read or the feed says how it is now; and
-   * whether the last read of it failed.
-   */
-  const [unresolved, setUnresolved] = useState<{ id: string; failed: boolean } | undefined>();
-  /** The views that show the window's task as a read found it. */
-  const readers = useRef(new Set<(task: TaskRow) => void>());
-  const onRead = useCallback((read: (task: TaskRow) => void) => {
-    readers.current.add(read);
-    return () => {
-      readers.current.delete(read);
-    };
-  }, []);
-
-  // The window's task, newest first: as this tab's check-off or move to the Trash leaves it while
-  // that is on its way, else live, else the injected one, else the last one seen.
-  const showingRow =
-    showing === undefined
-      ? undefined
-      : (finishing.get(showing) ??
-        state.tasks.get(showing) ??
-        (injected?.id === showing ? injected : undefined) ??
-        holding.get(showing)?.row ??
-        (held.current?.id === showing ? held.current : undefined));
-  useLayoutEffect(() => {
-    held.current = showingRow;
+  // The window's task, as the page knows it now. One that no longer exists, or became a routine
+  // (whose row draws it now), closes its window.
+  const {
+    row: showingRow,
+    unresolved,
+    inject,
+    onRead,
+  } = useTaskRow(showing, (why) => {
+    setShowing(undefined);
+    if (why === "gone") say(t("task.gone"), undefined, { outlivesView: true });
+    changed.current(undefined, true);
   });
-
-  /**
-   * Reads the window's task a fresh snapshot left out: the window shows it as the read found it,
-   * or closes and says so when it no longer exists. Until then it is unresolved: the window says so
-   * and offers nothing. Only the newest read applies, and none once the feed said something newer.
-   */
-  const readAgain = useCallback(
-    (id: string) => {
-      const newest = rereads.current.begin("showing");
-      const applies = () => newest() && latest.current.showing === id;
-      setUnresolved((known) => (known?.id === id ? known : { id, failed: false }));
-      api.client.task
-        .get({ task: id })
-        .then((answer) => {
-          if (!applies() || answer.view !== "digest") return;
-          const row = rowOfFacts(answer.task, live.getState().nodes, latest.current.today);
-          setUnresolved(undefined);
-          setInjected(row);
-          for (const read of readers.current) read(row);
-        })
-        .catch((error: unknown) => {
-          if (live.failed(error) || !applies()) return;
-          if ((error as { code?: unknown } | null)?.code !== "not_found") {
-            setUnresolved({ id, failed: true });
-            return;
-          }
-          setUnresolved(undefined);
-          setShowing(undefined);
-          setInjected(undefined);
-          say(t("task.gone"), undefined, { outlivesView: true });
-          changed.current(undefined, true);
-        });
-    },
-    [api, live, say, t],
-  );
-
-  // A read of the window's task that a fresh snapshot left out failed: it is tried again.
-  const unread =
-    unresolved?.failed === true && unresolved.id === showing ? unresolved.id : undefined;
-  useEffect(() => {
-    if (unread === undefined) return;
-    const timer = setInterval(() => {
-      readAgain(unread);
-    }, REREAD_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [unread, readAgain]);
-
-  // An update that takes the window's task out of the live rows (completed, archived) carries its
-  // newest row: the window shows it until it closes, as an injected row. A fresh snapshot that
-  // leaves it out carries none: it is read again. Whatever the feed says of the task is newer than
-  // a read on its way.
-  useEffect(
-    () =>
-      live.onChanges(({ changes, reset }) => {
-        const id = latest.current.showing;
-        if (id === undefined) return;
-        const inStore = live.getState().tasks.has(id);
-        if (reset && !inStore) {
-          readAgain(id);
-          return;
-        }
-        // A task that became a routine is gone from the tasks: its window closes, as the routine's
-        // row draws it now.
-        if (changes.some((change) => change.type === "routine" && change.id === id)) {
-          setShowing(undefined);
-          setInjected(undefined);
-          changed.current(undefined, true);
-          return;
-        }
-        let named = reset;
-        let left: TaskRow | undefined;
-        for (const change of changes) {
-          if (change.type !== "task" || change.id !== id) continue;
-          named = true;
-          left = inStore ? undefined : (change.after as TaskRow | undefined);
-        }
-        if (!named) return;
-        if (inStore || left !== undefined) {
-          rereads.current.begin("showing");
-          setUnresolved(undefined);
-        } else if (latest.current.unresolved === id) {
-          readAgain(id);
-        }
-        if (left !== undefined) setInjected(left);
-      }),
-    [live, readAgain],
-  );
 
   const showTask = useCallback(
     (task: TaskRow) => {
       setShowing(task.id);
-      // An injected row belongs to its window: another task's window ends it. A row the live store
-      // does not hold (a finished task in Completed) is kept as the window's, so the window keeps
-      // it if the view's next read leaves it out.
-      const inStore = live.getState().tasks.has(task.id);
-      setInjected((known) => (known?.id === task.id ? known : inStore ? undefined : task));
-      setUnresolved((known) => (known?.id === task.id ? known : undefined));
+      // A row the live store does not hold (a finished task in Completed) is kept as the window's,
+      // so the window keeps it if the view's next read leaves it out.
+      if (!live.getState().tasks.has(task.id)) inject(task);
     },
-    [live],
+    [live, inject],
   );
 
   /**
@@ -406,13 +286,12 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
       handled.current = undefined;
       asking.current = undefined;
       setShowing(undefined);
-      setInjected(undefined);
       return;
     }
     const matches = (row: TaskRow) => row.ref === wantedRef || row.id === wantedRef;
     const row =
       [...state.tasks.values()].find(matches) ??
-      (injected !== undefined && matches(injected) ? injected : undefined);
+      (showingRow !== undefined && matches(showingRow) ? showingRow : undefined);
     if (row !== undefined) {
       handled.current = wantedRef;
       if (latest.current.showing !== row.id) showTask(row);
@@ -434,9 +313,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
         settled();
         if (!applies() || read.view !== "digest") return;
         handled.current = wantedRef;
-        const found = rowOfFacts(read.task, nodes, latest.current.today);
-        setInjected(found);
-        showTask(found);
+        showTask(rowOfFacts(read.task, nodes, latest.current.today));
       })
       .catch((error: unknown) => {
         if (live.failed(error)) return;
@@ -446,7 +323,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
         say(t("task.gone"), undefined, { outlivesView: true });
         changed.current(undefined, true);
       });
-  }, [wantedRef, state, injected, api, live, say, t, showTask]);
+  }, [wantedRef, state, showingRow, api, live, say, t, showTask]);
 
   /** Where focus goes back to when the window closes: the row it was opened from, or its neighbours. */
   const opener = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
@@ -505,8 +382,6 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   const closeWindow = useCallback(() => {
     chosen(undefined);
     setShowing(undefined);
-    setInjected(undefined);
-    setUnresolved(undefined);
     changed.current(undefined);
   }, [chosen]);
 
@@ -551,7 +426,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   const { toClipboard } = answers;
 
   // The actions read the latest state through a ref: one object for every row, for good.
-  latest.current = { showing, unresolved: unresolved?.id, today };
+  latest.current = { showing, today };
   const actions = useMemo<RowActions>(() => {
     const { openInT3 } = answers;
     return {
@@ -821,13 +696,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
             key={showingRow.id}
             task={showingRow}
             busy={busy.get(showingRow.id)}
-            unresolved={
-              unresolved?.id === showingRow.id
-                ? unresolved.failed
-                  ? "failed"
-                  : "reading"
-                : undefined
-            }
+            unresolved={unresolved}
             instances={launches ? state.instances : NO_INSTANCES}
             last={last}
             cannot={cannot}
