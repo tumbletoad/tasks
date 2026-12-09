@@ -247,24 +247,22 @@ export function commandHeld(
 }
 
 /**
- * Whether `press` is `binding`, a letter with Ctrl and Alt (Cmd and Option on macOS), as T3 Code
- * matches its own (`keybindingMatching.ts`): AltGr that typed a character is typing, not the key;
- * a layout that typed another character on the letter's key (Option+B is ∫) is still the key.
+ * Whether `press` is `binding`, a letter with Ctrl and Alt (Cmd and Option on macOS). A layout that
+ * types a character on the letter's key with them (Option+B is ∫) still gives the key, except in a
+ * field outside macOS, where Ctrl+Alt is how such a layout types it (é on Ctrl+Alt+E).
  */
-function matchesModAlt(press: KeyPress, binding: Binding): boolean {
-  const altGr = press.getModifierState?.("AltGraph") === true;
-  if (!MAC && altGr && !/^[a-z0-9]$/iu.test(press.key)) return false;
-  const modifiers = MAC ? press.metaKey && !press.ctrlKey : press.ctrlKey || press.metaKey;
-  if (!modifiers || !press.altKey || (binding.shift === true) !== press.shiftKey) return false;
+function matchesModAlt(press: KeyPress, binding: Binding, field: boolean): boolean {
+  if (!commandHeld(press) || !press.altKey || (MAC && press.ctrlKey)) return false;
+  if ((binding.shift === true) !== press.shiftKey) return false;
   const key = press.key.toLowerCase();
   if (key === binding.key) return true;
   const typed = press.key.length === 1 && !/^[a-z]$/u.test(key);
-  return typed && press.code === `Key${binding.key.toUpperCase()}`;
+  return typed && press.code === `Key${binding.key.toUpperCase()}` && (MAC || !field);
 }
 
 /** Whether `press` is `binding`. */
-function matches(press: KeyPress, binding: Binding): boolean {
-  if (binding.mod === true && binding.alt === true) return matchesModAlt(press, binding);
+function matches(press: KeyPress, binding: Binding, field: boolean): boolean {
+  if (binding.mod === true && binding.alt === true) return matchesModAlt(press, binding, field);
   const altGr = press.getModifierState?.("AltGraph") === true;
   const mod = commandHeld(press);
   // On macOS a press with Control is no command.
@@ -331,7 +329,7 @@ export function actionOf(
     if (action.scope !== scope) continue;
     for (const binding of action.keys) {
       if (binding.after !== undefined && binding.after !== after) continue;
-      if (!matches(press, binding)) continue;
+      if (!matches(press, binding, field)) continue;
       if (isSingle(binding) && (!singleKeys || field)) continue;
       if (field && action.inFields !== true) continue;
       return action.id as ActionId;
@@ -347,7 +345,7 @@ export function actionOf(
 export function is(press: KeyPress, id: ActionId): boolean {
   if (press.isComposing === true || press.keyCode === 229) return false;
   const action = (KEYMAP as readonly KeyAction[]).find((a) => a.id === id);
-  return action?.keys.some((binding) => matches(press, binding)) ?? false;
+  return action?.keys.some((binding) => matches(press, binding, inField(press.target))) ?? false;
 }
 
 /** The actions a view offers: the page's, and those of the parts it shows. */

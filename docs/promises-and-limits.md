@@ -424,8 +424,9 @@ lists only what is built; each section ends with its limits.
   press it.
 - The side panel holds tasks only: a page or a project you open from a task in it opens in the main
   view. Its tabs are kept in this browser, so another browser starts with none.
-- In a text field, a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International
-  types é on Ctrl+Alt+E) types it: the panel's buttons still work.
+- On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
+  Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.
+  The panel's buttons work everywhere.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's

@@ -301,11 +301,14 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     // Shift or a missing Alt is another key.
     expect(at(here, { ctrlKey: true, altKey: true, shiftKey: true })).toBeUndefined();
     expect(at(here, { ctrlKey: true })).toBe("side-menu");
-    // AltGr that types a character types it: "é" on US-International's Ctrl+Alt+E.
+    // A press with AltGr is never a command.
     const altGr = (k: string) => k === "AltGraph";
-    expect(
-      at(here, { key: "é", code: "KeyE", ctrlKey: true, altKey: true, getModifierState: altGr }),
-    ).toBeUndefined();
+    expect(at(here, { ctrlKey: true, altKey: true, getModifierState: altGr })).toBeUndefined();
+    // Ctrl+Alt+E types "é" on some layouts, with or without AltGr's flag: in a field it types;
+    // elsewhere the physical key decides.
+    const e = { key: "é", code: "KeyE", ctrlKey: true, altKey: true };
+    expect(at(here, e)).toBeUndefined();
+    expect(at(here, { ...e, target: document.body })).toBe("panel-wide");
 
     Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
     vi.resetModules();
@@ -313,6 +316,7 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     Reflect.deleteProperty(navigator, "platform");
     // Option+B types "∫" on a Mac: the key is still the B.
     expect(at(mac, { key: "∫", metaKey: true, altKey: true })).toBe("panel");
+    expect(at(mac, { key: "∫", metaKey: true, altKey: true, target: document.body })).toBe("panel");
     expect(at(mac, { metaKey: true, altKey: true })).toBe("panel");
     // Control and Option is not Cmd and Option.
     expect(at(mac, { key: "∫", ctrlKey: true, altKey: true })).toBeUndefined();
