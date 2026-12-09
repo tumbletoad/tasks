@@ -61,7 +61,7 @@ Press `g`, then:
 |---|---|
 | Enter | Save what you typed as a note |
 | Shift+Enter | A new line |
-| Ctrl+Enter | Run with the agent on the chip, with what you typed |
+| Ctrl+Enter | Run what you typed with the agent on the chip |
 | Ctrl+Shift+Enter | Open in the agent the Open button names |
 
 ## Single-letter keys off

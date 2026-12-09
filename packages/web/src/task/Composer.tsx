@@ -7,14 +7,15 @@
 // what the field shows waits above the bar, with Send again, Copy and Discard. Near its limit the
 // bar says how much more fits.
 //
-// Run works with the agent on the chip beside it: the one the task last ran with, else the one the
-// space last ran with here, else the first in Settings' order, with the model, effort, options and
-// access of that run. A choice on the chip holds in this window until a run makes it, or another,
-// the task's. Without words the agent works on the task. A refusal keeps the words. A finished
+// Run works with the agent on the chip beside it: the one the person chose there, kept beside the
+// draft until a run takes it, else the one the task last ran with, else the one the space last ran
+// with here, else the first in Settings' order, with the model, effort, options and access of that
+// run. Pressed without words, the agent works on the task. A refusal keeps the words. A finished
 // task runs nothing: Reopen is on its status, and Run says so.
 //
-// Enter saves a note, Ctrl+Enter (Command on a Mac) runs, Ctrl+Shift+Enter opens the task as the
-// window's Open does, and Shift+Enter is a new line (keymap.ts).
+// Enter saves a note, Ctrl+Enter (Command on a Mac) runs what is typed, Ctrl+Shift+Enter opens the
+// task as the window's Open does, and Shift+Enter is a new line (keymap.ts). A run starts only on
+// a deliberate press: Ctrl+Enter with nothing typed says so and starts nothing.
 //
 // A routine's composer (NoteComposer) is the same bar with Note alone: no agent works on a routine
 // from its card.
@@ -30,7 +31,7 @@ import {
 import { flushSync } from "react-dom";
 import { Toolbar } from "react-aria-components";
 import { requestId } from "../api.ts";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { DEFAULT_RUN_PERMISSION, type Instance, type LastUsed } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { useMachine } from "../app/machine.ts";
@@ -43,16 +44,27 @@ import { ReturnIcon, RunIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { runners } from "./runs.ts";
-import { modelName, runFor, type RunChoice } from "../row/launch.ts";
+import {
+  ACCESS_WORDS,
+  afterRun,
+  chosenRun,
+  modelName,
+  sameLast,
+  wordsFor,
+  type RunChoice,
+} from "../row/launch.ts";
 import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
 import {
   DRAFT_MAX,
+  keepChoice,
   keepDraft,
   keepNote,
   letGo,
+  letGoChoice,
   onDraft,
   readDraft,
   readNotes,
+  useChoice,
   useNotes,
   wordsOf,
   type NoteRequest,
@@ -77,11 +89,48 @@ const STUBS: Readonly<Record<AskField, MessageId>> = {
   learnings: "ask.learnings",
 };
 
+/** The run a task's chip names, and the person's pick of another. */
+export interface RunChooser {
+  /** The agents that can run, in Settings' order. */
+  readonly runs: readonly Instance[];
+  /** What Run starts; none while no agent here runs. */
+  readonly choice: RunChoice | undefined;
+  readonly choose: (choice: RunChoice) => void;
+}
+
+/**
+ * The run `task`'s chip names (`chosenRun`): the person's pick is kept beside the task's draft and
+ * goes once the task's last run is that pick, when the service's record remembers it.
+ */
+export function useRunChooser(
+  task: TaskRow,
+  instances: readonly Instance[],
+  /** The instances the space last opened a task in and ran one with here. */
+  last: LastUsed,
+): RunChooser {
+  const { live } = useContext(Session);
+  const space = live.spaceId ?? "";
+  const { choice: kept, kept: text } = useChoice(space, task.id);
+  const ran = task.last;
+  useEffect(() => {
+    if (kept === undefined || text === undefined || ran === undefined) return;
+    // The task's last Open is no part of the choice.
+    const asOpened = ran.open === undefined ? kept : { ...kept, open: ran.open };
+    if (sameLast(asOpened, ran)) letGoChoice(space, task.id, text);
+  }, [kept, text, ran, space, task.id]);
+  const runs = runners(instances);
+  return {
+    runs,
+    choice: chosenRun(runs, kept, task, last),
+    choose: (next) => {
+      keepChoice(space, task.id, afterRun({}, next));
+    },
+  };
+}
+
 export interface ComposerProps {
   readonly task: TaskRow;
-  readonly instances: readonly Instance[];
-  /** The instances the space last opened a task in and ran one with here. */
-  readonly last: LastUsed;
+  readonly chooser: RunChooser;
   readonly actions: RowActions;
   /** The window's Open, on Open's key. */
   readonly onOpen: () => void;
@@ -455,7 +504,7 @@ export function NoteComposer({ owner }: { readonly owner: string }) {
   );
 }
 
-export function Composer({ task, instances, last, actions, onOpen }: ComposerProps) {
+export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
   const t = useT();
   const say = useToast();
   const keyed = useKeyed("run-first");
@@ -464,12 +513,7 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
   /** A Run on its way from here: the words it carries, until the service answered. */
   const starting = useRef<string | undefined>(undefined);
   const [runningFrom, setRunningFrom] = useState(false);
-  /** The chip's choice in this window, for its task, until a run makes another the task's. */
-  const [chosen, setChosen] = useState<{ readonly task: string; readonly choice: RunChoice }>();
-  const lastRun = JSON.stringify(task.last ?? {});
-  useEffect(() => {
-    setChosen(undefined);
-  }, [lastRun]);
+  const { runs, choice, choose } = chooser;
 
   // A request starts here: its stub follows what the person had written, which stays.
   useEffect(
@@ -507,29 +551,32 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
     });
   };
 
-  const runs = runners(instances);
-  const mine =
-    chosen?.task === task.id
-      ? runs.find((instance) => instance.key === chosen.choice.instance.key)
-      : undefined;
-  const choice =
-    chosen !== undefined && mine !== undefined
-      ? { ...chosen.choice, instance: mine }
-      : runFor(runs, task, last);
   const finished = task.lifecycle !== "active";
   /** The chosen agent, with its model when the choice names one: "Codex · Large". */
   const choiceLabel = ({ instance, model }: RunChoice) =>
     model === undefined
       ? instance.label
       : t("composer.withModel", { label: instance.label, model: modelName(instance, model) });
+  /** What the run may do: in the access menu's own words, unless it has full access. */
+  const may = ({ instance, permission }: RunChoice) =>
+    permission === DEFAULT_RUN_PERMISSION
+      ? t("composer.runMayAll", { label: instance.label })
+      : t(ACCESS_WORDS[permission].tip, wordsFor(instance));
+  const runName = (chosen: RunChoice) =>
+    chosen.permission === DEFAULT_RUN_PERMISSION
+      ? t("composer.run", { label: choiceLabel(chosen) })
+      : t("composer.runAccess", {
+          label: choiceLabel(chosen),
+          access: t(ACCESS_WORDS[chosen.permission].name),
+        });
   // A task without a folder of its own runs in the space's work folder, as Open does.
   const runTip = (chosen: RunChoice) =>
     finished
       ? t("composer.reopenTip")
       : t(task.place === undefined ? "composer.runTipWorkFolder" : "composer.runTip", {
           agent: choiceLabel(chosen),
-          label: chosen.instance.label,
           words: words === "" ? "task" : "words",
+          may: may(chosen),
         });
 
   return (
@@ -547,6 +594,8 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
           if (event.repeat) return;
           if (choice === undefined) say(t("composer.noRunner"));
           else if (finished) say(t("composer.reopenTip"));
+          // The whole task is Run's, pressed: a key with nothing typed is no request.
+          else if (words === "") say(t("composer.runNeedsWords"));
           else run(choice);
         }
       }}
@@ -554,13 +603,7 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
         <>
           <Left text={text} />
           {choice === undefined ? null : (
-            <AgentPicker
-              list={runs}
-              choice={choice}
-              onChoose={(next) => {
-                setChosen({ task: task.id, choice: next });
-              }}
-            />
+            <AgentPicker list={runs} choice={choice} onChoose={choose} />
           )}
           <NoteButton f={f} tip="composer.noteTip" />
           {choice === undefined ? null : (
@@ -568,7 +611,7 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
               type="button"
               className={`${styles.round} ${styles.run}`}
               data-part="run"
-              aria-label={t("composer.run", { label: choiceLabel(choice) })}
+              aria-label={runName(choice)}
               aria-disabled={runningFrom || finished}
               aria-keyshortcuts={keyed.keys}
               aria-description={runTip(choice)}

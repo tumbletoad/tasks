@@ -321,9 +321,11 @@ lists only what is built; each section ends with its limits.
   models and what each offers, TTasks asks the app itself, as that app entry's account, at most
   every half hour while the page is open: the ask starts no conversation, adds nothing to the app's
   history and leaves its settings as they were.
-- A run never has more access than you last chose for its task, unless you choose it: Run, and Reply
-  to a run's question, keep the access of the run before it. A read-only Claude Code run has no
-  tool that changes a file or runs a command, whatever your own setup allows.
+- A run never has more access than you last chose for its task, unless you choose it: Run keeps the
+  access of the run before it until you choose another, and Reply to a run's question takes the
+  narrower of the asking run's access and the one you chose. A run starts only when you press Run,
+  or Ctrl+Enter with words in the field. A read-only Claude Code run has no tool that changes a file
+  or runs a command, whatever your own setup allows.
 - Your request reaches the agent over its own connection, never on a command line, as you typed it;
   only the blank lines and spaces around it and invisible characters go. The composer clears only if
   it still holds what you sent.

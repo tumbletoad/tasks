@@ -22,7 +22,7 @@ import {
   Text,
   type Key,
 } from "react-aria-components";
-import { RUN_PERMISSIONS, type Instance } from "@ttasks/contracts/runs";
+import { DEFAULT_RUN_PERMISSION, RUN_PERMISSIONS, type Instance } from "@ttasks/contracts/runs";
 import { AppMark } from "../app/AppMark.tsx";
 import { CheckIcon, ChevronIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
@@ -91,6 +91,11 @@ export function AgentPicker({
   const offers = listed?.options ?? {};
   const named = choiceName(choice);
   const effortName = (level: string) => t("run.effort", { effort: level });
+  /** The access, named on the chip when it is not full access. */
+  const limited =
+    choice.permission === DEFAULT_RUN_PERMISSION
+      ? undefined
+      : t(ACCESS_WORDS[choice.permission].name);
 
   // A pick in the access menu leaves focus on the page for a moment before it returns to the
   // menu: an Escape then is the picker's, and must not reach the window, which would close.
@@ -107,8 +112,9 @@ export function AgentPicker({
     };
   }, [open]);
 
-  const choose = (next: RunChoice, done: boolean) => {
-    onChoose(next);
+  /** Takes `next`, if it changes the choice, and closes the menu when `done`. */
+  const choose = (next: RunChoice | undefined, done: boolean) => {
+    if (next !== undefined) onChoose(next);
     if (done) setOpen(false);
   };
   // Left and Right go to the column beside, on its chosen row.
@@ -125,6 +131,23 @@ export function AgentPicker({
   };
   const single = (keys: "all" | Set<Key>): string | undefined =>
     keys === "all" ? undefined : ([...keys][0] as string | undefined);
+  // A pick of the row already chosen empties the list's selection (none: `key` undefined). It
+  // changes nothing, and closes the menu as that pick would.
+  const pickAccount = (key: string | undefined) => {
+    const next = key === undefined ? instance : list.find((one) => one.key === key);
+    if (next === undefined) return;
+    const done = (next.models ?? []).length === 0;
+    choose(next.key === instance.key ? undefined : picked(choice, next), done);
+  };
+  const pickModel = (key: string | undefined) => {
+    const next = key === undefined ? model : key === APP_DEFAULT ? undefined : key;
+    const done = (offeredModel(instance, next)?.efforts ?? []).length === 0;
+    choose(next === model ? undefined : picked(choice, instance, next), done);
+  };
+  const pickEffort = (key: string | undefined) => {
+    const next = key === undefined ? effort : key === APP_DEFAULT ? undefined : key;
+    choose(next === effort ? undefined : { ...choice, effort: next }, true);
+  };
 
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
@@ -132,13 +155,18 @@ export function AgentPicker({
         className={styles.chip}
         data-part="agent"
         aria-label={t("composer.agent", {
-          agent: effort === undefined ? named : `${named}, ${effortName(effort)}`,
+          agent: [named, effort && effortName(effort), limited].filter(Boolean).join(", "),
         })}
         data-tip={t("composer.agentTip")}
       >
         <AppMark target={instance.target} app={instance.app} />
         <span className={styles.name}>{named}</span>
         {effort === undefined ? null : <span className={styles.effort}>{effortName(effort)}</span>}
+        {limited === undefined ? null : (
+          <span className={styles.effort} data-part="agent-access">
+            {limited}
+          </span>
+        )}
         <ChevronIcon />
       </Button>
       <Popover ref={surfaceMotion} className={styles.menu} placement="top end" offset={8}>
@@ -150,12 +178,9 @@ export function AgentPicker({
                 className={styles.list}
                 data-part="agent-accounts"
                 selectionMode="single"
-                disallowEmptySelection
                 selectedKeys={[instance.key]}
                 onSelectionChange={(keys) => {
-                  const next = list.find((one) => one.key === single(keys));
-                  if (next === undefined || next.key === instance.key) return;
-                  choose(picked(choice, next), (next.models ?? []).length === 0);
+                  pickAccount(single(keys));
                 }}
               >
                 {byApp(list).map((group) => (
@@ -183,16 +208,9 @@ export function AgentPicker({
                 className={styles.list}
                 data-part="agent-models"
                 selectionMode="single"
-                disallowEmptySelection
                 selectedKeys={[model ?? APP_DEFAULT]}
                 onSelectionChange={(keys) => {
-                  const key = single(keys);
-                  const next = key === APP_DEFAULT ? undefined : key;
-                  if (key === undefined || next === model) return;
-                  choose(
-                    picked(choice, instance, next),
-                    (offeredModel(instance, next)?.efforts ?? []).length === 0,
-                  );
+                  pickModel(single(keys));
                 }}
               >
                 <ListBoxItem
@@ -222,12 +240,9 @@ export function AgentPicker({
                 className={styles.list}
                 data-part="agent-efforts"
                 selectionMode="single"
-                disallowEmptySelection
                 selectedKeys={[effort ?? APP_DEFAULT]}
                 onSelectionChange={(keys) => {
-                  const key = single(keys);
-                  if (key === undefined) return;
-                  choose({ ...choice, effort: key === APP_DEFAULT ? undefined : key }, true);
+                  pickEffort(single(keys));
                 }}
               >
                 <ListBoxItem

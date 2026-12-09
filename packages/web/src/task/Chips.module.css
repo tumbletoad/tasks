@@ -415,19 +415,10 @@ button.ref > svg {
 }
 
 .label {
-  display: inline-grid;
   min-width: 0;
-}
-
-.label > * {
-  grid-area: 1 / 1;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.label > [data-off] {
-  visibility: hidden;
 }
 
 /* A phone: Open is its agent's mark, so the path keeps its room. */

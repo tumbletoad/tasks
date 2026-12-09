@@ -441,7 +441,7 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     expect(started[1]?.id).toBe(started[0]?.id);
   });
 
-  test("the second click of a double click and a held key start nothing more", async () => {
+  test("the second click of a double click, a held key and the key with nothing typed start nothing more", async () => {
     click(1);
     await settle();
     expect(started).toHaveLength(1);
@@ -449,10 +449,20 @@ describe("[M6.page.run-once] one press is one run, and a Run without an answer i
     click(2);
     await settle();
     expect(started).toHaveLength(1);
+    // The key with nothing typed is no request: the whole task is the button's.
+    runKeys(false);
+    await settle();
+    expect(started).toHaveLength(1);
+    expect(toasts.at(-1)).toMatch(/^Write what the agent should do first, or press Run/u);
+    type("Check the logs");
     runKeys(false);
     await settle();
     expect(started).toHaveLength(2);
     runKeys(true);
+    await settle();
+    expect(started).toHaveLength(2);
+    // Its answer cleared the field: a second press starts nothing.
+    runKeys(false);
     await settle();
     expect(started).toHaveLength(2);
     // A held Enter on the Run button does not repeat its click; a single press clicks.

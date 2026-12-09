@@ -18,12 +18,14 @@ effect: the settings check names it as a key it does not know.
 1. Open the task's window.
 2. Type what you want done in **Add a note or ask an agent**. Left empty, the agent works on the
    task as it stands.
-3. Press **Run** beside the field, or Ctrl+Enter.
+3. Press **Run** beside the field. Ctrl+Enter runs what you typed; with the field empty it starts
+   nothing, so a run on the whole task is always the button's.
 
-The chip beside **Run** names the agent, its model and its reasoning. Click it to choose the app,
-the model and its level of reasoning, Fast and Ultracode where the model offers them, and what the
-run may do. **Default model** and **Default** leave the choice to the app. A choice holds while
-the window is open, and a run makes it the task's.
+The chip beside **Run** names the agent, its model and its reasoning, and **Edits only** or **Read
+only** when the run has less than full access. Click it to choose the app, the model and its level
+of reasoning, Fast and Ultracode where the model offers them, and what the run may do. **Default
+model** and **Default** leave the choice to the app, without Fast or Ultracode. Your choice is kept
+with the task in this browser, as a draft is, until a run takes it.
 
 Until you choose, Run uses the app, model, level, options and access the task's last run used,
 else those of the space's last run. A model or an option the app no longer offers falls back to
@@ -52,7 +54,7 @@ no time limit ends a run.
 The run's answer shows in the task's notes and log, under a line that names the model it ran on,
 and Fast, Ultracode or a narrower access when the run had them. A run that needs you stops with
 its question: type your answer under it and press **Reply**, and the agent works on with it in a
-new run, with the same model, options and access. When its conversation can be picked up,
+new run, with the same model and options, and the narrower of its access and the chip's. When its conversation can be picked up,
 **Continue in Claude Code** opens it in a terminal instead; for a run that still works, **Stop and
 continue** does both.
 

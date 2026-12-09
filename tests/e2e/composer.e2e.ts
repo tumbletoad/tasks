@@ -252,7 +252,9 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
       await expect(
         tools.getByRole("button", { name: `Open another in ${FAKE_INSTANCE.label}` }),
       ).toBeVisible({ timeout: SLOW_MS });
-      expect(await places()).toEqual(placed);
+      // Open's label grows to its start; the tools after it keep their place.
+      const after = (all: string[]) => all.filter((place) => !place.startsWith("open "));
+      expect(after(await places())).toEqual(after(placed));
       await page.mouse.up();
       await expect.poll(async () => (await copied()).length).toBe(count + 1);
     };

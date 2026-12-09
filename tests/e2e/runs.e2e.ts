@@ -1114,7 +1114,7 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
 });
 
 test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
-  test("a run asked with Fast and Read only says so in the thread; Reply to its question and the next Run keep both", async ({
+  test("a run asked with Fast and Read only says so in the thread; Reply keeps both, and the next Run keeps Read only and drops the Fast its model does not offer", async ({
     page,
     runs: world,
   }) => {
@@ -1154,10 +1154,12 @@ test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
     await expect(stateOf(reply)).toContainText("Done.", { timeout: SLOW_MS });
     await expect(reply).toContainText("fast, read only");
 
+    // The chip still names Read only; the fake Codex's default model offers no Fast, so none goes.
+    await expect(stripOf(page, ref).locator('[data-part="agent-access"]')).toHaveText("Read only");
     await runButton(page, ref).click();
     const next = runsOf(page, ref).nth(2);
     await expect(stateOf(next)).toContainText("Done.", { timeout: SLOW_MS });
-    await expect(next).toContainText("fast, read only");
+    await expect(next).toContainText("medium effort, read only");
     await runPictures(page, "run-access", () => next.scrollIntoViewIfNeeded(), world);
   });
 });

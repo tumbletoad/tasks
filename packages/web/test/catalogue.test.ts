@@ -108,6 +108,7 @@ const SAMPLE = {
   restore: "P3",
   field: "the due date",
   tip: "Save as a note",
+  may: "It reads and changes no file.",
   key: "Enter",
   at: Date.UTC(2026, 10, 12, 9, 40),
   backup: "daily-20261112T030000.000Z-e1-s42.db.gz",

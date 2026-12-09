@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, Refused, type Api, type Busy, type Receipt, type Run } from "../api.ts";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { afterRun, type runAgent } from "../row/launch.ts";
 import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
@@ -98,6 +99,7 @@ const runOf = (instance: string): Run => ({
 });
 
 beforeEach(() => {
+  localStorage.clear();
   opened = [];
   ran = [];
   asked = [];
@@ -172,11 +174,17 @@ beforeEach(() => {
       used(task, { open: instance });
       return Promise.resolve({ receipt: receipt(instance), copy: undefined, leftOut: [] });
     },
-    startRun: (task: string, agent: { instance: string; model?: string | undefined }) => {
-      const { instance, model } = agent;
+    startRun: (task: string, agent: ReturnType<typeof runAgent>) => {
+      const { instance, model, effort, options, permission } = agent;
       ran.push(model === undefined ? instance : `${instance} ${model}`);
       asked.push(agent);
-      used(task, { run: instance, ...(model === undefined ? {} : { model }) });
+      used(
+        task,
+        afterRun(
+          {},
+          { instance: { key: instance } as Instance, model, effort, options, permission },
+        ),
+      );
       return Promise.resolve(runOf(instance));
     },
     unserved: new Unserved(),
@@ -290,7 +298,7 @@ const part = (name: string) =>
   );
 const tileOf = (task: TaskRow) => rowOf(task)?.querySelector<HTMLElement>('[data-part="tile"]');
 /** What the Open button says it opens in. */
-const openSays = () => part("open")?.querySelector("span > span:not([data-off])")?.textContent;
+const openSays = () => part("open")?.querySelector("span:not([data-mark])")?.textContent;
 const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
 const groups = () =>
   [...document.querySelectorAll<HTMLElement>('[role="menu"] [role="group"]')].map((g) =>
@@ -475,6 +483,10 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     await pickRun("efforts", "xhigh");
     expect(document.querySelector('[data-part="agent-menu"]')).toBeNull();
     expect(part("agent")?.textContent).toBe("work · Model LargeExtra high");
+    // The row already chosen is a pick too: it keeps the choice and closes the menu.
+    await pickRun("efforts", "xhigh");
+    expect(document.querySelector('[data-part="agent-menu"]')).toBeNull();
+    expect(part("agent")?.textContent).toBe("work · Model LargeExtra high");
     expect(ran).toEqual([]);
     expect(part("run")?.getAttribute("aria-label")).toBe(
       "Run with Claude Code · work · Model Large",
@@ -538,6 +550,48 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
         permission: "auto-edit",
       }),
     ]);
+  });
+
+  test("a choice on the chip is the task's until a run takes it: an Open in another agent and a close keep it, and the chip and Run name an access that is not full", async () => {
+    rows.set(TASK.id, { ...TASK, last: { run: "claude-work", permission: "full-access" } });
+    await showWith(FIVE);
+    expect(part("agent-access")).toBeNull();
+    click(part("agent"));
+    await settle();
+    click(document.querySelector('[data-part="option-access"]'));
+    await settle();
+    click(document.querySelector('[role="menuitemradio"][data-key="read-only"]'));
+    await settle();
+    press(document.body, "Escape");
+    await settle();
+    expect(document.querySelector('[data-part="agent-menu"]')).toBeNull();
+    const named = () => {
+      expect(part("agent-access")?.textContent).toBe("Read only");
+      expect(part("run")?.getAttribute("aria-label")).toBe(
+        "Run with Claude Code · work, Read only",
+      );
+      expect(part("run")?.getAttribute("aria-description")).toMatch(/It reads and searches files/u);
+    };
+    named();
+    // An Open changes the task's last agent: the choice stays.
+    click(part("open"));
+    await settle();
+    expect(opened).toHaveLength(1);
+    named();
+    // Closed and opened again, as after a reload: the choice stays.
+    act(() => {
+      rowOf(TASK)?.querySelector<HTMLElement>('[data-part="title"]')?.click();
+    });
+    await expand(TASK);
+    named();
+    // A run takes it: the task's last run remembers it from then on.
+    click(part("run"));
+    await settle();
+    expect(asked).toEqual([
+      expect.objectContaining({ instance: "claude-work", permission: "read-only" }),
+    ]);
+    expect(Object.keys(localStorage).filter((name) => name.includes("choice."))).toEqual([]);
+    named();
   });
 
   test("from the keyboard the chip's menu moves with Up and Down in a column and Left and Right between them", async () => {
