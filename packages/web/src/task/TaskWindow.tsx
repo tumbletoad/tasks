@@ -537,7 +537,7 @@ export function Description({
           text={text}
           paragraphs
           clears
-          preview={(typed) => <Markdown text={typed} />}
+          preview={(typed) => <Markdown text={typed} preview />}
           max={TEXT_MAX}
           base={base}
           save={(words, from) => write(task, words, from)}

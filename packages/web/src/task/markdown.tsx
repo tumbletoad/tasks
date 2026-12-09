@@ -9,7 +9,7 @@
 // `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is its text.
 // A link to the space on screen opens in the page instead, as the page's own links do.
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { replaceReferences } from "@ttasks/contracts/file-references";
 import { Session, type SessionValue } from "../context.ts";
 import { FileChip } from "../files/Files.tsx";
@@ -38,6 +38,12 @@ function link(label: ReactNode, url: string, key: string): ReactNode {
   return <TextLink key={key} href={safe.href} address={url} label={label} />;
 }
 
+/**
+ * A Preview of a text being edited: its links open outside, as any address does, so following one
+ * leaves the editor open with what was typed.
+ */
+const InPreview = createContext(false);
+
 function TextLink({
   href,
   address,
@@ -49,7 +55,9 @@ function TextLink({
 }) {
   // A text drawn outside a space's session (a test's) has no space of its own.
   const space = (useContext(Session) as SessionValue | undefined)?.live.spaceId;
-  const own = space === undefined ? undefined : addressed(href, space, location.host);
+  const preview = useContext(InPreview);
+  const own =
+    space === undefined || preview ? undefined : addressed(href, space, location.hostname);
   if (space === undefined || own === undefined) {
     return (
       <a href={href} target="_blank" rel={LINK_REL} data-tip={address}>
@@ -322,6 +330,7 @@ export function Markdown({
   className,
   headings = false,
   files,
+  preview = false,
 }: {
   readonly text: string;
   readonly className?: string | undefined;
@@ -329,11 +338,15 @@ export function Markdown({
   readonly headings?: boolean;
   /** The entry's files, which its text may name at a place. */
   readonly files?: readonly EntryFile[] | undefined;
+  /** The Preview of a text being edited. */
+  readonly preview?: boolean;
 }) {
   const { text: marked, placed } = placeFiles(text, files ?? []);
   return (
-    <div className={className} dir="auto" data-md="">
-      {markdown(marked, headings, placed)}
-    </div>
+    <InPreview.Provider value={preview}>
+      <div className={className} dir="auto" data-md="">
+        {markdown(marked, headings, placed)}
+      </div>
+    </InPreview.Provider>
   );
 }

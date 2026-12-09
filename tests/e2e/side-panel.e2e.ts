@@ -1670,4 +1670,45 @@ test.describe("[A7.3.13.e2e.own-links] a link in a text to a thing of this space
     expect(page.context().pages()).toHaveLength(1);
     expect(await violations(page)).toEqual([]);
   });
+
+  test("a link in the Preview of a page being edited opens outside, and the editor stays open with what was typed", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const make = async (title: string) =>
+      (
+        (await world.op(tree.id, "page.write", {
+          action: "create",
+          on: tree.worktop.id,
+          title,
+          body: "Fixture: to be written.",
+        })) as { target: string }
+      ).target;
+    const editing = await make("Fixture clamp order");
+    const linked = await make("Fixture clamp sizes");
+    await worktop(page, world, 1920);
+    await page.goto(new URL(`/s/${tree.id}/page/${editing}`, page.url()).href);
+    const main = page.getByRole("main");
+    await main.locator('[data-part="page-body"] [data-part="pen"]').click({ timeout: SLOW_MS });
+    const words = `Fixture: the sizes are in http://127.0.0.1:1/s/${tree.id}/page/${linked}`;
+    await textBox(main).fill(words);
+    await main.locator('[data-part="text-preview-toggle"]').click();
+    const link = main.locator('[data-part="text-preview"]').getByRole("link");
+    await expect(link).toHaveAttribute("target", "_blank");
+    // The new tab itself is the browser's: held back here, after the page has had the click.
+    await page.evaluate(() => {
+      window.addEventListener(
+        "click",
+        (event) => {
+          event.preventDefault();
+        },
+        { once: true },
+      );
+    });
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/page/${editing}$`, "u"));
+    await main.locator('[data-part="text-preview-toggle"]').click();
+    await expect(textBox(main)).toHaveValue(words);
+  });
 });

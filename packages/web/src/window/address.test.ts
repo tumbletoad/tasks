@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { addressed } from "./address.ts";
 
 const SPACE = "sp_0123456789abcdefghijklmnop";
-const HOST = "127.0.0.1:7713";
+const HOST = "tasks.example";
 const at = (address: string) => addressed(address, SPACE, HOST);
 
 describe("[A7.3.13.web.own-links] an address of the space on screen names its thing", () => {
@@ -15,6 +15,14 @@ describe("[A7.3.13.web.own-links] an address of the space on screen names its th
       ref: "n_abc",
     });
     expect(at(`http://[::1]:7713/s/${SPACE}/task/M-14`)).toEqual({ kind: "task", ref: "M-14" });
+  });
+
+  test("the page's own host names its thing at another port too", () => {
+    expect(at(`https://tasks.example:8443/s/${SPACE}/task/M-14`)).toEqual({
+      kind: "task",
+      ref: "M-14",
+    });
+    expect(at(`https://tasks.example/s/${SPACE}/page/M-9`)).toEqual({ kind: "page", ref: "M-9" });
   });
 
   test("a window's address names its thing over any page; another place of the space is a place", () => {

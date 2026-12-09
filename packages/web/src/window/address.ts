@@ -174,7 +174,7 @@ export type Addressed =
  * host, at any port (the service's port can move), with a path in the space. A pasted address of a
  * task's or a project's window names that thing over any page. Any other address names nothing.
  */
-export function addressed(address: string, space: string, host: string): Addressed | undefined {
+export function addressed(address: string, space: string, hostname: string): Addressed | undefined {
   let url: URL;
   try {
     url = new URL(address);
@@ -182,7 +182,7 @@ export function addressed(address: string, space: string, host: string): Address
     return undefined;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
-  if (!LOOPBACK.has(url.hostname) && url.host !== host) return undefined;
+  if (!LOOPBACK.has(url.hostname) && url.hostname !== hostname) return undefined;
   const [, s, id, kind, ref, ...rest] = url.pathname.replace(/\/$/u, "").split("/");
   if (s !== "s" || id !== space) return undefined;
   const search = Object.fromEntries(url.searchParams);
