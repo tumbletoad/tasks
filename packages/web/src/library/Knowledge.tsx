@@ -132,8 +132,8 @@ function KnownLines({
               className={styles.kPage}
               data-part="knowledge-link"
               data-ref={row.ref}
-              onClick={() => {
-                noteFollowed(row.ref);
+              onClick={(event) => {
+                noteFollowed(event.currentTarget);
               }}
             >
               <span className={styles.kIcon} role="img" aria-label={t("known.page")}>
@@ -189,8 +189,8 @@ function Pages({
             className={styles.kPage}
             data-part="knowledge-page"
             data-ref={page.ref}
-            onClick={() => {
-              noteFollowed(page.ref);
+            onClick={(event) => {
+              noteFollowed(event.currentTarget);
             }}
             {...(page.brief === "" ? {} : { "data-tip": page.brief })}
           >

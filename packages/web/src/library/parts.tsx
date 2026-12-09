@@ -165,15 +165,22 @@ export function fromHere(label: string): { readonly path: string; readonly label
   return { path: `${location.pathname}${location.search}`, label };
 }
 
+/** Where an element stands: in a window, or on the page under it. */
+const surfaceOf = (element: Element | null): "window" | "page" =>
+  element?.closest("[data-window]") ? "window" : "page";
+
 /**
  * The link the person followed last (to a page, a routine or a Library), by the reference it
- * carries, and the address it was on: Back focuses it again.
+ * carries, the address it was on and where it stood: Back focuses it again, there and nowhere else.
  */
-let followed: { readonly path: string; readonly ref: string } | undefined;
+let followed:
+  { readonly path: string; readonly ref: string; readonly surface: "window" | "page" } | undefined;
 
-/** Notes the link the person follows, for the way back. */
-export function noteFollowed(ref: string): void {
-  followed = { path: `${location.pathname}${location.search}`, ref };
+/** Notes the link the person follows, which carries its reference as `data-ref`, for the way back. */
+export function noteFollowed(link: HTMLElement): void {
+  const ref = link.dataset["ref"];
+  if (ref === undefined) return;
+  followed = { path: `${location.pathname}${location.search}`, ref, surface: surfaceOf(link) };
 }
 
 /**
@@ -186,6 +193,7 @@ export function useFocusReturn(root: RefObject<HTMLElement | null>, drawn = true
     const last = followed;
     if (last === undefined || last.path !== `${location.pathname}${location.search}`) return;
     const within = root.current;
+    if (surfaceOf(within) !== last.surface) return;
     const target =
       within?.querySelector<HTMLElement>(`a[data-ref="${last.ref}"]`) ??
       [...(within?.querySelectorAll<HTMLElement>("[data-holds]") ?? [])].find((fold) =>
@@ -219,8 +227,8 @@ function PageLine({
         className={styles.row}
         data-part="page-row"
         data-ref={page.ref}
-        onClick={() => {
-          noteFollowed(page.ref);
+        onClick={(event) => {
+          noteFollowed(event.currentTarget);
         }}
       >
         <span className={styles.ref}>{page.ref}</span>
