@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, Refused, type Api, type Busy, type Receipt } from "../api.ts";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { Session } from "../context.ts";
-import { FollowProvider } from "../task/follow.tsx";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -192,7 +192,7 @@ function mount(node: ReactNode, api: Api) {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <FollowProvider>{node}</FollowProvider>
+          <Tasks>{node}</Tasks>
         </Session.Provider>
       </I18n>,
     );

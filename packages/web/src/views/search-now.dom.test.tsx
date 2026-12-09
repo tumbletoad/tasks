@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
-import { FollowProvider } from "../task/follow.tsx";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -229,9 +229,9 @@ async function mount(tasks: readonly TaskRow[]) {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <FollowProvider>
-            <SearchPage q="fence" onExpand={() => undefined} />
-          </FollowProvider>
+          <Tasks>
+            <SearchPage q="fence" />
+          </Tasks>
         </Session.Provider>
       </I18n>,
     );

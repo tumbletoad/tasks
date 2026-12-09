@@ -22,7 +22,7 @@ import type {
 import { FakeFrames } from "../../test/fake-frames.ts";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
-import { FollowProvider } from "../task/follow.tsx";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -183,9 +183,9 @@ async function mount(tasks: readonly TaskRow[] = [working], instances: Instance[
       component: () => (
         <I18n>
           <Session.Provider value={{ api, live }}>
-            <FollowProvider>
-              <AgentsPage onExpand={() => undefined} />
-            </FollowProvider>
+            <Tasks>
+              <AgentsPage />
+            </Tasks>
           </Session.Provider>
         </I18n>
       ),

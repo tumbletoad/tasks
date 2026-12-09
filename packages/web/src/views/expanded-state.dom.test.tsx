@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
-import { FollowProvider } from "../task/follow.tsx";
+import { Tasks, type TasksProps } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -194,12 +194,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(node: ReactNode) {
+function mount(node: ReactNode, window: Omit<TasksProps, "children"> = {}) {
   act(() => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <FollowProvider>{node}</FollowProvider>
+          <Tasks {...window}>{node}</Tasks>
         </Session.Provider>
       </I18n>,
     );
@@ -249,7 +249,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
     const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
     const tasks = [task(1), task(2)];
-    mount(<TaskList view="open" filter={OPEN} empty="" expand="M-999" onExpand={onExpand} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { task: "M-999", onExpand });
     apply(snapshot(tasks));
     expect(gets.some((g) => g.task === "M-999")).toBe(true);
     // The person expands a row while the lookup is on its way; the URL has not caught up yet.
@@ -274,7 +274,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
         ? Promise.resolve(digest(50))
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
     const tasks = [task(1), task(2)];
-    mount(<TaskList view="open" filter={OPEN} empty="" expand="M-50" onExpand={() => undefined} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { task: "M-50" });
     apply(snapshot(tasks));
     await settle();
     const injected = "t_00050";
@@ -294,7 +294,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       input.sections === undefined
         ? Promise.resolve(digest(51, { title: long.slice(0, 200), cut: { title: 129 } }))
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
-    mount(<TaskList view="open" filter={OPEN} empty="" expand="M-51" onExpand={() => undefined} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { task: "M-51" });
     apply(snapshot([task(1)]));
     await settle();
     expect(windowOf("t_00051")?.querySelector('[data-part="window-title"]')?.textContent).toBe(
@@ -307,7 +307,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       input.sections === undefined
         ? Promise.resolve(digest(52))
         : Promise.resolve({ view: "sections", as_of: "1.10.01234567", sections: {} });
-    mount(<TaskList view="open" filter={OPEN} empty="" expand="M-52" onExpand={() => undefined} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { task: "M-52" });
     apply(snapshot([task(1)]));
     await settle();
     // Each read of the detail reads the task's notes once: they fit one page.
@@ -351,7 +351,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
       input.sections === undefined
         ? Promise.resolve(digest(1, { version: 15 }))
         : Promise.resolve({ view: "sections", as_of: "1.20.01234567", sections: {} });
-    mount(<TaskList view="open" filter={OPEN} empty="" onExpand={() => undefined} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot([task(1), task(2)]));
     act(() => {
       titleOf("t_00001")?.click();
@@ -370,7 +370,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
 
   test("a fresh snapshot without the expanded task, which no longer exists, closes its card and drops it from the URL", async () => {
     const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
-    mount(<TaskList view="open" filter={OPEN} empty="" onExpand={onExpand} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { onExpand });
     apply(snapshot([task(1), task(2)]));
     act(() => {
       titleOf("t_00001")?.click();
@@ -392,7 +392,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
               digests.push(reject);
             })
           : Promise.resolve({ view: "sections", as_of: "1.20.01234567", sections: {} });
-      mount(<TaskList view="open" filter={OPEN} empty="" onExpand={() => undefined} />);
+      mount(<TaskList view="open" filter={OPEN} empty="" />);
       apply(snapshot([task(1), task(2)]));
       act(() => {
         titleOf("t_00001")?.click();
@@ -461,7 +461,7 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
           })
         : Promise.resolve({ view: "sections", as_of: "1.20.01234567", sections: {} });
     const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void>();
-    mount(<TaskList view="open" filter={OPEN} empty="" onExpand={onExpand} />);
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { onExpand });
     apply(snapshot([task(1), task(2)]));
     act(() => {
       titleOf("t_00001")?.click();
@@ -1297,7 +1297,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     );
     type(field, "Task 1, fixed");
     expect(updates).toHaveLength(0);
-    // Another view replaces this one (a link, the back button): the editor goes away.
+    // The page puts the task in the address; another view without it replaces this one (a link,
+    // the back button): the editor goes away.
+    mount(<TaskList view="open" filter={OPEN} empty="" />, { task: "M-1" });
     mount(<div />);
     expect(keys()).not.toContain(id);
     expect(updates).toEqual([

@@ -3,30 +3,21 @@
 // (list/List.tsx) and the one row (row/Row.tsx). The rows are read from the store's state and never
 // copied: the list derives its items from the published rows and keeps no rows of its own.
 //
-// What it holds itself: which task its window shows (one at a time, over the list, which stays as it
-// is) and which row is current, the rows an agent has just added (they fade in), and the screen
-// reader's summary of agents' changes in the view. What a task's agents did is read where the task
-// is shown (task/follow.tsx).
+// What it holds itself: which row is current (the task window's, when one is open), the rows an
+// agent has just added (they fade in), and the screen reader's summary of agents' changes in the
+// view. The task window over it is the shell's (task/Tasks.tsx).
 import { actorName } from "../actor.ts";
 import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import { Refused, requestId, type Receipt } from "../api.ts";
 import type { Instance } from "@ttasks/contracts/runs";
-import { useToast } from "../app/frame.ts";
-import { useShowFolder } from "../folder/show.ts";
-import { classes } from "../app/css.ts";
-import { Session } from "../context.ts";
-import { starChange, statusChange, triageChange } from "../edit/change.ts";
-import { useEditState, useEdits } from "../edit/useEdits.ts";
-import { askFor } from "../task/composer.ts";
+import type { TaskRow } from "@ttasks/client/store";
 import {
   areaSlots,
   groupTasks,
@@ -34,29 +25,20 @@ import {
   type Grouping,
   type Clock,
 } from "@ttasks/client/today";
+import { classes } from "../app/css.ts";
+import { Session } from "../context.ts";
+import { useEditState, useEdits } from "../edit/useEdits.ts";
+import { useT } from "../i18n/intl.tsx";
 import { type Group, itemsOf, type RowItem } from "../list/items.ts";
-import { useList, useT } from "../i18n/intl.tsx";
-import { Latest } from "../latest.ts";
 import { List, type Place } from "../list/List.tsx";
-import { WindowOverlay } from "../window/Window.tsx";
-import { behindNow } from "../window/history.ts";
-import { TaskWindow, type TaskWindowProps } from "../task/TaskWindow.tsx";
-import { useAgentApps, useFollowWrites, useTaskFollow } from "../task/follow.tsx";
-import { afterRun, MARKER_REASONS, runAgent, runAsked, type FolderRefusal } from "../row/launch.ts";
-import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
+import type { RowActions } from "../row/actions.ts";
 import { contextFor, type RowView } from "../row/model.ts";
-import { sayMsg } from "../row/say.ts";
-import type { OpenWith, RowActions } from "../row/actions.ts";
-import { focusAfter, Row } from "../row/Row.tsx";
+import { Row } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
-import { refusedBy, useOpenAnswer } from "../row/useOpenAnswer.ts";
 import { useLive, useServes } from "../store/hooks.ts";
-import { openBelow, type TaskRow } from "@ttasks/client/store";
-import { FinishDialog } from "../task/FinishDialog.tsx";
-import { rowOfFacts } from "../task/detail.ts";
-import { runRefusal } from "../task/runs.ts";
+import { useAgentApps, useFollowWrites } from "../task/follow.tsx";
+import { useShownTask } from "../task/Tasks.tsx";
 import css from "./TaskList.module.css";
-import { openAsked, openName, runName, unansweredOpens, unansweredRuns } from "./unanswered.ts";
 
 const styles = classes(css, ["line", "announce"]);
 
@@ -65,48 +47,6 @@ const NO_INSTANCES: readonly Instance[] = [];
 const FRESH_MS = 1_200;
 /** Agents' changes are announced once the burst has been quiet this long. */
 const QUIET_MS = 2_000;
-/** How often a failed read of the window's task is tried again. */
-const REREAD_MS = 60_000;
-/** The row a window opens from and the rows of its list in order, for focus to come back to. */
-function rowsAround(key: string | undefined): { key: string | undefined; keys: readonly string[] } {
-  const own =
-    key === undefined
-      ? null
-      : document.querySelector(`[data-list] li[data-key="${CSS.escape(key)}"]`);
-  const list = (own ?? document.activeElement)?.closest("[data-list]");
-  const keys = [...(list?.querySelectorAll<HTMLElement>("li[data-key]") ?? [])].map(
-    (row) => row.dataset["key"] ?? "",
-  );
-  return { key, keys };
-}
-
-/** Focus on the row a window was opened from, or else the nearest one left: the next, the one before. */
-function focusNear({ key, keys }: { key: string | undefined; keys: readonly string[] }): void {
-  const at = key === undefined ? -1 : keys.indexOf(key);
-  if (at < 0) return;
-  for (let step = 0; step < keys.length; step += 1) {
-    for (const i of step === 0 ? [at] : [at + step, at - step]) {
-      const near = keys[i];
-      if (near === undefined) continue;
-      const title = document.querySelector<HTMLElement>(
-        `[data-list] li[data-key="${CSS.escape(near)}"] [data-part="title"]`,
-      );
-      if (title !== null) {
-        title.focus({ preventScroll: true });
-        return;
-      }
-    }
-  }
-}
-
-/** The task window with what the task's agents did, read while it is shown. */
-function FollowedTaskWindow(
-  props: Omit<TaskWindowProps, "receipts" | "runs" | "read" | "runsFailed" | "refused">,
-) {
-  const followed = useTaskFollow(props.task.id);
-  return <TaskWindow {...props} {...followed} />;
-}
-
 /** A view's groups from the live rows: a view hands its rows to the list. */
 export type GroupsOf = (tasks: ReadonlyMap<string, TaskRow>) => readonly Group[];
 
@@ -128,22 +68,6 @@ export interface TaskListProps {
   readonly clock?: Clock;
   /** The line an empty view shows; none while the view does not know yet (a query on its way). */
   readonly empty: string | undefined;
-  /**
-   * The task the URL names (a reference or an ID): its window opens once it is found. In the live
-   * rows, or else read with `task.get`: a task of another lifecycle, or one the view's filter
-   * leaves out. Undefined: no window.
-   */
-  readonly expand?: string | undefined;
-  /**
-   * The person opened a task, followed to another in its window, or closed it: the page puts it in
-   * the URL. `gone`: the URL's task does not exist, and the URL drops it.
-   */
-  readonly onExpand?: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-  /**
-   * The window's task was read again, apart from the feed: a view that keeps its own rows (a
-   * search's) shows the task as the read found it.
-   */
-  readonly onRead?: (task: TaskRow) => void;
   /** Tasks whose place in the view comes from a picture that is not current: their rows are muted. */
   readonly muted?: ReadonlySet<string>;
   /** What a task's row shows beneath its line, such as the agents that work on it. */
@@ -158,47 +82,26 @@ export function TaskList({
   groups: groupsOf,
   clock: viewClock,
   empty,
-  expand: wantedRef,
-  onExpand,
-  onRead,
   muted,
   beneath,
 }: TaskListProps) {
   const t = useT();
-  const list = useList();
-  const say = useToast();
-  const { api, live } = useContext(Session);
-  const showFolder = useShowFolder();
+  const { live } = useContext(Session);
   const state = useLive();
   // A space that cannot open or run tasks yet says so for its first read of what is busy: then its
-  // rows and windows offer no agent, and nothing of Open and Run is read again.
+  // rows offer no agent, and nothing of Open and Run is read again.
   const launches = useServes("launch/busy");
   const edits = useEdits();
   // Rows checked off, or completed by others, stay where they are for the hold.
-  const { leaving: holding, finishing } = useEditState();
-  const [showing, setShowing] = useState<string | undefined>(undefined);
-  const [current, setCurrent] = useState<string | undefined>(undefined);
-  // A check-off of a task with open subtasks waits for the person's choice in the dialog.
-  const [toConfirm, setToConfirm] = useState<{
-    task: TaskRow;
-    open: readonly Pick<TaskRow, "id" | "ref" | "title">[];
-    /** The box the person checked: focus moves on from it once the dialog is answered. */
-    from?: HTMLElement;
-  }>();
-  // The dialog's answer, for the focus move: past the steps "all" took, else to the next row.
-  const afterDialog = useRef<{ from: HTMLElement; leaving: ReadonlySet<string> }>(undefined);
-  useEffect(() => {
-    const next = afterDialog.current;
-    if (toConfirm !== undefined || next === undefined) return;
-    afterDialog.current = undefined;
-    // The closed dialog gives focus back to the box in the next frame; the move comes after it.
-    const frame = requestAnimationFrame(() => {
-      focusAfter(next.from, next.leaving);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [toConfirm]);
+  const { leaving: holding } = useEditState();
+  const { shown, actions: windowActions } = useShownTask();
+  // The window's task is the current row, also when the address opened it.
+  const [current, setCurrent] = useState<string | undefined>(shown);
+  const [seen, setSeen] = useState(shown);
+  if (seen !== shown) {
+    setSeen(shown);
+    if (shown !== undefined) setCurrent(shown);
+  }
   // A row another completed leaves when its hold ends: a change from elsewhere, for the list.
   const departed = useRef({ holding, count: 0 });
   if (departed.current.holding !== holding) {
@@ -215,61 +118,9 @@ export function TaskList({
     }
     return merged ?? state.tasks;
   }, [state.tasks, holding]);
-  const { busy, last, cannot } = useAgentApps();
-  const reads = useFollowWrites();
+  const { busy, last } = useAgentApps();
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
-  /** The window's task, read with `task.get` because the live rows do not hold it. */
-  const [injected, setInjected] = useState<TaskRow | undefined>(undefined);
-  /** This tab's Opens still waiting for their answer, by task and instance. */
-  const clicks = useRef(new Map<string, Promise<Receipt | undefined>>());
-  const changed = useRef(onExpand);
-  changed.current = onExpand;
-  /** The window's task as last seen: the window keeps it, whatever the update did. */
-  const held = useRef<TaskRow | undefined>(undefined);
-  /** What the callbacks read: one object for every row, for good. */
-  const latest = useRef<{
-    showing: string | undefined;
-    unresolved: string | undefined;
-    today: string;
-  }>({
-    showing: undefined,
-    unresolved: undefined,
-    today: "",
-  });
-  /** The URL's task whose `task.get` is on its way: asked once, not at every frame. */
-  const asking = useRef<string | undefined>(undefined);
-  /** The URL's task this list has applied, or written itself. */
-  const handled = useRef<string | undefined>(wantedRef === undefined ? undefined : "");
-  /** The URL's task as this render reads it. */
-  const wanted = useRef(wantedRef);
-  wanted.current = wantedRef;
-  /**
-   * The URL's task the person has just left by opening or closing a window: until the router
-   * puts the new URL in place, a frame that renders with the old one must not apply it again.
-   */
-  const leaving = useRef<{ ref: string | undefined } | undefined>(undefined);
-  /** The URL's `task.get`: the newest one applies, and the person's own choice outdates it. */
-  const lookups = useRef(new Latest());
-  /** The window's task's read after a fresh snapshot left it out: the newest one applies. */
-  const rereads = useRef(new Latest());
-  /**
-   * The window's task a fresh snapshot left out, until a read or the feed says how it is now; and
-   * whether the last read of it failed.
-   */
-  const [unresolved, setUnresolved] = useState<{ id: string; failed: boolean } | undefined>();
-
-  // The window's task, newest first: as this tab's check-off or move to the Trash leaves it while
-  // that is on its way, else live, else the injected one, else the last one seen.
-  const showingRow =
-    showing === undefined
-      ? undefined
-      : (finishing.get(showing) ??
-        state.tasks.get(showing) ??
-        (injected?.id === showing ? injected : undefined) ??
-        holding.get(showing)?.row ??
-        (held.current?.id === showing ? held.current : undefined));
-
   // The view's rows, grouped, as one sequence of items. Recomputed when the published rows change.
   // The window's task is not among them unless the view holds it: the list does not change when a
   // window opens.
@@ -280,9 +131,6 @@ export function TaskList({
         : group([...tasks.values()].filter(filter), state.nodes);
     return itemsOf(groups, state.nodes, areaSlots(state.nodes));
   }, [tasks, state.nodes, filter, group, groupsOf]);
-  useLayoutEffect(() => {
-    held.current = showingRow;
-  });
 
   const timed = useMemo(
     () => items.items.some((item) => item.kind === "row" && item.task.due_at !== undefined),
@@ -303,102 +151,10 @@ export function TaskList({
   // Whenever the tab is live, on mount and again after it was offline, it reads what busies the
   // agent apps: a launch may have started or ended while it heard nothing.
   const phase = state.phase;
-  const { loadBusy } = reads;
+  const { loadBusy } = useFollowWrites();
   useEffect(() => {
     if (phase === "live") loadBusy();
   }, [phase, loadBusy]);
-
-  const readOut = useRef(onRead);
-  readOut.current = onRead;
-
-  /**
-   * Reads the window's task a fresh snapshot left out: the window shows it as the read found it,
-   * or closes and says so when it no longer exists. Until then it is unresolved: the window says so and
-   * offers nothing. Only the newest read applies, and none once the feed said something newer.
-   */
-  const readAgain = useCallback(
-    (id: string) => {
-      const newest = rereads.current.begin("showing");
-      const applies = () => newest() && latest.current.showing === id;
-      setUnresolved((known) => (known?.id === id ? known : { id, failed: false }));
-      api.client.task
-        .get({ task: id })
-        .then((answer) => {
-          if (!applies() || answer.view !== "digest") return;
-          const row = rowOfFacts(answer.task, live.getState().nodes, latest.current.today);
-          setUnresolved(undefined);
-          setInjected(row);
-          readOut.current?.(row);
-        })
-        .catch((error: unknown) => {
-          if (live.failed(error) || !applies()) return;
-          if ((error as { code?: unknown } | null)?.code !== "not_found") {
-            setUnresolved({ id, failed: true });
-            return;
-          }
-          setUnresolved(undefined);
-          setShowing(undefined);
-          setInjected(undefined);
-          say(t("task.gone"), undefined, { outlivesView: true });
-          changed.current?.(undefined, true);
-        });
-    },
-    [api, live, say, t],
-  );
-
-  // A read of the window's task that a fresh snapshot left out failed: it is tried again.
-  const unread =
-    unresolved?.failed === true && unresolved.id === showing ? unresolved.id : undefined;
-  useEffect(() => {
-    if (unread === undefined) return;
-    const timer = setInterval(() => {
-      readAgain(unread);
-    }, REREAD_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [unread, readAgain]);
-
-  // An update that takes the window's task out of the live rows (completed, archived) carries its
-  // newest row: the window shows it until it closes, as an injected row. A fresh
-  // snapshot that leaves it out carries none: it is read again. Whatever the feed says of the task
-  // is newer than a read on its way.
-  useEffect(
-    () =>
-      live.onChanges(({ changes, reset }) => {
-        const id = latest.current.showing;
-        if (id === undefined) return;
-        const inStore = live.getState().tasks.has(id);
-        if (reset && !inStore) {
-          readAgain(id);
-          return;
-        }
-        // A task that became a routine is gone from the tasks: its window closes, as the routine's row
-        // draws it now.
-        if (changes.some((change) => change.type === "routine" && change.id === id)) {
-          setShowing(undefined);
-          setInjected(undefined);
-          changed.current?.(undefined, true);
-          return;
-        }
-        let named = reset;
-        let left: TaskRow | undefined;
-        for (const change of changes) {
-          if (change.type !== "task" || change.id !== id) continue;
-          named = true;
-          left = inStore ? undefined : (change.after as TaskRow | undefined);
-        }
-        if (!named) return;
-        if (inStore || left !== undefined) {
-          rereads.current.begin("showing");
-          setUnresolved(undefined);
-        } else if (latest.current.unresolved === id) {
-          readAgain(id);
-        }
-        if (left !== undefined) setInjected(left);
-      }),
-    [live, readAgain],
-  );
 
   // Rows an agent adds fade in; agents' changes to the view's tasks are announced once the burst
   // settles, by actor ("3 tasks updated by Codex").
@@ -477,410 +233,15 @@ export function TaskList({
     };
   }, [live, t]);
 
-  const showTask = useCallback(
-    (task: TaskRow) => {
-      setShowing(task.id);
-      setCurrent(task.id);
-      // An injected row belongs to its window: another task's window ends it. A row the live store
-      // does not hold (a finished task in Completed) is kept as the window's, so the window keeps
-      // it if the view's next read leaves it out.
-      const inStore = live.getState().tasks.has(task.id);
-      setInjected((known) => (known?.id === task.id ? known : inStore ? undefined : task));
-      setUnresolved((known) => (known?.id === task.id ? known : undefined));
-    },
-    [live],
-  );
-
-  /**
-   * The person opened or closed a window: that is the URL's task now (`ref`). A lookup of the
-   * URL's earlier task that is still on its way is outdated, and the earlier URL, until the
-   * router replaces it, is not applied again.
-   */
-  const chosen = useCallback((ref: string | undefined) => {
-    handled.current = ref;
-    lookups.current.begin("target");
-    asking.current = undefined;
-    leaving.current = wanted.current === ref ? undefined : { ref: wanted.current };
-  }, []);
-
-  // The URL's task (a link, `ttasks open <task>`, a reload, Back and Forward) opens once it is
-  // found: in the live rows, or read with `task.get` once the rows are live and do not hold it.
-  // A URL without a task closes the window. A task that does not exist leaves the URL with a toast. Each
-  // URL task is applied once (`handled`): the URL this list wrote itself, after the person
-  // opened or closed a window, is already applied, so a frame in between never undoes a click.
-  useEffect(() => {
-    if (leaving.current !== undefined) {
-      if (wantedRef === leaving.current.ref) return;
-      leaving.current = undefined;
-    }
-    if (wantedRef === handled.current) return;
-    if (wantedRef === undefined) {
-      handled.current = undefined;
-      asking.current = undefined;
-      setShowing(undefined);
-      setInjected(undefined);
-      return;
-    }
-    const matches = (row: TaskRow) => row.ref === wantedRef || row.id === wantedRef;
-    const row =
-      [...state.tasks.values()].find(matches) ??
-      (injected !== undefined && matches(injected) ? injected : undefined);
-    if (row !== undefined) {
-      handled.current = wantedRef;
-      if (latest.current.showing !== row.id) showTask(row);
-      return;
-    }
-    if (state.phase !== "live" || asking.current === wantedRef) return;
-    asking.current = wantedRef;
-    const newest = lookups.current.begin("target");
-    // An answer applies only while it is the newest lookup and the URL still names its task: the
-    // person may have chosen another row, or gone Back, while it was on its way.
-    const applies = () => newest() && wanted.current === wantedRef;
-    const settled = () => {
-      if (asking.current === wantedRef) asking.current = undefined;
-    };
-    const { nodes } = state;
-    api.client.task
-      .get({ task: wantedRef })
-      .then((read) => {
-        settled();
-        if (!applies() || read.view !== "digest") return;
-        handled.current = wantedRef;
-        const found = rowOfFacts(read.task, nodes, latest.current.today);
-        setInjected(found);
-        showTask(found);
-      })
-      .catch((error: unknown) => {
-        if (live.failed(error)) return;
-        settled();
-        if (!applies()) return;
-        handled.current = wantedRef;
-        say(t("task.gone"), undefined, { outlivesView: true });
-        changed.current?.(undefined, true);
-      });
-  }, [wantedRef, state, injected, api, live, say, t, showTask]);
-
-  /** Where focus goes back to when the window closes: the row it was opened from, or its neighbours. */
-  const opener = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
-    undefined,
-  );
-  /** The task whose window opened with its title's editor (F2 on its row), by reference. */
-  const [renaming, setRenaming] = useState<string | undefined>(undefined);
-  // The window closed (Close, Escape, Back): focus goes back to the row it was opened from, or the
-  // nearest row that is left, unless it already went somewhere in the page. After the overlay gave
-  // focus back, which it does as it goes.
-  // A window a link or a reload opened has no row it came from: its own row, if the list has it.
-  // A row on its way out after a check-off leaves first: a focused row holds its place, so focus
-  // put in the list sooner would keep a row where it no longer belongs, to move under the next click.
-  const shownBefore = useRef<string | undefined>(undefined);
-  const returning = useRef<{ key: string | undefined; keys: readonly string[] } | undefined>(
-    undefined,
-  );
-  useEffect(() => {
-    if (showing !== undefined) {
-      shownBefore.current = showing;
-      returning.current = undefined;
-      return;
-    }
-    const shown = shownBefore.current;
-    if (shown !== undefined) {
-      returning.current = opener.current ?? rowsAround(shown);
-      opener.current = undefined;
-      shownBefore.current = undefined;
-      setRenaming(undefined);
-    }
-    const from = returning.current;
-    if (from === undefined || [...holding.values()].some((entry) => entry.done)) return;
-    const frame = requestAnimationFrame(() => {
-      returning.current = undefined;
-      const active = document.activeElement;
-      if (active !== null && active !== document.body && active.closest("[data-list]") !== null) {
-        return;
-      }
-      focusNear(from);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [showing, holding]);
-
-  /** Closes the window; an injected task leaves with it (its route is left). */
-  const closeWindow = useCallback(() => {
-    chosen(undefined);
-    setShowing(undefined);
-    setInjected(undefined);
-    setUnresolved(undefined);
-    changed.current?.(undefined);
-  }, [chosen]);
-
-  /**
-   * Shows a task in the window: one the live rows hold at once, another once the URL names it
-   * (read with `task.get`). From a row, the window opens over the list; from the window, it follows.
-   */
-  const show = useCallback(
-    (task: Pick<TaskRow, "ref">, how?: "rename") => {
-      setRenaming(how === "rename" ? task.ref : undefined);
-      // A row hands its whole task (a finished one the live rows may not hold); a link, its reference.
-      const row =
-        "id" in task
-          ? (task as TaskRow)
-          : [...live.getState().tasks.values()].find((r) => r.ref === task.ref);
-      if (row !== undefined && latest.current.showing === row.id) return;
-      if (latest.current.showing === undefined) opener.current = rowsAround(row?.id);
-      if (row !== undefined) {
-        chosen(row.ref);
-        showTask(row);
-      }
-      changed.current?.(task);
-    },
-    [live, chosen, showTask],
-  );
-
-  const { refuse, refusedIn, setLast } = reads;
-  const answers = useOpenAnswer(refusedIn);
-  const { toClipboard } = answers;
-
-  // The row actions read the latest state through a ref: one object for every row, for good.
-  latest.current = { showing, unresolved: unresolved?.id, today: clock.today };
-  const actions = useMemo<RowActions>(() => {
-    const { openInT3 } = answers;
-    return {
-      show,
-      // Open (`launch.open`). A link whose app may drop the brief (Claude Desktop, the Codex
-      // app) puts it on the clipboard too.
-      // A folder whose marker says it may be another one opens only when the person says so: the
-      // toast asks, and its action opens it there and marks it. An Open without an answer may have
-      // opened: until the service answers, the same Open (task, instance and what it carries,
-      // "Open anyway" included) carries the same request ID, also after a reload and from another
-      // tab, so it does not open a second window. An Open the service answers with a session that already runs
-      // starts nothing: the read of busy shows it Running.
-      open: (
-        task: TaskRow,
-        instance: Instance,
-        { request, another = false, run }: OpenWith = {},
-      ) => {
-        const key = `open\n${task.id}\n${instance.key}`;
-        const name = openName(live.spaceId ?? "", task.id, instance.key);
-        const asked = openAsked(another, request, run);
-        const launch = (markFolder: boolean): Promise<Receipt | undefined> => {
-          reads.watch(task.id);
-          const id = unansweredOpens.idFor(name, asked);
-          return api
-            .openLaunch(task.id, instance.key, id, {
-              markFolder,
-              another,
-              ...(request === undefined ? {} : { request }),
-              ...(run === undefined ? {} : { run }),
-            })
-            .then(async (opened) => {
-              const { receipt } = opened;
-              unansweredOpens.answered(name, id);
-              refuse(task.id, undefined);
-              reads.receipt(task.id, receipt);
-              loadBusy();
-              return (await answers.opened(opened, instance)) ? receipt : undefined;
-            })
-            .catch((error: unknown) => {
-              const answered = refusedBy(error);
-              if (answered) unansweredOpens.refused(name, id);
-              if (live.failed(error)) return undefined;
-              if (!answered) {
-                say(t("row.openUnanswered", { label: instance.label }));
-                reads.loadReceipts(task.id);
-                return undefined;
-              }
-              const found = answers.refused(error, instance);
-              if (found === undefined) {
-                refuse(task.id, undefined);
-                return undefined;
-              }
-              // The window's folder line says what was found and offers the ways on: use
-              // this folder (a marker's question), or choose another. The toast says it once.
-              const marker = MARKER_REASONS.has(found.reason);
-              const refused: FolderRefusal = marker
-                ? {
-                    ...found,
-                    anyway: () => {
-                      void launch(true);
-                    },
-                  }
-                : found;
-              refuse(task.id, refused);
-              const chooseAnother = {
-                label: { id: "row.chooseFolder" } as const,
-                run: () => {
-                  refuse(task.id, { ...refused, choose: true });
-                  show(task);
-                },
-              };
-              answers.folderSaid(
-                refused,
-                () => {
-                  void launch(true);
-                },
-                chooseAnother,
-              );
-              return undefined;
-            });
-        };
-        // A click while this tab's Open of the same task and agent waits for its answer is that
-        // same Open.
-        const waiting = clicks.current.get(key);
-        if (waiting !== undefined) return waiting;
-        const first = launch(false).finally(() => clicks.current.delete(key));
-        clicks.current.set(key, first);
-        return first;
-      },
-      // Copy: the pointer brief, as a launch of its own whose reference an agent redeems.
-      // Shift+Copy: the context pack, for an app without the tools.
-      copy: (task, pack = false) => {
-        reads.watch(task.id);
-        return api
-          .openLaunch(task.id, undefined, requestId(), { pack })
-          .then(({ receipt, copy }) => {
-            reads.receipt(task.id, receipt);
-            return copy === undefined ? false : toClipboard(copy, pack);
-          })
-          .catch((error: unknown) => {
-            answers.copyRefused(error);
-            return false;
-          });
-      },
-      folder: (task) => {
-        showFolder(task.id);
-      },
-      folderChanged: (task) => {
-        refuse(task.id, undefined);
-      },
-      openInT3,
-      // Run: the service queues the run and answers at once; the thread shows it from then on,
-      // and the feed brings each of its steps. A refusal starts nothing and says why where the
-      // person clicked; the folder line says it too when the folder is the reason. Without an
-      // answer, or with the service's internal failure, the run may have been queued: until the
-      // service answers it, also after a reload, the same Run carries the same request ID, so the
-      // service gives that run back instead of starting a second.
-      run: (task, choice, text) => {
-        reads.watch(task.id);
-        const { instance } = choice;
-        const name = runName(live.spaceId ?? "", task.id);
-        const id = unansweredRuns.idFor(name, runAsked(choice, text));
-        return api
-          .startRun(task.id, runAgent(choice), id, text)
-          .then((run) => {
-            const again = unansweredRuns.again(name, id);
-            unansweredRuns.answered(name, id);
-            refuse(task.id, undefined);
-            reads.showRun(task.id, run);
-            setLast((before) => afterRun(before, choice));
-            // A press again answered with a run that already ended: that request was taken
-            // before. The words stay, and the next press is a new run.
-            if (again && run.ended_at !== null) {
-              say(t("run.alreadyTaken"));
-              return undefined;
-            }
-            return run;
-          })
-          .catch((error: unknown) => {
-            const refusedHere = error instanceof Refused && error.code !== "internal";
-            if (refusedHere) unansweredRuns.refused(name, id);
-            if (live.failed(error)) return undefined;
-            if (!refusedHere) {
-              say(t("run.unanswered"));
-              reads.loadRuns(task.id);
-              return undefined;
-            }
-            const readOnly = readOnlyReason(error);
-            if (readOnly !== undefined) {
-              say(t("run.readOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }));
-              return undefined;
-            }
-            const refused = runRefusal(error);
-            if (refused.reason === "folder_missing" && refused.folder !== undefined) {
-              refuse(task.id, { reason: "path_missing", folder: refused.folder });
-            }
-            say(t("run.refused", { ...refused.words, label: instance.label, on: "task" }));
-            return undefined;
-          });
-      },
-      // Stop answers at once: the entry says it is stopping until the service answers, and the
-      // record then says what ended. Without an answer the Stop may have arrived: the run shows as
-      // the service last said, with its Stop, and is read again.
-      stop: (task, run) => {
-        const answered = reads.stopping(run);
-        api
-          .stopRun(run.id)
-          .then((after) => {
-            answered();
-            reads.showRun(task.id, after);
-          })
-          .catch((error: unknown) => {
-            answered();
-            if (!live.failed(error)) {
-              const readOnly = readOnlyReason(error);
-              say(
-                readOnly !== undefined
-                  ? t("run.stopReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) })
-                  : refusedBy(error)
-                    ? t("run.stopFailed")
-                    : t("run.stopUnanswered"),
-              );
-            }
-            reads.loadRuns(task.id);
-          });
-      },
-      // The star is a person's edit like any other: shown at once, with a base, undoable.
-      star: (task, on) => {
-        edits.edit(task, starChange(on, latest.current.today));
-      },
-      // The view's move out of it: through the one edit path, with its toast and undo.
-      move: (task, kind) => {
-        edits.edit(task, kind === "triage" ? triageChange(task.status) : statusChange("open"));
-      },
-      // Check-off, or during this tab's own hold, its undo.
-      check: (task, from) => {
-        const entry = edits.getState().leaving.get(task.id);
-        if (entry?.done === true) {
-          edits.uncheck(task.id);
-          return;
-        }
-        // Steps the page holds ask at once; the service names any it does not hold. Focus
-        // stays on the box while the dialog asks: Cancel leaves it there.
-        const open = openBelow(live.getState().tasks.values(), task.id);
-        if (open.length > 0) {
-          setToConfirm({ task, open, ...(from === undefined ? {} : { from }) });
-          return;
-        }
-        if (from !== undefined) focusAfter(from);
-        edits.checkOff(task, undefined, undefined, (refs) => {
-          const rows = [...live.getState().tasks.values()];
-          setToConfirm({
-            task,
-            open: refs.map((ref) => rows.find((r) => r.ref === ref) ?? { id: ref, ref, title: "" }),
-          });
-        });
-      },
-      ask: (task, field) => {
-        if (live.spaceId !== undefined) askFor(live.spaceId, task.id, field);
-      },
+  const actions = useMemo<RowActions>(
+    () => ({
+      ...windowActions,
       current: (task) => {
         setCurrent(task.id);
       },
-    };
-  }, [
-    api,
-    live,
-    edits,
-    show,
-    reads,
-    refuse,
-    say,
-    setLast,
-    loadBusy,
-    t,
-    list,
-    toClipboard,
-    answers,
-  ]);
+    }),
+    [windowActions],
+  );
 
   const onCurrent = useCallback((key: string) => {
     setCurrent(key);
@@ -931,59 +292,9 @@ export function TaskList({
           ? { empty: <p className={styles.line}>{empty}</p> }
           : {})}
       />
-      {showingRow === undefined ? null : (
-        <WindowOverlay
-          label={showingRow.title}
-          id={showingRow.id}
-          name={showingRow.ref}
-          onClose={closeWindow}
-        >
-          <FollowedTaskWindow
-            key={showingRow.id}
-            task={showingRow}
-            busy={busy.get(showingRow.id)}
-            unresolved={
-              unresolved?.id === showingRow.id
-                ? unresolved.failed
-                  ? "failed"
-                  : "reading"
-                : undefined
-            }
-            instances={launches ? state.instances : NO_INSTANCES}
-            last={last}
-            cannot={cannot}
-            actions={actions}
-            renaming={renaming === showingRow.ref}
-            behind={behindNow()}
-            onBack={() => {
-              window.history.back();
-            }}
-            onClose={closeWindow}
-          />
-        </WindowOverlay>
-      )}
       <div className={styles.announce} role="status" aria-live="polite">
         {announcement}
       </div>
-      {toConfirm === undefined ? null : (
-        <FinishDialog
-          task={toConfirm.task}
-          open={toConfirm.open}
-          onCancel={() => {
-            setToConfirm(undefined);
-          }}
-          onChoose={(subtasks) => {
-            const { task, open, from } = toConfirm;
-            // The list keeps a row that holds focus, so focus never stays on a step "all" took.
-            if (from !== undefined) {
-              const leaving = subtasks === "all" ? open.map((step) => step.id) : [];
-              afterDialog.current = { from, leaving: new Set(leaving) };
-            }
-            setToConfirm(undefined);
-            edits.checkOff(task, undefined, subtasks);
-          }}
-        />
-      )}
     </>
   );
 }

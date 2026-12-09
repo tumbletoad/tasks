@@ -30,11 +30,12 @@ import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
-import { valueOf, windowShown } from "../window/address.ts";
+import { valueOf, windowShown, windowTask } from "../window/address.ts";
+import { useTaskWindow } from "../window/history.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { staleWay } from "./stale.ts";
-import { FollowProvider } from "../task/follow.tsx";
+import { Tasks } from "../task/Tasks.tsx";
 import { useLive } from "../store/hooks.ts";
 import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
@@ -116,6 +117,8 @@ export function Shell({ space }: { readonly space: string }) {
   const project = useRouterState({
     select: (s) => valueOf(s.location.search as Record<string, unknown>, "project"),
   });
+  const task = useRouterState({ select: (s) => windowTask(s.location) });
+  const onExpand = useTaskWindow();
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;
   const endedNow = useRef(ended);
@@ -273,18 +276,21 @@ export function Shell({ space }: { readonly space: string }) {
   }, [path]);
 
   let content: ReactNode;
+  // A task's window stands over a view: none while the page shows none.
+  let over = false;
   if (showsNothing(state)) {
     content = <NotShown space={space} copy={live.copy} gone={state.gone} />;
   } else if (state.phase === "starting" || state.phase === "connecting") {
     content = <p className={styles.line}>{t("app.starting")}</p>;
   } else {
     content = <Outlet />;
+    over = true;
   }
 
   return (
     <ToastContext.Provider value={say}>
       <ClosedArrival />
-      <FollowProvider>
+      <Tasks task={over ? task : undefined} onExpand={onExpand}>
         <SheetContext.Provider value={sheetControl}>
           <Going.Provider value={going}>
             <div
@@ -398,7 +404,7 @@ export function Shell({ space }: { readonly space: string }) {
             </div>
           </Going.Provider>
         </SheetContext.Provider>
-      </FollowProvider>
+      </Tasks>
     </ToastContext.Provider>
   );
 }

@@ -29,7 +29,7 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import { questionsWaiting, trail, type RowQuestion, type TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, trail, type RowQuestion } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -43,6 +43,7 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { routinePlace } from "../routine/model.ts";
 import { ProjectLink } from "../app/project-link.tsx";
+import { useShownTask } from "../task/Tasks.tsx";
 import { useRoutineWindow } from "../routine/address.ts";
 import routineCss from "../routine/Routine.module.css";
 
@@ -65,13 +66,7 @@ const ANY = (): boolean => true;
 
 const COMPLETED = { kind: "completed" } as const;
 
-export interface TodayProps {
-  /** The task the URL holds expanded. */
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}
-
-export function TodayPage({ task, onExpand }: TodayProps) {
+export function TodayPage() {
   const t = useT();
   const { live } = useContext(Session);
   const state = useLive();
@@ -113,7 +108,7 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   return (
     <div>
       <Day clock={clock} numbers={numbers} finished={finished} />
-      <TodayQuestions onExpand={onExpand} />
+      <TodayQuestions />
       <TodayRoutines today={today} clock={clock} />
       <TaskList
         key="today"
@@ -123,8 +118,6 @@ export function TodayPage({ task, onExpand }: TodayProps) {
         groups={groups}
         clock={clock}
         empty={t("today.nothing")}
-        expand={task}
-        onExpand={onExpand}
       />
       <PageChanges />
     </div>
@@ -158,12 +151,9 @@ const QUESTIONS_SHOWN = 3;
  * task's title opens its window, where a note or a reply answers them, with the focus in its field;
  * a project's opens its window and the space's its page, each with the question and its reply.
  */
-function TodayQuestions({
-  onExpand,
-}: {
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}) {
+function TodayQuestions() {
   const t = useT();
+  const { expand } = useShownTask();
   const { tasks, asking, instances, space, nodes } = useLive();
   const edits = useEdits();
   const spaceAsks = useSpaceQuestion();
@@ -262,7 +252,7 @@ function TodayQuestions({
                 type="button"
                 className={styles.askingTask}
                 onClick={() => {
-                  onExpand(row);
+                  expand(row);
                   setOpening({
                     id: row.id,
                     reply: row.questions?.[0]?.ref.startsWith("ru_") === true,
