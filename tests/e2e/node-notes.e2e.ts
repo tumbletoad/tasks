@@ -69,7 +69,7 @@ test.describe("[A5.notes.e2e.nodes] notes on a project, the space and a page", (
     await mine.locator('[data-part="pen"]').click();
     const box = page.locator('[data-part="text-edit"]');
     await box.fill("Fixture delivery in week 4.");
-    await box.press("Control+Enter");
+    await box.press("ControlOrMeta+Enter");
     await expect(item(page, "Fixture delivery in week 4.")).toBeVisible({ timeout: SLOW_MS });
     await expect(item(page, "Fixture delivery in week 4.")).toContainText("edited by you");
 

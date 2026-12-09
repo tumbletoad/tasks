@@ -283,7 +283,7 @@ test.describe("[A5.e2e.motion.empty] A row that comes back into an empty list ar
     await endMotion(page);
     await expect(page.locator("[data-picture]")).toHaveCount(0);
 
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(rowOf(page, ref)).toBeVisible();
     expect(await playing(rowOf(page, ref))).toBe(true);
     await expect.poll(() => lifecycleOf(world, ref)).toBe("active");

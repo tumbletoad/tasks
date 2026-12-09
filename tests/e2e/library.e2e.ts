@@ -131,7 +131,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await body(page).locator('[data-part="pen"]').click();
     const box = page.locator('[data-part="text-edit"]');
     await box.fill("Fixture second words.\n\nA second paragraph.");
-    await box.press("Control+Enter");
+    await box.press("ControlOrMeta+Enter");
     await expect(body(page)).toContainText("A second paragraph.", { timeout: SLOW_MS });
     await page.reload();
     await expect(body(page)).toContainText("A second paragraph.");
@@ -161,7 +161,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     await body(page).locator('[data-part="pen"]').click();
     const box = page.locator('[data-part="text-edit"]');
     await box.fill("Fixture wider margins.");
-    await box.press("Control+Enter");
+    await box.press("ControlOrMeta+Enter");
     const line = page.locator('[data-part="text-unanswered"]');
     await expect
       .poll(async () => {
@@ -223,7 +223,7 @@ test.describe("[A5.pages.e2e.library] the library in the page", () => {
     const box = page.locator('[data-part="text-edit"]');
     await expect(box).toBeFocused({ timeout: SLOW_MS });
     await box.fill("Fixture notes of the visit.");
-    await box.press("Control+Enter");
+    await box.press("ControlOrMeta+Enter");
     await expect(body(page)).toContainText("Fixture notes of the visit.", { timeout: SLOW_MS });
     await expect(page.locator('[data-part="page-brief"]')).toContainText("No brief yet.");
     await page.goBack();
