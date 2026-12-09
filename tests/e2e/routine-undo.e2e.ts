@@ -2,7 +2,7 @@
 // by Ctrl+Z, a new schedule, and another agent with its words. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { chip, choose, signIn } from "./page.ts";
+import { chip, choose, picture, signIn } from "./page.ts";
 import { CODEX_INSTANCE, CODEX_OTHER, SLOW_MS, type World } from "./world.ts";
 
 const routineWindow = (page: Page) => page.locator('[data-part="window-dialog"]');
@@ -36,6 +36,8 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
     agentRoutines: world,
   }) => {
     const tag = test.info().project.name;
+    // Its pictures show the toast settled, not between two of its words.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const window = await opened(page, world, {
       title: `Sweep the porch (${tag})`,
       rule: "FREQ=WEEKLY;BYDAY=SA",
@@ -50,6 +52,12 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
     await expect(chip(window, "routine-status")).toHaveText("Active", { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Undone");
     await expect(when).toHaveText(day ?? "");
+    await expect(toastAction(page)).toHaveText(["Undo", "Redo"]);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await picture(page, `pause-undone-${String(width)}.png`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     await choose(window, "routine-status", "Paused");
     await expect(chip(window, "routine-status")).toHaveText("Paused", { timeout: SLOW_MS });
