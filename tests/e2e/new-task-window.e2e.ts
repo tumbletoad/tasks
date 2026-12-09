@@ -4,6 +4,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   axeFound,
+  chip,
+  choose,
   eachTheme,
   hold,
   LINE_END,
@@ -66,11 +68,8 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     const title = `Paint the shed (${tag})`;
     await win.locator('[data-part="new-brief"]').fill("Two coats, the door first");
     await win.locator('[data-part="new-description"]').fill("Sand it.\n\nThen prime it.");
-    await win
-      .getByRole("radiogroup", { name: "Priority" })
-      .getByRole("radio", { name: "P1" })
-      .click();
-    await win.getByRole("radiogroup", { name: "Effort" }).getByRole("radio", { name: "M" }).click();
+    await choose(win, "priority", "P1");
+    await choose(win, "effort", "M");
     await win.locator('[data-part="new-title"]').fill(title);
     const small = await win.boundingBox();
     await win.locator('[data-part="new-title"]').press("Enter");
@@ -118,9 +117,7 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     await field(page).press("Control+Enter");
     const win = newWindow(page);
     await expect(win.locator('[data-part="new-title"]')).toHaveValue(`Call the plumber (${tag})`);
-    await expect(
-      win.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P2" }),
-    ).toBeChecked();
+    await expect(chip(win, "priority")).toHaveText("P2");
     await expect(win.locator('[data-part="window-path"]')).toHaveText("Home");
     await expect(field(page)).toHaveValue("");
     // The words keep across Close, Back and a reload.
@@ -203,17 +200,12 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await showsSpace(page, world.mira.name);
     const win = newWindow(page);
     await page.locator('[data-part="top-new"]').click();
-    await win
-      .getByRole("radiogroup", { name: "Status" })
-      .getByRole("radio", { name: "Waiting" })
-      .click();
+    await choose(win, "status", "Waiting");
     await win.locator('[data-part="new-waiting"]').fill("Ana");
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
     await page.locator('[data-part="top-new"]').click();
-    await expect(
-      win.getByRole("radiogroup", { name: "Status" }).getByRole("radio", { name: "Waiting" }),
-    ).toBeChecked();
+    await expect(chip(win, "status")).toHaveText("Waiting");
     await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
     // Discard has an Undo.
     await win.locator('[data-part="new-discard"]').click();
@@ -227,9 +219,7 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     // Shortcuts alone, with no title left.
     await field(page).fill("p1 tomorrow");
     await field(page).press("Control+Enter");
-    await expect(
-      win.getByRole("radiogroup", { name: "Priority" }).getByRole("radio", { name: "P1" }),
-    ).toBeChecked();
+    await expect(chip(win, "priority")).toHaveText("P1");
     await expect(win.locator('[data-part="due"]')).not.toHaveAccessibleName(/No date/u);
     await expect(field(page)).toHaveValue("");
     await win.locator('[data-part="new-discard"]').click();
@@ -286,11 +276,7 @@ test.describe("[A7.3.12.new-task.e2e.screens] The new task's window in both them
         await win.locator('[data-part="new-title"]').fill("Plan the garden beds");
         await win.locator('[data-part="new-brief"]').fill("Beans by the fence");
         await win.locator('[data-part="new-description"]').fill("Measure the beds first.");
-        if (width === 390) await win.locator('[data-part="window-details"]').click();
-        await win
-          .getByRole("radiogroup", { name: "Priority" })
-          .getByRole("radio", { name: "P2" })
-          .click();
+        await choose(win, "priority", "P2");
         expect(await axeFound(page)).toEqual([]);
         const sideways = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
