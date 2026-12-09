@@ -28,7 +28,7 @@ import { useServes } from "../store/hooks.ts";
 import { openAsked, useUnansweredOpens } from "../views/unanswered.ts";
 import { toolClass } from "../window/Window.tsx";
 import type { TaskRow } from "@ttasks/client/store";
-import { AgentMenu } from "./Composer.tsx";
+import { AgentMenu } from "./AgentMenu.tsx";
 import css from "./Chips.module.css";
 
 const styles = classes(css, ["open", "openSplit", "openOther", "label"]);
@@ -183,15 +183,8 @@ export function TaskTools({
             }}
           >
             <AppMark target={first.target} app={first.app} />
-            {/* Both labels hold the button's width: reading that a session runs never moves the
-                tools after it. */}
             <span className={styles.label} aria-hidden="true">
-              <span data-off={another(first) || undefined}>
-                {t("row.openIn", { label: first.label })}
-              </span>
-              <span data-off={!another(first) || undefined}>
-                {t("composer.openAnother", { label: first.label })}
-              </span>
+              {name(first)}
             </span>
           </button>
           <AgentMenu

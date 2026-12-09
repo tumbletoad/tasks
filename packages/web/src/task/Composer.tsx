@@ -1,95 +1,81 @@
-// The composer: what the person types about a task, and the one strip under it where that text
-// goes. Note saves it as a note on the task; Run gives it to an agent that works on the task in the
-// background, without a window. Each clears the field once its text has gone somewhere: the note is
-// on the task, the run holds the request. Text typed meanwhile stays. Until then the draft is kept
-// (unsent.ts), so a reload brings it back. A note is kept from the moment it is sent until the
-// service holds it: one that is not on its way from here and is not what the field shows waits
-// above the field, with Send again, Copy and Discard. Near its limit the strip says how much more
-// fits.
+// The composer: the prompt bar at the foot of a task's window, where the person writes about the
+// task and sends it. Note saves the words as a note on the task; Run gives them to an agent that
+// works on the task in the background, without a window. Each clears the field once its words have
+// gone somewhere: the note is on the task, the run holds the request. Text typed meanwhile stays.
+// Until then the draft is kept (unsent.ts), so a reload brings it back. A note is kept from the
+// moment it is sent until the service holds it: one that is not on its way from here and is not
+// what the field shows waits above the bar, with Send again, Copy and Discard. Near its limit the
+// bar says how much more fits.
 //
-// Run is one button with a menu beside it of every agent that can run, grouped by app, with the
-// models of an app that lists them: the agent the task last ran with, else the one the space last
-// ran with here, else the first in Settings' order. One picked in the menu runs, and once the
-// service queued it, it is the button's. Without
-// text the agent works on the task. A refusal keeps the words. A finished task runs nothing: Reopen
-// stands where Run would, on Run's key, until the task is open again.
+// Run works with the agent on the chip beside it: the one the person chose there, kept beside the
+// draft until a run takes it, else the one the task last ran with, else the one the space last ran
+// with here, else the first in Settings' order, with the model, effort, options and access of that
+// run. Pressed without words, the agent works on the task. A refusal keeps the words. A finished
+// task runs nothing: Reopen is on its status, and Run says so.
 //
-// Enter saves a note, Ctrl+Enter opens the task as the window's Open does (without the words) and
-// Ctrl+Shift+Enter runs with Run's agent (keymap.ts): never while an input method composes.
+// Enter saves a note, Ctrl+Enter (Command on a Mac) runs what is typed, Ctrl+Shift+Enter opens the
+// task as the window's Open does, and Shift+Enter is a new line (keymap.ts). A run starts only on
+// a deliberate press: Ctrl+Enter with nothing typed says so and starts nothing.
 //
-// A routine's composer (NoteComposer) is the same field with Note alone: no agent works on a
-// routine from its card.
+// A routine's composer (NoteComposer) is the same bar with Note alone: no agent works on a routine
+// from its card.
 import {
   useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import {
-  Button,
-  Menu,
-  MenuItem,
-  MenuSection,
-  MenuTrigger,
-  Popover,
-  SubmenuTrigger,
-  Toolbar,
-} from "react-aria-components";
+import { Toolbar } from "react-aria-components";
 import { requestId } from "../api.ts";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
-import { AppMark } from "../app/AppMark.tsx";
+import { DEFAULT_RUN_PERMISSION, type Instance, type LastUsed } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { useMachine } from "../app/machine.ts";
 import { Session } from "../context.ts";
-import { useEdits } from "../edit/useEdits.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { actionOf, ariaKeys, isMac, keysOf, type ActionId } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
 import type { AskField, RowActions } from "../row/actions.ts";
-import { ChevronIcon as ChevronDownIcon } from "../app/Icons.tsx";
-import { RunIcon } from "../row/icons.tsx";
+import { ReturnIcon, RunIcon } from "../row/icons.tsx";
 import { sayMsg } from "../row/say.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { runners } from "./runs.ts";
-import { byApp, modelName, picked, runFor, type RunChoice } from "../row/launch.ts";
+import {
+  ACCESS_WORDS,
+  afterRun,
+  chosenRun,
+  modelName,
+  sameLast,
+  wordsFor,
+  type RunChoice,
+} from "../row/launch.ts";
 import { questionsWaiting, type TaskRow } from "@ttasks/client/store";
-import { typingIn } from "../kept.ts";
 import {
   DRAFT_MAX,
+  keepChoice,
   keepDraft,
   keepNote,
   letGo,
+  letGoChoice,
   onDraft,
   readDraft,
   readNotes,
+  useChoice,
   useNotes,
   wordsOf,
   type NoteRequest,
 } from "../unsent.ts";
+import { AgentPicker } from "./AgentPicker.tsx";
 import { onAsk } from "./composer.ts";
+import { PromptField, type PromptFieldHandle } from "./PromptField.tsx";
 import keptCss from "../edit/Unsaved.module.css";
-import css from "./Task.module.css";
-import { surfaceMotion } from "../theme/motion.ts";
+import css from "./Composer.module.css";
 
-const styles = classes(css, [
-  "input",
-  "strip",
-  "button",
-  "hint",
-  "split",
-  "others",
-  "agents",
-  "agent",
-  "why",
-  "more",
-  "wide",
-  "limit",
-]);
+const styles = classes(css, ["tools", "round", "run", "limit", "trash"]);
 const noteLine = classes(keptCss, ["line", "why", "act", "value"]);
 
 /** The strip says how much more fits once the field holds this much of DRAFT_MAX. */
@@ -103,155 +89,51 @@ const STUBS: Readonly<Record<AskField, MessageId>> = {
   learnings: "ask.learnings",
 };
 
+/** The run a task's chip names, and the person's pick of another. */
+export interface RunChooser {
+  /** The agents that can run, in Settings' order. */
+  readonly runs: readonly Instance[];
+  /** What Run starts; none while no agent here runs. */
+  readonly choice: RunChoice | undefined;
+  readonly choose: (choice: RunChoice) => void;
+}
+
+/**
+ * The run `task`'s chip names (`chosenRun`): the person's pick is kept beside the task's draft and
+ * goes once the task's last run is that pick, when the service's record remembers it.
+ */
+export function useRunChooser(
+  task: TaskRow,
+  instances: readonly Instance[],
+  /** The instances the space last opened a task in and ran one with here. */
+  last: LastUsed,
+): RunChooser {
+  const { live } = useContext(Session);
+  const space = live.spaceId ?? "";
+  const { choice: kept, kept: text } = useChoice(space, task.id);
+  const ran = task.last;
+  useEffect(() => {
+    if (kept === undefined || text === undefined || ran === undefined) return;
+    // The task's last Open is no part of the choice.
+    const asOpened = ran.open === undefined ? kept : { ...kept, open: ran.open };
+    if (sameLast(asOpened, ran)) letGoChoice(space, task.id, text);
+  }, [kept, text, ran, space, task.id]);
+  const runs = runners(instances);
+  return {
+    runs,
+    choice: chosenRun(runs, kept, task, last),
+    choose: (next) => {
+      keepChoice(space, task.id, afterRun({}, next));
+    },
+  };
+}
+
 export interface ComposerProps {
   readonly task: TaskRow;
-  readonly instances: readonly Instance[];
-  /** The instances the space last opened a task in and ran one with here. */
-  readonly last: LastUsed;
+  readonly chooser: RunChooser;
   readonly actions: RowActions;
   /** The window's Open, on Open's key. */
   readonly onOpen: () => void;
-}
-
-/** The submenu item that runs on the app's own model: no model ID holds white space. */
-const APP_DEFAULT = " app-default";
-
-/**
- * The menu beside Open or Run: every agent that can do it, grouped by app in Settings' order, the
- * button's own checked. A pick does it with that agent; one that is held says why and is off, and
- * one that refused its last try says why and tries again, where the answer offers Start or Pair.
- * Run's (`models`) lists under an agent whose app listed its models the app's default and each of
- * them, the button's own checked: a pick runs that agent on it.
- */
-/** The width the models' menu takes beside the agents' (`.agents`' least), with a gutter. */
-const SUBMENU_ROOM_PX = 236;
-
-export function AgentMenu({
-  part,
-  className,
-  label,
-  list,
-  current,
-  models,
-  name,
-  held,
-  refused,
-  pick,
-}: {
-  readonly part: "open-other" | "run-other";
-  /** How the button looks, where it is not the strip's. */
-  readonly className?: string;
-  readonly label: string;
-  readonly list: readonly Instance[];
-  readonly current: Instance;
-  /** Run's: the models are offered, and `current` runs on `model`, or the app's default. */
-  readonly models?: { readonly model?: string | undefined };
-  /** What the item says it does: "Open in Codex · work". */
-  readonly name: (instance: Instance) => string;
-  /** Why an agent cannot do it now; none: every one can. */
-  readonly held?: (instance: Instance) => string | undefined;
-  /** Why an agent refused its last try here; it can be picked again. */
-  readonly refused?: (instance: Instance) => string | undefined;
-  readonly pick: (instance: Instance, model?: string) => void;
-}) {
-  const t = useT();
-  const button = useRef<HTMLButtonElement>(null);
-  const offered = (instance: Instance) => (models === undefined ? [] : (instance.models ?? []));
-  // The agents' menu ends where its button does: the models open beside it where the window has
-  // room to its right, else above their agent (a phone).
-  const beside = () =>
-    window.innerWidth - (button.current?.getBoundingClientRect().right ?? 0) >= SUBMENU_ROOM_PX;
-  if (list.length < 2 && !list.some((i) => offered(i).length > 0)) return null;
-  return (
-    <MenuTrigger>
-      <Button
-        ref={button}
-        className={className ?? `${styles.button} ${styles.others}`}
-        data-part={part}
-        aria-label={label}
-      >
-        <ChevronDownIcon />
-      </Button>
-      <Popover ref={surfaceMotion} className={styles.agents} placement="bottom end" offset={4}>
-        <Menu
-          aria-label={label}
-          selectionMode="single"
-          selectedKeys={[current.key]}
-          disabledKeys={list.filter((i) => held?.(i) !== undefined).map((i) => i.key)}
-          onAction={(key) => {
-            const instance = list.find((i) => i.key === key);
-            if (instance !== undefined) pick(instance);
-          }}
-        >
-          {byApp(list).map((group) => (
-            <MenuSection key={group.app} id={group.app} aria-label={group.app}>
-              {group.instances.map((instance) => {
-                const why = held?.(instance) ?? refused?.(instance);
-                const choices = offered(instance);
-                const item = (
-                  <MenuItem
-                    key={instance.key}
-                    id={instance.key}
-                    className={styles.agent}
-                    data-current={
-                      choices.length > 0 && instance.key === current.key ? "" : undefined
-                    }
-                    textValue={name(instance)}
-                  >
-                    <AppMark target={instance.target} app={instance.app} />
-                    <span>{name(instance)}</span>
-                    {why === undefined ? null : <span className={styles.why}>{why}</span>}
-                    {choices.length === 0 ? null : (
-                      <span className={styles.more} aria-hidden="true">
-                        <ChevronDownIcon />
-                      </span>
-                    )}
-                  </MenuItem>
-                );
-                if (choices.length === 0) return item;
-                const chosen =
-                  instance.key === current.key ? (models?.model ?? APP_DEFAULT) : undefined;
-                const side = beside();
-                return (
-                  <SubmenuTrigger key={instance.key}>
-                    {item}
-                    <Popover
-                      className={styles.agents}
-                      placement={side ? "end top" : "top end"}
-                      offset={side ? -4 : 4}
-                    >
-                      <Menu
-                        aria-label={name(instance)}
-                        selectionMode="single"
-                        selectedKeys={chosen === undefined ? [] : [chosen]}
-                        onAction={(key) => {
-                          pick(instance, key === APP_DEFAULT ? undefined : String(key));
-                        }}
-                      >
-                        <MenuItem id={APP_DEFAULT} className={styles.agent}>
-                          {t("composer.appDefault")}
-                        </MenuItem>
-                        {choices.map((model) => (
-                          <MenuItem
-                            key={model.id}
-                            id={model.id}
-                            className={styles.agent}
-                            textValue={model.name}
-                          >
-                            {model.name}
-                          </MenuItem>
-                        ))}
-                      </Menu>
-                    </Popover>
-                  </SubmenuTrigger>
-                );
-              })}
-            </MenuSection>
-          ))}
-        </Menu>
-      </Popover>
-    </MenuTrigger>
-  );
 }
 
 /**
@@ -346,18 +228,8 @@ export function KeptDraft({ task }: { readonly task: TaskRow }) {
   return (
     <>
       <KeptNotes task={task.id} shown={[wordsOf(text)]} />
-      {text === "" ? null : (
-        <textarea
-          className={styles.input}
-          data-part="composer"
-          aria-label={t("composer.label")}
-          readOnly
-          rows={1}
-          dir="auto"
-          value={text}
-        />
-      )}
-      <p className={styles.strip} data-part="strip-trash">
+      {text === "" ? null : <PromptField value={text} label={t("composer.label")} />}
+      <p className={styles.trash} data-part="strip-trash">
         {t("composer.inTrash")}
       </p>
     </>
@@ -369,7 +241,9 @@ interface Field {
   readonly space: string;
   /** The task or routine its notes go on. */
   readonly owner: string;
-  readonly field: RefObject<HTMLTextAreaElement | null>;
+  readonly field: RefObject<PromptFieldHandle | null>;
+  /** The words the field holds now, also for an answer that comes later. */
+  readonly latest: () => string;
   readonly text: string;
   readonly setText: (text: string) => void;
   /** The words the person typed: shown, and kept as the draft. */
@@ -403,7 +277,7 @@ function useField(owner: string, answers: () => number): Field {
   const say = useToast();
   const { api, live } = useContext(Session);
   const space = live.spaceId ?? "";
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<PromptFieldHandle>(null);
   const [text, setText] = useState(() => readDraft(space, owner));
   /** The text on screen, for answers that arrive later. */
   const now = useRef(text);
@@ -432,7 +306,7 @@ function useField(owner: string, answers: () => number): Field {
   useEffect(
     () =>
       onDraft(space, owner, (next) => {
-        if (!typingIn(field.current)) setText(next);
+        if (field.current?.focused() !== true) setText(next);
       }),
     [space, owner],
   );
@@ -497,6 +371,7 @@ function useField(owner: string, answers: () => number): Field {
     space,
     owner,
     field,
+    latest: () => now.current,
     text,
     setText,
     write,
@@ -515,17 +390,19 @@ function useField(owner: string, answers: () => number): Field {
 }
 
 /**
- * The field, with the notes kept above it that it does not show. Enter saves a note; `onKey` has
- * the composer's other keys.
+ * The bar: the notes kept above it that it does not show, the field and `tools`. Enter saves a
+ * note; `onKey` has the composer's other keys.
  */
-function FieldBox({
+function Bar({
   f,
   placeholder,
   onKey,
+  tools,
 }: {
   readonly f: Field;
   readonly placeholder: MessageId;
-  readonly onKey?: (action: ActionId, event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  readonly onKey?: (action: ActionId, event: KeyboardEvent) => void;
+  readonly tools: ReactNode;
 }) {
   const t = useT();
   const { singleKeys } = useMachine();
@@ -537,55 +414,62 @@ function FieldBox({
         flying={f.flying}
         send={f.again}
       />
-      <textarea
+      <PromptField
         ref={f.field}
-        className={styles.input}
-        data-part="composer"
-        aria-label={t("composer.label")}
-        placeholder={t(placeholder)}
-        rows={1}
-        maxLength={DRAFT_MAX}
-        dir="auto"
         value={f.text}
-        onChange={(event) => {
-          f.write(event.target.value);
-        }}
+        onChange={f.write}
         onKeyDown={(event) => {
-          const action = actionOf(event.nativeEvent, "composer", singleKeys);
+          const action = actionOf(event, "composer", singleKeys);
           if (action === "note") {
             event.preventDefault();
             f.addNote();
           } else if (action !== undefined) onKey?.(action, event);
         }}
+        label={t("composer.label")}
+        placeholder={t(placeholder)}
+        maxLength={DRAFT_MAX}
+        tools={
+          <Toolbar className={styles.tools} aria-label={t("strip.label")} data-part="strip">
+            {tools}
+          </Toolbar>
+        }
       />
     </>
   );
 }
 
-/** Note, with its key, and how much more fits once the field is near its limit. */
-function NoteButton({ f, tip }: { readonly f: Field; readonly tip: MessageId }) {
+/** A tip with the first key that does the same: "Run … · Ctrl+Enter". */
+function useKeyed(action: ActionId): { keys: string | undefined; tip: (tip: string) => string } {
   const t = useT();
   const { singleKeys } = useMachine();
   const mac = useMemo(isMac, []);
   const keyLabel = useKeyLabel();
-  const noteKeys = keysOf("note", singleKeys);
+  const keys = keysOf(action, singleKeys);
+  const first = keys[0];
+  return {
+    keys: ariaKeys(keys, mac),
+    tip: (tip) => (first === undefined ? tip : t("composer.keyed", { tip, key: keyLabel(first) })),
+  };
+}
+
+/** Note: keeps what is typed as a note, on Enter. */
+function NoteButton({ f, tip }: { readonly f: Field; readonly tip: MessageId }) {
+  const t = useT();
+  const keyed = useKeyed("note");
+  const says = t(f.words === "" ? "composer.noteEmpty" : tip);
   return (
     <button
       type="button"
-      className={styles.button}
+      className={styles.round}
       data-part="note"
+      aria-label={t("composer.note")}
       aria-disabled={f.words === ""}
-      aria-keyshortcuts={ariaKeys(noteKeys, mac)}
-      aria-description={t(f.words === "" ? "composer.noteEmpty" : tip)}
-      data-tip={t(f.words === "" ? "composer.noteEmpty" : tip)}
+      aria-keyshortcuts={keyed.keys}
+      aria-description={says}
+      data-tip={keyed.tip(says)}
       onClick={f.addNote}
     >
-      {t("composer.note")}
-      {noteKeys[0] === undefined ? null : (
-        <kbd className={styles.hint} aria-hidden="true">
-          {keyLabel(noteKeys[0])}
-        </kbd>
-      )}
+      <ReturnIcon />
     </button>
   );
 }
@@ -605,31 +489,31 @@ function Left({ text }: { readonly text: string }) {
  * back. No agent works on a routine from here, so no question waits for its note.
  */
 export function NoteComposer({ owner }: { readonly owner: string }) {
-  const t = useT();
   const f = useField(owner, () => 0);
   return (
-    <>
-      <FieldBox f={f} placeholder="routine.notePlaceholder" />
-      <Toolbar className={styles.strip} aria-label={t("strip.label")} data-part="strip">
-        <NoteButton f={f} tip="routine.noteTip" />
-        <Left text={f.text} />
-      </Toolbar>
-    </>
+    <Bar
+      f={f}
+      placeholder="routine.notePlaceholder"
+      tools={
+        <>
+          <Left text={f.text} />
+          <NoteButton f={f} tip="routine.noteTip" />
+        </>
+      }
+    />
   );
 }
 
-export function Composer({ task, instances, last, actions, onOpen }: ComposerProps) {
+export function Composer({ task, chooser, actions, onOpen }: ComposerProps) {
   const t = useT();
   const say = useToast();
-  const edits = useEdits();
-  const { singleKeys } = useMachine();
-  const mac = useMemo(isMac, []);
-  const keyLabel = useKeyLabel();
+  const keyed = useKeyed("run-first");
   const f = useField(task.id, () => questionsWaiting(task));
   const { space, field, text, setText, words, sent } = f;
   /** A Run on its way from here: the words it carries, until the service answered. */
   const starting = useRef<string | undefined>(undefined);
   const [runningFrom, setRunningFrom] = useState(false);
+  const { runs, choice, choose } = chooser;
 
   // A request starts here: its stub follows what the person had written, which stays.
   useEffect(
@@ -637,7 +521,7 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
       onAsk((ask) => {
         if (ask.space !== space || ask.task !== task.id) return;
         const stub = t(STUBS[ask.field]);
-        const before = field.current?.value ?? "";
+        const before = f.latest();
         const joined = before.trim() === "" ? stub : `${before.trimEnd()}\n${stub}`;
         // A field already full keeps what the person wrote: the stub is only a start.
         const next = joined.length > DRAFT_MAX ? before : joined;
@@ -647,13 +531,7 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
           setText(next);
         });
         keepDraft(space, task.id, next);
-        const element = field.current;
-        if (element === null) return;
-        element.focus();
-        element.setSelectionRange(element.value.length, element.value.length);
-        // Focus alone leaves a field behind the sticky top bar where it is: the field's scroll
-        // margin brings it out from under the bar.
-        element.scrollIntoView({ block: "nearest" });
+        field.current?.focus({ end: true });
       }),
     [space, task.id, t],
   );
@@ -673,84 +551,74 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
     });
   };
 
-  const runKeys = keysOf("run-first", singleKeys);
-  const runs = runners(instances);
-  const choice = runFor(runs, task, last);
   const finished = task.lifecycle !== "active";
-  /** Run's key on a finished task: Reopen, the step before any run. */
-  const runOrReopen = (chosen: RunChoice) => {
-    if (finished) edits.reopen(task);
-    else run(chosen);
-  };
   /** The chosen agent, with its model when the choice names one: "Codex · Large". */
   const choiceLabel = ({ instance, model }: RunChoice) =>
     model === undefined
       ? instance.label
       : t("composer.withModel", { label: instance.label, model: modelName(instance, model) });
+  /** What the run may do: in the access menu's own words, unless it has full access. */
+  const may = ({ instance, permission }: RunChoice) =>
+    permission === DEFAULT_RUN_PERMISSION
+      ? t("composer.runMayAll", { label: instance.label })
+      : t(ACCESS_WORDS[permission].tip, wordsFor(instance));
+  const runName = (chosen: RunChoice) =>
+    chosen.permission === DEFAULT_RUN_PERMISSION
+      ? t("composer.run", { label: choiceLabel(chosen) })
+      : t("composer.runAccess", {
+          label: choiceLabel(chosen),
+          access: t(ACCESS_WORDS[chosen.permission].name),
+        });
   // A task without a folder of its own runs in the space's work folder, as Open does.
   const runTip = (chosen: RunChoice) =>
-    t(task.place === undefined ? "composer.runTipWorkFolder" : "composer.runTip", {
-      agent: choiceLabel(chosen),
-      label: chosen.instance.label,
-      words: words === "" ? "task" : "words",
-    });
+    finished
+      ? t("composer.reopenTip")
+      : t(task.place === undefined ? "composer.runTipWorkFolder" : "composer.runTip", {
+          agent: choiceLabel(chosen),
+          words: words === "" ? "task" : "words",
+          may: may(chosen),
+        });
 
   return (
-    <>
-      <FieldBox
-        f={f}
-        placeholder="composer.placeholder"
-        onKey={(action, event) => {
-          if (action === "open-first") {
-            event.preventDefault();
-            // A held key repeats: one press is one Open.
-            if (!event.repeat) onOpen();
-          } else if (action === "run-first") {
-            event.preventDefault();
-            // A held key repeats: one press is one run.
-            if (event.repeat) return;
-            if (choice === undefined) say(t("composer.noRunner"));
-            else runOrReopen(choice);
-          }
-        }}
-      />
-      <Toolbar className={styles.strip} aria-label={t("strip.label")} data-part="strip">
-        <NoteButton f={f} tip="composer.noteTip" />
-        {choice === undefined ? null : finished ? (
-          <button
-            type="button"
-            className={styles.button}
-            data-part="reopen-run"
-            aria-keyshortcuts={ariaKeys(runKeys, mac)}
-            aria-description={t("composer.reopenTip")}
-            data-tip={t("composer.reopenTip")}
-            onClick={(event) => {
-              // A double click is one Reopen.
-              if (event.detail > 1) return;
-              edits.reopen(task);
-            }}
-          >
-            {t("fact.reopen")}
-            {runKeys[0] === undefined ? null : (
-              <kbd className={styles.hint} aria-hidden="true">
-                {keyLabel(runKeys[0])}
-              </kbd>
-            )}
-          </button>
-        ) : (
-          <span className={styles.split}>
+    <Bar
+      f={f}
+      placeholder="composer.placeholder"
+      onKey={(action, event) => {
+        if (action === "open-first") {
+          event.preventDefault();
+          // A held key repeats: one press is one Open.
+          if (!event.repeat) onOpen();
+        } else if (action === "run-first") {
+          event.preventDefault();
+          // A held key repeats: one press is one run.
+          if (event.repeat) return;
+          if (choice === undefined) say(t("composer.noRunner"));
+          else if (finished) say(t("composer.reopenTip"));
+          // The whole task is Run's, pressed: a key with nothing typed is no request.
+          else if (words === "") say(t("composer.runNeedsWords"));
+          else run(choice);
+        }
+      }}
+      tools={
+        <>
+          <Left text={text} />
+          {choice === undefined ? null : (
+            <AgentPicker list={runs} choice={choice} onChoose={choose} />
+          )}
+          <NoteButton f={f} tip="composer.noteTip" />
+          {choice === undefined ? null : (
             <button
               type="button"
-              className={styles.button}
+              className={`${styles.round} ${styles.run}`}
               data-part="run"
-              aria-label={t("composer.run", { label: choiceLabel(choice) })}
-              aria-disabled={runningFrom}
-              aria-keyshortcuts={ariaKeys(runKeys, mac)}
+              aria-label={runName(choice)}
+              aria-disabled={runningFrom || finished}
+              aria-keyshortcuts={keyed.keys}
               aria-description={runTip(choice)}
-              data-tip={runTip(choice)}
+              data-tip={keyed.tip(runTip(choice))}
               onClick={(event) => {
                 // A double click is one Run, even when the first one's answer came in between.
-                if (event.detail > 1) return;
+                if (event.detail > 1 || finished) return;
                 run(choice);
               }}
               onKeyDown={(event) => {
@@ -759,27 +627,10 @@ export function Composer({ task, instances, last, actions, onOpen }: ComposerPro
               }}
             >
               <RunIcon />
-              {/* "Run" alone, readable at every width: its agent is in its name, its tip and the
-                  menu beside it, as Open's is on Open. */}
-              <span className={styles.wide} aria-hidden="true">
-                {t("composer.runShort")}
-              </span>
             </button>
-            <AgentMenu
-              part="run-other"
-              label={t("composer.runOther")}
-              list={runs}
-              current={choice.instance}
-              models={{ model: choice.model }}
-              name={(instance) => t("composer.run", { label: instance.label })}
-              pick={(instance, model) => {
-                run(picked(choice, instance, model));
-              }}
-            />
-          </span>
-        )}
-        <Left text={text} />
-      </Toolbar>
-    </>
+          )}
+        </>
+      }
+    />
   );
 }

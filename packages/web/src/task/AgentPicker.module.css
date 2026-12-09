@@ -1,0 +1,284 @@
+/* The chip: the lab's mark, the model and its effort, quiet until the pointer is on it. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip[data-hovered],
+.chip[data-pressed],
+.chip[aria-expanded="true"] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.chip[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+.chip svg {
+  flex: none;
+}
+
+.chip > svg:last-child {
+  width: 12px;
+  height: 12px;
+  color: var(--k-control);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.effort {
+  flex: none;
+  color: var(--k-muted);
+}
+
+.menu {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(480px, calc(100dvh - 32px));
+  overflow: auto;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 12px;
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-size: 0.8125rem;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--k-text) 14%, transparent);
+}
+
+.menu > [role="dialog"] {
+  outline: none;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px;
+}
+
+.column + .column {
+  border-inline-start: 1px solid var(--k-line);
+}
+
+.heading {
+  padding: 6px 8px 4px;
+  font-size: 0.6875rem;
+  color: var(--k-muted);
+}
+
+/* A long list scrolls in its own column. */
+.list {
+  display: grid;
+  align-content: start;
+  max-height: 280px;
+  overflow-y: auto;
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--k-text-2);
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-hovered],
+.item[data-focused] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.item[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.item[data-selected] {
+  color: var(--k-text);
+}
+
+.side {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--k-accent);
+  visibility: hidden;
+}
+
+.side svg {
+  width: 14px;
+  height: 14px;
+}
+
+.item[data-selected] .side {
+  visibility: visible;
+}
+
+/* What else a run of it switches, and its access at the end. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--k-line);
+}
+
+.speed {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--k-raised);
+}
+
+.speed > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  color: var(--k-muted);
+  cursor: pointer;
+}
+
+.speed > button[aria-pressed="true"] {
+  background: var(--k-bg);
+  color: var(--k-text);
+  box-shadow: 0 0 0 1px var(--k-line-strong);
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--k-raised);
+  font: inherit;
+  color: var(--k-text-2);
+  cursor: pointer;
+}
+
+.option[aria-pressed="true"] {
+  background: var(--k-accent-soft);
+  color: var(--k-text);
+}
+
+.option:hover,
+.speed > button:hover {
+  color: var(--k-text);
+}
+
+.foot svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.access {
+  margin-inline-start: auto;
+}
+
+.access > svg:last-child {
+  width: 12px;
+  height: 12px;
+  color: var(--k-control);
+}
+
+.foot :focus-visible,
+.access[data-focus-visible] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+.levels {
+  width: min(340px, calc(100vw - 32px));
+  padding: 4px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 10px;
+  background: var(--k-raised);
+  color: var(--k-text);
+}
+
+.levels [role="menu"] {
+  display: grid;
+  outline: none;
+}
+
+.level {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  outline: none;
+}
+
+.level [slot="description"] {
+  font-size: 0.75rem;
+  color: var(--k-muted);
+}
+
+.level[data-focused] {
+  background: var(--k-hover);
+}
+
+.level[data-selected] [slot="label"] {
+  font-weight: 600;
+}
+
+/* A phone: the columns stand one under the other. */
+@media (max-width: 559px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .column + .column {
+    border-inline-start: 0;
+    border-top: 1px solid var(--k-line);
+  }
+
+  .list {
+    max-height: 168px;
+  }
+}
+
+@media (forced-colors: active) {
+  .item[data-selected],
+  .speed > button[aria-pressed="true"],
+  .option[aria-pressed="true"] {
+    outline: 1px solid Highlight;
+  }
+}

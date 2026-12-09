@@ -2,7 +2,7 @@
 // fixture data, at 1,440 and 390 px.
 import { expect, type Browser, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn, taskOn, taskWindow } from "./page.ts";
+import { eachTheme, taskOn, taskWindow, picture, promptField, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -53,7 +53,7 @@ test.describe("[A5.3.6.e2e.draft-mark] A row says when its composer holds unsent
         // Words typed and left: the window closed, the row shows its mark where nothing else moves.
         await title.click();
         const card = taskWindow(page, ref);
-        const composer = card.locator('[data-part="composer"]');
+        const composer = promptField(card);
         await composer.fill("Ask about the new opening hours");
         await card.locator('[data-part="window-close"]').click();
         await expect(card).toHaveCount(0);

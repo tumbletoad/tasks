@@ -40,7 +40,7 @@ import { checkName, priorityOf, safeHref } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { trail, type TaskRow } from "@ttasks/client/store";
-import { Composer, KeptDraft } from "./Composer.tsx";
+import { Composer, KeptDraft, useRunChooser } from "./Composer.tsx";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
 import chipCss from "./Chips.module.css";
 import css from "./Task.module.css";
@@ -913,6 +913,7 @@ export function TaskWindow({
   const editable = active && !still;
   // The tab's copy of the space is gone (restored, claimed, closed): nothing it offers can reach it.
   const ended = useSyncExternalStore(live.subscribe, () => live.getState().gone !== undefined);
+  const chooser = useRunChooser(task, instances, last);
   const kept = useKeptActions(space, task, edits.sending(task.id));
   const leaving = holding.get(task.id);
   const checked = leaving === undefined ? !active : leaving.done;
@@ -1298,7 +1299,7 @@ export function TaskWindow({
                   : {
                       // The answer goes under each run whose question waits on the task: the
                       // task's waiting questions name it, whatever run works meanwhile. The answer
-                      // runs as the run that asked: its model, options and access.
+                      // runs as the run that asked, with no more access than the chip now names.
                       reply: (run: Run, label: string, more: ReactNode) => {
                         const instance = instances.find((i) => i.key === run.instance);
                         return task.questions?.some((q) => q.ref === run.id) !== true ||
@@ -1312,7 +1313,11 @@ export function TaskWindow({
                             label={label}
                             onSend={(words) =>
                               actions
-                                .run(task, replyChoice(instance, run), words)
+                                .run(
+                                  task,
+                                  replyChoice(instance, run, chooser.choice?.permission),
+                                  words,
+                                )
                                 .then((queued) => queued !== undefined)
                             }
                           >
@@ -1335,13 +1340,7 @@ export function TaskWindow({
         hidden ? undefined : writes === undefined ? (
           <KeptDraft task={task} />
         ) : (
-          <Composer
-            task={task}
-            instances={instances}
-            last={last}
-            actions={actions}
-            onOpen={opener.openFirst}
-          />
+          <Composer task={task} chooser={chooser} actions={actions} onOpen={opener.openFirst} />
         )
       }
     />

@@ -1,8 +1,8 @@
-// What a person typed for a task and has not sent: a composer's draft, a note on its way, a title
-// or a text being typed (each tab its own) and a field edit the service did not take. Each is kept in the
-// browser (kept.ts), so a reload or a crash of the tab brings it back, and this module is the only
-// way to them: it lists every kept value of a space, lets go of exactly the value a caller holds,
-// and tells of every change, made in this tab or in another.
+// What a person typed for a task and has not sent: a composer's draft and the run chosen beside it,
+// a note on its way, a title or a text being typed (each tab its own) and a field edit the service
+// did not take. Each is kept in the browser (kept.ts), so a reload or a crash of the tab brings it
+// back, and this module is the only way to them: it lists every kept value of a space, lets go of
+// exactly the value a caller holds, and tells of every change, made in this tab or in another.
 //
 // A value is let go when the service has answered that it holds the words, or when the person lets
 // them go, and only while it is still the value the caller holds: a newer one typed meanwhile, here
@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { changeOf, type Field, type Words } from "./edit/change.ts";
 import { USER_LIMITS } from "@ttasks/contracts/limits";
+import { lastUsed, type LastUsed } from "@ttasks/contracts/runs";
 import type { ActionKeeper, KeptAction, Unsaved, UnsavedKeeper } from "./edit/edits.ts";
 import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 
@@ -33,7 +34,8 @@ const editPrefix = (space: string) => `edit.${space}.`;
 const editName = (space: string, task: string, field: string, id: string) =>
   `${editPrefix(space)}${task}.${field}.${id}`;
 const editNames = (space: string): string[] => browserKept.names(editPrefix(space));
-const KINDS = ["draft.", "note.", "title.", "text.", "edit.", "action."] as const;
+const choiceName = (space: string, task: string) => `choice.${space}.${task}`;
+const KINDS = ["draft.", "note.", "title.", "text.", "edit.", "action.", "choice."] as const;
 
 const listeners = new Set<() => void>();
 let hearing: (() => void) | undefined;
@@ -47,7 +49,10 @@ function keep(name: string, value: string | undefined): void {
   tell();
 }
 
-/** Something kept changed, in this tab or another: a draft, a note, a title or a field edit. */
+/**
+ * Something kept changed, in this tab or another: a draft, a note, a title, a field edit or a
+ * run's choice.
+ */
 export function onUnsent(listener: () => void): () => void {
   listeners.add(listener);
   if (hearing === undefined) {
@@ -101,6 +106,37 @@ export function onDraft(space: string, task: string, listener: (text: string) =>
   return onKept(draftName(space, task), (value) => {
     listener(draftOf(value));
   });
+}
+
+// The run a person chose on a task's chip, one per task for the browser, beside its draft: it
+// survives what the draft survives until a run takes it.
+
+/** The run chosen on the task's chip that no run took yet, as a last run is kept. */
+export interface KeptChoice {
+  readonly choice: LastUsed | undefined;
+  /** As it is kept: what a run that takes it lets go (`letGoChoice`). */
+  readonly kept: string | undefined;
+}
+
+export function useChoice(space: string, task: string): KeptChoice {
+  const kept = useSyncExternalStore(onUnsent, () => browserKept.read(choiceName(space, task)));
+  return useMemo(() => {
+    const value = kept === undefined ? undefined : browserKept.json(choiceName(space, task));
+    const choice =
+      typeof value === "object" && value !== null
+        ? lastUsed(value as Record<string, unknown>)
+        : undefined;
+    return { choice: choice?.run === undefined ? undefined : choice, kept };
+  }, [kept, space, task]);
+}
+
+export function keepChoice(space: string, task: string, choice: LastUsed): void {
+  keep(choiceName(space, task), JSON.stringify(choice));
+}
+
+/** A run took the choice `kept`: it goes, unless the person chose again meanwhile. */
+export function letGoChoice(space: string, task: string, kept: string): void {
+  if (browserKept.read(choiceName(space, task)) === kept) keep(choiceName(space, task), undefined);
 }
 
 // A note on its way: kept from the moment it is sent until the service answered that it holds it,

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { built, test } from "./fixture.ts";
-import { eachTheme, openTask, picture, taskWindow } from "./page.ts";
+import { eachTheme, taskWindow, picture, openTask, promptField } from "./page.ts";
 import { SLOW_MS, startWorld } from "./world.ts";
 
 /** The window's task: filed, with a brief, a description, subtasks, a session and a run. */
@@ -55,7 +55,7 @@ test("[A7.site.pictures] the site's pictures of the sample, in Washi and Sumi @o
     await world.op(space, "launch.open", { task, instance: FAKE_INSTANCE.key });
     world.codex(task, ["plain"]);
     const window = await openTask(page, world, task);
-    await window.locator('[data-part="composer"]').fill(REQUEST);
+    await promptField(window).fill(REQUEST);
     await window
       .getByRole("toolbar", { name: "Act on this task" })
       .getByRole("button", { name: "Run with Codex" })

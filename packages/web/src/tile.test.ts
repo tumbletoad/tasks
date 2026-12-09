@@ -5,6 +5,7 @@ import {
   afterRun,
   agentFor,
   busyByTask,
+  chosenRun,
   picked,
   replyChoice,
   runAgent,
@@ -153,6 +154,41 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
       model: "model-bare",
       permission: "read-only",
     });
+    // The app's default model, and an app without a model list, offer none: none is sent.
+    expect(picked(choice, claude)).toEqual({ instance: claude, permission: "read-only" });
+    const codex: Instance = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      target: "codex-cli",
+      runs: true,
+    };
+    expect(picked(choice, codex, "model-large")).toEqual({
+      instance: codex,
+      model: "model-large",
+      permission: "read-only",
+    });
+  });
+
+  test("the chip's choice is Run's until a run takes it, and its access stays when its agent is gone", () => {
+    const kept = { run: "claude", model: "model-small", permission: "auto-edit" } as const;
+    expect(chosenRun([claude], kept, { last }, {})).toEqual({
+      instance: claude,
+      model: "model-small",
+      permission: "auto-edit",
+    });
+    const codex: Instance = {
+      key: "codex",
+      app: "Codex",
+      label: "Codex",
+      target: "codex-cli",
+      runs: true,
+    };
+    expect(chosenRun([codex], kept, { last }, {})).toEqual({
+      instance: codex,
+      permission: "auto-edit",
+    });
+    expect(chosenRun([claude], undefined, { last }, {})).toEqual(runFor([claude], { last }, {}));
   });
 
   test("a task keeps its access when its last instance is gone, and has the space's when it never ran", () => {
@@ -170,17 +206,19 @@ describe("[A5.3.6.web.run-options] what Run remembers of the options and access"
     });
   });
 
-  test("a reply runs as the run whose question it answers: its model, options, an option off included, and access", () => {
+  test("a reply runs as the run whose question it answers, with the narrower of its access and the chip's", () => {
     const asking = {
       model: "model-large",
       effort: "low",
       options: { fast: false, ultracode: true },
-      permission: "read-only",
+      permission: "auto-edit",
     } as const;
     expect(runAgent(replyChoice(claude, asking))).toEqual({
       instance: "claude",
       ...asking,
     });
+    expect(replyChoice(claude, asking, "read-only").permission).toBe("read-only");
+    expect(replyChoice(claude, asking, "full-access").permission).toBe("auto-edit");
   });
 
   test("a choice changed only in its access or one option is another choice, and a queued run is what the choice may follow", () => {

@@ -8,7 +8,17 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
-import { axeFound, chip, choose, eachTheme, pathOf, picture, showsSpace, signIn } from "./page.ts";
+import {
+  axeFound,
+  chip,
+  choose,
+  eachTheme,
+  pathOf,
+  picture,
+  promptField,
+  showsSpace,
+  signIn,
+} from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
@@ -313,13 +323,13 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(opened.locator('[data-part="routine-brief"]')).toHaveText("An hour, with coffee");
 
     // A line left on it stays with it, and the time is checked off.
-    await opened.locator('[data-part="composer"]').fill("The filters are under Saved now");
-    await opened.locator('[data-part="composer"]').press("Enter");
+    await promptField(opened).fill("The filters are under Saved now");
+    await promptField(opened).press("Enter");
     await expect(opened.locator('[data-entry="note"]')).toContainText(
       "The filters are under Saved now",
       { timeout: SLOW_MS },
     );
-    await expect(opened.locator('[data-part="composer"]')).toHaveValue("");
+    await expect(promptField(opened)).toHaveValue("");
     await opened.locator('[data-part="routine-check"]').click();
     await expect(toast(page)).toHaveText("This time is done");
     await expect(thing(page)).toHaveText(REVIEW);
@@ -805,8 +815,8 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(refresh(page)).toHaveAttribute("data-state", "asks", { timeout: SLOW_MS });
     // The person's note answers it: the run still ended without its done, and the button keeps
     // saying so until a later run or a Skip or Done.
-    await opened.locator('[data-part="composer"]').fill("Fixture: October");
-    await opened.locator('[data-part="composer"]').press("Enter");
+    await promptField(opened).fill("Fixture: October");
+    await promptField(opened).press("Enter");
     await expect(refresh(page)).toHaveAttribute("data-state", "unfinished", { timeout: SLOW_MS });
     await screens("on-request", 1);
 

@@ -38,7 +38,7 @@ In the window, a note shows each picture as a small preview: click it to see it 
 save it. Any other file shows its name and size: click it to save it.
 
 With an agent app set up, **Open** at the top of the window opens the task in it, and **Run**
-under the field hands what you typed to an agent that works in the background. See
+beside the field hands what you typed to an agent that works in the background. See
 [Hand a task to an agent](./open-in-an-agent.md).
 
 ## Check it off
@@ -47,7 +47,8 @@ Click the circle in front of the task, in a list or in its window. It leaves the
 and a message with **Undo** appears. When the task still has open subtasks, TTasks asks whether
 to finish **This task only** or **This task and all its subtasks**.
 
-Finished tasks are in Completed. **Reopen** in a finished task's window brings it back.
+Finished tasks are in Completed. **Reopen** beside the status in a finished task's window brings it
+back.
 
 ## Undo and Redo
 

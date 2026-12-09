@@ -6,7 +6,8 @@ pointed at the task, and the agent reads what is known about it through TTasks.
 ## Open a task
 
 1. Open the task's window.
-2. Press **Open in Claude Code** (or the app you set up) at its top, or Ctrl+Enter.
+2. Press **Open in Claude Code** (or the app you set up) at its top, or Ctrl+Shift+Enter in its
+   field.
 
 The app opens with a short prompt that names the task; most apps hold it in their prompt box for
 you to send, so you can add what you want the agent to do. Claude Code and Codex open in a
@@ -46,7 +47,7 @@ for the whole space.
 
 ## Let it work in the background
 
-With Claude Code or Codex set up, **Run** under the field at the foot of the task's window lets
+With Claude Code or Codex set up, **Run** beside the field at the foot of the task's window lets
 the agent work on the task in the background while you do something else. See
 [Let an agent work in the background](./background-runs.md).
 

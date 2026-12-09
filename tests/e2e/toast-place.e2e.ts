@@ -138,11 +138,7 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
           await readable(page);
           await atRest(page);
           const shown = await box(toast(page), "the toast");
-          for (const part of [
-            '[data-part="composer"]',
-            '[data-part="note"]',
-            '[data-part="window-heading"]',
-          ]) {
+          for (const part of ['[data-part="prompt-bar"]', '[data-part="window-heading"]']) {
             expect(overlap(shown, await box(window.locator(part).first(), part))).toBe(false);
           }
           if (width !== 1280) await picture(page, `toast-window-${String(width)}-${theme}.png`);

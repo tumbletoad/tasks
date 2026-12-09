@@ -2,7 +2,7 @@
 // data: the fake Codex (fake-codex.ts) replays a real `codex app-server` recording as the
 // instance's program, in the case each test picks. No real agent program is started.
 //
-// Verify line: Run with and without words, from the strip and with Ctrl+Shift+Enter; the run in
+// Verify line: Run with and without words, from the prompt bar and with Ctrl+Enter; the run in
 // the task's thread while it works, its answer (a long one folded), a question that needs the
 // person, a failure in the agent's own words; Stop while it works; a queued run and why it waits;
 // a refusal at the start that keeps the words; a reload and a second tab show the same run; the
@@ -14,16 +14,17 @@ import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { FAKE_QUESTION, FAKE_SIGNED_OUT } from "./codex-cases.ts";
 import { test } from "./fixture.ts";
 import {
-  answerOf,
-  axeFound,
   eachTheme,
+  answerOf,
+  taskWindow,
+  axeFound,
+  threadDrawn,
+  picture,
   modOf,
   openTask,
-  picture,
+  promptField,
   showsSpace,
   signIn,
-  taskWindow,
-  threadDrawn,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -49,8 +50,7 @@ async function addTask(world: World, title: string): Promise<string> {
 }
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
-const composerOf = (page: Page, ref: string) =>
-  taskWindow(page, ref).locator('[data-part="composer"]');
+const composerOf = (page: Page, ref: string) => promptField(taskWindow(page, ref));
 const stripOf = (page: Page, ref: string) =>
   taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 const runButton = (page: Page, ref: string) =>
@@ -84,7 +84,7 @@ async function runPictures(
 }
 
 test.describe("[M6.page.e2e.run] Run from the page, with and without words, and read the answer", () => {
-  test("Run without words works on the task; Ctrl+Shift+Enter runs with the words, which clear once queued; the answer is the agent's text, a long one folded", async ({
+  test("Run without words works on the task; Ctrl+Enter runs with the words, which clear once queued; the answer is the agent's text, a long one folded", async ({
     page,
     runs: world,
   }) => {
@@ -95,16 +95,9 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
 
     // The task has no folder: Run says it works in the space's work folder, as Open does.
     const run = runButton(page, ref);
-    // Its face says Run, whole, in the window at 1,440 px: its agent is in its name and its tip.
-    await expect(run).toHaveText("Run");
-    expect(
-      await run.evaluate((button) =>
-        [...button.querySelectorAll("span")].every((span) => span.scrollWidth <= span.clientWidth),
-      ),
-    ).toBe(true);
     await expect(run).toHaveAttribute("aria-description", /work folder/u);
     const mod = await modOf(page);
-    await expect(run).toHaveAttribute("aria-keyshortcuts", `${mod}+Shift+Enter`);
+    await expect(run).toHaveAttribute("aria-keyshortcuts", `${mod}+Enter`);
     await run.click();
     const first = runsOf(page, ref).nth(0);
     await expect(first.locator('[data-part="run-asked"]')).toHaveText(
@@ -121,7 +114,7 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     // With words, from the keyboard: the field clears once the service queued the run.
     const composer = composerOf(page, ref);
     await composer.fill("Compare them with last week's");
-    await composer.press(`${mod}+Shift+Enter`);
+    await composer.press(`${mod}+Enter`);
     await expect(composer).toHaveValue("", { timeout: SLOW_MS });
     const second = runsOf(page, ref).nth(1);
     await expect(second.locator('[data-part="run-asked"]')).toHaveText(
@@ -146,11 +139,18 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     await said.locator("li").last().scrollIntoViewIfNeeded();
     await expect(said.locator("li").last()).toBeInViewport();
 
-    // The person's other agent is one click away, in the menu beside Run.
-    await stripOf(page, ref).getByRole("button", { name: "Run with another agent" }).click();
-    await page
-      .getByRole("menu", { name: "Run with another agent" })
-      .getByRole("menuitemradio", { name: `Run with ${OTHER_LABEL}` })
+    // The person's other agent is one click away, on the chip beside Run.
+    const pick = async (account: string) => {
+      await stripOf(page, ref).locator('[data-part="agent"]').click();
+      await page
+        .getByRole("listbox", { name: "Agents" })
+        .getByRole("option", { name: account, exact: true })
+        .click();
+    };
+    await pick(OTHER_LABEL.replace(/^.* · /u, ""));
+    await expect(runButton(page, ref)).toHaveCount(0);
+    await stripOf(page, ref)
+      .getByRole("button", { name: `Run with ${OTHER_LABEL}` })
       .click();
     const fourth = runsOf(page, ref).nth(3);
     await expect(fourth).toContainText(OTHER_LABEL);
@@ -160,11 +160,8 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     await expect(
       stripOf(page, ref).getByRole("button", { name: `Run with ${OTHER_LABEL}` }),
     ).toBeVisible();
-    await stripOf(page, ref).getByRole("button", { name: "Run with another agent" }).click();
-    await page
-      .getByRole("menu", { name: "Run with another agent" })
-      .getByRole("menuitemradio", { name: `Run with ${CODEX_INSTANCE.label}` })
-      .click();
+    await pick(CODEX_INSTANCE.label.replace(/^.* · /u, ""));
+    await runButton(page, ref).click();
     await expect(stateOf(runsOf(page, ref).nth(4))).toContainText("Done.", { timeout: SLOW_MS });
     await expect(runButton(page, ref)).toBeVisible();
     expect(await violations(page)).toEqual([]);
@@ -794,14 +791,14 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
           await picture(shot, `run-${name}-${theme}-390.png`);
           await shot.setViewportSize({ width: 1440, height: 1000 });
         }
-        // The other agent that can run is one click away, in the menu beside Run.
+        // The other agent that can run is one click away, on the chip beside Run.
         await openTask(shot, world, ended);
         await expect(runsOf(shot, ended)).toHaveCount(3);
-        await stripOf(shot, ended).getByRole("button", { name: "Run with another agent" }).click();
+        await stripOf(shot, ended).locator('[data-part="agent"]').click();
         await expect(
           shot
-            .getByRole("menu", { name: "Run with another agent" })
-            .getByRole("menuitemradio", { name: `Run with ${OTHER_LABEL}` }),
+            .getByRole("listbox", { name: "Agents" })
+            .getByRole("option", { name: OTHER_LABEL.replace(/^.* · /u, "") }),
         ).toBeVisible();
         await taskWindow(shot, ended).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-menu-${theme}-1440.png`);
@@ -845,8 +842,8 @@ test.describe("[M6.page.e2e.screens] A run's states in both themes: screenshots 
   });
 });
 
-test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Run would stand", () => {
-  test("no Run on a finished task: Reopen stands in its place with Run's key, which reopens it, and Run is back; at 1,440 px and 390 px in Sumi and Washi", async ({
+test.describe("[M6.page.e2e.run-finished] A finished task is reopened on its status, and Run says so", () => {
+  test("on a finished task Run starts nothing, by a click or its key, and says Reopen is beside the status; once reopened it runs; at 1,440 px and 390 px in Sumi and Washi", async ({
     browser,
     runs: world,
   }) => {
@@ -856,7 +853,7 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
       as_of: string;
     };
     await world.op(world.mira.id, "task.finish", { task: ref, base: as_of });
-    const reopen = (page: Page) => stripOf(page, ref).getByRole("button", { name: "Reopen" });
+    const reopen = (page: Page) => taskWindow(page, ref).locator('[data-part="reopen"]');
     await eachTheme(world, async (theme) => {
       const context = await browser.newContext({
         bypassCSP: true,
@@ -866,11 +863,9 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
       try {
         const shot = await context.newPage();
         await openTask(shot, world, ref);
-        await expect(reopen(shot)).toHaveAttribute(
-          "aria-keyshortcuts",
-          `${await modOf(shot)}+Shift+Enter`,
-        );
-        await expect(runButton(shot, ref)).toHaveCount(0);
+        await expect(runButton(shot, ref)).toHaveAttribute("aria-disabled", "true");
+        await expect(runButton(shot, ref)).toHaveAttribute("aria-description", /Reopen/u);
+        await expect(reopen(shot)).toBeVisible();
         await taskWindow(shot, ref).locator('[data-part="strip"]').scrollIntoViewIfNeeded();
         await picture(shot, `run-finished-${theme}-1440.png`);
         expect(await axeFound(shot, ['[data-part="window-dialog"]']), `axe in ${theme}`).toEqual(
@@ -885,9 +880,14 @@ test.describe("[M6.page.e2e.run-finished] A finished task offers Reopen where Ru
     });
     const page = await (await browser.newContext()).newPage();
     await openTask(page, world, ref);
-    await composerOf(page, ref).press(`${await modOf(page)}+Shift+Enter`);
-    await expect(runButton(page, ref)).toBeVisible({ timeout: SLOW_MS });
-    await expect(reopen(page)).toHaveCount(0);
+    // Playwright waits for a control to be enabled: the click a person can still make is forced.
+    await runButton(page, ref).click({ force: true });
+    await composerOf(page, ref).press(`${await modOf(page)}+Enter`);
+    await expect(toast(page)).toContainText("Reopen beside its status");
+    await reopen(page).click();
+    await expect(runButton(page, ref)).toHaveAttribute("aria-disabled", "false", {
+      timeout: SLOW_MS,
+    });
     await expect(runsOf(page, ref)).toHaveCount(0);
     await page.context().close();
   });
@@ -1114,20 +1114,28 @@ test.describe("[M6.page.e2e.needs-nodes] A project's and the space's question un
 });
 
 test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
-  test("a run asked with Fast and Read only says so in the thread; Reply to its question and the next Run keep both", async ({
+  test("a run asked with Fast and Read only says so in the thread; Reply keeps both, and the next Run keeps Read only and drops the Fast its model does not offer", async ({
     page,
     runs: world,
   }) => {
     const ref = await addTask(world, "Read the meeting notes");
     world.codex(ref, ["ask", "answer", "answer"]);
     await openTask(page, world, ref);
-    // The page's own menu for options is not drawn yet: the first Run asks with them as it will.
+    // Read only is chosen on the chip. The fake Codex lists no models, so none offers Fast here:
+    // the first Run asks for it as a run of a model that offers it would.
+    await stripOf(page, ref).locator('[data-part="agent"]').click();
+    await page.locator('[data-part="option-access"]').click();
+    await page.getByRole("menuitemradio", { name: /^Read only/u }).click();
+    // The agent's menu stays open for more choices; Escape closes it and leaves the window.
+    await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(0);
+    await expect(taskWindow(page, ref)).toBeVisible();
     await page.route("**/api/v1/launch/run", (route) =>
       route.continue({
         postData: JSON.stringify({
           ...(route.request().postDataJSON() as object),
           options: { fast: true },
-          permission: "read-only",
         }),
       }),
     );
@@ -1146,10 +1154,12 @@ test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
     await expect(stateOf(reply)).toContainText("Done.", { timeout: SLOW_MS });
     await expect(reply).toContainText("fast, read only");
 
+    // The chip still names Read only; the fake Codex's default model offers no Fast, so none goes.
+    await expect(stripOf(page, ref).locator('[data-part="agent-access"]')).toHaveText("Read only");
     await runButton(page, ref).click();
     const next = runsOf(page, ref).nth(2);
     await expect(stateOf(next)).toContainText("Done.", { timeout: SLOW_MS });
-    await expect(next).toContainText("fast, read only");
+    await expect(next).toContainText("medium effort, read only");
     await runPictures(page, "run-access", () => next.scrollIntoViewIfNeeded(), world);
   });
 });

@@ -7,12 +7,13 @@ import {
   chip,
   choose,
   eachTheme,
+  taskWindow,
   hold,
-  LINE_END,
   picture,
+  LINE_END,
+  promptField,
   showsSpace,
   signIn,
-  taskWindow,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -85,7 +86,7 @@ test.describe("[A7.3.12.new-task.e2e.add] A new task written in its window", () 
     expect(grown?.x).toBe(small?.x);
     expect(grown?.width).toBe(small?.width);
     expect(small?.height ?? 0).toBeLessThan(grown?.height ?? 0);
-    await expect(shown.locator('textarea[data-part="composer"]')).toBeVisible();
+    await expect(promptField(shown)).toBeVisible();
     expect(adds).toHaveLength(1);
     expect(await read(world, ref)).toMatchObject({
       title,

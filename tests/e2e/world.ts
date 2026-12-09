@@ -221,7 +221,7 @@ export const T3_INSTANCE = { key: "t3", label: "T3 Code" } as const;
 
 /** The fake Codex's instance in a world with runs: the first that can run, Run's default. */
 export const CODEX_INSTANCE = { key: "codex-fake", label: "Codex · test" } as const;
-/** A second instance of the fake Codex, for a person's other agent: in Run's menu. */
+/** A second instance of the fake Codex, for a person's other agent: on Run's chip. */
 export const CODEX_OTHER = { key: "codex-other", label: "Codex · other" } as const;
 
 const FAKE_CODEX = fileURLToPath(new URL("./fake-codex.ts", import.meta.url));

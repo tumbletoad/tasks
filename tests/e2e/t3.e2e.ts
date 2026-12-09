@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { openTask, picture, signIn, taskOn } from "./page.ts";
+import { taskOn, picture, openTask, promptField, signIn } from "./page.ts";
 import { SLOW_MS, T3_INSTANCE, type World } from "./world.ts";
 
 /** A folder as the space stores it, as a path here: `~` is this account's home. */
@@ -31,7 +31,7 @@ async function newTask(world: World, title: string, folder: string): Promise<str
 function parts(page: Page, ref: string) {
   const row = taskOn(page, ref);
   return {
-    composer: row.locator('[data-part="composer"]'),
+    composer: promptField(row),
     /** Open in T3 Code from the menu beside Open, which holds every agent, the button's too. */
     open: async () => {
       await row
