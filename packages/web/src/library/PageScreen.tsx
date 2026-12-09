@@ -1,7 +1,8 @@
 // A page of the library on a screen of its own (`/s/:space/page/:ref`), or in a tab of the side
 // panel: its title and brief, who changed it last and why, its versions, and its body, each text
 // with its pen. On its screen, the way back names where the person came from, kept in the history
-// entry; without one it is what holds the page. In the panel, its button opens it in the main view.
+// entry; without one it is what holds the page. In the panel, the frame's header above it says
+// where it is (panel/kinds.tsx).
 //
 // The versions list opens under the line of the last change, a part at a time. Show puts one
 // version's words in place of the body, read-only, under a line with Restore and the way back to
@@ -29,8 +30,6 @@ import { TEXT_MAX } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { PageView, TrashedPage, Version } from "./calls.ts";
 import { LibraryLink } from "./Library.tsx";
-import { MainViewIcon } from "../app/Icons.tsx";
-import { toolClass } from "../window/Window.tsx";
 import css from "./Library.module.css";
 import { Notes } from "./Notes.tsx";
 import { actorName, IN_TEXT } from "../actor.ts";
@@ -68,7 +67,6 @@ const styles = classes(css, [
   "shown",
   "md",
   "penned",
-  "toMain",
 ]);
 
 const TITLE_MAX = 300;
@@ -327,13 +325,13 @@ export function PageScreen({ page }: { readonly page: string }) {
 export function PageView({
   page: ref,
   fresh,
-  toMain,
+  inPanel = false,
 }: {
   readonly page: string;
   /** A page the person just made: its body's pen opens. */
   readonly fresh: boolean;
-  /** In the side panel: opens the page in the main view. */
-  readonly toMain?: (() => void) | undefined;
+  /** In the side panel, under the frame's header: its path and reference are there. */
+  readonly inPanel?: boolean;
 }) {
   const t = useT();
   const say = useToast();
@@ -430,7 +428,7 @@ export function PageView({
   if (notices !== shownNotices.current) {
     shownNotices.current = notices;
     // The panel keeps its own place: the window's scroll is the main view's.
-    if (toMain === undefined && window.scrollY > 0 && words.current !== null) {
+    if (!inPanel && window.scrollY > 0 && words.current !== null) {
       place.current = words.current.getBoundingClientRect().top;
     }
   }
@@ -446,7 +444,7 @@ export function PageView({
     focusWords.current = false;
     words.current?.focus({ preventScroll: true });
   }, [read]);
-  useTitle(toMain === undefined ? (page?.title ?? ref) : undefined);
+  useTitle(inPanel ? undefined : (page?.title ?? ref));
   if (read === undefined) return null;
   if (typeof read === "object" && "inTrash" in read) {
     const { inTrash } = read;
@@ -526,22 +524,12 @@ export function PageView({
   const meta = changed(last.by, Date.parse(last.at));
   return (
     <article className={styles.screen} data-part="page">
-      <div className={styles.top}>
-        {toMain === undefined ? <Back page={view} row={row} /> : null}
-        <Crumb row={row} />
-        {toMain === undefined ? null : (
-          <button
-            type="button"
-            className={`${toolClass} ${styles.toMain}`}
-            data-part="page-to-main"
-            aria-label={t("panel.toMain")}
-            data-tip={t("panel.toMain")}
-            onClick={toMain}
-          >
-            <MainViewIcon />
-          </button>
-        )}
-      </div>
+      {inPanel ? null : (
+        <div className={styles.top}>
+          <Back page={view} row={row} />
+          <Crumb row={row} />
+        </div>
+      )}
       <header className={styles.head}>
         <Penned
           owner={view.id}
@@ -559,7 +547,7 @@ export function PageView({
           view={(text, pen) => (
             <div className={styles.titleLine}>
               <h1 className={styles.pageTitle} tabIndex={-1} data-part="page-heading">
-                <span className={styles.ref}>{view.ref}</span>
+                {inPanel ? null : <span className={styles.ref}>{view.ref}</span>}
                 <span dir="auto">{text}</span>
               </h1>
               {pen}

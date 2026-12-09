@@ -601,9 +601,12 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     });
     await expect(tab(page, "G-900")).toContainText("Order the stone 1");
     await expect(tab(page, tree.measure.ref)).not.toBeInViewport();
-    // Chosen from its row, the shown tab comes into sight in the strip.
+    // Chosen from its row, the shown tab comes wholly into sight in the strip, its close mark too,
+    // and stays there as the window narrows.
     await intoPanel(page, tree.measure.ref);
-    await expect(tab(page, tree.measure.ref)).toBeInViewport({ ratio: 0.9 });
+    await expect(tab(page, tree.measure.ref)).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(tab(page, tree.measure.ref)).toBeInViewport({ ratio: 1 });
     expect(await violations(page)).toEqual([]);
   });
 });

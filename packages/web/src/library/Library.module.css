@@ -573,12 +573,6 @@
   color: var(--k-muted);
 }
 
-/* In the side panel: the way to the main view, at the row's end. */
-.toMain {
-  margin-block: -4px;
-  margin-inline-start: auto;
-}
-
 .back {
   color: var(--k-text-2);
   text-decoration: none;

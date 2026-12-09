@@ -41,6 +41,7 @@
   height: 37px;
   padding-inline: 12px;
   overflow-x: auto;
+  scroll-padding-inline: 12px;
   overflow-y: hidden;
   border-bottom: 1px solid var(--k-line);
   scrollbar-width: none;
@@ -208,24 +209,23 @@
   outline: none;
 }
 
-.frame,
-.page {
+.frame {
+  border-radius: 0;
   animation: arrive var(--k-quick) var(--k-quick-ease);
 }
 
-.frame {
-  border-radius: 0;
-}
-
-/* A page reads as on its screen, in the panel's width, and scrolls in it. */
+/* A page reads as on its screen, under the frame's header, in the panel's width, and scrolls. */
 .page {
+  grid-area: main;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
+/* Its words start where a window's heading does. */
 .page > article {
   max-width: none;
-  padding-inline: 24px;
+  padding: 20px 24px 48px 56px;
 }
 
 @keyframes arrive {
@@ -250,7 +250,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .frame,
-  .page,
   .line[data-pulse] {
     animation: none;
   }

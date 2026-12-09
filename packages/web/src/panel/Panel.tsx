@@ -431,11 +431,22 @@ function Tab({
   useEffect(() => {
     if (item !== undefined) moves.rename(tab.ref, item.title);
   }, [item?.title, moves, tab.ref]);
+  const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(button);
-  // The shown tab, and each answer to a row's click, in sight in the strip.
+  // The shown tab, its close mark included, in sight in the strip: when it is shown, at each answer
+  // to a row's click, and when the strip narrows.
   useEffect(() => {
-    if (shown) button.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const own = box.current;
+    const strip = own?.parentElement;
+    if (!shown || own == null || strip == null) return;
+    const watch = new ResizeObserver(() => {
+      own.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    watch.observe(strip);
+    return () => {
+      watch.disconnect();
+    };
   }, [shown, pulse]);
   const outside = useOutside();
   // As a window's Close: the focus goes back to the thing's row, else to the list. A middle click
@@ -456,6 +467,7 @@ function Tab({
   };
   return (
     <div
+      ref={box}
       className={styles.tab}
       data-tab={tab.ref}
       data-shown={shown || undefined}

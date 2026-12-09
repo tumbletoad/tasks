@@ -11,7 +11,7 @@ import { useCallback, useContext, useEffect, useState, type ComponentType } from
 import { trail } from "@ttasks/client/store";
 import { areaSlots } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
-import { ViewIcon } from "../app/Icons.tsx";
+import { MainViewIcon, ViewIcon } from "../app/Icons.tsx";
 import { useProjectWindow } from "../app/project-link.tsx";
 import { ProjectCard } from "../app/ProjectWindow.tsx";
 import { Session } from "../context.ts";
@@ -26,7 +26,9 @@ import priorityCss from "../row/priority.module.css";
 import { useLive } from "../store/hooks.ts";
 import type { LiveState } from "../store/store.ts";
 import { useShownTask } from "../task/Tasks.tsx";
-import { frameClass } from "../window/Window.tsx";
+import chipCss from "../task/Chips.module.css";
+import { PathEnd, WindowPath } from "../task/WindowPath.tsx";
+import { FrameHead, frameClass } from "../window/Window.tsx";
 import { usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
 import { PanelTask, taskItem } from "./PanelTask.tsx";
@@ -34,6 +36,7 @@ import type { PanelKey, PanelTab } from "./state.ts";
 
 const styles = classes(css, ["mark", "loop", "dot", "icon", "frame", "page", "gone"]);
 const { cue } = classes(priorityCss, ["cue"]);
+const chip = classes(chipCss, ["openSplit", "open", "label"]);
 
 export interface PanelKind {
   /** The thing in the live rows; none when they do not hold it. */
@@ -102,9 +105,40 @@ function PanelPage({ tab, out }: BodyProps) {
   useEffect(() => {
     if (fresh) panel?.moves.change(tab.ref, { kind: "page" });
   }, [fresh, panel, tab.ref]);
+  const t = useT();
+  const state = useLive();
+  const row = [...state.pages.values()].find((p) => p.ref === tab.ref);
   return (
-    <div className={styles.page} data-part="panel-page" data-ref={tab.ref}>
-      <PageView page={tab.ref} fresh={fresh} toMain={out} />
+    <div className={`${frameClass} ${styles.frame}`} data-part="panel-page" data-ref={tab.ref}>
+      <FrameHead
+        path={
+          <WindowPath
+            nodes={row === undefined ? [] : trail(state.nodes, row.under)}
+            end={<PathEnd>{tab.ref}</PathEnd>}
+          />
+        }
+        menu={
+          // The one act that makes a page beside a task useful: named where the header has room.
+          <span className={chip.openSplit}>
+            <button
+              type="button"
+              className={chip.open}
+              data-part="page-to-main"
+              aria-label={t("panel.toMain")}
+              data-tip={t("panel.toMain")}
+              onClick={out}
+            >
+              <MainViewIcon />
+              <span className={chip.label} aria-hidden="true">
+                <span>{t("panel.toMain")}</span>
+              </span>
+            </button>
+          </span>
+        }
+      />
+      <div className={styles.page}>
+        <PageView page={tab.ref} fresh={fresh} inPanel />
+      </div>
     </div>
   );
 }
