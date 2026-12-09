@@ -28,7 +28,7 @@ import { useServes } from "../store/hooks.ts";
 import { openAsked, useUnansweredOpens } from "../views/unanswered.ts";
 import { toolClass } from "../window/Window.tsx";
 import type { TaskRow } from "@ttasks/client/store";
-import { AgentMenu } from "./Composer.tsx";
+import { AgentMenu } from "./AgentMenu.tsx";
 import css from "./Chips.module.css";
 
 const styles = classes(css, ["open", "openSplit", "openOther", "label"]);

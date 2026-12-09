@@ -198,3 +198,40 @@ export function SourceIcon({ kind }: { readonly kind: string }) {
   const shape = SOURCE_SHAPES[KIND_ALIASES[kind] ?? kind] ?? SOURCE_SHAPES["link"];
   return <Icon>{shape}</Icon>;
 }
+
+/** A paper clip: a file to add. */
+export const ClipIcon = () => (
+  <Icon>
+    <path d="m19.5 11.25-7.8 7.8a4.5 4.5 0 0 1-6.45-6.45l8.4-8.4a3 3 0 0 1 4.35 4.35l-8.25 8.25a1.5 1.5 0 0 1-2.25-2.25L14.7 7.5" />
+  </Icon>
+);
+
+/** A return arrow: what was typed is kept, Enter's key. */
+export const ReturnIcon = () => (
+  <Icon>
+    <path d="M19.5 5.25v6a3 3 0 0 1-3 3H5.25M9 10.5l-3.75 3.75L9 18" />
+  </Icon>
+);
+
+/** A bolt: the app's faster service. */
+export const BoltIcon = () => (
+  <Icon>
+    <path d="M13.5 2.25 5.25 13.5H12l-1.5 8.25 8.25-11.25H12Z" />
+  </Icon>
+);
+
+/** A branch: work split over agents. */
+export const WorkflowIcon = () => (
+  <Icon>
+    <circle cx="6" cy="6" r="2.4" />
+    <circle cx="18" cy="18" r="2.4" />
+    <path d="M6 8.4v5.1a4.5 4.5 0 0 0 4.5 4.5h5.1" />
+  </Icon>
+);
+
+/** A shield: what a run may do. */
+export const ShieldIcon = () => (
+  <Icon>
+    <path d="M12 2.7 19.5 5.4v6.3c0 4.5-3.15 7.8-7.5 9.6-4.35-1.8-7.5-5.1-7.5-9.6V5.4Z" />
+  </Icon>
+);

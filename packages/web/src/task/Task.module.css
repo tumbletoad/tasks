@@ -718,13 +718,6 @@ a + .muted,
   color: var(--k-late);
 }
 
-/* The composer, at the top of the content: its field, then the strip of where its text goes. */
-.composer {
-  grid-area: composer;
-  min-width: 0;
-  margin-bottom: 18px;
-}
-
 .input {
   /* Ask scrolls the field into view clear of the sticky top bar. */
   scroll-margin-top: calc(var(--k-top) + 8px);
@@ -754,7 +747,7 @@ a + .muted,
   cursor: pointer;
 }
 
-/* One row at every width: an agent's name gives way before the strip would wrap. */
+/* A window's actions, in one row. */
 .strip {
   display: flex;
   align-items: center;
@@ -763,36 +756,6 @@ a + .muted,
 
 .strip > * {
   flex: none;
-}
-
-/* Note stands a little apart from the agents. */
-.button[data-part="note"] {
-  margin-right: 8px;
-}
-
-/* Open or Run, and beside it the menu of every agent that can: one control, two halves. */
-.split {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.strip > .split {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* Run says "Run" alone: it never gives way, Open's agent's name does. */
-.strip > .split:has([data-part="run"]) {
-  flex: none;
-}
-
-.split > .button:first-child {
-  min-width: 0;
-}
-
-.split > .button:first-child:not(:last-child) {
-  border-start-end-radius: 2px;
-  border-end-end-radius: 2px;
 }
 
 .others {
@@ -869,7 +832,7 @@ a + .muted,
   opacity: 0.6;
 }
 
-/* An agent whose models open beside it: Run's menu. */
+/* An agent whose models open beside it: a project's Run. */
 .more {
   display: inline-flex;
   margin-inline-start: auto;
@@ -895,23 +858,18 @@ a + .muted,
   color: var(--k-muted);
 }
 
-/* Narrow, Run is its icon. The width is the foot's. */
+/* Narrow, the keys go. The width is the foot's. */
 @container (max-width: 549px) {
   .strip {
     gap: 4px;
   }
 
-  .strip .hint,
-  .strip .wide {
+  .strip .hint {
     display: none;
-  }
-
-  .button[data-part="note"] {
-    margin-right: 0;
   }
 }
 
-/* How much more fits, near the composer's limit: said before a click, never after. */
+/* How much more fits, near a field's limit: said before a click, never after. */
 .limit {
   font-size: 0.75rem;
   color: var(--k-muted);
@@ -960,7 +918,7 @@ a + .muted,
   color: var(--k-text-2);
 }
 
-/* Open, the strip's main action: Ctrl+Enter presses it. */
+/* A window's main action. */
 .button[data-default] {
   box-shadow: none;
   background: var(--k-accent);

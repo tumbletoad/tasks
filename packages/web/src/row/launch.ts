@@ -7,6 +7,7 @@ import {
   type LastUsed,
   type RunOption,
   type RunOptions,
+  type RunModel,
   type RunPermission,
 } from "@ttasks/contracts/runs";
 import type { MessageId } from "../i18n/intl.tsx";
@@ -254,7 +255,7 @@ function optionsFor(
   model: string | undefined,
   options: RunOptions | undefined,
 ): { options?: RunOptions } {
-  const listed = model === undefined ? undefined : instance.models?.find((m) => m.id === model);
+  const listed = offeredModel(instance, model);
   const offered = listed === undefined ? undefined : (listed.options ?? {});
   const kept =
     offered === undefined || options === undefined
@@ -293,15 +294,31 @@ function stillOffered(
 }
 
 /**
- * The choice a pick in Run's menu makes from `choice`: another instance or model, keeping the
- * access, and the options the new model offers.
+ * The choice a pick of another instance or model makes from `choice`: it keeps the access, the
+ * effort level where the new model lists it, and the options the new model offers.
  */
-export const picked = (choice: RunChoice, instance: Instance, model?: string): RunChoice => ({
-  instance,
-  ...(model === undefined ? {} : { model }),
-  ...optionsFor(instance, model, choice.options),
-  ...(choice.permission === undefined ? {} : { permission: choice.permission }),
-});
+export function picked(choice: RunChoice, instance: Instance, model?: string): RunChoice {
+  const { effort } = choice;
+  const kept = effort !== undefined && offeredModel(instance, model)?.efforts?.includes(effort);
+  return {
+    instance,
+    ...(model === undefined ? {} : { model }),
+    ...(kept === true ? { effort } : {}),
+    ...optionsFor(instance, model, choice.options),
+    ...(choice.permission === undefined ? {} : { permission: choice.permission }),
+  };
+}
+
+/** `model` as `instance`'s list has it, with its efforts and options; none while it is not listed. */
+export const offeredModel = (
+  instance: Instance,
+  model: string | undefined,
+): RunModel | undefined =>
+  model === undefined ? undefined : instance.models?.find((m) => m.id === model);
+
+/** The account part of an instance's name ("work" of "Codex · work"); none when it is the app's only one. */
+export const accountOf = ({ app, label }: Instance): string | undefined =>
+  label.startsWith(`${app} · `) ? label.slice(app.length + 3) : undefined;
 
 /**
  * What Run starts without a choice, of the instances in `list`: the instance with the model and

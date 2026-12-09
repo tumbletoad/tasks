@@ -139,17 +139,17 @@ export const KEYMAP = [
   // Shift+Enter is the field's own new line.
   { id: "note", scope: "composer", keys: [{ key: "Enter" }], label: "keys.note", inFields: true },
   {
-    id: "open-first",
+    id: "run-first",
     scope: "composer",
     keys: [{ key: "Enter", mod: true }],
-    label: "keys.openFirst",
+    label: "keys.runFirst",
     inFields: true,
   },
   {
-    id: "run-first",
+    id: "open-first",
     scope: "composer",
     keys: [{ key: "Enter", mod: true, shift: true }],
-    label: "keys.runFirst",
+    label: "keys.openFirst",
     inFields: true,
   },
 

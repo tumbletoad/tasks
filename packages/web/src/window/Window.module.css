@@ -20,6 +20,8 @@
 }
 
 .modal {
+  /* What a field inside sizes to: the prompt bar grows to half of it. */
+  --k-window-height: min(880px, 100dvh - 48px);
   width: min(1040px, 100%);
   height: min(880px, 100%);
   border: 1px solid var(--k-line-strong);
@@ -312,6 +314,7 @@
 
   .modal,
   .fit {
+    --k-window-height: 100dvh;
     align-self: stretch;
     width: 100%;
     height: 100%;

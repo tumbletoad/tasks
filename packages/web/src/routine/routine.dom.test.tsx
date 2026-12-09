@@ -20,6 +20,7 @@ import { ReadRoutine, RoutineCard, type RoutineEntryView } from "./RoutineCard.t
 import { areaNode, nodesOf, projectNode, TEST_SPACE, treeOf } from "@ttasks/client/test/nodes";
 import { areaSlots } from "@ttasks/client/today";
 import { projectRoutines, routinePlace } from "./model.ts";
+import { promptField } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -443,7 +444,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
       "Empty the inbox",
     );
     expect(field("routine-title")).toBeNull();
-    expect(container.querySelector('[data-part="composer"]')).toBeNull();
+    expect(promptField(container)).toBeNull();
     expect(container.querySelector('[data-part="pen"]')).toBeNull();
     expect(fromMenu("move-to-trash")).not.toBeNull();
     expect(document.querySelector('[data-part="routine-finish"]')).toBeNull();

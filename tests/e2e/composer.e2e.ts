@@ -9,18 +9,19 @@ import { CLI_NAME, PRODUCT_NAME, PRODUCT_ID } from "../../packages/brand/src/ind
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import {
+  eachTheme,
   answerOf,
+  taskWindow,
   axeFound,
   chip,
   choose,
-  eachTheme,
+  picture,
   LINE_END,
   openTask,
-  picture,
+  promptField,
   showsSpace,
   signIn,
   stopClock,
-  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -46,8 +47,7 @@ const read = async (world: World, ref: string): Promise<Digest> =>
   (await world.op(world.mira.id, "task.get", { task: ref })) as Digest;
 
 const rowOf = (page: Page, ref: string) => page.locator(`main li[data-task="${ref}"]`);
-const composerOf = (page: Page, ref: string) =>
-  taskWindow(page, ref).locator('[data-part="composer"]');
+const composerOf = (page: Page, ref: string) => promptField(taskWindow(page, ref));
 const stripOf = (page: Page, ref: string) =>
   taskWindow(page, ref).getByRole("toolbar", { name: "Act on this task" });
 /** The window's tools beside its menu: Open, Copy and the folder. */
@@ -122,7 +122,7 @@ async function holdReads(page: Page): Promise<() => void> {
 }
 
 test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and without text, and Open and Copy that leave it", () => {
-  test("Note saves the text and clears the field, and without text waits; the window's Copy and Ctrl+Enter's Open carry the brief alone and leave the text where it is", async ({
+  test("Note saves the text and clears the field, and without text waits; the window's Copy and Ctrl+Shift+Enter's Open carry the brief alone and leave the text where it is", async ({
     page,
     world,
   }) => {
@@ -184,13 +184,13 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await copy.click({ modifiers: ["Shift"] });
     await expect(toast(page)).toHaveText("Context pack copied", { timeout: SLOW_MS });
 
-    // Ctrl+Enter in the field opens the first instance as the window's Open does: the terminal
+    // Ctrl+Shift+Enter in the field opens the first instance as the window's Open does: the terminal
     // gets the shim's command line only, and the field keeps what is typed.
     const before = world.terminal().length;
     const open = tools.getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` });
-    await expect(open).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+Enter$/u);
+    await expect(open).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+Shift\+Enter$/u);
     await composer.focus();
-    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.keyboard.press("ControlOrMeta+Shift+Enter");
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
     expect(opened[2]?.postDataJSON()).toMatchObject({ instance: FAKE_INSTANCE.key });
     expect(opened.map((r) => (r.postDataJSON() as { text?: string }).text)).toEqual([
@@ -424,7 +424,7 @@ test.describe("[A7.3.12.m5-07.e2e.strip] The composer's strip: Note with and wit
     await expect(another).toHaveAttribute("aria-disabled", "false");
     await expect(another).toHaveAccessibleDescription(/is running on this task/u);
     await composer.focus();
-    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.keyboard.press("ControlOrMeta+Shift+Enter");
     await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 2);
     expect(opened[1]?.postDataJSON()).toMatchObject({ another: true });
     expect(opened[1]?.postDataJSON()).not.toHaveProperty("text");

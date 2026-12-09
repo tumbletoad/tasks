@@ -20,6 +20,7 @@ import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { readDraft } from "../unsent.ts";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
+import { PROMPT_FIELD } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -248,7 +249,7 @@ const settle = () =>
 
 const composer = () =>
   document.querySelector<HTMLTextAreaElement>(
-    `[data-part="window-dialog"][data-key="${TASK.id}"] [data-part="composer"]`,
+    `[data-part="window-dialog"][data-key="${TASK.id}"] ${PROMPT_FIELD}`,
   );
 const runButton = () =>
   document.querySelector<HTMLButtonElement>(
@@ -281,7 +282,6 @@ const runKeys = (repeat: boolean) => {
       new KeyboardEvent("keydown", {
         key: "Enter",
         ctrlKey: true,
-        shiftKey: true,
         repeat,
         bubbles: true,
         cancelable: true,
@@ -921,10 +921,10 @@ describe("[M6.page.run-follow] how long a working run has said nothing stays tru
   });
 });
 
-describe("[M6.page.run-finished] a finished task offers Reopen where Run would stand", () => {
+describe("[M6.page.run-finished] a finished task is reopened on its status, and Run says so", () => {
   const reopenButton = () =>
     document.querySelector<HTMLButtonElement>(
-      `[data-part="window-dialog"][data-key="${TASK.id}"] button[data-part="reopen-run"]`,
+      `[data-part="window-dialog"][data-key="${TASK.id}"] button[data-part="reopen"]`,
     );
   const push = (tasks: TaskRow[], seq: number) => {
     act(() => {
@@ -955,9 +955,14 @@ describe("[M6.page.run-finished] a finished task offers Reopen where Run would s
     await settle();
   });
 
-  test("Reopen stands where Run would, with Run's key, and a click reopens; Run is back once it is open", async () => {
-    expect(runButton()).toBeNull();
-    expect(reopenButton()?.getAttribute("aria-keyshortcuts")).toMatch(/Shift\+Enter$/);
+  test("Run stays and starts nothing, by a click or its key, and says why; Reopen on the status reopens, and Run runs once it is open", async () => {
+    expect(runButton()?.getAttribute("aria-disabled")).toBe("true");
+    expect(runButton()?.getAttribute("aria-description")).toMatch(/Reopen/u);
+    click(1);
+    runKeys(false);
+    await settle();
+    expect(started).toEqual([]);
+    expect(reopened).toEqual([]);
     act(() => {
       reopenButton()?.dispatchEvent(
         new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
@@ -968,14 +973,9 @@ describe("[M6.page.run-finished] a finished task offers Reopen where Run would s
     push([{ ...TASK, version: 2 }], 12);
     await settle();
     expect(reopenButton()).toBeNull();
-    expect(runButton()).not.toBeNull();
-    expect(started).toEqual([]);
-  });
-
-  test("Run's key reopens the finished task and starts no run", async () => {
-    runKeys(false);
+    expect(runButton()?.getAttribute("aria-disabled")).toBe("false");
+    click(1);
     await settle();
-    expect(reopened).toEqual([expect.objectContaining({ task: TASK.id })]);
-    expect(started).toEqual([]);
+    expect(started).toHaveLength(1);
   });
 });

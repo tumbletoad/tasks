@@ -9,14 +9,15 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { day, onOneDay } from "./days.ts";
 import { test } from "./fixture.ts";
 import {
+  eachTheme,
+  taskWindow,
   axeFound,
   chip,
   choose,
-  eachTheme,
   picture,
+  promptField,
   showsSpace,
   signIn,
-  taskWindow,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -441,7 +442,7 @@ test.describe("[A7.3.12.m5-08.e2e.ask] An agent-only field starts a request in t
     await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
     await showsSpace(page, world.mira.name);
     const row = taskWindow(page, ref);
-    const composer = row.locator('[data-part="composer"]');
+    const composer = promptField(row);
     await expect(composer).toBeVisible({ timeout: SLOW_MS });
     await row.locator('[data-part="context"]').click();
     await expect(composer).toBeFocused();

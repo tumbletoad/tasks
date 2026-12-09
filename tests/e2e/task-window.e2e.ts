@@ -19,6 +19,7 @@ import {
   openTask,
   pathOf,
   picture,
+  promptField,
   showsSpace,
   signIn,
   taskWindow,
@@ -622,7 +623,7 @@ test.describe("[A7.3.12.m5-06.e2e.outside] A click on the dimmed view while word
       `Paint the fence (${tag}), twice`,
     );
 
-    const composer = dialog.locator('textarea[data-part="composer"]:not([readonly])');
+    const composer = promptField(dialog);
     await composer.fill("Ask about the weather first");
     await outside();
     await expect(dialog).toBeVisible();

@@ -60,6 +60,8 @@ let root: Root;
 let live: Live;
 let opened: string[];
 let ran: string[];
+/** Each run's agent as the service was asked for it. */
+let asked: Record<string, unknown>[];
 let busyNow: Busy[];
 let lastNow: LastUsed;
 let receiptsNow: Receipt[];
@@ -98,6 +100,7 @@ const runOf = (instance: string): Run => ({
 beforeEach(() => {
   opened = [];
   ran = [];
+  asked = [];
   busyNow = [];
   lastNow = {};
   receiptsNow = [];
@@ -169,11 +172,10 @@ beforeEach(() => {
       used(task, { open: instance });
       return Promise.resolve({ receipt: receipt(instance), copy: undefined, leftOut: [] });
     },
-    startRun: (
-      task: string,
-      { instance, model }: { instance: string; model?: string | undefined },
-    ) => {
+    startRun: (task: string, agent: { instance: string; model?: string | undefined }) => {
+      const { instance, model } = agent;
       ran.push(model === undefined ? instance : `${instance} ${model}`);
+      asked.push(agent);
       used(task, { run: instance, ...(model === undefined ? {} : { model }) });
       return Promise.resolve(runOf(instance));
     },
@@ -301,14 +303,6 @@ const press = (target: Element | null, key: string) => {
     target?.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
   });
 };
-/** Opens an agent's submenu of models, as the keyboard does. */
-const into = async (item: HTMLElement | null) => {
-  act(() => {
-    item?.focus();
-  });
-  press(item, "ArrowRight");
-  await settle();
-};
 const click = (target: Element | null | undefined) => {
   act(() => {
     target?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
@@ -316,6 +310,20 @@ const click = (target: Element | null | undefined) => {
     target?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
   });
 };
+
+/** The agent chip's menu: a pick of an agent, a model or a level by its ID. */
+const pickRun = async (column: "accounts" | "models" | "efforts", id: string) => {
+  if (document.querySelector('[data-part="agent-menu"]') === null) {
+    click(part("agent"));
+    await settle();
+  }
+  click(document.querySelector(`[data-part="agent-${column}"] [role="option"][data-key="${id}"]`));
+  await settle();
+};
+const options = (column: string) =>
+  [...document.querySelectorAll<HTMLElement>(`[data-part="agent-${column}"] [role="option"]`)].map(
+    (o) => [o.textContent, o.getAttribute("aria-selected")],
+  );
 
 describe("[M6.page.open-choice] Open and Run each name one agent, with every other one in a menu beside", () => {
   test("the button names the first in Settings' order, the space's last when there is one, the task's own last above that", async () => {
@@ -361,16 +369,14 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
   test("Run uses the agent its own task last ran with, after that run ended and another task ran with another", async () => {
     serve(FIVE);
     await expand(TASK);
-    click(part("run-other"));
-    await settle();
-    click(items().find((i) => i.textContent.includes("Claude Code · work")));
+    await pickRun("accounts", "claude-work");
+    click(part("run"));
     await settle();
     expect(ran).toEqual(["claude-work"]);
 
     await expand(OTHER);
-    click(part("run-other"));
-    await settle();
-    click(items().find((i) => i.textContent.includes("Codex · personal")));
+    await pickRun("accounts", "codex-personal");
+    click(part("run"));
     await settle();
     expect(ran).toEqual(["claude-work", "codex-personal"]);
 
@@ -403,7 +409,7 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     expect(items()[4]?.textContent).not.toContain("not running");
   });
 
-  test("a pick in the menu opens with it, and it is then the button's; Run's menu is the same", async () => {
+  test("a pick in Open's menu opens with it, and it is then the button's", async () => {
     await showWith(FIVE);
     click(part("open-other"));
     await settle();
@@ -435,55 +441,127 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     click(part("open"));
     await settle();
     expect(opened).toEqual(["codex-personal", "codex-personal"]);
-
-    click(part("run-other"));
-    await settle();
-    expect(groups()).toEqual(["Claude Code", "Codex"]);
-    click(items()[2]);
-    await settle();
-    expect(ran).toEqual(["claude-test"]);
-    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · test");
   });
 
-  test("a model picked in Run's submenu runs on it, and Run then names it; the app's default is picked the same way", async () => {
+  test("the chip chooses the agent, its model and its level, and Run runs with them; a pick closes the menu once nothing is left to its right", async () => {
+    const models = [
+      { id: "model-small", name: "Model Small" },
+      { id: "model-large", name: "Model Large", efforts: ["low", "xhigh"] },
+    ];
+    await showWith(FIVE.map((i) => (i.key === "claude-work" ? { ...i, models } : i)));
+    expect(part("agent")?.textContent).toBe("Claude Code · default");
+    click(part("agent"));
+    await settle();
+    // The agents by app, each by its account where its app has more than one.
+    expect(options("accounts").map(([name]) => name)).toEqual([
+      "default",
+      "work",
+      "test",
+      "default",
+      "personal",
+    ]);
+    await pickRun("accounts", "claude-work");
+    expect(options("models")).toEqual([
+      ["Default model", "true"],
+      ["Model Small", "false"],
+      ["Model Large", "false"],
+    ]);
+    await pickRun("models", "model-large");
+    expect(options("efforts")).toEqual([
+      ["Default", "true"],
+      ["Low", "false"],
+      ["Extra high", "false"],
+    ]);
+    await pickRun("efforts", "xhigh");
+    expect(document.querySelector('[data-part="agent-menu"]')).toBeNull();
+    expect(part("agent")?.textContent).toBe("work · Model LargeExtra high");
+    expect(ran).toEqual([]);
+    expect(part("run")?.getAttribute("aria-label")).toBe(
+      "Run with Claude Code · work · Model Large",
+    );
+    click(part("run"));
+    await settle();
+    expect(asked).toEqual([
+      expect.objectContaining({ instance: "claude-work", model: "model-large", effort: "xhigh" }),
+    ]);
+
+    // Another model keeps the level where it lists it; the app's default model has none.
+    await pickRun("models", " app-default");
+    expect(document.querySelector('[data-part="agent-menu"]')).toBeNull();
+    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · work");
+    click(part("run"));
+    await settle();
+    expect(asked.at(-1)).toEqual(
+      expect.objectContaining({ instance: "claude-work", model: undefined, effort: undefined }),
+    );
+  });
+
+  test("the row under the columns switches what the model offers, and the run's access; a run never has more access than was chosen", async () => {
+    const models = [
+      { id: "model-fast", name: "Model Fast", options: { fast: false } },
+      { id: "model-plain", name: "Model Plain" },
+    ];
+    rows.set(TASK.id, { ...TASK, last: { run: "claude-work", permission: "read-only" } });
+    await showWith(FIVE.map((i) => (i.key === "claude-work" ? { ...i, models } : i)));
+    await pickRun("models", "model-fast");
+    // A model without levels leaves nothing to its right: the pick closed the menu.
+    expect(document.querySelector('[data-part="agent-menu"]')).toBeNull();
+    click(part("agent"));
+    await settle();
+    const foot = () => document.querySelector('[data-part="agent-options"]');
+    expect(foot()?.querySelector('[data-part="option-fast"]')).not.toBeNull();
+    expect(foot()?.querySelector('[data-part="option-ultracode"]')).toBeNull();
+    // The access the task's last run had, not the default's full access.
+    expect(foot()?.querySelector('[data-part="option-access"]')?.textContent).toBe("Read only");
+    click(foot()?.querySelector('[data-part="option-fast"]'));
+    await settle();
+    expect(foot()?.querySelector('[data-part="option-fast"]')?.getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    click(foot()?.querySelector('[data-part="option-access"]'));
+    await settle();
+    click(document.querySelector('[role="menuitemradio"][data-key="auto-edit"]'));
+    await settle();
+    // A model that offers no option shows none.
+    await pickRun("models", "model-plain");
+    click(part("agent"));
+    await settle();
+    expect(foot()?.querySelector('[data-part="option-access"]')).not.toBeNull();
+    expect(foot()?.querySelector('[data-part="option-fast"]')).toBeNull();
+    await pickRun("models", "model-fast");
+    click(part("run"));
+    await settle();
+    expect(asked).toEqual([
+      expect.objectContaining({
+        instance: "claude-work",
+        model: "model-fast",
+        permission: "auto-edit",
+      }),
+    ]);
+  });
+
+  test("from the keyboard the chip's menu moves with Up and Down in a column and Left and Right between them", async () => {
     const models = [
       { id: "model-small", name: "Model Small" },
       { id: "model-large", name: "Model Large" },
     ];
-    await showWith(FIVE.map((i) => (i.key === "claude-work" ? { ...i, models } : i)));
-    click(part("run-other"));
+    await showWith(FIVE.map((i) => (i.key === "claude" ? { ...i, models } : i)));
+    click(part("agent"));
     await settle();
-    const work = document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]');
-    expect(work?.textContent).toContain("Claude Code · work");
-    await into(work);
-    const sub = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-    expect(sub().map((i) => i.textContent)).toContain("Default model");
-    click(sub().find((i) => i.textContent === "Model Large"));
-    await settle();
-    expect(ran).toEqual(["claude-work model-large"]);
-    expect(part("run")?.getAttribute("aria-label")).toBe(
-      "Run with Claude Code · work · Model Large",
-    );
-
-    click(part("run"));
-    await settle();
-    expect(ran).toEqual(["claude-work model-large", "claude-work model-large"]);
-
-    click(part("run-other"));
-    await settle();
-    // The agent Run uses is marked in the menu, as Open's is.
-    const current = document.querySelector<HTMLElement>('[role="menuitem"][aria-haspopup]');
-    expect(current?.hasAttribute("data-current")).toBe(true);
-    await into(current);
-    expect(
-      sub()
-        .find((i) => i.textContent === "Model Large")
-        ?.getAttribute("aria-checked"),
-    ).toBe("true");
-    click(sub().find((i) => i.textContent === "Default model"));
-    await settle();
-    expect(ran.at(-1)).toBe("claude-work");
-    expect(part("run")?.getAttribute("aria-label")).toBe("Run with Claude Code · work");
+    const accounts = document.querySelector<HTMLElement>('[data-part="agent-accounts"]');
+    act(() => {
+      accounts?.focus();
+    });
+    expect(document.activeElement?.getAttribute("data-key")).toBe("claude");
+    press(document.activeElement, "ArrowDown");
+    expect(document.activeElement?.getAttribute("data-key")).toBe("claude-work");
+    press(document.activeElement, "ArrowRight");
+    expect(document.activeElement?.getAttribute("data-key")).toBe(" app-default");
+    press(document.activeElement, "ArrowDown");
+    expect(document.activeElement?.textContent).toBe("Model Small");
+    press(document.activeElement, "ArrowLeft");
+    expect(document.activeElement?.closest('[data-part="agent-accounts"]')).not.toBeNull();
+    expect(ran).toEqual([]);
   });
 
   test("a run another tab started with the same agent and another model is Run's next choice", async () => {
@@ -575,7 +653,6 @@ describe("[M6.page.open-choice] Open and Run each name one agent, with every oth
     await showWith([agent("claude", "Claude Code", "Claude Code")]);
     expect(openSays()).toBe("Open in Claude Code");
     expect(part("open-other")).toBeNull();
-    expect(part("run-other")).toBeNull();
 
     const apps = ["Claude Code", "Codex", "T3 Code"];
     const fifteen = Array.from({ length: 15 }, (_, i) => {

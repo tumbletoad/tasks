@@ -17,6 +17,7 @@ import {
   taskWindow,
   axeFound,
   picture,
+  promptField,
   showsSpace,
   signIn,
   violations,
@@ -129,7 +130,7 @@ test.describe("[A5.3.4.e2e.new-day] A page left open into the next day shows tha
     await title.click();
     const card = taskWindow(page, gutters);
     await expect(card).toBeVisible();
-    const field = card.locator('[data-part="composer"]');
+    const field = promptField(card);
     await field.fill(`Half a thought (${tag})`);
 
     // Midnight passes while the page is open.

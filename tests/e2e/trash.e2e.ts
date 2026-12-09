@@ -10,17 +10,18 @@ import { expect, type Page } from "@playwright/test";
 import { PRODUCT_ID } from "../../packages/brand/src/index.ts";
 import { test } from "./fixture.ts";
 import {
+  eachTheme,
+  taskWindow,
   axeFound,
   choose,
-  eachTheme,
+  picture,
   LINE_END,
   LINE_START,
   openTask,
-  picture,
+  trashFrom,
+  promptField,
   showsSpace,
   signIn,
-  taskWindow,
-  trashFrom,
   violations,
   watchViolations,
 } from "./page.ts";
@@ -202,7 +203,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     const space = world.mira.id;
     const ref = await addTask(world, { title: `Answer the landlord (${tag})`, under: "home" });
     await openTask(page, world, ref);
-    const composer = taskWindow(page, ref).locator('[data-part="composer"]');
+    const composer = promptField(taskWindow(page, ref));
     // The note's request waits until the task is gone from another tab.
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => {
@@ -317,10 +318,10 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await choose(card, "priority", "P1");
     const note = `Ask for the deposit back (${tag})`;
     const draft = `And the parking ticket (${tag})`;
-    await card.locator('[data-part="composer"]').fill(note);
+    await promptField(card).fill(note);
     await other.keyboard.press("Enter");
     await expect.poll(() => held.length).toBe(2);
-    await card.locator('[data-part="composer"]').fill(draft);
+    await promptField(card).fill(draft);
     // A third tab types a title and goes away before saving it.
     const third = await page.context().newPage();
     await openTask(third, world, ref);
@@ -376,7 +377,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await page.goto(`${world.origin}/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
     const back = taskWindow(page, ref);
-    await expect(back.locator('[data-part="composer"]')).toHaveValue(newer, { timeout: SLOW_MS });
+    await expect(promptField(back)).toHaveValue(newer, { timeout: SLOW_MS });
     await expect(back.locator('[data-part="kept-note"]')).toContainText(note);
     await expect(back.locator('[data-part="kept-title"]')).toContainText(typed);
     await expect(back.locator('[data-part="unsaved"] [data-part="unsaved-value"]')).toHaveText(
@@ -565,7 +566,7 @@ test.describe("[A5.trash.e2e.runs] Work on a removed task stays in sight", () =>
       timeout: SLOW_MS,
     });
     // A second run waits behind the first.
-    await row.locator('[data-part="composer"]').fill("Then check the results");
+    await promptField(row).fill("Then check the results");
     await run.click();
     await expect(
       row.locator('[data-entry="run"]').nth(1).locator('[data-part="run-state"]'),
@@ -861,7 +862,7 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await page.getByRole("textbox", { name: "New task" }).fill("Typed words");
     await page.keyboard.press("Delete");
     await titleOf(third).click();
-    const composer = taskWindow(page, third).locator('[data-part="composer"]');
+    const composer = promptField(taskWindow(page, third));
     await composer.fill("A note");
     await composer.press(LINE_START);
     await composer.press("Delete");
