@@ -110,6 +110,32 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     }
   });
 
+  test("the tip of what the keyboard focuses comes, also when the page moves under a resting mouse", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world);
+    const tooltip = page.getByRole("tooltip", { includeHidden: true });
+    await page.getByRole("link", { name: "Skip to the list" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(tooltip).toContainText("Side menu");
+    // The keyboard brings the focus to the button again, and before its tip comes the page moves
+    // under the mouse, which tells of that with a `pointerover` on what is now under it (a menu
+    // opening does that in Firefox).
+    await page.evaluate(() => {
+      const skip = document.querySelector<HTMLElement>("a[href='#main']");
+      const button = document.querySelector<HTMLElement>('[data-part="side-menu"]');
+      if (skip === null || button === null) throw new Error("no skip link or side menu button");
+      skip.focus();
+      button.focus();
+      document
+        .querySelector("main")
+        ?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }));
+    });
+    await expect(menuButton(page)).toBeFocused();
+    await expect(tooltip).toContainText("Side menu");
+  });
+
   test("below 1,024 px the button opens the drawer and, at the same place, closes it, and Ctrl+B does both", async ({
     page,
     world,
