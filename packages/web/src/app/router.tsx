@@ -39,7 +39,7 @@ import { PageScreen } from "../library/PageScreen.tsx";
 import { SearchPage, TaskPage, ViewPage } from "./pages.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { settingsOf, type Section } from "./settings-address.tsx";
-import { standWindowsOnTheirPage, valueOf, windowShown } from "../window/address.ts";
+import { standWindowsOnTheirPage, taskOf, valueOf } from "../window/address.ts";
 import { standWindowsOnTheirViews } from "../window/history.ts";
 import { routineOf } from "../routine/address.ts";
 import { SpaceSession } from "./session.tsx";
@@ -51,10 +51,8 @@ import { isView, LANDING } from "@ttasks/client/today";
  * is the window the address shows (window/address.ts).
  */
 function taskSearch(search: Record<string, unknown>): { task?: string } {
-  const task = search["task"];
-  return typeof task === "string" && SEGMENT.test(task) && windowShown({ search }) === "task"
-    ? { task }
-    : {};
+  const task = taskOf(search);
+  return task === undefined ? {} : { task };
 }
 
 const rootRoute = createRootRoute({
@@ -120,11 +118,10 @@ const viewRoute = createRoute({
   validateSearch: taskSearch,
   component: function ViewRoute() {
     const { space, view } = viewRoute.useParams();
-    const { task } = viewRoute.useSearch();
     if (!isView(view)) {
       return <Navigate to="/s/$space/$view" params={{ space, view: LANDING }} replace />;
     }
-    return <ViewPage view={view} task={task} />;
+    return <ViewPage view={view} />;
   },
 });
 
@@ -134,8 +131,7 @@ const projectRoute = createRoute({
   validateSearch: taskSearch,
   component: function ProjectRoute() {
     const { project } = projectRoute.useParams();
-    const { task } = projectRoute.useSearch();
-    return <ProjectScreen key={project} project={project} task={task} />;
+    return <ProjectScreen key={project} project={project} />;
   },
 });
 

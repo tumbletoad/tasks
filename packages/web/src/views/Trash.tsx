@@ -66,13 +66,7 @@ const AHEAD = "0px 0px 100% 0px";
 /** Typing in the find field reads once the person pauses this long. */
 const FIND_MS = 250;
 
-export interface TrashProps {
-  /** The task the URL holds expanded. */
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}
-
-export function TrashPage({ task, onExpand }: TrashProps) {
+export function TrashPage() {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
@@ -109,14 +103,7 @@ export function TrashPage({ task, onExpand }: TrashProps) {
         }}
       />
       {/* Another search is another query: it starts at its top. */}
-      <TrashList
-        key={q}
-        q={q}
-        task={task}
-        onExpand={onExpand}
-        others={routines === true || pages === true}
-        onSettled={settle}
-      />
+      <TrashList key={q} q={q} others={routines === true || pages === true} onSettled={settle} />
       <TrashedRoutines q={q} onRows={setRoutines} />
       <TrashedPages q={q} onRows={setPages} />
       <UnsentWords hidden={!settled} />
@@ -152,11 +139,9 @@ function whereOf(row: TrashedRow, nodes: Nodes, t: Translate): string {
 
 function TrashList({
   q,
-  task,
-  onExpand,
   others,
   onSettled,
-}: TrashProps & {
+}: {
   readonly q: string;
   readonly others: boolean;
   readonly onSettled: () => void;
@@ -278,8 +263,6 @@ function TrashList({
             ? undefined
             : t(q === "" ? "view.empty.trash" : "trash.noMatch")
         }
-        expand={task}
-        onExpand={onExpand}
         beneath={beneath}
       />
       {!served ? (

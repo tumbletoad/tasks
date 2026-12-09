@@ -30,10 +30,12 @@ import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
-import { valueOf, windowShown } from "../window/address.ts";
+import { valueOf, windowShown, windowTask } from "../window/address.ts";
+import { useTaskWindow } from "../window/history.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { staleWay } from "./stale.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { useLive } from "../store/hooks.ts";
 import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
@@ -115,6 +117,8 @@ export function Shell({ space }: { readonly space: string }) {
   const project = useRouterState({
     select: (s) => valueOf(s.location.search as Record<string, unknown>, "project"),
   });
+  const task = useRouterState({ select: (s) => windowTask(s.location, space) });
+  const onExpand = useTaskWindow();
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;
   const endedNow = useRef(ended);
@@ -272,130 +276,135 @@ export function Shell({ space }: { readonly space: string }) {
   }, [path]);
 
   let content: ReactNode;
+  // A task's window stands over a view: none while the page shows none.
+  let over = false;
   if (showsNothing(state)) {
     content = <NotShown space={space} copy={live.copy} gone={state.gone} />;
   } else if (state.phase === "starting" || state.phase === "connecting") {
     content = <p className={styles.line}>{t("app.starting")}</p>;
   } else {
     content = <Outlet />;
+    over = true;
   }
 
   return (
     <ToastContext.Provider value={say}>
       <ClosedArrival />
-      <SheetContext.Provider value={sheetControl}>
-        <Going.Provider value={going}>
-          <div
-            className={styles.frame}
-            data-phase={state.phase}
-            data-welcomed={welcomed || undefined}
-            data-going={going || undefined}
-            data-resizing={resizing || undefined}
-            style={{ "--k-sidebar": `${String(sidebar.width)}px` } as CSSProperties}
-          >
-            {/* Focus moves without following the link: a `#main` entry would not hold the search the
+      <Tasks task={over ? task : undefined} onExpand={onExpand} page={path}>
+        <SheetContext.Provider value={sheetControl}>
+          <Going.Provider value={going}>
+            <div
+              className={styles.frame}
+              data-phase={state.phase}
+              data-welcomed={welcomed || undefined}
+              data-going={going || undefined}
+              data-resizing={resizing || undefined}
+              style={{ "--k-sidebar": `${String(sidebar.width)}px` } as CSSProperties}
+            >
+              {/* Focus moves without following the link: a `#main` entry would not hold the search the
               tab's entry holds (route.ts). */}
-            <a
-              className={styles.skip}
-              href="#main"
-              onClick={(event) => {
-                event.preventDefault();
-                // To the list's row, where j and k work; a view without rows takes it whole.
-                if (!reachList()) document.getElementById("main")?.focus();
-              }}
-            >
-              {t("app.skip")}
-            </a>
-            <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
-              <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
-              <SidebarEdge sidebar={sidebar} onDragging={setResizing} />
-            </nav>
-            <div className={styles.column}>
-              <header className={styles.top}>
-                <Button
-                  className={styles.menu}
-                  aria-label={t("nav.menu")}
-                  onPress={() => {
-                    setDrawer(true);
-                  }}
-                >
-                  <MenuIcon />
-                </Button>
-                <TopBar
-                  space={space}
-                  live={(state.phase === "live" || state.phase === "offline") && !ended}
-                  ended={ended}
-                />
-              </header>
-              {state.stale ? <StaleBar /> : null}
-              {/* A page of an older build is refused by the service, which runs: it is not offline. */}
-              {state.phase === "offline" && !state.stale ? (
-                <div className={styles.bar} data-tone="late" role="status">
-                  <span>{t("app.offline")}</span>
-                  {/* The window signs in again: a service that moved to another port is found. */}
-                  {desktop === undefined ? null : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        desktop?.signIn();
-                      }}
-                    >
-                      {t("app.reconnect")}
-                    </button>
-                  )}
-                </div>
-              ) : null}
-              {state.installed !== undefined && !state.stale ? (
-                <div className={styles.bar} role="status" data-part="installed">
-                  {t("app.installed", {
-                    version: state.installed.version,
-                    running: state.installed.running,
-                  })}
-                </div>
-              ) : null}
-              <SpaceBar state={state} />
-              <main id="main" tabIndex={-1} className={styles.main} data-as-of={shownAsOf}>
-                {content}
-              </main>
-            </div>
-            <ModalOverlay
-              ref={dimMotion}
-              className={styles.overlay}
-              isOpen={drawer}
-              onOpenChange={setDrawer}
-              isDismissable
-            >
-              <Modal className={styles.drawer}>
-                <Dialog className={styles.drawerBody} aria-label={t("nav.label")} data-drawer="">
-                  {/* A link closes the drawer, also the one to the view already on screen. */}
-                  <div
-                    className={styles.drawerLinks}
-                    onClick={(event) => {
-                      if ((event.target as Element).closest("a[href]") !== null) setDrawer(false);
+              <a
+                className={styles.skip}
+                href="#main"
+                onClick={(event) => {
+                  event.preventDefault();
+                  // To the list's row, where j and k work; a view without rows takes it whole.
+                  if (!reachList()) document.getElementById("main")?.focus();
+                }}
+              >
+                {t("app.skip")}
+              </a>
+              <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
+                <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                <SidebarEdge sidebar={sidebar} onDragging={setResizing} />
+              </nav>
+              <div className={styles.column}>
+                <header className={styles.top}>
+                  <Button
+                    className={styles.menu}
+                    aria-label={t("nav.menu")}
+                    onPress={() => {
+                      setDrawer(true);
                     }}
                   >
-                    <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                    <MenuIcon />
+                  </Button>
+                  <TopBar
+                    space={space}
+                    live={(state.phase === "live" || state.phase === "offline") && !ended}
+                    ended={ended}
+                  />
+                </header>
+                {state.stale ? <StaleBar /> : null}
+                {/* A page of an older build is refused by the service, which runs: it is not offline. */}
+                {state.phase === "offline" && !state.stale ? (
+                  <div className={styles.bar} data-tone="late" role="status">
+                    <span>{t("app.offline")}</span>
+                    {/* The window signs in again: a service that moved to another port is found. */}
+                    {desktop === undefined ? null : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          desktop?.signIn();
+                        }}
+                      >
+                        {t("app.reconnect")}
+                      </button>
+                    )}
                   </div>
-                </Dialog>
-              </Modal>
-            </ModalOverlay>
-            {shown === "settings" ? (
-              <SettingsWindow section={settings ?? ""} />
-            ) : shown === "routine" && routine !== undefined ? (
-              <RoutineAt routineRef={routine} />
-            ) : shown === "project" && project !== undefined ? (
-              <ProjectAt id={project} />
-            ) : null}
-            <Toast
-              toast={ended ? withoutAction(toast) : toast}
-              onDone={done}
-              handle={toastHandle}
-            />
-            <Sheet isOpen={sheet} onOpenChange={setSheet} />
-            <Tips />
-          </div>
-        </Going.Provider>
-      </SheetContext.Provider>
+                ) : null}
+                {state.installed !== undefined && !state.stale ? (
+                  <div className={styles.bar} role="status" data-part="installed">
+                    {t("app.installed", {
+                      version: state.installed.version,
+                      running: state.installed.running,
+                    })}
+                  </div>
+                ) : null}
+                <SpaceBar state={state} />
+                <main id="main" tabIndex={-1} className={styles.main} data-as-of={shownAsOf}>
+                  {content}
+                </main>
+              </div>
+              <ModalOverlay
+                ref={dimMotion}
+                className={styles.overlay}
+                isOpen={drawer}
+                onOpenChange={setDrawer}
+                isDismissable
+              >
+                <Modal className={styles.drawer}>
+                  <Dialog className={styles.drawerBody} aria-label={t("nav.label")} data-drawer="">
+                    {/* A link closes the drawer, also the one to the view already on screen. */}
+                    <div
+                      className={styles.drawerLinks}
+                      onClick={(event) => {
+                        if ((event.target as Element).closest("a[href]") !== null) setDrawer(false);
+                      }}
+                    >
+                      <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                    </div>
+                  </Dialog>
+                </Modal>
+              </ModalOverlay>
+              {shown === "settings" ? (
+                <SettingsWindow section={settings ?? ""} />
+              ) : shown === "routine" && routine !== undefined ? (
+                <RoutineAt routineRef={routine} />
+              ) : shown === "project" && project !== undefined ? (
+                <ProjectAt id={project} />
+              ) : null}
+              <Toast
+                toast={ended ? withoutAction(toast) : toast}
+                onDone={done}
+                handle={toastHandle}
+              />
+              <Sheet isOpen={sheet} onOpenChange={setSheet} />
+              <Tips />
+            </div>
+          </Going.Provider>
+        </SheetContext.Provider>
+      </Tasks>
     </ToastContext.Provider>
   );
 }
