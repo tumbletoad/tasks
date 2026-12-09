@@ -1,6 +1,7 @@
 # Work on a task
 
-Click a task's title to open it in a window over the view. Esc closes it.
+Click a task's title to open it in a window over the view. Esc closes it. To keep a task open
+beside the list instead, see [Keep a task beside the list](./side-panel.md).
 Drag either side edge of the window to make it narrower or wider: every window opens at that
 width from then on, in this browser. Double-click the edge for the usual width.
 

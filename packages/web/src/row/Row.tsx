@@ -23,7 +23,7 @@ import { whoWords } from "../actor.ts";
 import type { Leaving } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
-import { is } from "../keys/keymap.ts";
+import { commandHeld, is } from "../keys/keymap.ts";
 import { useIntl } from "react-intl";
 import { aboveTitle, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { agentMarker } from "../task/runs.ts";
@@ -399,8 +399,9 @@ function RowView({
     const tip = priorityTip(priority);
     return tip === undefined ? undefined : sayMsg(t, tip);
   };
-  const show = () => {
-    actions.show(task);
+  // With the command key held, beside the list in the side panel; the focus stays on the row.
+  const show = (click?: Parameters<typeof commandHeld>[0]) => {
+    actions.show(task, click !== undefined && commandHeld(click) ? "panel" : undefined);
   };
   // The title is corrected in the window, for typo fixes: only an open task's, the one kind the
   // service changes.
@@ -494,7 +495,7 @@ function RowView({
             event.currentTarget
               .querySelector<HTMLElement>('[data-part="title"]')
               ?.focus({ preventScroll: true });
-            show();
+            show(event);
           }}
         >
           <div className={styles.tline}>
@@ -508,13 +509,16 @@ function RowView({
               tabIndex={tab}
               onClick={(event) => {
                 // The second click of a double-click is the editor's.
-                if (event.detail < 2) show();
+                if (event.detail < 2) show(event);
               }}
               onDoubleClick={rename}
               onKeyDown={(event) => {
                 if (is(event.nativeEvent, "rename")) {
                   event.preventDefault();
                   rename();
+                } else if (is(event.nativeEvent, "open-in-panel")) {
+                  event.preventDefault();
+                  actions.show(task, "panel");
                 } else if (is(event.nativeEvent, "trash")) {
                   event.preventDefault();
                   // A held key moves one task: its repeats reach the next row's title.

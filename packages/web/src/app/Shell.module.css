@@ -26,6 +26,24 @@
   display: none;
 }
 
+/* The side panel beside the main view (panel/Panel.module.css): the third column, under the top
+   bar, which reaches over it. In the view's place it leaves the view where it was, unseen. */
+.frame[data-panel="beside"] {
+  grid-template-columns: var(--k-sidebar) minmax(0, 1fr) var(--k-panel);
+}
+
+.frame[data-panel="beside"][data-menu="hidden"] {
+  grid-template-columns: minmax(0, 1fr) var(--k-panel);
+}
+
+.frame[data-panel="beside"] .column > .top {
+  margin-inline-end: calc(-1 * var(--k-gutter) - var(--k-panel));
+}
+
+.frame[data-panel="cover"] .main {
+  visibility: hidden;
+}
+
 /* The last step of the first opening: the list arrives as the steps before it did. */
 .frame[data-welcomed] {
   animation: arrive var(--k-calm) var(--k-calm-ease) both;
@@ -51,61 +69,9 @@
   background: var(--k-sunken);
 }
 
-/* The handle: just outside the menu's border, so it never covers the menu's scroll bar. Unseen
-   until a pointer is on it, it is held, or it has the keyboard's focus. */
+/* The handle: just outside the menu's border. */
 .edge {
-  position: absolute;
-  inset-block: 0;
   inset-inline-end: -7px;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.edge::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 2px;
-}
-
-.edge:hover::after,
-.frame[data-resizing] .edge::after {
-  background: var(--k-line-strong);
-}
-
-.edge:focus-visible {
-  outline: none;
-}
-
-.edge:focus-visible::after {
-  background: var(--k-focus);
-}
-
-/* Forced colours would paint the line as the page's ground: it keeps the system's colours. */
-@media (forced-colors: active) {
-  .edge::after {
-    forced-color-adjust: none;
-  }
-
-  .edge:hover::after,
-  .frame[data-resizing] .edge::after {
-    background: CanvasText;
-  }
-
-  .edge:focus-visible::after {
-    background: Highlight;
-  }
-}
-
-/* While the edge is held the pointer may cross the page: it keeps the resize cursor and selects
-   no text. */
-.frame[data-resizing],
-.frame[data-resizing] * {
-  cursor: col-resize;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .column {
@@ -123,24 +89,48 @@
   max-width: none;
 }
 
+/* The field is centred on the row where there is room. Where there is not, it gives way to the start
+   group, and at the end to the system's controls and the slot, which keeps room for the panel's
+   buttons: both where the panel can stand beside the list, else its one. Nothing in the row moves
+   when a tab opens. */
 .top {
+  --k-slot: 32px;
+  /* 16 px after the start group, with the column's gap. */
+  --k-row-start: max(8px, calc(var(--k-start) + 8px - var(--k-shown)));
+  --k-row-end: calc(var(--k-slot) + var(--k-room-end));
+
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-areas: ". centre end";
+  /* The centre's width is set before the ends share what is left: they never starve it. */
+  grid-template-columns:
+    minmax(var(--k-row-start), 1fr)
+    min(520px, max(0px, 100% - var(--k-row-start) - var(--k-row-end) - 16px))
+    minmax(var(--k-row-end), 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
   height: var(--k-top);
   margin-inline: calc(-1 * var(--k-gutter));
-  padding-inline: max(16px, calc(var(--k-start) + 16px - var(--k-shown))) var(--k-room-end);
   background: var(--k-bg);
 }
 
-.end {
+.frame[data-panel-fits] .top {
+  --k-slot: 68px;
+}
+
+.top > * {
+  grid-area: centre;
+}
+
+.top > .end {
   display: flex;
-  flex: none;
+  grid-area: end;
+  justify-self: end;
   align-items: center;
   gap: 4px;
+  margin-inline-end: var(--k-room-end);
 }
 
 .end:empty {

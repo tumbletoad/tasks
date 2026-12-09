@@ -9,6 +9,10 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
+import css from "./Edge.module.css";
+
+/** The handle's look, for an edge that is not the separator: a twin for the pointer. */
+export const edgeClass = css.edge ?? "";
 
 interface Drag {
   /** The width the drag starts from. */
@@ -48,6 +52,7 @@ export function useEdgeDrag({ width, onStart, onMove, onEnd, onReset, focus }: D
     const held = drag.current;
     if (held === undefined) return;
     drag.current = undefined;
+    event.currentTarget.removeAttribute("data-held");
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -63,6 +68,7 @@ export function useEdgeDrag({ width, onStart, onMove, onEnd, onReset, focus }: D
       event.preventDefault();
       (focus?.current ?? event.currentTarget).focus({ preventScroll: true });
       event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.setAttribute("data-held", "");
       drag.current = { x: event.clientX, from: width };
       onStart?.();
     },
@@ -94,6 +100,7 @@ export function Separator({
   less,
   more,
   onKey,
+  className,
   ...div
 }: Omit<ComponentProps<"div">, "onKeyDown"> & {
   readonly label: string;
@@ -133,6 +140,7 @@ export function Separator({
       aria-valuenow={now}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      className={className === undefined ? edgeClass : `${edgeClass} ${className}`}
       {...div}
     />
   );

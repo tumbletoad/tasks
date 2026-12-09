@@ -18,6 +18,8 @@ import {
   showsSpace,
   signIn,
   spaceSwitcher,
+  controlsAt,
+  inWindow,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 import { SCALES } from "../../apps/desktop/src/scale.ts";
@@ -28,45 +30,10 @@ const menuButton = (page: Page) => page.getByRole("button", { name: "Side menu" 
 const back = (page: Page) => page.getByRole("button", { name: "Back", exact: true });
 const forward = (page: Page) => page.getByRole("button", { name: "Forward", exact: true });
 
-/** The app's window as the page meets it: a bridge that does nothing asked of it here. */
-function inWindow(): void {
-  Object.assign(globalThis, {
-    ttasksDesktop: {
-      signIn: () => undefined,
-      restart: () => undefined,
-      onOpen: () => undefined,
-      onSettings: () => undefined,
-      onNotOpened: () => () => undefined,
-      scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
-      build: null,
-    },
-  });
-}
-
 /** The page in `theme`, its colours done moving: what a picture shows. */
 async function shown(page: Page, theme: string): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await atRest(page);
-}
-
-/**
- * The system's controls where `area` says, in CSS pixels: the room the root's rule gives each end of
- * the row, with these values where the system's `titlebar-area-*` would stand.
- */
-async function controlsAt(page: Page, area: { x: number; width: number }): Promise<void> {
-  await page.evaluate((made) => {
-    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
-    for (const name of ["--k-room-start", "--k-room-end"]) {
-      const declared = rules
-        .map((rule) => (rule instanceof CSSStyleRule ? rule.style.getPropertyValue(name) : ""))
-        .find((value) => value.includes("titlebar-area"));
-      if (declared === undefined) throw new Error(`no ${name} from titlebar-area-*`);
-      const value = declared
-        .replaceAll(/env\(titlebar-area-x[^)]*\)/g, `${String(made.x)}px`)
-        .replaceAll(/env\(titlebar-area-width[^)]*\)/g, `${String(made.width)}px`);
-      document.documentElement.style.setProperty(name, value);
-    }
-  }, area);
 }
 
 async function open(page: Page, world: World): Promise<void> {
@@ -302,47 +269,65 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     }
   });
 
-  test("in the window's least width a title typed in the top field shows whole, at every scale", async ({
+  test("in the window's least width a title typed in the top field shows whole, at every scale, beside the side panel's button", async ({
     page,
     world,
   }) => {
     await page.addInitScript(inWindow);
     await open(page, world);
     const field = page.getByRole("textbox", { name: "New task" });
-    for (const scale of SCALES) {
-      // The page's width in the least window at this scale, with Windows' caption buttons (138
-      // points) at its end.
-      const width = Math.floor(leastWidth(scale) / scale);
-      await page.setViewportSize({ width, height: 600 });
-      const area = { x: 0, width: width - 138 / scale };
-      await controlsAt(page, area);
-      await field.fill("Pay the rent");
-      // The title's width in the field's font, and the room the field shows text in.
-      const shows = await field.evaluate((input: HTMLInputElement) => {
-        const style = getComputedStyle(input);
-        const context = document.createElement("canvas").getContext("2d");
-        if (context === null) throw new Error("no canvas");
-        context.font = style.font;
-        const px = (value: string) => parseFloat(value);
-        return {
-          title: Math.ceil(context.measureText(input.value).width),
-          room: Math.floor(
-            input.getBoundingClientRect().width -
-              px(style.paddingInlineStart) -
-              px(style.paddingInlineEnd) -
-              px(style.borderInlineStartWidth) -
-              px(style.borderInlineEndWidth),
-          ),
-        };
-      });
-      const at = `${String(scale)}: ${JSON.stringify(shows)}`;
-      expect(shows.room, at).toBeGreaterThanOrEqual(100);
-      expect(shows.title, at).toBeLessThanOrEqual(shows.room);
-      await expect(page.getByRole("button", { name: "New task" })).toBeInViewport();
-      const add = await page.getByRole("button", { name: "New task" }).boundingBox();
-      // To the half pixel: the controls' width is a fraction at most scales.
-      expect((add?.x ?? Infinity) + (add?.width ?? 0), at).toBeLessThanOrEqual(area.width + 0.5);
-      await field.fill("");
+    const slot = page.locator('[data-slot="top-end"] button');
+    // With the side panel's button, then with a task in the panel: too narrow for the panel beside
+    // the list, the slot holds its one button.
+    for (const tabbed of [false, true]) {
+      if (tabbed) {
+        await page.setViewportSize({ width: 1400, height: 800 });
+        await page
+          .locator('main li[data-task] [data-part="title"]')
+          .first()
+          .click({ modifiers: ["ControlOrMeta"] });
+      }
+      for (const scale of SCALES) {
+        // The page's width in the least window at this scale, with Windows' caption buttons (138
+        // points) at its end.
+        const width = Math.floor(leastWidth(scale) / scale);
+        await page.setViewportSize({ width, height: 600 });
+        const area = { x: 0, width: width - 138 / scale };
+        await controlsAt(page, area);
+        await field.fill("Pay the rent");
+        // The title's width in the field's font, and the room the field shows text in.
+        const shows = await field.evaluate((input: HTMLInputElement) => {
+          const style = getComputedStyle(input);
+          const context = document.createElement("canvas").getContext("2d");
+          if (context === null) throw new Error("no canvas");
+          context.font = style.font;
+          const px = (value: string) => parseFloat(value);
+          return {
+            title: Math.ceil(context.measureText(input.value).width),
+            room: Math.floor(
+              input.getBoundingClientRect().width -
+                px(style.paddingInlineStart) -
+                px(style.paddingInlineEnd) -
+                px(style.borderInlineStartWidth) -
+                px(style.borderInlineEndWidth),
+            ),
+          };
+        });
+        const at = `${String(scale)}: ${JSON.stringify(shows)}`;
+        expect(shows.room, at).toBeGreaterThanOrEqual(100);
+        expect(shows.title, at).toBeLessThanOrEqual(shows.room);
+        await expect(page.getByRole("button", { name: "New task" })).toBeInViewport();
+        const add = await page.getByRole("button", { name: "New task" }).boundingBox();
+        await expect(slot).toHaveCount(1);
+        const end = await slot.last().boundingBox();
+        const start = await slot.first().boundingBox();
+        // To the half pixel: the controls' width is a fraction at most scales.
+        expect((add?.x ?? Infinity) + (add?.width ?? 0), at).toBeLessThanOrEqual(
+          (start?.x ?? 0) + 0.5,
+        );
+        expect((end?.x ?? Infinity) + (end?.width ?? 0), at).toBeLessThanOrEqual(area.width + 0.5);
+        await field.fill("");
+      }
     }
   });
 });

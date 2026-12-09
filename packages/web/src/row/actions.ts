@@ -30,9 +30,11 @@ interface RunFiles {
 export interface RowActions {
   /**
    * Shows the task in the view's window: a row's title, its tile while its session runs, or a link
-   * in the window, which the window follows. `rename`: with its title's editor open (F2).
+   * in the window, which the window follows. `rename`: with its title's editor open (F2). `panel`:
+   * as a tab of the side panel, the focus staying where it is (Ctrl+click, Ctrl+Enter). `window`:
+   * in the window, also when the panel shows it.
    */
-  readonly show: (task: Pick<TaskRow, "ref">, how?: "rename") => void;
+  readonly show: (task: Pick<TaskRow, "ref">, how?: "rename" | "panel" | "window") => void;
   /**
    * Open the task in an instance, with a note of the person's as the request when `carried` names
    * one: the receipt of the launch the

@@ -1012,7 +1012,8 @@
   }
 }
 
-@media (max-width: 1023px) {
+/* The width is the task's frame's: a window's, or the side panel's. */
+@container frame (max-width: 1023px) {
   .knowledge {
     margin: 0 0 14px;
   }

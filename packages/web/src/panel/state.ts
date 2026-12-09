@@ -1,0 +1,161 @@
+// What the side panel holds in a space: its tabs, the one shown, whether it is open and whether it
+// takes the main view's place. Kept for this browser per space, so a reload finds it as it was;
+// its width is kept once for the browser, as the side menu's. What is read back is untrusted
+// (another page served at this origin could have written it): each tab is read by its shape.
+import { useCallback, useMemo, useState } from "react";
+import { browserKept } from "../kept.ts";
+
+/** A task in the panel, by its reference; its title as it was last seen, for a tab not yet read. */
+export interface PanelTab {
+  readonly kind: "task";
+  readonly ref: string;
+  readonly title: string;
+}
+
+export interface PanelState {
+  readonly tabs: readonly PanelTab[];
+  /** The shown tab's reference. */
+  readonly shown: string | undefined;
+  readonly open: boolean;
+  /** It takes the main view's place. */
+  readonly wide: boolean;
+}
+
+const EMPTY: PanelState = { tabs: [], shown: undefined, open: false, wide: false };
+const REF = /^[A-Za-z0-9_-]{1,64}$/u;
+const TITLE_MAX = 300;
+
+const nameOf = (space: string) => `panel.${space}`;
+
+function tabOf(value: unknown): PanelTab | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { kind, ref, title } = value as Partial<Record<keyof PanelTab, unknown>>;
+  if (kind !== "task" || typeof ref !== "string" || !REF.test(ref)) return undefined;
+  return { kind, ref, title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref };
+}
+
+/** The panel as this browser kept it for `space`; an empty, hidden one when nothing fits. */
+export function readPanel(space: string): PanelState {
+  const value = browserKept.json(nameOf(space));
+  if (typeof value !== "object" || value === null) return EMPTY;
+  const { tabs, shown, open, wide } = value as Partial<Record<keyof PanelState, unknown>>;
+  const read = (Array.isArray(tabs) ? tabs : []).map(tabOf).filter((tab) => tab !== undefined);
+  const unique = read.filter((tab, i) => read.findIndex((t) => t.ref === tab.ref) === i);
+  return {
+    tabs: unique,
+    shown: unique.find((tab) => tab.ref === shown)?.ref ?? unique[0]?.ref,
+    open: open === true,
+    wide: wide === true && unique.length > 0,
+  };
+}
+
+/** What a person does to the panel. */
+export interface PanelMoves {
+  /** Shows `tab`, beside the one shown when it is new, and opens the panel. */
+  readonly add: (tab: PanelTab) => void;
+  readonly show: (ref: string) => void;
+  /** Closes a tab: the next one shows, else the one before it. */
+  readonly close: (ref: string) => void;
+  readonly closeOthers: (ref: string) => void;
+  readonly setOpen: (open: boolean) => void;
+  readonly setWide: (wide: boolean) => void;
+  /** A tab's task is known by a newer title. */
+  readonly rename: (ref: string, title: string) => void;
+}
+
+/** The panel of `space` and what changes it; each change is kept at once. */
+export function usePanelState(space: string): readonly [PanelState, PanelMoves] {
+  const [state, setState] = useState(() => ({ space, panel: readPanel(space) }));
+  // Another space has its own panel.
+  const panel = state.space === space ? state.panel : readPanel(space);
+  if (state.space !== space) setState({ space, panel });
+  const change = useCallback(
+    (next: (before: PanelState) => PanelState) => {
+      setState((known) => {
+        const before = known.space === space ? known.panel : readPanel(space);
+        const after = next(before);
+        if (after === before) return known;
+        browserKept.keep(nameOf(space), JSON.stringify(after));
+        return { space, panel: after };
+      });
+    },
+    [space],
+  );
+  const moves = useMemo<PanelMoves>(
+    () => ({
+      add: (tab) => {
+        change((before) => {
+          const known = before.tabs.some((t) => t.ref === tab.ref);
+          const at = before.tabs.findIndex((t) => t.ref === before.shown);
+          const tabs = known
+            ? before.tabs
+            : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)];
+          return { ...before, tabs, shown: tab.ref, open: true };
+        });
+      },
+      show: (ref) => {
+        change((before) =>
+          before.shown === ref || !before.tabs.some((t) => t.ref === ref)
+            ? before
+            : { ...before, shown: ref },
+        );
+      },
+      close: (ref) => {
+        change((before) => {
+          const at = before.tabs.findIndex((t) => t.ref === ref);
+          if (at < 0) return before;
+          const tabs = before.tabs.filter((t) => t.ref !== ref);
+          const shown = before.shown === ref ? (tabs[at] ?? tabs[at - 1])?.ref : before.shown;
+          return { ...before, tabs, shown, wide: before.wide && tabs.length > 0 };
+        });
+      },
+      closeOthers: (ref) => {
+        change((before) => {
+          const tabs = before.tabs.filter((t) => t.ref === ref);
+          return tabs.length === before.tabs.length ? before : { ...before, tabs, shown: ref };
+        });
+      },
+      setOpen: (open) => {
+        change((before) =>
+          before.open === open ? before : { ...before, open, wide: open && before.wide },
+        );
+      },
+      setWide: (wide) => {
+        change((before) =>
+          before.wide === wide || (wide && before.tabs.length === 0)
+            ? before
+            : { ...before, wide, open: before.open || wide },
+        );
+      },
+      rename: (ref, title) => {
+        change((before) =>
+          before.tabs.some((t) => t.ref === ref && t.title !== title)
+            ? { ...before, tabs: before.tabs.map((t) => (t.ref === ref ? { ...t, title } : t)) }
+            : before,
+        );
+      },
+    }),
+    [change],
+  );
+  return [panel, moves];
+}
+
+/** In CSS pixels: the narrowest a tab's task reads at, the usual, and the room the list keeps. */
+export const PANEL_LEAST = 400;
+export const PANEL_USUAL = 560;
+export const LIST_LEAST = 640;
+const WIDTH_NAME = "panel.width";
+
+/** The person's width for the panel, kept once for the browser. */
+export function usePanelWidth(): readonly [number, (width: number | undefined) => void] {
+  const [kept, setKept] = useState(() => {
+    const value = Number(browserKept.read(WIDTH_NAME));
+    return Number.isFinite(value) && value >= PANEL_LEAST ? Math.round(value) : PANEL_USUAL;
+  });
+  const set = useCallback((width: number | undefined) => {
+    const next = width === undefined ? PANEL_USUAL : Math.max(PANEL_LEAST, Math.round(width));
+    setKept(next);
+    browserKept.keep(WIDTH_NAME, width === undefined ? undefined : String(next));
+  }, []);
+  return [kept, set];
+}

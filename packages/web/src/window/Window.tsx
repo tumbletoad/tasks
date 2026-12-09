@@ -20,7 +20,7 @@ import {
 } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
-import { CrossIcon, ChevronIcon } from "../app/Icons.tsx";
+import { CrossIcon, ChevronIcon, PanelIcon, WindowIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useFocusReturn } from "../library/parts.tsx";
 import css from "./Window.module.css";
@@ -127,8 +127,12 @@ export function WindowOverlay({
       isOpen
       isDismissable
       isKeyboardDismissDisabled
+      // A click on the dim, or beside it on the side panel: under the modal the panel is inert, so
+      // the click lands on what holds it.
       shouldCloseOnInteractOutside={(element) =>
-        element.classList.contains(styles.overlay) && !typedAtPress.current
+        (element.classList.contains(styles.overlay) ||
+          element.contains(document.querySelector("aside[data-panel]"))) &&
+        !typedAtPress.current
       }
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -153,6 +157,12 @@ export function WindowOverlay({
   );
 }
 
+/** The frame's way to the other place it can stand, beside its Close. */
+export interface FrameMove {
+  readonly to: "panel" | "window";
+  readonly go: () => void;
+}
+
 export interface WindowFrameProps {
   /** Where the thing is, each part a link. */
   readonly path: ReactNode;
@@ -160,7 +170,10 @@ export interface WindowFrameProps {
   readonly back?: { readonly label: string; readonly go: () => void } | undefined;
   /** The window's own actions before Close: its tools, then a menu of the rare ones. */
   readonly menu?: ReactNode;
-  readonly onClose: () => void;
+  /** Where else the frame can stand: the side panel from a window, a window from the panel. */
+  readonly move?: FrameMove | undefined;
+  /** None in the panel, whose tabs close what they show. */
+  readonly onClose?: (() => void) | undefined;
   /** Before the heading, such as a check box. */
   readonly lead?: ReactNode;
   /** The heading: in a window, focus starts on it, and again when `id` changes. */
@@ -186,6 +199,7 @@ export function WindowFrame({
   path,
   back,
   menu,
+  move,
   onClose,
   lead,
   heading,
@@ -244,16 +258,30 @@ export function WindowFrame({
         </nav>
         <div className={styles.tools} data-part="window-tools">
           {menu === undefined ? null : <span className={styles.menu}>{menu}</span>}
-          <button
-            type="button"
-            className={styles.tool}
-            data-part="window-close"
-            aria-label={t("window.close")}
-            data-tip={t("window.closeTip")}
-            onClick={onClose}
-          >
-            <CrossIcon />
-          </button>
+          {move === undefined ? null : (
+            <button
+              type="button"
+              className={styles.tool}
+              data-part={move.to === "panel" ? "window-dock" : "window-undock"}
+              aria-label={t(move.to === "panel" ? "panel.dock" : "panel.undock")}
+              data-tip={t(move.to === "panel" ? "panel.dock" : "panel.undock")}
+              onClick={move.go}
+            >
+              {move.to === "panel" ? <PanelIcon /> : <WindowIcon />}
+            </button>
+          )}
+          {onClose === undefined ? null : (
+            <button
+              type="button"
+              className={styles.tool}
+              data-part="window-close"
+              aria-label={t("window.close")}
+              data-tip={t("window.closeTip")}
+              onClick={onClose}
+            >
+              <CrossIcon />
+            </button>
+          )}
         </div>
       </header>
       <div className={styles.title}>
@@ -281,6 +309,9 @@ export const windowShowing = (key: string): HTMLElement | null =>
 
 /** A tool button for the header, such as the menu's. */
 export const toolClass = styles.tool;
+
+/** What holds a frame outside a window: its grid. */
+export const frameClass = styles.frame;
 
 /** A form around a whole frame, its parts still the frame's own. */
 export const formClass = styles.form;

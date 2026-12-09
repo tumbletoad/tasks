@@ -1,12 +1,9 @@
-/* Centred in the top row: the field and its two buttons. */
+/* The field and its two buttons: the top row's centre column, which centres them (Shell.module.css). */
 .bar {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 520px;
-  margin-inline: auto;
   container: top-bar / inline-size;
 }
 
@@ -273,8 +270,9 @@
 
 /* Where the row is short of room (a narrow window, a large scale, the system's controls), Refresh
    goes first, then the field's `/` hint, so the field keeps room for a title a person can read. The
-   window's least width (apps/desktop/src/title-bar.ts) leaves it that room. */
-@container top-bar (width < 280px) {
+   window's least width (apps/desktop/src/title-bar.ts) leaves it that room. A phone's 390 px keeps
+   Refresh beside the side panel's button. */
+@container top-bar (width < 264px) {
   .refresh {
     display: none;
   }

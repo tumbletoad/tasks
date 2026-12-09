@@ -107,6 +107,21 @@ export const KEYMAP = [
     label: "keys.sideMenu",
     inFields: true,
   },
+  // T3 Code's keys for its right panel: Ctrl+Alt (Cmd+Option on macOS) and a letter.
+  {
+    id: "panel",
+    scope: "page",
+    keys: [{ key: "b", mod: true, alt: true }],
+    label: "keys.panel",
+    inFields: true,
+  },
+  {
+    id: "panel-wide",
+    scope: "page",
+    keys: [{ key: "e", mod: true, alt: true }],
+    label: "keys.panelWide",
+    inFields: true,
+  },
   // From a text field too, as a browser's keys go back from one.
   { id: "back", scope: "page", keys: [BACK], label: "keys.back", inFields: true },
   { id: "forward", scope: "page", keys: [FORWARD], label: "keys.forward", inFields: true },
@@ -125,6 +140,12 @@ export const KEYMAP = [
   // The title is a button: the browser opens and closes the task on Enter and Space.
   { id: "expand", scope: "list", keys: [{ key: "Enter" }, { key: " " }], label: "keys.expand" },
   { id: "rename", scope: "list", keys: [{ key: "F2" }], label: "keys.rename" },
+  {
+    id: "open-in-panel",
+    scope: "list",
+    keys: [{ key: "Enter", mod: true }],
+    label: "keys.openInPanel",
+  },
   // The row's menu, as a right click opens it: Windows' and Linux's keys for a context menu.
   {
     id: "menu",
@@ -201,6 +222,8 @@ export const isSingle = (binding: Binding): boolean =>
 /** What a key press is, as the map reads it (a DOM KeyboardEvent, or a test's object). */
 export interface KeyPress {
   readonly key: string;
+  /** The physical key: `KeyB` whatever the layout types there. */
+  readonly code?: string;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly altKey: boolean;
@@ -227,8 +250,23 @@ export function commandHeld(
   return MAC ? press.metaKey : press.ctrlKey || press.metaKey;
 }
 
+/**
+ * Whether `press` is `binding`, a letter with Ctrl and Alt (Cmd and Option on macOS). A layout that
+ * types a character on the letter's key with them (Option+B is ∫) still gives the key, except in a
+ * field outside macOS, where Ctrl+Alt is how such a layout types it (é on Ctrl+Alt+E).
+ */
+function matchesModAlt(press: KeyPress, binding: Binding, field: boolean): boolean {
+  if (!commandHeld(press) || !press.altKey || (MAC && press.ctrlKey)) return false;
+  if ((binding.shift === true) !== press.shiftKey) return false;
+  const key = press.key.toLowerCase();
+  if (key === binding.key) return true;
+  const typed = press.key.length === 1 && !/^[a-z]$/u.test(key);
+  return typed && press.code === `Key${binding.key.toUpperCase()}` && (MAC || !field);
+}
+
 /** Whether `press` is `binding`. */
-function matches(press: KeyPress, binding: Binding): boolean {
+function matches(press: KeyPress, binding: Binding, field: boolean): boolean {
+  if (binding.mod === true && binding.alt === true) return matchesModAlt(press, binding, field);
   const altGr = press.getModifierState?.("AltGraph") === true;
   const mod = commandHeld(press);
   // On macOS a press with Control is no command.
@@ -294,7 +332,7 @@ export function actionOf(
     if (action.scope !== scope) continue;
     for (const binding of action.keys) {
       if (binding.after !== undefined && binding.after !== after) continue;
-      if (!matches(press, binding)) continue;
+      if (!matches(press, binding, field)) continue;
       if (isSingle(binding) && (!singleKeys || field)) continue;
       if (field && action.inFields !== true) continue;
       return action.id as ActionId;
@@ -310,7 +348,7 @@ export function actionOf(
 export function is(press: KeyPress, id: ActionId): boolean {
   if (composing(press)) return false;
   const action = (KEYMAP as readonly KeyAction[]).find((a) => a.id === id);
-  return action?.keys.some((binding) => matches(press, binding)) ?? false;
+  return action?.keys.some((binding) => matches(press, binding, inField(press.target))) ?? false;
 }
 
 /** The actions a view offers: the page's, and those of the parts it shows. */

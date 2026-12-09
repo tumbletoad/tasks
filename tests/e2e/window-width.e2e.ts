@@ -250,8 +250,15 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     await widthIs(page, USUAL + 40);
     await page.keyboard.press("Home");
     await widthIs(page, LEAST);
+    // The narrow paddings follow the window's own width, not the browser window's.
+    const inset = () =>
+      dialog(page)
+        .locator('[data-part="window-main"]')
+        .evaluate((main) => getComputedStyle(main).paddingInlineStart);
+    expect(await inset()).toBe("52px");
     await page.keyboard.press("End");
     await widthIs(page, MOST);
+    expect(await inset()).toBe("56px");
     await expect(handle).toHaveAttribute("aria-valuemin", String(LEAST));
     await expect(handle).toHaveAttribute("aria-valuemax", String(MOST));
     await expect(handle).toHaveAttribute("aria-orientation", "vertical");
