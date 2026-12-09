@@ -131,12 +131,23 @@ export function pastedFiles(data: DataTransfer): File[] {
   if (lines.length === 0) return files;
   const names = new Set(files.map((file) => file.name));
   if (lines.every((line) => names.has(line))) return files;
-  const html = data.getData("text/html");
-  if (html === "") return [];
-  const body = new DOMParser().parseFromString(html, "text/html").body;
-  const onlyPicture = body.querySelector("img") !== null && body.textContent.trim() === "";
-  return onlyPicture ? files.filter((file) => file.type.startsWith("image/")) : [];
+  return onlyPicture(data.getData("text/html"))
+    ? files.filter((file) => file.type.startsWith("image/"))
+    : [];
 }
+
+/**
+ * Whether `html` shows a picture and no words, its tags, comments and styles aside. Read as text:
+ * the page takes no HTML into a parser of its own (its CSP requires Trusted Types).
+ */
+const onlyPicture = (html: string): boolean =>
+  /<img\b/iu.test(html) &&
+  html
+    .replace(
+      /<!--[\s\S]*?-->|<(style|script|title)\b[\s\S]*?<\/\1\s*>|<[^>]*>|&nbsp;|&#160;/giu,
+      "",
+    )
+    .trim() === "";
 
 /** The longest side of a picture's small copy: twice the bar's preview, for a sharp screen. */
 const THUMB_SIDE = 128;

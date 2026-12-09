@@ -360,8 +360,8 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     await expect(page).toHaveURL(`${world.origin}${view}?task=${ref}`);
 
     // Tab walks the window and stays in it: its title, the brief's Add, the chips, the
-    // description's Add, its source, the composer, the strip (one stop: the arrows walk it from
-    // Note to Run), then the header's reference, its tools, its menu and Close, and round again.
+    // description's Add, its source, the composer, the paperclip, the strip (one stop: the arrows
+    // walk it from Note to Run), then the header's reference, its tools, its menu and Close, and round again.
     // The description's Add comes with the task's detail, so the walk starts once it is there.
     await expect(dialog.locator('[data-part="add-context"]')).toBeVisible();
     const active = () =>
@@ -384,8 +384,8 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     expect(reached).toContain("button:status");
     expect(reached).toContain("a:Van rental");
     const composer = reached.indexOf("div:composer");
-    // After the field, the bar's tools: one stop, on the agent chip.
-    expect(reached[composer + 1]).toBe("button:agent");
+    // After the field, the paperclip, then the bar's tools: one stop, on the agent chip.
+    expect(reached.slice(composer + 1, composer + 3)).toEqual(["button:attach", "button:agent"]);
     expect(reached.indexOf("a:Van rental")).toBeLessThan(composer);
     expect(reached.indexOf("button:open")).toBeGreaterThan(reached.indexOf("button:area"));
     expect(reached.indexOf("button:copy")).toBeGreaterThan(reached.indexOf("button:open"));

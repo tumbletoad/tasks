@@ -7,7 +7,8 @@
 // half the window's height, then scrolls.
 //
 // Files come in three ways once `onFiles` is given: pasted, they stand where the caret was as
-// chips; dropped anywhere on the bar or picked with the clip, they stand above the text alone.
+// chips; dropped anywhere on the bar or picked with the clip, they stand above the text alone. The
+// clip leads the tools, after the text.
 import {
   forwardRef,
   useEffect,
@@ -175,46 +176,51 @@ export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(funct
       {...drops}
     >
       {above === undefined ? null : <div className={styles.above}>{above}</div>}
-      {onFiles === undefined ? null : (
-        <>
-          <button
-            type="button"
-            className={styles.attach}
-            data-part="attach"
-            aria-label={t("composer.attach")}
-            data-tip={t("composer.attach")}
-            onClick={() => picker.current?.click()}
-          >
-            <ClipIcon />
-          </button>
-          <input
-            ref={picker}
-            className={styles.pick}
-            type="file"
-            multiple
-            tabIndex={-1}
-            aria-hidden="true"
-            data-part="attach-picker"
-            onChange={(event) => {
-              add(event.currentTarget.files);
-              event.currentTarget.value = "";
-            }}
-          />
-        </>
-      )}
       <div ref={host} />
       {chips.map((chip) => {
         const file = known.get(chip.slot);
         if (file === undefined) return null;
         const name = shortName(file.name);
-        chip.dom.dataset["tip"] = name === file.name ? "" : file.name;
+        if (name === file.name) delete chip.dom.dataset["tip"];
+        else chip.dom.dataset["tip"] = file.name;
         return createPortal(
           <ChipFace name={name} size={sizeWords(file.size, t)} thumb={file.thumb} />,
           chip.dom,
           chip.id,
         );
       })}
-      {tools === undefined ? null : <div className={styles.tools}>{tools}</div>}
+      {onFiles === undefined && tools === undefined ? null : (
+        <div className={styles.tools}>
+          {onFiles === undefined ? null : (
+            <>
+              <button
+                type="button"
+                className={styles.attach}
+                data-part="attach"
+                aria-label={t("composer.attach")}
+                data-tip={t("composer.attach")}
+                onClick={() => picker.current?.click()}
+              >
+                <ClipIcon />
+              </button>
+              <input
+                ref={picker}
+                className={styles.pick}
+                type="file"
+                multiple
+                tabIndex={-1}
+                aria-hidden="true"
+                data-part="attach-picker"
+                onChange={(event) => {
+                  add(event.currentTarget.files);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </>
+          )}
+          {tools}
+        </div>
+      )}
     </div>
   );
 });

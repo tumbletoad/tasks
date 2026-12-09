@@ -4,7 +4,7 @@
 // `[](attachment:<slot>)` (files/attach.ts), and a text read in turns each such reference to a file
 // the bar holds back into its chip.
 import { Fragment, Schema, Slice, type Node } from "prosemirror-model";
-import { EditorState, Plugin, Selection, type Transaction } from "prosemirror-state";
+import { AllSelection, EditorState, Plugin, Selection, type Transaction } from "prosemirror-state";
 import { EditorView, type NodeView } from "prosemirror-view";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -116,12 +116,15 @@ const docOf = (text: string, known: ReadonlySet<number>): Node =>
 const put = (state: EditorState, content: Fragment): Transaction =>
   state.tr.replaceSelection(new Slice(content, 0, 0)).scrollIntoView();
 
-/** Backspace or Delete next to a chip takes the chip, as it would a letter. */
-const takeChip =
+/** Backspace or Delete: a selection goes whole, a chip beside the caret as a letter would. */
+const erase =
   (forward: boolean) =>
   (state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
     const { $from, empty } = state.selection;
-    if (!empty) return false;
+    if (!empty) {
+      dispatch?.(state.tr.deleteSelection().scrollIntoView());
+      return true;
+    }
     const node = forward ? $from.nodeAfter : $from.nodeBefore;
     if (fileOf(node) === undefined || node === null) return false;
     const from = forward ? $from.pos : $from.pos - node.nodeSize;
@@ -206,8 +209,12 @@ export class PromptEditor {
               "Mod-z": undo,
               "Shift-Mod-z": redo,
               "Mod-y": redo,
-              Backspace: takeChip(false),
-              Delete: takeChip(true),
+              "Mod-a": (state, dispatch) => {
+                dispatch?.(state.tr.setSelection(new AllSelection(state.doc)));
+                return true;
+              },
+              Backspace: erase(false),
+              Delete: erase(true),
               Enter: newLine,
               "Shift-Enter": newLine,
             }),

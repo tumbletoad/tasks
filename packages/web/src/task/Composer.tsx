@@ -447,9 +447,6 @@ function useField(owner: string, answers: () => number): Field {
   };
 
   const shown = shownFiles(text, bar.files);
-  /** The files as drawn now, for a press that waits. */
-  const files = useRef(bar.files);
-  files.current = bar.files;
   const outgoing = () => {
     const kept = readDraftFiles(space, owner);
     return {
@@ -461,7 +458,7 @@ function useField(owner: string, answers: () => number): Field {
   const empty = words === "" && shown.length === 0;
 
   const whenReady = (action: () => void) => {
-    const going = shownFiles(now.current, files.current);
+    const going = shownFiles(now.current, bar.now());
     if (going.some((file) => file.state === "uploading")) {
       setHeld(() => action);
       return;
@@ -517,6 +514,8 @@ function useField(owner: string, answers: () => number): Field {
         );
       }
       bar.remove(file.slot);
+      // The cross is gone with its file: the person goes on in the text.
+      field.current?.focus();
     },
     whenReady,
     outgoing,

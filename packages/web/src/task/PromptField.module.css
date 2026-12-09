@@ -1,7 +1,7 @@
 /*
- * One line at rest, a pill: the text, then the tools. The text's own width is that of its longest
- * line (the hidden copy's), so once it does not fit beside the tools it takes a row of its own and
- * the tools wrap under it. The radius is half the one-line height: a pill at rest, round corners
+ * One line at rest, a pill: the text, then the tools, the clip first. The text's own width is that of
+ * its longest line, so once it does not fit beside them it takes a row of its own and they wrap
+ * under it. The radius is half the one-line height: a pill at rest, round corners
  * when tall.
  */
 .bar {

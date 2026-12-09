@@ -99,6 +99,8 @@ function barFile(space: string, owner: string, file: DraftFile): BarFile {
 export interface Bar {
   /** Every file kept beside the draft, a pasted one whose chip went included. */
   readonly files: readonly BarFile[];
+  /** The files as they stand this moment, for what acts before the next drawing. */
+  readonly now: () => BarFile[];
   /**
    * Adds files, each uploaded at once: the slots they take, in their order. A file larger than a
    * file may be is not added: `tooLarge` hears its name.
@@ -145,6 +147,7 @@ export function useBar(
 
   return {
     files,
+    now: () => readDraftFiles(space, owner).map((file) => barFile(space, owner, file)),
     add: (list, inline) => {
       const now = readDraftFiles(space, owner);
       const added = list.filter(fits).map((bytes, i) => ({
