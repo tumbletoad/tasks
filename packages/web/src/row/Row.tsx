@@ -23,7 +23,7 @@ import { whoWords } from "../actor.ts";
 import type { Leaving } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
-import { is, modClick } from "../keys/keymap.ts";
+import { commandHeld, is } from "../keys/keymap.ts";
 import { useIntl } from "react-intl";
 import { aboveTitle, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { agentMarker } from "../task/runs.ts";
@@ -400,8 +400,8 @@ function RowView({
     return tip === undefined ? undefined : sayMsg(t, tip);
   };
   // With the command key held, beside the list in the side panel; the focus stays on the row.
-  const show = (click?: { readonly ctrlKey: boolean; readonly metaKey: boolean }) => {
-    actions.show(task, click !== undefined && modClick(click) ? "panel" : undefined);
+  const show = (click?: Parameters<typeof commandHeld>[0]) => {
+    actions.show(task, click !== undefined && commandHeld(click) ? "panel" : undefined);
   };
   // The title is corrected in the window, for typo fixes: only an open task's, the one kind the
   // service changes.

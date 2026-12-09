@@ -280,7 +280,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await body.locator('[data-part="pen"]').click();
     const box = page.locator('[data-part="text-edit"]');
     await box.fill("Oak wants oil once a year.");
-    await box.press("Control+Enter");
+    await box.press("ControlOrMeta+Enter");
     await expect(body).toContainText("Oak wants oil once a year.", { timeout: SLOW_MS });
 
     await page.locator('[data-part="versions-toggle"]').click();

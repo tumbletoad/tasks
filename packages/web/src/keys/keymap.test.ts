@@ -272,6 +272,9 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     expect(on("b", { ctrlKey: true })).toBeUndefined();
     expect(on("ArrowLeft", { altKey: true })).toBeUndefined();
     expect(on("ArrowRight", { altKey: true })).toBeUndefined();
+    // Ctrl+Enter where a field decides it itself (a reply, the new task's description) too.
+    expect(mac.commandHeld({ ctrlKey: false, metaKey: true })).toBe(true);
+    expect(mac.commandHeld({ ctrlKey: true, metaKey: false })).toBe(false);
   });
 
   test("[A7.3.12.panel.keys] the panel's Ctrl+Alt keys match as T3 Code matches them", async () => {
