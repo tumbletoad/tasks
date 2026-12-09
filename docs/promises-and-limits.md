@@ -46,7 +46,8 @@ lists only what is built; each section ends with its limits.
 
 - Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the Trash,
   removing a note, the words of any text, moves, setting questions aside, a new project, archiving,
-  and turning a task into a routine or back. Anything else you change back by doing it again.
+  turning a task into a routine or back, and a routine's pause, schedule and who does it. Anything
+  else you change back by doing it again.
 - Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
   are told who changed what, and that step leaves your history.
 - A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change

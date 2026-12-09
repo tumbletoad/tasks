@@ -384,6 +384,34 @@ export function useKeptTitles(space: string, task: string): readonly KeptTitle[]
   return kept;
 }
 
+/**
+ * The title of something new being typed: a subtask under a task, a page on a project, an area or
+ * the space. It belongs to the tab, so a window that closes, a frame that goes or a reload finds
+ * the field open again with its words.
+ */
+const newTitleName = (space: string, kind: "step" | "page", owner: string) =>
+  `new.${kind}.${space}.${owner}`;
+
+/** What this tab typed as the title of a new `kind` under `owner`, if it kept any. */
+export function readNewTitle(
+  space: string,
+  kind: "step" | "page",
+  owner: string,
+): string | undefined {
+  const typed = tabKept.read(newTitleName(space, kind, owner));
+  return typed !== undefined && typed.length <= TITLE_MAX ? typed : undefined;
+}
+
+/** Keeps the title being typed; empty or undefined lets it go. */
+export function keepNewTitle(
+  space: string,
+  kind: "step" | "page",
+  owner: string,
+  typed: string | undefined,
+): void {
+  tabKept.keep(newTitleName(space, kind, owner), typed === "" ? undefined : typed);
+}
+
 // A text being typed in place of a task's own: its brief, its description, or the words of a note or
 // a log entry. Each tab keeps its own, as for a title, under the text's part and the tab's name.
 // Words the service refused are kept apart, not saved, until the person copies or discards them:

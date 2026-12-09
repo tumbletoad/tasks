@@ -389,13 +389,6 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
     const routineMenu = menuOf(page, routineTitle);
     expect(await entriesOf(routineMenu)).toEqual(["Open", "-", "Status", "Skip"]);
-    const routineStatus = async (status: string) => {
-      const at = await item.boundingBox();
-      if (at === null) throw new Error("the routine is not on the screen");
-      await page.mouse.click(at.x + 240, at.y + at.height / 2, { button: "right" });
-      await press(routineMenu.getByRole("menuitem", { name: "Status" }));
-      await press(page.getByRole("menuitemradio", { name: status, exact: true }));
-    };
     await page.keyboard.press("Escape");
     // Paused by the keys alone: the routine moves to Paused, and the focus goes with it.
     await item.locator('[data-part="routine-open"]').focus();
@@ -412,7 +405,9 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await expect(
       paused.locator(`[data-ref="${routineRef}"] [data-part="routine-open"]`),
     ).toBeFocused();
-    await routineStatus("Active");
+    // Paused by a slip: the toast's Undo makes it Active again.
+    await expect(toast(page)).toHaveText("Paused");
+    await toastAction(page).click();
     await expect(paused.filter({ hasText: routineTitle })).toHaveCount(0, { timeout: SLOW_MS });
 
     const shoot = async (path: string, part: string, name: string, open: () => Promise<void>) => {

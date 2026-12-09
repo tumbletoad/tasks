@@ -411,8 +411,8 @@ function Results({ q }: ResultsProps) {
                     params={{ space: state.space?.id ?? "", project: node.id }}
                     className={rowStyles.row}
                     data-ref={node.id}
-                    onClick={() => {
-                      noteFollowed(node.id);
+                    onClick={(event) => {
+                      noteFollowed(event.currentTarget);
                     }}
                   >
                     <FoundProject node={node} />

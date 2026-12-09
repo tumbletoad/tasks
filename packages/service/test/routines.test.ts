@@ -258,30 +258,38 @@ describe("[S2.tree.routines.service] a routine a person does, through the reques
     expect(back).toMatchObject({ routine: { next: { date: "2026-12-26" }, entries: 2 } });
     await feed.caughtUp();
 
-    // Done, then its schedule changes: the Undo of that Done is kept back.
+    // Done, then its schedule changes: Undo takes back the schedule, and the Done's is kept back.
     expect(await said("done", { routine: ref })).toMatchObject({ next: { date: "2027-01-02" } });
     await said("change", { routine: ref, rule: "FREQ=WEEKLY;BYDAY=SU" });
+    expect(await call("history.undo", {})).toMatchObject({ result: "undone" });
+    expect(await call("task.get", { task: ref })).toMatchObject({
+      routine: { repeat: "Every Saturday", next: { date: "2027-01-02" } },
+    });
     const kept = await call("history.undo", {});
     expect(kept).toMatchObject({ result: "kept" });
     expect(await call("task.get", { task: ref })).toMatchObject({
-      routine: { repeat: "Every Sunday", entries: 3 },
+      routine: { repeat: "Every Saturday", entries: 3 },
     });
     await feed.caughtUp();
 
-    // Paused, it leaves the open times; resumed, it starts at the next time after now.
+    // Paused, it leaves the open times, and Undo makes it active again; resumed, it starts at the
+    // next time after now.
     on(36);
+    expect(await said("pause", { routine: ref })).toMatchObject({ state: "paused" });
+    expect(await call("history.undo", {})).toMatchObject({ result: "undone" });
+    expect((await feed.caughtUp())[0]).toMatchObject({ paused: false });
     expect(await said("pause", { routine: ref })).toMatchObject({ state: "paused" });
     expect((await feed.caughtUp())[0]).toMatchObject({ paused: true });
     on(40);
     expect(await said("resume", { routine: ref })).toMatchObject({
       state: "active",
-      next: { date: "2027-01-10" },
+      next: { date: "2027-01-09" },
     });
     await feed.caughtUp();
 
     // An extra time is logged without a due time and leaves the open time.
     expect(await said("extra", { routine: ref })).toMatchObject({
-      next: { date: "2027-01-10" },
+      next: { date: "2027-01-09" },
       entries: 4,
       last: { state: "done" },
     });

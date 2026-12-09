@@ -468,8 +468,8 @@ const routineToTask: Run = (tx, input) => {
   return { task: { id, ref: refText(tx, r["ref"]) } };
 };
 
-/** What the kind takes with it: the fields an Undo or a Redo of it writes back as they were kept. */
-const KIND_FIELDS = {
+/** The fields an Undo or a Redo writes back as they were kept: a task's that its kind took, a routine's. */
+const BACK_FIELDS = {
   tasks: ["due", "planned_for", "inbox"],
   routines: Object.keys(FIELDS.routines),
 } as const;
@@ -477,22 +477,23 @@ const KIND_FIELDS = {
 type Kept = Record<string, SqlValue | Record<string, SqlValue>>;
 
 /**
- * Undo or Redo of a "Repeat…" or a Stop repeating: the node's kind, and the fields that changed
- * with it, written back as they were kept, never by the rules of a new schedule. A routine's row a
- * task has stays paused, so nothing of it runs.
+ * Undo or Redo of a routine's change: a "Repeat…" or a Stop repeating (the node's kind), or a
+ * pause, a resume, a schedule or a doer, with the fields that changed with it written back as they
+ * were kept, never by the rules of a new schedule. A routine's row a task has stays paused, so
+ * nothing of it runs.
  */
-const routineKindBack: Run = (tx, input) => {
+const routineBack: Run = (tx, input) => {
   if (!tx.history) problem("VALIDATION_FAILED", "No command of that name", "command");
   persons(tx);
   const node = findNode(tx, input["node"]);
   if (node?.["kind"] !== "task" && node?.["kind"] !== "routine")
     return problem("NOT_FOUND", "The space has no such task", "node");
   const id = String(node["id"]);
-  const kind = input["kind"] as "task" | "routine";
+  const kind = (input["kind"] ?? node["kind"]) as "task" | "routine";
   // A task nested or with subtasks since, or in the Trash, stays a task: the step leaves the stack.
   // Its own kept state is written back as it was, a finished routine's included.
   if (kind === "routine" && node["kind"] === "task") fitsRoutine(tx, id);
-  tx.set("nodes", id, id, { kind });
+  if (kind !== node["kind"]) tx.set("nodes", id, id, { kind });
   const tasks = (input["tasks"] ?? {}) as Kept;
   if (Object.keys(tasks).length > 0) tx.set("tasks", id, id, tasks);
   const routines = (input["routines"] ?? {}) as Kept;
@@ -759,16 +760,15 @@ const oneRoutine: Check = (f) => {
 const isValue = (v: unknown): v is SqlValue =>
   v === null || typeof v === "string" || typeof v === "number";
 
-/** The node, its kind, and each field the kind took with it as it was kept: its columns' values. */
-const checkKindBack: Check = (f) => {
+/** The node, its kind when it changed, and each field that changed as it was kept: its columns' values. */
+const checkBack: Check = (f) => {
   required(f, "node");
-  required(f, "kind");
-  const kept = (entity: keyof typeof KIND_FIELDS) => (k: string) => {
+  const kept = (entity: keyof typeof BACK_FIELDS) => (k: string) => {
     const value = f.raw(k);
     if (typeof value !== "object" || value === null || Array.isArray(value))
       return f.fail("VALIDATION_FAILED", "Expected the fields as they were kept", k);
     for (const [field, was] of Object.entries(value)) {
-      const known = (KIND_FIELDS[entity] as readonly string[]).includes(field);
+      const known = (BACK_FIELDS[entity] as readonly string[]).includes(field);
       const columns: readonly string[] = known
         ? ((FIELDS[entity] as Record<string, readonly string[]>)[field] ?? [])
         : [];
@@ -778,7 +778,7 @@ const checkKindBack: Check = (f) => {
           !Array.isArray(was) &&
           Object.entries(was as object).every(([c, v]) => columns.includes(c) && isValue(v)));
       if (!known || !whole)
-        f.fail("VALIDATION_FAILED", "Not a field the kind takes", `${k}.${field}`);
+        f.fail("VALIDATION_FAILED", "Not a field Undo writes back", `${k}.${field}`);
     }
     return value;
   };
@@ -856,7 +856,7 @@ export const ROUTINES: Readonly<Record<string, Command>> = {
   "routine.finish": { check: oneRoutine, run: routineLifecycle(true) },
   "routine.reopen": { check: oneRoutine, run: routineLifecycle(false) },
   "routine.to_task": { check: oneRoutine, run: routineToTask },
-  "routine.kind_back": { check: checkKindBack, run: routineKindBack },
+  "routine.back": { check: checkBack, run: routineBack },
   "routine.entry": { check: checkEntry, run: routineEntry },
   "routine.claim": { check: checkClaim, run: routineClaim, poll: true },
 };
