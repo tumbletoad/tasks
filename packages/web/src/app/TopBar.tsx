@@ -637,7 +637,7 @@ export function TopBar({
           </kbd>
         )}
         {showPanel ? (
-          <div className={styles.panel} id="top-capture">
+          <div className={styles.panel} id="top-capture" data-surface="">
             {suggestions.length === 0 ? null : (
               <div className={styles.suggestions} role="group" aria-label={t("place.suggestions")}>
                 {suggestions.map((s) => (
