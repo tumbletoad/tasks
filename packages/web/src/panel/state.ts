@@ -6,12 +6,17 @@ import { useCallback, useMemo, useState } from "react";
 import { browserKept } from "../kept.ts";
 
 /** The kinds of thing a tab holds (kinds.tsx). */
-const PANEL_KEYS = ["task", "routine", "project", "page"] as const;
+const PANEL_KEYS = ["task", "routine", "project", "page", "activity", "agents"] as const;
 export type PanelKey = (typeof PANEL_KEYS)[number];
 
+/** Whether `name` (a view's, from the side menu) is a kind a tab can hold. */
+export const isPanelKey = (name: string): name is PanelKey =>
+  PANEL_KEYS.some((key) => key === name);
+
 /**
- * A thing in the panel, by its kind and reference (a project's: its ID); its title as it was last
- * seen, for a tab not yet read. References are one per space across kinds, so one names a tab.
+ * A thing in the panel, by its kind and reference (a project's: its ID; a view's: its name); its
+ * title as it was last seen, for a tab not yet read. References are one per space across kinds, so
+ * one names a tab.
  */
 export interface PanelTab {
   readonly kind: PanelKey;
@@ -41,10 +46,10 @@ const nameOf = (space: string) => `panel.${space}`;
 function tabOf(value: unknown): PanelTab | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { kind, ref, title, from, pen } = value as Partial<Record<keyof PanelTab, unknown>>;
-  const known = PANEL_KEYS.find((key) => key === kind);
-  if (known === undefined || typeof ref !== "string" || !REF.test(ref)) return undefined;
+  if (typeof kind !== "string" || !isPanelKey(kind)) return undefined;
+  if (typeof ref !== "string" || !REF.test(ref)) return undefined;
   return {
-    kind: known,
+    kind,
     ref,
     title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref,
     ...(typeof from === "string" && REF.test(from) ? { from } : {}),

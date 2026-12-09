@@ -1,8 +1,9 @@
 // The side panel: tasks a person keeps beside the list, each a tab, one shown. It stands below the
 // top bar at the page's end, its width the person's (dragged at its divider), until the list would
 // have less than its own room: then it takes the main view's place, as it does when maximised.
-// Only the shown tab's task is drawn: what is typed in it is kept for the task (unsent.ts), so a
-// tab that goes and comes back finds it. It never animates its width; what it shows fades in.
+// Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left.
+// What is typed in a task is kept for the task (unsent.ts), so a tab that goes and comes back finds
+// it. It never animates its width; what it shows fades in.
 //
 // The tabs are text, the shown one in ink over the accent's line. Arrows move between them, Enter
 // shows one, Delete closes it, and its menu (a right click, Shift+F10) offers Open as a window (or
@@ -59,9 +60,13 @@ const styles = classes(css, [
   "close",
   "line",
   "body",
+  "pane",
   "empty",
 ]);
 const shell = classes(shellCss, ["startButton"]);
+
+/** What a hidden tab's body reads of its thing: its tab shows the shown one's only. */
+const ignore = (): void => undefined;
 
 /** Where the panel stands in a page `viewport` wide, and how wide it is beside the main view. */
 export function panelLayout(
@@ -140,24 +145,25 @@ export function usePanelHost(
   // A tab's thing that became another kind (a task a routine, or back) shows as that kind, also
   // when it changed while its tab was not shown, or the page was away.
   const rows = useLive();
+  const t = useT();
   useEffect(() => {
     for (const tab of state.tabs) {
-      const kind = liveKind(rows, tab);
+      const kind = liveKind(rows, tab, t);
       if (kind !== tab.kind) keptMoves.change(tab.ref, { kind, pen: tab.pen });
     }
-  }, [rows, state.tabs, keptMoves]);
+  }, [rows, state.tabs, keptMoves, t]);
   const [backAsked, setBackAsked] = useState(0);
   const back = useCallback(() => {
     setBackAsked((n) => n + 1);
   }, []);
   const open = useCallback<Panel["open"]>(
     ({ kind, ref, title, from, pen }, focus) => {
-      const found = KINDS[kind].find(live.getState(), ref);
+      const found = KINDS[kind].find(live.getState(), ref, t);
       moves.add({ kind, ref, title: title ?? found?.title ?? ref, from, pen });
       // A panel in the main view's place hides the list: the person goes in with the task.
       if (focus || covers) setFocusAsked((n) => n + 1);
     },
-    [live, moves, covers],
+    [live, moves, covers, t],
   );
   const reveal = useCallback(() => {
     setPulse((n) => n + 1);
@@ -245,9 +251,9 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   const t = useT();
   const { state, mode } = host;
   const body = useRef<HTMLDivElement>(null);
-  // Asked for the focus: the shown tab's heading takes it once its thing is drawn, unless a part
-  // of it took the focus as it came (the pen of a page just made); an empty panel, or a thing not
-  // drawn within a second, takes it itself. A window that moved into the panel closes on its way
+  // Asked for the focus: the shown tab's heading (a view's: its scroll) takes it once its thing is
+  // drawn, unless a part of it took the focus as it came (the pen of a page just made); an empty
+  // panel, or a thing not drawn within a second, takes it itself. A window that moved into the panel closes on its way
   // back in the history, and gives the focus back as it goes: the panel takes it a frame after.
   useEffect(() => {
     if (host.focusAsked === 0) return;
@@ -261,11 +267,12 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         frame = requestAnimationFrame(find);
         return;
       }
-      const within = body.current;
+      const within =
+        body.current?.querySelector<HTMLElement>(":scope > [data-pane]") ?? body.current;
       const active = document.activeElement;
       if (within !== null && active !== within && within.contains(active)) return;
       const heading = within?.querySelector<HTMLElement>(
-        '[data-part="window-heading"], [data-part="page-heading"]',
+        '[data-part="window-heading"], [data-part="page-heading"], [data-panel-focus]',
       );
       if (heading !== null && heading !== undefined) {
         heading.focus({ preventScroll: true });
@@ -310,15 +317,16 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   now.current = { shown, shownItem };
   const toMain = useCallback(() => {
     const { shown: tab, shownItem: item } = now.current;
-    focusBack(tab, item ?? (tab && KINDS[tab.kind].find(live.getState(), tab.ref)));
-  }, [live]);
+    focusBack(tab, item ?? (tab && KINDS[tab.kind].find(live.getState(), tab.ref, t)));
+  }, [live, t]);
   // Asked for it: after the render that lets the main view take the focus again.
   useEffect(() => {
     if (host.backAsked > 0) toMain();
   }, [host.backAsked, toMain]);
   const outside = useOutside(host);
   if (mode === "hidden") return null;
-  const Body = shown === undefined ? undefined : KINDS[shown.kind].Body;
+  // The shown tab's body, and those of kinds kept drawn while hidden, each in its own pane.
+  const drawn = state.tabs.filter((tab) => tab === shown || KINDS[tab.kind].kept === true);
   return (
     <aside
       className={styles.panel}
@@ -361,22 +369,34 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         aria-label={shown?.title ?? t("panel.label")}
         data-part="panel-body"
       >
-        {shown === undefined || Body === undefined ? (
+        {shown === undefined ? (
           <p className={styles.empty} data-part="panel-empty">
             {t("panel.empty", { mod: isMac() ? "⌘" : "Ctrl" })}
           </p>
-        ) : (
-          <InPanel value={shown}>
-            <Body
-              key={`${shown.kind}:${shown.ref}`}
-              tab={shown}
-              onRead={onRead}
-              out={() => {
-                outside(shown);
-              }}
-            />
-          </InPanel>
-        )}
+        ) : null}
+        {drawn.map((tab) => {
+          const Body = KINDS[tab.kind].Body;
+          const here = tab === shown;
+          return (
+            <div
+              key={`${tab.kind}:${tab.ref}`}
+              className={styles.pane}
+              tabIndex={-1}
+              data-pane={here ? "" : undefined}
+              inert={!here}
+            >
+              <InPanel value={tab}>
+                <Body
+                  tab={tab}
+                  onRead={here ? onRead : ignore}
+                  out={() => {
+                    outside(tab);
+                  }}
+                />
+              </InPanel>
+            </div>
+          );
+        })}
       </div>
     </aside>
   );
@@ -472,7 +492,7 @@ function Tab({
   const live = useLive();
   const { moves } = host;
   const kind = KINDS[tab.kind];
-  const inLive = useMemo(() => kind.find(live, tab.ref), [kind, live, tab.ref]);
+  const inLive = useMemo(() => kind.find(live, tab.ref, t), [kind, live, tab.ref, t]);
   const item = read ?? inLive;
   const title = item?.title ?? tab.title;
   // A title changed since the tab was made is the tab's from now on.
@@ -507,11 +527,20 @@ function Tab({
       active === document.body ||
       button.current?.closest("aside")?.contains(active) === true;
     moves.close(tab.ref);
-    if (inside) {
-      requestAnimationFrame(() => {
-        focusBack(tab, item);
-      });
+    if (!inside) return;
+    // Standing in the main view's place, the panel keeps the focus while a tab is left, and gives
+    // the main view back with the last.
+    if (host.mode === "cover") {
+      if (host.state.tabs.length > 1) host.enter();
+      else {
+        host.leave();
+        host.back();
+      }
+      return;
     }
+    requestAnimationFrame(() => {
+      focusBack(tab, item);
+    });
   };
   return (
     <div

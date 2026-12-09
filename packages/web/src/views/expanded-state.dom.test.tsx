@@ -120,7 +120,7 @@ interface GetInput {
   readonly sections?: readonly string[];
 }
 
-let container: HTMLDivElement;
+let container: HTMLElement;
 let root: Root;
 let live: Live;
 let api: Api;
@@ -180,7 +180,9 @@ beforeEach(() => {
     onSignedOut: () => undefined,
     frames: new FakeFrames(),
   });
-  container = document.createElement("div");
+  // The main view, as the shell names it.
+  container = document.createElement("main");
+  container.id = "main";
   document.body.append(container);
   root = createRoot(container);
 });

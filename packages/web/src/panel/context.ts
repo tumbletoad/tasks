@@ -81,7 +81,9 @@ export const InPanel = createContext<PanelTab | undefined>(undefined);
 /**
  * Opens a thing in the panel where the person asks for it there (`"panel"`: the command key, a
  * menu's "Open in the side panel"), and from inside the panel, as a tab beside the one the link
- * stands in. Says whether the panel took it; else the thing opens its own way.
+ * stands in. From the main view the focus stays where it is; from a tab, whose body the new one
+ * takes the place of, it goes into the new tab. Says whether the panel took it; else the thing
+ * opens its own way.
  */
 export function usePanelOpen(): (thing: PanelThing, how?: "panel" | "window") => boolean {
   // Read when a link is followed: the way stays one function while the panel changes.
@@ -93,9 +95,9 @@ export function usePanelOpen(): (thing: PanelThing, how?: "panel" | "window") =>
     (thing, how) => {
       const now = panel.current;
       if (now === undefined || how === "window") return false;
-      if (how === "panel") now.open(here === undefined ? thing : { ...thing, from: here }, false);
-      else if (here === undefined) return false;
-      else now.open({ ...thing, from: here }, true);
+      if (here !== undefined) now.open({ ...thing, from: here }, true);
+      else if (how === "panel") now.open(thing, false);
+      else return false;
       return true;
     },
     [here],
