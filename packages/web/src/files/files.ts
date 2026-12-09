@@ -39,7 +39,7 @@ const kept = new WeakMap<Api, Map<string, Kept>>();
  */
 export function fileBlob(api: Api, id: string, type: string): Promise<Blob> {
   let tab = kept.get(api);
-  if (tab === undefined) kept.set(api, (tab = new Map()));
+  if (tab === undefined) kept.set(api, (tab = new Map<string, Kept>()));
   const known = tab.get(id);
   if (known !== undefined) {
     // The newest read goes last: the oldest is let go first.

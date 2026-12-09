@@ -35,10 +35,10 @@ const styles = classes(css, [
 ]);
 
 /** A file's size in the page's words: "189 KB". */
-export function sizeWords(bytes: number, t: Translate): string {
-  if (bytes < 1000) return t("files.bytes", { n: bytes });
-  if (bytes < 1_000_000) return t("files.kb", { n: Math.round(bytes / 1000) });
-  return t("files.mb", { n: Math.round(bytes / 100_000) / 10 });
+function sizeWords(bytes: number, t: Translate): string {
+  if (bytes < 1000) return t("attached.bytes", { n: bytes });
+  if (bytes < 1_000_000) return t("attached.kb", { n: Math.round(bytes / 1000) });
+  return t("attached.mb", { n: Math.round(bytes / 100_000) / 10 });
 }
 
 type Read =
@@ -85,7 +85,7 @@ function useSave(file: EntryFile, lost?: () => void): () => void {
       },
       (error: unknown) => {
         if (lost !== undefined && isLost(error)) lost();
-        else say(t("files.failed", { name: file.name }));
+        else say(t("attached.failed", { name: file.name }));
       },
     );
   };
@@ -98,7 +98,7 @@ function Lost({ file }: { readonly file: EntryFile }) {
     <span className={`${styles.chip} ${styles.lost}`} data-part="file" data-lost="">
       <FileIcon />
       <span dir="auto">{file.name}</span>
-      <span className={styles.size}>{t("files.lost")}</span>
+      <span className={styles.size}>{t("attached.lost")}</span>
     </span>
   );
 }
@@ -123,7 +123,7 @@ function SaveChip({ file }: { readonly file: EntryFile }) {
       type="button"
       className={styles.chip}
       data-part="file"
-      aria-label={t("files.save", { name: file.name, size: sizeWords(file.size, t) })}
+      aria-label={t("attached.save", { name: file.name, size: sizeWords(file.size, t) })}
       onClick={save}
     >
       <FileIcon />
@@ -145,7 +145,7 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
         className={styles.chip}
         data-part="file"
         data-image=""
-        aria-label={t("files.show", { name: file.name, size: sizeWords(file.size, t) })}
+        aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
         onClick={() => {
           setOpen(true);
         }}
@@ -181,7 +181,7 @@ function Preview({ file }: { readonly file: EntryFile }) {
       <button
         type="button"
         className={styles.frame}
-        aria-label={t("files.show", { name: file.name, size: sizeWords(file.size, t) })}
+        aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
         onClick={() => {
           setOpen(true);
         }}
@@ -189,7 +189,7 @@ function Preview({ file }: { readonly file: EntryFile }) {
         {read.state === "read" ? <img src={read.url} alt="" draggable={false} /> : <FileIcon />}
       </button>
       <figcaption className={styles.caption} dir="auto">
-        {t("files.named", { name: file.name, size: sizeWords(file.size, t) })}
+        {t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
       </figcaption>
       {open ? (
         <PictureView
@@ -250,9 +250,9 @@ function PictureView({
             <span className={styles.size}>{sizeWords(file.size, t)}</span>
             <Button className={styles.act} isDisabled={read.state !== "read"} onPress={save}>
               <SaveIcon />
-              {t("files.saveButton")}
+              {t("attached.saveButton")}
             </Button>
-            <Button className={styles.act} aria-label={t("files.close")} onPress={onClose}>
+            <Button className={styles.act} aria-label={t("attached.close")} onPress={onClose}>
               <CrossIcon />
             </Button>
           </div>
@@ -260,7 +260,7 @@ function PictureView({
             <img className={styles.big} src={read.url} alt={file.name} />
           ) : read.state === "reading" ? null : (
             <p className={styles.said} role="status">
-              {read.state === "lost" ? t("files.lostLong") : t("files.unread")}
+              {read.state === "lost" ? t("attached.lostLong") : t("attached.unread")}
               {read.state === "failed" ? (
                 <Button
                   className={styles.act}
@@ -268,7 +268,7 @@ function PictureView({
                     setRound((n) => n + 1);
                   }}
                 >
-                  {t("files.again")}
+                  {t("attached.again")}
                 </Button>
               ) : null}
             </p>

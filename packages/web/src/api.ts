@@ -12,7 +12,6 @@ import { httpHeader } from "@ttasks/brand";
 import { createClient, type Client } from "@ttasks/contracts/generated/client.ts";
 import type { AboutBuild, AboutView } from "@ttasks/contracts/about";
 import type { LastUsed, RunOptions, RunPermission } from "@ttasks/contracts/runs";
-import type { EntryFile } from "./files/files.ts";
 import { TOKEN_SHAPE } from "./stored.ts";
 
 /** The headers the service reads (its http/app.ts): names from the identifier, never a display name. */
@@ -75,7 +74,12 @@ export interface Run {
   /** On a project or the space: its question still waits for the person, as the service decides. */
   readonly waits?: true;
   /** The files the person attached to the request, which `asked` names by their IDs. */
-  readonly files?: readonly EntryFile[];
+  readonly files?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly type: string;
+    readonly size: number;
+  }[];
 }
 
 /** The states a launch's record moves through. */

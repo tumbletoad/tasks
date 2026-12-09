@@ -179,7 +179,8 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
       await Promise.resolve();
     });
     await settle();
-    expect(saved).toEqual([{ name: "request-rules.pdf", href: expect.stringMatching(/^blob:/u) }]);
+    expect(saved.map((one) => one.name)).toEqual(["request-rules.pdf"]);
+    expect(saved[0]?.href).toMatch(/^blob:/u);
   });
 
   test("a file the space lost shows by its name as not available and opens nothing", async () => {
