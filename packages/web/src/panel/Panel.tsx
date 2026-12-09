@@ -250,9 +250,10 @@ function useOutside(host: ReturnType<typeof usePanelHost>): (tab: PanelTab) => v
   const router = useRouter();
   const { live } = useContext(Session);
   return (tab) => {
+    const out = KINDS[tab.kind].outside;
+    if (out === undefined) return;
     host.moves.close(tab.ref);
     if (tab.from !== undefined) host.moves.show(tab.from);
-    const out = KINDS[tab.kind].outside;
     if ("main" in out) {
       void router.navigate({ href: out.main(live.spaceId ?? "", tab.ref) }).then(() => {
         host.toMain();
@@ -598,7 +599,7 @@ function Tab({
           moves.show(tab.ref);
         }}
       >
-        {item?.mark ?? plainMark}
+        {item?.mark ?? KINDS[tab.kind].mark ?? plainMark}
         <span className={styles.name} dir="auto">
           {title}
         </span>
@@ -627,16 +628,20 @@ function Tab({
           label={title}
           onClose={menu.close}
           entries={[
-            {
-              kind: "action",
-              id: "out",
-              text: t("main" in kind.outside ? "panel.toMain" : "panel.undock"),
-              part: "main" in kind.outside ? "menu-main" : "menu-window",
-              run: () => {
-                outside(tab);
-              },
-            },
-            { kind: "line" },
+            ...(kind.outside === undefined
+              ? []
+              : ([
+                  {
+                    kind: "action",
+                    id: "out",
+                    text: t("main" in kind.outside ? "panel.toMain" : "panel.undock"),
+                    part: "main" in kind.outside ? "menu-main" : "menu-window",
+                    run: () => {
+                      outside(tab);
+                    },
+                  },
+                  { kind: "line" },
+                ] as const)),
             {
               kind: "action",
               id: "close",

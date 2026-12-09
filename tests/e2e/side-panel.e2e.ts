@@ -4,6 +4,8 @@
 // takes the view's place, nothing typed lost on the way, and Activity and Agents as tabs.
 // Pictures in Sumi and Washi at 1,920 and 1,280 px and a narrow window. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { rmSync } from "node:fs";
+import { png, written } from "./files.ts";
 import { test } from "./fixture.ts";
 import {
   atRest,
@@ -1341,5 +1343,141 @@ test.describe("[A7.3.12.panel.library] the Library and the side menu's projects 
     await expect(panel(page)).toHaveCount(0);
     await toggle(page).click();
     await expect(heading(finished)).toBeFocused({ timeout: SLOW_MS });
+  });
+});
+
+/** The shop's notes: Markdown with a script that must stay words. */
+const shopNotes = [
+  "# Fixture shop notes",
+  "",
+  "The **bench** is oiled each Friday, the plane after each use.",
+  "",
+  '<script>document.title = "ran"</script>',
+  "",
+  "- Fixture plane",
+  "- Fixture chisel",
+  "",
+].join("\n");
+const shopLog = "09:14 Fixture the oak arrived\n09:15 Fixture the bench was cleared\n";
+/** A sketch of the bench on paper: ink lines and a seal-red box. */
+const benchSketch = png(480, 300, (x, y) => {
+  if (
+    (x > 120 && x < 360 && (y === 90 || y === 210)) ||
+    ((x === 120 || x === 360) && y > 90 && y < 210)
+  ) {
+    return [60, 52, 44];
+  }
+  if (x > 200 && x < 280 && y > 130 && y < 170) return [178, 74, 58];
+  return [236, 230, 216];
+});
+
+/** A task of the test's own whose note carries `files`, written for the note and removed after. */
+async function filedTask(
+  world: World,
+  tree: Tree,
+  name: string,
+  files: Readonly<Record<string, Buffer>>,
+): Promise<string> {
+  const ref = await ownTask(world, tree, name);
+  const { folder, path } = written(files);
+  await world.op(tree.id, "entry.add", {
+    task: ref,
+    kind: "note",
+    text: "Fixture the shop's files.",
+    files: Object.values(path),
+  });
+  rmSync(folder, { recursive: true });
+  return ref;
+}
+
+const fileChip = (scope: Locator, name: string): Locator =>
+  scope.locator('[data-part="file"]:not([data-image])', { hasText: name });
+const pictureOf = (scope: Locator, name: string): Locator =>
+  scope.locator('figure[data-part="file"]', { hasText: name }).locator("button");
+const fileTab = (page: Page, name: string): Locator =>
+  panel(page).locator('[data-part="panel-file"]', {
+    has: page.locator(`[aria-label="${name}"]`),
+  });
+
+test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () => {
+  test("Markdown, text and a picture open beside the work by the command key, its Enter and the chip's menu, and by a plain click from a tab in the panel; a picture's plain click shows it large everywhere; any other file has no way in; nothing in a file runs", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    const ref = await filedTask(world, tree, "Fixture oil the bench", {
+      "shop-notes.md": Buffer.from(shopNotes),
+      "shop.log": Buffer.from(shopLog),
+      "fixtures.zip": Buffer.from("PK\u0005\u0006" + "\0".repeat(18), "latin1"),
+      "bench.png": benchSketch,
+    });
+    await worktop(page, world, 1440);
+    await title(page, ref).click();
+    const window = taskWindow(page, ref);
+    await threadDrawn(window);
+    const menuEntry = (name: string) => page.getByRole("menuitem", { name, exact: true });
+
+    // Markdown by the command key: drawn as a page's words, its script only words.
+    await fileChip(window, "shop-notes.md").click({ modifiers: ["ControlOrMeta"] });
+    const notes = fileTab(page, "shop-notes.md");
+    await expect(notes.getByRole("heading", { name: "Fixture shop notes" })).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    await expect(notes).toContainText('<script>document.title = "ran"</script>');
+    await expect(notes.locator("script")).toHaveCount(0);
+    expect(await page.title()).not.toBe("ran");
+    await expect(tabs(page)).toHaveCount(1);
+
+    // Text by the command key's Enter on the focused chip.
+    await fileChip(window, "shop.log").focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const log = fileTab(page, "shop.log");
+    await expect(log.locator("pre")).toHaveText(shopLog, { timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(2);
+
+    // A picture: a plain click shows it large; its menu, by the keys, puts it beside the work.
+    await pictureOf(window, "bench.png").click();
+    await expect(page.locator('[data-part="picture-view"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-part="picture-view"]')).toHaveCount(0);
+    await pictureOf(window, "bench.png").press("Shift+F10");
+    await expect(menuEntry("Show")).toBeVisible();
+    await menuEntry("Open in the side panel").press("Enter");
+    const bench = fileTab(page, "bench.png");
+    await expect(bench.getByRole("img", { name: "bench.png" })).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(3);
+
+    // Any other file only saves: no menu of ours, no tab.
+    await fileChip(window, "fixtures.zip").press("Shift+F10");
+    await expect(menuEntry("Open in the side panel")).toHaveCount(0);
+
+    // A file's tab: Save gives the whole file under its name; its menu has no place outside.
+    await page.keyboard.press("Escape");
+    await expect(window).toHaveCount(0);
+    await tabs(page).nth(1).click();
+    const saved = page.waitForEvent("download");
+    await log.locator('[data-part="file-save"]').click();
+    expect((await saved).suggestedFilename()).toBe("shop.log");
+    await tabs(page).nth(1).click({ button: "right" });
+    await expect(menuEntry("Close")).toBeVisible();
+    await expect(page.locator('[data-part="menu-main"], [data-part="menu-window"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // From the task in a tab of the panel, a plain click reads a file beside it with the focus,
+    // and a picture still shows large.
+    const shown = await intoPanel(page, ref);
+    await tab(page, ref).click({ button: "right" });
+    await menuEntry("Close the others").press("Enter");
+    await expect(tabs(page)).toHaveCount(1);
+    await fileChip(shown, "shop.log").click();
+    await expect(log.locator("pre")).toHaveText(shopLog, { timeout: SLOW_MS });
+    await expect(log.getByLabel("shop.log")).toBeFocused();
+    await expect(tabs(page)).toHaveCount(2);
+    await tabs(page).first().click();
+    await pictureOf(shown, "bench.png").click();
+    await expect(page.locator('[data-part="picture-view"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await violations(page)).toEqual([]);
   });
 });

@@ -2,17 +2,29 @@
 // large over the page, and any other file as a chip that saves it. A chip also stands where the
 // entry's text names a file (markdown.tsx). A picture is read once it comes near the screen. A file
 // the space lost shows by name as not available and opens nothing.
-import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as KeyEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { fileReferences } from "@ttasks/contracts/file-references";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { ContextMenu, useRowMenu } from "../app/ContextMenu.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { CrossIcon, FileIcon, SaveIcon } from "../app/Icons.tsx";
 import { Session } from "../context.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
+import { is } from "../keys/keymap.ts";
+import { linkWay, usePanel, usePanelOpen } from "../panel/context.ts";
 import { dimMotion } from "../theme/motion.ts";
 import css from "./Files.module.css";
-import { isLost, isPicture, readFile, saveBlob, type EntryFile } from "./files.ts";
+import { isLost, isPicture, panelView, readFile, saveBlob, type EntryFile } from "./files.ts";
 
 const styles = classes(css, [
   "strip",
@@ -124,6 +136,81 @@ function useSave(file: EntryFile, lost?: () => void): () => void {
   };
 }
 
+/**
+ * A file's ways into the side panel, where it reads there: the command key's click and Enter, and
+ * its menu by a right click or the keys. A plain click does `own` (shows a picture large, saves any
+ * other file), but in a tab of the panel Markdown and text open beside it, as a link there does.
+ */
+function useToPanel(
+  file: EntryFile,
+  home: RefObject<HTMLElement | null>,
+  own: () => void,
+  save: () => void,
+): { readonly props: object; readonly menu: ReactNode } {
+  const t = useT();
+  const panel = usePanel();
+  const open = usePanelOpen();
+  const menu = useRowMenu(home);
+  const view = panelView(file);
+  if (panel === undefined || view === undefined) return { props: { onClick: own }, menu: null };
+  const thing = { kind: "file", ref: file.id, title: file.name } as const;
+  const toPanel = () => {
+    open(thing, "panel");
+  };
+  return {
+    props: {
+      ...menu.rowProps,
+      onClick: (event: MouseEvent) => {
+        const way = linkWay(event, true);
+        if (way === "panel") toPanel();
+        else if (way !== "own" || view === "picture" || !open(thing)) own();
+      },
+      onKeyDown: (event: KeyEvent<HTMLElement>) => {
+        if (is(event.nativeEvent, "open-in-panel")) {
+          event.preventDefault();
+          toPanel();
+        } else menu.rowProps.onKeyDown(event);
+      },
+    },
+    menu:
+      menu.at === undefined ? null : (
+        <ContextMenu
+          at={menu.at}
+          home={home}
+          label={file.name}
+          onClose={menu.close}
+          entries={[
+            ...(view === "picture"
+              ? [
+                  {
+                    kind: "action",
+                    id: "show",
+                    text: t("file.show"),
+                    part: "menu-show",
+                    run: own,
+                  } as const,
+                ]
+              : []),
+            {
+              kind: "action",
+              id: "panel",
+              text: t("panel.dock"),
+              part: "menu-panel",
+              run: toPanel,
+            },
+            {
+              kind: "action",
+              id: "save",
+              text: t("attached.saveButton"),
+              part: "menu-save",
+              run: save,
+            },
+          ]}
+        />
+      ),
+  };
+}
+
 /** The class of a file's chip, for a chip drawn in a place of its own. */
 export const chipClass = styles.chip;
 
@@ -168,7 +255,8 @@ function Lost({ file }: { readonly file: EntryFile }) {
 
 /**
  * A file as a chip: its icon, name and size. A picture shows a small copy of itself and opens
- * large; any other file is saved under its name, as the browser saves a download.
+ * large; any other file is saved under its name, as the browser saves a download. One that reads
+ * in the side panel also goes there (`useToPanel`).
  */
 export function FileChip({ file }: { readonly file: EntryFile }) {
   return isPicture(file) ? <PictureChip file={file} /> : <SaveChip file={file} />;
@@ -176,21 +264,27 @@ export function FileChip({ file }: { readonly file: EntryFile }) {
 
 function SaveChip({ file }: { readonly file: EntryFile }) {
   const t = useT();
+  const chip = useRef<HTMLButtonElement>(null);
   const [lost, setLost] = useState(false);
   const save = useSave(file, () => {
     setLost(true);
   });
+  const ways = useToPanel(file, chip, save, save);
   if (lost) return <Lost file={file} />;
   return (
-    <button
-      type="button"
-      className={styles.chip}
-      data-part="file"
-      aria-label={t("attached.save", { name: file.name, size: sizeWords(file.size, t) })}
-      onClick={save}
-    >
-      <ChipFace name={file.name} size={sizeWords(file.size, t)} />
-    </button>
+    <>
+      <button
+        ref={chip}
+        type="button"
+        className={styles.chip}
+        data-part="file"
+        aria-label={t("attached.save", { name: file.name, size: sizeWords(file.size, t) })}
+        {...ways.props}
+      >
+        <ChipFace name={file.name} size={sizeWords(file.size, t)} />
+      </button>
+      {ways.menu}
+    </>
   );
 }
 
@@ -200,6 +294,14 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
   const read = useFileUrl(file, useSeen(chip));
   const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState(false);
+  const ways = useToPanel(
+    file,
+    chip,
+    () => {
+      setOpen(true);
+    },
+    useSave(file),
+  );
   if (read.state === "lost") return <Lost file={file} />;
   return (
     <>
@@ -210,9 +312,7 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
         data-part="file"
         data-image=""
         aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
-        onClick={() => {
-          setOpen(true);
-        }}
+        {...ways.props}
       >
         <ChipFace
           name={file.name}
@@ -223,6 +323,7 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
           }}
         />
       </button>
+      {ways.menu}
       {open ? (
         <PictureView
           file={file}
@@ -239,19 +340,27 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
 function Preview({ file }: { readonly file: EntryFile }) {
   const t = useT();
   const frame = useRef<HTMLElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const read = useFileUrl(file, useSeen(frame));
   const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState(false);
+  const ways = useToPanel(
+    file,
+    button,
+    () => {
+      setOpen(true);
+    },
+    useSave(file),
+  );
   if (read.state === "lost") return <Lost file={file} />;
   return (
     <figure ref={frame} className={styles.picture} data-part="file" data-image="">
       <button
+        ref={button}
         type="button"
         className={styles.frame}
         aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
-        onClick={() => {
-          setOpen(true);
-        }}
+        {...ways.props}
       >
         {read.state === "read" && !broken ? (
           <img
@@ -271,6 +380,7 @@ function Preview({ file }: { readonly file: EntryFile }) {
           ? t("attached.namedBroken", { name: file.name })
           : t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
       </figcaption>
+      {ways.menu}
       {open ? (
         <PictureView
           file={file}
