@@ -70,6 +70,7 @@ export function WindowOverlay({
   name,
   onClose,
   fit = false,
+  oneColumn = false,
   children,
 }: {
   readonly label: string;
@@ -79,6 +80,8 @@ export function WindowOverlay({
   readonly onClose: () => void;
   /** As tall as what it holds, up to a task window's height: a thing still being written. */
   readonly fit?: boolean;
+  /** No properties beside the text: the main column takes the window's whole width (a task's). */
+  readonly oneColumn?: boolean;
   readonly children: ReactNode;
 }) {
   const typedAtPress = useRef(false);
@@ -129,7 +132,9 @@ export function WindowOverlay({
           data-key={id}
           data-ref={name}
         >
-          <div className={styles.frame}>{children}</div>
+          <div className={styles.frame} data-columns={oneColumn ? "one" : undefined}>
+            {children}
+          </div>
         </Dialog>
       </Modal>
     </ModalOverlay>

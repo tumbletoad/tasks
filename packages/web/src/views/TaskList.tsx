@@ -1216,6 +1216,7 @@ export function TaskList({
           id={showingRow.id}
           name={showingRow.ref}
           onClose={closeWindow}
+          oneColumn
         >
           <TaskWindow
             key={showingRow.id}

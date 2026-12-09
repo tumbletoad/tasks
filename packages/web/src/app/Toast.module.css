@@ -124,7 +124,7 @@
     max-width: 304px;
   }
 
-  :global(body:has([data-window]):not(:has([data-window] aside))) .toast {
+  :global(body:has([data-columns="one"])) .toast {
     inset-block-end: calc(var(--k-foot, (100vh - min(880px, 100vh - 48px)) / 2) + 8px);
   }
 }
