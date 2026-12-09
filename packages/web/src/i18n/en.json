@@ -1187,6 +1187,7 @@
   "composer.noteOnItsWay": "Note on its way",
   "composer.noteAgain": "Send again",
   "composer.noteWaits": "Note waits for its files",
+  "composer.noteTooLong": "The note is too long with its files' names: shorten it",
   "composer.runWaitsFor": "Runs once {name} is uploaded",
   "composer.noteAnswers": "Note saved. It answers every question that was waiting here.",
   "composer.noAgent": "No agent is set up here. Copy the prompt instead.",

@@ -20,6 +20,8 @@ import { draftFilesOf, shownFiles, type DraftFile } from "./files/attach.ts";
 
 /** The composer's own limit: a longer draft is not kept. */
 export const DRAFT_MAX = 20_000;
+/** A note on its way holds what the service takes: a full draft with its files' names in it. */
+const NOTE_MAX = USER_LIMITS.note;
 // A task's fields take what the service takes: a longer text would only be refused.
 export const TITLE_MAX = USER_LIMITS.title;
 export const BRIEF_MAX = USER_LIMITS.brief;
@@ -104,12 +106,17 @@ export function keepDraft(space: string, task: string, text: string): void {
   keep(draftName(space, task), text === "" || text.length > DRAFT_MAX ? undefined : text);
 }
 
-/** Whether the task's composer holds words the person has not sent. */
+/** Whether the task's composer holds words or files the person has not sent, or a note waits. */
 function hasDraft(space: string, task: string): boolean {
-  return wordsOf(readDraft(space, task)) !== "";
+  const draft = readDraft(space, task);
+  return (
+    wordsOf(draft) !== "" ||
+    shownFiles(draft, readDraftFiles(space, task)).length > 0 ||
+    notesAt(space, task).length > 0
+  );
 }
 
-/** Whether the task holds a draft, kept current as one comes or goes. */
+/** Whether the task holds a draft or a waiting note, kept current as one comes or goes. */
 export function useHasDraft(space: string, task: string): boolean {
   return useSyncExternalStore(onUnsent, () => hasDraft(space, task));
 }
@@ -181,6 +188,8 @@ export interface NoteRequest {
   readonly words: string;
   readonly id: string;
   readonly files?: readonly DraftFile[];
+  /** It went to the service once: the service may hold it under its ID. */
+  readonly went?: true;
 }
 
 const NOTE_ID = /^[0-9a-f-]{36}$/u;
@@ -204,12 +213,17 @@ export function sameNote(a: NoteRequest, b: NoteRequest): boolean {
 
 function noteOf(value: unknown): NoteRequest | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { words, id, files } = value as { words?: unknown; id?: unknown; files?: unknown };
-  if (typeof words !== "string" || words.length > DRAFT_MAX) return undefined;
+  const { words, id, files, went } = value as Record<string, unknown>;
+  if (typeof words !== "string" || words.length > NOTE_MAX) return undefined;
   if (typeof id !== "string" || !NOTE_ID.test(id)) return undefined;
   const attached = draftFilesOf(files);
   if (words === "" && attached.length === 0) return undefined;
-  return { words, id, ...(attached.length === 0 ? {} : { files: attached }) };
+  return {
+    words,
+    id,
+    ...(attached.length === 0 ? {} : { files: attached }),
+    ...(went === true ? { went } : {}),
+  };
 }
 
 /** The task's notes on their way, each with the name it is kept under. */
@@ -232,9 +246,16 @@ export function readNotes(space: string, task: string): NoteRequest[] {
   return notesAt(space, task).map(({ note }) => note);
 }
 
-/** Keeps a note as it is sent: its answer, or the person, lets it go (`letGo`). */
-export function keepNote(space: string, task: string, note: NoteRequest): void {
-  keep(`${notePrefix(space, task)}.${note.id}`, JSON.stringify(note));
+/**
+ * Keeps a note as it is sent: its answer, or the person, lets it go (`letGo`). False when it does
+ * not read back as kept, too long with its files' names: then nothing is kept.
+ */
+export function keepNote(space: string, task: string, note: NoteRequest): boolean {
+  const name = `${notePrefix(space, task)}.${note.id}`;
+  keep(name, JSON.stringify(note));
+  if (readNotes(space, task).some((kept) => kept.id === note.id)) return true;
+  keep(name, undefined);
+  return false;
 }
 
 /** The file `id`, beside the task's draft or in one of its notes on their way. */

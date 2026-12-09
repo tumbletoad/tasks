@@ -4,6 +4,7 @@
 // and every kind is listed, let go and heard of in one way. Discard takes only the value it was
 // shown, and a change made in another tab is heard as one made here.
 import { PRODUCT_ID } from "@ttasks/brand";
+import { USER_LIMITS } from "@ttasks/contracts/limits";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { priorityChange, titleChange } from "./edit/change.ts";
 import type { Unsaved } from "./edit/edits.ts";
@@ -141,6 +142,14 @@ describe("[A5.trash.web.unsent] every unsent word goes through one module", () =
     ]);
     // Discard of what is shown now takes it.
     for (const word of unsentOf(SPACE)) letGo(SPACE, word);
+    expect(unsentOf(SPACE)).toEqual([]);
+  });
+
+  test("a note is kept only as it reads back: as long as the service takes a note, and a longer one leaves nothing", () => {
+    expect(keepNote(SPACE, TASK, { words: "x".repeat(USER_LIMITS.note), id: NOTE })).toBe(true);
+    letGo(SPACE, { kind: "note", task: TASK, id: NOTE });
+    const longer = { words: "x".repeat(USER_LIMITS.note + 1), id: NOTE };
+    expect(keepNote(SPACE, TASK, longer)).toBe(false);
     expect(unsentOf(SPACE)).toEqual([]);
   });
 

@@ -255,7 +255,7 @@ function KeptNotes({
           >
             {t("row.copy")}
           </button>
-          {!free ? null : (
+          {send === undefined ? null : (
             <button
               type="button"
               className={noteLine.act}
@@ -317,8 +317,21 @@ function useSendNote(owner: string, answers: () => number): (id: string) => void
   const { api, live } = useContext(Session);
   const space = live.spaceId ?? "";
   const post = (id: string, answered: number): Promise<"again" | undefined> => {
-    const note = readNotes(space, owner).find((kept) => kept.id === id);
+    const notes = readNotes(space, owner);
+    const note = notes.find((kept) => kept.id === id);
     if (note === undefined) return Promise.resolve(undefined);
+    // The same words with the same uploads as a note that went once (its answer lost, or sent from
+    // another tab) are that note: it goes again under its ID, so the service saves them once.
+    const twin = notes.find((kept) => kept.id !== id && kept.went === true && sameNote(kept, note));
+    if (twin !== undefined) {
+      letGo(space, { kind: "note", task: owner, id });
+      dropBytes((note.files ?? []).map((file) => file.id));
+      return Promise.resolve().then(() => {
+        sendKept(twin.id, answered);
+        return undefined;
+      });
+    }
+    if (note.went !== true) keepNote(space, owner, { ...note, went: true });
     const uploads = noteUploads(note) ?? [];
     // Sent through the store, so its echo in the feed reads as this tab's own.
     const posted = live.write(
@@ -359,17 +372,19 @@ function useSendNote(owner: string, answers: () => number): (id: string) => void
       },
     );
   };
-  return (id) => {
+  const sendKept = (id: string, answered: number) => {
     const note = readNotes(space, owner).find((kept) => kept.id === id);
     if (note === undefined) return;
-    // The note answers every question that waits: the person hears it when it was more than one.
-    const answered = answers();
     send(
       { space, owner, key: id, files: (note.files ?? []).map((file) => file.id) },
       () => post(id, answered),
       // The note's own line says which file waits, and what to do.
       () => undefined,
     );
+  };
+  // The note answers every question that waits: the person hears it when it was more than one.
+  return (id) => {
+    sendKept(id, answers());
   };
 }
 
@@ -462,20 +477,20 @@ function useField(owner: string, answers: () => number): Field {
       field.current?.focus();
       return;
     }
-    const fresh: NoteRequest = {
+    const note: NoteRequest = {
       words: outgoingOf(words, files).words,
       id: requestId(),
       ...(files.length === 0 ? {} : { files }),
     };
-    // The same words with the same files as a kept note (its answer lost, or sent from another
-    // tab) are that note: the service saves them once.
-    const same = readNotes(space, owner).find((kept) => sameNote(kept, fresh));
-    if (same === undefined) keepNote(space, owner, fresh);
-    // The note leaves the field at once: what the person types next is the next draft.
+    // The note leaves the field only once it is kept where a reload finds it: what the person
+    // types next is the next draft.
+    if (!keepNote(space, owner, note)) {
+      say(t("composer.noteTooLong"));
+      return;
+    }
     write("");
     bar.moved(files.map((file) => file.id));
-    if (same !== undefined) dropBytes(files.map((file) => file.id));
-    sendNote((same ?? fresh).id);
+    sendNote(note.id);
   };
 
   const shown = shownFiles(text, bar.files);

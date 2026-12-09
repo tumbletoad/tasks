@@ -526,7 +526,7 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await other.close();
   });
 
-  test("a note whose answer was lost waits above the box; the same words with another file are a new note", async ({
+  test("a note whose answer was lost waits above the box; the same words with another file are a new note, and with the same file that note, also when pressed while the file uploads", async ({
     page,
     world,
   }) => {
@@ -572,10 +572,42 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await expect
       .poll(() => notes(world, ref), { timeout: SLOW_MS })
       .toEqual(["The photo", "The photo"]);
-    // The first, sent again, is the note the service already holds.
-    await kept.getByRole("button", { name: "Send again" }).click();
-    await expect(kept).toHaveCount(0, { timeout: SLOW_MS });
+
+    // The same words with the same file, pressed while it uploads: the first note, under its ID.
+    const uploads = await holding(page, UPLOAD);
+    await composer.click();
+    await page.keyboard.type("The photo");
+    await pick(page, window, [first]);
+    await expect.poll(() => uploads.length).toBe(1);
+    await composer.press("Enter");
+    await expectWords(composer, "");
+    const [retry] = await Promise.all([page.waitForRequest(NOTE), uploads[0]?.continue()]);
+    await page.unroute(UPLOAD);
+    expect((retry.postDataJSON() as NoteBody).request_id).toBe(bodies[0]?.request_id);
+    await expect(window.locator('[data-part="unsent-note"]')).toHaveCount(0, { timeout: SLOW_MS });
     expect(await notes(world, ref)).toEqual(["The photo", "The photo"]);
+  });
+
+  test("a note at the box's limit goes with its file, though the file's name makes it longer", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, "Send the long list");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    const name = `${"the-inventory-of-the-whole-cellar-".repeat(2)}list.txt`;
+    const list = textFile(name, `every shelf (${test.info().project.name})`);
+    const words = "x".repeat(19_980);
+    await composer.fill(words);
+    await carry(composer, "paste", { files: [list] });
+    await uploaded(window, 1);
+    const [posted] = await Promise.all([page.waitForRequest(NOTE), composer.press("Enter")]);
+    await expectWords(composer, "");
+    const { text } = posted.postDataJSON() as NoteBody;
+    expect(text.length).toBeGreaterThan(20_000);
+    expect(text).toBe(`${words}[${name}](attachment:1)`);
+    await expect(window.locator('[data-part="unsent-note"]')).toHaveCount(0, { timeout: SLOW_MS });
+    expect(await notes(world, ref)).toHaveLength(1);
   });
 
   test("a chip copies and cuts as itself in the box, and as its file's name for any other program; a file refused at a paste changes nothing", async ({
