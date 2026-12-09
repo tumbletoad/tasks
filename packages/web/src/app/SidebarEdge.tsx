@@ -2,18 +2,12 @@
 // computer, like the folds, so a reload and a restart show it as it was left. The bounds keep the
 // menu readable and leave the list its own readable width, also when the window narrows after: the
 // kept width stays the person's, and what shows is that width within today's bounds.
-import {
-  useCallback,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type KeyboardEvent,
-  type PointerEvent,
-} from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useT } from "../i18n/intl.tsx";
 import { browserKept, type Kept } from "../kept.ts";
 import { classes } from "./css.ts";
 import css from "./Shell.module.css";
+import { useViewportWidth } from "./viewport.ts";
 
 const styles = classes(css, ["edge"]);
 
@@ -41,15 +35,6 @@ function readSidebarWidth(kept: Kept = browserKept): number {
   return Number.isFinite(value) ? within(value, SIDEBAR_MOST) : SIDEBAR_USUAL;
 }
 
-function subscribeToViewport(onChange: () => void): () => void {
-  window.addEventListener("resize", onChange);
-  return () => {
-    window.removeEventListener("resize", onChange);
-  };
-}
-
-const viewportWidth = () => window.innerWidth;
-
 export interface SidebarWidth {
   /** What shows: the person's width within the window's bounds. */
   readonly width: number;
@@ -62,7 +47,7 @@ export interface SidebarWidth {
 
 export function useSidebarWidth(): SidebarWidth {
   const [chosen, setChosen] = useState(readSidebarWidth);
-  const most = widestIn(useSyncExternalStore(subscribeToViewport, viewportWidth));
+  const most = widestIn(useViewportWidth());
   const set = useCallback(
     (width: number, keep: boolean) => {
       const next = within(width, most);
@@ -131,6 +116,8 @@ export function SidebarEdge({
       role="separator"
       aria-orientation="vertical"
       aria-label={t("nav.width")}
+      aria-description={t("nav.widthTip")}
+      data-tip={t("nav.widthTip")}
       aria-valuemin={SIDEBAR_LEAST}
       aria-valuemax={most}
       aria-valuenow={width}
