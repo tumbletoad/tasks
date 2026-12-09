@@ -118,7 +118,7 @@ interface Held {
   readonly folder: WorldFolder;
   /** When its start began, as the service log's `t`. */
   readonly began: string;
-  start: "starting" | "started" | "failed";
+  started: boolean;
 }
 
 /**
@@ -147,38 +147,36 @@ class FileWorlds {
       const value = start(folder);
       const entry: Held = {
         value,
-        close: async () => close(await value),
+        // A world that failed to start has nothing to close: its error went to the test that asked.
+        close: () => value.then(close, () => undefined),
         folder,
         began: new Date().toISOString(),
-        start: "starting",
+        started: false,
       };
       this.held.set(key, entry);
       held = entry;
       value.then(
         () => {
-          entry.start = "started";
+          entry.started = true;
         },
-        () => {
-          entry.start = "failed";
-        },
+        () => undefined,
       );
     }
     return held.value as Promise<T>;
   }
 
   /**
-   * A failed test's report gets the service's log of each world that failed to start or had not
-   * started by the end; then a failed one's folder goes. A log with no line but its first means the
-   * time went before the service started: to the seeding.
+   * A failed test's report gets the service's log of each world still starting at its end (one that
+   * failed to start says why in its error). A log with no line but its first means the time went
+   * before the service started: to the seeding.
    */
   async attachUnstarted(info: TestInfo): Promise<void> {
     if (info.status === info.expectedStatus) return;
     for (const [key, held] of this.held) {
-      if (held.start === "started" || !existsSync(held.folder.root)) continue;
-      const head = `the world "${key}" began to start at ${held.began}: ${held.start} by ${new Date().toISOString()}`;
+      if (held.started || !existsSync(held.folder.root)) continue;
+      const head = `the world "${key}" began to start at ${held.began}: still starting at ${new Date().toISOString()}`;
       const log = logSince(worldHome(held.folder), held.began);
       await attachFiles([{ name: `service-${key}.log`, text: `${head}\n${log}` }], info);
-      if (held.start === "failed") held.folder.cleanup();
     }
   }
 
@@ -186,7 +184,6 @@ class FileWorlds {
     const held = [...this.held.values()];
     this.held.clear();
     const closed = await Promise.allSettled(held.map((h) => h.close()));
-    for (const h of held) if (h.start === "failed" && existsSync(h.folder.root)) h.folder.cleanup();
     const failed = closed.find((c) => c.status === "rejected");
     if (failed !== undefined) throw failed.reason;
   }
