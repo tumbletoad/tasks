@@ -24,8 +24,6 @@ export interface PanelState {
 const EMPTY: PanelState = { tabs: [], shown: undefined, open: false, wide: false };
 const REF = /^[A-Za-z0-9_-]{1,64}$/u;
 const TITLE_MAX = 300;
-/** More would be no tab a person could find: the oldest goes first. */
-const TABS_MOST = 40;
 
 const nameOf = (space: string) => `panel.${space}`;
 
@@ -43,12 +41,11 @@ export function readPanel(space: string): PanelState {
   const { tabs, shown, open, wide } = value as Partial<Record<keyof PanelState, unknown>>;
   const read = (Array.isArray(tabs) ? tabs : []).map(tabOf).filter((tab) => tab !== undefined);
   const unique = read.filter((tab, i) => read.findIndex((t) => t.ref === tab.ref) === i);
-  const kept = unique.slice(-TABS_MOST);
   return {
-    tabs: kept,
-    shown: kept.find((tab) => tab.ref === shown)?.ref ?? kept[0]?.ref,
+    tabs: unique,
+    shown: unique.find((tab) => tab.ref === shown)?.ref ?? unique[0]?.ref,
     open: open === true,
-    wide: wide === true && kept.length > 0,
+    wide: wide === true && unique.length > 0,
   };
 }
 
@@ -92,9 +89,7 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const at = before.tabs.findIndex((t) => t.ref === before.shown);
           const tabs = known
             ? before.tabs
-            : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)].slice(
-                -TABS_MOST,
-              );
+            : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)];
           return { ...before, tabs, shown: tab.ref, open: true };
         });
       },

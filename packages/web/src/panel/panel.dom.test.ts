@@ -13,7 +13,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a tab that is not a task's goes, one tab per task, the shown one among them", () => {
+test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a tab that is not a task's goes, one tab per task, the shown one among them, as many as were kept", () => {
   browserKept.keep(
     "panel.sp_1",
     JSON.stringify({
@@ -42,6 +42,10 @@ test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a
   expect(readPanel("sp_2")).toEqual({ tabs: [], shown: undefined, open: false, wide: false });
   browserKept.keep("panel.sp_1", "{not json");
   expect(readPanel("sp_1").tabs).toEqual([]);
+  // As many tabs as the person keeps.
+  const many = Array.from({ length: 60 }, (_, i) => ({ kind: "task", ref: `G-${String(i)}` }));
+  browserKept.keep("panel.sp_1", JSON.stringify({ tabs: many, shown: "G-0" }));
+  expect(readPanel("sp_1").tabs).toHaveLength(60);
 });
 
 test("[A7.3.12.panel.web.layout] the panel stands beside the list while the list keeps its room, and takes the view's place when it does not or when maximised", () => {

@@ -22,13 +22,17 @@ export interface Panel {
   readonly reveal: () => void;
   /** The focus goes into the panel: its shown tab, or the panel when it holds none. */
   readonly enter: () => void;
-  /** The panel would stand beside the main view, not in its place, if it were open and narrow. */
-  readonly fits: boolean;
-  /** Hides the panel while the window is too narrow for it beside the list. */
-  readonly putAway: () => void;
+  /**
+   * Gives the main view back when the panel stands in its place: a maximised panel goes beside it,
+   * and one in a window too narrow for both goes away, its tabs kept, until there is room.
+   */
+  readonly leave: () => void;
+  /** The focus goes to the list once it shows. */
+  readonly toList: () => void;
   /** Counts each answer and each ask for the focus, so the panel acts on every one. */
   readonly pulse: number;
   readonly focusAsked: number;
+  readonly listAsked: number;
 }
 
 export const PanelContext = createContext<Panel | undefined>(undefined);

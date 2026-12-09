@@ -119,15 +119,11 @@ export function Shell({ space }: { readonly space: string }) {
     }
     const inside = (document.activeElement?.closest("aside[data-panel]") ?? null) !== null;
     now.moves.setOpen(false);
-    if (inside && !reachList()) document.getElementById("main")?.focus();
+    if (inside) now.toList();
   }, []);
-  // Going to a view, also the one on screen, puts a panel in the view's place back beside it, or
-  // away until there is room beside it.
+  // Going to a view, also the one on screen, gives it back.
   const toView = useCallback(() => {
-    const now = panelNow.current;
-    if (now.mode !== "cover") return;
-    if (now.state.wide) now.moves.setWide(false);
-    if (!now.fits) now.putAway();
+    panelNow.current.leave();
   }, []);
   // The windows and their dim stand over the main view: the panel beside it stays lit.
   const aside = panel.mode === "beside" ? panel.width : 0;

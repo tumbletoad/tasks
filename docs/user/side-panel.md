@@ -28,9 +28,9 @@ tab answers instead and the focus goes into it. Esc in the panel takes you back 
 
 Drag the panel's left edge to make it wider or narrower; double-click it for the usual width. The
 list keeps room for itself, and the side menu narrows first. The button beside the panel's, or
-Ctrl+Alt+E, gives the panel the whole view, and back.
+Ctrl+Alt+E, gives the panel the whole view, and back. There, Esc gives the list back.
 
-In a narrow window the panel takes the list's place. Going to a view puts it away until there is
-room beside the list again.
+In a narrow window the panel takes the list's place. Going to a view, Esc, or opening the page
+that narrow puts it away until there is room beside the list again; its button brings it back.
 
 The panel's tabs are kept in this browser for each space, also after a reload.

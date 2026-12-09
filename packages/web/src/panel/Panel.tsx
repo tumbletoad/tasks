@@ -93,8 +93,9 @@ export function usePanelHost(
   const viewport = useViewportWidth();
   const fits =
     panelLayout({ open: true, wide: false }, viewport, menuShown, kept).mode === "beside";
-  // Put away while the window is too narrow for it beside the list: back once there is room.
-  const [away, setAway] = useState(false);
+  // Put away while the window is too narrow for it beside the list: back once there is room. A page
+  // that loads too narrow starts with it away.
+  const [away, setAway] = useState(!fits);
   if (away && fits) setAway(false);
   const { mode, width, most } = panelLayout(
     { open: state.open && !away, wide: state.wide },
@@ -120,8 +121,14 @@ export function usePanelHost(
     }),
     [keptMoves],
   );
-  const putAway = useCallback(() => {
-    setAway(true);
+  const leave = useCallback(() => {
+    if (mode !== "cover") return;
+    if (state.wide) keptMoves.setWide(false);
+    if (!fits) setAway(true);
+  }, [mode, state.wide, fits, keptMoves]);
+  const [listAsked, setListAsked] = useState(0);
+  const toList = useCallback(() => {
+    setListAsked((n) => n + 1);
   }, []);
   const open = useCallback(
     (task: { readonly ref: string; readonly title?: string }, focus: boolean) => {
@@ -158,10 +165,11 @@ export function usePanelHost(
       open,
       reveal,
       enter,
-      fits,
-      putAway,
+      leave,
+      toList,
       pulse,
       focusAsked,
+      listAsked,
       resize,
     }),
     [
@@ -173,10 +181,11 @@ export function usePanelHost(
       open,
       reveal,
       enter,
-      fits,
-      putAway,
+      leave,
+      toList,
       pulse,
       focusAsked,
+      listAsked,
       resize,
     ],
   );
@@ -208,6 +217,11 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       cancelAnimationFrame(frame);
     };
   }, [host.focusAsked]);
+  // Asked for the list: after the render that lets the main view take the focus again.
+  useEffect(() => {
+    if (host.listAsked === 0) return;
+    if (!reachList()) document.getElementById("main")?.focus();
+  }, [host.listAsked]);
   const drag = useEdgeDrag({
     width: host.width,
     onMove: (from, dx) => {
@@ -234,9 +248,14 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       data-panel={mode}
       aria-label={t("panel.label")}
       onKeyDown={(event) => {
-        // Escape with nothing of the panel's own to close: back to the list, which stands beside.
-        if (event.key !== "Escape" || event.defaultPrevented || mode !== "beside") return;
-        if (reachList()) event.preventDefault();
+        // Escape with nothing of the panel's own to close: back to the list, which the panel gives
+        // back first when it stands in its place.
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (mode === "cover") {
+          event.preventDefault();
+          host.leave();
+          host.toList();
+        } else if (reachList()) event.preventDefault();
       }}
     >
       {mode === "beside" ? (
@@ -297,7 +316,7 @@ function Tabs({
         ?.focus();
     });
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>, tab: PanelTab) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>, tab: PanelTab, close: () => void) => {
     const at = state.tabs.findIndex((t) => t.ref === tab.ref);
     const to =
       event.key === "ArrowRight"
@@ -314,9 +333,14 @@ function Tabs({
       focusTab(to.ref);
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
+      // The focus stays in the strip, so several tabs close in a row; after the last, as Close.
       const next = state.tabs[at + 1] ?? state.tabs[at - 1];
+      if (next === undefined) {
+        close();
+        return;
+      }
       moves.close(tab.ref);
-      if (next !== undefined) focusTab(next.ref);
+      focusTab(next.ref);
     }
   };
   return (
@@ -356,7 +380,7 @@ function Tab({
   readonly read: TaskRow | undefined;
   readonly pulse: number;
   readonly host: ReturnType<typeof usePanelHost>;
-  readonly onKeyDown: (event: KeyboardEvent<HTMLElement>, tab: PanelTab) => void;
+  readonly onKeyDown: (event: KeyboardEvent<HTMLElement>, tab: PanelTab, close: () => void) => void;
 }) {
   const t = useT();
   const { tasks } = useLive();
@@ -373,13 +397,26 @@ function Tab({
   }, [row, moves, tab.ref]);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(button);
+  // The shown tab, and each answer to a row's click, in sight in the strip.
+  useEffect(() => {
+    if (shown) button.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [shown, pulse]);
   const undock = useUndock();
-  // As a window's Close: the focus goes back to the task's row, else to the list.
-  const close = () => {
+  // As a window's Close: the focus goes back to the task's row, else to the list. A middle click
+  // takes it there only from the panel, or from nowhere.
+  const close = (here: boolean) => {
+    const active = document.activeElement;
+    const inside =
+      here ||
+      active === null ||
+      active === document.body ||
+      button.current?.closest("aside")?.contains(active) === true;
     moves.close(tab.ref);
-    requestAnimationFrame(() => {
-      focusRowOf(row?.id);
-    });
+    if (inside) {
+      requestAnimationFrame(() => {
+        focusRowOf(row?.id);
+      });
+    }
   };
   return (
     <div
@@ -390,13 +427,17 @@ function Tab({
       {...menu.rowProps}
       onKeyDown={(event) => {
         menu.rowProps.onKeyDown(event);
-        if (!event.defaultPrevented) onKeyDown(event, tab);
+        if (!event.defaultPrevented) {
+          onKeyDown(event, tab, () => {
+            close(true);
+          });
+        }
       }}
       onAuxClick={(event) => {
         // The middle button closes, as a browser's tab does.
         if (event.button !== 1) return;
         event.preventDefault();
-        moves.close(tab.ref);
+        close(false);
       }}
     >
       <button
@@ -427,7 +468,9 @@ function Tab({
         aria-label={t("panel.closeTab", { title })}
         data-tip={t("panel.close")}
         data-part="panel-tab-close"
-        onClick={close}
+        onClick={() => {
+          close(true);
+        }}
       >
         <CrossIcon />
       </button>
@@ -457,7 +500,9 @@ function Tab({
               id: "close",
               text: t("panel.close"),
               part: "menu-close",
-              run: close,
+              run: () => {
+                close(true);
+              },
             },
             {
               kind: "action",
