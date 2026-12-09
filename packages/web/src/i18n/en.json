@@ -1527,6 +1527,8 @@
   "attached.lost": "not available",
   "attached.lostLong": "This picture is not available: the space lost it. A backup from before may still hold it.",
   "attached.unread": "The picture could not be read.",
+  "attached.namedBroken": "{name} · cannot be shown",
+  "attached.brokenLong": "This picture cannot be shown here. Save it to open it in another app.",
   "attached.again": "Try again",
   "attached.failed": "{name} could not be read. Try again."
 }

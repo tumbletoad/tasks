@@ -1,6 +1,7 @@
 // The files an entry carries, as the page shows them. Their bytes come from the service with the
-// tab's sign-in (`Api.readFile`) and are shown from `blob:` addresses: a file's ID always names the
-// same bytes, so what was read once is kept for the tab, up to KEPT_BYTES.
+// tab's sign-in (`Api.readFile`) and are shown from `blob:` addresses. A file's ID always names the
+// same bytes, so what was read is kept for the tab, never more than KEPT_BYTES, and a read nobody
+// waits for any more is dropped.
 import type { Api } from "../api.ts";
 
 /** A file as an entry lists it. */
@@ -12,61 +13,89 @@ export interface EntryFile {
   readonly size: number;
 }
 
-/** What a text names a file by at a place in it: `](attachment:at_…)`. */
-const REFERENCE = /^attachment:(at_[0-9a-z]{26})$/u;
-
-/** The ID a link's address names one of the entry's files by, if it does. */
-export function referenced(url: string): string | undefined {
-  return REFERENCE.exec(url)?.[1];
-}
-
 export const isPicture = (file: EntryFile): boolean => file.type.startsWith("image/");
 
-/** The bytes of what was read, kept per tab: a picture shown again needs no second read. */
+/** The most bytes a tab keeps of what it read. */
 const KEPT_BYTES = 64 * 1024 * 1024;
 
-interface Kept {
-  readonly read: Promise<Blob>;
-  /** Its bytes once read; 0 until then. */
-  size: number;
+/** A read under way: what it gives, how to drop it, and how many wait for it. */
+interface Reading {
+  readonly blob: Promise<Blob>;
+  readonly stop: AbortController;
+  waiting: number;
 }
 
-const kept = new WeakMap<Api, Map<string, Kept>>();
+interface Tab {
+  /** What was read, the least recently used first. */
+  readonly kept: Map<string, Blob>;
+  readonly reading: Map<string, Reading>;
+}
 
-/**
- * The file's bytes, typed as it is. A file the space lost rejects with the service's `not_found`;
- * a failure is not kept, so the next try reads again.
- */
-export function fileBlob(api: Api, id: string, type: string): Promise<Blob> {
-  let tab = kept.get(api);
-  if (tab === undefined) kept.set(api, (tab = new Map<string, Kept>()));
-  const known = tab.get(id);
+const tabs = new WeakMap<Api, Tab>();
+
+/** A file's bytes as one caller waits for them, and its way to stop waiting. */
+export interface FileRead {
+  /** The bytes, typed as the file is. A file the space lost rejects with the service's `not_found`. */
+  readonly blob: Promise<Blob>;
+  /** The caller no longer waits: a read nobody else waits for is dropped. */
+  readonly leave: () => void;
+}
+
+export function readFile(api: Api, id: string, type: string): FileRead {
+  let tab = tabs.get(api);
+  if (tab === undefined) tabs.set(api, (tab = { kept: new Map(), reading: new Map() }));
+  const { kept, reading } = tab;
+  const known = kept.get(id);
   if (known !== undefined) {
-    // The newest read goes last: the oldest is let go first.
-    tab.delete(id);
-    tab.set(id, known);
-    return known.read;
+    // The newest use goes last: the least recently used is let go first.
+    kept.delete(id);
+    kept.set(id, known);
+    return { blob: Promise.resolve(known), leave: () => undefined };
   }
-  const entry: Kept = {
-    read: api.readFile(id).then((bytes) => new Blob([bytes], { type })),
-    size: 0,
-  };
-  tab.set(id, entry);
-  entry.read.then(
-    (blob) => {
-      entry.size = blob.size;
-      let total = [...tab.values()].reduce((sum, one) => sum + one.size, 0);
-      for (const [id, one] of tab) {
-        if (total <= KEPT_BYTES || one === entry) break;
-        tab.delete(id);
-        total -= one.size;
+  let under = reading.get(id);
+  if (under === undefined) {
+    const stop = new AbortController();
+    const blob = api.readFile(id, stop.signal).then((bytes) => new Blob([bytes], { type }));
+    const started: Reading = { blob, stop, waiting: 0 };
+    under = started;
+    reading.set(id, started);
+    blob.then(
+      (read) => {
+        if (reading.get(id) === started) reading.delete(id);
+        keep(kept, id, read);
+      },
+      () => {
+        if (reading.get(id) === started) reading.delete(id);
+      },
+    );
+  }
+  const waited = under;
+  waited.waiting += 1;
+  let left = false;
+  return {
+    blob: waited.blob,
+    leave: () => {
+      if (left) return;
+      left = true;
+      waited.waiting -= 1;
+      if (waited.waiting === 0 && reading.get(id) === waited) {
+        reading.delete(id);
+        waited.stop.abort();
       }
     },
-    () => {
-      if (tab.get(id) === entry) tab.delete(id);
-    },
-  );
-  return entry.read;
+  };
+}
+
+/** Keeps what was read, letting go of the least recently used until all of it fits. */
+function keep(kept: Map<string, Blob>, id: string, blob: Blob): void {
+  kept.set(id, blob);
+  let total = 0;
+  for (const one of kept.values()) total += one.size;
+  for (const [other, one] of kept) {
+    if (total <= KEPT_BYTES) break;
+    kept.delete(other);
+    total -= one.size;
+  }
 }
 
 /** Whether a read failed because the space lost the file's bytes. */

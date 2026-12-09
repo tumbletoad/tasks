@@ -547,9 +547,9 @@ export class Api {
 
   /**
    * `POST /api/v1/files/read`: an attached file's bytes. A file the space lost is refused with
-   * `not_found`.
+   * `not_found`; `signal` drops the read.
    */
-  async readFile(file: string): Promise<ArrayBuffer> {
+  async readFile(file: string, signal?: AbortSignal): Promise<ArrayBuffer> {
     const path = "/api/v1/files/read";
     const send = () =>
       fetch(path, {
@@ -560,9 +560,13 @@ export class Api {
         cache: "no-store",
         referrerPolicy: "no-referrer",
         redirect: "error",
+        ...(signal === undefined ? {} : { signal }),
       });
     // A read is done once however often it comes: sent once more when its connection is lost.
-    const reply = await send().catch(send);
+    const reply = await send().catch((error: unknown) => {
+      if (signal?.aborted === true) throw error;
+      return send();
+    });
     if (reply.status === 200) return reply.arrayBuffer();
     throw refusal(this.#checked(path, { status: reply.status, body: await reply.text() }));
   }

@@ -1,19 +1,20 @@
 // @vitest-environment happy-dom
 //
-// An entry's files on the page (Files.tsx), rendered by React into happy-dom with a fake service:
-// a chip where the text names a file, the previews and chips under it, a picture large over the
-// page, a file saved under its name, and a file the space lost. Fixture data only.
+// An entry's files on the page (Files.tsx), rendered by React into happy-dom with a fake service
+// and a fake screen: a chip where the text names a file, the previews and chips under it, a picture
+// read once it comes near the screen, a picture large over the page, a file saved under its name, a
+// file the space lost, a picture that cannot be shown, and a sign-in that expired. Fixture data only.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, test, vi } from "vitest";
-import { Refused, type Api } from "../api.ts";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Refused, SignedOut, type Api } from "../api.ts";
 import { ToastContext } from "../app/frame.ts";
 import { Session, type SessionValue } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Markdown } from "../task/markdown.tsx";
 import { Asked } from "../task/RunBody.tsx";
 import { FileStrip } from "./Files.tsx";
-import type { EntryFile } from "./files.ts";
+import { readFile, type EntryFile } from "./files.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,6 +23,12 @@ const SHOT: EntryFile = {
   name: "shot.png",
   type: "image/png",
   size: 189_000,
+};
+const BOARD: EntryFile = {
+  id: "at_000000000000000000000board",
+  name: "board.png",
+  type: "image/png",
+  size: 92_000,
 };
 const RULES: EntryFile = {
   id: "at_000000000000000000000rules",
@@ -33,36 +40,116 @@ const RULES: EntryFile = {
 let root: Root | undefined;
 let host: HTMLElement | undefined;
 
+/** The screen: what a test brought near it. With `near` on, everything is near at once. */
+const screen = { near: true, watched: new Map<Element, () => void>() };
+
+class FakeObserver {
+  readonly #heard: IntersectionObserverCallback;
+  readonly #targets: Element[] = [];
+  constructor(heard: IntersectionObserverCallback) {
+    this.#heard = heard;
+  }
+  observe(target: Element): void {
+    const fire = () => {
+      this.#heard(
+        [{ target, isIntersecting: true } as unknown as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      );
+    };
+    this.#targets.push(target);
+    screen.watched.set(target, fire);
+    if (screen.near) fire();
+  }
+  disconnect(): void {
+    for (const target of this.#targets) screen.watched.delete(target);
+  }
+}
+
+/** Scrolls `target` near the screen. */
+const bringNear = (target: Element | null | undefined) =>
+  act(async () => {
+    if (target !== null && target !== undefined) screen.watched.get(target)?.();
+    await Promise.resolve();
+  });
+
+beforeEach(() => {
+  screen.near = true;
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+});
+
 afterEach(() => {
   act(() => {
     root?.unmount();
   });
   host?.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-/** The service: each file's bytes, or a refusal; what was read is counted. */
-function fakeApi(lost: readonly string[] = []) {
+/**
+ * The service: each file's bytes, or a refusal. What was read and what was dropped is listed; a
+ * held file's read waits until `release`.
+ */
+function fakeApi(
+  options: {
+    readonly lost?: readonly string[];
+    readonly held?: readonly string[];
+    readonly refuse?: Error;
+    readonly size?: number;
+  } = {},
+) {
   const reads: string[] = [];
+  const dropped: string[] = [];
+  const waiting = new Map<string, () => void>();
   const api = {
-    readFile: (id: string) => {
+    readFile: (id: string, signal?: AbortSignal) => {
       reads.push(id);
-      return lost.includes(id)
-        ? Promise.reject(new Refused(404, "not_found", "This file is lost from this space"))
-        : Promise.resolve(new TextEncoder().encode(`bytes of ${id}`).buffer);
+      if (options.refuse !== undefined) return Promise.reject(options.refuse);
+      if (options.lost?.includes(id) === true) {
+        return Promise.reject(new Refused(404, "not_found", "This file is lost from this space"));
+      }
+      const bytes =
+        options.size === undefined
+          ? new TextEncoder().encode(`bytes of ${id}`).buffer
+          : new ArrayBuffer(options.size);
+      if (options.held?.includes(id) !== true) return Promise.resolve(bytes);
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        waiting.set(id, () => {
+          resolve(bytes);
+        });
+        signal?.addEventListener("abort", () => {
+          dropped.push(id);
+          reject(new DOMException("dropped", "AbortError"));
+        });
+      });
     },
   };
-  return { api: api as unknown as Api, reads };
+  const release = (id: string) =>
+    act(async () => {
+      waiting.get(id)?.();
+      await Promise.resolve();
+    });
+  return { api: api as unknown as Api, reads, dropped, release };
 }
 
+/** What the page's own handler was handed, and whether it took it: a sign-in that expired. */
+const failures: unknown[] = [];
+
 async function draw(node: React.ReactNode, api: Api, said: string[] = []): Promise<HTMLElement> {
+  failures.length = 0;
+  const live = {
+    failed: (error: unknown) => {
+      failures.push(error);
+      return error instanceof SignedOut;
+    },
+  };
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
     root?.render(
       <I18n>
-        <Session.Provider value={{ api } as SessionValue}>
+        <Session.Provider value={{ api, live } as unknown as SessionValue}>
           <ToastContext.Provider value={(text) => said.push(text)}>{node}</ToastContext.Provider>
         </Session.Provider>
       </I18n>,
@@ -184,7 +271,7 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
   });
 
   test("a file the space lost shows by its name as not available and opens nothing", async () => {
-    const { api } = fakeApi([SHOT.id, RULES.id]);
+    const { api } = fakeApi({ lost: [SHOT.id, RULES.id] });
     const said: string[] = [];
     const shown = await draw(
       <>
@@ -209,5 +296,119 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
     expect(shown.querySelectorAll("[data-lost]")).toHaveLength(3);
     expect(shown.querySelector("button")).toBeNull();
     expect(said).toEqual([]);
+  });
+
+  test("an empty label names the file too, and a reference in code is text", async () => {
+    const { api } = fakeApi();
+    const shown = await draw(
+      <>
+        <Markdown
+          text={
+            `See ![](attachment:${SHOT.id}), not \`[a](attachment:${SHOT.id})\`.\n\n` +
+            `\`\`\`\n[b](attachment:${SHOT.id})\n\`\`\``
+          }
+          files={[SHOT]}
+        />
+        <Asked
+          words={`Look at [](attachment:${SHOT.id}), not \`](attachment:${SHOT.id})\``}
+          files={[SHOT]}
+          part="run-asked"
+        />
+      </>,
+      api,
+    );
+    await settle();
+    const text = shown.querySelector("[data-md]");
+    expect(
+      [...(text?.querySelectorAll('[data-part="file"]') ?? [])].map((c) => c.textContent),
+    ).toEqual(["shot.png189 KB"]);
+    expect(text?.querySelector("p code")?.textContent).toBe(`[a](attachment:${SHOT.id})`);
+    expect(text?.querySelector("pre")?.textContent).toBe(`[b](attachment:${SHOT.id})`);
+    expect(shown.querySelector('[data-part="run-asked"]')?.textContent).toBe(
+      `You asked: Look at shot.png189 KB, not \`](attachment:${SHOT.id})\``,
+    );
+  });
+
+  test("a picture below the screen is read once it comes near, and a read nobody waits for is dropped", async () => {
+    screen.near = false;
+    const { api, reads, dropped } = fakeApi({ held: [BOARD.id] });
+    const shown = await draw(<FileStrip files={[SHOT, BOARD]} />, api);
+    await settle();
+    expect(reads).toEqual([]);
+    const [first, second] = shown.querySelectorAll("figure");
+    await bringNear(first);
+    await settle();
+    expect(reads).toEqual([SHOT.id]);
+    expect(first?.querySelector("img")?.getAttribute("src")).toMatch(/^blob:/u);
+    await bringNear(second);
+    expect(reads).toEqual([SHOT.id, BOARD.id]);
+    // The window closes before the second picture came.
+    act(() => {
+      root?.unmount();
+    });
+    await settle();
+    expect(dropped).toEqual([BOARD.id]);
+  });
+
+  test("the tab keeps at most 64 MB of what it read, whatever order the reads finish in", async () => {
+    const files = [
+      "at_00000000000000000000000one",
+      "at_00000000000000000000000two",
+      "at_0000000000000000000000three",
+    ];
+    const { api, reads, release } = fakeApi({ held: files, size: 25 * 1024 * 1024 });
+    const waits = files.map((id) => readFile(api, id, "image/png").blob);
+    // The oldest read finishes last.
+    for (const id of [...files].reverse()) await release(id);
+    await Promise.all(waits);
+    reads.length = 0;
+    const again = files.map((id) => readFile(api, id, "image/png"));
+    // Three files of 25 MB do not fit in 64 MB: one of them is read again.
+    expect(reads).toHaveLength(1);
+    for (const one of again) one.leave();
+  });
+
+  test("a sign-in that expired is the page's to say: no Try again, and no toast", async () => {
+    const { api } = fakeApi({ refuse: new SignedOut() });
+    const said: string[] = [];
+    const shown = await draw(<FileStrip files={[SHOT, RULES]} />, api, said);
+    await settle();
+    await act(async () => {
+      shown.querySelector<HTMLButtonElement>('button[data-part="file"]')?.click();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(failures).toHaveLength(2);
+    expect(failures.every((error) => error instanceof SignedOut)).toBe(true);
+    expect(said).toEqual([]);
+    expect(shown.querySelector("[data-lost]")).toBeNull();
+  });
+
+  test("a picture that cannot be shown says so by its name, and Save stays", async () => {
+    const { api } = fakeApi();
+    const shown = await draw(<FileStrip files={[SHOT]} />, api);
+    await settle();
+    await act(async () => {
+      shown.querySelector("figure img")?.dispatchEvent(new Event("error"));
+      await Promise.resolve();
+    });
+    expect(shown.querySelector("figcaption")?.textContent).toBe("shot.png · cannot be shown");
+    await act(async () => {
+      shown.querySelector<HTMLButtonElement>("figure button")?.click();
+      await Promise.resolve();
+    });
+    await settle();
+    const dialog = document.querySelector('[data-part="picture-view"]');
+    await act(async () => {
+      dialog?.querySelector("img")?.dispatchEvent(new Event("error"));
+      await Promise.resolve();
+    });
+    expect(dialog?.querySelector('[role="status"]')?.textContent).toContain(
+      "This picture cannot be shown here.",
+    );
+    const save = [...(dialog?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === "Save",
+    );
+    expect(save?.hasAttribute("disabled")).toBe(false);
   });
 });

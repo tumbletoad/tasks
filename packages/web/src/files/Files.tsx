@@ -1,8 +1,9 @@
 // An entry's files where it shows: under its words, each picture as a small preview that opens it
 // large over the page, and any other file as a chip that saves it. A chip also stands where the
-// entry's text names a file (markdown.tsx). A file the space lost shows by name as not available
-// and opens nothing.
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+// entry's text names a file (markdown.tsx). A picture is read once it comes near the screen. A file
+// the space lost shows by name as not available and opens nothing.
+import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { fileReferences } from "@ttasks/contracts/file-references";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -11,7 +12,7 @@ import { Session } from "../context.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { dimMotion } from "../theme/motion.ts";
 import css from "./Files.module.css";
-import { fileBlob, isLost, isPicture, referenced, saveBlob, type EntryFile } from "./files.ts";
+import { isLost, isPicture, readFile, saveBlob, type EntryFile } from "./files.ts";
 
 const styles = classes(css, [
   "strip",
@@ -42,34 +43,65 @@ function sizeWords(bytes: number, t: Translate): string {
 }
 
 type Read =
+  | { readonly state: "waiting" }
   | { readonly state: "reading" }
   | { readonly state: "read"; readonly url: string }
   | { readonly state: "lost" }
   | { readonly state: "failed" };
 
-/** The file's bytes at a `blob:` address of its own, let go when the caller goes. */
-function useFileUrl({ id, type }: EntryFile, round = 0): Read {
-  const { api } = useContext(Session);
-  const [read, setRead] = useState<Read>({ state: "reading" });
+/** How far beyond the screen a picture is read ahead of being scrolled to. */
+const NEAR = "300px";
+
+/** Whether the element has come near the screen; once it has, it stays so. */
+function useSeen(element: RefObject<Element | null>): boolean {
+  const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
+    const target = element.current;
+    if (seen || target === null) return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setSeen(true);
+      },
+      { rootMargin: NEAR },
+    );
+    watch.observe(target);
+    return () => {
+      watch.disconnect();
+    };
+  }, [element, seen]);
+  return seen;
+}
+
+/**
+ * The file's bytes at a `blob:` address of its own once `wanted`, let go when the caller goes; a
+ * read still under way then is dropped. A sign-in that expired is the page's to say.
+ */
+function useFileUrl({ id, type }: EntryFile, wanted: boolean, round = 0): Read {
+  const { api, live } = useContext(Session);
+  const [read, setRead] = useState<Read>({ state: "waiting" });
+  useEffect(() => {
+    if (!wanted) return;
     let url: string | undefined;
     let gone = false;
     setRead({ state: "reading" });
-    fileBlob(api, id, type).then(
+    const reading = readFile(api, id, type);
+    reading.blob.then(
       (blob) => {
         if (gone) return;
         url = URL.createObjectURL(blob);
         setRead({ state: "read", url });
       },
       (error: unknown) => {
-        if (!gone) setRead({ state: isLost(error) ? "lost" : "failed" });
+        if (gone || live.failed(error)) return;
+        setRead({ state: isLost(error) ? "lost" : "failed" });
       },
     );
     return () => {
       gone = true;
+      reading.leave();
       if (url !== undefined) URL.revokeObjectURL(url);
     };
-  }, [api, id, type, round]);
+  }, [api, live, id, type, wanted, round]);
   return read;
 }
 
@@ -77,13 +109,14 @@ function useFileUrl({ id, type }: EntryFile, round = 0): Read {
 function useSave(file: EntryFile, lost?: () => void): () => void {
   const t = useT();
   const say = useToast();
-  const { api } = useContext(Session);
+  const { api, live } = useContext(Session);
   return () => {
-    fileBlob(api, file.id, file.type).then(
+    readFile(api, file.id, file.type).blob.then(
       (blob) => {
         saveBlob(blob, file.name);
       },
       (error: unknown) => {
+        if (live.failed(error)) return;
         if (lost !== undefined && isLost(error)) lost();
         else say(t("attached.failed", { name: file.name }));
       },
@@ -135,12 +168,15 @@ function SaveChip({ file }: { readonly file: EntryFile }) {
 
 function PictureChip({ file }: { readonly file: EntryFile }) {
   const t = useT();
-  const read = useFileUrl(file);
+  const chip = useRef<HTMLButtonElement>(null);
+  const read = useFileUrl(file, useSeen(chip));
+  const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState(false);
   if (read.state === "lost") return <Lost file={file} />;
   return (
     <>
       <button
+        ref={chip}
         type="button"
         className={styles.chip}
         data-part="file"
@@ -150,8 +186,16 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
           setOpen(true);
         }}
       >
-        {read.state === "read" ? (
-          <img className={styles.thumb} src={read.url} alt="" draggable={false} />
+        {read.state === "read" && !broken ? (
+          <img
+            className={styles.thumb}
+            src={read.url}
+            alt=""
+            draggable={false}
+            onError={() => {
+              setBroken(true);
+            }}
+          />
         ) : (
           <FileIcon />
         )}
@@ -173,11 +217,13 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
 /** A picture's small preview, with the zoom-in pointer; a click or Enter shows it large. */
 function Preview({ file }: { readonly file: EntryFile }) {
   const t = useT();
-  const read = useFileUrl(file);
+  const frame = useRef<HTMLElement>(null);
+  const read = useFileUrl(file, useSeen(frame));
+  const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState(false);
   if (read.state === "lost") return <Lost file={file} />;
   return (
-    <figure className={styles.picture} data-part="file" data-image="">
+    <figure ref={frame} className={styles.picture} data-part="file" data-image="">
       <button
         type="button"
         className={styles.frame}
@@ -186,10 +232,23 @@ function Preview({ file }: { readonly file: EntryFile }) {
           setOpen(true);
         }}
       >
-        {read.state === "read" ? <img src={read.url} alt="" draggable={false} /> : <FileIcon />}
+        {read.state === "read" && !broken ? (
+          <img
+            src={read.url}
+            alt=""
+            draggable={false}
+            onError={() => {
+              setBroken(true);
+            }}
+          />
+        ) : (
+          <FileIcon />
+        )}
       </button>
       <figcaption className={styles.caption} dir="auto">
-        {t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
+        {broken
+          ? t("attached.namedBroken", { name: file.name })
+          : t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
       </figcaption>
       {open ? (
         <PictureView
@@ -214,7 +273,8 @@ function PictureView({
   const t = useT();
   const save = useSave(file);
   const [round, setRound] = useState(0);
-  const read = useFileUrl(file, round);
+  const read = useFileUrl(file, true, round);
+  const [broken, setBroken] = useState(false);
   const close = useRef(onClose);
   close.current = onClose;
   // Escape is this view's wherever the focus is, before the window under it hears the key.
@@ -256,11 +316,22 @@ function PictureView({
               <CrossIcon />
             </Button>
           </div>
-          {read.state === "read" ? (
-            <img className={styles.big} src={read.url} alt={file.name} />
-          ) : read.state === "reading" ? null : (
+          {read.state === "read" && !broken ? (
+            <img
+              className={styles.big}
+              src={read.url}
+              alt={file.name}
+              onError={() => {
+                setBroken(true);
+              }}
+            />
+          ) : read.state === "reading" || read.state === "waiting" ? null : (
             <p className={styles.said} role="status">
-              {read.state === "lost" ? t("attached.lostLong") : t("attached.unread")}
+              {broken
+                ? t("attached.brokenLong")
+                : read.state === "lost"
+                  ? t("attached.lostLong")
+                  : t("attached.unread")}
               {read.state === "failed" ? (
                 <Button
                   className={styles.act}
@@ -304,19 +375,16 @@ export function FileStrip({ files }: { readonly files: readonly EntryFile[] | un
   );
 }
 
-/** A file's link in a text: `[name](attachment:at_…)`, with a `!` before it for a picture. */
-const LINK = /!?\[[^\]\n]{1,500}\]\((attachment:at_[0-9a-z]{26})\)/gu;
-
 /** A plain text with a chip where it names one of `files`; the rest is the text as it is. */
 export function withFiles(text: string, files: readonly EntryFile[] | undefined): ReactNode[] {
   if (files === undefined || files.length === 0) return [text];
   const out: ReactNode[] = [];
   let at = 0;
-  for (const match of text.matchAll(LINK)) {
-    const file = files.find((f) => f.id === referenced(match[1] ?? ""));
+  for (const reference of fileReferences(text)) {
+    const file = files.find((f) => f.id === reference.target);
     if (file === undefined) continue;
-    out.push(text.slice(at, match.index), <FileChip key={match.index} file={file} />);
-    at = match.index + match[0].length;
+    out.push(text.slice(at, reference.at), <FileChip key={reference.at} file={file} />);
+    at = reference.end;
   }
   out.push(text.slice(at));
   return out;
