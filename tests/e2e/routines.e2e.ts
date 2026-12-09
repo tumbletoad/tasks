@@ -774,9 +774,9 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     // to put its schedule on.
     const onRequest = opened.locator('[data-part="routine-on-request"]');
     await expect(onRequest).toHaveText(
-      "Runs when you press Refresh. Resume to run it every weekday at 07:00.",
+      "Runs when you press Refresh. Set it to Active to run it every weekday at 07:00.",
     );
-    await expect(opened.getByLabel("Schedule after Resume", { exact: true })).toHaveValue(
+    await expect(opened.getByLabel("Schedule once Active", { exact: true })).toHaveValue(
       "Every weekday at 07:00",
     );
     await expect(refresh(page)).toHaveAttribute("data-state", "ready");
