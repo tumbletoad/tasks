@@ -1,9 +1,10 @@
-// A project's window: opened from where a project is mentioned (the path in a task's window),
-// renamed in place, archived and brought back, and "Open the project" to its screen; Escape and
-// Back return to where the person was. The tree still goes to the screen. Made-up text.
+// A project's window: opened from where a project is mentioned (the path in a task's window), in a
+// task's shape: renamed in place, moved from the end of its path, archived from its menu and brought
+// back from its chips, and "Open the project" to its screen; Escape and Back return to where the
+// person was. The tree still goes to the screen. Made-up text.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { axeFound, eachTheme, picture, signIn, taskWindow } from "./page.ts";
+import { axeFound, eachTheme, pathOf, picture, signIn, taskWindow } from "./page.ts";
 import type { TreeSpace } from "./tree.ts";
 import { SLOW_MS, type SpaceInfo, type World } from "./world.ts";
 
@@ -20,7 +21,7 @@ const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe("[A7.3.12.project-window.e2e] A project opens in a small window from where it is named", () => {
-  test("from a task's path: its name renamed in place, Archive and Unarchive, Escape and Back to the task, Open the project to its screen; the side menu still goes to the screen", async ({
+  test("from a task's path: its name renamed in place, Archive from its menu and Unarchive from its chips, Escape and Back to the task, Open the project to its screen; the side menu still goes to the screen", async ({
     page,
     tree: world,
   }) => {
@@ -38,7 +39,11 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
     await expect(task).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`\\?project=${tree.essays.id}$`, "u"));
     await expect(opened.locator('[data-part="window-heading"]')).toContainText(tree.essays.title);
-    await expect(opened.locator('[data-part="window-path"]')).toHaveText(tree.writing.title);
+    // Its path: the project it is in, then itself, the end that moves it.
+    await expect(pathOf(opened)).toHaveText([tree.writing.title]);
+    await expect(opened.locator('[data-part="window-path"] [data-part="in"]')).toHaveText(
+      tree.essays.title,
+    );
     await expect(opened.locator('[data-part="project-status"]')).toBeVisible();
 
     // Escape, and the task's window is back with the focus on the link it came from; Forward, and
@@ -65,11 +70,14 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
       nav.getByRole("link", { name: new RegExp(`^${tree.essays.title} and notes`, "u") }),
     ).toBeVisible();
 
-    // Archived and brought back from the window.
-    await opened.locator('[data-part="archive-project"]').click();
-    await expect(opened.locator('[data-part="archived-line"]')).toBeVisible({ timeout: SLOW_MS });
-    await opened.locator('[data-part="archived-line"]').getByRole("button").click();
-    await expect(opened.locator('[data-part="archive-project"]')).toBeVisible({ timeout: SLOW_MS });
+    // Archived from its menu, and brought back from the chip beside the one that says so.
+    await opened.locator('[data-part="window-menu"]').click();
+    await page.getByRole("menuitem", { name: "Archive" }).click();
+    await expect(opened.locator('[data-part="archived"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(opened.locator('[data-part="window-menu"]')).toHaveCount(0);
+    await opened.locator('[data-part="unarchive"]').click();
+    await expect(opened.locator('[data-part="window-menu"]')).toBeVisible({ timeout: SLOW_MS });
+    await expect(opened.locator('[data-part="archived"]')).toHaveCount(0);
 
     // Open the project: its screen, no window.
     await opened.locator('[data-part="project-screen"]').click();
@@ -104,7 +112,6 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
         const opened = projectWindow(page, tree.kitchen.id);
         await expect(opened).toBeVisible({ timeout: SLOW_MS });
         await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
-        if (width === 390) await opened.locator('[data-part="window-details"]').click();
         expect(await axeFound(page, ['[data-part="window-dialog"]'])).toEqual([]);
         expect(await sideways(page)).toBeLessThanOrEqual(0);
         await picture(page, `project-window-${theme}-${String(width)}.png`);

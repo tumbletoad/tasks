@@ -158,9 +158,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await page.keyboard.press("Escape");
 
     await page.goto(`${world.origin}/s/${tree.id}/today?project=${tree.essays.id}`);
-    const words = page
-      .locator('[data-part="window-dialog"] [data-part="project-folder"] span')
-      .nth(1);
+    const words = page.locator('[data-part="window-dialog"] [data-part="place"]');
     await expect(words).toBeVisible({ timeout: SLOW_MS });
     expect(await words.evaluate((w) => w.scrollWidth <= w.clientWidth)).toBe(true);
     await picture(page, "project-window-folder.png");

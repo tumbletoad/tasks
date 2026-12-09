@@ -262,8 +262,21 @@ export function Named({
   );
 }
 
-/** Move to…: the tree's live projects and its top, never the project itself or what is under it. */
-export function MoveTo({ node }: { readonly node: NodeRow }) {
+/**
+ * Move to…: the tree's live projects and its top, never the project itself or what is under it.
+ * `look`: the caller's own button, as the end of a window's path.
+ */
+export function MoveTo({
+  node,
+  look,
+}: {
+  readonly node: NodeRow;
+  readonly look?: {
+    readonly className: string;
+    readonly label: string;
+    readonly children: ReactNode;
+  };
+}) {
   const t = useT();
   const say = useToast();
   const { live } = useContext(Session);
@@ -281,7 +294,8 @@ export function MoveTo({ node }: { readonly node: NodeRow }) {
       label={t("project.moveTo")}
       value={top ? undefined : node.parent}
       exclude={node.id}
-      className={styles.add}
+      className={look?.className ?? styles.add}
+      {...(look === undefined ? {} : { name: look.label })}
       onChange={(under) => {
         if (under === (top ? undefined : node.parent)) return;
         writes.move(node, under, nameOf(under), live.store.asOf).catch((failed: unknown) => {
@@ -289,7 +303,7 @@ export function MoveTo({ node }: { readonly node: NodeRow }) {
         });
       }}
     >
-      {t("project.moveTo")}
+      {look?.children ?? t("project.moveTo")}
     </PlacePicker>
   );
 }
@@ -304,7 +318,7 @@ const searchPath = (path: readonly NodeRow[]): string =>
     : `"${path.map((node) => node.title).join("/")}"`;
 
 /** Archive: the project goes under Archived, and its screen then offers Unarchive. */
-export function Archive({ node }: { readonly node: NodeRow }) {
+function Archive({ node }: { readonly node: NodeRow }) {
   const t = useT();
   const archive = useArchive();
   return (
