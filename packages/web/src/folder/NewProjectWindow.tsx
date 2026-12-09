@@ -1,5 +1,5 @@
 // A new project's window: a project's frame before the project exists. Its name, where it goes (the
-// path, and In to change it) and, if the person asks for it, its folder, which names it when no name
+// header's path, which changes it) and, if the person asks for it, its folder, which names it when no name
 // is typed. One write makes it; the page then opens the new project, or the one already there by
 // that name, and says so. A project that lands in an archived one (archived while the window was
 // open) is out of sight: the toast says where and offers its Unarchive.
@@ -15,11 +15,10 @@ import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { Live } from "../live.ts";
 import { useLive } from "../store/hooks.ts";
-import { Fact } from "../task/Facts.tsx";
 import { pathText } from "../task/PlacePath.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
-import pickerCss from "../task/Picker.module.css";
 import taskCss from "../task/Task.module.css";
+import { moverOf } from "../task/WindowPath.tsx";
 import { formClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { chosenFolder } from "./chooser.ts";
 import { refusalText } from "./FolderDialog.tsx";
@@ -27,9 +26,8 @@ import type { FolderLook } from "./FolderField.tsx";
 import { OptionalFolder } from "./OptionalFolder.tsx";
 import { useFolderWrites } from "./writes.ts";
 
-const task = classes(taskCss, ["titleEdit", "facts", "strip", "button"]);
+const task = classes(taskCss, ["titleEdit", "strip", "button"]);
 const sheet = classes(setup, ["error"]);
-const picker = classes(pickerCss, ["pill"]);
 
 /** How long the page waits for the feed to bring a new project before it stays where it is. */
 const ARRIVE_MS = 10_000;
@@ -89,6 +87,8 @@ export function NewProjectWindow({
           t,
         );
 
+  const mover = moverOf(t("fact.control", { label: t("project.place"), value: where }), where);
+
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -142,7 +142,18 @@ export function NewProjectWindow({
         <WindowFrame
           id="new-project"
           start={nameField}
-          path={<span dir="auto">{where}</span>}
+          path={
+            <PlacePicker
+              label={t("project.place")}
+              value={place}
+              onChange={setPlace}
+              isDisabled={busy}
+              className={mover.className}
+              name={mover.label}
+            >
+              {mover.children}
+            </PlacePicker>
+          }
           onClose={onClose}
           headingLabel={t("project.new")}
           heading={
@@ -185,21 +196,6 @@ export function NewProjectWindow({
                 </p>
               )}
             </>
-          }
-          side={
-            <dl className={task.facts} aria-label={t("fact.label")} data-editable="" inert={busy}>
-              <Fact label={t("project.place")}>
-                <PlacePicker
-                  label={t("project.place")}
-                  value={place}
-                  onChange={setPlace}
-                  className={picker.pill}
-                  name={t("fact.control", { label: t("project.place"), value: where })}
-                >
-                  <span dir="auto">{where}</span>
-                </PlacePicker>
-              </Fact>
-            </dl>
           }
           foot={
             <div className={task.strip}>

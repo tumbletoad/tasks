@@ -1,7 +1,7 @@
 /*
- * The task's window, in one column: the reference that ends the header's path, the tools before
- * the menu, and the row of fact chips under the title. A chip is the pickers' pill at its own
- * width (Picker.module.css); the row wraps on a narrow window. Tokens only.
+ * A window in one column (a task's, a project's, a routine's, a new task's): what ends the header's
+ * path, the tools before the menu, and the row of fact chips under the title. A chip is the
+ * pickers' pill at its own width (Picker.module.css); the row wraps on a narrow window. Tokens only.
  */
 
 /* Under the title and the brief, with the text's indent. */
@@ -40,7 +40,7 @@
   box-shadow: inset 0 0 0 1px var(--k-late);
 }
 
-.chips > .value/* A fact that only reads. */
+/* A fact that only reads. */
 .still {
   cursor: default;
 }
@@ -66,23 +66,32 @@
   background: var(--k-hover);
 }
 
-/* Who the task waits on: a field in a chip. */
+/* A field in a chip: who a task waits on, a routine's schedule. It takes the width its words need,
+   wrapping the row, up to the row's own. */
 .field {
   width: auto;
+  max-width: 100%;
   cursor: text;
 }
 
-/* As wide as the name typed, where the browser sizes a field to its words; else a short name's. */
+/* As wide as its words, where the browser sizes a field to them; else as wide as its `size`. */
 .field > input {
-  width: 12ch;
+  width: auto;
   min-width: 6ch;
-  max-width: 28ch;
+  max-width: 100%;
   height: 100%;
   padding: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  background: transparent;
+  font: inherit;
+  color: var(--k-text);
   outline: none;
+}
+
+.field > input::placeholder {
+  color: var(--k-muted);
 }
 
 @supports (field-sizing: content) {
@@ -267,10 +276,11 @@ button.folderIcon:focus-visible {
   white-space: nowrap;
 }
 
-/* The path's levels before the reference: when the header is short of room, the first levels give
-   way first, each with the separator before it, down to none. */
-.levels {
+/* The path's levels before its end: when the header is short of room, the first levels give way
+   first, each with the separator before it, down to none, long before the end does. */
+span.levels {
   display: flex;
+  flex-shrink: 100000;
 }
 
 /* Each level gives way a hundred times faster than the one after it: one at a time, the first first. */
@@ -307,11 +317,12 @@ button.folderIcon:focus-visible {
   margin-inline-start: 6px;
 }
 
-/* The task's reference at the path's end: a button that moves the task, a little apart. Its
-   data-part lifts it over the path's rules for links. */
+/* The path's end (a reference, a project's name, where a new thing goes): a button that moves it, a
+   little apart. Its data-part lifts it over the path's rules for links. A long name is cut last. */
 .ref[data-part] {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 2px;
   height: 24px;
@@ -343,7 +354,14 @@ button.ref[data-part][data-focus-visible] {
   outline-offset: 1px;
 }
 
+.ref > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 button.ref > svg {
+  flex: none;
   width: 14px;
   height: 14px;
   color: var(--k-muted);

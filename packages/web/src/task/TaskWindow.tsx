@@ -11,7 +11,6 @@
 // rendered as text or as Markdown that is never HTML, and links open only through allowed schemes.
 import { actorName, whoWords } from "../actor.ts";
 import {
-  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -22,8 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { Link, useRouter } from "@tanstack/react-router";
-import { ProjectLink } from "../app/project-link.tsx";
+import { Link } from "@tanstack/react-router";
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
@@ -36,14 +34,12 @@ import folderCss from "../folder/Folder.module.css";
 import { useFolderWrites, type FolderWrites } from "../folder/writes.ts";
 import type { MessageId } from "../i18n/intl.tsx";
 import { replyChoice, type BusyOf, type Cannot, type FolderRefusal } from "../row/launch.ts";
-import { ChevronIcon } from "../app/Icons.tsx";
 import { readOnly, type AskField, type RowActions } from "../row/actions.ts";
 import { BulbIcon, OutcomeIcon, PencilIcon, SourceIcon } from "../row/icons.tsx";
 import { checkName, priorityOf, safeHref } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { trail, type TaskRow } from "@ttasks/client/store";
-import { archivedGroup } from "@ttasks/client/today";
 import { Composer, KeptDraft } from "./Composer.tsx";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
 import chipCss from "./Chips.module.css";
@@ -53,6 +49,7 @@ import { Facts } from "./Facts.tsx";
 import { FileStrip } from "../files/Files.tsx";
 import { FolderChip, folderHere } from "./FolderChip.tsx";
 import { AreaPicker } from "./AreaPicker.tsx";
+import { moverOf, PathEnd, WindowPath } from "./WindowPath.tsx";
 import { TaskTools, useOpener } from "./TaskTools.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
@@ -110,7 +107,7 @@ const styles = classes(css, [
   "line",
 ]);
 const line = classes(folderCss, ["act"]);
-const chip = classes(chipCss, ["ref", "facts", "quiet", "levels"]);
+const chip = classes(chipCss, ["facts"]);
 const { cue } = classes(priorityCss, ["cue"]);
 
 export interface TaskWindowProps {
@@ -788,9 +785,8 @@ function TitleEditor({
 }
 
 /**
- * Where the task is: each project from the top, a link that closes the window and goes there, the
- * task it is a step of, which the window follows, and its reference, which opens the list of
- * projects that moves the task while it is open.
+ * Where the task is: its projects, the task it is a step of, which the window follows, and its
+ * reference, which opens the list of projects that moves the task while it is open.
  */
 function TaskPath({
   task,
@@ -803,65 +799,36 @@ function TaskPath({
 }) {
   const t = useT();
   const state = useLive();
-  // A window drawn without the page's router (a component's own test) reads its path as text.
-  const routed = (useRouter({ warn: false }) as unknown) !== null;
-  const nodes = trail(state.nodes, task.parent);
   const above = task.above === undefined ? undefined : state.tasks.get(task.above);
-  // A task stays in its area or project when that is archived: the path says so after its name.
-  const shelved = archivedGroup(nodes[0], nodes.length > 1 ? nodes.at(-1) : undefined)?.row.id;
-  const parts: ReactNode[] = nodes.map((node) => (
-    <Fragment key={node.id}>
-      {!routed ? <span dir="auto">{node.title}</span> : <ProjectLink node={node} />}
-      {node.id === shelved ? (
-        <span className={chip.quiet} data-part="archived">
-          {t("area.archived")}
-        </span>
-      ) : null}
-    </Fragment>
-  ));
-  if (above !== undefined) {
-    parts.push(
-      <button
-        key="above"
-        type="button"
-        data-part="window-above"
-        dir="auto"
-        onClick={() => {
-          onFollow(above);
-        }}
-      >
-        {above.title}
-      </button>,
-    );
-  }
-  const ref = movable ? (
-    <AreaPicker
-      task={task}
-      trigger={{
-        className: chip.ref,
-        label: t("window.move", { ref: task.ref }),
-        children: (
-          <>
-            {task.ref}
-            <ChevronIcon />
-          </>
-        ),
-      }}
+  return (
+    <WindowPath
+      nodes={trail(state.nodes, task.parent)}
+      after={
+        above === undefined ? undefined : (
+          <button
+            key="above"
+            type="button"
+            data-part="window-above"
+            dir="auto"
+            onClick={() => {
+              onFollow(above);
+            }}
+          >
+            {above.title}
+          </button>
+        )
+      }
+      end={
+        movable ? (
+          <AreaPicker
+            task={task}
+            trigger={moverOf(t("window.move", { ref: task.ref }), task.ref)}
+          />
+        ) : (
+          <PathEnd>{task.ref}</PathEnd>
+        )
+      }
     />
-  ) : (
-    <span className={chip.ref} data-part="window-ref">
-      {task.ref}
-    </span>
-  );
-  // The levels give way, the first ones first, each with its separator; the reference never does.
-  return parts.length === 0 ? (
-    ref
-  ) : (
-    <>
-      <span className={chip.levels}>{parts}</span>
-      <span data-sep="" aria-hidden="true" />
-      {ref}
-    </>
   );
 }
 

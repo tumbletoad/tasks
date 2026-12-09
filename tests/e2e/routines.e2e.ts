@@ -8,7 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import { day } from "./days.ts";
-import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { axeFound, chip, choose, eachTheme, pathOf, picture, showsSpace, signIn } from "./page.ts";
 import { CODEX_INSTANCE, SLOW_MS, type World } from "./world.ts";
 
 const DAY_MS = 86_400_000;
@@ -169,14 +169,14 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await expect(section(page, "due")).toHaveCount(0);
 
     // Paused from its window, it waits under Paused; resumed, it comes back.
-    await (await card(page)).locator('[data-part="routine-pause"]').click();
+    await choose(await card(page), "routine-status", "Paused");
     await expect(section(page, "paused").getByRole("heading", { level: 2 })).toHaveText(
       "Paused (1)",
       {
         timeout: SLOW_MS,
       },
     );
-    await (await card(page)).locator('[data-part="routine-pause"]').click();
+    await choose(await card(page), "routine-status", "Active");
     await expect(section(page, "coming")).toContainText(TITLE, { timeout: SLOW_MS });
 
     // Finishing for good asks first, and Undo brings it back.
@@ -358,14 +358,14 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     world.clock(17 * DAY_MS);
     await openRoutines(page, world, 17);
     const opened = await card(page, REVIEW);
-    // A routine is a tree's: its place is a project.
-    await expect(opened.locator('[data-part="area"]')).toHaveAccessibleName(/^Project, /u);
+    // A routine is a tree's: its place is a project, and its reference at the path's end moves it.
+    await expect(opened.locator('[data-part="area"]')).toHaveAccessibleName(
+      /: move to another project$/u,
+    );
     await opened.locator('[data-part="area"]').click();
     await page.keyboard.type(tree.kitchen.title);
     await page.getByRole("option", { name: new RegExp(`${tree.kitchen.title}$`, "u") }).click();
-    await expect(opened.locator('[data-part="routine-where"]')).toContainText(tree.kitchen.title, {
-      timeout: SLOW_MS,
-    });
+    await expect(pathOf(opened)).toContainText([tree.kitchen.title], { timeout: SLOW_MS });
     await fromMenu(page, "move-to-trash");
     await expect(item(page, REVIEW)).toHaveCount(0, { timeout: SLOW_MS });
 
@@ -408,8 +408,8 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
     await page.goto(`${world.origin}/s/${tree.id}/routines`);
     await expect(section(page, "paused")).toContainText(REVIEW, { timeout: SLOW_MS });
     const back = await card(page, REVIEW);
-    await expect(back.locator('[data-part="routine-where"]')).toContainText(tree.kitchen.title);
-    await back.locator('[data-part="routine-pause"]').click();
+    await expect(pathOf(back)).toContainText([tree.kitchen.title]);
+    await choose(back, "routine-status", "Active");
     await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
   });
 
@@ -450,7 +450,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
       // From the list with no card open, so the card is this routine's.
       await page.goto(`${world.origin}/s/${tree.id}/routines`);
       const back = await card(page, title);
-      await back.locator('[data-part="routine-pause"]').click();
+      await choose(back, "routine-status", "Active");
       await expect(item(page, title).first()).toBeVisible({ timeout: SLOW_MS });
     }
     await expect(section(page, "paused")).toHaveCount(0, { timeout: SLOW_MS });
@@ -528,9 +528,7 @@ test.describe("[A5.routines.e2e] a routine a person does, through three weeks on
           const finished = main(page).locator('[data-part="routines-finished"]');
           await finished.locator('[data-part="routine-open"]').click();
           const done = routineWindow(page);
-          await expect(done.locator('[data-part="routine-where"]')).toContainText(
-            tree.kitchen.title,
-          );
+          await expect(pathOf(done)).toContainText([tree.kitchen.title]);
           await expect(done.locator('[data-part="routine-title"]')).toHaveCount(0);
           await expect(done).toContainText("No time done yet.");
           await picture(page, name("completed-card"), { fullPage: true });
@@ -623,7 +621,7 @@ test.describe("[A5.routines.e2e.agent] a routine an agent does, made on the page
     await nextRun(page, world, ref, () => moveTo(page, world, 1));
     await ended();
     const opened = await card(page, MAIL);
-    await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
+    await expect(chip(opened, "routine-who")).toHaveText(CODEX_INSTANCE.label);
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Read the new mail and add a task for what needs me.",
     );
@@ -768,22 +766,18 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/today\\?routine=`));
     const opened = routineWindow(page);
     await expect(opened).toBeVisible({ timeout: SLOW_MS });
-    await expect(opened.locator('[data-part="routine-who"]')).toHaveValue(CODEX_INSTANCE.key);
+    await expect(chip(opened, "routine-who")).toHaveText(CODEX_INSTANCE.label);
     await expect(opened.locator('[data-part="routine-words"]')).toContainText(
       "Bring my tasks up to date",
     );
-    // Made paused: it runs when the person presses it, its window says so first, and how to put its
-    // schedule on.
+    // Made paused: it runs when the person presses it, its window says so under its chips, and how
+    // to put its schedule on.
     const onRequest = opened.locator('[data-part="routine-on-request"]');
     await expect(onRequest).toHaveText(
-      "Runs when you press Refresh. Resume to run it every weekday at 07:00.",
+      "Runs when you press Refresh. Set it to Active to run it every weekday at 07:00.",
     );
-    await expect(opened.getByLabel("Schedule after Resume", { exact: true })).toHaveValue(
+    await expect(opened.getByLabel("Schedule once Active", { exact: true })).toHaveValue(
       "Every weekday at 07:00",
-    );
-    const below = async (part: typeof onRequest) => (await part.boundingBox())?.y ?? Number.NaN;
-    expect(await below(onRequest)).toBeLessThan(
-      await below(opened.locator('[data-part="routine-schedule"]')),
     );
     await expect(refresh(page)).toHaveAttribute("data-state", "ready");
     const ref = (await opened.getAttribute("data-ref")) ?? "";
@@ -819,7 +813,7 @@ test.describe("[A5.routines.e2e.refresh] Refresh in the top bar: made by its fir
     // Resumed, it runs at its time. Three days on, a weekday's 07:00 has passed: the service ran
     // it, and the fake agent ended without its done, so the button marks that it waits for the
     // person. A press runs it again.
-    await opened.locator('[data-part="routine-pause"]').click();
+    await choose(opened, "routine-status", "Active");
     await expect(main(page).locator('[data-part="routines-paused"]')).toHaveCount(0, {
       timeout: SLOW_MS,
     });
