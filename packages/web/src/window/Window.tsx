@@ -89,13 +89,11 @@ export function WindowOverlay({
   const width = useWindowWidth();
   const drawn = ownWidth ? WINDOW_USUAL : width.kept;
   const modal = useRef<HTMLDivElement>(null);
-  // On the page's root: the toast stands beside the window, and reads its width there too.
+  // On the page's root: the toast stands beside the window, and reads its width there too. It
+  // stays when the window goes: the window that follows may set its own first, and nothing reads
+  // it while none is open.
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty(WIDTH_PROPERTY, `${String(drawn)}px`);
-    return () => {
-      root.style.removeProperty(WIDTH_PROPERTY);
-    };
+    document.documentElement.style.setProperty(WIDTH_PROPERTY, `${String(drawn)}px`);
   }, [drawn]);
   const typedAtPress = useRef(false);
   // On the window and in its capture phase, so it runs before the overlay's own listeners.
