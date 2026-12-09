@@ -1,8 +1,9 @@
 // A file attached to a task, read beside the work: Markdown through the page's own renderer, text as
 // it is, a picture fitted to the panel's width. Its bytes are the space's (`api.readFile`); nothing
 // in them runs or loads, since Markdown is never HTML and text is only text. What draws at once is
-// shown: a long file shows its start, and says so, with Save for all of it.
-import { useContext, useEffect, useState } from "react";
+// shown: a long file shows its start, and says so over it, beside Save for all of it. Its path
+// names what it is attached to, as a link that opens it beside.
+import { useContext, useEffect, useState, type MouseEvent } from "react";
 import { classes } from "../app/css.ts";
 import { SaveIcon } from "../app/Icons.tsx";
 import { Session } from "../context.ts";
@@ -12,21 +13,14 @@ import { useT } from "../i18n/intl.tsx";
 import libraryCss from "../library/Library.module.css";
 import { Markdown } from "../task/markdown.tsx";
 import chipCss from "../task/Chips.module.css";
-import { PathEnd } from "../task/WindowPath.tsx";
+import { PathEnd, WindowPath } from "../task/WindowPath.tsx";
+import { withWindow } from "../window/address.ts";
 import { FrameHead, frameClass } from "../window/Window.tsx";
-import { PanelFocus, type BodyProps } from "./context.ts";
+import { PanelFocus, usePanelClick, type BodyProps } from "./context.ts";
+import type { FileOwner } from "./state.ts";
 import css from "./Panel.module.css";
 
-const styles = classes(css, [
-  "frame",
-  "scroll",
-  "file",
-  "plain",
-  "picture",
-  "cut",
-  "gone",
-  "again",
-]);
+const styles = classes(css, ["frame", "scroll", "file", "plain", "picture", "gone", "again"]);
 const chip = classes(chipCss, ["openSplit", "open", "label"]);
 const page = classes(libraryCss, ["md"]);
 
@@ -57,7 +51,13 @@ type Read =
   | { readonly state: "failed" };
 
 /** A file's tab: its kind and size over it, with Save; the file itself in its own scroll. */
-export function PanelFile({ tab }: BodyProps) {
+export function PanelFile({
+  tab,
+  owner,
+}: BodyProps & {
+  /** What it is attached to, with its title, while the space holds it. */
+  readonly owner: (FileOwner & { readonly title: string }) | undefined;
+}) {
   const t = useT();
   const { api, live } = useContext(Session);
   const view = viewOf(tab.title) ?? "text";
@@ -102,15 +102,26 @@ export function PanelFile({ tab }: BodyProps) {
     );
   };
   const size = read.state === "picture" || read.state === "text" ? read.size : undefined;
+  const kind = t(KIND_WORDS[view]);
+  const about =
+    size === undefined
+      ? kind
+      : read.state === "text" && read.cut
+        ? t("file.aboutCut", {
+            kind,
+            shown: sizeWords(SHOWN[view === "markdown" ? "markdown" : "text"], t),
+            size: sizeWords(size, t),
+          })
+        : t("file.about", { kind, size: sizeWords(size, t) });
   return (
     <div className={`${frameClass} ${styles.frame}`} data-part="panel-file" data-ref={tab.ref}>
       <FrameHead
         path={
-          <PathEnd>
-            {size === undefined
-              ? t(KIND_WORDS[view])
-              : t("file.about", { kind: t(KIND_WORDS[view]), size: sizeWords(size, t) })}
-          </PathEnd>
+          <WindowPath
+            nodes={[]}
+            after={owner === undefined ? undefined : <OwnerLink owner={owner} />}
+            end={<PathEnd>{about}</PathEnd>}
+          />
         }
         menu={
           read.state === "lost" ? undefined : (
@@ -182,17 +193,32 @@ export function PanelFile({ tab }: BodyProps) {
                 {read.text}
               </pre>
             )}
-            {read.cut ? (
-              <p className={styles.cut} data-part="file-cut">
-                {t("file.cut", {
-                  shown: sizeWords(SHOWN[view === "markdown" ? "markdown" : "text"], t),
-                  size: sizeWords(read.size, t),
-                })}
-              </p>
-            ) : null}
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** What a file is attached to, as a link in the panel: it opens beside the file's tab. */
+function OwnerLink({ owner }: { readonly owner: FileOwner & { readonly title: string } }) {
+  const { live } = useContext(Session);
+  const click = usePanelClick();
+  const space = live.spaceId ?? "";
+  const href =
+    owner.kind === "task" || owner.kind === "page"
+      ? `/s/${space}/${owner.kind}/${owner.ref}`
+      : withWindow(window.location.href, owner.kind, owner.ref);
+  return (
+    <a
+      href={href}
+      data-part="file-owner"
+      dir="auto"
+      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+        click(event, owner);
+      }}
+    >
+      {owner.title}
+    </a>
   );
 }

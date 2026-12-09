@@ -1426,6 +1426,8 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     });
     await expect(notes).toContainText('<script>document.title = "ran"</script>');
     await expect(notes.locator("script")).toHaveCount(0);
+    // Its path names the task it belongs to.
+    await expect(notes.locator('[data-part="file-owner"]')).toHaveText("Fixture oil the bench");
     expect(await page.title()).not.toBe("ran");
     await expect(tabs(page)).toHaveCount(1);
 
@@ -1470,6 +1472,9 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await tab(page, ref).click({ button: "right" });
     await menuEntry("Close the others").press("Enter");
     await expect(tabs(page)).toHaveCount(1);
+    // There a chip is named for what its click does.
+    await expect(fileChip(window, "shop.log")).toHaveCount(0);
+    await expect(fileChip(shown, "shop.log")).toHaveAccessibleName("Open shop.log, 66 bytes");
     await fileChip(shown, "shop.log").click();
     await expect(log.locator("pre")).toHaveText(shopLog, { timeout: SLOW_MS });
     await expect(log.getByLabel("shop.log")).toBeFocused();
@@ -1503,11 +1508,11 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     const edge = page.getByRole("separator", { name: "Side panel width" });
     await edge.press("Home");
 
-    // Markdown shows its first 200 KB, text its first 1 MB, each saying so.
+    // Markdown shows its first 200 KB, text its first 1 MB, each saying so over the file.
     await fileChip(shown, "saw-notes.md").click();
     const notes = fileTab(page, "saw-notes.md");
-    await expect(notes.locator('[data-part="file-cut"]')).toHaveText(
-      "This shows the first 200 KB of 246 KB. Save the file to read all of it.",
+    await expect(notes.locator('[data-part="window-ref"]')).toHaveText(
+      "Markdown · the first 200 KB of 246 KB",
       { timeout: SLOW_MS },
     );
     await notes.getByLabel("saw-notes.md").evaluate((scroll) => {
@@ -1516,8 +1521,8 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await tab(page, ref).click();
     await fileChip(shown, "saw.log").click();
     const log = fileTab(page, "saw.log");
-    await expect(log.locator('[data-part="file-cut"]')).toHaveText(
-      "This shows the first 1 MB of 1.3 MB. Save the file to read all of it.",
+    await expect(log.locator('[data-part="window-ref"]')).toHaveText(
+      "Text · the first 1 MB of 1.3 MB",
       { timeout: SLOW_MS },
     );
     await tab(page, ref).click();
@@ -1548,6 +1553,66 @@ test.describe("[A7.3.12.panel.file] a task's file reads in the side panel", () =
     await expect(
       panel(page).locator('[data-part="panel-tab"]', { hasText: "sharpened.log" }),
     ).toHaveCount(1);
-    await expect(panel(page).locator('[data-part="file-save"]')).toHaveCount(0);
+    await expect(fileTab(page, "sharpened.log").locator('[data-part="file-save"]')).toHaveCount(0);
+  });
+
+  test("a file read from a project's notes keeps its place through a tab switch and a hide, gives the focus back to its chip on Escape and Close, and its path opens the project beside it", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const { folder, path } = written({
+      "fitting.log": Buffer.from(
+        "09:20 Fixture the worktop was fitted, line by line\n".repeat(4000),
+      ),
+    });
+    await world.op(tree.id, "entry.add", {
+      on: tree.worktop.id,
+      kind: "note",
+      text: "Fixture the fitting's log.",
+      files: Object.values(path),
+    });
+    rmSync(folder, { recursive: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, world, `/s/${tree.id}/project/${tree.worktop.id}/notes`);
+    await showsSpace(page, tree.name);
+    const chip = fileChip(page.getByRole("main"), "fitting.log");
+    await chip.click({ modifiers: ["ControlOrMeta"], timeout: SLOW_MS });
+    const log = fileTab(page, "fitting.log");
+    const scroll = log.getByLabel("fitting.log");
+    await expect(log.locator("pre")).toBeVisible({ timeout: SLOW_MS });
+    await expect(chip).toBeFocused();
+    const fileTabOf = panel(page).locator('[data-part="panel-tab"]', { hasText: "fitting.log" });
+
+    // Its place, through another tab and back, and through a hide and back.
+    await scroll.evaluate((element) => {
+      element.scrollTop = 20_000;
+    });
+    const place = await scroll.evaluate((element) => element.scrollTop);
+    expect(place).toBeGreaterThan(10_000);
+    await sideMenu(page, "activity").click({ modifiers: ["ControlOrMeta"] });
+    await expect(body(page, "panel-view", "activity")).toBeVisible({ timeout: SLOW_MS });
+    await fileTabOf.click();
+    await expect(log.locator("pre")).toBeVisible();
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBe(place);
+    await toggle(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect(log.locator("pre")).toBeVisible();
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBe(place);
+
+    // Escape in its tab, and its Close, give the focus back to its chip.
+    await scroll.focus();
+    await page.keyboard.press("Escape");
+    await expect(chip).toBeFocused();
+    await fileTabOf.locator('[data-part="panel-tab-close"]').click();
+    await expect(fileTabOf).toHaveCount(0);
+    await expect(chip).toBeFocused();
+
+    // Its path names the project, and opens it beside the file.
+    await chip.click({ modifiers: ["ControlOrMeta"] });
+    await log.locator('[data-part="file-owner"]').click();
+    await expect(body(page, "panel-project", tree.worktop.id)).toBeVisible({ timeout: SLOW_MS });
+    await expect(fileTabOf).toHaveCount(1);
   });
 });

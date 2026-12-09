@@ -57,7 +57,7 @@ export interface PanelKind {
   readonly toRow?: (ref: string, item: Item | undefined) => boolean;
   /**
    * Its body stays drawn, hidden, while another tab is shown, so the person comes back to the lines
-   * and the row they left: a view, whose place is all its own.
+   * and the row they left: a view, or a file, whose place is all its own.
    */
   readonly kept?: true;
 }
@@ -204,6 +204,22 @@ function viewKind(view: keyof typeof VIEWS): PanelKind {
   };
 }
 
+/** A file's tab, with the title of the thing it is attached to as the live rows hold it now. */
+function FileBody(props: BodyProps) {
+  const t = useT();
+  const live = useLive();
+  const { owner } = props.tab;
+  const item = owner === undefined ? undefined : KINDS[owner.kind].find(live, owner.ref, t);
+  return (
+    <PanelFile
+      {...props}
+      owner={
+        owner === undefined || item === undefined ? undefined : { ...owner, title: item.title }
+      }
+    />
+  );
+}
+
 export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
   task: {
     find: (state, ref) => {
@@ -276,10 +292,13 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
   activity: viewKind("activity"),
   agents: viewKind("agents"),
   library: viewKind("library"),
-  // A file attached to a task: its tab's title is its name, which says how it is shown.
+  // A file attached to a task: its tab's title is its name, which says how it is shown. A long one
+  // is read for a while, so it stays drawn, as a view does.
   file: {
     find: () => undefined,
-    Body: PanelFile,
+    Body: FileBody,
+    kept: true,
+    toRow: (ref) => focusInMain(`[data-file="${CSS.escape(ref)}"]`),
     mark: (
       <span className={styles.icon} aria-hidden="true">
         <FileIcon />

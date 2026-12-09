@@ -35,6 +35,32 @@ export interface PanelTab {
   readonly from?: string | undefined;
   /** A page the person just made: its body's pen opens, once. */
   readonly pen?: true | undefined;
+  /** A file's: the thing it is attached to. */
+  readonly owner?: FileOwner | undefined;
+}
+
+/** What a file is attached to, where a tab can hold it. */
+export interface FileOwner {
+  readonly kind: "task" | "routine" | "project" | "page";
+  readonly ref: string;
+}
+
+const OWNER_KINDS: readonly string[] = [
+  "task",
+  "routine",
+  "project",
+  "page",
+] satisfies readonly FileOwner["kind"][];
+
+function ownerOf(value: unknown): FileOwner | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { kind, ref } = value as Partial<Record<keyof FileOwner, unknown>>;
+  return typeof kind === "string" &&
+    OWNER_KINDS.includes(kind) &&
+    typeof ref === "string" &&
+    REF.test(ref)
+    ? { kind: kind as FileOwner["kind"], ref }
+    : undefined;
 }
 
 export interface PanelState {
@@ -54,7 +80,7 @@ const nameOf = (space: string) => `panel.${space}`;
 
 function tabOf(value: unknown): PanelTab | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { kind, ref, title, from, pen } = value as Partial<Record<keyof PanelTab, unknown>>;
+  const { kind, ref, title, from, pen, owner } = value as Partial<Record<keyof PanelTab, unknown>>;
   if (typeof kind !== "string" || !isPanelKey(kind)) return undefined;
   if (typeof ref !== "string" || !REF.test(ref)) return undefined;
   return {
@@ -63,6 +89,7 @@ function tabOf(value: unknown): PanelTab | undefined {
     title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref,
     ...(typeof from === "string" && REF.test(from) ? { from } : {}),
     ...(pen === true ? { pen } : {}),
+    ...(kind === "file" && ownerOf(owner) !== undefined ? { owner: ownerOf(owner) } : {}),
   };
 }
 

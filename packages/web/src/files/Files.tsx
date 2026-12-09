@@ -21,7 +21,7 @@ import { CrossIcon, FileIcon, SaveIcon } from "../app/Icons.tsx";
 import { Session } from "../context.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { is } from "../keys/keymap.ts";
-import { linkWay, usePanel, usePanelOpen } from "../panel/context.ts";
+import { FilesOf, InPanel, linkWay, usePanel, usePanelOpen } from "../panel/context.ts";
 import { dimMotion } from "../theme/motion.ts";
 import css from "./Files.module.css";
 import { isLost, isPicture, panelView, readFile, saveBlob, type EntryFile } from "./files.ts";
@@ -146,14 +146,24 @@ function useToPanel(
   home: RefObject<HTMLElement | null>,
   own: () => void,
   save: () => void,
-): { readonly props: object; readonly menu: ReactNode } {
+): {
+  readonly props: object;
+  readonly menu: ReactNode;
+  /** A plain click opens it in the panel, beside the tab it stands in. */
+  readonly opens: boolean;
+} {
   const t = useT();
   const panel = usePanel();
   const open = usePanelOpen();
+  const inPanel = useContext(InPanel) !== undefined;
+  const owner = useContext(FilesOf);
   const menu = useRowMenu(home);
   const view = panelView(file);
-  if (panel === undefined || view === undefined) return { props: { onClick: own }, menu: null };
-  const thing = { kind: "file", ref: file.id, title: file.name } as const;
+  if (panel === undefined || view === undefined) {
+    return { props: { onClick: own }, menu: null, opens: false };
+  }
+  const thing = { kind: "file", ref: file.id, title: file.name, owner } as const;
+  const opens = inPanel && view !== "picture";
   const toPanel = () => {
     open(thing, "panel");
   };
@@ -162,8 +172,8 @@ function useToPanel(
       ...menu.rowProps,
       onClick: (event: MouseEvent) => {
         const way = linkWay(event, true);
-        if (way === "panel") toPanel();
-        else if (way !== "own" || view === "picture" || !open(thing)) own();
+        if (way === "panel" || (way === "own" && opens)) toPanel();
+        else own();
       },
       onKeyDown: (event: KeyEvent<HTMLElement>) => {
         if (is(event.nativeEvent, "open-in-panel")) {
@@ -208,6 +218,7 @@ function useToPanel(
           ]}
         />
       ),
+    opens,
   };
 }
 
@@ -278,7 +289,11 @@ function SaveChip({ file }: { readonly file: EntryFile }) {
         type="button"
         className={styles.chip}
         data-part="file"
-        aria-label={t("attached.save", { name: file.name, size: sizeWords(file.size, t) })}
+        data-file={file.id}
+        aria-label={t(ways.opens ? "attached.open" : "attached.save", {
+          name: file.name,
+          size: sizeWords(file.size, t),
+        })}
         {...ways.props}
       >
         <ChipFace name={file.name} size={sizeWords(file.size, t)} />
@@ -311,6 +326,7 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
         className={styles.chip}
         data-part="file"
         data-image=""
+        data-file={file.id}
         aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
         {...ways.props}
       >
@@ -359,6 +375,7 @@ function Preview({ file }: { readonly file: EntryFile }) {
         ref={button}
         type="button"
         className={styles.frame}
+        data-file={file.id}
         aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
         {...ways.props}
       >

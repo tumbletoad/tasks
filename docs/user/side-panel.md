@@ -45,8 +45,9 @@ panel stands in the list's place, closing a tab shows the next one, and the list
 the last.
 
 A file's tab shows Markdown as a page shows its words, text as it is, and a picture at the panel's
-width, with **Save** in its header. Nothing in a file runs. A long file shows its start and says
-how much; save it to read all of it.
+width. Its header names what the file is attached to, which a click opens beside it, and has
+**Save**. Nothing in a file runs. A long file shows its start and says how much over it; save it
+to read all of it. Like Activity, a file comes back where you left it.
 
 Something that no longer exists keeps its tab, which says so. A task that becomes a routine, or a
 routine that stops repeating, stays in its tab.

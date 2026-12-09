@@ -178,9 +178,9 @@ export function usePanelHost(
     [leave],
   );
   const open = useCallback<Panel["open"]>(
-    ({ kind, ref, title, from, pen }, focus) => {
+    ({ kind, ref, title, from, pen, owner }, focus) => {
       const found = KINDS[kind].find(live.getState(), ref, t);
-      moves.add({ kind, ref, title: title ?? found?.title ?? ref, from, pen });
+      moves.add({ kind, ref, title: title ?? found?.title ?? ref, from, pen, owner });
       // A panel in the main view's place hides the list: the person goes in with the task.
       if (focus || covers) setFocusAsked((n) => n + 1);
     },
