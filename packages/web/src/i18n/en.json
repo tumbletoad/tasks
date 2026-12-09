@@ -1463,8 +1463,6 @@
   "routine.entrySkipped": "skipped",
   "routine.entryRunFailed": "skipped: its run failed",
   "routine.entryExtra": "an extra time",
-  "routine.pause": "Pause",
-  "routine.resume": "Resume",
   "routine.finish": "Finish routine…",
   "routine.toTask": "Stop repeating",
   "routine.finishTitle": "Finish {title} for good?",
