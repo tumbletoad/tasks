@@ -242,7 +242,7 @@ export interface KeyPress {
 function matchesModAlt(press: KeyPress, binding: Binding): boolean {
   const altGr = press.getModifierState?.("AltGraph") === true;
   if (!MAC && altGr && !/^[a-z0-9]$/iu.test(press.key)) return false;
-  const modifiers = MAC ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
+  const modifiers = MAC ? press.metaKey && !press.ctrlKey : press.ctrlKey || press.metaKey;
   if (!modifiers || !press.altKey || (binding.shift === true) !== press.shiftKey) return false;
   const key = press.key.toLowerCase();
   if (key === binding.key) return true;

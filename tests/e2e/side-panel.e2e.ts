@@ -6,8 +6,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
+  atRest,
   eachTheme,
   picture,
+  promptField,
   showsSpace,
   signIn,
   taskWindow,
@@ -34,6 +36,7 @@ const shownTask = (page: Page, ref: string): Locator =>
 const title = (page: Page, ref: string): Locator =>
   page.locator(`main li[data-task="${ref}"] [data-part="title"]`);
 const toggle = (page: Page): Locator => page.locator('[data-part="panel-toggle"]');
+const heading = (scope: Locator): Locator => scope.locator('[data-part="window-heading"]');
 
 /** The worktop's list, signed in, at `width` by 900 px. */
 async function worktop(page: Page, world: World, width: number): Promise<Tree> {
@@ -54,8 +57,33 @@ async function intoPanel(page: Page, ref: string): Promise<Locator> {
   return shown;
 }
 
+/** Types `text` into the prompt field of `scope`, unsent. */
+async function typeNote(scope: Locator, text: string): Promise<void> {
+  const field = promptField(scope);
+  await field.click();
+  await field.pressSequentially(text);
+  await expect(field).toContainText(text);
+}
+
+/** Pictures of the page in both themes at each width, at rest. */
+async function pictures(
+  page: Page,
+  world: World,
+  name: string,
+  widths: readonly number[],
+): Promise<void> {
+  await eachTheme(world, async (theme) => {
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: SLOW_MS });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await atRest(page);
+      await picture(page, `${name}-${theme}-${String(width)}.png`);
+    }
+  });
+}
+
 test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", () => {
-  test("a click with the command key opens a task beside the list and keeps the focus on its row; a second makes a tab beside it, never twice", async ({
+  test("a click with the command key, its Enter and the row's menu open a task beside the list with the focus kept on the row; a second is a tab beside it, never twice; a reload finds them", async ({
     page,
     tree: world,
   }) => {
@@ -65,19 +93,203 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await intoPanel(page, tree.measure.ref);
     await expect(panel(page)).toHaveAttribute("data-panel", "beside");
     await expect(title(page, tree.measure.ref)).toBeFocused();
-    await expect(page.locator('[data-part="window-dialog"]:not(aside *)')).toHaveCount(0);
-    await intoPanel(page, tree.quote.ref);
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
+
+    // Its Enter: the focus stays on the row.
+    await title(page, tree.quote.ref).focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(shownTask(page, tree.quote.ref)).toBeVisible({ timeout: SLOW_MS });
+    await expect(title(page, tree.quote.ref)).toBeFocused();
     await expect(tabs(page)).toHaveCount(2);
-    await title(page, tree.measure.ref).click({ modifiers: ["ControlOrMeta"] });
+    await expect(tab(page, tree.quote.ref)).toHaveAttribute("data-shown", "true");
+
+    // The row's menu, second after Open; a task already there is shown, not added again.
+    await title(page, tree.measure.ref).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in the side panel" }).click();
     await expect(tabs(page)).toHaveCount(2);
     await expect(tab(page, tree.measure.ref)).toHaveAttribute("data-shown", "true");
-    await eachTheme(world, async (theme) => {
-      for (const width of [1920, 1280]) {
-        await page.setViewportSize({ width, height: 900 });
-        await expect(panel(page)).toHaveAttribute("data-panel", "beside");
-        await picture(page, `panel-${theme}-${String(width)}.png`);
-      }
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible();
+
+    await pictures(page, world, "panel", [1920, 1280]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+
+    await page.reload();
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(2);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a window stands over the main view with the panel lit beside it, and a click in the panel closes it; a plain click on the shown tab's task answers in its tab, and Escape gives the focus back to the list", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = await worktop(page, world, 1920);
+    await intoPanel(page, tree.measure.ref);
+
+    await title(page, tree.quote.ref).click();
+    const window = taskWindow(page, tree.quote.ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await threadDrawn(window);
+    // The window and its dim end at the panel's divider: the window is centred in the main view.
+    const aside = await panel(page).boundingBox();
+    const dialog = await window.boundingBox();
+    if (aside === null || dialog === null) throw new Error("not drawn");
+    expect(dialog.x + dialog.width).toBeLessThan(aside.x);
+    const dim = await page.evaluate(() => {
+      const over = document.querySelector('[data-part="window-dialog"]')?.closest("[data-rac]");
+      return over === null || over === undefined
+        ? Number.NaN
+        : over.parentElement?.getBoundingClientRect().right;
     });
+    expect(Math.round(dim ?? Number.NaN)).toBeLessThanOrEqual(Math.round(aside.x) + 1);
+    await pictures(page, world, "panel-window", [1920]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+
+    // Under the window the panel is inert: the click is the pointer's, where the panel stands.
+    const inPanel = await heading(shownTask(page, tree.measure.ref)).boundingBox();
+    if (inPanel === null) throw new Error("not drawn");
+    await page.mouse.click(inPanel.x + 4, inPanel.y + inPanel.height / 2);
+    await expect(window).toHaveCount(0);
+
+    // The shown tab's task: no window, its tab answers and the focus goes into it.
+    await title(page, tree.measure.ref).click();
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
+    await expect(tab(page, tree.measure.ref).locator("[data-pulse]")).toHaveCount(1);
+    await expect(heading(shownTask(page, tree.measure.ref))).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator('main li[data-task] [data-part="title"]:focus')).toHaveCount(1);
+    await expect(panel(page)).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("nothing typed is lost by a tab switch, a hide, Dock or Open as a window, and each takes the focus along", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = await worktop(page, world, 1920);
+
+    // Dock: from the window to the panel, with what was typed.
+    await title(page, tree.quote.ref).click();
+    const window = taskWindow(page, tree.quote.ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await threadDrawn(window);
+    await typeNote(window, "Ask about the corner");
+    await window.locator('[data-part="window-dock"]').click();
+    await expect(window).toHaveCount(0);
+    const docked = shownTask(page, tree.quote.ref);
+    await expect(docked).toBeVisible({ timeout: SLOW_MS });
+    await expect(promptField(docked)).toContainText("Ask about the corner");
+    await expect(heading(docked)).toBeFocused();
+
+    // A tab switch, with a new subtask's title half typed in the other tab.
+    const measure = await intoPanel(page, tree.measure.ref);
+    await measure.locator('[data-part="step-add"]').click();
+    await page.keyboard.type("Buy a spirit level");
+    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await expect(promptField(docked)).toContainText("Ask about the corner");
+    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await expect(measure.getByRole("textbox", { name: /subtask/i })).toHaveValue(
+      "Buy a spirit level",
+    );
+
+    // A hide: the panel's button, and back.
+    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await toggle(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect(promptField(shownTask(page, tree.quote.ref))).toContainText(
+      "Ask about the corner",
+    );
+
+    // Open as a window: the tab goes, the window has what was typed and the focus.
+    await shownTask(page, tree.quote.ref).locator('[data-part="window-undock"]').click();
+    await expect(tab(page, tree.quote.ref)).toHaveCount(0);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await expect(promptField(window)).toContainText("Ask about the corner");
+    await expect(window.locator(":focus")).toHaveCount(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("the keys show, hide and maximise it; empty it says how to fill it; in a narrow window it takes the main view's place and going to a view puts it away", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = await worktop(page, world, 1920);
+
+    await page.keyboard.press("ControlOrMeta+Alt+b");
+    await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
+    await expect(panel(page).locator('[data-part="panel-body"]')).toBeFocused();
+    await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(0);
+    await pictures(page, world, "panel-empty", [1920]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.keyboard.press("ControlOrMeta+Alt+b");
+    await expect(panel(page)).toHaveCount(0);
+
+    await intoPanel(page, tree.measure.ref);
+    await page.keyboard.press("ControlOrMeta+Alt+e");
+    await expect(panel(page)).toHaveAttribute("data-panel", "cover");
+    await expect(page.locator("main")).not.toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Alt+e");
+    await expect(panel(page)).toHaveAttribute("data-panel", "beside");
+
+    // A narrow window: the panel takes the view's place.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(panel(page)).toHaveAttribute("data-panel", "cover");
+    await pictures(page, world, "panel-narrow", [900]);
+    await page.setViewportSize({ width: 900, height: 900 });
+    await heading(shownTask(page, tree.measure.ref)).focus();
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
+    await expect(page).toHaveURL(/\/today/);
+    await expect(panel(page)).toHaveCount(0);
+    // Where there is room, it stands beside the list when asked.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await toggle(page).click();
+    await expect(panel(page)).toHaveAttribute("data-panel", "beside");
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a tab closes by its button, a middle click or its menu, and a task that is gone keeps its tab, which says so", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = await worktop(page, world, 1920);
+    await intoPanel(page, tree.measure.ref);
+    await intoPanel(page, tree.quote.ref);
+    await tab(page, tree.measure.ref).click({ button: "middle" });
+    await expect(tabs(page)).toHaveCount(1);
+    await intoPanel(page, tree.measure.ref);
+    await tab(page, tree.measure.ref).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Close the others" }).click();
+    await expect(tabs(page)).toHaveCount(1);
+    await expect(tab(page, tree.measure.ref)).toBeVisible();
+    await tab(page, tree.measure.ref).locator('[data-part="panel-tab-close"]').click();
+    await expect(tabs(page)).toHaveCount(0);
+    await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
+
+    // A tab kept for a task this space does not hold.
+    await page.evaluate((space) => {
+      const name = Object.keys(localStorage).find((key) => key.endsWith(`panel.${space}`));
+      if (name === undefined) throw new Error("nothing kept");
+      localStorage.setItem(
+        name,
+        JSON.stringify({
+          tabs: [{ kind: "task", ref: "G-999", title: "Order the stone" }],
+          shown: "G-999",
+          open: true,
+          wide: false,
+        }),
+      );
+    }, tree.id);
+    await page.reload();
+    await expect(panel(page).locator('[data-part="panel-gone"]')).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    await expect(tab(page, "G-999")).toContainText("Order the stone");
     expect(await violations(page)).toEqual([]);
   });
 });

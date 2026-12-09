@@ -91,8 +91,9 @@ export function usePanelHost(
   const { mode, width, most } = panelLayout(state, viewport, menuShown, held ?? kept);
   const [pulse, setPulse] = useState(0);
   const [focusAsked, setFocusAsked] = useState(0);
-  const besideIfOpen = panelLayout({ open: true, wide: state.wide }, viewport, menuShown, kept);
-  const covers = besideIfOpen.mode === "cover";
+  const fits =
+    panelLayout({ open: true, wide: false }, viewport, menuShown, kept).mode === "beside";
+  const covers = state.wide || !fits;
   const open = useCallback(
     (task: { readonly ref: string; readonly title?: string }, focus: boolean) => {
       const row = [...live.getState().tasks.values()].find((r) => r.ref === task.ref);
@@ -109,8 +110,6 @@ export function usePanelHost(
   const enter = useCallback(() => {
     setFocusAsked((n) => n + 1);
   }, []);
-  const fits =
-    panelLayout({ open: true, wide: false }, viewport, menuShown, kept).mode === "beside";
   const resize = useCallback(
     (to: number, done: boolean) => {
       if (done) {
@@ -310,6 +309,17 @@ function Tab({
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(button);
   const { actions } = useShownTask();
+  // As a window's Close: the focus goes back to the task's row, else to the list.
+  const close = () => {
+    moves.close(tab.ref);
+    requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(
+        `main li[data-task="${CSS.escape(tab.ref)}"] [data-part="title"]`,
+      );
+      if (row !== null) row.focus();
+      else reachList();
+    });
+  };
   return (
     <div
       className={styles.tab}
@@ -356,9 +366,7 @@ function Tab({
         aria-label={t("panel.closeTab", { title })}
         data-tip={t("panel.close")}
         data-part="panel-tab-close"
-        onClick={() => {
-          moves.close(tab.ref);
-        }}
+        onClick={close}
       >
         <CrossIcon />
       </button>
@@ -389,9 +397,7 @@ function Tab({
               id: "close",
               text: t("panel.close"),
               part: "menu-close",
-              run: () => {
-                moves.close(tab.ref);
-              },
+              run: close,
             },
             {
               kind: "action",

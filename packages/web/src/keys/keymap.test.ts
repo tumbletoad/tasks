@@ -68,6 +68,7 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
         ? a.key === b.key
         : a.key.toLowerCase() === b.key.toLowerCase() &&
           (a.mod === true) === (b.mod === true) &&
+          (a.alt === true) === (b.alt === true) &&
           (a.shift === true) === (b.shift === true));
     const clashes: string[] = [];
     ACTIONS.forEach((a, i) => {
@@ -271,6 +272,47 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     expect(on("b", { ctrlKey: true })).toBeUndefined();
     expect(on("ArrowLeft", { altKey: true })).toBeUndefined();
     expect(on("ArrowRight", { altKey: true })).toBeUndefined();
+  });
+
+  test("[A7.3.12.panel.keys] the panel's Ctrl+Alt keys match as T3 Code matches them", async () => {
+    document.body.innerHTML = '<input type="text">';
+    const field = document.body.querySelector("input");
+    const at = (keymap: Pick<typeof import("./keymap.ts"), "actionOf">, held: Partial<KeyPress>) =>
+      keymap.actionOf(
+        {
+          key: "b",
+          code: "KeyB",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+          target: field,
+          ...held,
+        },
+        "page",
+        true,
+      );
+    const here = { actionOf };
+    expect(at(here, { ctrlKey: true, altKey: true })).toBe("panel");
+    expect(at(here, { key: "e", code: "KeyE", ctrlKey: true, altKey: true })).toBe("panel-wide");
+    // Shift or a missing Alt is another key.
+    expect(at(here, { ctrlKey: true, altKey: true, shiftKey: true })).toBeUndefined();
+    expect(at(here, { ctrlKey: true })).toBe("side-menu");
+    // AltGr that types a character types it: "é" on US-International's Ctrl+Alt+E.
+    const altGr = (k: string) => k === "AltGraph";
+    expect(
+      at(here, { key: "é", code: "KeyE", ctrlKey: true, altKey: true, getModifierState: altGr }),
+    ).toBeUndefined();
+
+    Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+    vi.resetModules();
+    const mac = await import("./keymap.ts");
+    Reflect.deleteProperty(navigator, "platform");
+    // Option+B types "∫" on a Mac: the key is still the B.
+    expect(at(mac, { key: "∫", metaKey: true, altKey: true })).toBe("panel");
+    expect(at(mac, { metaKey: true, altKey: true })).toBe("panel");
+    // Control and Option is not Cmd and Option.
+    expect(at(mac, { key: "∫", ctrlKey: true, altKey: true })).toBeUndefined();
   });
 
   test("the sheet lists what works: without single keys, an action keeps only its other keys", () => {

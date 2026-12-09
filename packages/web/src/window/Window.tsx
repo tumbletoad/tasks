@@ -127,10 +127,11 @@ export function WindowOverlay({
       isOpen
       isDismissable
       isKeyboardDismissDisabled
-      // The side panel beside the main view is outside the window as its dim is.
+      // A click on the dim, or beside it on the side panel: under the modal the panel is inert, so
+      // the click lands on what holds it.
       shouldCloseOnInteractOutside={(element) =>
         (element.classList.contains(styles.overlay) ||
-          element.closest("aside[data-panel]") !== null) &&
+          element.contains(document.querySelector("aside[data-panel]"))) &&
         !typedAtPress.current
       }
       onOpenChange={(open) => {

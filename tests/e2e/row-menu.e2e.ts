@@ -92,7 +92,9 @@ async function addTasks(world: World, space: string, titles: readonly string[]) 
 /** An entry that opens the task in an agent app names the app: as one entry, whichever it is. */
 const agentless = (entries: readonly string[]) =>
   entries.map((entry) =>
-    entry.startsWith("Open in ") && entry !== "Open in the side panel" ? "Open in its agent" : entry,
+    entry.startsWith("Open in ") && entry !== "Open in the side panel"
+      ? "Open in its agent"
+      : entry,
   );
 
 test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {

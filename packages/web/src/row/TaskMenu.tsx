@@ -69,7 +69,7 @@ export function TaskMenu({
           {
             kind: "action",
             id: "panel",
-            text: t("menu.openInPanel"),
+            text: t("panel.dock"),
             part: "menu-panel",
             run: () => {
               actions.show(task, "panel");
