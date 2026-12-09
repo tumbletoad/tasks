@@ -21,7 +21,7 @@ import chipCss from "../task/Chips.module.css";
 import taskCss from "../task/Task.module.css";
 import { moverOf, PathEnd, WindowPath } from "../task/WindowPath.tsx";
 import { surfaceMotion } from "../theme/motion.ts";
-import { usePanel } from "../panel/context.ts";
+import { linkWay, usePanel } from "../panel/context.ts";
 import { toolClass, WindowFrame, WindowOverlay, type FrameMove } from "../window/Window.tsx";
 import { shelvedOf, useArchive, useUnarchive } from "./Archived.tsx";
 import { MoreIcon } from "./Icons.tsx";
@@ -87,6 +87,7 @@ export function ProjectCard({
 }) {
   const t = useT();
   const state = useLive();
+  const panel = usePanel();
   const showFolder = useShowFolder();
   const unarchive = useUnarchive();
   const { status } = useStatus(node.id);
@@ -201,6 +202,10 @@ export function ProjectCard({
             className={task.button}
             data-default=""
             data-part="project-screen"
+            onClick={(event) => {
+              // The list it opens shows, also when it is the main view's already.
+              if (linkWay(event, false) === "own") panel?.leave();
+            }}
           >
             {t("project.openScreen")}
           </Link>

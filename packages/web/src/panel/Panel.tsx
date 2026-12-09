@@ -5,9 +5,10 @@
 // tab that goes and comes back finds it. It never animates its width; what it shows fades in.
 //
 // The tabs are text, the shown one in ink over the accent's line. Arrows move between them, Enter
-// shows one, Delete closes it, and its menu (a right click, Shift+F10) offers Open as a window,
-// Close and Close the others. A middle click closes. Escape in the panel, with nothing of its own
-// to close, gives the focus back to the list.
+// shows one, Delete closes it, and its menu (a right click, Shift+F10) offers Open as a window (or
+// in the main view), Close and Close the others. A middle click closes. Escape in the panel, with
+// nothing of its own to close, gives the focus back to the main view: to the thing's row there,
+// else the list, else the view itself.
 import {
   useCallback,
   useContext,
@@ -23,19 +24,21 @@ import { Separator, useEdgeDrag } from "../app/Edge.tsx";
 import { CrossIcon, NarrowIcon, PanelIcon, WideIcon } from "../app/Icons.tsx";
 import shellCss from "../app/Shell.module.css";
 import { useKeyed } from "../app/StartGroup.tsx";
-import { useRouterState } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Button } from "react-aria-components";
+import { useProjectWindow } from "../app/project-link.tsx";
 import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
 import { useViewportWidth } from "../app/viewport.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { isMac } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
+import { useRoutineWindow } from "../routine/address.ts";
 import { useLive } from "../store/hooks.ts";
-import { focusRowOf } from "../task/Tasks.tsx";
+import { useShownTask } from "../task/Tasks.tsx";
 import { InPanel, type Item, type Panel, type PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
-import { KINDS, plainMark, useOutside } from "./kinds.tsx";
+import { KINDS, liveKind, plainMark } from "./kinds.tsx";
 import {
   LIST_LEAST,
   PANEL_LEAST,
@@ -134,9 +137,18 @@ export function usePanelHost(
     seen.current = path;
     leave();
   }, [path, leave]);
-  const [listAsked, setListAsked] = useState(0);
-  const toList = useCallback(() => {
-    setListAsked((n) => n + 1);
+  // A tab's thing that became another kind (a task a routine, or back) shows as that kind, also
+  // when it changed while its tab was not shown, or the page was away.
+  const rows = useLive();
+  useEffect(() => {
+    for (const tab of state.tabs) {
+      const kind = liveKind(rows, tab);
+      if (kind !== tab.kind) keptMoves.change(tab.ref, { kind, pen: tab.pen });
+    }
+  }, [rows, state.tabs, keptMoves]);
+  const [backAsked, setBackAsked] = useState(0);
+  const back = useCallback(() => {
+    setBackAsked((n) => n + 1);
   }, []);
   const open = useCallback<Panel["open"]>(
     ({ kind, ref, title, from, pen }, focus) => {
@@ -174,10 +186,10 @@ export function usePanelHost(
       reveal,
       enter,
       leave,
-      toList,
+      back,
       pulse,
       focusAsked,
-      listAsked,
+      backAsked,
       fits,
       resize,
     }),
@@ -191,14 +203,41 @@ export function usePanelHost(
       reveal,
       enter,
       leave,
-      toList,
+      back,
       pulse,
       focusAsked,
-      listAsked,
+      backAsked,
       fits,
       resize,
     ],
   );
+}
+
+/** The focus back in the main view: on the thing's row there, else the list, else the view. */
+function focusBack(tab: PanelTab | undefined, item: Item | undefined): void {
+  if (tab !== undefined && KINDS[tab.kind].toRow?.(tab.ref, item) === true) return;
+  if (!reachList()) document.getElementById("main")?.focus({ preventScroll: true });
+}
+
+/**
+ * Takes a tab's thing out of the panel to where its kind opens outside it, a window over the page
+ * or the main view, and shows the tab it was opened from again.
+ */
+function useOutside(host: ReturnType<typeof usePanelHost>): (tab: PanelTab) => void {
+  const { actions } = useShownTask();
+  const windows = { routine: useRoutineWindow(), project: useProjectWindow() };
+  const router = useRouter();
+  const { live } = useContext(Session);
+  return (tab) => {
+    host.moves.close(tab.ref);
+    if (tab.from !== undefined) host.moves.show(tab.from);
+    const out = KINDS[tab.kind].outside;
+    if ("main" in out) {
+      host.leave();
+      void router.navigate({ href: out.main(live.spaceId ?? "", tab.ref) }).then(host.back);
+    } else if (out.window === "task") actions.show(tab, "window");
+    else windows[out.window].open(tab.ref, "window");
+  };
 }
 
 /** The panel as the shell lays it out: nothing while it is hidden. */
@@ -240,11 +279,6 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       cancelAnimationFrame(frame);
     };
   }, [host.focusAsked]);
-  // Asked for the list: after the render that lets the main view take the focus again.
-  useEffect(() => {
-    if (host.listAsked === 0) return;
-    if (!reachList()) document.getElementById("main")?.focus();
-  }, [host.listAsked]);
   const drag = useEdgeDrag({
     width: host.width,
     onMove: (from, dx) => {
@@ -260,15 +294,29 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
     },
   });
   const shown = state.tabs.find((tab) => tab.ref === state.shown);
+  const shownKey = shown === undefined ? undefined : `${shown.kind}:${shown.ref}`;
   // What the shown tab's body read of its thing: its tab shows that over the live rows.
-  const [read, setRead] = useState<{ readonly ref: string; readonly item: Item | undefined }>();
+  const [read, setRead] = useState<{ readonly key: string; readonly item: Item | undefined }>();
   const onRead = useCallback(
     (item: Item | undefined) => {
-      if (shown !== undefined) setRead({ ref: shown.ref, item });
+      if (shownKey !== undefined) setRead({ key: shownKey, item });
     },
-    [shown],
+    [shownKey],
   );
-  const outside = useOutside();
+  const shownItem = read?.key === shownKey ? read?.item : undefined;
+  // The focus back in the main view, from the shown tab's thing as it was last read.
+  const { live } = useContext(Session);
+  const now = useRef({ shown, shownItem });
+  now.current = { shown, shownItem };
+  const toMain = useCallback(() => {
+    const { shown: tab, shownItem: item } = now.current;
+    focusBack(tab, item ?? (tab && KINDS[tab.kind].find(live.getState(), tab.ref)));
+  }, [live]);
+  // Asked for it: after the render that lets the main view take the focus again.
+  useEffect(() => {
+    if (host.backAsked > 0) toMain();
+  }, [host.backAsked, toMain]);
+  const outside = useOutside(host);
   if (mode === "hidden") return null;
   const Body = shown === undefined ? undefined : KINDS[shown.kind].Body;
   return (
@@ -277,14 +325,14 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       data-panel={mode}
       aria-label={t("panel.label")}
       onKeyDown={(event) => {
-        // Escape with nothing of the panel's own to close: back to the list, which the panel gives
-        // back first when it stands in its place.
+        // Escape with nothing of the panel's own to close: back to the main view, which the panel
+        // gives back first when it stands in its place.
         if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
         if (mode === "cover") {
-          event.preventDefault();
           host.leave();
-          host.toList();
-        } else if (reachList()) event.preventDefault();
+          host.back();
+        } else toMain();
       }}
     >
       {mode === "beside" ? (
@@ -304,7 +352,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
           {...drag}
         />
       ) : null}
-      <Tabs host={host} shownItem={read?.ref === shown?.ref ? read?.item : undefined} />
+      <Tabs host={host} shownItem={shownItem} />
       <div
         ref={body}
         className={styles.body}
@@ -448,9 +496,9 @@ function Tab({
       watch.disconnect();
     };
   }, [shown, pulse]);
-  const outside = useOutside();
-  // As a window's Close: the focus goes back to the thing's row, else to the list. A middle click
-  // takes it there only from the panel, or from nowhere.
+  const outside = useOutside(host);
+  // As a window's Close: the focus goes back to the main view. A middle click takes it there only
+  // from the panel, or from nowhere.
   const close = (here: boolean) => {
     const active = document.activeElement;
     const inside =
@@ -461,7 +509,7 @@ function Tab({
     moves.close(tab.ref);
     if (inside) {
       requestAnimationFrame(() => {
-        focusRowOf(item?.row);
+        focusBack(tab, item);
       });
     }
   };
@@ -531,8 +579,8 @@ function Tab({
             {
               kind: "action",
               id: "out",
-              text: t(kind.outside === "window" ? "panel.undock" : "panel.toMain"),
-              part: kind.outside === "window" ? "menu-window" : "menu-main",
+              text: t("main" in kind.outside ? "panel.toMain" : "panel.undock"),
+              part: "main" in kind.outside ? "menu-main" : "menu-window",
               run: () => {
                 outside(tab);
               },

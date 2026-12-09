@@ -373,8 +373,9 @@ export function TextEditor({
           return;
         }
         // Refused: never sent again from here. The words wait under the text as not saved.
+        // Only these words go: what was typed on meanwhile, also elsewhere, stays a draft.
         keepRefusedText(space, owner, part, draft(typed));
-        release();
+        letGo(space, { kind: "text", task: owner, part, text: typed });
         say(refusalText(error, t("text.notSaved")));
         close(undefined);
       },

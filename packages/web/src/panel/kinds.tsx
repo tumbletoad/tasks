@@ -1,31 +1,28 @@
 // Each kind of thing a tab of the side panel holds, described once: how its tab shows it, its body,
-// and where it opens outside the panel. The panel keeps the rest: the tabs, the one shown, the
-// focus, and what this browser keeps of them.
+// where it opens outside the panel, and its row in the main view. The panel does the rest for
+// every kind alike: the tabs, the one shown, the opener, the focus, a thing that became another
+// kind, and what this browser keeps of them.
 //
 // A task, a routine and a project stand in the window's frame, as their windows do; a page as on
 // its screen. What is typed in one is kept for the thing (unsent.ts), so a tab that goes and comes
 // back, or moves between window and panel, finds it. A thing that no longer exists keeps its tab,
 // which says so.
-import { useRouter } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { trail } from "@ttasks/client/store";
 import { areaSlots } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { MainViewIcon, ViewIcon } from "../app/Icons.tsx";
-import { useProjectWindow } from "../app/project-link.tsx";
 import { ProjectCard } from "../app/ProjectWindow.tsx";
-import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { PageView } from "../library/PageScreen.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
-import { useRoutineWindow } from "../routine/address.ts";
 import { LoopIcon } from "../routine/Routine.tsx";
 import { ReadRoutine } from "../routine/RoutineCard.tsx";
 import { priorityOf } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { useLive } from "../store/hooks.ts";
 import type { LiveState } from "../store/store.ts";
-import { useShownTask } from "../task/Tasks.tsx";
+import { focusRowOf } from "../task/Tasks.tsx";
 import chipCss from "../task/Chips.module.css";
 import { PathEnd, WindowPath } from "../task/WindowPath.tsx";
 import { FrameHead, frameClass } from "../window/Window.tsx";
@@ -42,8 +39,19 @@ export interface PanelKind {
   /** The thing in the live rows; none when they do not hold it. */
   readonly find: (state: LiveState, ref: string) => Item | undefined;
   readonly Body: ComponentType<BodyProps>;
-  /** Where it opens outside the panel: in a window over the page, or in the main view. */
-  readonly outside: "window" | "main";
+  /** Where it opens outside the panel: its window over the page, or its address in the main view. */
+  readonly outside:
+    | { readonly window: "task" | "routine" | "project" }
+    | { readonly main: (space: string, ref: string) => string };
+  /** Focuses its row in the main view; false when the main view shows none. */
+  readonly toRow?: (ref: string, item: Item | undefined) => boolean;
+}
+
+/** Focuses the main view's element that `selector` finds; false when there is none. */
+function focusInMain(selector: string): boolean {
+  const found = document.getElementById("main")?.querySelector<HTMLElement>(selector);
+  found?.focus();
+  return found !== null && found !== undefined && found === document.activeElement;
 }
 
 const routineOf = (state: LiveState, ref: string) =>
@@ -66,14 +74,8 @@ function Gone({ name }: { readonly name: string }) {
 
 function PanelRoutine({ tab, out }: BodyProps) {
   const state = useLive();
-  const panel = usePanel();
   const actions = useRoutineActions();
   const routine = routineOf(state, tab.ref);
-  // One that stops repeating is a task again, in the same tab.
-  const task = routine === undefined && [...state.tasks.values()].some((r) => r.ref === tab.ref);
-  useEffect(() => {
-    if (task) panel?.moves.change(tab.ref, { kind: "task" });
-  }, [task, panel, tab.ref]);
   if (routine === undefined) return state.space === undefined ? null : <Gone name={tab.ref} />;
   return (
     <div className={`${frameClass} ${styles.frame}`} data-part="panel-routine" data-ref={tab.ref}>
@@ -150,7 +152,8 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
       return row === undefined ? undefined : taskItem(row);
     },
     Body: PanelTask,
-    outside: "window",
+    outside: { window: "task" },
+    toRow: (_ref, item) => focusRowOf(item?.row),
   },
   routine: {
     find: (state, ref) => {
@@ -170,7 +173,8 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
       };
     },
     Body: PanelRoutine,
-    outside: "window",
+    outside: { window: "routine" },
+    toRow: (ref) => focusInMain(`[data-part="routine-open"][data-ref="${CSS.escape(ref)}"]`),
   },
   project: {
     find: (state, id) => {
@@ -189,7 +193,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
       };
     },
     Body: PanelProject,
-    outside: "window",
+    outside: { window: "project" },
   },
   page: {
     find: (state, ref) => {
@@ -207,39 +211,21 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
       };
     },
     Body: PanelPage,
-    outside: "main",
+    outside: { main: (space, ref) => `/s/${space}/page/${ref}` },
+    toRow: (ref) => focusInMain(`a[data-part="page-row"][href$="/page/${CSS.escape(ref)}"]`),
   },
 };
 
-/** The mark of a tab whose thing is not known: the plain circle. */
-export const plainMark = <span className={styles.mark} aria-hidden="true" />;
+const KEYS = Object.keys(KINDS) as readonly PanelKey[];
 
 /**
- * Takes a tab's thing out of the panel to where its kind opens outside it: a window over the page,
- * or the main view, and then the panel shows the tab the page was opened from.
+ * The kind whose live rows hold a tab's thing now: its own, else the one it became (a task that
+ * became a routine, or one back), else its own still while no kind holds it.
  */
-export function useOutside(): (tab: PanelTab) => void {
-  const { actions } = useShownTask();
-  const panel = usePanel();
-  const routines = useRoutineWindow();
-  const projects = useProjectWindow();
-  const router = useRouter();
-  const { live } = useContext(Session);
-  return useCallback(
-    (tab) => {
-      panel?.moves.close(tab.ref);
-      if (tab.kind === "task") actions.show(tab, "window");
-      else if (tab.kind === "routine") routines.open(tab.ref, "window");
-      else if (tab.kind === "project") projects.open(tab.ref, "window");
-      else {
-        if (tab.from !== undefined) panel?.moves.show(tab.from);
-        panel?.leave();
-        void router.navigate({
-          to: "/s/$space/page/$ref",
-          params: { space: live.spaceId ?? "", ref: tab.ref },
-        });
-      }
-    },
-    [actions, panel, routines, projects, router, live],
-  );
+export function liveKind(state: LiveState, tab: PanelTab): PanelKey {
+  if (KINDS[tab.kind].find(state, tab.ref) !== undefined) return tab.kind;
+  return KEYS.find((key) => KINDS[key].find(state, tab.ref) !== undefined) ?? tab.kind;
 }
+
+/** The mark of a tab whose thing is not known: the plain circle. */
+export const plainMark = <span className={styles.mark} aria-hidden="true" />;

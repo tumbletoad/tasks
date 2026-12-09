@@ -82,6 +82,7 @@ import { useLive, useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
 import { Steps } from "./Steps.tsx";
 import { surfaceMotion } from "../theme/motion.ts";
+import { usePanelClick } from "../panel/context.ts";
 
 const styles = classes(css, [
   "body",
@@ -264,11 +265,19 @@ function CapturesTo({
 }) {
   const t = useT();
   const { live } = useContext(Session);
+  const click = usePanelClick();
   return (
     <span className={styles.muted} data-part="captures-to">
       {t("source.capturesTo", { count: tasks.length })}
       {tasks.map((task) => (
-        <Link key={task} to="/s/$space/task/$task" params={{ space: live.spaceId ?? "", task }}>
+        <Link
+          key={task}
+          to="/s/$space/task/$task"
+          params={{ space: live.spaceId ?? "", task }}
+          onClick={(event) => {
+            click(event, { kind: "task", ref: task });
+          }}
+        >
           {task}
         </Link>
       ))}

@@ -23,14 +23,12 @@ its tabs, and what you typed in them.
 
 Click a tab to show what it holds. Close it with its ×, a middle click, or Delete. Right-click a
 tab for **Open as a window** (a page: **Open in the main view**), **Close** and **Close the
-others**. The same button stands in the panel itself: in the header of a task, a routine or a
-project, and at the top of a page. What you typed goes along.
-
-After **Open in the main view**, the panel shows the tab you opened the page from again.
+others**. The same button stands in the panel itself, in the header above what the tab shows. What
+you typed goes along, and the panel shows the tab you last opened it from again.
 
 Clicking a task or a routine in the list opens its window as usual. For the one the panel already
-shows, its tab answers instead and the focus goes into it. Esc in the panel takes you back to the
-list.
+shows, its tab answers instead and the focus goes into it. Esc in the panel, or closing a tab,
+takes you back to the list, onto the row of what the tab held when the list shows it.
 
 Something that no longer exists keeps its tab, which says so. A task that becomes a routine, or a
 routine that stops repeating, stays in its tab.

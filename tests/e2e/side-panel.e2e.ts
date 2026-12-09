@@ -762,9 +762,11 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await brief(shown).locator('[data-part="pen"]').click();
     await textBox(shown).fill(words);
     await awayAndBack(page, own, tree.measure.ref);
-    await expect(brief(shown)).toContainText(words, { timeout: SLOW_MS });
+    // A save still on its way when the tab came back opens the box again on what was typed.
+    await shows(shown, words);
     const more = "Fixture: oak boards, three brackets";
-    await brief(shown).locator('[data-part="pen"]').click();
+    if ((await textBox(shown).count()) === 0)
+      await brief(shown).locator('[data-part="pen"]').click();
     await textBox(shown).fill(more);
     await shown.locator('[data-part="window-undock"]').click();
     await expect(window).toBeVisible({ timeout: SLOW_MS });
@@ -807,11 +809,10 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await expect(tab(page, ref)).toHaveAttribute("data-shown", "true");
 
     const words = "Fixture: 120 cm, 90 cm, 60 cm.";
-    const pageBody = (scope: Locator) => scope.locator('[data-part="page-body"]');
-    await pageBody(shown).locator('[data-part="pen"]').click();
+    await shown.locator('[data-part="page-body"] [data-part="pen"]').click();
     await textBox(shown).fill(words);
     await awayAndBack(page, ref, own);
-    await expect(pageBody(shown)).toContainText(words, { timeout: SLOW_MS });
+    await shows(shown, words);
     await pictures(page, world, "panel-page", [1920, 1280, 900]);
     await page.setViewportSize({ width: 1920, height: 900 });
 
@@ -819,7 +820,7 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await expect(page).toHaveURL(new RegExp(`/page/${ref}$`, "u"), { timeout: SLOW_MS });
     await expect(tab(page, ref)).toHaveCount(0);
     await expect(tab(page, own)).toHaveAttribute("data-shown", "true");
-    await expect(pageBody(page.getByRole("main"))).toContainText(words, { timeout: SLOW_MS });
+    await shows(page.getByRole("main"), words);
 
     // From the main view, the command key: the main view stays where it is.
     const library = `/s/${tree.id}/project/${tree.kitchen.id}/library`;
@@ -841,5 +842,146 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await expect(made).toContainText("Fixture cut list", { timeout: SLOW_MS });
     await expect(textBox(made)).toBeFocused();
     expect(await violations(page)).toEqual([]);
+  });
+  test("a routine on Today opens beside the list by each of its ways, and Escape and Close give the focus back to its row", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const made = (await world.op(
+      tree.id,
+      "routine.manage",
+      {
+        action: "make",
+        title: "Fixture water the ferns",
+        rule: "FREQ=DAILY",
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+      "user",
+    )) as { routine: { ref: string } };
+    const ref = made.routine.ref;
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await signIn(page, world, `/s/${tree.id}/today`);
+    const row = page
+      .getByRole("main")
+      .locator(`[data-part="today-routines"] [data-part="routine-open"][data-ref="${ref}"]`);
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    const shown = body(page, "panel-routine", ref);
+    const window = page.locator('[data-part="window-dialog"]');
+    const closeTab = async () => {
+      await tab(page, ref)
+        .getByRole("button", { name: /^Close/u })
+        .click();
+      await expect(tabs(page)).toHaveCount(0);
+      await expect(row).toBeFocused();
+    };
+
+    await row.click({ modifiers: ["ControlOrMeta"] });
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expect(window).toHaveCount(0);
+    await heading(shown).focus();
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
+    await closeTab();
+
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expect(window).toHaveCount(0);
+    await closeTab();
+
+    await row.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in the side panel" }).click();
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expect(window).toHaveCount(0);
+  });
+
+  test("a task that became a routine while its tab was not shown, or back while the page was away, shows as what it is now", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const turned = await ownTask(world, tree, "Fixture oil the hinges");
+    const other = await ownTask(world, tree, "Fixture plane the door");
+    await worktop(page, world, 1920);
+    await intoPanel(page, turned);
+    await intoPanel(page, other);
+    /** Where the space is now: a change to a task that exists is made from it. */
+    const base = async () =>
+      ((await world.op(tree.id, "space.status", {})) as { as_of: string }).as_of;
+    await world.op(tree.id, "routine.manage", {
+      action: "make",
+      base: await base(),
+      from_task: turned,
+      rule: "FREQ=DAILY",
+      start: "2030-01-05",
+      tz: "UTC",
+    });
+    await expect(tab(page, turned).getByRole("tab").locator("svg")).toHaveCount(1, {
+      timeout: SLOW_MS,
+    });
+    await tab(page, turned).getByRole("tab").click();
+    await expect(body(page, "panel-routine", turned)).toBeVisible({ timeout: SLOW_MS });
+
+    await tab(page, other).getByRole("tab").click();
+    const at = page.url();
+    await page.goto("about:blank");
+    await world.op(tree.id, "routine.manage", {
+      action: "to_task",
+      routine: turned,
+      base: await base(),
+    });
+    await page.goto(at);
+    await expect(shownTask(page, other)).toBeVisible({ timeout: SLOW_MS });
+    await tab(page, turned).getByRole("tab").click();
+    await expect(shownTask(page, turned)).toBeVisible({ timeout: SLOW_MS });
+  });
+
+  test("a page followed from a second task takes that task as its opener: Open in the main view shows that task's tab again", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const first = await ownTask(world, tree, "Fixture fit the hinges");
+    const second = await ownTask(world, tree, "Fixture hang the door");
+    const written = (await world.op(tree.id, "page.write", {
+      action: "create",
+      on: tree.worktop.id,
+      title: "Fixture hinge sizes",
+      body: "Fixture: 35 mm cups.",
+    })) as { target: string };
+    const ref = written.target;
+    await worktop(page, world, 1920);
+    const follow = async (task: string) => {
+      const shown = await intoPanel(page, task);
+      await shown.locator('[data-part="knowledge-above"]').click();
+      await shown.locator(`[data-part="knowledge-page"][data-ref="${ref}"]`).click();
+      await expect(body(page, "panel-page", ref)).toBeVisible({ timeout: SLOW_MS });
+    };
+    await follow(first);
+    await follow(second);
+    await expect(tabs(page)).toHaveCount(3);
+    await body(page, "panel-page", ref).locator('[data-part="page-to-main"]').click();
+    await expect(page).toHaveURL(new RegExp(`/page/${ref}$`, "u"), { timeout: SLOW_MS });
+    await expect(tab(page, second)).toHaveAttribute("data-shown", "true");
+  });
+
+  test("in a narrow window, Open the project gives its list back, also when the list is the main view's already", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await page.setViewportSize({ width: 900, height: 900 });
+    const list = `/s/${tree.id}/project/${tree.worktop.id}`;
+    await signIn(page, world, list);
+    await expect(title(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
+    await page.goto(new URL(`?project=${tree.worktop.id}`, page.url()).href);
+    const window = page.locator(`[data-part="window-dialog"][data-ref="${tree.worktop.id}"]`);
+    await window.locator('[data-part="window-dock"]').click({ timeout: SLOW_MS });
+    const shown = body(page, "panel-project", tree.worktop.id);
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expect(panel(page)).toHaveAttribute("data-panel", "cover");
+    await shown.locator('[data-part="project-screen"]').click();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(title(page, tree.measure.ref)).toBeVisible();
   });
 });

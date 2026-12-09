@@ -1,7 +1,7 @@
 // The shown tab's task, in the window's frame: the same task window, with what the panel changes.
 // A task a link inside it opens comes as a tab beside it; its header offers "Open as a window" where
 // a window offers "Open in the side panel"; the tabs close it, so it has no Close. A task that no
-// longer exists keeps its tab, which says so; one that becomes a routine stays in it as one.
+// longer exists keeps its tab, which says so.
 import { useEffect, useMemo } from "react";
 import type { TaskRow } from "@ttasks/client/store";
 import type { Instance } from "@ttasks/contracts/runs";
@@ -43,10 +43,8 @@ export function PanelTask({ tab, onRead, out }: BodyProps) {
   const { busy, last, cannot } = useAgentApps();
   const { actions } = useShownTask();
   const panel = usePanel();
-  // Read as the window reads its own.
-  const read = useTaskRow(tab.ref, (why) => {
-    if (why === "routine") panel?.moves.change(tab.ref, { kind: "routine" });
-  });
+  // Read as the window reads its own. One that became a routine the panel shows as one.
+  const read = useTaskRow(tab.ref);
   const { row } = read;
   useEffect(() => {
     onRead(row === undefined ? undefined : taskItem(row));

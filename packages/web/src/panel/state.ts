@@ -69,7 +69,10 @@ export function readPanel(space: string): PanelState {
 
 /** What a person does to the panel. */
 export interface PanelMoves {
-  /** Shows `tab`, beside the one shown when it is new, and opens the panel. */
+  /**
+   * Shows `tab`, beside the one shown when it is new, and opens the panel. A tab already there keeps
+   * its place and takes the newer opener.
+   */
   readonly add: (tab: PanelTab) => void;
   readonly show: (ref: string) => void;
   /** Closes a tab: the next one shows, else the one before it. */
@@ -108,7 +111,9 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           const known = before.tabs.some((t) => t.ref === tab.ref);
           const at = before.tabs.findIndex((t) => t.ref === before.shown);
           const tabs = known
-            ? before.tabs
+            ? before.tabs.map((t) =>
+                t.ref === tab.ref && tab.from !== undefined ? { ...t, from: tab.from } : t,
+              )
             : [...before.tabs.slice(0, at + 1), tab, ...before.tabs.slice(at + 1)];
           return { ...before, tabs, shown: tab.ref, open: true };
         });

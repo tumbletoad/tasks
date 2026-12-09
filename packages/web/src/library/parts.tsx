@@ -12,7 +12,7 @@ import type { PageRow } from "@ttasks/client/store";
 import { KeptWords, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import type { TextPart } from "../unsent.ts";
 import { actorName, IN_TEXT } from "../actor.ts";
-import { linkWay, usePanel, usePanelOpen } from "../panel/context.ts";
+import { usePanelClick } from "../panel/context.ts";
 import css from "./Library.module.css";
 
 const styles = classes(css, ["rows", "row", "ref", "title", "brief", "meta"]);
@@ -230,8 +230,7 @@ export function PageLink({
   readonly children: ReactNode;
 }) {
   const { live } = useContext(Session);
-  const panel = usePanel();
-  const open = usePanelOpen();
+  const click = usePanelClick();
   return (
     <Link
       to="/s/$space/page/$ref"
@@ -244,10 +243,7 @@ export function PageLink({
       dir={dir}
       onClick={(event) => {
         noteFollowed(event.currentTarget);
-        const way = linkWay(event, panel !== undefined);
-        if (way === "browser") return;
-        const thing = { kind: "page", ref: page.ref, title: page.title } as const;
-        if (open(thing, way === "panel" ? "panel" : undefined)) event.preventDefault();
+        click(event, { kind: "page", ref: page.ref, title: page.title });
       }}
     >
       {children}

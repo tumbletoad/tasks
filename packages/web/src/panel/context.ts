@@ -63,12 +63,12 @@ export interface Panel {
    * and one in a window too narrow for both goes away, its tabs kept, until there is room.
    */
   readonly leave: () => void;
-  /** The focus goes to the list once it shows. */
-  readonly toList: () => void;
+  /** The focus goes back to the main view once it shows: the shown thing's row, else the list. */
+  readonly back: () => void;
   /** Counts each answer and each ask for the focus, so the panel acts on every one. */
   readonly pulse: number;
   readonly focusAsked: number;
-  readonly listAsked: number;
+  readonly backAsked: number;
 }
 
 export const PanelContext = createContext<Panel | undefined>(undefined);
@@ -93,13 +93,27 @@ export function usePanelOpen(): (thing: PanelThing, how?: "panel" | "window") =>
     (thing, how) => {
       const now = panel.current;
       if (now === undefined || how === "window") return false;
-      if (how === "panel") now.open(thing, false);
+      if (how === "panel") now.open(here === undefined ? thing : { ...thing, from: here }, false);
       else if (here === undefined) return false;
       else now.open({ ...thing, from: here }, true);
       return true;
     },
     [here],
   );
+}
+
+/**
+ * A click on a link to a thing: in the panel where the person asks for it there or the link stands
+ * in it; else the link goes its own way, or the browser's.
+ */
+export function usePanelClick(): (click: MouseEvent, thing: PanelThing) => void {
+  const panel = usePanel();
+  const open = usePanelOpen();
+  return (click, thing) => {
+    const way = linkWay(click, panel !== undefined);
+    if (way === "browser") return;
+    if (open(thing, way === "panel" ? "panel" : undefined)) click.preventDefault();
+  };
 }
 
 /**
