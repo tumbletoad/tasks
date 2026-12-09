@@ -37,7 +37,7 @@ import css from "./Task.module.css";
 const styles = classes(css, ["plain"]);
 const chip = classes(chipCss, ["unsaved"]);
 
-export const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
+const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
   open: "status.open",
   waiting: "status.waiting",
   review: "status.review",

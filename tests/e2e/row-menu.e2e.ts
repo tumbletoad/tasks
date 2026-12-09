@@ -47,6 +47,14 @@ async function onScreen(page: Page, box: Locator): Promise<boolean> {
   return at.x >= 0 && at.y >= 0 && at.x + at.width <= size.width && at.y + at.height <= size.height;
 }
 
+/** Scroll the page to `y`, and wait out the scroll event that would close a menu opened next. */
+async function scrollTo(page: Page, y: "top" | "foot"): Promise<void> {
+  await page.evaluate(async (to) => {
+    window.scrollTo(0, to === "top" ? 0 : document.documentElement.scrollHeight);
+    await new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled)));
+  }, y);
+}
+
 /** A right click at the middle of a row's line, or `x` px from its left edge (from its right: < 0). */
 async function rightClick(page: Page, row: Locator, x?: number): Promise<void> {
   const line = row.locator("[data-row-line]");
@@ -188,9 +196,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await expect(menu).toBeVisible();
     await page.mouse.wheel(0, 200);
     await expect(menu).toHaveCount(0);
-    await page.evaluate(() => {
-      window.scrollTo(0, 0);
-    });
+    await scrollTo(page, "top");
 
     // Move to Trash: the row goes, focus on the next one, and Undo brings it back.
     await rightClick(page, row);
@@ -201,9 +207,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await expect(row).toBeVisible();
 
     // The last row, at the screen's foot: the menu opens above it.
-    await page.evaluate(() => {
-      window.scrollTo(0, document.documentElement.scrollHeight);
-    });
+    await scrollTo(page, "foot");
     const end = rowOf(page, await refOf(rows.last()));
     await rightClick(page, end);
     const endMenu = menuOf(page, await titleOf(end));
@@ -214,9 +218,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
 
     // A phone's width, at the right edge: the menu stays on the screen.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => {
-      window.scrollTo(0, 0);
-    });
+    await scrollTo(page, "top");
     await rightClick(page, row, -8);
     await expect(menu).toBeVisible();
     expect(await onScreen(page, menu)).toBe(true);
