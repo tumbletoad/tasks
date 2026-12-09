@@ -40,7 +40,7 @@
   box-shadow: inset 0 0 0 1px var(--k-late);
 }
 
-.chips > .value/* A fact that only reads. */
+/* A fact that only reads. */
 .still {
   cursor: default;
 }
@@ -66,17 +66,19 @@
   background: var(--k-hover);
 }
 
-/* A field in a chip: who a task waits on, a routine's schedule. */
+/* A field in a chip: who a task waits on, a routine's schedule. It takes the width its words need,
+   wrapping the row, up to the row's own. */
 .field {
   width: auto;
+  max-width: 100%;
   cursor: text;
 }
 
-/* As wide as the name typed, where the browser sizes a field to its words; else a short name's. */
+/* As wide as its words, where the browser sizes a field to them; else as wide as its `size`. */
 .field > input {
-  width: 12ch;
+  width: auto;
   min-width: 6ch;
-  max-width: 28ch;
+  max-width: 100%;
   height: 100%;
   padding: 0;
   border: 0;

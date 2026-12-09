@@ -746,7 +746,7 @@ function useSchedule(
   };
   // A paused Refresh runs when it is pressed: its schedule is what Resume would put on.
   const onRequest = routine.role === "refresh" && routine.paused;
-  const label = t(onRequest ? "refresh.scheduleOnResume" : "routine.schedule");
+  const label = t(onRequest ? "refresh.scheduleWhenActive" : "routine.schedule");
   return {
     chip: (
       <span className={chipClass.field}>
@@ -756,6 +756,7 @@ function useSchedule(
           aria-label={label}
           aria-describedby={`${id}-read`}
           aria-invalid={read === undefined}
+          size={Math.max(6, words.length)}
           value={words}
           dir="auto"
           onChange={(event) => {
@@ -805,8 +806,11 @@ function useKept(
   const space = live.spaceId ?? "";
   const [typed, setTyped] = useState(() => readTextDraft(space, routine.id, part)?.typed);
   const done = typed !== undefined && there(typed);
+  // Done is done: an Undo that takes the words away again must not bring them back as a draft.
   useEffect(() => {
-    if (done) keepTextDraft(space, routine.id, part, undefined);
+    if (!done) return;
+    keepTextDraft(space, routine.id, part, undefined);
+    setTyped(undefined);
   }, [done, space, routine.id, part]);
   const touched = typed !== undefined && !done;
   return [
