@@ -355,7 +355,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
       await page.setViewportSize({ width, height: 900 });
       await controlsAt(page, { x: 0, width: width - 138 });
       if (width === 1920) await toggle(page).click();
-      await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(width === 1920 ? 0 : 1);
+      await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(0);
       const place = await placeOf();
       const slot = await page.locator('[data-slot="top-end"]').boundingBox();
       const group = await page.locator("header > div").first().boundingBox();
@@ -368,6 +368,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
         ).toBeLessThanOrEqual(1);
       }
       await toggle(page).click();
+      // Where the panel cannot stand beside the list it is the whole view already: one button.
       await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(width === 1920 ? 1 : 0);
       expect(await placeOf()).toEqual(place);
     }

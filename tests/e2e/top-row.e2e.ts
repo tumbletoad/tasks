@@ -269,7 +269,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     }
   });
 
-  test("in the window's least width a title typed in the top field shows whole, at every scale, beside one or both of the side panel's buttons", async ({
+  test("in the window's least width a title typed in the top field shows whole, at every scale, beside the side panel's button", async ({
     page,
     world,
   }) => {
@@ -277,9 +277,10 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     await open(page, world);
     const field = page.getByRole("textbox", { name: "New task" });
     const slot = page.locator('[data-slot="top-end"] button');
-    // With the side panel's button alone, then with a task in the panel and both of its buttons.
-    for (const buttons of [1, 2]) {
-      if (buttons === 2) {
+    // With the side panel's button, then with a task in the panel: too narrow for the panel beside
+    // the list, the slot holds its one button.
+    for (const tabbed of [false, true]) {
+      if (tabbed) {
         await page.setViewportSize({ width: 1400, height: 800 });
         await page
           .locator('main li[data-task] [data-part="title"]')
@@ -317,7 +318,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
         expect(shows.title, at).toBeLessThanOrEqual(shows.room);
         await expect(page.getByRole("button", { name: "New task" })).toBeInViewport();
         const add = await page.getByRole("button", { name: "New task" }).boundingBox();
-        await expect(slot).toHaveCount(buttons);
+        await expect(slot).toHaveCount(1);
         const end = await slot.last().boundingBox();
         const start = await slot.first().boundingBox();
         // To the half pixel: the controls' width is a fraction at most scales.

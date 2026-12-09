@@ -90,11 +90,13 @@
 }
 
 /* The field is centred on the row where there is room. Where there is not, it gives way to the start
-   group, and at the end to the system's controls and the slot, which keeps room for both of the
-   panel's buttons: nothing in the row moves when the slot gains or loses one. */
+   group, and at the end to the system's controls and the slot, which keeps room for the panel's
+   buttons: both where the panel can stand beside the list, else its one. Nothing in the row moves
+   when a tab opens. */
 .top {
-  --k-slot: 68px;
-  --k-row-start: max(16px, calc(var(--k-start) + 16px - var(--k-shown)));
+  --k-slot: 32px;
+  /* 16 px after the start group, with the column's gap. */
+  --k-row-start: max(8px, calc(var(--k-start) + 8px - var(--k-shown)));
   --k-row-end: calc(var(--k-slot) + var(--k-room-end));
 
   position: sticky;
@@ -112,6 +114,10 @@
   height: var(--k-top);
   margin-inline: calc(-1 * var(--k-gutter));
   background: var(--k-bg);
+}
+
+.frame[data-panel-fits] .top {
+  --k-slot: 68px;
 }
 
 .top > * {

@@ -84,7 +84,12 @@ export function panelLayout(
 export function usePanelHost(
   space: string,
   menuShown: boolean,
-): Panel & { readonly most: number; readonly resize: (width: number, keep: boolean) => void } {
+): Panel & {
+  readonly most: number;
+  /** The window has room for the panel beside the list. */
+  readonly fits: boolean;
+  readonly resize: (width: number, keep: boolean) => void;
+} {
   const { live } = useContext(Session);
   const [state, keptMoves] = usePanelState(space);
   const [kept, keep] = usePanelWidth();
@@ -170,6 +175,7 @@ export function usePanelHost(
       pulse,
       focusAsked,
       listAsked,
+      fits,
       resize,
     }),
     [
@@ -186,6 +192,7 @@ export function usePanelHost(
       pulse,
       focusAsked,
       listAsked,
+      fits,
       resize,
     ],
   );
@@ -539,7 +546,8 @@ export function PanelButtons({
   const wide = keyed("panel-wide", t(state.wide ? "panel.narrow" : "panel.wide"));
   return (
     <>
-      {open && state.tabs.length > 0 ? (
+      {/* Where the panel cannot stand beside the list it is the whole view already. */}
+      {open && state.tabs.length > 0 && host.fits ? (
         <Button
           className={shell.startButton}
           data-part="panel-wide"

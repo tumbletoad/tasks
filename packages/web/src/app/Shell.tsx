@@ -396,6 +396,7 @@ export function Shell({ space }: { readonly space: string }) {
                 data-going={going || undefined}
                 data-menu={menuHidden ? "hidden" : undefined}
                 data-panel={panel.mode === "hidden" ? undefined : panel.mode}
+                data-panel-fits={panel.fits || undefined}
                 data-desktop={desktop === undefined ? undefined : ""}
                 style={
                   {
