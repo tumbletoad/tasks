@@ -810,6 +810,10 @@ A5.routines.web.new
 A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
+A5.row-menu.e2e
+A5.row-menu.web.browser
+A5.row-menu.web.entries
+A5.row-menu.web.keys
 A5.source.detach
 A5.steps.web.kept
 A5.task.changes.web.read

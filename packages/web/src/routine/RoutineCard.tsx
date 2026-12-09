@@ -141,7 +141,7 @@ export function ReadRoutine({
   onClose,
 }: {
   readonly routine: RoutineRow;
-  readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip">;
+  readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip" | "pause" | "resume">;
   readonly onClose: () => void;
 }) {
   const clock = useClock(false);
@@ -173,7 +173,7 @@ export function RoutineCard({
   /** The last read failed: what shows, if anything, is the read before it. */
   readonly failed: boolean;
   readonly clock: Clock;
-  readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip">;
+  readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip" | "pause" | "resume">;
   readonly onClose: () => void;
 }) {
   const t = useT();

@@ -27,6 +27,7 @@ import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { useToast } from "../app/frame.ts";
+import { useCopyLink } from "./link.ts";
 import { useT } from "../i18n/intl.tsx";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { refusalText } from "../folder/FolderDialog.tsx";
@@ -835,9 +836,8 @@ function TaskPath({
 /** The rare actions: the task's link to the clipboard, and the move to the Trash. */
 function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boolean }) {
   const t = useT();
-  const say = useToast();
   const edits = useEdits();
-  const { live } = useContext(Session);
+  const copyLink = useCopyLink();
   const label = t("window.menu");
   return (
     <MenuTrigger>
@@ -849,15 +849,7 @@ function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boo
           aria-label={label}
           onAction={(key) => {
             if (key === "link") {
-              const link = `${window.location.origin}/s/${live.spaceId ?? ""}/task/${task.ref}`;
-              navigator.clipboard.writeText(link).then(
-                () => {
-                  say(t("window.linkCopied"));
-                },
-                () => {
-                  say(t("row.copyFailed"));
-                },
-              );
+              copyLink(task);
             } else if (key === "trash") {
               edits.trash(task);
             }
