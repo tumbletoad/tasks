@@ -83,6 +83,22 @@
   background: var(--k-focus);
 }
 
+/* Forced colours would paint the line as the page's ground: it keeps the system's colours. */
+@media (forced-colors: active) {
+  .edge::after {
+    forced-color-adjust: none;
+  }
+
+  .edge:hover::after,
+  .modal[data-resizing] .edge::after {
+    background: CanvasText;
+  }
+
+  .edge:focus-visible::after {
+    background: Highlight;
+  }
+}
+
 /* While an edge is held the pointer may cross the page: it keeps the resize cursor and selects no
    text. */
 .overlay:has(> .modal[data-resizing]),

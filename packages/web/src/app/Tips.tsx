@@ -98,8 +98,11 @@ export function Tips() {
     const onPress = () => {
       hide();
     };
+    // A key on the element is an answer too, and may move it (the arrows on an edge): its label
+    // goes, and comes back where the element is on the next hover or focus.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && visible) hide();
+      if (!visible) return;
+      if (event.key === "Escape" || current?.contains(event.target as Node) === true) hide();
     };
     const onScroll = () => {
       const element = current;

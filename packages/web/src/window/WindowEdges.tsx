@@ -86,8 +86,7 @@ export function WindowEdges({
   const most = Math.min(MOST, useViewportWidth() - 2 * MARGIN);
   const shown = within(width.kept, most);
   const separator = useRef<HTMLDivElement>(null);
-  // Where the drag started and which edge moves: `to` is there once the pointer moved, so a press
-  // that did not move keeps nothing.
+  // Where the drag started and which edge moves, and where the pointer took it.
   const drag = useRef<
     { readonly x: number; readonly from: number; readonly side: 1 | -1; to?: number } | undefined
   >(undefined);
@@ -99,7 +98,11 @@ export function WindowEdges({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    if (held.to !== undefined) width.set(held.to);
+    // Only a drag that ended at another width, on an edge still shown, is the person's new width: a
+    // press, or a pull the app's window had no room for, keeps the width kept before.
+    if (held.to !== undefined && held.to !== held.from && event.currentTarget.checkVisibility()) {
+      width.set(held.to);
+    }
     modal.current?.style.removeProperty(WIDTH_PROPERTY);
     modal.current?.removeAttribute("data-resizing");
   };
@@ -118,8 +121,9 @@ export function WindowEdges({
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
       const held = drag.current;
       if (held === undefined) return;
-      // A button let go where the page heard no release (outside the window): the drag is over.
-      if (event.buttons === 0) {
+      // A button let go where the page heard no release (outside the window), or the app's window
+      // narrowed until the window is the whole screen and its edge is gone: the drag is over.
+      if (event.buttons === 0 || !event.currentTarget.checkVisibility()) {
         end(event);
         return;
       }

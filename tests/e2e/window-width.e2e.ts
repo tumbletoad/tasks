@@ -234,7 +234,7 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     expect(await violations(page)).toEqual([]);
   });
 
-  test("the keys move the edge in steps and Home and End go to the bounds; a narrower browser window shows the window narrower and keeps the person's width; the whole screen and Settings have no edge", async ({
+  test("the keys move the edge in steps and Home and End go to the bounds; a narrower browser window shows the window narrower and keeps the person's width, also through a drag that changes nothing or loses its edge; the whole screen and Settings have no edge; the focused edge shows in forced colours", async ({
     page,
     tree: world,
   }) => {
@@ -260,6 +260,9 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     await page.setViewportSize({ width: 1000, height: 900 });
     await widthIs(page, 1000 - 48);
     await expect(handle).toHaveAttribute("aria-valuemax", String(1000 - 48));
+    // A pull outward the app's window has no room for changes nothing, and keeps nothing.
+    await drag(page, handle, 8);
+    await widthIs(page, 1000 - 48);
     await page.setViewportSize(WIDE);
     await widthIs(page, MOST);
     await page.reload();
@@ -272,6 +275,30 @@ test.describe("[A7.3.12.window-width.e2e] a window's width is dragged at its edg
     await expect(handle).toHaveCount(0);
     await page.setViewportSize(WIDE);
     await expect(handle).toBeVisible();
+    // A drag whose edge goes as the app's window narrows to the whole screen keeps nothing.
+    const box = await handle.boundingBox();
+    if (box === null) throw new Error("The edge is not drawn.");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 100, y, { steps: 4 });
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.mouse.move(200, y, { steps: 4 });
+    await page.mouse.up();
+    await page.setViewportSize(WIDE);
+    await widthIs(page, MOST);
+
+    // In forced colours the focused edge still shows, in the system's colour for focus.
+    if (test.info().project.name === "chromium") {
+      await handle.focus();
+      await page.keyboard.press("End");
+      await page.emulateMedia({ forcedColors: "active" });
+      const line = await handle.evaluate((e) => getComputedStyle(e, "::after").backgroundColor);
+      const ground = await dialog(page).evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(line).not.toBe(ground);
+      expect(line).not.toBe("rgba(0, 0, 0, 0)");
+      await page.emulateMedia({ forcedColors: "none" });
+    }
 
     // Settings keeps its own width.
     await page.keyboard.press("Escape");

@@ -61,4 +61,16 @@ describe("[A7.3.12.m5-11.tips] when the tooltip shows", () => {
     });
     expect(label()).toBe("Settings");
   });
+
+  test("not after a key on its element, which may have moved it", () => {
+    act(() => {
+      button.focus();
+      vi.advanceTimersByTime(0);
+    });
+    expect(label()).toBe("Settings");
+    act(() => {
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    });
+    expect(label()).toBeNull();
+  });
 });
