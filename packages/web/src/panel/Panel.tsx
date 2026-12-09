@@ -208,11 +208,20 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   const body = useRef<HTMLDivElement>(null);
   // Asked for the focus: the shown tab's heading takes it once its thing is drawn, unless a part
   // of it took the focus as it came (the pen of a page just made); an empty panel, or a thing not
-  // drawn within a second, takes it itself.
+  // drawn within a second, takes it itself. A window that moved into the panel closes on its way
+  // back in the history, and gives the focus back as it goes: the panel takes it a frame after.
   useEffect(() => {
     if (host.focusAsked === 0) return;
     let frames = 0;
+    let closing = false;
     let frame = requestAnimationFrame(function find() {
+      frames += 1;
+      const open = document.querySelector('[data-part="window-dialog"]') !== null;
+      if ((open || closing) && frames < 60) {
+        closing = open;
+        frame = requestAnimationFrame(find);
+        return;
+      }
       const within = body.current;
       const active = document.activeElement;
       if (within !== null && active !== within && within.contains(active)) return;
@@ -223,7 +232,6 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         heading.focus({ preventScroll: true });
         return;
       }
-      frames += 1;
       const empty = within?.querySelector('[data-part="panel-empty"]') !== null;
       if (frames < 60 && !empty) frame = requestAnimationFrame(find);
       else within?.focus({ preventScroll: true });
