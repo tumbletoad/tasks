@@ -439,8 +439,9 @@ button.ref > svg {
   text-overflow: ellipsis;
 }
 
-/* A phone: Open is its agent's mark, so the path keeps its room. */
-@media (max-width: 719px) {
+/* A phone or a narrow window: Open is its agent's mark, so the path keeps its room. The width is
+   the window's header's. */
+@container (max-width: 719px) {
   .label {
     display: none;
   }

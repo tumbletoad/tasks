@@ -1,6 +1,8 @@
 # Work on a task
 
 Click a task's title to open it in a window over the view. Esc closes it.
+Drag either side edge of the window to make it narrower or wider: every window opens at that
+width from then on, in this browser. Double-click the edge for the usual width.
 
 Right-click a task or a routine in a list to change its status, star it, copy its link or move it
 to the Trash without opening it.
