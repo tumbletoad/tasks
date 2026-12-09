@@ -16,6 +16,8 @@ export interface MachinePreference {
 interface MachineMessage {
   readonly type: "machine";
   readonly preferences: readonly MachinePreference[];
+  /** The person's home here: what a folder's `~` stands for. */
+  readonly home?: string;
 }
 
 /** This machine's instances after a snapshot named them: a model list the service learned since. */
@@ -60,7 +62,8 @@ export function parsePageMessage(text: unknown): PageMessage | { type: "unreadab
             ]
           : [],
       );
-      return { type: "machine", preferences };
+      const home = value["home"];
+      return { type: "machine", preferences, ...(typeof home === "string" ? { home } : {}) };
     }
     default:
       return messageOf(value);

@@ -168,6 +168,22 @@ export function taskOn(page: Page, ref: string): Locator {
   );
 }
 
+/** A fact's chip under a task window's title: status, priority, effort, due or place. */
+export function chip(window: Locator, part: string): Locator {
+  return window.getByRole("group", { name: "Facts" }).locator(`[data-part="${part}"]`);
+}
+
+/** Chooses a fact in a task's window as a person does: a click on its chip, then on the choice. */
+export async function choose(window: Locator, part: string, name: string): Promise<void> {
+  await chip(window, part).click();
+  await window.page().getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+/** The projects in a task window's path, top first: none when the task is in no project. */
+export function pathOf(window: Locator): Locator {
+  return window.locator('[data-part="window-path"] [data-part="project-open"]');
+}
+
 /** Moves the task of an open window to the Trash, through the window's menu. */
 export async function trashFrom(window: Locator): Promise<void> {
   await window.locator('[data-part="window-menu"]').click();

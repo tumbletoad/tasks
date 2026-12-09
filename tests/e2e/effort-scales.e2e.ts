@@ -1,10 +1,9 @@
 // A space's own effort levels in the page, end to end in Chromium and Firefox against the real
 // service: one level, ten (four of them of the longest name a person sets, five with a time and a
-// line), and a longer name an earlier build let be set, in the expanded task's control and the row
-// at 1,440 and 390 px; the control on one line where the names fit and wrapping where they do not;
-// the largest level chosen in the card still there after a reload; and
-// resting on a level, by mouse or by keyboard, says its time and what belongs on it. Screenshots
-// go to the results folder for review. Fixture data only.
+// line), and a longer name an earlier build let be set, in the task window's effort chip and the
+// row at 1,440 and 390 px; every name whole; the largest level chosen in the window still there
+// after a reload; and resting on a level, by mouse or by keyboard, says its time and what belongs
+// on it. Screenshots go to the results folder for review. Fixture data only.
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   EFFORT_KEY_MAX,
@@ -13,7 +12,7 @@ import {
 } from "../../packages/contracts/src/preferences.ts";
 import { levelsOf, levelTip, type Scales } from "./bulk.ts";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, taskOn } from "./page.ts";
+import { chip, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld } from "./world.ts";
 
 const STATUSES = ["open", "waiting", "review", "backlog"];
@@ -30,18 +29,7 @@ const SCALES: readonly Scales[] = [
   },
 ];
 
-/** Whether each scale's names fit on one line of the card's control, at both widths. */
-const ONE_LINE = [true, false, true];
-
 const tipOf = (key: string, scale: Scales): string => levelTip(key, levelsOf(scale));
-
-/** How many lines the options of a segmented control take. */
-const linesOf = (group: Locator) =>
-  group
-    .getByRole("radio")
-    .evaluateAll(
-      (cells) => new Set(cells.map((c) => Math.round(c.getBoundingClientRect().top))).size,
-    );
 
 /** Presses Tab until `target` has focus, at most 30 times. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -58,27 +46,18 @@ const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/**
- * The options whose name does not show whole: past its button, or cut short inside it. By more
- * than a pixel: both sizes are whole numbers, and a wrapped name's height is not.
- */
-const cut = (effort: Locator) =>
-  effort.getByRole("radio").evaluateAll((cells) =>
+/** The names that do not show whole: past their element, or past the window. By more than a pixel. */
+const cut = (names: Locator) =>
+  names.evaluateAll((cells) =>
     cells
       .filter((c) => {
-        const text = c.firstElementChild;
-        const shortened =
-          text instanceof HTMLElement &&
-          getComputedStyle(text).overflow === "hidden" &&
-          text.scrollWidth > text.clientWidth + 1;
-        return (
-          shortened || c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1
-        );
+        const box = c.getBoundingClientRect();
+        return c.scrollWidth > c.clientWidth + 1 || box.right > window.innerWidth + 1;
       })
       .map((c) => c.textContent),
   );
 
-test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest name in the card and the row", () => {
+test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest name in the window and the row", () => {
   test("each level is offered, the largest is chosen and holds after a reload, at 1,440 and 390 px; a level's tip says its time and line", async ({
     page,
   }) => {
@@ -106,33 +85,32 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           await showsSpace(page, space.name);
           const row = taskOn(page, ref);
           await expect(row.locator('[data-part="window-title"]')).toBeVisible({ timeout: SLOW_MS });
-          const facts = row.locator("dl");
-          const effort = facts.getByRole("radiogroup", { name: "Effort" });
-          await expect(effort.getByRole("radio")).toHaveCount(sizes.length, { timeout: SLOW_MS });
-          expect(await effort.getByRole("radio").allInnerTexts()).toEqual(sizes);
+          const effort = chip(row, "effort");
+          const levels = page.getByRole("menuitemradio");
+          await effort.click();
+          await expect(levels).toHaveCount(sizes.length + 1, { timeout: SLOW_MS });
+          // Each level by its name, its time beside it where it has one, then None.
+          expect(await levels.locator("span[dir]").allInnerTexts()).toEqual([...sizes, "None"]);
           // Every name shows whole, also a longer one an earlier build let be set.
-          expect(await cut(effort)).toEqual([]);
-          await picture(facts, `effort-card-${String(at)}.png`);
+          expect(await cut(levels.locator("span[dir]"))).toEqual([]);
+          await picture(page, `effort-card-${String(at)}.png`);
 
           // Resting on a level, by mouse, says its time and what belongs on it; so does focus.
           const said = sizes.find((name) => tipOf(name, scale) !== name) ?? sizes[0] ?? "";
-          const option = effort.getByRole("radio", { name: said, exact: true });
-          await option.hover();
+          const level = (name: string) => page.getByRole("menuitemradio", { name, exact: true });
+          await level(said).hover();
           await expect(tooltip).toHaveText(tipOf(said, scale));
-          await expect(option).toHaveAccessibleDescription(tipOf(said, scale));
+          await expect(level(said)).toHaveAccessibleDescription(tipOf(said, scale));
           await picture(page, `effort-card-tip-${String(at)}-1440.png`);
-          await page.mouse.move(0, 0);
-          await expect(tooltip).toHaveCount(0);
           for (const name of earlier) {
-            await effort.getByRole("radio", { name, exact: true }).hover();
+            await level(name).hover();
             await expect(tooltip).toHaveText(tipOf(name, scale));
             await picture(page, `effort-card-earlier-${String(at)}-1440.png`);
-            await page.mouse.move(0, 0);
           }
 
-          // The largest level chosen in the card.
+          // The largest level chosen in the window.
           const largest = sizes.at(-1) ?? "";
-          await effort.getByRole("radio", { name: largest, exact: true }).click();
+          await level(largest).click();
           await expect
             .poll(async () => {
               const got = (await world.op(space.id, "task.get", { task: ref })) as {
@@ -146,25 +124,22 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 1000 });
             await page.reload();
-            // At 390 px the properties are behind Details, opened by keyboard as the tip below is.
-            if (width === 390) await row.locator('[data-part="window-details"]').press("Enter");
-            const chosen = effort.getByRole("radio", { name: largest, exact: true });
-            await expect(chosen).toHaveAttribute("aria-checked", "true", { timeout: SLOW_MS });
+            await expect(effort).toHaveText(largest, { timeout: SLOW_MS });
             expect(await sideways(page), `sideways at ${String(width)} px`).toBeLessThanOrEqual(0);
             expect(await cut(effort), `cut at ${String(width)} px`).toEqual([]);
-            // One line while the names fit; more only when they do not.
-            const lines = await linesOf(effort);
-            if (ONE_LINE[at] === true) expect(lines, `lines at ${String(width)} px`).toBe(1);
-            else expect(lines, `lines at ${String(width)} px`).toBeGreaterThan(1);
             await picture(page, `effort-card-${String(at)}-${String(width)}.png`);
-            // By keyboard: the chosen level holds the group's tab stop, and its tip shows on focus.
-            const first = effort.getByRole("radio").first();
-            await first.focus();
-            await page.keyboard.press("ArrowRight");
-            await page.keyboard.press("ArrowLeft");
-            await expect(first).toBeFocused();
-            await expect(tooltip).toHaveText(tipOf(sizes[0] ?? "", scale));
+            // By keyboard: the chip opens on the chosen level, whose tip shows on focus.
+            await effort.focus();
+            await page.keyboard.press("Enter");
+            await expect(level(largest)).toBeFocused();
+            await expect(tooltip).toHaveText(tipOf(largest, scale));
+            expect(
+              await cut(levels.locator("span[dir]")),
+              `menu cut at ${String(width)} px`,
+            ).toEqual([]);
             await picture(page, `effort-card-tip-${String(at)}-${String(width)}-focus.png`);
+            await page.keyboard.press("Escape");
+            await expect(levels).toHaveCount(0);
             // Closed, the row marks the level, whole and with its time and line in the tip; none
             // where narrow.
             const title = row.locator('[data-part="title"]');
@@ -192,7 +167,8 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
           const timed = sizes.find((name) => levelsOf(scale).find((l) => l.key === name)?.time);
           if (timed !== undefined) {
             await page.setViewportSize({ width: 1440, height: 1000 });
-            await effort.getByRole("radio", { name: timed, exact: true }).click();
+            await effort.click();
+            await page.getByRole("menuitemradio", { name: timed, exact: true }).click();
             const title = row.locator('[data-part="title"]');
             await row.locator('[data-part="window-close"]').click();
             const mark = row.locator('[data-part="row-effort"]');
@@ -210,12 +186,12 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
               new RegExp(escaped(`effort ${tipOf(timed, scale)}`), "u"),
             );
             await picture(page, `effort-row-tip-${String(at)}-timed-focus.png`);
-            // Finished, the card's mark says the same on focus.
+            // Finished, the window's chip says the same on focus.
             const read = (await world.op(space.id, "task.get", { task: ref })) as { as_of: string };
             await world.op(space.id, "task.finish", { task: ref, base: read.as_of });
             await page.goto(`${world.origin}${to}`);
-            const done = facts.locator('[data-part="effort"]');
-            await expect(done).toHaveText(timed, { timeout: SLOW_MS });
+            const done = chip(row, "effort");
+            await expect(done).toHaveText(`Effort, ${timed}`, { timeout: SLOW_MS });
             const heading = row.locator('[data-part="window-heading"]');
             await heading.focus();
             await tabTo(page, done);
@@ -223,7 +199,6 @@ test.describe("[A5.3.7.e2e.effort-scales] one level, ten levels and the longest 
             await expect(done).toHaveAccessibleDescription(tipOf(timed, scale));
             await picture(page, `effort-card-finished-tip-${String(at)}-1440-focus.png`);
             await page.setViewportSize({ width: 390, height: 1000 });
-            await row.locator('[data-part="window-details"]').click();
             await heading.focus();
             await tabTo(page, done);
             await expect(tooltip).toHaveText(tipOf(timed, scale));

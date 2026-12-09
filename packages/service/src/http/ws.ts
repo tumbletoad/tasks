@@ -291,7 +291,6 @@ class FeedSocket {
     return this.#phone === undefined ? this.#hub.here() : undefined;
   }
 
-  /** Sends this machine's settings of the page, when the service has them. */
   /** Names the space's instances again, after one's models changed (a phone chooses none). */
   instances(space: string): void {
     if (this.#phone !== undefined || this.#closed) return;
@@ -299,11 +298,20 @@ class FeedSocket {
     void this.#send({ type: "instances", instances }).catch(() => undefined);
   }
 
+  /**
+   * Sends this machine's settings of the page, when the service has them, and the person's home:
+   * a folder the page shows with `~` is copied whole.
+   */
   machine(): void {
     if (this.#phone !== undefined) return;
     const preferences = this.#hub.options.machine?.();
     if (preferences === undefined || this.#closed) return;
-    void this.#send({ type: "machine", preferences }).catch(() => undefined);
+    const { home } = this.#hub.options.host;
+    void this.#send({
+      type: "machine",
+      preferences,
+      ...(home === undefined ? {} : { home }),
+    }).catch(() => undefined);
   }
 
   #timer(kind: HttpTimerKind, ms: number, fire: () => void) {

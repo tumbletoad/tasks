@@ -15,8 +15,10 @@ Click a task's title to open it in a window over the view. Esc closes it.
   the description, added a source or a page, or moved it, and when; changes one after another by
   the same person or agent share a line.
 
-The column on the right holds the task's details: Status, Priority, Effort, Due, Project and its
-Folder. Each one changes with a click.
+Under the title, a row of chips holds the task's details: status, priority, effort, due date and
+folder. Click one to change it, and click the folder's path to copy it in full, from the root. The
+path at the top of the window names the project the task is in; click the task's reference at its
+end, such as M-14, to move it to another project.
 
 ## Notes
 
@@ -35,7 +37,8 @@ An agent that works on the task reads the note's files, and attaches its own the
 In the window, a note shows each picture as a small preview: click it to see it large, and to
 save it. Any other file shows its name and size: click it to save it.
 
-With an agent app set up, the same field hands the task to an agent with what you typed. See
+With an agent app set up, **Open** at the top of the window opens the task in it, and **Run**
+under the field hands what you typed to an agent that works in the background. See
 [Hand a task to an agent](./open-in-an-agent.md).
 
 ## Check it off

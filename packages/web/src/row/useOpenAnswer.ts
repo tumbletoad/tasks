@@ -139,8 +139,7 @@ export function useOpenAnswer(
     const opened = async (answer: Opened, instance: Instance): Promise<boolean> => {
       const { receipt, copy } = answer;
       refusedIn(instance.key, receipt.state === "failed" ? (receipt.reason ?? "") : undefined);
-      // What this way of opening could not carry is said before the person sends anything. A
-      // second click while the first was opening got that launch: its words are a note.
+      // What this way of opening could not carry is said before the person sends anything.
       const said = [
         ...(answer.briefSent === true ? [t("row.briefSent", { label: instance.label })] : []),
         ...(answer.leftOut.length > 0
@@ -151,7 +150,6 @@ export function useOpenAnswer(
               }),
             ]
           : []),
-        ...(answer.text === "note" ? [t("row.openedEarlier", { label: instance.label })] : []),
       ];
       const then = said.length === 0 ? undefined : said.join(" ");
       // T3 Code refused before making a thread: why, and what to do.

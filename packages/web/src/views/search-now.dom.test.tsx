@@ -277,7 +277,7 @@ describe("[A5.3.13.web.search-now] a search result's controls change the task as
     results.finished = [found(1, { lifecycle: "completed", completed: "2026-11-10" })];
     await mount([live1(2)]);
     await expand(1);
-    expect(part(1, "lifecycle")?.textContent).toBe("Checked off");
+    expect(part(1, "lifecycle")?.textContent).toBe("Status, Checked off");
     // Away: someone reopened it and dropped it at 18. The snapshot after it never held it.
     let read: (value: unknown) => void = () => undefined;
     answer = () =>
@@ -291,7 +291,7 @@ describe("[A5.3.13.web.search-now] a search result's controls change the task as
     expect(part(1, "unresolved")).not.toBeNull();
     read(digest(1, { lifecycle: "archived", completed: "2026-11-20", version: 18 }));
     await settle();
-    expect(part(1, "lifecycle")?.textContent).toBe("Dropped");
+    expect(part(1, "lifecycle")?.textContent).toBe("Status, Dropped");
     act(() => {
       part(1, "reopen")?.click();
     });

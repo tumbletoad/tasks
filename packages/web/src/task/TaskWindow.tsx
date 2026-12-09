@@ -1,8 +1,9 @@
-// A task in its window (window/Window.tsx): the frame's header holds the path to the task and the
+// A task in its window (window/Window.tsx), in one column: the frame's header holds the path to the
+// task, which ends in its reference that moves it, and its tools (Open, Copy, the folder) before the
 // menu of its rare actions; under them the check box, the title and the brief, each corrected in
-// place; the main column reads the kept lines of what was not saved, the outcome once it is done,
-// the description, the steps, the knowledge, the sources and learnings, then the thread; the
-// properties stand beside it (Facts.tsx, then the folder); the composer is fixed at the foot.
+// place, and the row of its facts (Facts.tsx, the folder last); the main column reads the kept
+// lines of what was not saved, the outcome once it is done, the description, the steps, the
+// knowledge, the sources and learnings, then the thread; the composer is fixed at the foot.
 //
 // A click on an agent-only field (the outcome, a source's line, a learning) starts a request for an
 // agent there, and so does a click on the description or the brief, which the person also writes
@@ -10,6 +11,7 @@
 // rendered as text or as Markdown that is never HTML, and links open only through allowed schemes.
 import { actorName, whoWords } from "../actor.ts";
 import {
+  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -29,32 +31,29 @@ import { Session } from "../context.ts";
 import { useToast } from "../app/frame.ts";
 import { useT } from "../i18n/intl.tsx";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
-import { FolderDialog, refusalText } from "../folder/FolderDialog.tsx";
+import { refusalText } from "../folder/FolderDialog.tsx";
 import folderCss from "../folder/Folder.module.css";
 import { useFolderWrites, type FolderWrites } from "../folder/writes.ts";
 import type { MessageId } from "../i18n/intl.tsx";
 import { replyChoice, type BusyOf, type Cannot, type FolderRefusal } from "../row/launch.ts";
+import { ChevronIcon } from "../app/Icons.tsx";
 import { readOnly, type AskField, type RowActions } from "../row/actions.ts";
-import {
-  BulbIcon,
-  CopyIcon,
-  FolderElsewhereIcon,
-  FolderIcon,
-  FolderOpenIcon,
-  OutcomeIcon,
-  PencilIcon,
-  SourceIcon,
-} from "../row/icons.tsx";
+import { BulbIcon, OutcomeIcon, PencilIcon, SourceIcon } from "../row/icons.tsx";
 import { checkName, priorityOf, safeHref } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
 import { useClock } from "../row/useClock.ts";
 import { trail, type TaskRow } from "@ttasks/client/store";
+import { archivedGroup } from "@ttasks/client/today";
 import { Composer, KeptDraft } from "./Composer.tsx";
 import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
+import chipCss from "./Chips.module.css";
 import css from "./Task.module.css";
 import priorityCss from "../row/priority.module.css";
 import { Facts } from "./Facts.tsx";
 import { FileStrip } from "../files/Files.tsx";
+import { FolderChip, folderHere } from "./FolderChip.tsx";
+import { AreaPicker } from "./AreaPicker.tsx";
+import { TaskTools, useOpener } from "./TaskTools.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
 import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
@@ -96,8 +95,6 @@ const styles = classes(css, [
   "unresolved",
   "menu",
   "menuItem",
-  "window",
-  "sideLinks",
   "outcome",
   "description",
   "penned",
@@ -109,12 +106,11 @@ const styles = classes(css, [
   "muted",
   "mono",
   "acts",
-  "act",
-  "repo",
   "hairline",
   "line",
 ]);
 const line = classes(folderCss, ["act"]);
+const chip = classes(chipCss, ["ref", "facts", "quiet", "levels"]);
 const { cue } = classes(priorityCss, ["cue"]);
 
 export interface TaskWindowProps {
@@ -426,230 +422,6 @@ function keyRef(kind: string, key: string): string | undefined {
   const at = key.indexOf(":");
   const ref = at < 0 ? "" : key.slice(at + 1);
   return ref !== "" && ref.length <= 40 && !/\s/u.test(ref) ? ref : undefined;
-}
-
-/**
- * The folder's line: where the task opens here (its own folder or its project's, the home as `~`),
- * a folder not found, another machine, or the work folder. Its folder icon sets or changes the
- * task's own folder, and a quiet Clear at its end clears it; after an Open refused on the folder,
- * words at its end are the ways on.
- */
-function PlaceLine({
-  task,
-  detail,
-  base,
-  refused,
-  onShow,
-  writes,
-}: {
-  readonly task: TaskRow;
-  readonly detail: Detail;
-  /** Where the feed was when `detail` was read: a folder it shows is changed or cleared from it. */
-  readonly base: string | undefined;
-  /** An Open refused on the folder since the detail was read: what it found is the newer word. */
-  readonly refused: FolderRefusal | undefined;
-  /** Shows the folder in the file manager. */
-  readonly onShow: (task: TaskRow) => void;
-  /** How the folder changes: none in a card that only reads. */
-  readonly writes: FolderWrites | undefined;
-}) {
-  const t = useT();
-  const say = useToast();
-  const launches = useServes("launch/busy");
-  const [choosing, setChoosing] = useState(false);
-  // The toast's "Choose another folder" opens the chooser, once for each time it is asked.
-  const [asked, setAsked] = useState<FolderRefusal>();
-  if (refused?.choose === true && asked !== refused) {
-    setAsked(refused);
-    setChoosing(true);
-  }
-  const folder = detail.task.folder;
-  const own = folder !== undefined && "path" in folder && folder.of === "task" ? folder : undefined;
-  const marker = refused?.anyway;
-  /** The line's folder icon: in a card that changes the task, the button that chooses its folder. */
-  const lead = (icon: ReactNode, choose: MessageId) =>
-    writes === undefined ? (
-      <span className={styles.icon} aria-hidden="true">
-        {icon}
-      </span>
-    ) : (
-      <button
-        type="button"
-        className={styles.icon}
-        data-part="choose-folder"
-        aria-label={t(choose)}
-        data-tip={t(choose)}
-        onClick={() => {
-          setChoosing(true);
-        }}
-      >
-        {icon}
-      </button>
-    );
-  const ways =
-    writes === undefined ? null : (
-      <>
-        {marker === undefined ? null : (
-          <Button className={line.act} onPress={marker}>
-            {t("row.openAnyway")}
-          </Button>
-        )}
-        {refused === undefined ? null : (
-          <Button
-            className={line.act}
-            onPress={() => {
-              setChoosing(true);
-            }}
-          >
-            {t("row.chooseFolder")}
-          </Button>
-        )}
-        {own === undefined || refused !== undefined ? null : (
-          <Button
-            className={line.act}
-            data-quiet
-            onPress={() => {
-              writes.clearTask(task, base).catch((error: unknown) => {
-                say(refusalText(error, t("folder.notCleared")));
-              });
-            }}
-          >
-            {t("folder.clear")}
-          </Button>
-        )}
-      </>
-    );
-  const chooser =
-    choosing && writes !== undefined ? (
-      <FolderDialog
-        title={t("folder.forTask", { ref: task.ref })}
-        {...(folder !== undefined &&
-        "path" in folder &&
-        folder.of === "project" &&
-        refused === undefined
-          ? { lead: t("folder.taskLead") }
-          : {})}
-        start={own?.path ?? ""}
-        base={base}
-        onClose={() => {
-          setChoosing(false);
-        }}
-        onChoose={async (chosen, base) => {
-          await writes.setTask(task, chosen, base);
-        }}
-      />
-    ) : null;
-  const copy = (text: string) => {
-    navigator.clipboard.writeText(text).then(
-      () => {
-        say(t("place.copied"));
-      },
-      () => {
-        say(t("row.copyFailed"));
-      },
-    );
-  };
-  const show = (
-    <button
-      type="button"
-      className={styles.act}
-      data-part="show-folder"
-      aria-label={t("place.show")}
-      data-tip={t("place.show")}
-      onClick={() => {
-        onShow(task);
-      }}
-    >
-      <FolderOpenIcon />
-    </button>
-  );
-  const shown =
-    refused?.folder !== undefined
-      ? {
-          path: refused.folder,
-          // A marker's question is the toast's to word: the folder itself is there.
-          words: marker === undefined ? t("place.refused", { reason: refused.reason }) : undefined,
-        }
-      : folder !== undefined && "path" in folder
-        ? {
-            path: folder.path,
-            words: folder.missing === true ? t("place.missing") : undefined,
-            repo: folder.repo === undefined ? undefined : t("place.repo", { repo: folder.repo }),
-          }
-        : undefined;
-  if (shown !== undefined) {
-    const missing = shown.words !== undefined;
-    const repo = "repo" in shown ? shown.repo : undefined;
-    return (
-      <li className={styles.link} data-part="place" data-state={missing ? "missing" : "here"}>
-        {lead(<FolderIcon />, own === undefined ? "folder.chooseOwn" : "folder.changeOwn")}
-        <span data-fact="">
-          <span
-            className={`${styles.mono} ${missing ? styles.muted : ""}`}
-            data-machine=""
-            dir="ltr"
-          >
-            {shown.path}
-          </span>
-          {repo === undefined ? null : (
-            <span className={styles.repo} data-tip={t("place.repoTip")}>
-              {repo}
-            </span>
-          )}
-          {missing ? <span className={styles.muted}> {shown.words}</span> : null}
-        </span>
-        <span className={styles.acts}>
-          {show}
-          <button
-            type="button"
-            className={styles.act}
-            aria-label={t("place.copy")}
-            data-tip={t("place.copy")}
-            onClick={() => {
-              copy(shown.path);
-            }}
-          >
-            <CopyIcon />
-          </button>
-          {ways}
-        </span>
-        {chooser}
-      </li>
-    );
-  }
-  const elsewhere =
-    folder !== undefined && "machine" in folder
-      ? folder.machine
-      : task.place?.state === "elsewhere"
-        ? task.place.machine
-        : undefined;
-  if (elsewhere !== undefined) {
-    return (
-      <li className={styles.link} data-part="place" data-state="elsewhere">
-        {lead(<FolderElsewhereIcon />, "folder.chooseHere")}
-        <span className={styles.muted} data-fact="" data-machine="" dir="auto">
-          {t("place.elsewhere", { machine: elsewhere })}
-        </span>
-        <span className={styles.acts}>{ways}</span>
-        {chooser}
-      </li>
-    );
-  }
-  // No folder for this task here: Open and Run use the space's work folder, on a space that has them.
-  if (task.place !== undefined || !launches) return null;
-  return (
-    <li className={styles.link} data-part="place" data-state="work_folder">
-      {lead(<FolderIcon />, "folder.choose")}
-      <span className={styles.muted} data-fact="" data-tip={t("place.workFolderTip")}>
-        {t("place.workFolder")}
-      </span>
-      <span className={styles.acts}>
-        {show}
-        {ways}
-      </span>
-      {chooser}
-    </li>
-  );
 }
 
 /**
@@ -1017,29 +789,36 @@ function TitleEditor({
 
 /**
  * Where the task is: each project from the top, a link that closes the window and goes there, the
- * task it is a step of, which the window follows, and its reference.
+ * task it is a step of, which the window follows, and its reference, which opens the list of
+ * projects that moves the task while it is open.
  */
 function TaskPath({
   task,
+  movable,
   onFollow,
 }: {
   readonly task: TaskRow;
+  readonly movable: boolean;
   readonly onFollow: (task: Pick<TaskRow, "ref">) => void;
 }) {
+  const t = useT();
   const state = useLive();
   // A window drawn without the page's router (a component's own test) reads its path as text.
   const routed = (useRouter({ warn: false }) as unknown) !== null;
   const nodes = trail(state.nodes, task.parent);
   const above = task.above === undefined ? undefined : state.tasks.get(task.above);
-  const parts: ReactNode[] = nodes.map((node) =>
-    !routed ? (
-      <span key={node.id} dir="auto">
-        {node.title}
-      </span>
-    ) : (
-      <ProjectLink key={node.id} node={node} />
-    ),
-  );
+  // A task stays in its area or project when that is archived: the path says so after its name.
+  const shelved = archivedGroup(nodes[0], nodes.length > 1 ? nodes.at(-1) : undefined)?.row.id;
+  const parts: ReactNode[] = nodes.map((node) => (
+    <Fragment key={node.id}>
+      {!routed ? <span dir="auto">{node.title}</span> : <ProjectLink node={node} />}
+      {node.id === shelved ? (
+        <span className={chip.quiet} data-part="archived">
+          {t("area.archived")}
+        </span>
+      ) : null}
+    </Fragment>
+  ));
   if (above !== undefined) {
     parts.push(
       <button
@@ -1055,16 +834,33 @@ function TaskPath({
       </button>,
     );
   }
-  parts.push(
-    <span key="ref" className={styles.mono}>
+  const ref = movable ? (
+    <AreaPicker
+      task={task}
+      trigger={{
+        className: chip.ref,
+        label: t("window.move", { ref: task.ref }),
+        children: (
+          <>
+            {task.ref}
+            <ChevronIcon />
+          </>
+        ),
+      }}
+    />
+  ) : (
+    <span className={chip.ref} data-part="window-ref">
       {task.ref}
-    </span>,
+    </span>
   );
-  return (
+  // The levels give way, the first ones first, each with its separator; the reference never does.
+  return parts.length === 0 ? (
+    ref
+  ) : (
     <>
-      {parts.flatMap((part, i) =>
-        i === 0 ? [part] : [<span key={`sep${String(i)}`} data-sep="" aria-hidden="true" />, part],
-      )}
+      <span className={chip.levels}>{parts}</span>
+      <span data-sep="" aria-hidden="true" />
+      {ref}
     </>
   );
 }
@@ -1307,6 +1103,8 @@ export function TaskWindow({
   const notes = useNoteWrites();
   const say = useToast();
   const folder = useFolderWrites();
+  const launches = useServes("launch/busy");
+  const opener = useOpener({ task, busy, instances, last, actions });
   // A task in the Trash is for reading: Copy, Stop, Restore and its links work, nothing changes it.
   // This is the window's one decision about it. A control takes its way to change the task from
   // `writes`, so one added later changes nothing in the Trash either.
@@ -1335,13 +1133,26 @@ export function TaskWindow({
   return (
     <WindowFrame
       id={task.id}
-      path={<TaskPath task={task} onFollow={actions.show} />}
+      path={<TaskPath task={task} movable={editable} onFollow={actions.show} />}
       back={
         behindTitle === undefined || onBack === undefined
           ? undefined
           : { label: t("window.back", { title: behindTitle }), go: onBack }
       }
-      menu={<TaskMenu task={task} still={still} />}
+      menu={
+        <>
+          {hidden ? null : (
+            <TaskTools
+              task={task}
+              opener={opener}
+              cannot={cannot}
+              folder={folderHere(task, shown ? detail : undefined, launches)}
+              actions={actions}
+            />
+          )}
+          <TaskMenu task={task} still={still} />
+        </>
+      }
       onClose={onClose}
       heading={heading}
       lead={
@@ -1372,10 +1183,28 @@ export function TaskWindow({
               {t(unresolved === "reading" ? "task.rereading" : "task.rereadFailed")}
             </p>
           )}
+          <div className={chip.facts} hidden={hidden}>
+            <Facts
+              task={task}
+              clock={clock}
+              folder={
+                shown ? (
+                  <FolderChip
+                    task={task}
+                    detail={detail}
+                    base={base}
+                    refused={refused}
+                    launches={launches}
+                    writes={writes?.folder}
+                  />
+                ) : undefined
+              }
+            />
+          </div>
         </>
       }
       main={
-        <div className={`${styles.body} ${styles.window}`} hidden={hidden} data-part="task-main">
+        <div className={styles.body} hidden={hidden} data-part="task-main">
           {editable ? (
             <KeptWords space={space} owner={task.id} part="brief" open={editingBrief} />
           ) : null}
@@ -1535,39 +1364,16 @@ export function TaskWindow({
           ) : null}
         </div>
       }
-      side={
-        <div hidden={hidden}>
-          <Facts
-            task={task}
-            clock={clock}
-            folder={
-              shown ? (
-                <ul className={`${styles.links} ${styles.sideLinks}`}>
-                  <PlaceLine
-                    task={task}
-                    detail={detail}
-                    base={base}
-                    refused={refused}
-                    onShow={actions.folder}
-                    writes={writes?.folder}
-                  />
-                </ul>
-              ) : undefined
-            }
-          />
-        </div>
-      }
       foot={
         hidden ? undefined : writes === undefined ? (
           <KeptDraft task={task} />
         ) : (
           <Composer
             task={task}
-            busy={busy}
             instances={instances}
             last={last}
-            cannot={cannot}
             actions={actions}
+            onOpen={opener.openFirst}
           />
         )
       }

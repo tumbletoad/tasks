@@ -148,6 +148,7 @@ function UnsavedLine({
     <span
       className={styles.line}
       data-part="unsaved"
+      data-field={unsaved.field}
       data-reason={why ?? unsaved.reason}
       role="status"
     >

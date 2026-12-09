@@ -1,13 +1,24 @@
-// The task's facts, in its window: short muted labels and their controls. An open task's
-// facts are edited in place, and every one goes through the one path for a person's edit
-// (edit/edits.ts): it shows at once, carries a base, and on a refusal keeps the person's value
-// under the control (edit/Unsaved.tsx). A fact without a value is an empty control a person can
-// fill. Editable values sit in outlined controls; that outline is the only hint that a value can be
-// changed by hand. A finished task's facts are read-only text.
+// The task's facts, in its window: one row of chips, without labels, each showing its value. An
+// open task's facts are edited in place, and every one goes through the one path for a person's
+// edit (edit/edits.ts): it shows at once, carries a base, and on a refusal keeps the person's value
+// under the chips (edit/Unsaved.tsx). A fact without a value is a muted chip a person can fill. A
+// finished task's facts only read. The windows that still list their facts by label beside the
+// text (a project's, a routine's, a new task's) take `Fact` and `Segmented` from here.
 import { USER_LIMITS } from "@ttasks/contracts/limits";
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ToggleButton, ToggleButtonGroup, type Key } from "react-aria-components";
+import {
+  Button,
+  Menu,
+  MenuItem,
+  MenuTrigger,
+  Popover,
+  Text,
+  ToggleButton,
+  ToggleButtonGroup,
+  type Key,
+} from "react-aria-components";
 import { classes } from "../app/css.ts";
+import { CheckIcon } from "../app/Icons.tsx";
 import {
   effortChange,
   levelsKey,
@@ -22,33 +33,38 @@ import { Unsaved, useUnsaved } from "../edit/Unsaved.tsx";
 import { useEdits } from "../edit/useEdits.ts";
 import { Session } from "../context.ts";
 import { keepTextDraft, letGo, pageLeaving, readTextDraft } from "../unsent.ts";
-import { areaSlots, formatDay, formatInstant, type Clock } from "@ttasks/client/today";
+import { formatDay, formatInstant, type Clock } from "@ttasks/client/today";
 import { useT, type MessageId, type Translate } from "../i18n/intl.tsx";
 import { localDate } from "@ttasks/contracts/day";
-import { EFFORT_NAME_MAX } from "@ttasks/contracts/preferences";
+import { CalendarIcon, EffortIcon, FlagIcon, PersonIcon, StatusIcon } from "../row/icons.tsx";
 import { contextFor, effortLevelOf, levelMsg, renderRow, statusWords } from "../row/model.ts";
+import priorityCss from "../row/priority.module.css";
 import { sayMsg } from "../row/say.ts";
-import { PlacePath } from "./PlacePath.tsx";
 import { useLive } from "../store/hooks.ts";
-import { effortOptions, trail, type TaskRow } from "@ttasks/client/store";
-import { AreaPicker } from "./AreaPicker.tsx";
+import { effortOptions, type TaskRow } from "@ttasks/client/store";
 import { DuePicker } from "./DuePicker.tsx";
 import { useMakeRoutine } from "../routine/actions.ts";
+import { surfaceMotion } from "../theme/motion.ts";
+import chipCss from "./Chips.module.css";
+import pickerCss from "./Picker.module.css";
 import css from "./Task.module.css";
 
-const styles = classes(css, [
-  "facts",
-  "dot",
-  "seg",
-  "segButton",
-  "move",
-  "reopen",
-  "waitingField",
-  "plain",
-  "act",
-  "level",
-  "folderFact",
+const styles = classes(css, ["seg", "segButton", "waitingField", "plain"]);
+const chip = classes(chipCss, [
+  "chips",
+  "menu",
+  "item",
+  "aside",
+  "check",
+  "still",
+  "tinted",
+  "back",
+  "field",
+  "unsaved",
+  "value",
 ]);
+const pick = classes(pickerCss, ["pill", "empty"]);
+const { cue } = classes(priorityCss, ["cue"]);
 
 export const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
   open: "status.open",
@@ -57,16 +73,19 @@ export const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
   backlog: "status.backlog",
 };
 
-/** The facts whose unsaved value a finished task still shows, with their labels. */
-const UNSAVED_FACTS: readonly (readonly [Field, MessageId])[] = [
-  ["status", "fact.status"],
-  ["inbox", "status.inbox"],
-  ["waiting_on", "fact.waitingOn"],
-  ["priority", "fact.priority"],
-  ["effort", "fact.effort"],
-  ["due", "fact.due"],
-  ["under", "fact.project"],
+/** The facts whose edits the chips' line of unsaved values shows. */
+const UNSAVED_FACTS: readonly Field[] = [
+  "status",
+  "inbox",
+  "waiting_on",
+  "priority",
+  "effort",
+  "due",
+  "under",
 ];
+
+/** A chip's choice of no value: no priority, or no effort. No level's name starts with `-`. */
+const NONE = "-";
 
 /** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
 export const PRIORITIES = [1, 2, 3] as const;
@@ -130,30 +149,6 @@ export function Fact({
       <dt>{label}</dt>
       <dd data-fact="">{children}</dd>
     </>
-  );
-}
-
-/**
- * A value the person chose before the task was finished stays readable under its fact, with Copy
- * and Discard, until they choose: it is never dropped because someone checked the task off.
- * Reopened, the task's control offers Try again.
- */
-function UnsavedFact({
-  task,
-  field,
-  label,
-  trashed,
-}: {
-  readonly task: string;
-  readonly field: Field;
-  readonly label: string;
-  readonly trashed: boolean;
-}) {
-  if (useUnsaved(task, field).length === 0) return null;
-  return (
-    <Fact label={label}>
-      <Unsaved task={task} field={field} finished trashed={trashed} />
-    </Fact>
   );
 }
 
@@ -413,6 +408,147 @@ function repeatable(
   return true;
 }
 
+/** One choice in a chip's menu: its words, a short word beside them, and what they mean. */
+interface Choice {
+  readonly key: string;
+  readonly text: string;
+  readonly aside?: string | undefined;
+  readonly tip?: string;
+}
+
+/**
+ * A fact as a chip that shows its value and opens its choices, the chosen one checked. Choosing it
+ * again changes nothing.
+ */
+function ChipMenu({
+  part,
+  label,
+  value,
+  shown,
+  icon,
+  empty = false,
+  priority,
+  choices,
+  onChoose,
+}: {
+  readonly part: string;
+  readonly label: string;
+  /** The chosen choice's key; none when the fact has no value. */
+  readonly value: string | undefined;
+  /** What the chip says: the value, or the words for none. */
+  readonly shown: string;
+  readonly icon: ReactNode;
+  readonly empty?: boolean;
+  /** A priority's hue, as the rows' circles show it. */
+  readonly priority?: number | undefined;
+  readonly choices: readonly Choice[];
+  readonly onChoose: (key: string) => void;
+}) {
+  const t = useT();
+  return (
+    <MenuTrigger>
+      <Button
+        className={`${pick.pill} ${chip.value} ${empty ? pick.empty : ""} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
+        data-part={part}
+        data-priority={priority}
+        aria-label={t("fact.control", { label, value: shown })}
+      >
+        {icon}
+        <span dir="auto">{shown}</span>
+      </Button>
+      <Popover ref={surfaceMotion} className={chip.menu} placement="bottom start" offset={4}>
+        <Menu
+          aria-label={label}
+          selectionMode="single"
+          selectedKeys={value === undefined ? [] : [value]}
+          onAction={(key) => {
+            if (String(key) !== value) onChoose(String(key));
+          }}
+        >
+          {choices.map((choice) => (
+            <MenuItem
+              key={choice.key}
+              id={choice.key}
+              className={chip.item}
+              textValue={choice.text}
+              data-part={`${part}-choice`}
+              {...(choice.tip === undefined ? {} : { "data-tip": choice.tip })}
+            >
+              {({ isSelected }) => (
+                <>
+                  <Text slot="label" dir="auto">
+                    {choice.text}
+                  </Text>
+                  {choice.aside === undefined ? null : (
+                    <span className={chip.aside}>{choice.aside}</span>
+                  )}
+                  {/* A menu item takes its description from this slot: the tip, for a reader. */}
+                  {choice.tip === undefined ? null : (
+                    <Text slot="description" className="visually-hidden">
+                      {choice.tip}
+                    </Text>
+                  )}
+                  <span className={chip.check}>{isSelected ? <CheckIcon /> : null}</span>
+                </>
+              )}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
+/** A fact that only reads: a finished task's, or one in the Trash. */
+function Still({
+  part,
+  label,
+  icon,
+  priority,
+  tip,
+  children,
+}: {
+  readonly part: string;
+  /** The field's name, as assistive technology says it before the value, as on an open task. */
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly priority?: number;
+  /** What the value means; the chip takes focus so the keyboard brings it up as the mouse does. */
+  readonly tip?: string;
+  readonly children: ReactNode;
+}) {
+  const t = useT();
+  return (
+    <span
+      className={`${pick.pill} ${chip.value} ${chip.still} ${priority === undefined ? "" : `${cue} ${chip.tinted}`}`}
+      data-part={part}
+      data-priority={priority}
+      {...(tip === undefined ? {} : { "data-tip": tip, "aria-description": tip, tabIndex: 0 })}
+    >
+      {icon}
+      <span className="visually-hidden">{t("fact.named", { label })}</span>
+      <span dir="auto">{children}</span>
+    </span>
+  );
+}
+
+/** The facts' edits the service did not take, each with what the person can do: no label, as the chips. */
+function UnsavedLines({ task, still }: { readonly task: TaskRow; readonly still: boolean }) {
+  const trashed = task.deleted_at !== undefined;
+  return (
+    <div className={chip.unsaved}>
+      {UNSAVED_FACTS.map((field) => (
+        <Unsaved key={field} task={task.id} field={field} finished={still} trashed={trashed} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The task's facts, one row of chips under its title: status, priority, effort, the due date and
+ * the folder. Each shows its value and opens its choices; a finished task's only read, apart from
+ * Reopen, and so do those of one in the Trash, whose way back is Restore.
+ */
 export function Facts({
   task,
   clock,
@@ -420,7 +556,7 @@ export function Facts({
 }: {
   readonly task: TaskRow;
   readonly clock: Clock;
-  /** The folder's line, last, as one more fact; none where it shows elsewhere. */
+  /** The folder's chip, last. */
   readonly folder?: ReactNode;
 }) {
   const t = useT();
@@ -433,131 +569,95 @@ export function Facts({
     readTextDraft(live.spaceId ?? "", task.id, "waiting_on") !== undefined;
   // Who it waits on stays shown while the person is in it, even when the status moves on.
   const [waitingOpen, setWaitingOpen] = useState(false);
-  const path = trail(state.nodes, task.parent);
-  const [area] = path;
-  const slot = area === undefined ? undefined : areaSlots(state.nodes).get(area.id);
   const due = dueOf(task, clock, t);
   const level = task.priority;
-  const priority = level === 1 || level === 2 || level === 3 ? String(level) : undefined;
+  const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
   const sized = effortLevelOf(task.effort, state.scales.efforts);
   const say = (m: Parameters<typeof sayMsg>[1]) => sayMsg(t, m);
-
   const trashed = task.deleted_at !== undefined;
-  const place =
-    folder === undefined ? null : (
-      <div className={styles.folderFact}>
-        <Fact label={t("folder.label")}>{folder}</Fact>
-      </div>
-    );
-  // A finished task's facts are read-only, and so are those of
-  // one in the Trash, whose way back is Restore.
+
   if (task.lifecycle !== "active" || trashed) {
     return (
-      <dl className={styles.facts} aria-label={t("fact.label")}>
-        <Fact label={t("fact.status")}>
-          {trashed ? (
-            <>
-              <span data-part="in-trash">{t("fact.inTrash")}</span>
-              <button
-                type="button"
-                className={`${styles.move} ${styles.reopen}`}
-                data-part="restore"
-                onClick={() => {
-                  edits.restore(task);
-                }}
-              >
-                {t("fact.restore")}
-              </button>
-            </>
-          ) : (
-            <>
-              <span data-part="lifecycle">{statusOf(task, t)}</span>
-              {/* Read-only, apart from this: the way back for a task finished by mistake or too
-                    soon. */}
-              <button
-                type="button"
-                className={`${styles.move} ${styles.reopen}`}
-                data-part="reopen"
-                onClick={() => {
-                  edits.reopen(task);
-                }}
-              >
-                {t("fact.reopen")}
-              </button>
-            </>
+      <>
+        <div className={chip.chips} role="group" aria-label={t("fact.label")}>
+          <Still
+            part={trashed ? "in-trash" : "lifecycle"}
+            label={t("fact.status")}
+            icon={<StatusIcon />}
+          >
+            {trashed ? t("fact.inTrash") : statusOf(task, t)}
+          </Still>
+          {/* The way back for a task finished by mistake or too soon, or moved to the Trash. */}
+          <button
+            type="button"
+            className={`${pick.pill} ${chip.value} ${chip.back}`}
+            data-part={trashed ? "restore" : "reopen"}
+            onClick={() => {
+              if (trashed) edits.restore(task);
+              else edits.reopen(task);
+            }}
+          >
+            {t(trashed ? "fact.restore" : "fact.reopen")}
+          </button>
+          {priority === undefined ? null : (
+            <Still
+              part="priority"
+              label={t("fact.priority")}
+              icon={<FlagIcon />}
+              priority={priority}
+            >
+              {t("row.priority", { level: priority })}
+            </Still>
           )}
-        </Fact>
-        {priority === undefined ? null : (
-          <Fact label={t("fact.priority")}>{t("row.priority", { level: Number(priority) })}</Fact>
-        )}
-        {sized === undefined ? null : (
-          <Fact label={t("fact.effort")}>
-            <span
-              className={styles.level}
-              dir="auto"
-              data-part="effort"
-              data-tip={say(levelMsg(sized))}
-              data-long={sized.key.length > EFFORT_NAME_MAX ? "" : undefined}
-              aria-description={say(levelMsg(sized))}
-              // Focusable, so the keyboard brings up what the level means as the mouse does.
-              tabIndex={0}
+          {sized === undefined ? null : (
+            <Still
+              part="effort"
+              label={t("fact.effort")}
+              icon={<EffortIcon />}
+              tip={say(levelMsg(sized))}
             >
               {sized.key}
-            </span>
-          </Fact>
-        )}
-        {due === undefined ? null : (
-          <Fact label={t("fact.due")}>
-            <span data-tip={due.tip}>{due.text}</span>
-          </Fact>
-        )}
-        {area === undefined ? null : (
-          <Fact label={t("fact.project")}>
-            <span
-              className={`${styles.dot} slot-${String(slot ?? 1)}`}
-              aria-hidden="true"
-              data-slot={slot}
-            />
-            <PlacePath titles={path.map((node) => node.title)} />
-          </Fact>
-        )}
-        {place}
-        {UNSAVED_FACTS.map(([field, label]) => (
-          <UnsavedFact
-            key={field}
-            task={task.id}
-            field={field}
-            label={t(label)}
-            trashed={trashed}
-          />
-        ))}
-      </dl>
+            </Still>
+          )}
+          {due === undefined ? null : (
+            <Still part="due" label={t("fact.due")} icon={<CalendarIcon />} tip={due.tip}>
+              {due.text}
+            </Still>
+          )}
+          {folder}
+        </div>
+        <UnsavedLines task={task} still />
+      </>
     );
   }
 
   const statuses: string[] = [...state.scales.statuses];
   if (!statuses.includes(task.status)) statuses.push(task.status);
   const efforts = effortOptions(state.scales, task.effort);
+  const effort = task.effort === "" ? undefined : task.effort;
+  const waiting = task.status === "waiting" || waitingOpen || waitingKept;
+  const statusName = (key: string) => {
+    const id = STATUS_LABEL[key];
+    return id === undefined ? key : t(id);
+  };
   return (
-    <dl className={styles.facts} aria-label={t("fact.label")} data-editable="">
-      <Fact label={t("fact.status")}>
-        <Segmented
-          label={t("fact.status")}
+    <>
+      <div className={chip.chips} role="group" aria-label={t("fact.label")}>
+        <ChipMenu
           part="status"
-          options={statuses.map((key) => {
-            const id = STATUS_LABEL[key];
-            return { key, text: id === undefined ? key : t(id) };
-          })}
+          label={t("fact.status")}
           value={task.status}
-          clearable={false}
-          onChange={(status) => {
-            if (status !== undefined) edits.edit(task, statusChange(status));
+          shown={statusName(task.status)}
+          icon={<StatusIcon />}
+          choices={statuses.map((key) => ({ key, text: statusName(key) }))}
+          onChoose={(status) => {
+            edits.edit(task, statusChange(status));
           }}
         />
         {task.inbox ? (
           <button
             type="button"
-            className={styles.move}
+            className={`${pick.pill} ${chip.value} ${chip.back}`}
             data-part="triage"
             onClick={() => {
               edits.edit(task, triageChange(task.status));
@@ -566,51 +666,56 @@ export function Facts({
             {sayMsg(t, { id: "fact.moveTo", values: { status: statusWords(task.status) } })}
           </button>
         ) : null}
-        <Unsaved task={task.id} field="status" />
-        <Unsaved task={task.id} field="inbox" />
-      </Fact>
-      {task.status === "waiting" || waitingOpen || waitingKept ? (
-        <Fact label={t("fact.waitingOn")}>
-          <WaitingOn task={task} onEditing={setWaitingOpen} />
-          <Unsaved task={task.id} field="waiting_on" />
-        </Fact>
-      ) : null}
-      <Fact label={t("fact.priority")}>
-        <Segmented
-          label={t("fact.priority")}
+        {waiting ? (
+          <span className={`${pick.pill} ${chip.value} ${chip.field}`}>
+            <PersonIcon />
+            <WaitingOn task={task} onEditing={setWaitingOpen} />
+          </span>
+        ) : null}
+        <ChipMenu
           part="priority"
-          options={PRIORITIES.map((n) => ({
-            key: String(n),
-            text: t("row.priority", { level: n }),
-            tone: String(n),
-          }))}
-          value={priority}
-          clearable
-          onChange={(next) => {
-            // Choosing the chosen one again sets P4: no priority.
-            edits.edit(task, priorityChange(next === undefined ? 4 : Number(next)));
+          label={t("fact.priority")}
+          value={priority === undefined ? NONE : String(priority)}
+          shown={
+            priority === undefined ? t("fact.noPriority") : t("row.priority", { level: priority })
+          }
+          icon={<FlagIcon />}
+          empty={priority === undefined}
+          priority={priority}
+          choices={[
+            ...PRIORITIES.map((n) => ({ key: String(n), text: t("row.priority", { level: n }) })),
+            { key: NONE, text: t("edit.none") },
+          ]}
+          onChoose={(key) => {
+            edits.edit(task, priorityChange(key === NONE ? 4 : Number(key)));
           }}
         />
-        <Unsaved task={task.id} field="priority" />
-      </Fact>
-      <Fact label={t("fact.effort")}>
-        <Segmented
-          label={t("fact.effort")}
+        <ChipMenu
           part="effort"
-          options={efforts.map((option) => ({
-            key: option.key,
-            text: option.key,
-            tip: say(levelMsg(option)),
-          }))}
-          value={task.effort === "" ? undefined : task.effort}
-          clearable
-          onChange={(next) => {
-            edits.edit(task, effortChange(next, levelsKey(state.scales.efforts)));
+          label={t("fact.effort")}
+          value={effort ?? NONE}
+          shown={effort ?? t("fact.noEffort")}
+          icon={<EffortIcon />}
+          empty={effort === undefined}
+          choices={[
+            ...efforts.map((option) => ({
+              key: option.key,
+              text: option.key,
+              aside:
+                option.time === undefined
+                  ? undefined
+                  : t("effort.time", { amount: option.time.amount, unit: option.time.unit }),
+              tip: say(levelMsg(option)),
+            })),
+            { key: NONE, text: t("edit.none") },
+          ]}
+          onChoose={(key) => {
+            edits.edit(
+              task,
+              effortChange(key === NONE ? undefined : key, levelsKey(state.scales.efforts)),
+            );
           }}
         />
-        <Unsaved task={task.id} field="effort" />
-      </Fact>
-      <Fact label={t("fact.due")}>
         <DuePicker
           task={task}
           clock={clock}
@@ -627,13 +732,9 @@ export function Facts({
               : undefined
           }
         />
-        <Unsaved task={task.id} field="due" />
-      </Fact>
-      <Fact label={t("fact.project")}>
-        <AreaPicker task={task} />
-        <Unsaved task={task.id} field="under" />
-      </Fact>
-      {place}
-    </dl>
+        {folder}
+      </div>
+      <UnsavedLines task={task} still={false} />
+    </>
   );
 }

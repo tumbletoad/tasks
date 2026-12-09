@@ -851,8 +851,10 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     // An agent completes it: the window says it is checked off, though the live rows no longer
     // hold it.
     apply(agentUpdate([{ ...moved, lifecycle: "completed", version: 3 }], ["lifecycle"]));
-    expect(card()?.textContent).toContain("StatusChecked off");
-    expect(card()?.textContent).not.toContain("StatusOpen");
+    expect(card()?.querySelector('[data-part="lifecycle"]')?.textContent).toBe(
+      "Status, Checked off",
+    );
+    expect(card()?.querySelector('[data-part="status"]')).toBeNull();
 
     // Escape closes it.
     press(card()?.querySelector('[data-part="window-heading"]'), "Escape");

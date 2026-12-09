@@ -148,8 +148,8 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     const row = page.locator("main li[data-task]").filter({ hasText: sort });
     await row.locator('[data-part="title"]').click();
     const window = page.locator('[data-part="window-dialog"]');
-    await expect(window.locator('[data-part="area"]')).toHaveAccessibleName(
-      `Project, ${attic}, archived`,
+    await expect(window.locator('[data-part="window-path"]')).toHaveText(
+      new RegExp(`${attic}archived`, "u"),
     );
     await page.keyboard.press("Escape");
     await expect(window).toHaveCount(0);
@@ -214,8 +214,8 @@ test.describe("[A5.archived.e2e.sidebar] an archived area or project is out of t
     const row = page.locator("main li[data-task]").filter({ hasText: fire });
     await row.locator('[data-part="title"]').click();
     const window = page.locator('[data-part="window-dialog"]');
-    await expect(window.locator('[data-part="area"]')).toHaveAccessibleName(
-      `Project, ${kiln}, archived`,
+    await expect(window.locator('[data-part="window-path"]')).toHaveText(
+      new RegExp(`${kiln}archived`, "u"),
     );
     await page.keyboard.press("Escape");
     await expect(window).toHaveCount(0);

@@ -91,7 +91,7 @@ let stopAnswer: () => Promise<Run>;
 let down: boolean;
 /** While set, a read of the runs answers once it settles. */
 let runsHeld: Promise<void> | undefined;
-let opens: (Started & { readonly another: boolean })[];
+let opens: { readonly id: string; readonly another: boolean }[];
 /** What a read of busy answers. */
 let busyNow: Busy[];
 let api: Api;
@@ -99,8 +99,8 @@ let api: Api;
 let openAnswer: (call: number) => Promise<Opened>;
 let toasts: string[];
 
-/** An Open's answer: its launch, and where the words went. */
-const opened = (call: number, text: Opened["text"]): Opened => ({
+/** An Open's answer: its launch. */
+const opened = (call: number): Opened => ({
   receipt: {
     id: `la_${String(call)}`,
     reference: `L7KQ2${String(call)}`,
@@ -109,11 +109,8 @@ const opened = (call: number, text: Opened["text"]): Opened => ({
     state: "dispatching",
     reason: null,
     at: { prepared: Date.UTC(2026, 10, 1, 9) },
-    ...(text === "request" ? { request: "n1" } : {}),
   },
   copy: undefined,
-  text,
-  note: "n1",
   leftOut: [],
 });
 /** How often the page read the runs. */
@@ -131,7 +128,7 @@ beforeEach(async () => {
   busyNow = [];
   localStorage.clear();
   toasts = [];
-  openAnswer = (call) => Promise.resolve(opened(call, "request"));
+  openAnswer = (call) => Promise.resolve(opened(call));
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -195,13 +192,8 @@ beforeEach(async () => {
       return startAnswer(started.length);
     },
     stopRun: () => stopAnswer(),
-    openLaunch: (
-      _task: string,
-      _instance: string,
-      id: string,
-      options: { text?: string; another?: boolean },
-    ) => {
-      opens.push({ id, text: options.text, another: options.another === true });
+    openLaunch: (_task: string, _instance: string, id: string, options: { another?: boolean }) => {
+      opens.push({ id, another: options.another === true });
       return openAnswer(opens.length);
     },
     unserved: new Unserved(),
@@ -506,41 +498,32 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
     await settle();
   };
 
-  test("until the service answers it, the same words carry the same request ID, also after a refusal of it again; a refusal of a first press forgets it", async () => {
+  test("until the service answers it, Open carries the same request ID, also after a refusal of it again; a refusal of a first press forgets it", async () => {
     expect(openButton()).not.toBeNull();
     // The generated client's error: the service refused this press, so it did nothing.
     const refused = () => Promise.reject(new AppError({ code: "read_only", message: "Refused" }));
     openAnswer = (call) =>
-      call <= 2
-        ? lost()
-        : call === 3 || call === 5
-          ? refused()
-          : Promise.resolve(opened(call, "request"));
+      call <= 2 ? lost() : call === 3 || call === 5 ? refused() : Promise.resolve(opened(call));
     type("Check it");
     await open();
-    // No answer: the words stay, the page says Codex may be opening, and pressing again is the
-    // same request, which the service replays: one note, one launch. A read of the task's
-    // launches meanwhile changes nothing: an empty list does not say the words were not saved.
+    // No answer: the page says Codex may be opening, and pressing again is the same request,
+    // which the service replays: one launch. Open does not take what is typed.
     expect(composer()?.value).toBe("Check it");
     expect(toasts.at(-1)).toMatch(/did not answer, so Codex may be opening/u);
     await reopen();
     await open();
     await open();
     await open();
-    // The refusal of the third press says nothing of the first two, which may have saved the words.
-    expect(opens.map((o) => o.text)).toEqual(["Check it", "Check it", "Check it", "Check it"]);
+    // The refusal of the third press says nothing of the first two, which may have opened.
     expect(opens.map((o) => o.id === opens[0]?.id)).toEqual([true, true, true, true]);
-    // Saved on the task: the field clears.
-    expect(composer()?.value).toBe("");
+    expect(composer()?.value).toBe("Check it");
     // A first press refused did nothing: pressed again, it is a new Open.
-    type("Then this");
     await open();
     await open();
-    expect(opens.slice(4).map((o) => o.text)).toEqual(["Then this", "Then this"]);
     expect(opens[5]?.id).not.toBe(opens[4]?.id);
   });
 
-  test("an Open still on its way is the same Open after the task was collapsed and expanded, and after its answer was lost; other words are another", async () => {
+  test("an Open still on its way is the same Open after the task was collapsed and expanded, and after its answer was lost", async () => {
     let fail: (error: unknown) => void = () => undefined;
     openAnswer = (call) =>
       call === 1
@@ -548,7 +531,6 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
             fail = reject;
           })
         : lost();
-    type("Check it");
     await open();
     await reopen();
     // A press of this tab while its Open waits for the answer is that Open.
@@ -557,11 +539,8 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
     fail(new TypeError("Failed to fetch"));
     await settle();
     await open();
-    expect(opens.map((o) => o.text)).toEqual(["Check it", "Check it"]);
+    expect(opens).toHaveLength(2);
     expect(opens[1]?.id).toBe(opens[0]?.id);
-    type("Something else");
-    await open();
-    expect(opens[2]?.id).not.toBe(opens[0]?.id);
   });
 
   /** The tab goes offline and is live again: it reads what busies the apps again. */
@@ -589,17 +568,15 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
     await settle();
   };
 
-  test("an Open whose answer was lost after the service saved it stays the button to press, through its launch on its way and a reload, and is pressed as that Open", async () => {
-    openAnswer = (call) => (call === 1 ? lost() : Promise.resolve(opened(call, "request")));
-    type("Check it");
+  test("an Open whose answer was lost after the service recorded it stays the button to press, through its launch on its way and a reload, and is pressed as that Open", async () => {
+    openAnswer = (call) => (call === 1 ? lost() : Promise.resolve(opened(call)));
     await open();
     expect(toasts.at(-1)).toMatch(/did not answer, so Codex may be opening/u);
-    // The service did save the words and record the launch, which is on its way.
+    // The service did record the launch, which is on its way.
     busyNow = [{ task: TASK.id, instance: CODEX.key, state: "opening" }];
     await reconnect();
     expect(openButton()?.getAttribute("aria-disabled")).toBe("false");
     await reload();
-    expect(composer()?.value).toBe("Check it");
     expect(openButton()?.getAttribute("aria-disabled")).toBe("false");
     // Its agent runs by now: the button still repeats the Open that got no answer.
     busyNow = [{ task: TASK.id, instance: CODEX.key, state: "running" }];
@@ -610,42 +587,17 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
       [opens[0]?.id, false],
       [opens[0]?.id, false],
     ]);
-    expect(composer()?.value).toBe("");
-    // Answered: the same words again are a new Open, a second session as the button says.
-    type("Check it");
+    // Answered: pressed again, it is a new Open, a second session as the button says.
     expect(openButton()?.textContent).toContain("Open another in Codex");
     await open();
     expect(opens[2]?.id).not.toBe(opens[0]?.id);
     expect(opens[2]?.another).toBe(true);
   });
 
-  test("a second click that got the launch of the first keeps its words as a note and says so last", async () => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: () => Promise.resolve() },
-    });
-    openAnswer = (call) => Promise.resolve(opened(call, "note"));
-    type("And the invoices");
-    await open();
-    expect(composer()?.value).toBe("");
-    // An app that takes the brief by paste: the brief is copied, and what became of the words is
-    // what the page says last.
-    openAnswer = (call) => Promise.resolve({ ...opened(call, "note"), copy: "brief" });
-    type("And the receipts");
-    await open();
-    expect(toasts).toEqual([
-      "Codex already had this task open or opening. What you typed is saved on the task as a note.",
-      "Prompt copied",
-      "Codex already had this task open or opening. What you typed is saved on the task as a note.",
-    ]);
-  });
-
   test("an Open that could not carry what its instance sets says what it left out, before anything is sent", async () => {
-    openAnswer = (call) =>
-      Promise.resolve({ ...opened(call, "request"), leftOut: ["read-only", "home"] });
+    openAnswer = (call) => Promise.resolve({ ...opened(call), leftOut: ["read-only", "home"] });
     await open();
-    openAnswer = (call) => Promise.resolve({ ...opened(call, "request"), leftOut: ["arguments"] });
-    type("And the receipts");
+    openAnswer = (call) => Promise.resolve({ ...opened(call), leftOut: ["arguments"] });
     await open();
     expect(toasts).toEqual([
       `Opened in Codex without your read-only setting and the account you chose for it, which this way of opening cannot carry. A terminal can, where one is set up: see ${CLI_NAME} doctor.`,
@@ -668,7 +620,7 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
 
   test("what an Open left out is said beside the clipboard's outcome, also when the browser did not allow copying", async () => {
     const leftOut = (call: Parameters<typeof opened>[0]) =>
-      Promise.resolve({ ...opened(call, "request"), copy: "brief", leftOut: ["read-only"] });
+      Promise.resolve({ ...opened(call), copy: "brief", leftOut: ["read-only"] });
     const without = `Opened in Codex without your read-only setting, which this way of opening cannot carry. A terminal can, where one is set up: see ${CLI_NAME} doctor.`;
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -681,7 +633,6 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
       configurable: true,
       value: { writeText: () => Promise.resolve() },
     });
-    type("And the receipts");
     await open();
     expect(toasts.slice(1)).toEqual(["Prompt copied", without]);
   });

@@ -97,8 +97,8 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
   });
 });
 
-test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and cleared from its folder line", () => {
-  test("Choose folder sets it and Clear takes it away, each with no Undo, and Choose folder sets it again", async ({
+test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and cleared from its folder chip", () => {
+  test("Choose folder sets it and No folder takes it away, each with no Undo, and Choose folder sets it again", async ({
     page,
     world,
   }) => {
@@ -116,7 +116,6 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
       await row.locator('[data-part="title"]').click();
       const place = row.locator('[data-part="place"]');
       await expect(place).toHaveAttribute("data-state", "work_folder");
-      await place.hover();
       await place.getByRole("button", { name: "Choose folder" }).click();
       const dialog = page.getByRole("dialog", { name: `Folder for ${ref}` });
       await folderField(dialog).fill(folder);
@@ -127,12 +126,12 @@ test.describe("[A7.3.12.m5-14.e2e.task-folder] A task's own folder set and clear
 
       await expect(toastAction(page)).toHaveCount(0);
 
-      await place.hover();
-      await place.getByRole("button", { name: "Clear" }).click();
+      // Its icon now offers another folder or none.
+      await place.getByRole("button", { name: "Change this task's folder" }).click();
+      await page.getByRole("menuitem", { name: "No folder" }).click();
       await expect(toast(page)).toHaveText("Folder cleared");
       await expect(toastAction(page)).toHaveCount(0);
       await expect(place).toHaveAttribute("data-state", "work_folder", { timeout: SLOW_MS });
-      await place.hover();
       await place.getByRole("button", { name: "Choose folder" }).click();
       await folderField(dialog).fill(folder);
       await dialog.getByRole("button", { name: "Use this folder" }).click();
@@ -194,31 +193,33 @@ test.describe("[A7.3.12.m5-14.e2e.open-refused] Open refused on its folder offer
       const place = row.locator('[data-part="place"]');
       await expect(place).toContainText(`other-${browser}`, { timeout: SLOW_MS });
       await row
-        .getByRole("toolbar")
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
         .click();
       await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
 
-      // A folder replaced at its path: the line offers to use it, or to choose another.
+      // A folder replaced at its path: the window offers to use it, or to choose another.
       await page.keyboard.press("Escape");
       await expect(row.locator('[data-part="window-title"]')).toHaveCount(0);
       const next = taskOn(page, second);
       await next.locator('[data-part="title"]').click();
       await next
-        .getByRole("toolbar")
+        .locator('[data-part="window-tools"]')
         .getByRole("button", { name: `Open in ${FAKE_INSTANCE.label}` })
         .click();
+      // The ways on stand right after the folder's chip.
       const nextPlace = next.locator('[data-part="place"]');
-      await expect(nextPlace.getByRole("button", { name: "Use this folder" })).toBeVisible({
+      const nextFacts = next.getByRole("group", { name: "Facts" });
+      await expect(nextFacts.getByRole("button", { name: "Use this folder" })).toBeVisible({
         timeout: SLOW_MS,
       });
       expect(world.terminal()).toHaveLength(before + 1);
-      await nextPlace.getByRole("button", { name: "Choose another folder" }).click();
+      await nextFacts.getByRole("button", { name: "Choose another folder" }).click();
       const chooser = page.getByRole("dialog", { name: `Folder for ${second}` });
       await folderField(chooser).fill(other);
       await chooser.getByRole("button", { name: "Use this folder" }).click();
       await expect(nextPlace).toContainText(`other-${browser}`, { timeout: SLOW_MS });
-      await expect(nextPlace.getByRole("button", { name: "Use this folder" })).toHaveCount(0);
+      await expect(nextFacts.getByRole("button", { name: "Use this folder" })).toHaveCount(0);
       expect(await violations(page)).toEqual([]);
     } finally {
       temp.done();

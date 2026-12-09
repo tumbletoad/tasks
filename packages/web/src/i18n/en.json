@@ -295,7 +295,6 @@
   "row.openInT3": "Open in T3",
   "row.openReadOnly": "Nothing was opened: {why}.",
   "row.openUnanswered": "{product} did not answer, so {label} may be opening. Press Open again to be sure: it does not open twice.",
-  "row.openedEarlier": "{label} already had this task open or opening. What you typed is saved on the task as a note.",
   "row.openedWithout": "Opened in {label} without {what}, which this way of opening cannot carry. A terminal can, where one is set up: see {cli} doctor.",
   "row.briefSent": "{label} got the prompt sent: this version cannot hold it in its prompt box for you to send. Update it to choose the model first.",
   "row.leftOut": "{what, select, arguments {your extra arguments} environment {your environment variables} home {the account you chose for it} other {your {what} setting}}",
@@ -457,6 +456,7 @@
   "place.repo": " [{repo}]",
   "place.repoTip": "The Git repository in this folder",
   "place.copy": "Copy path",
+  "place.copyFull": "Copy the full path",
   "place.show": "Open in the file manager",
   "place.copied": "Path copied",
 
@@ -492,6 +492,7 @@
   "window.copyLink": "Copy link",
   "window.linkCopied": "Link copied",
   "window.path": "Where it is",
+  "window.move": "{ref}: move to another project",
   "window.back": "Back to {title}",
   "window.details": "Details",
   "window.hideDetails": "Hide details",
@@ -1095,7 +1096,10 @@
   "toast.changedBy": "{who, select, user {You changed {field} elsewhere} import {The import changed {field}} other {{by} changed {field}}} just now",
 
   "fact.control": "{label}, {value}",
+  "fact.named": "{label}, ",
   "fact.noDate": "No date",
+  "fact.noPriority": "No priority",
+  "fact.noEffort": "No effort",
   "fact.moveTo": "Move to {status}",
   "fact.waitingPlaceholder": "Who or what",
 
@@ -1188,8 +1192,6 @@
   "composer.reopenTip": "The task is finished: reopen it to run an agent on it. Its outcome and learnings stay.",
   "composer.noRunner": "No agent here can work in the background. Open it instead.",
   "composer.openTip": "Start {label} on this task",
-  "composer.openWithTip": "Start {label} on this task. What you typed is saved on the task as its request",
-  "composer.copyTip": "Copy the prompt with what you typed as the request. Shift-click copies the context pack: the task's text, its notes for agents, sources and recent log, for an app without the tools.",
 
   "row.completedBy": "{who, select, user {Checked off elsewhere} import {Completed by the import} other {Completed by {by}}} · {time}",
 
@@ -1228,6 +1230,8 @@
   "folder.change": "Change",
   "folder.changeOwn": "Change this task's folder",
   "folder.chooseOwn": "Choose a folder for this task",
+  "folder.chooseAnother": "Choose another folder",
+  "folder.noFolder": "No folder",
   "folder.clear": "Clear",
   "folder.forProject": "Folder for {project}",
   "folder.forTask": "Folder for {ref}",

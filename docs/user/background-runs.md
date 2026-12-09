@@ -18,7 +18,7 @@ effect: the settings check names it as a key it does not know.
 1. Open the task's window.
 2. Type what you want done in **Add a note or ask an agent**. Left empty, the agent works on the
    task as it stands.
-3. Press **Run** beside Open, or Ctrl+Shift+Enter. Its menu, **Run with another agent**, chooses a
+3. Press **Run** under the field, or Ctrl+Shift+Enter. Its menu, **Run with another agent**, chooses a
    different app, and under each app the model it works with: **Default model** is the one the app
    picks itself.
 

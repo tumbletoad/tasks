@@ -1,12 +1,12 @@
 // A space the size of one in real use (five areas, thirty-two projects, about a hundred open
 // tasks), end to end in Chromium and Firefox against the real service: the side menu, Today, a
 // status view, an area, a project and an expanded task at 1,280, 1,440, 1,920 and 390 px in both
-// themes, nothing scrolling sideways; and the expanded task's facts with two, four and six
-// statuses and effort keys, each in one calm block: every option whole and inside it, on one line
-// while the names fit. Screenshots go to the results folder for review. Fixture data only.
-import { expect, type Locator, type Page } from "@playwright/test";
+// themes, nothing scrolling sideways; and the task window's facts with two, four and six statuses
+// and effort keys: one row of chips, and every choice whole in its chip's menu. Screenshots go to
+// the results folder for review. Fixture data only.
+import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, picture, showsSpace, signIn, taskOn } from "./page.ts";
+import { chip, eachTheme, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 const WIDTHS = [1280, 1440, 1920, 390] as const;
@@ -32,31 +32,16 @@ async function open(page: Page, world: World, path: string): Promise<void> {
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** The options of a control whose name is cut, or that reach outside the facts' block. */
-const astray = async (control: Locator, block: Locator) =>
-  control.getByRole("radio").evaluateAll(
-    (cells, dl) => {
-      const box = dl.getBoundingClientRect();
-      return cells
-        .filter((c) => {
-          const at = c.getBoundingClientRect();
-          const outside = at.left < box.left - 1 || at.right > box.right + 1;
-          return (
-            outside || c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1
-          );
-        })
-        .map((c) => c.textContent);
-    },
-    await block.elementHandle(),
+/** The menu's choices whose name is cut, or that reach outside the window. */
+const astray = (page: Page) =>
+  page.getByRole("menuitemradio").evaluateAll((cells) =>
+    cells
+      .filter((c) => {
+        const at = c.getBoundingClientRect();
+        return c.scrollWidth > c.clientWidth + 1 || at.left < 0 || at.right > window.innerWidth;
+      })
+      .map((c) => c.textContent),
   );
-
-/** The distinct top edges of a control's options: one per row. */
-const rows = async (control: Locator) =>
-  new Set(
-    await control
-      .getByRole("radio")
-      .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().top))),
-  ).size;
 
 test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at every width and in both themes", () => {
   test("the menu, Today, Open, an area, a project and a task's window at 1,280, 1,440, 1,920 and 390 px, nothing scrolling sideways", async ({
@@ -95,8 +80,7 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
           const first = page.locator("main li[data-key]").first();
           await first.locator('[data-part="title"]').click();
           const window = page.locator('[data-part="window-dialog"]');
-          if (width === 390) await window.locator('[data-part="window-details"]').click();
-          await expect(window.locator("dl")).toBeVisible({ timeout: SLOW_MS });
+          await expect(chip(window, "status")).toBeVisible({ timeout: SLOW_MS });
           expect(await sideways(page), `window at ${String(width)} px`).toBeLessThanOrEqual(0);
           await picture(page, `owner-window-${theme}-${String(width)}.png`);
           await page.keyboard.press("Escape");
@@ -120,7 +104,7 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
     });
   });
 
-  test("the facts hold their block with two, four and six statuses and effort keys, and long names whole", async ({
+  test("the facts stay one row of chips with two, four and six statuses and effort keys, and long names whole in their menus", async ({
     page,
   }) => {
     test.setTimeout(600_000);
@@ -140,8 +124,6 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
         efforts: ["S", "M", "L"],
       },
     ];
-    /** Whether each scale's statuses fit on one line of the 304 px facts column. */
-    const oneLine = [true, true, false, false];
     // No tool sets a space's statuses yet: one service, with a space of its own per scale, each
     // set before the service opens it.
     const world = await startWorld(ui, { scales });
@@ -166,23 +148,25 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
           await expect(row.locator('[data-part="window-title"]')).toBeVisible({
             timeout: SLOW_MS,
           });
-          const facts = row.locator("dl");
-          const statuses = facts.getByRole("radiogroup", { name: "Status" });
-          const priority = facts.getByRole("radiogroup", { name: "Priority" });
-          const effort = facts.getByRole("radiogroup", { name: "Effort" });
-          await expect(statuses.getByRole("radio")).toHaveCount(scale.statuses.length, {
-            timeout: SLOW_MS,
-          });
-          await expect(effort.getByRole("radio")).toHaveCount(scale.efforts.length);
-          // Every option whole and inside the block; one line while the names fit, more only
-          // when they do not. These effort keys and the priorities always fit.
-          for (const control of [statuses, priority, effort]) {
-            expect(await astray(control, facts)).toEqual([]);
-          }
-          expect((await rows(statuses)) === 1).toBe(oneLine[at]);
-          expect(await rows(priority)).toBe(1);
-          expect(await rows(effort)).toBe(1);
-          await picture(facts, `owner-facts-${scale.statuses.join("-")}.png`);
+          const facts = row.getByRole("group", { name: "Facts" });
+          await expect(chip(row, "status")).toBeVisible({ timeout: SLOW_MS });
+          // One row: every chip on the line of the first.
+          const tops = await facts
+            .locator(":scope > *")
+            .evaluateAll((chips) => chips.map((c) => Math.round(c.getBoundingClientRect().top)));
+          expect(new Set(tops).size).toBe(1);
+          // Each menu holds every choice whole, inside the window.
+          const choices = page.getByRole("menuitemradio");
+          await chip(row, "status").click();
+          await expect(choices).toHaveCount(scale.statuses.length);
+          expect(await astray(page)).toEqual([]);
+          await picture(page, `owner-facts-${scale.statuses.join("-")}.png`);
+          await page.keyboard.press("Escape");
+          await chip(row, "effort").click();
+          await expect(choices).toHaveCount(scale.efforts.length + 1);
+          expect(await astray(page)).toEqual([]);
+          await page.keyboard.press("Escape");
+          await expect(choices).toHaveCount(0);
         });
       }
     } finally {

@@ -6,6 +6,7 @@ import { Button } from "react-aria-components";
 import type { ProjectFolderView } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
+import { fullPath, useMachine } from "../app/machine.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { Latest } from "../latest.ts";
@@ -27,6 +28,7 @@ export function ProjectFolder({
 }) {
   const t = useT();
   const say = useToast();
+  const { home } = useMachine();
   const { api, live } = useContext(Session);
   const writes = useFolderWrites();
   const name = useLive().nodes.get(project)?.title ?? "";
@@ -138,7 +140,7 @@ export function ProjectFolder({
               <Button
                 className={styles.act}
                 onPress={() => {
-                  navigator.clipboard.writeText(here.folder).then(
+                  navigator.clipboard.writeText(fullPath(here.folder, home)).then(
                     () => {
                       say(t("place.copied"));
                     },
