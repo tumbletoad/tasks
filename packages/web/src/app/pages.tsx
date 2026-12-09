@@ -31,6 +31,7 @@ import { TodayPage } from "../views/Today.tsx";
 import { TrashPage } from "../views/Trash.tsx";
 import { SearchPage as SearchResults } from "../views/Search.tsx";
 import { NodeLibrary } from "../library/Library.tsx";
+import { InPanel } from "../panel/context.ts";
 import { NodeOpen } from "./NodeOpen.tsx";
 import { NodeRuns } from "./NodeRun.tsx";
 import css from "./ProjectScreen.module.css";
@@ -77,14 +78,18 @@ const SPACE_NODE = { kind: "space" } as const;
 export function SpaceLibrary() {
   const t = useT();
   const space = useLive().space;
+  const inPanel = useContext(InPanel) !== undefined;
   return (
     <NodeLibrary
       node={SPACE_NODE}
       head={
         <div className={styles.head}>
-          <h1 className={styles.spaceName} dir="auto">
-            {t("library.of", { name: space?.name ?? "" })}
-          </h1>
+          {/* In the side panel its tab names it. */}
+          {inPanel ? null : (
+            <h1 className={styles.spaceName} dir="auto">
+              {t("library.of", { name: space?.name ?? "" })}
+            </h1>
+          )}
           {space === undefined || space.read_only !== undefined ? null : (
             <>
               <div className={styles.bar}>
