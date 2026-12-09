@@ -21,7 +21,8 @@ import chipCss from "../task/Chips.module.css";
 import taskCss from "../task/Task.module.css";
 import { moverOf, PathEnd, WindowPath } from "../task/WindowPath.tsx";
 import { surfaceMotion } from "../theme/motion.ts";
-import { toolClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
+import { linkWay, usePanel } from "../panel/context.ts";
+import { toolClass, WindowFrame, WindowOverlay, type FrameMove } from "../window/Window.tsx";
 import { shelvedOf, useArchive, useUnarchive } from "./Archived.tsx";
 import { MoreIcon } from "./Icons.tsx";
 import { NodeRuns } from "./NodeRun.tsx";
@@ -50,9 +51,43 @@ export function ProjectAt({ id }: { readonly id: string }) {
 }
 
 function ProjectWindow({ node }: { readonly node: NodeRow }) {
+  const windows = useProjectWindow();
+  const panel = usePanel();
+  return (
+    <WindowOverlay label={node.title} id={node.id} name={node.id} onClose={windows.close} fit>
+      <ProjectCard
+        node={node}
+        onClose={windows.close}
+        move={
+          panel === undefined
+            ? undefined
+            : {
+                to: "panel",
+                go: () => {
+                  panel.open({ kind: "project", ref: node.id, title: node.title }, true);
+                  windows.close();
+                },
+              }
+        }
+      />
+    </WindowOverlay>
+  );
+}
+
+/** The project in the window's frame, in a window or in the side panel. */
+export function ProjectCard({
+  node,
+  onClose,
+  move,
+}: {
+  readonly node: NodeRow;
+  /** None in the side panel, whose tabs close what they show. */
+  readonly onClose?: (() => void) | undefined;
+  readonly move?: FrameMove | undefined;
+}) {
   const t = useT();
   const state = useLive();
-  const windows = useProjectWindow();
+  const panel = usePanel();
   const showFolder = useShowFolder();
   const unarchive = useUnarchive();
   const { status } = useStatus(node.id);
@@ -63,117 +98,120 @@ function ProjectWindow({ node }: { readonly node: NodeRow }) {
   const holds =
     archived === undefined && state.space !== undefined && state.space.read_only === undefined;
   return (
-    <WindowOverlay label={node.title} id={node.id} name={node.id} onClose={windows.close} fit>
-      <WindowFrame
-        id={node.id}
-        path={
-          <WindowPath
-            nodes={path.slice(0, -1)}
-            end={
-              holds ? (
-                <MoveTo
-                  node={node}
-                  look={moverOf(t("project.move", { project: node.title }), node.title)}
-                />
-              ) : (
-                <PathEnd>{node.title}</PathEnd>
-              )
-            }
-          />
-        }
-        menu={
-          <>
-            {folderHere ? (
-              <button
-                type="button"
-                className={toolClass}
-                data-part="show-folder"
-                aria-label={t("place.show")}
-                data-tip={t("place.show")}
-                onClick={() => {
-                  showFolder(node.id);
-                }}
-              >
-                <FolderOpenIcon />
-              </button>
-            ) : null}
-            {archived === undefined ? <ProjectMenu node={node} /> : null}
-          </>
-        }
-        onClose={windows.close}
-        heading={
-          <Named
-            node={node}
-            renames={holds}
-            view={(name, pen) => (
-              <>
-                <span dir="auto">{name}</span>
-                {pen}
-              </>
-            )}
-          />
-        }
-        title={
-          <>
-            <Brief node={node} />
-            <div className={chip.facts}>
-              <Chips>
-                {archived === undefined ? null : (
-                  <>
-                    <Still
-                      part="archived"
-                      label={t("fact.status")}
-                      icon={<StatusIcon />}
-                      tip={
-                        archived.byArea
-                          ? t("archived.inProject", { area: archived.shelved.title })
-                          : t("archived.line")
-                      }
-                    >
-                      {archived.byArea
-                        ? t("archived.with", { area: archived.shelved.title })
-                        : t("archived.state")}
-                    </Still>
-                    <button
-                      type="button"
-                      className={chipClass.back}
-                      data-part="unarchive"
-                      onClick={() => {
-                        void unarchive(archived.shelved);
-                      }}
-                    >
-                      {archived.byArea
-                        ? t("archived.unarchiveArea", { area: archived.shelved.title })
-                        : t("archived.unarchive")}
-                    </button>
-                  </>
-                )}
-                <ProjectFolderChip project={node.id} onHere={setFolderHere} />
-              </Chips>
-            </div>
-          </>
-        }
-        main={
-          <>
-            <StatusLine status={status} />
-            {holds ? <NodeRuns on={node.id} question /> : null}
-          </>
-        }
-        foot={
-          <div className={task.strip}>
-            <Link
-              to="/s/$space/project/$project"
-              params={{ space: state.space?.id ?? "", project: node.id }}
-              className={task.button}
-              data-default=""
-              data-part="project-screen"
+    <WindowFrame
+      id={node.id}
+      path={
+        <WindowPath
+          nodes={path.slice(0, -1)}
+          end={
+            holds ? (
+              <MoveTo
+                node={node}
+                look={moverOf(t("project.move", { project: node.title }), node.title)}
+              />
+            ) : (
+              <PathEnd>{node.title}</PathEnd>
+            )
+          }
+        />
+      }
+      menu={
+        <>
+          {folderHere ? (
+            <button
+              type="button"
+              className={toolClass}
+              data-part="show-folder"
+              aria-label={t("place.show")}
+              data-tip={t("place.show")}
+              onClick={() => {
+                showFolder(node.id);
+              }}
             >
-              {t("project.openScreen")}
-            </Link>
+              <FolderOpenIcon />
+            </button>
+          ) : null}
+          {archived === undefined ? <ProjectMenu node={node} /> : null}
+        </>
+      }
+      onClose={onClose}
+      move={move}
+      heading={
+        <Named
+          node={node}
+          renames={holds}
+          view={(name, pen) => (
+            <>
+              <span dir="auto">{name}</span>
+              {pen}
+            </>
+          )}
+        />
+      }
+      title={
+        <>
+          <Brief node={node} />
+          <div className={chip.facts}>
+            <Chips>
+              {archived === undefined ? null : (
+                <>
+                  <Still
+                    part="archived"
+                    label={t("fact.status")}
+                    icon={<StatusIcon />}
+                    tip={
+                      archived.byArea
+                        ? t("archived.inProject", { area: archived.shelved.title })
+                        : t("archived.line")
+                    }
+                  >
+                    {archived.byArea
+                      ? t("archived.with", { area: archived.shelved.title })
+                      : t("archived.state")}
+                  </Still>
+                  <button
+                    type="button"
+                    className={chipClass.back}
+                    data-part="unarchive"
+                    onClick={() => {
+                      void unarchive(archived.shelved);
+                    }}
+                  >
+                    {archived.byArea
+                      ? t("archived.unarchiveArea", { area: archived.shelved.title })
+                      : t("archived.unarchive")}
+                  </button>
+                </>
+              )}
+              <ProjectFolderChip project={node.id} onHere={setFolderHere} />
+            </Chips>
           </div>
-        }
-      />
-    </WindowOverlay>
+        </>
+      }
+      main={
+        <>
+          <StatusLine status={status} />
+          {holds ? <NodeRuns on={node.id} question /> : null}
+        </>
+      }
+      foot={
+        <div className={task.strip}>
+          <Link
+            to="/s/$space/project/$project"
+            params={{ space: state.space?.id ?? "", project: node.id }}
+            className={task.button}
+            data-default=""
+            data-part="project-screen"
+            onClick={(event) => {
+              // The list it opens shows, also when it is the main view's already.
+              if (linkWay(event, false) === "own") panel?.leave();
+            }}
+          >
+            {t("project.openScreen")}
+          </Link>
+        </div>
+      }
+    />
   );
 }
 

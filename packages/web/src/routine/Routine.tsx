@@ -12,7 +12,9 @@ import { ContextMenu, useRowMenu, type MenuEntry } from "../app/ContextMenu.tsx"
 import { classes } from "../app/css.ts";
 import { Icon } from "../app/Icons.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
+import { commandHeld, is } from "../keys/keymap.ts";
 import { noteFollowed } from "../library/parts.tsx";
+import { linkWay, usePanel } from "../panel/context.ts";
 import { useRoutineWindow, withRoutine } from "./address.ts";
 import css from "./Routine.module.css";
 import { priorityOf, priorityTip, routineCheckName } from "../row/model.ts";
@@ -57,6 +59,7 @@ function RoutineLink({
 }) {
   const href = useRouterState({ select: (s) => withRoutine(s.location.href, routine.ref) });
   const windows = useRoutineWindow();
+  const panel = usePanel();
   return (
     <a
       href={href}
@@ -65,10 +68,10 @@ function RoutineLink({
       data-ref={routine.ref}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         noteFollowed(event.currentTarget);
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
+        const way = linkWay(event, panel !== undefined);
+        if (way === "browser") return;
         event.preventDefault();
-        windows.open(routine.ref);
+        windows.open(routine.ref, way === "panel" ? "panel" : undefined);
       }}
     >
       {children ?? routine.title}
@@ -108,8 +111,8 @@ export function RoutineItem({
   readonly actions?: RoutineActions | undefined;
   /** This computer's agents: who does an agent's routine, by its label. */
   readonly instances?: readonly Instance[];
-  /** Its title opens the routine's window. */
-  readonly onOpen?: ((routine: RoutineRow) => void) | undefined;
+  /** Its title opens the routine's window; with the command key held, in the side panel. */
+  readonly onOpen?: ((routine: RoutineRow, how?: "panel") => void) | undefined;
 }) {
   const t = useT();
   const list = useList();
@@ -129,6 +132,7 @@ export function RoutineItem({
   const tip = priorityTip(priority);
   const title = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(title);
+  const panel = usePanel();
   useLayoutEffect(() => {
     if (following?.id !== routine.id || following.paused !== routine.paused) return;
     const keys = following.keys;
@@ -137,8 +141,8 @@ export function RoutineItem({
       title.current?.focus({ focusVisible: keys });
     }
   });
-  // Its menu (app/ContextMenu.tsx): Open, Active or Paused as its card has them, and Skip where
-  // the row offers it.
+  // Its menu (app/ContextMenu.tsx): Open and Open in the side panel, Active or Paused as its card
+  // has them, and Skip where the row offers it.
   const entries = (): readonly MenuEntry[] => [
     {
       kind: "action",
@@ -147,6 +151,17 @@ export function RoutineItem({
       part: "menu-open",
       run: () => onOpen?.(routine),
     },
+    ...(panel === undefined
+      ? []
+      : [
+          {
+            kind: "action",
+            id: "panel",
+            text: t("panel.dock"),
+            part: "menu-panel",
+            run: () => onOpen?.(routine, "panel"),
+          } as const,
+        ]),
     ...(finished || actions === undefined
       ? []
       : [
@@ -231,8 +246,14 @@ export function RoutineItem({
             className={`${styles.title} ${styles.open}`}
             data-part="routine-open"
             data-ref={routine.ref}
-            onClick={() => {
-              onOpen(routine);
+            onClick={(event) => {
+              // With the command key held, beside the list in the side panel.
+              onOpen(routine, commandHeld(event) ? "panel" : undefined);
+            }}
+            onKeyDown={(event) => {
+              if (!is(event.nativeEvent, "open-in-panel")) return;
+              event.preventDefault();
+              onOpen(routine, "panel");
             }}
           >
             {routine.title}
@@ -330,7 +351,7 @@ export function RoutineLists({
   readonly clock: Clock;
   readonly actions: RoutineActions;
   readonly instances?: readonly Instance[];
-  readonly onOpen?: (routine: RoutineRow) => void;
+  readonly onOpen?: (routine: RoutineRow, how?: "panel") => void;
   /** Where each is filed. */
   readonly placeOf?: (routine: RoutineRow) => RoutinePlace | undefined;
   /** The tree, whose order lists routines due at one time with one title. */

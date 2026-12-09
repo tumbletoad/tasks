@@ -339,8 +339,8 @@ function TodayRoutines({ today, clock }: { readonly today: Today; readonly clock
           actions={actions}
           instances={instances}
           place={routinePlace(nodes, slots, routine)}
-          onOpen={(r) => {
-            windows.open(r.ref);
+          onOpen={(r, how) => {
+            windows.open(r.ref, how);
           }}
         />
       ))}

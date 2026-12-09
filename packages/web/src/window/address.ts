@@ -3,9 +3,11 @@
 // (`?routine=<ref>`), else a project's (`?project=<id>`), else the new task's (its own history
 // entry), else a task's (`?task=<ref>`, over any page of the space). A window opens on an entry of
 // its own over the page, so a reload shows it again, Back closes it and Forward opens it again; a
-// link to it opens it over the page it names, with that page beneath it.
+// link to it opens it over the page it names, with that page beneath it. A routine's and a
+// project's open in the side panel where the panel takes them (panel/context.ts).
 import { useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { usePanel, usePanelOpen } from "../panel/context.ts";
 import { searchQueryOf, SEGMENT } from "../route.ts";
 import { kept, windowed } from "./history.ts";
 
@@ -77,20 +79,39 @@ export interface AddressWindow {
   readonly href: (value: string) => string;
   /**
    * Opens it at `value` over the page, or goes there when it is open: another project or routine
-   * is a new place in the history, another section of Settings is not.
+   * is a new place in the history, another section of Settings is not. `how`: in the side panel,
+   * or in a window even from inside the panel.
    */
-  readonly open: (value: string) => void;
+  readonly open: (value: string, how?: "panel" | "window") => void;
   readonly close: () => void;
 }
 
 export function useAddressWindow(key: WindowKey): AddressWindow {
   const router = useRouter();
+  const shell = usePanel();
+  const panelNow = useRef(shell);
+  panelNow.current = shell;
+  const inPanel = usePanelOpen();
   return useMemo(
     () => ({
       href: (value: string) => withWindow(router.state.location.href, key, value),
-      open: (value: string) => {
+      open: (value: string, how?: "panel" | "window") => {
         const now = router.state.location;
         const shown = valueOf(now.search, key);
+        const panel = panelNow.current;
+        if (key !== "settings") {
+          if (inPanel({ kind: key, ref: value }, how)) return;
+          // The one the panel shows beside the list answers there, not in a second copy.
+          if (
+            how === undefined &&
+            windowShown(now) === undefined &&
+            panel?.mode === "beside" &&
+            panel.state.shown === value
+          ) {
+            panel.reveal();
+            return;
+          }
+        }
         const replace = shown !== undefined && (key === "settings" || shown === value);
         // The page under it stays where it was scrolled to.
         void router.navigate({
@@ -113,7 +134,7 @@ export function useAddressWindow(key: WindowKey): AddressWindow {
         }
       },
     }),
-    [router, key],
+    [router, key, inPanel],
   );
 }
 

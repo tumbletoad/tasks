@@ -27,11 +27,13 @@ export const ToastContext = createContext<
 >(() => undefined);
 export const useToast = () => useContext(ToastContext);
 
-/** Names the view in the tab's title: "<view> · <space>". */
-export function useTitle(view: string): void {
+/** Names the view in the tab's title: "<view> · <space>"; none names nothing. */
+export function useTitle(view: string | undefined): void {
   const t = useT();
   const name = useLive().space?.name;
   useEffect(() => {
-    if (name !== undefined) document.title = t("app.title", { view, space: name });
+    if (name !== undefined && view !== undefined) {
+      document.title = t("app.title", { view, space: name });
+    }
   }, [t, view, name]);
 }

@@ -1,5 +1,6 @@
 // New page, beside a Library's pages: a title is all it asks. Enter makes the page and opens it
-// with the pen in its body; Escape lets go. No dialog: the field stands where the button was.
+// with the pen in its body (inside the side panel, as a tab beside); Escape lets go. No dialog:
+// the field stands where the button was.
 import { useRouter } from "@tanstack/react-router";
 import { useContext, useState } from "react";
 import { PlusIcon } from "../app/Icons.tsx";
@@ -10,6 +11,7 @@ import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import css from "./Library.module.css";
 import { fromHere } from "./parts.tsx";
+import { usePanelOpen } from "../panel/context.ts";
 import { keepNewTitle, readNewTitle } from "../unsent.ts";
 import { useLibraryWrites } from "./writes.ts";
 
@@ -37,6 +39,7 @@ export function NewPage({
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | null;
   const { live } = useContext(Session);
   const writes = useLibraryWrites();
+  const inPanel = usePanelOpen();
   const space = live.spaceId ?? "";
   // A title typed before the field went comes back, its field open but not taking focus.
   const [kept] = useState(() => readNewTitle(space, "page", on));
@@ -95,7 +98,7 @@ export function NewPage({
           (ref) => {
             setSending(false);
             close();
-            if (ref === "") return;
+            if (ref === "" || inPanel({ kind: "page", ref, title, pen: true })) return;
             void router?.navigate({
               to: "/s/$space/page/$ref",
               params: { space: live.spaceId ?? "", ref },

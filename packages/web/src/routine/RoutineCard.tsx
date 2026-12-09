@@ -52,7 +52,8 @@ import { useNoteWrites } from "../task/noteWrites.ts";
 import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
 import { keepTextDraft, pageLeaving, readTextDraft, BRIEF_MAX, TITLE_MAX } from "../unsent.ts";
-import { toolClass, WindowFrame, WindowOverlay } from "../window/Window.tsx";
+import { toolClass, WindowFrame, WindowOverlay, type FrameMove } from "../window/Window.tsx";
+import { usePanel } from "../panel/context.ts";
 /** An agent's words: as many as a run's request holds. */
 const WORDS_MAX = 16_000;
 
@@ -121,6 +122,7 @@ export interface RoutineRead {
 function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
   const windows = useRoutineWindow();
   const actions = useRoutineActions();
+  const panel = usePanel();
   return (
     <WindowOverlay
       label={routine.title}
@@ -129,7 +131,22 @@ function RoutineWindow({ routine }: { readonly routine: RoutineRow }) {
       onClose={windows.close}
       fit
     >
-      <ReadRoutine routine={routine} actions={actions} onClose={windows.close} />
+      <ReadRoutine
+        routine={routine}
+        actions={actions}
+        onClose={windows.close}
+        move={
+          panel === undefined
+            ? undefined
+            : {
+                to: "panel",
+                go: () => {
+                  panel.open({ kind: "routine", ref: routine.ref, title: routine.title }, true);
+                  windows.close();
+                },
+              }
+        }
+      />
     </WindowOverlay>
   );
 }
@@ -139,10 +156,13 @@ export function ReadRoutine({
   routine,
   actions,
   onClose,
+  move,
 }: {
   readonly routine: RoutineRow;
   readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip" | "pause" | "resume">;
-  readonly onClose: () => void;
+  /** None in the side panel, whose tabs close what they show. */
+  readonly onClose?: (() => void) | undefined;
+  readonly move?: FrameMove | undefined;
 }) {
   const clock = useClock(false);
   const { read, failed } = useRoutineRead(routine);
@@ -154,6 +174,7 @@ export function ReadRoutine({
       clock={clock}
       actions={actions}
       onClose={onClose}
+      move={move}
     />
   );
 }
@@ -166,6 +187,7 @@ export function RoutineCard({
   clock,
   actions,
   onClose,
+  move,
 }: {
   readonly routine: RoutineRow;
   /** None until the read is in: what it brings is drawn once, with it. */
@@ -174,7 +196,8 @@ export function RoutineCard({
   readonly failed: boolean;
   readonly clock: Clock;
   readonly actions: RoutineCardActions & Pick<RoutineActions, "done" | "skip" | "pause" | "resume">;
-  readonly onClose: () => void;
+  readonly onClose?: (() => void) | undefined;
+  readonly move?: FrameMove | undefined;
 }) {
   const t = useT();
   const { live } = useContext(Session);
@@ -255,6 +278,7 @@ export function RoutineCard({
           </>
         }
         onClose={onClose}
+        move={move}
         lead={
           active ? (
             <button

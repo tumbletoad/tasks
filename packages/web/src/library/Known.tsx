@@ -22,7 +22,7 @@ import { PlacePicker } from "../task/PlacePicker.tsx";
 import { useKnownWrites } from "./AddKnown.tsx";
 import type { NodeView } from "./calls.ts";
 import css from "./Library.module.css";
-import { fromHere, noteFollowed } from "./parts.tsx";
+import { noteFollowed, PageLink } from "./parts.tsx";
 import type { LibraryNode } from "./lists.ts";
 
 const styles = classes(css, [
@@ -216,16 +216,15 @@ export function Known({
                 </span>
                 <span className={styles.ref}>{row.ref}</span>
                 {row.kind === undefined ? (
-                  <Link
-                    to="/s/$space/page/$ref"
-                    params={{ space: space?.id ?? "", ref: row.ref }}
-                    state={() => ({ from: fromHere(from) })}
+                  <PageLink
+                    page={row}
+                    from={from}
                     className={styles.knownTitle}
-                    data-part="linked-page"
+                    part="linked-page"
                     dir="auto"
                   >
                     {row.title}
-                  </Link>
+                  </PageLink>
                 ) : (
                   <Opener title={row.title} url={row.url} />
                 )}

@@ -109,7 +109,7 @@ export function Shell({ space }: { readonly space: string }) {
   panelNow.current = panel;
   // The side menu gives way to the panel beside the list.
   const sidebar = useSidebarWidth(panel.mode === "beside" ? panel.width : 0);
-  // The panel's button and key: shown, the focus goes into it; hidden, back to the list.
+  // The panel's button and key: shown, the focus goes into it; hidden, back to the main view.
   const togglePanel = useCallback(() => {
     const now = panelNow.current;
     if (now.mode === "hidden") {
@@ -119,7 +119,7 @@ export function Shell({ space }: { readonly space: string }) {
     }
     const inside = (document.activeElement?.closest("aside[data-panel]") ?? null) !== null;
     now.moves.setOpen(false);
-    if (inside) now.toList();
+    if (inside) now.back();
   }, []);
   // Going to a view, also the one on screen, gives it back.
   const toView = useCallback(() => {

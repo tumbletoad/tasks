@@ -594,8 +594,8 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
           clock={clock}
           actions={actions}
           instances={state.instances}
-          onOpen={(r) => {
-            windows.open(r.ref);
+          onOpen={(r, how) => {
+            windows.open(r.ref, how);
           }}
         />
       ))}

@@ -620,6 +620,8 @@
   font-weight: 600;
   line-height: 1.875rem;
   color: var(--k-text);
+  /* The side panel's focus rests here, as on a window's heading. */
+  outline: none;
 }
 
 .pageTitle .ref {

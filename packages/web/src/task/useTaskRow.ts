@@ -40,7 +40,7 @@ export interface TaskRowRead {
 }
 
 /** The task `key` (its ID or reference) names; `onLeft` hears when it no longer is one. */
-export function useTaskRow(key: string | undefined, onLeft: (why: TaskLeft) => void): TaskRowRead {
+export function useTaskRow(key: string | undefined, onLeft?: (why: TaskLeft) => void): TaskRowRead {
   const { api, live } = useContext(Session);
   const state = useLive();
   const { leaving: holding, finishing } = useEditState();
@@ -110,7 +110,7 @@ export function useTaskRow(key: string | undefined, onLeft: (why: TaskLeft) => v
           }
           setUnresolved({ key: asked, gone: true });
           setInjected(undefined);
-          left.current("gone");
+          left.current?.("gone");
         });
     },
     [api, live],
@@ -147,7 +147,7 @@ export function useTaskRow(key: string | undefined, onLeft: (why: TaskLeft) => v
         }
         if (changes.some((change) => change.type === "routine" && change.id === shown)) {
           setInjected(undefined);
-          left.current("routine");
+          left.current?.("routine");
           return;
         }
         let said = reset;

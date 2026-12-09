@@ -4,11 +4,15 @@ import { useRouterState } from "@tanstack/react-router";
 import type { NodeRow } from "@ttasks/client/store";
 import type { MouseEvent, ReactNode } from "react";
 import { noteFollowed } from "../library/parts.tsx";
+import { linkWay, usePanel } from "../panel/context.ts";
 import { useAddressWindow, withWindow } from "../window/address.ts";
 
 export const useProjectWindow = () => useAddressWindow("project");
 
-/** A project named where it is not the way to it: its window over the page on screen. */
+/**
+ * A project named where it is not the way to it: its window over the page on screen; with the
+ * command key held, or inside the side panel, a tab there.
+ */
 export function ProjectLink({
   node,
   className,
@@ -20,6 +24,7 @@ export function ProjectLink({
 }) {
   const href = useRouterState({ select: (s) => withWindow(s.location.href, "project", node.id) });
   const windows = useProjectWindow();
+  const panel = usePanel();
   return (
     <a
       href={href}
@@ -29,10 +34,10 @@ export function ProjectLink({
       dir="auto"
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         noteFollowed(event.currentTarget);
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
+        const way = linkWay(event, panel !== undefined);
+        if (way === "browser") return;
         event.preventDefault();
-        windows.open(node.id);
+        windows.open(node.id, way === "panel" ? "panel" : undefined);
       }}
     >
       {children ?? node.title}
