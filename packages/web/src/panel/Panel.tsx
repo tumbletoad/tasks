@@ -1,7 +1,8 @@
 // The side panel: tasks a person keeps beside the list, each a tab, one shown. It stands below the
 // top bar at the page's end, its width the person's (dragged at its divider), until the list would
 // have less than its own room: then it takes the main view's place, as it does when maximised.
-// Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left.
+// Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left:
+// also while the panel is hidden.
 // What is typed in a task is kept for the task (unsent.ts), so a tab that goes and comes back finds
 // it. It never animates its width; what it shows fades in.
 //
@@ -347,13 +348,20 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
     (start ?? within).focus({ preventScroll: true });
   }, [host.focusAsked, windowOpen]);
   const outside = useOutside(host);
-  if (mode === "hidden") return null;
-  // The shown tab's body, and those of kinds kept drawn while hidden, each in its own pane.
-  const drawn = state.tabs.filter((tab) => tab === shown || KINDS[tab.kind].kept === true);
+  const hidden = mode === "hidden";
+  // The shown tab's body, and those of the kinds kept drawn, each in its own pane. A hidden panel
+  // keeps those kinds drawn out of sight, as a hidden tab does.
+  const drawn = state.tabs.filter(
+    (tab) => (!hidden && tab === shown) || KINDS[tab.kind].kept === true,
+  );
+  if (hidden && drawn.length === 0) return null;
   return (
     <aside
       className={styles.panel}
-      data-panel={mode}
+      inert={hidden}
+      data-panel={hidden ? undefined : mode}
+      data-hidden={hidden || undefined}
+      style={hidden ? { width: host.width } : undefined}
       aria-label={t("panel.label")}
       onKeyDown={(event) => {
         // Escape with nothing of the panel's own to close: back to the main view, which the panel
@@ -389,7 +397,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         aria-label={shown?.title ?? t("panel.label")}
         data-part="panel-body"
       >
-        {shown === undefined ? (
+        {shown === undefined && !hidden ? (
           <p className={styles.empty} data-part="panel-empty">
             {t("panel.empty", { mod: isMac() ? "⌘" : "Ctrl" })}
           </p>

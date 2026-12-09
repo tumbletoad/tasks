@@ -1095,7 +1095,7 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 
-  test("coming back to a view's tab finds the same lines in sight and the same current row", async ({
+  test("coming back to a view's tab, also after the panel was hidden, finds the same lines in sight and the same current row", async ({
     page,
     tree: world,
   }) => {
@@ -1122,6 +1122,14 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
     await tab(page, tree.measure.ref).getByRole("tab").click();
     await expect(shownTask(page, tree.measure.ref)).toBeVisible();
     await tab(page, "agents").getByRole("tab").click();
+    await expect(scroll).toBeVisible();
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBe(top);
+    await expect(dockedTitle(page, current)).toHaveAttribute("tabindex", "0");
+
+    // And when the panel was hidden and shown again.
+    await toggle(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await toggle(page).click();
     await expect(scroll).toBeVisible();
     expect(await scroll.evaluate((element) => element.scrollTop)).toBe(top);
     await expect(dockedTitle(page, current)).toHaveAttribute("tabindex", "0");
@@ -1251,6 +1259,8 @@ test.describe("[A7.3.12.panel.library] the Library and the side menu's projects 
       return (brief?.y ?? 0) > (name?.y ?? 0) + 4 ? 2 : 1;
     };
     expect(await lines(row)).toBe(2);
+    // Its tab names it: no heading repeats the name.
+    await expect(library.getByRole("heading", { level: 1 })).toHaveCount(0);
     await page.mouse.move(150, 780);
     await pictures(page, world, "panel-library", [1440]);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -1294,6 +1304,9 @@ test.describe("[A7.3.12.panel.library] the Library and the side menu's projects 
       .locator('[data-part="page-row"]', { hasText: "Fixture tool care" });
     await expect(inMain).toBeVisible({ timeout: SLOW_MS });
     expect(await lines(inMain)).toBe(1);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveCount(1);
+    await atRest(page);
+    await picture(page, "library-1440.png");
     // On a phone the Library is as narrow as the docked one.
     await toggle(page).click();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1301,5 +1314,32 @@ test.describe("[A7.3.12.panel.library] the Library and the side menu's projects 
     await atRest(page);
     await picture(page, "library-390.png");
     expect(await violations(page)).toEqual([]);
+  });
+
+  test("hiding the panel and showing it again keeps what was typed in a docked view, and gives a finished task's tab the focus on its heading", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    await worktop(page, world, 1440);
+    await sideMenu(page, "library").click({ modifiers: ["ControlOrMeta"] });
+    const library = body(page, "panel-view", "library");
+    await library.locator('[data-part="add-source"]').click();
+    const source = library.locator('[data-part="add-source-form"] input[name="title"]');
+    await source.fill("Fixture the oak supplier's price list");
+    await toggle(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect(source).toHaveValue("Fixture the oak supplier's price list");
+
+    // A finished task, which the page reads anew each time its tab is drawn.
+    await page.goto(new URL(`/s/${tree.id}/completed`, page.url()).href);
+    await title(page, tree.tiles.ref).click({ modifiers: ["ControlOrMeta"], timeout: SLOW_MS });
+    const finished = shownTask(page, tree.tiles.ref);
+    await expect(heading(finished)).toBeVisible({ timeout: SLOW_MS });
+    await toggle(page).click();
+    await expect(panel(page)).toHaveCount(0);
+    await toggle(page).click();
+    await expect(heading(finished)).toBeFocused({ timeout: SLOW_MS });
   });
 });
