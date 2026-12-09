@@ -49,6 +49,16 @@ async function worktop(page: Page, world: World, width: number): Promise<Tree> {
   return tree;
 }
 
+/** A task of this test's own in Worktop, or under `parent`: the tree's tasks stay as they are. */
+async function ownTask(world: World, tree: Tree, name: string, parent?: string): Promise<string> {
+  const added = (await world.op(tree.id, "task.add", {
+    tasks: [{ title: name, under: parent ?? tree.worktop.id }],
+  })) as { tasks: readonly { ref: string }[] };
+  const ref = added.tasks[0]?.ref;
+  if (ref === undefined) throw new Error("the task was not added");
+  return ref;
+}
+
 /** Opens `ref` in the panel with a click on its title, the command key held. */
 async function intoPanel(page: Page, ref: string): Promise<Locator> {
   await title(page, ref).click({ modifiers: ["ControlOrMeta"] });
@@ -201,49 +211,51 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
   }) => {
     await watchViolations(page);
     const tree = await worktop(page, world, 1920);
+    const quote = await ownTask(world, tree, "Ask the joiner about the corner");
+    const mark = await ownTask(world, tree, "Mark the sink cut-out");
 
     // Dock: from the window to the panel, with what was typed.
-    await title(page, tree.quote.ref).click();
-    const window = taskWindow(page, tree.quote.ref);
+    await title(page, quote).click();
+    const window = taskWindow(page, quote);
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     await threadDrawn(window);
     await typeNote(window, "Ask about the corner");
     await window.locator('[data-part="window-dock"]').click();
     await expect(window).toHaveCount(0);
-    const docked = shownTask(page, tree.quote.ref);
+    const docked = shownTask(page, quote);
     await expect(docked).toBeVisible({ timeout: SLOW_MS });
     await expectWords(promptField(docked), "Ask about the corner");
     await expect(heading(docked)).toBeFocused();
 
     // A tab switch, with a new subtask's title half typed in the other tab.
-    const measure = await intoPanel(page, tree.measure.ref);
+    const measure = await intoPanel(page, mark);
     await measure.locator('[data-part="step-add"]').click();
     await page.keyboard.type("Buy a spirit level");
-    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await tab(page, quote).locator('[role="tab"]').click();
     await expectWords(promptField(docked), "Ask about the corner");
-    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await tab(page, mark).locator('[role="tab"]').click();
     await expect(measure.getByRole("textbox", { name: /subtask/i })).toHaveValue(
       "Buy a spirit level",
     );
     // A new page's title in one tab, the brief's editor open in the other.
     await measure.locator('[data-part="new-page"]').click();
     await page.keyboard.type("Oak offcuts");
-    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await tab(page, quote).locator('[role="tab"]').click();
     await docked.locator('[data-part="add-summary"]').click();
     await page.keyboard.type("Two fitters by Friday");
-    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await tab(page, mark).locator('[role="tab"]').click();
     await expect(measure.locator('[data-part="new-page-title"]')).toHaveValue("Oak offcuts");
     await expect(measure.getByRole("textbox", { name: /subtask/i })).toHaveValue(
       "Buy a spirit level",
     );
-    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await tab(page, quote).locator('[role="tab"]').click();
     // The brief's editor closed with the switch, and saved what was typed in it.
     await expect(docked.locator('[data-part="summary"]')).toHaveText("Two fitters by Friday", {
       timeout: SLOW_MS,
     });
 
     // A note that waits above the box for its file shows in its tab, also after a switch.
-    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await tab(page, mark).locator('[role="tab"]').click();
     await page.route("**/api/v1/files/upload", (route) => route.abort("connectionreset"));
     await typeNote(measure, "The scans");
     const [chooser] = await Promise.all([
@@ -259,23 +271,23 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(waiting.locator('[data-part="bar-file-waits"]')).toHaveText(
       /^scan-1\.txt was not uploaded\./u,
     );
-    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
-    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await tab(page, quote).locator('[role="tab"]').click();
+    await tab(page, mark).locator('[role="tab"]').click();
     await expect(waiting.locator('[data-part="bar-file-waits"]')).toHaveText(
       /^scan-1\.txt was not uploaded\./u,
     );
     await page.unroute("**/api/v1/files/upload");
 
     // A hide: the panel's button, and back.
-    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await tab(page, quote).locator('[role="tab"]').click();
     await toggle(page).click();
     await expect(panel(page)).toHaveCount(0);
     await toggle(page).click();
-    await expectWords(promptField(shownTask(page, tree.quote.ref)), "Ask about the corner");
+    await expectWords(promptField(shownTask(page, quote)), "Ask about the corner");
 
     // Open as a window: the tab goes, the window has what was typed and the focus.
-    await shownTask(page, tree.quote.ref).locator('[data-part="window-undock"]').click();
-    await expect(tab(page, tree.quote.ref)).toHaveCount(0);
+    await shownTask(page, quote).locator('[data-part="window-undock"]').click();
+    await expect(tab(page, quote)).toHaveCount(0);
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     await expectWords(promptField(window), "Ask about the corner");
     await expect(window.locator(":focus")).toHaveCount(1);
@@ -359,21 +371,19 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
   }) => {
     await watchViolations(page);
     const tree = await worktop(page, world, 1920);
-    const added = (await world.op(tree.id, "task.add", {
-      tasks: [{ title: "Buy a spirit level", under: tree.measure.ref }],
-    })) as { tasks: readonly { ref: string }[] };
-    const step = added.tasks[0]?.ref ?? "";
+    const top = await ownTask(world, tree, "Seal the worktop");
+    const step = await ownTask(world, tree, "Buy a spirit level", top);
 
     // The subtask docked beside the list, its parent in a window: its link follows there.
-    await title(page, tree.measure.ref).click();
-    const parent = taskWindow(page, tree.measure.ref);
+    await title(page, top).click();
+    const parent = taskWindow(page, top);
     await expect(parent).toBeVisible({ timeout: SLOW_MS });
     await parent.locator('[data-part="step-open"]', { hasText: "Buy a spirit level" }).click();
     const child = taskWindow(page, step);
     await expect(child).toBeVisible({ timeout: SLOW_MS });
     await child.locator('[data-part="window-dock"]').click();
     await expect(shownTask(page, step)).toBeVisible({ timeout: SLOW_MS });
-    await title(page, tree.measure.ref).click();
+    await title(page, top).click();
     await expect(parent).toBeVisible({ timeout: SLOW_MS });
     await parent.locator('[data-part="step-open"]', { hasText: "Buy a spirit level" }).click();
     await expect(child).toBeVisible({ timeout: SLOW_MS });
@@ -400,7 +410,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
   }) => {
     await watchViolations(page);
     const tree = await worktop(page, world, 1920);
-    const ref = tree.measure.ref;
+    const ref = await ownTask(world, tree, "Oil the oak sample");
     const shown = await intoPanel(page, ref);
     const asOf = async () =>
       ((await world.op(tree.id, "task.get", { task: ref })) as { as_of: string }).as_of;
@@ -464,7 +474,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
 
     // Tabs kept for tasks this space does not hold, more than the strip shows, and one it does.
     await page.evaluate(
-      ([space, ref]) => {
+      ({ space, ref }) => {
         const name = Object.keys(localStorage).find((key) => key.endsWith(`panel.${space}`));
         if (name === undefined) throw new Error("nothing kept");
         const gone = Array.from({ length: 15 }, (_, i) => ({
@@ -482,7 +492,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
           }),
         );
       },
-      [tree.id, tree.measure.ref],
+      { space: tree.id, ref: tree.measure.ref },
     );
     await page.reload();
     await expect(panel(page).locator('[data-part="panel-gone"]')).toBeVisible({

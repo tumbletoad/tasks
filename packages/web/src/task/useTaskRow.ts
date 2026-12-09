@@ -118,10 +118,10 @@ export function useTaskRow(key: string | undefined, onLeft: (why: TaskLeft) => v
 
   const mine = unresolved?.key === key ? unresolved : undefined;
   // A task nothing on the page holds is read once the rows are live.
-  const unknown = key !== undefined && known === undefined && mine === undefined;
+  const unknown = known === undefined && mine === undefined ? key : undefined;
   useEffect(() => {
-    if (unknown && state.phase === "live" && key !== undefined) readAgain(key);
-  }, [unknown, state.phase, key, readAgain]);
+    if (unknown !== undefined && state.phase === "live") readAgain(unknown);
+  }, [unknown, state.phase, readAgain]);
 
   // A failed read is tried again.
   const retry = mine !== undefined && "failed" in mine && mine.failed ? mine.key : undefined;
