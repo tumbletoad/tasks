@@ -1,12 +1,17 @@
-/* Activity: one quiet line per change an agent made, its time in a column of its own. */
+/*
+ * Activity: one quiet line per change an agent made, its time in a column of its own while the log
+ * is wide (the main view), above the line while it is narrow (a phone, the side panel).
+ */
 
 .log {
+  container-type: inline-size;
   margin: 8px 0 0;
-  padding: 0 0 0 40px;
+  padding: 0;
   list-style: none;
 }
 
 .line {
+  margin-left: 40px;
   display: grid;
   grid-template-columns: 7.5em minmax(0, 1fr);
   gap: 0 12px;
@@ -54,15 +59,14 @@
   color: var(--k-muted);
 }
 
-@media (max-width: 640px) {
-  .log {
-    padding-left: 0;
-  }
-
+@container (max-width: 640px) {
   .line {
+    margin-left: 0;
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@media (max-width: 640px) {
   .empty {
     margin-left: 0;
   }
@@ -92,7 +96,7 @@
   list-style: none;
 }
 
-@media (max-width: 640px) {
+@container (max-width: 640px) {
   .each {
     grid-column: 1;
   }

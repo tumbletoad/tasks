@@ -5,8 +5,9 @@
 // the list. Focus goes back to the row, and a choice runs from there, so what moves focus on (a
 // move to the Trash) moves it from the row.
 //
-// The browser's own menu stays on a text selection, in a field, on a link and with Shift held, and
-// the keys leave a field and a link to the browser too. A long press on a touch screen opens it.
+// The browser's own menu stays on a text selection, in a field, on a link in a row and with Shift
+// held, and the keys leave those to the browser too. A row that is a link (a view in the side menu)
+// has its own menu. A long press on a touch screen opens it.
 import {
   useCallback,
   useLayoutEffect,
@@ -17,6 +18,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type RefObject,
+  type SyntheticEvent,
 } from "react";
 import {
   Menu,
@@ -80,18 +82,23 @@ interface MenuAt {
 }
 
 /**
- * Whether a right click is the browser's: with Shift, in a field, on a link, or on selected text.
+ * Whether a right click is the browser's: with Shift, in a field, on a link in the row, or on
+ * selected text.
  */
-function browserMenu(event: globalThis.MouseEvent): boolean {
-  if (event.shiftKey || browserPlace(event.target)) return true;
+function browserMenu(event: MouseEvent<HTMLElement>): boolean {
+  if (event.shiftKey || browserPlace(event)) return true;
   return selected(event.target as Element);
 }
 
-/** In a field a person types in, or on a link: the browser's menu, by the mouse or the keys. */
-function browserPlace(target: EventTarget | null): boolean {
+/**
+ * In a field a person types in, or on a link in the row: the browser's menu, by the mouse or the
+ * keys. A row that is a link itself has its own menu.
+ */
+function browserPlace({ target, currentTarget }: SyntheticEvent<HTMLElement>): boolean {
   if (!(target instanceof Element)) return true;
   const field = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]';
-  return target.closest(`${field}, a[href]`) !== null;
+  const place = target.closest(`${field}, a[href]`);
+  return place !== null && place !== currentTarget;
 }
 
 /**
@@ -154,11 +161,11 @@ export function useRowMenu(home: RefObject<HTMLElement | null>) {
       onMouseDown: (event: MouseEvent<HTMLElement>) => {
         // A Control-click is a right click on a Mac.
         if (event.button !== 2 && !event.ctrlKey) return;
-        pressed.current = browserMenu(event.nativeEvent);
+        pressed.current = browserMenu(event);
         if (event.button === 2 && !pressed.current) event.preventDefault();
       },
       onContextMenu: (event: MouseEvent<HTMLElement>) => {
-        const browser = pressed.current ?? browserMenu(event.nativeEvent);
+        const browser = pressed.current ?? browserMenu(event);
         pressed.current = undefined;
         if (browser) return;
         event.preventDefault();
@@ -169,7 +176,7 @@ export function useRowMenu(home: RefObject<HTMLElement | null>) {
         open(event.currentTarget, event.clientX);
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-        if (!is(event.nativeEvent, "menu") || browserPlace(event.target)) return;
+        if (!is(event.nativeEvent, "menu") || browserPlace(event)) return;
         event.preventDefault();
         open(event.currentTarget, undefined);
       },

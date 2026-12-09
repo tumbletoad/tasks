@@ -15,13 +15,14 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, is, viewOf, windowOver } from "../keys/keymap.ts";
-import { arrive, reachList } from "../list/reach.ts";
+import { arrive, paneOf, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { ClosedArrival } from "./closed.tsx";
@@ -46,7 +47,7 @@ import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
 import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
 import { Tips } from "./Tips.tsx";
-import { PanelContext } from "../panel/context.ts";
+import { linkWay, PanelContext } from "../panel/context.ts";
 import { PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
 import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
@@ -121,10 +122,15 @@ export function Shell({ space }: { readonly space: string }) {
     now.moves.setOpen(false);
     if (inside) now.back();
   }, []);
-  // Going to a view, also the one on screen, gives it back.
-  const toView = useCallback(() => {
-    panelNow.current.leave();
+  // Going to a view, also the one on screen, gives it back; a link the command key put in the panel
+  // goes nowhere.
+  const toView = useCallback((click?: MouseEvent) => {
+    if (click === undefined || linkWay(click, true) !== "panel") panelNow.current.leave();
   }, []);
+  // The panel takes the focus: the drawer, a dialog that would keep it, goes.
+  useEffect(() => {
+    if (panel.focusAsked > 0) setDrawer(false);
+  }, [panel.focusAsked]);
   // The windows and their dim stand over the main view: the panel beside it stays lit.
   const aside = panel.mode === "beside" ? panel.width : 0;
   useEffect(() => {
@@ -257,7 +263,7 @@ export function Shell({ space }: { readonly space: string }) {
       const move = actionOf(event, "list", singleKeys);
       if (move !== "next" && move !== "previous") return false;
       if (windowOver()) return false;
-      return reachList();
+      return reachList(paneOf(event.target instanceof Element ? event.target : null));
     };
     const wait = waiting((key) => {
       setGoing(key !== undefined);
@@ -424,7 +430,7 @@ export function Shell({ space }: { readonly space: string }) {
                   className={styles.sidebar}
                   aria-label={t("nav.label")}
                   onClick={(event) => {
-                    if ((event.target as Element).closest("a[href]") !== null) toView();
+                    if ((event.target as Element).closest("a[href]") !== null) toView(event);
                   }}
                 >
                   <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
@@ -507,7 +513,7 @@ export function Shell({ space }: { readonly space: string }) {
                         onClick={(event) => {
                           if ((event.target as Element).closest("a[href]") === null) return;
                           setDrawer(false);
-                          toView();
+                          toView(event);
                         }}
                       >
                         <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />

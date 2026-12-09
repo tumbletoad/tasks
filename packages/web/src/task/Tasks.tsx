@@ -41,7 +41,7 @@ import {
 } from "../views/unanswered.ts";
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
-import { usePanel } from "../panel/context.ts";
+import { usePanel, usePanelOpen } from "../panel/context.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
 import { FinishDialog } from "./FinishDialog.tsx";
@@ -69,11 +69,29 @@ interface Shown {
 
 const ShownContext = createContext<Shown | undefined>(undefined);
 
-/** The page's task window: which task it shows, and what rows and the window do. */
+/**
+ * The page's task window: which task it shows, and what rows and the window do. A task is shown in
+ * the side panel where the panel takes it (panel/context.ts): asked for there, or followed inside
+ * the panel, as a tab beside the one it stands in.
+ */
 export function useShownTask(): Shown {
   const shown = useContext(ShownContext);
   if (shown === undefined) throw new Error("The task window is read inside Tasks");
-  return shown;
+  const inPanel = usePanelOpen();
+  return useMemo(
+    () => ({
+      ...shown,
+      actions: {
+        ...shown.actions,
+        show: (task, how) => {
+          const title = "title" in task ? (task.title as string) : undefined;
+          const thing = { kind: "task", ref: task.ref, title } as const;
+          if (how === "rename" || !inPanel(thing, how)) shown.actions.show(task, how);
+        },
+      },
+    }),
+    [shown, inPanel],
+  );
 }
 
 /**
@@ -85,12 +103,15 @@ export function useTaskRead(read: (task: TaskRow) => void): void {
   useEffect(() => onRead(read), [onRead, read]);
 }
 
-/** The row a window opens from and the rows of its list in order, for focus to come back to. */
+/**
+ * The row a window opens from and the rows of its list in order, for focus to come back to: the
+ * main view's, also when a list in the side panel holds the same task.
+ */
 function rowsAround(key: string | undefined): { key: string | undefined; keys: readonly string[] } {
   const own =
     key === undefined
       ? null
-      : document.querySelector(`[data-list] li[data-key="${CSS.escape(key)}"]`);
+      : document.querySelector(`#main [data-list] li[data-key="${CSS.escape(key)}"]`);
   const list = (own ?? document.activeElement)?.closest("[data-list]");
   const keys = [...(list?.querySelectorAll<HTMLElement>("li[data-key]") ?? [])].map(
     (row) => row.dataset["key"] ?? "",
@@ -107,7 +128,7 @@ function focusNear({ key, keys }: { key: string | undefined; keys: readonly stri
       const near = keys[i];
       if (near === undefined) continue;
       const title = document.querySelector<HTMLElement>(
-        `[data-list] li[data-key="${CSS.escape(near)}"] [data-part="title"]`,
+        `#main [data-list] li[data-key="${CSS.escape(near)}"] [data-part="title"]`,
       );
       if (title !== null) {
         title.focus({ preventScroll: true });
@@ -394,17 +415,6 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   const show = useCallback(
     (task: Pick<TaskRow, "ref">, how?: "rename" | "panel" | "window") => {
       const beside = panelNow.current;
-      if (how === "panel" && beside !== undefined) {
-        beside.open(
-          {
-            kind: "task",
-            ref: task.ref,
-            ...("title" in task ? { title: task.title as string } : {}),
-          },
-          false,
-        );
-        return;
-      }
       // Opened from the list, the task the panel shows beside it answers there, not in a second
       // copy. A link in a window follows in the window.
       const fromList = how === undefined && latest.current.showing === undefined;

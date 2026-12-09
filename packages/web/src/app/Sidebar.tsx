@@ -22,11 +22,12 @@
 // page announces it. While `g` waits for a view's letter, each view shows its letter where its
 // count stands, and the project `g p` goes to shows its `p`. On a project, ↑ and ↓ go to the
 // project above and below, as the side menu shows them.
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useRouter } from "@tanstack/react-router";
 import {
   useContext,
   useId,
   useMemo,
+  useRef,
   useState,
   type FocusEvent,
   type KeyboardEvent,
@@ -43,6 +44,7 @@ import {
   viewCounts,
   type ShelvedEntry,
   type TreeEntry,
+  type View,
 } from "@ttasks/client/today";
 import { isUnder } from "@ttasks/client/store";
 import { useT } from "../i18n/intl.tsx";
@@ -57,6 +59,9 @@ import { goTo, keysOf, type ActionId } from "../keys/keymap.ts";
 import { Going } from "../keys/waiting.ts";
 import { offered, useUpdates } from "./updates.ts";
 import { useMovedByOthers } from "../views/Trash.tsx";
+import { linkWay, usePanel } from "../panel/context.ts";
+import { isPanelKey } from "../panel/state.ts";
+import { ContextMenu, useRowMenu } from "./ContextMenu.tsx";
 import { useFolds } from "./folds.ts";
 import { classes } from "./css.ts";
 import { arrive, leave, moveWith } from "../theme/motion.ts";
@@ -200,6 +205,95 @@ function ProjectLink({
  * A fold button's branch opens or closes: what opens unfolds into the room the lines below make,
  * and what closes folds away as they close the gap.
  */
+/**
+ * A view in the side menu: a click goes to it. One that can stand in the side panel goes there by
+ * a click with the command key, or by its menu (a right click, Shift+F10).
+ */
+function ViewItem({
+  space,
+  view,
+  count,
+  empty,
+  moved,
+}: {
+  readonly space: string;
+  readonly view: View;
+  readonly count: number | undefined;
+  readonly empty: boolean;
+  readonly moved: number | undefined;
+}) {
+  const t = useT();
+  const intl = useIntl();
+  const router = useRouter();
+  const panel = usePanel();
+  const link = useRef<HTMLAnchorElement>(null);
+  const menu = useRowMenu(link);
+  const label = t(VIEW_LABEL[view]);
+  const docks = panel !== undefined && isPanelKey(view);
+  const dock = () => {
+    if (isPanelKey(view)) panel?.open({ kind: view, ref: view, title: label }, false);
+  };
+  return (
+    <li>
+      <Link
+        ref={link}
+        to="/s/$space/$view"
+        params={{ space, view }}
+        className={styles.item}
+        activeProps={{ "aria-current": "page" }}
+        activeOptions={IGNORE_TASK}
+        data-view={view}
+        data-empty={empty || undefined}
+        {...(moved !== undefined
+          ? { "aria-label": t("nav.trashMoved", { view: label, count: moved }) }
+          : count === undefined
+            ? {}
+            : { "aria-label": t("nav.counted", { view: label, count }) })}
+        {...(docks ? menu.rowProps : {})}
+        onClick={(event) => {
+          if (!docks || linkWay(event, true) !== "panel") return;
+          event.preventDefault();
+          dock();
+        }}
+      >
+        <ViewIcon view={view} />
+        <span className={styles.label}>{label}</span>
+        {count === undefined || empty ? null : (
+          <span className={styles.count} aria-hidden="true">
+            {intl.formatNumber(count)}
+          </span>
+        )}
+        {moved === undefined ? null : (
+          <span className={styles.count} data-mark aria-hidden="true">
+            {intl.formatNumber(moved)}
+          </span>
+        )}
+        <GoHint id={goTo(view)} />
+      </Link>
+      {menu.at === undefined ? null : (
+        <ContextMenu
+          at={menu.at}
+          home={link}
+          label={label}
+          onClose={menu.close}
+          entries={[
+            {
+              kind: "action",
+              id: "open",
+              text: t("menu.open"),
+              part: "menu-open",
+              run: () => {
+                void router.navigate({ to: "/s/$space/$view", params: { space, view } });
+              },
+            },
+            { kind: "action", id: "panel", text: t("panel.dock"), part: "menu-panel", run: dock },
+          ]}
+        />
+      )}
+    </li>
+  );
+}
+
 function toggleIn(button: HTMLElement, toggle: () => void): void {
   const branch = button.closest("li") ?? button.parentElement;
   const closing = branch?.querySelector(":scope > ul");
@@ -363,7 +457,6 @@ export function Sidebar({
   readonly onShelf: (open: boolean) => void;
 }) {
   const t = useT();
-  const intl = useIntl();
   const state = useLive();
   // The rows are known from the first snapshot on (an offline tab keeps them).
   const known = state.space !== undefined;
@@ -398,43 +491,17 @@ export function Sidebar({
       <SpaceSwitcher space={space} name={state.space?.name} named={showsNothing(state)} />
       <div className={styles.scroll} data-tree="" onKeyDown={toProject}>
         <ul className={styles.list}>
-          {[...entries].map(([view, { count, empty }]) => {
-            const label = t(VIEW_LABEL[view]);
-            // The Trash counts only what agents moved there since the person last had it open.
-            const mark = view === "trash" && moved > 0 ? moved : undefined;
-            return (
-              <li key={view}>
-                <Link
-                  to="/s/$space/$view"
-                  params={{ space, view }}
-                  className={styles.item}
-                  activeProps={{ "aria-current": "page" }}
-                  activeOptions={IGNORE_TASK}
-                  data-view={view}
-                  data-empty={empty || undefined}
-                  {...(mark !== undefined
-                    ? { "aria-label": t("nav.trashMoved", { view: label, count: mark }) }
-                    : count === undefined
-                      ? {}
-                      : { "aria-label": t("nav.counted", { view: label, count }) })}
-                >
-                  <ViewIcon view={view} />
-                  <span className={styles.label}>{label}</span>
-                  {count === undefined || empty ? null : (
-                    <span className={styles.count} aria-hidden="true">
-                      {intl.formatNumber(count)}
-                    </span>
-                  )}
-                  {mark === undefined ? null : (
-                    <span className={styles.count} data-mark aria-hidden="true">
-                      {intl.formatNumber(mark)}
-                    </span>
-                  )}
-                  <GoHint id={goTo(view)} />
-                </Link>
-              </li>
-            );
-          })}
+          {[...entries].map(([view, { count, empty }]) => (
+            <ViewItem
+              key={view}
+              space={space}
+              view={view}
+              count={count}
+              empty={empty}
+              // The Trash counts only what agents moved there since the person last had it open.
+              moved={view === "trash" && moved > 0 ? moved : undefined}
+            />
+          ))}
         </ul>
         {groups.live.length === 0 ? null : (
           <ul className={styles.list} data-group="projects">

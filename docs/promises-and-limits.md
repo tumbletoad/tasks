@@ -439,8 +439,8 @@ lists only what is built; each section ends with its limits.
   it: that press does nothing, or acts on what moved there.
 - A file the space lost shows as not available; one that is not a picture says so only once you
   press it.
-- The side panel holds tasks, routines, projects and pages: a view or a project's screen you open
-  from it opens in the main view. Its tabs are kept in this browser, so another browser starts with
+- The side panel holds tasks, routines, projects, pages, Activity and Agents: another view or a
+  project's screen you open from it opens in the main view. Its tabs are kept in this browser, so another browser starts with
   none.
 - On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
   Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.

@@ -3,9 +3,9 @@
 // (list/List.tsx) and the one row (row/Row.tsx). The rows are read from the store's state and never
 // copied: the list derives its items from the published rows and keeps no rows of its own.
 //
-// What it holds itself: which row is current (the task window's, when one is open), the rows an
-// agent has just added (they fade in), and the screen reader's summary of agents' changes in the
-// view. The task window over it is the shell's (task/Tasks.tsx).
+// What it holds itself: which row is current (the task window's, when one is open; in the side
+// panel its own), the rows an agent has just added (they fade in), and the screen reader's summary
+// of agents' changes in the view. The task window over it is the shell's (task/Tasks.tsx).
 import { actorName } from "../actor.ts";
 import {
   useCallback,
@@ -37,6 +37,7 @@ import { Row } from "../row/Row.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive, useServes } from "../store/hooks.ts";
 import { useAgentApps, useFollowWrites } from "../task/follow.tsx";
+import { InPanel } from "../panel/context.ts";
 import { useShownTask } from "../task/Tasks.tsx";
 import css from "./TaskList.module.css";
 
@@ -94,8 +95,10 @@ export function TaskList({
   const edits = useEdits();
   // Rows checked off, or completed by others, stay where they are for the hold.
   const { leaving: holding } = useEditState();
-  const { shown, actions: windowActions } = useShownTask();
-  // The window's task is the current row, also when the address opened it.
+  const { shown: windowTask, actions: windowActions } = useShownTask();
+  // The window's task is the current row, also when the address opened it; a list in the side
+  // panel keeps its own.
+  const shown = useContext(InPanel) === undefined ? windowTask : undefined;
   const [current, setCurrent] = useState<string | undefined>(shown);
   const [seen, setSeen] = useState(shown);
   if (seen !== shown) {
