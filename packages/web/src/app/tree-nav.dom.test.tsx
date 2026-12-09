@@ -499,12 +499,18 @@ describe("[A4.3.11.models.node] Run on a project names and starts the choice the
     await act(async () => {
       for (let i = 0; i < 5; i += 1) await Promise.resolve();
     });
-    expect(asked).toEqual([{ instance: "claude", model: "model-large", effort: undefined }]);
+    expect(asked).toEqual([
+      { instance: "claude", model: "model-large", permission: "full-access" },
+    ]);
     expect(part("node-run")?.getAttribute("aria-label")).toContain("Claude Code · Model Large");
     await click(part("node-run"));
     await act(async () => {
       for (let i = 0; i < 5; i += 1) await Promise.resolve();
     });
-    expect(asked.at(-1)).toEqual({ instance: "claude", model: "model-large", effort: undefined });
+    expect(asked.at(-1)).toEqual({
+      instance: "claude",
+      model: "model-large",
+      permission: "full-access",
+    });
   });
 });
