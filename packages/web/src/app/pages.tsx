@@ -38,28 +38,20 @@ import { classes } from "./css.ts";
 
 const styles = classes(css, ["head", "spaceName", "bar", "acts"]);
 import { RoutinesPage } from "../routine/RoutinesPage.tsx";
-import { useTaskWindow } from "../window/history.ts";
 
-export function ViewPage({
-  view,
-  task,
-}: {
-  readonly view: View;
-  readonly task?: string | undefined;
-}) {
+export function ViewPage({ view }: { readonly view: View }) {
   const t = useT();
   useTitle(t(VIEW_LABEL[view]));
   const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
-  const onExpand = useTaskWindow();
   const filter = useMemo(() => viewFilter(view), [view]);
   if (view === "today") {
-    return <TodayPage task={task} onExpand={onExpand} />;
+    return <TodayPage />;
   }
   if (view === "routines") return <RoutinesPage />;
-  if (view === "completed") return <CompletedPage task={task} onExpand={onExpand} />;
-  if (view === "agents") return <AgentsPage task={task} onExpand={onExpand} />;
+  if (view === "completed") return <CompletedPage />;
+  if (view === "agents") return <AgentsPage />;
   if (view === "activity") return <ActivityPage />;
-  if (view === "trash") return <TrashPage task={task} onExpand={onExpand} />;
+  if (view === "trash") return <TrashPage />;
   if (view === "library") return <SpaceLibrary />;
   if (filter === undefined || !isCounted(view)) return null;
   const list = VIEW_LIST[view];
@@ -72,8 +64,6 @@ export function ViewPage({
       group={list.group}
       filter={filter}
       empty={t(welcomed && view === "inbox" ? "view.empty.first" : list.empty)}
-      expand={task}
-      onExpand={onExpand}
     />
   );
 }
@@ -236,9 +226,8 @@ export function SearchPage({
   readonly q?: string | undefined;
   readonly task?: string | undefined;
 }) {
-  const onExpand = useTaskWindow();
   // The words live in the tab's history entry, so an address copied from here names only the
   // task: in another tab it opens as a task link does.
   if (task !== undefined && (q ?? "").trim() === "") return <TaskPage task={task} />;
-  return <SearchResults q={q ?? ""} task={task} onExpand={onExpand} />;
+  return <SearchResults q={q ?? ""} />;
 }

@@ -17,6 +17,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api, type Run } from "../api.ts";
 import { Session } from "../context.ts";
+import { Tasks, type TasksProps } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type {
@@ -194,8 +195,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Renders `node` with the page's task window, as the shell holds it. */
+function mount(node: ReactNode, window: Omit<TasksProps, "children"> = {}) {
+  return mountPage(<Tasks {...window}>{node}</Tasks>);
+}
+
 /** Renders `node` in the page's frame: its messages, its session, and a router for its links. */
-async function mount(node: ReactNode) {
+async function mountPage(node: ReactNode) {
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
@@ -273,7 +279,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       // Last week's Friday: the count stops there.
       done(23, Date.UTC(2026, 10, 6, 12, 0)),
     ];
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(
       snapshot([
         ...TASKS,
@@ -337,7 +343,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       entries: 0,
       version: 1,
     };
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply({ ...snapshot(TASKS), routines: [late] });
     await settle();
     expect(numbers()[0]).toEqual(["late", "Late: 1", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
@@ -370,7 +376,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       entries: 0,
       version: 1,
     };
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply({ ...snapshot(TASKS), routines: [due] });
     await settle();
     expect(numbers()[0]).toEqual(["late", "Late: 0", `/s/${SPACE.id}/search?q=is%3Aoverdue`]);
@@ -404,7 +410,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     const update = vi.fn(() => new Promise(() => undefined));
     (api.client.task as unknown as { update: typeof update }).update = update;
     const onExpand = vi.fn();
-    await mount(<TodayPage onExpand={onExpand} />);
+    await mount(<TodayPage />, { onExpand });
     apply({ ...snapshot([...TASKS, open]), asking: [finishedAsking] });
     await settle();
 
@@ -454,7 +460,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
         { ref: "M-6.L1", by: "agent:unknown", text: "Wood?", at: NOW - 30_000 },
       ],
     });
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply({
       ...snapshot([...TASKS, asking]),
       instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
@@ -528,7 +534,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       task(30, { title: "Asks first", questions: [asked("M-30.L1", 1)] }),
       task(31, { title: "Asks second", questions: [asked("M-31.L1", 2)] }),
     ];
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply({ ...snapshot(rows), nodes: [...snapshot([]).nodes, yard] });
     await settle();
     const needs = () => document.querySelector<HTMLElement>('[data-part="today-questions"]');
@@ -597,15 +603,17 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     function Host() {
       const [open, setOpen] = useState<string | undefined>();
       return (
-        <TodayPage
+        <Tasks
           task={open}
           onExpand={(row) => {
             setOpen(row?.ref);
           }}
-        />
+        >
+          <TodayPage />
+        </Tasks>
       );
     }
-    await mount(<Host />);
+    await mountPage(<Host />);
     apply(snapshot([...TASKS, ...asking]));
     await settle();
     const needs = document.querySelector<HTMLElement>('[data-part="today-questions"]');
@@ -638,7 +646,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
   });
 
   test("Today has no Needs you while no question waits", async () => {
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot(TASKS));
     await settle();
     expect(document.querySelector('[data-part="today-questions"]')).toBeNull();
@@ -649,7 +657,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     finishedGate = new Promise((resolve) => {
       release = resolve;
     });
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot(TASKS));
     expect(numbers().at(-1)?.[1]).toBe("Done this week: –");
     release();
@@ -679,7 +687,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     finishedGate = new Promise((resolve) => {
       release = resolve;
     });
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot(TASKS));
     finished = [done(2, NOW), done(3, NOW)];
     for (const n of [1, 2]) {
@@ -705,7 +713,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       live.store.set({ phase: "offline" });
     });
     finishedFails = true;
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     await settle();
     expect(numbers().at(-1)?.[1]).toBe("Done this week: –");
     // Meanwhile a task was finished elsewhere. The feed resumes with nothing to send.
@@ -730,7 +738,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
 
   test("a day busier than the reads go marks today's share as a floor too", async () => {
     finished = Array.from({ length: 1_051 }, (_, i) => done(100 + i, NOW - i));
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot(TASKS));
     await settle();
     await settle();
@@ -738,7 +746,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
   });
 
   test("a tab that wakes on a later day moves on to it when it is shown again", async () => {
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-19" })]));
     expect(document.querySelector('[data-part="date"]')?.textContent).toBe("Thursday 12 November");
     expect(sections()[2]).toEqual(["Next", ["Book the moving van", "Pay the deposit"]]);
@@ -759,7 +767,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
       ...here,
       timeZone: away,
     });
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply({
       ...snapshot(TASKS),
       instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
@@ -782,7 +790,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
 
   test("a screen reader hears who updated tasks as the page names the agent", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply({
       ...snapshot(TASKS),
       instances: [{ key: "codex-work", app: "Codex", label: "Codex · work", target: "codex-cli" }],
@@ -812,7 +820,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
 
   test("a tab that wakes on a later day and was never hidden moves on to it at the next minute", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot([...TASKS, task(6, { title: "Pay the deposit", due_date: "2026-11-19" })]));
     expect(document.querySelector('[data-part="date"]')?.textContent).toBe("Thursday 12 November");
     // The machine slept past midnight with the tab in front: no timer saw the night go by.
@@ -825,7 +833,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
   });
   test("an agent's update moves a task's row under its window; the window keeps the task with its latest data", async () => {
     const onExpand = vi.fn<(task: Pick<TaskRow, "ref"> | undefined) => void>();
-    await mount(<TodayPage onExpand={onExpand} />);
+    await mount(<TodayPage />, { onExpand });
     apply(snapshot(TASKS));
     act(() => {
       titleOf("Fix appointment time zones")?.click();
@@ -862,7 +870,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
   });
 
   test("Changes lists what an agent changed off Today, and not what Today shows", async () => {
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot(TASKS));
     expect(sections().map(([heading]) => heading)).not.toContain("Changes");
     // The review task is on no section; the starred one is in Focus already.
@@ -877,7 +885,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
   });
 
   test("a task completed while Today shows it stays at its place, struck through, for the hold", async () => {
-    await mount(<TodayPage onExpand={() => undefined} />);
+    await mount(<TodayPage />);
     apply(snapshot(TASKS));
     apply(
       agentUpdate(

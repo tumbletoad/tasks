@@ -10,6 +10,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api, type Receipt } from "../api.ts";
 import { ToastContext } from "../app/frame.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -147,7 +148,9 @@ async function open(
       <I18n>
         <ToastContext.Provider value={() => undefined}>
           <Session.Provider value={session}>
-            <TaskList view="open" filter={() => true} empty="" />
+            <Tasks>
+              <TaskList view="open" filter={() => true} empty="" />
+            </Tasks>
           </Session.Provider>
         </ToastContext.Provider>
       </I18n>,
