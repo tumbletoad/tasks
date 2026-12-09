@@ -950,6 +950,7 @@ A7.3.12.settings.e2e.restore
 A7.3.12.settings.e2e.scale
 A7.3.12.settings.find
 A7.3.12.welcome.e2e.tempo
+A7.3.12.window-width.e2e
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
