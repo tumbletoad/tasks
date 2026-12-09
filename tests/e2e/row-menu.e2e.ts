@@ -3,6 +3,8 @@
 // keys alone, what it offers an open task, a finished one and a routine, what its entries do with
 // their toast and Undo, and where the browser's own menu stays. The pictures in both themes.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { PRODUCT_NAME } from "../../packages/brand/src/index.ts";
+import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
 import { atRest, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
@@ -162,6 +164,10 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     };
     await setStatus("Waiting");
     await expect(row.locator('[data-kind="waiting"]')).toContainText("Waiting");
+    // Opened again, the menu says the status the window's chip says: Waiting, not Inbox.
+    await rightClick(page, row, 100);
+    await expect(menu.getByRole("menuitem", { name: "Status" })).toContainText("Waiting");
+    await page.keyboard.press("Escape");
     await setStatus("Open");
     await expect
       .poll(
@@ -264,6 +270,79 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("its agent entries are the window header's: Open in the agent, Open another while a session runs, and Copy the prompt or with Shift the context pack", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = treeOf(world);
+    const tag = test.info().project.name;
+    const title = `Plan the garden (${tag})`;
+    const [ref = ""] = await addTasks(world, tree.id, [title]);
+    world.hold(ref);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, world, `/s/${tree.id}/inbox`);
+    await showsSpace(page, tree.name);
+    const row = rowOf(page, ref);
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    const menu = menuOf(page, title);
+    // What each launch asked for: a second session, the context pack.
+    const opens: { another?: boolean; pack?: boolean }[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/v1/op/launch.open")) {
+        opens.push(request.postDataJSON() as { another?: boolean; pack?: boolean });
+      }
+    });
+
+    await rightClick(page, row);
+    await press(
+      menu.getByRole("menuitem", { name: `Open in ${FAKE_INSTANCE.label}`, exact: true }),
+    );
+    await expect.poll(() => opens.length, { timeout: SLOW_MS }).toBe(1);
+    expect(opens[0]?.another).toBeUndefined();
+    // The session runs: the entry opens another, as the header's button does.
+    await expect
+      .poll(
+        async () => {
+          await rightClick(page, row);
+          const named = await menu
+            .getByRole("menuitem", { name: `Open another in ${FAKE_INSTANCE.label}` })
+            .count();
+          await page.keyboard.press("Escape");
+          return named;
+        },
+        { timeout: SLOW_MS },
+      )
+      .toBe(1);
+    await rightClick(page, row);
+    await press(menu.getByRole("menuitem", { name: `Open another in ${FAKE_INSTANCE.label}` }));
+    await expect.poll(() => opens.length, { timeout: SLOW_MS }).toBe(2);
+    expect(opens[1]?.another).toBe(true);
+    world.release(ref);
+
+    // Copy the prompt: the pointer brief; with Shift, the context pack.
+    await page.evaluate(() => {
+      const copied: string[] = [];
+      (window as unknown as { copied: string[] }).copied = copied;
+      navigator.clipboard.writeText = (text: string) => {
+        copied.push(text);
+        return Promise.resolve();
+      };
+    });
+    const copied = () => page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+    await rightClick(page, row);
+    await press(menu.getByRole("menuitem", { name: "Copy the prompt" }));
+    await expect.poll(async () => (await copied()).length, { timeout: SLOW_MS }).toBe(1);
+    expect((await copied())[0]).toMatch(new RegExp(`^${PRODUCT_NAME} task ${ref} `, "u"));
+    await rightClick(page, row);
+    await page.keyboard.down("Shift");
+    await press(menu.getByRole("menuitem", { name: "Copy the prompt" }));
+    await page.keyboard.up("Shift");
+    await expect.poll(async () => (await copied()).length, { timeout: SLOW_MS }).toBe(2);
+    expect((await copied())[1]).toMatch(
+      new RegExp(`^${PRODUCT_NAME} context pack for task ${ref} `, "u"),
+    );
+  });
+
   test("a finished task offers Reopen, a routine Active or Paused and Skip: the pictures in both themes at both widths", async ({
     page,
     tree: world,
@@ -317,11 +396,22 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
       await press(routineMenu.getByRole("menuitem", { name: "Status" }));
       await press(page.getByRole("menuitemradio", { name: status, exact: true }));
     };
-    await press(routineMenu.getByRole("menuitem", { name: "Status" }));
-    await press(page.getByRole("menuitemradio", { name: "Paused", exact: true }));
+    await page.keyboard.press("Escape");
+    // Paused by the keys alone: the routine moves to Paused, and the focus goes with it.
+    await item.locator('[data-part="routine-open"]').focus();
+    await page.keyboard.press("Shift+F10");
+    await expect(routineMenu.getByRole("menuitem", { name: "Open", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("menuitemradio", { name: "Active", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
     const paused = page.locator('[data-part="routines-paused"]');
     await expect(paused).toContainText(routineTitle, { timeout: SLOW_MS });
     await expect(toast(page)).toBeVisible();
+    await expect(
+      paused.locator(`[data-ref="${routineRef}"] [data-part="routine-open"]`),
+    ).toBeFocused();
     await routineStatus("Active");
     await expect(paused.filter({ hasText: routineTitle })).toHaveCount(0, { timeout: SLOW_MS });
 

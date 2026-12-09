@@ -3,7 +3,7 @@
 // routine…" in its card does. Due routines offer Skip beside it. A row without actions (the
 // search's) checks nothing off. A routine's title opens its window over the page (RoutineCard.tsx).
 import { useRouterState } from "@tanstack/react-router";
-import { useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import { useIntl } from "react-intl";
 import { routineWait, type Nodes, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
@@ -85,6 +85,13 @@ export interface RoutineActions {
   readonly run?: (routine: RoutineRow) => void;
 }
 
+/**
+ * The routine its menu just paused or resumed: its row moves to another group, and the focus that
+ * was on it goes to it there.
+ */
+let following:
+  { readonly id: string; readonly paused: boolean; readonly keys: boolean } | undefined;
+
 export function RoutineItem({
   routine,
   clock,
@@ -122,6 +129,14 @@ export function RoutineItem({
   const tip = priorityTip(priority);
   const title = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(title);
+  useLayoutEffect(() => {
+    if (following?.id !== routine.id || following.paused !== routine.paused) return;
+    const keys = following.keys;
+    following = undefined;
+    if (document.activeElement === null || document.activeElement === document.body) {
+      title.current?.focus({ focusVisible: keys });
+    }
+  });
   // Its menu (app/ContextMenu.tsx): Open, Active or Paused as its card has them, and Skip where
   // the row offers it.
   const entries = (): readonly MenuEntry[] => [
@@ -148,6 +163,11 @@ export function RoutineItem({
               { key: "paused", text: t("routine.paused") },
             ],
             choose: (key: string) => {
+              following = {
+                id: routine.id,
+                paused: key === "paused",
+                keys: menu.at?.x === undefined,
+              };
               (key === "paused" ? actions.pause : actions.resume)(routine);
             },
           } as const,

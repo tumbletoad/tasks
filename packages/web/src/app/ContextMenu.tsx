@@ -5,7 +5,8 @@
 // the list. Focus goes back to the row, and a choice runs from there, so what moves focus on (a
 // move to the Trash) moves it from the row.
 //
-// The browser's own menu stays on a text selection, in a field, on a link and with Shift held.
+// The browser's own menu stays on a text selection, in a field, on a link and with Shift held, and
+// the keys leave a field and a link to the browser too. A long press on a touch screen opens it.
 import {
   useCallback,
   useLayoutEffect,
@@ -14,6 +15,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type RefObject,
 } from "react";
 import {
@@ -45,7 +47,8 @@ export type MenuEntry =
       readonly text: string;
       readonly part: string;
       readonly tip?: string | undefined;
-      readonly run: () => void;
+      /** `shift`: the entry was chosen with Shift held, as a Shift-click on its button. */
+      readonly run: (shift: boolean) => void;
     }
   | {
       readonly kind: "choices";
@@ -80,12 +83,33 @@ interface MenuAt {
  * Whether a right click is the browser's: with Shift, in a field, on a link, or on selected text.
  */
 function browserMenu(event: globalThis.MouseEvent): boolean {
-  if (event.shiftKey) return true;
-  const target = event.target;
+  if (event.shiftKey || browserPlace(event.target)) return true;
+  return selected(event.target as Element);
+}
+
+/** In a field a person types in, or on a link: the browser's menu, by the mouse or the keys. */
+function browserPlace(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return true;
   const field = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable]';
-  if (target.closest(`${field}, a[href]`) !== null) return true;
-  return selected(target);
+  return target.closest(`${field}, a[href]`) !== null;
+}
+
+/**
+ * Swallows the click a touch's release sends after a long press opened the menu, which would
+ * otherwise open the task under it. The next touch ends the wait.
+ */
+function swallowRelease(): void {
+  const stop = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    done();
+  };
+  const done = () => {
+    document.removeEventListener("click", stop, true);
+    document.removeEventListener("pointerdown", done, true);
+  };
+  document.addEventListener("click", stop, true);
+  document.addEventListener("pointerdown", done, true);
 }
 
 function selected(target: Element): boolean {
@@ -109,6 +133,7 @@ export function useRowMenu(home: RefObject<HTMLElement | null>) {
   // Whether the browser's menu applies, judged as the button went down: Safari selects the word
   // under a right click before the menu's event, and that selection is not the person's.
   const pressed = useRef<boolean | undefined>(undefined);
+  const touched = useRef(false);
   const close = useCallback(() => {
     setAt(undefined);
   }, []);
@@ -123,6 +148,9 @@ export function useRowMenu(home: RefObject<HTMLElement | null>) {
     rowProps: {
       "data-menu": at === undefined ? undefined : "",
       // A right button held on text selects a word in some browsers: not when the menu is ours.
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        touched.current = event.pointerType === "touch";
+      },
       onMouseDown: (event: MouseEvent<HTMLElement>) => {
         // A Control-click is a right click on a Mac.
         if (event.button !== 2 && !event.ctrlKey) return;
@@ -137,10 +165,11 @@ export function useRowMenu(home: RefObject<HTMLElement | null>) {
         if (event.target instanceof Element && selected(event.target)) {
           window.getSelection()?.removeAllRanges();
         }
+        if (touched.current) swallowRelease();
         open(event.currentTarget, event.clientX);
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-        if (!is(event.nativeEvent, "menu")) return;
+        if (!is(event.nativeEvent, "menu") || browserPlace(event.target)) return;
         event.preventDefault();
         open(event.currentTarget, undefined);
       },
@@ -172,23 +201,33 @@ export function ContextMenu({
       if (closeShown === onClose) closeShown = undefined;
     };
   }, [onClose]);
+  // Whether Shift is held as an entry is chosen, by the pointer or the keys: a Shift-click on the
+  // button the entry stands for.
+  const shift = useRef(false);
   // A press elsewhere closes it and does what it does there: focus is on the row until the press
   // moves it, never lost with the menu. The menu's own right click is nothing.
   useEffect(() => {
     const inMenu = (target: EventTarget | null) =>
       target instanceof Element && target.closest("[data-context-menu]") !== null;
-    const press = (event: PointerEvent) => {
+    const press = (event: globalThis.PointerEvent) => {
       if (inMenu(event.target)) return;
       home.current?.focus({ preventScroll: true, focusVisible: false });
       onClose();
+    };
+    const held = (event: globalThis.KeyboardEvent | globalThis.PointerEvent) => {
+      shift.current = event.shiftKey;
     };
     const menu = (event: globalThis.MouseEvent) => {
       if (inMenu(event.target)) event.preventDefault();
     };
     document.addEventListener("pointerdown", press, true);
+    document.addEventListener("pointerup", held, true);
+    document.addEventListener("keydown", held, true);
     document.addEventListener("contextmenu", menu, true);
     return () => {
       document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("pointerup", held, true);
+      document.removeEventListener("keydown", held, true);
       document.removeEventListener("contextmenu", menu, true);
     };
   }, [home, onClose]);
@@ -213,7 +252,11 @@ export function ContextMenu({
       data-part={entry.part}
       {...(entry.kind === "action" && entry.tip !== undefined ? { "data-tip": entry.tip } : {})}
       onAction={() => {
-        if (entry.kind !== "choices") choose(entry.run);
+        if (entry.kind === "choices") return;
+        const shifted = shift.current;
+        choose(() => {
+          entry.run(shifted);
+        });
       }}
     >
       <Text slot="label" dir="auto">

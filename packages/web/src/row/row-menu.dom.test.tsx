@@ -270,7 +270,7 @@ describe("[A5.row-menu.web.keys] Shift+F10 and the Menu key open a row's menu fr
 });
 
 describe("[A5.row-menu.web.browser] the browser's own menu stays where a person expects it", () => {
-  test("on selected text, on a link, in a field and with Shift held", () => {
+  test("on selected text, on a link by the mouse and the keys, in a field and with Shift held", () => {
     showTasks([
       task(1, {
         title: "Draft the clinic letter",
@@ -281,6 +281,13 @@ describe("[A5.row-menu.web.browser] the browser's own menu stays where a person 
     expect(rightClick(line, { shiftKey: true })).toBe(false);
     const link = rowOf('li[data-task="M-1"] a[href]');
     expect(rightClick(link)).toBe(false);
+    // The keys on a link are the browser's too.
+    act(() => {
+      link.focus();
+    });
+    press(link, { key: "F10", shiftKey: true });
+    press(link, { key: "ContextMenu" });
+    expect(entries()).toEqual([]);
 
     const text = rowOf('li[data-task="M-1"] [data-part="title"] span');
     window.getSelection()?.selectAllChildren(text);
@@ -296,6 +303,33 @@ describe("[A5.row-menu.web.browser] the browser's own menu stays where a person 
     expect(entries()).toEqual([]);
     expect(rightClick(line)).toBe(true);
     expect(menuName()).toBe("Draft the clinic letter");
+  });
+
+  test("a long press opens the menu, and its release's click does not also open the task", () => {
+    showTasks([task(1, { title: "Draft the clinic letter" })]);
+    const line = rowOf('li[data-task="M-1"] [data-row-line]');
+    const title = rowOf('li[data-task="M-1"] [data-part="title"]');
+    act(() => {
+      line.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+    });
+    expect(rightClick(line)).toBe(true);
+    expect(menuName()).toBe("Draft the clinic letter");
+    const release = new MouseEvent("click", { bubbles: true, cancelable: true });
+    act(() => {
+      title.dispatchEvent(release);
+    });
+    expect(release.defaultPrevented).toBe(true);
+    // The next touch is the person's own again.
+    act(() => {
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }),
+      );
+    });
+    const next = new MouseEvent("click", { bubbles: true, cancelable: true });
+    act(() => {
+      title.dispatchEvent(next);
+    });
+    expect(next.defaultPrevented).toBe(false);
   });
 
   test("the row's own buttons, the check circle among them, open the row's menu", () => {
