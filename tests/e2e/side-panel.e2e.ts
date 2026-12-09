@@ -1031,8 +1031,10 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
     await expect(tabs(page)).toHaveCount(2);
     expect(page.url()).toBe(at);
 
+    // Chosen by its key: a click first scrolls the item into view in Firefox and WebKit, also when
+    // it is in view, and a scroll closes the menu.
     await menuItem("activity").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Open in the side panel" }).click();
+    await page.getByRole("menuitem", { name: "Open in the side panel" }).press("Enter");
     const activity = docked("activity");
     await expect(
       activity.getByRole("link", { name: /Fixture order the dowels/u }).first(),
@@ -1040,8 +1042,8 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
       timeout: SLOW_MS,
     });
     await expect(tabs(page)).toHaveCount(3);
-    // The pointer leaves the side menu, where the menu was.
-    await page.mouse.move(960, 880);
+    // The pointer rests where nothing lights under it.
+    await page.mouse.move(150, 780);
     await pictures(page, world, "panel-activity", [1920, 1280, 900]);
     await page.setViewportSize({ width: 1920, height: 900 });
     await activity
