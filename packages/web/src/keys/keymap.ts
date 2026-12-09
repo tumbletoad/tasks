@@ -211,13 +211,27 @@ export interface KeyPress {
   getModifierState?(key: string): boolean;
 }
 
+/** Whether `press` is a key of an input method's composition (229: Chromium's "Process"). */
+export const composing = (press: KeyPress): boolean =>
+  press.isComposing === true || press.keyCode === 229;
+
+/**
+ * Whether `press` holds the command key: Ctrl, or Cmd alone on macOS, where Control and a letter
+ * edit text (Control+B moves the caret back a character). AltGr reports Ctrl and Alt on Windows: it
+ * types characters, it is not a command. Every key with Ctrl in it asks this.
+ */
+export function commandHeld(
+  press: Pick<KeyPress, "ctrlKey" | "metaKey" | "getModifierState">,
+): boolean {
+  if (press.getModifierState?.("AltGraph") === true) return false;
+  return MAC ? press.metaKey : press.ctrlKey || press.metaKey;
+}
+
 /** Whether `press` is `binding`. */
 function matches(press: KeyPress, binding: Binding): boolean {
-  // AltGr reports Ctrl and Alt on Windows: it types characters, it is not a command.
   const altGr = press.getModifierState?.("AltGraph") === true;
-  // On macOS the command key is Cmd alone: Control and a letter edit text there (Control+B moves the
-  // caret back a character), so a press with Control is no command.
-  const mod = !altGr && (MAC ? press.metaKey : press.ctrlKey || press.metaKey);
+  const mod = commandHeld(press);
+  // On macOS a press with Control is no command.
   const alt = !altGr && press.altKey;
   const control = MAC && press.ctrlKey;
   if (isSingle(binding)) return !mod && !alt && !control && press.key === binding.key;
@@ -272,8 +286,7 @@ export function actionOf(
   singleKeys: boolean,
   after?: string,
 ): ActionId | undefined {
-  // An input method's composition: the key is the composition's (229: Chromium's "Process").
-  if (press.isComposing === true || press.keyCode === 229) return undefined;
+  if (composing(press)) return undefined;
   const modal = inModal(press.target);
   if ((scope === "page" || scope === "go") && modal) return undefined;
   const field = modal || inField(press.target);
@@ -295,7 +308,7 @@ export function actionOf(
  * answers inside itself, such as Escape closing what is open.
  */
 export function is(press: KeyPress, id: ActionId): boolean {
-  if (press.isComposing === true || press.keyCode === 229) return false;
+  if (composing(press)) return false;
   const action = (KEYMAP as readonly KeyAction[]).find((a) => a.id === id);
   return action?.keys.some((binding) => matches(press, binding)) ?? false;
 }

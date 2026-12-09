@@ -8,6 +8,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
+import { commandHeld } from "../keys/keymap.ts";
 import { keepTextDraft, onUnsent, readTextDraft, TEXT_MAX, wordsOf } from "../unsent.ts";
 import css from "./Task.module.css";
 
@@ -85,7 +86,7 @@ export function Reply({
         }}
         onKeyDown={(event) => {
           // Ctrl or Cmd with Enter sends, as a request does; Enter alone starts a new line.
-          if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
+          if (event.key !== "Enter" || !commandHeld(event)) return;
           if (event.nativeEvent.isComposing || event.repeat) return;
           event.preventDefault();
           send();

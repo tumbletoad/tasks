@@ -31,7 +31,15 @@ Type in **Add a note or ask an agent** at the foot of the window and press Enter
 a note. Agents that work on the task read your notes, so a note is also how you tell them
 something. A note has a pen to correct it and a bin to take it back.
 
-A note can carry files, such as a screenshot, of up to 25 MB each. From a terminal:
+A note can carry files, such as a screenshot, of up to 25 MB each. Paste one into the box, drop
+it on the box, or pick it with the paperclip (**Add a file**). A pasted file stands where you
+pasted it, as a chip with its name and size, and every file shows as a small tile above the text,
+with a cross to take it out. A file uploads at once. Enter empties the box straight away: the note
+waits above it with its files until they are there, even when you close the window, and a file
+that did not upload says why, with **Try again**. **Run** waits for the files with your words in
+the box. The box keeps your words and files when you close the window or reload.
+
+From a terminal:
 
 ```sh
 ttasks note M-14 "The export, as the clinic sees it" --files screenshot.png

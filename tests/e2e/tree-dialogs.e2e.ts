@@ -220,7 +220,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
       await expect(crumbs(page).getByRole("listitem")).toHaveText(["Cold frame"], {
         timeout: SLOW_MS,
       });
-      await page.locator("body").press("Control+z");
+      await page.locator("body").press("ControlOrMeta+z");
       await expect(link(page, "Cold frame")).toHaveCount(0, { timeout: SLOW_MS });
     } finally {
       temp.done();
@@ -496,7 +496,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
     // A project made by mistake has no other way back here: Ctrl+Z takes back the filing, then it.
     await expect(toastAction(page)).toHaveText("Undo");
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveText("Undone");
     await expect(thing(page)).toHaveText(tree.handles.title);
     await expect(pathOf(card(page, tree.handles.ref))).toHaveText(
@@ -505,7 +505,7 @@ test.describe("[S2.tree.web.dialogs] the tree's New project and place picker, as
         timeout: SLOW_MS,
       },
     );
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(link(page, "Sedling")).toHaveCount(0, { timeout: SLOW_MS });
   });
 

@@ -87,7 +87,7 @@ test.describe("[A7.3.12.m5-14.e2e.project-folder] A project's folder changed aft
       await expect(toast(page)).toHaveText("Folder cleared");
       await expect(toastAction(page)).toHaveCount(0);
       await expect(line).toHaveAttribute("data-state", "none");
-      await page.locator("body").press("Control+z");
+      await page.locator("body").press("ControlOrMeta+z");
       await expect(toast(page)).toHaveText("Nothing to undo");
       await expect(line).toHaveAttribute("data-state", "none");
       expect(await violations(page)).toEqual([]);

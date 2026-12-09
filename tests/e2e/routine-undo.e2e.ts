@@ -64,7 +64,7 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
     await choose(window, "routine-status", "Active");
     await expect(toast(page)).toHaveText("Comes back again", { timeout: SLOW_MS });
     await window.locator('[data-part="window-heading"]').focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(chip(window, "routine-status")).toHaveText("Paused", { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Undone");
   });
@@ -93,10 +93,10 @@ test.describe("[A5.routines.e2e.undo] Undo takes back what a person chose for a 
     await reschedule("every monday", "Every Monday");
     await reschedule("every tuesday", "Every Tuesday");
     await window.locator('[data-part="window-heading"]').focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(schedule).toHaveValue("Every Monday", { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Undone");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(schedule).toHaveValue("Every Sunday", { timeout: SLOW_MS });
     await expect(toast(page)).toHaveText("Undone");
   });

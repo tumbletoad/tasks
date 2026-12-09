@@ -27,6 +27,7 @@ import {
   signIn,
   violations,
   watchViolations,
+  expectWords,
 } from "./page.ts";
 import { CODEX_INSTANCE, CODEX_OTHER, SLOW_MS, type World } from "./world.ts";
 
@@ -115,7 +116,7 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     const composer = composerOf(page, ref);
     await composer.fill("Compare them with last week's");
     await composer.press(`${mod}+Enter`);
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    await expectWords(composer, "", { timeout: SLOW_MS });
     const second = runsOf(page, ref).nth(1);
     await expect(second.locator('[data-part="run-asked"]')).toHaveText(
       "You asked: Compare them with last week's",
@@ -210,9 +211,9 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
     await runButton(page, ref).click();
     await queued;
     await page.reload();
-    await expect(composer).toHaveValue(words, { timeout: SLOW_MS });
+    await expectWords(composer, words, { timeout: SLOW_MS });
     await runButton(page, ref).click();
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    await expectWords(composer, "", { timeout: SLOW_MS });
     release();
     await page.unrouteAll({ behavior: "wait" });
     expect(sent).toHaveLength(2);
@@ -258,18 +259,18 @@ test.describe("[M6.page.run-once] A Run pressed again after a reload is the same
       set: { title: `Check both printer queues (${tag})` },
       base: as_of,
     });
-    await expect(composer).toHaveValue(words);
+    await expectWords(composer, words);
     await runButton(page, ref).click();
     // That request was taken before: the page says so, and the words stay for the next press.
     await expect(toast(page)).toHaveText(
       "This request was already taken: its run is in the thread. Press Run again to start a new one.",
       { timeout: SLOW_MS },
     );
-    await expect(composer).toHaveValue(words);
+    await expectWords(composer, words);
     await expect(runsOf(page, ref)).toHaveCount(1);
     // Pressed again on purpose, it is a second run.
     await runButton(page, ref).click();
-    await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+    await expectWords(composer, "", { timeout: SLOW_MS });
     await expect(runsOf(page, ref)).toHaveCount(2, { timeout: SLOW_MS });
   });
 });
@@ -631,7 +632,7 @@ test.describe("[M6.page.e2e.refused] A run that cannot start says why and keeps 
           hasText: `This may not be the folder set for this task: its TTasks marker is missing. ${set.folder}.`,
         }),
       ).toBeVisible({ timeout: SLOW_MS });
-      await expect(composer).toHaveValue("Tag it as 2.4");
+      await expectWords(composer, "Tag it as 2.4");
       await expect(runsOf(page, ref)).toHaveCount(0);
 
       // The folder goes: the page says so, on the folder's line too.
@@ -646,7 +647,7 @@ test.describe("[M6.page.e2e.refused] A run that cannot start says why and keeps 
         "data-state",
         "missing",
       );
-      await expect(composer).toHaveValue("Tag it as 2.4");
+      await expectWords(composer, "Tag it as 2.4");
       await expect(runsOf(page, ref)).toHaveCount(0);
     } finally {
       rmSync(temp, { recursive: true, force: true, maxRetries: 60, retryDelay: 250 });

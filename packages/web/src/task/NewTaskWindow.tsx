@@ -20,6 +20,7 @@ import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
+import { commandHeld } from "../keys/keymap.ts";
 import { useKeyLabel } from "../keys/labels.ts";
 import { EffortIcon, FlagIcon, PersonIcon, StarIcon, StatusIcon } from "../row/icons.tsx";
 import { dayTone, levelMsg } from "../row/model.ts";
@@ -54,7 +55,7 @@ const adds = (event: KeyboardEvent, line: boolean): boolean =>
   !event.nativeEvent.isComposing &&
   !event.nativeEvent.repeat &&
   !event.shiftKey &&
-  (line || event.ctrlKey || event.metaKey);
+  (line || commandHeld(event));
 
 /** Shown while the space is live: its projects and scales are known. */
 export function NewTaskWindow({

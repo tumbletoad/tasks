@@ -81,17 +81,17 @@ describe("[A7.3.9.m2-13.web.build] the built page under SRI and the strict CSP",
     for (const file of files) {
       const text = read(`assets/${file}`).toString("utf8");
       expect(text, file).not.toMatch(/serviceWorker\s*\.\s*register|\beval\(|new Function\(/);
-      // URLs only in text the libraries never fetch: XML namespaces, React's and FormatJS's error
-      // links, and the router's stand-in origin for a page without one.
+      // URLs only in text the libraries never fetch: XML namespaces, React's, FormatJS's and
+      // ProseMirror's error links, and the router's stand-in origin for a page without one.
       expect(text, file).not.toMatch(
-        /https?:\/\/(?!www\.w3\.org\/|react\.dev\/|formatjs\.github\.io\/|localhost`)[a-z]/,
+        /https?:\/\/(?!www\.w3\.org\/|react\.dev\/|formatjs\.github\.io\/|prosemirror\.net\/|localhost`)[a-z]/,
       );
       if (file.endsWith(".js")) compressed += gzipSync(read(`assets/${file}`)).length;
     }
     // A guide for the first load, not a limit a feature must fit under: real use decides it. It
     // stands well above today's size, so that work done side by side does not meet here, and is
     // there to notice a jump: a library that ends up in the first load.
-    expect(compressed).toBeLessThanOrEqual(450 * 1024);
+    expect(compressed).toBeLessThanOrEqual(520 * 1024);
     // The version folder's THIRD_PARTY.txt names every npm package the page ships.
     const third = thirdPartyText(join(import.meta.dirname, "..", "..", ".."), [], built.npmInputs);
     for (const name of ["react", "react-dom", "scheduler"]) {
