@@ -406,6 +406,24 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
     expect(field("routine-schedule")?.value).toBe("every tuesday");
   });
 
+  test("a schedule saved and then undone stays undone: the field shows the earlier one and leaving it writes nothing", async () => {
+    changed.length = 0;
+    const r = routine({ title: "Water the plants", rule: "FREQ=WEEKLY;BYDAY=MO" });
+    card(r, []);
+    type(field("routine-schedule"), "every tuesday");
+    await enter(field("routine-schedule"));
+    expect(changed).toEqual(['{"rule":"FREQ=WEEKLY;BYDAY=TU"}']);
+    // The routine has it, then Undo takes it back to Mondays.
+    card({ ...r, rule: "FREQ=WEEKLY;BYDAY=TU", version: 2 }, []);
+    card({ ...r, rule: "FREQ=WEEKLY;BYDAY=MO", version: 3 }, []);
+    expect(field("routine-schedule")?.value).toBe("Every Monday");
+    act(() => {
+      field("routine-schedule")?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    await enter(field("routine-schedule"));
+    expect(changed).toEqual(['{"rule":"FREQ=WEEKLY;BYDAY=TU"}']);
+  });
+
   test("Pause, then Finish routine… asks first, and Cancel finishes nothing", () => {
     paused.length = 0;
     finished.length = 0;
