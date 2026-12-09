@@ -64,7 +64,7 @@ function RoutineLink({
       data-part="routine-open"
       data-ref={routine.ref}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        noteFollowed(routine.ref);
+        noteFollowed(event.currentTarget);
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();

@@ -1,15 +1,17 @@
 // A window over the page: one at a time, centered over the view, which stays mounted and dimmed
 // behind it, so its scroll, its rows and its focus are where they were when the window closes.
-// Its width is the person's (WindowEdges.tsx), but for Settings. Below 720 px the window is the
-// whole screen.
+// Its width is the person's (WindowEdges.tsx), but for Settings. Below 720 px of room the window
+// takes all of it.
 //
 // `WindowOverlay` is the overlay; `WindowFrame` the layout inside it, one column: a header with the
 // path, the window's tools and Close, a heading with what stands with it (a brief, the facts as
 // chips), the main column over the window's width, and a foot fixed under it. A window with parts
 // of its own (Settings) has a navigation column on the left; on a phone it shows either that column
-// or the main one. The frame does not know it sits in an overlay.
+// or the main one. The frame does not know it sits in an overlay, but that it takes the focus.
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -43,6 +45,9 @@ const styles = classes(css, [
   "nav",
   "foot",
 ]);
+
+/** A frame takes the focus as it comes, and when what it shows changes: true in a window. */
+const TakesFocus = createContext(false);
 
 /** The fields words are typed in: a chosen radio, switch or check box is not one. */
 const TEXT_FIELDS =
@@ -84,13 +89,11 @@ export function WindowOverlay({
   const width = useWindowWidth();
   const drawn = ownWidth ? WINDOW_USUAL : width.kept;
   const modal = useRef<HTMLDivElement>(null);
-  // On the page's root: the toast stands beside the window, and reads its width there too.
+  // On the page's root: the toast stands beside the window, and reads its width there too. It
+  // stays when the window goes: the window that follows may set its own first, and nothing reads
+  // it while none is open.
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty(WIDTH_PROPERTY, `${String(drawn)}px`);
-    return () => {
-      root.style.removeProperty(WIDTH_PROPERTY);
-    };
+    document.documentElement.style.setProperty(WIDTH_PROPERTY, `${String(drawn)}px`);
   }, [drawn]);
   const typedAtPress = useRef(false);
   // On the window and in its capture phase, so it runs before the overlay's own listeners.
@@ -140,7 +143,9 @@ export function WindowOverlay({
           data-key={id}
           data-ref={name}
         >
-          <div className={styles.frame}>{children}</div>
+          <div className={styles.frame}>
+            <TakesFocus value>{children}</TakesFocus>
+          </div>
           {ownWidth ? null : <WindowEdges width={width} modal={modal} />}
         </Dialog>
       </Modal>
@@ -158,7 +163,7 @@ export interface WindowFrameProps {
   readonly onClose: () => void;
   /** Before the heading, such as a check box. */
   readonly lead?: ReactNode;
-  /** The heading: focus starts on it, and again when `id` changes. */
+  /** The heading: in a window, focus starts on it, and again when `id` changes. */
   readonly heading: ReactNode;
   /** What stands with the heading: a brief, the facts. */
   readonly title: ReactNode;
@@ -200,9 +205,11 @@ export function WindowFrame({
   const pathOf = useRef<HTMLElement>(null);
   useFocusReturn(pathOf);
   const footing = useFootRoom();
+  const takesFocus = useContext(TakesFocus);
   // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
   // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
   useLayoutEffect(() => {
+    if (!takesFocus) return;
     const field = start?.current;
     if (field !== null && field !== undefined) {
       field.focus({ preventScroll: true });
@@ -212,7 +219,7 @@ export function WindowFrame({
     if (heading === null) return;
     heading.toggleAttribute("data-focus-ring", input === "key");
     heading.focus({ preventScroll: true });
-  }, [id, start]);
+  }, [id, start, takesFocus]);
   return (
     <>
       {nav === undefined ? null : (
@@ -268,6 +275,10 @@ export function WindowFrame({
   );
 }
 
+/** The window that shows `key` (a task's ID), when it is open. */
+export const windowShowing = (key: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`[data-window][data-key="${CSS.escape(key)}"]`);
+
 /** A tool button for the header, such as the menu's. */
 export const toolClass = styles.tool;
 
@@ -293,17 +304,34 @@ if (typeof document !== "undefined") {
   );
 }
 
+/** The room each shown frame's foot takes from the bottom of the screen. */
+const feet = new Map<HTMLElement, number>();
+
 /**
- * Keeps `--k-foot` at the room the foot takes from the bottom of the screen, so a toast stands
- * above the composer and its actions instead of over them.
+ * Keeps `--k-foot` at the room a foot takes from the bottom of the screen, so a toast stands above
+ * the composer and its actions instead of over them: a window's foot, else the tallest shown.
  */
+function showFoot(): void {
+  let room: number | undefined;
+  let inWindow = false;
+  for (const [element, taken] of feet) {
+    const windowed = element.closest("[data-window]") !== null;
+    if (room === undefined || (windowed && !inWindow) || (windowed === inWindow && taken > room)) {
+      room = taken;
+      inWindow = windowed;
+    }
+  }
+  const root = document.documentElement;
+  if (room === undefined) root.style.removeProperty("--k-foot");
+  else root.style.setProperty("--k-foot", `${String(Math.round(room))}px`);
+}
+
 function useFootRoom(): (element: HTMLDivElement | null) => () => void {
   return useCallback((element: HTMLDivElement | null) => {
-    const root = document.documentElement;
     if (element === null) return () => undefined;
     const measure = () => {
-      const room = Math.max(0, window.innerHeight - element.getBoundingClientRect().top);
-      root.style.setProperty("--k-foot", `${String(Math.round(room))}px`);
+      feet.set(element, Math.max(0, window.innerHeight - element.getBoundingClientRect().top));
+      showFoot();
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -312,7 +340,8 @@ function useFootRoom(): (element: HTMLDivElement | null) => () => void {
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
-      root.style.removeProperty("--k-foot");
+      feet.delete(element);
+      showFoot();
     };
   }, []);
 }

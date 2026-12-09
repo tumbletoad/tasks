@@ -112,12 +112,17 @@
 }
 
 /* A window is open (window/Window.tsx, from 720 px): the toast stands at the window's right, just
-   above its foot, clear of the composer and its actions. The sizes are the window's own:
-   the person's width (--k-window-width) within 100% - 48px, min(880px, 100% - 48px) high, centred. */
+   above its foot, clear of the composer and its actions. The sizes are the window's own: centred in
+   the room the page leaves beside --k-aside, the person's width (--k-window-width) within that room
+   less 48px, min(880px, 100% - 48px) high. */
 @media (min-width: 720px) {
   :global(body:has([data-window])) .toast {
+    --region: calc(100vw - var(--k-aside, 0px));
     inset-inline-start: auto;
-    inset-inline-end: calc((100vw - min(var(--k-window-width), 100vw - 48px)) / 2 + 16px);
+    inset-inline-end: calc(
+      var(--k-aside, 0px) + (var(--region) - min(var(--k-window-width), var(--region) - 48px)) / 2 +
+        16px
+    );
     inset-block-end: calc(var(--k-foot, (100vh - min(880px, 100vh - 48px)) / 2) + 8px);
     max-width: 304px;
   }

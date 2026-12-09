@@ -816,6 +816,7 @@ A5.row-menu.web.browser
 A5.row-menu.web.entries
 A5.row-menu.web.keys
 A5.source.detach
+A5.steps.web.kept
 A5.task.changes.web.read
 A5.task.changes.web.thread
 A5.text.add.e2e
