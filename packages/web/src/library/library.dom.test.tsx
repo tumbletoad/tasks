@@ -105,6 +105,7 @@ beforeEach(() => {
       as_of: "1.1048.5n0w8k3q",
     });
   localStorage.clear();
+  sessionStorage.clear();
   written = () => Promise.resolve({ result: "set", target: PAGE.ref, as_of: "1.1047.5n0w8k3q" });
   const record =
     (name: string, answer: (input: Record<string, unknown>) => Promise<unknown>) =>
@@ -478,6 +479,35 @@ describe("[A5.pages.web.new-page] the person makes a page with its title alone",
     ]);
     expect(part("new-page-title")).toBe(field);
     expect(field.value).toBe("Billing cycle");
+  });
+
+  test("a title typed for a new page is there, the field open, when the Library comes back; Escape lets it go", async () => {
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
+    await click(part("new-page"));
+    const field = part("new-page-title") as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        field,
+        "Clinic contacts",
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => {
+      root.render(null);
+    });
+    expect(part("new-page-title")).toBeNull();
+
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
+    const back = part("new-page-title") as HTMLInputElement | null;
+    expect(back?.value).toBe("Clinic contacts");
+    expect(document.activeElement).not.toBe(back);
+    press(back, "Escape");
+    expect(part("new-page-title")).toBeNull();
+    act(() => {
+      root.render(null);
+    });
+    await mount(<NodeLibrary node={{ kind: "project", id: PROJECT }} />);
+    expect(part("new-page-title")).toBeNull();
   });
 
   test("New page asks for a title, makes the page without a brief and opens it with the pen in its body; a row without a brief has no brief line", async () => {

@@ -10,10 +10,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { TaskRow } from "@ttasks/client/store";
-import { actionKeeper, keepDraft, keptActions } from "../unsent.ts";
+import { actionKeeper, keepDraft, keepNote, keptActions, letGo } from "../unsent.ts";
 import { TaskList } from "../views/TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
 
@@ -63,7 +64,9 @@ beforeEach(() => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <TaskList view="open" filter={(t) => t.lifecycle === "active"} empty="" />
+          <Tasks>
+            <TaskList view="open" filter={(t) => t.lifecycle === "active"} empty="" />
+          </Tasks>
         </Session.Provider>
       </I18n>,
     );
@@ -134,6 +137,18 @@ describe("[A5.3.6.web.draft-mark] a row shows that its composer holds unsent wor
       );
     });
     expect(markOf("t_00002")).toBeUndefined();
+  });
+
+  test("a note waiting above the box marks its row until it goes, also with the window closed", () => {
+    const id = "0b6f7f3e-6a1c-4c55-9d3e-2f7f5f1d9a10";
+    act(() => {
+      keepNote(SPACE.id, "t_00001", { words: "Ask about the March totals", id });
+    });
+    expect(markOf("t_00001")).toEqual({ kind: "draft", label: "Unsent words in its composer" });
+    act(() => {
+      letGo(SPACE.id, { kind: "note", task: "t_00001", id });
+    });
+    expect(markOf("t_00001")).toBeUndefined();
   });
 });
 

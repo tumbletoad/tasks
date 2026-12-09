@@ -11,13 +11,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage } from "@ttasks/client/store";
 import { keepDraft, keepNote, readDraft, readNotes } from "../unsent.ts";
 import { TaskList } from "./TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
-import { promptField } from "../../test/prompt-field.ts";
+import { fieldText, promptField } from "../../test/prompt-field.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -187,13 +188,9 @@ beforeEach(() => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <TaskList
-            view="trash"
-            filter={() => false}
-            empty=""
-            expand="M-50"
-            onExpand={() => undefined}
-          />
+          <Tasks task="M-50">
+            <TaskList view="trash" filter={() => false} empty="" />
+          </Tasks>
         </Session.Provider>
       </I18n>,
     );
@@ -242,7 +239,8 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
     expect(shown?.querySelector('[data-part="context"]')).not.toBeNull();
     // The draft is shown as it is kept, to read and copy.
     const field = promptField(shown);
-    expect(field?.value).toBe(DRAFT);
+    expect(fieldText(field)).toBe(DRAFT);
+    expect(field?.getAttribute("aria-readonly")).toBe("true");
 
     // Every field that starts a request to an agent on a live task: the summary, the context, the
     // outcome, a learning, each source line.
@@ -276,7 +274,7 @@ describe("[A5.trash.web.card] the card of a task in the Trash is for reading", (
 
     expect(readDraft(SPACE.id, TASK)).toBe(DRAFT);
     expect(readNotes(SPACE.id, TASK)).toEqual([note]);
-    expect(promptField(card())?.value).toBe(DRAFT);
+    expect(fieldText(promptField(card()))).toBe(DRAFT);
     expect(calls.filter((name) => !READS.has(name))).toEqual([]);
     // No control that writes is offered at all.
     expect(card()?.querySelector("[data-ask]")).toBeNull();

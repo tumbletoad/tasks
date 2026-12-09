@@ -235,9 +235,53 @@ export const MoreIcon = () => (
   </Icon>
 );
 
-export const MenuIcon = () => (
+/** A window with a column at its start: the side menu. */
+export const SideMenuIcon = () => (
   <Icon>
-    <path d="M4 7h16M4 12h16M4 17h16" />
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d="M9.5 4.5v15" />
+  </Icon>
+);
+
+/** A window with a column at its end: the side panel. */
+export const PanelIcon = () => (
+  <Icon>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d="M14.5 4.5v15" />
+  </Icon>
+);
+
+/** A window standing free, its bar across the top. */
+export const WindowIcon = () => (
+  <Icon>
+    <rect x="4.5" y="5.5" width="15" height="13" rx="2" />
+    <path d="M4.5 9h15" />
+  </Icon>
+);
+
+/** Two corners pulled outward: the panel takes the main view's place. */
+export const WideIcon = () => (
+  <Icon>
+    <path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6" />
+  </Icon>
+);
+
+/** Two corners pushed inward: the panel goes back beside the list. */
+export const NarrowIcon = () => (
+  <Icon>
+    <path d="M19.5 4.5l-6 6M13.5 5.5v5h5M4.5 19.5l6-6M10.5 18.5v-5h-5" />
+  </Icon>
+);
+
+export const PreviousIcon = () => (
+  <Icon>
+    <path d="m14.5 6-6 6 6 6" />
+  </Icon>
+);
+
+export const NextIcon = () => (
+  <Icon>
+    <path d="m9.5 6 6 6-6 6" />
   </Icon>
 );
 

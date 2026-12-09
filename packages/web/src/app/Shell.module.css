@@ -1,10 +1,47 @@
 /* The frame: the sidebar (260 px, or the width the person dragged it to), and the view at most
-   1,160 px wide, left-aligned after the gutter (48 px, 32 px below 1,360 px). */
+   1,160 px wide, left-aligned after the gutter (48 px, 32 px below 1,360 px). `--k-shown` is the
+   side menu's width on screen and `--k-start` the start group's, over the menu or over the view. */
 
 .frame {
+  --k-shown: var(--k-sidebar);
+  --k-start: calc(var(--k-room-start) + 32px);
+
   display: grid;
   grid-template-columns: var(--k-sidebar) minmax(0, 1fr);
   min-height: 100vh;
+}
+
+/* In the app's window Back and Forward stand beside the side menu's button. */
+.frame[data-desktop] {
+  --k-start: calc(var(--k-room-start) + 100px);
+}
+
+.frame[data-menu="hidden"] {
+  --k-shown: 0px;
+
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.frame[data-menu="hidden"] .sidebar {
+  display: none;
+}
+
+/* The side panel beside the main view (panel/Panel.module.css): the third column, under the top
+   bar, which reaches over it. In the view's place it leaves the view where it was, unseen. */
+.frame[data-panel="beside"] {
+  grid-template-columns: var(--k-sidebar) minmax(0, 1fr) var(--k-panel);
+}
+
+.frame[data-panel="beside"][data-menu="hidden"] {
+  grid-template-columns: minmax(0, 1fr) var(--k-panel);
+}
+
+.frame[data-panel="beside"] .column > .top {
+  margin-inline-end: calc(-1 * var(--k-gutter) - var(--k-panel));
+}
+
+.frame[data-panel="cover"] .main {
+  visibility: hidden;
 }
 
 /* The last step of the first opening: the list arrives as the steps before it did. */
@@ -26,50 +63,15 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 14px 12px 16px;
+  /* The start group stands over the menu's top. */
+  padding: calc(var(--k-top) + 2px) 12px 16px;
   border-inline-end: 1px solid var(--k-line);
   background: var(--k-sunken);
 }
 
-/* The handle: just outside the menu's border, so it never covers the menu's scroll bar. Unseen
-   until a pointer is on it, it is held, or it has the keyboard's focus. */
+/* The handle: just outside the menu's border. */
 .edge {
-  position: absolute;
-  inset-block: 0;
   inset-inline-end: -7px;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.edge::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 2px;
-}
-
-.edge:hover::after,
-.frame[data-resizing] .edge::after {
-  background: var(--k-line-strong);
-}
-
-.edge:focus-visible {
-  outline: none;
-}
-
-.edge:focus-visible::after {
-  background: var(--k-focus);
-}
-
-/* While the edge is held the pointer may cross the page: it keeps the resize cursor and selects
-   no text. */
-.frame[data-resizing],
-.frame[data-resizing] * {
-  cursor: col-resize;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .column {
@@ -81,19 +83,86 @@
   max-width: 1160px;
 }
 
+/* The top row: across the whole column, its gutters too, clear of the start group where that
+   stands over the view. */
+.column > .top {
+  max-width: none;
+}
+
+/* The field is centred on the row where there is room. Where there is not, it gives way to the start
+   group, and at the end to the system's controls and the slot, which keeps room for the panel's
+   buttons: both where the panel can stand beside the list, else its one. Nothing in the row moves
+   when a tab opens. */
 .top {
+  --k-slot: 32px;
+  /* 16 px after the start group, with the column's gap. */
+  --k-row-start: max(8px, calc(var(--k-start) + 8px - var(--k-shown)));
+  --k-row-end: calc(var(--k-slot) + var(--k-room-end));
+
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-areas: ". centre end";
+  /* The centre's width is set before the ends share what is left: they never starve it. */
+  grid-template-columns:
+    minmax(var(--k-row-start), 1fr)
+    min(520px, max(0px, 100% - var(--k-row-start) - var(--k-row-end) - 16px))
+    minmax(var(--k-row-end), 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
   height: var(--k-top);
+  margin-inline: calc(-1 * var(--k-gutter));
   background: var(--k-bg);
 }
 
-.menu {
+.frame[data-panel-fits] .top {
+  --k-slot: 68px;
+}
+
+.top > * {
+  grid-area: centre;
+}
+
+.top > .end {
+  display: flex;
+  grid-area: end;
+  justify-self: end;
+  align-items: center;
+  gap: 4px;
+  margin-inline-end: var(--k-room-end);
+}
+
+.end:empty {
   display: none;
+}
+
+/* The start group: at the window's start, over the side menu while it shows. */
+.start {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  height: var(--k-top);
+  padding-inline-start: var(--k-room-start);
+}
+
+/* Back and Forward: beside the side menu's button, over a window's dim (Window.module.css). */
+.history {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: calc(var(--k-room-start) + 34px);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--k-top);
+}
+
+.startButton {
+  display: inline-grid;
   flex: none;
   place-items: center;
   width: 32px;
@@ -104,11 +173,19 @@
   background: transparent;
   color: var(--k-muted);
   cursor: pointer;
+  transition:
+    background-color var(--k-quick) var(--k-quick-ease),
+    color var(--k-quick) var(--k-quick-ease);
 }
 
-.menu[data-hovered] {
+.startButton[data-hovered] {
   background: var(--k-hover);
   color: var(--k-text);
+}
+
+.startButton[data-disabled] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .main {
@@ -187,11 +264,12 @@
   background: var(--k-sunken);
 }
 
+/* Under the start group, as the side menu is. */
 .drawerBody {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 14px 12px 16px;
+  padding: calc(var(--k-top) + 2px) 12px 16px;
 }
 
 /* The sidebar fills the drawer through the wrapper that closes it on a link. */
@@ -208,14 +286,23 @@
 
 @media (max-width: 1023px) {
   .frame {
+    --k-shown: 0px;
+
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {
     display: none;
   }
+}
 
-  .menu {
-    display: inline-grid;
+/* A phone's width: the field keeps the row, and the browser's own keys go back. */
+@media (max-width: 599px) {
+  .frame[data-desktop] {
+    --k-start: calc(var(--k-room-start) + 32px);
+  }
+
+  .history {
+    display: none;
   }
 }

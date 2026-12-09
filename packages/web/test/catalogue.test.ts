@@ -46,6 +46,7 @@ const SAMPLE = {
   page: "Appearance",
   query: "dark",
   scale: 1.25,
+  mod: "Ctrl",
   larger: "Ctrl +",
   smaller: "Ctrl -",
   reset: "Ctrl 0",

@@ -4,7 +4,7 @@
 // reached at once share a key, no chord a browser keeps for itself is taken, a single key fires
 // only where a person is not typing, and only while single-letter keys are on, and a view is `g`
 // and its letter.
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   actionOf,
   actionsIn,
@@ -34,7 +34,7 @@ function press(binding: Binding, target: EventTarget | null = document.body, ext
     key: binding.mod === true && binding.shift === true ? binding.key.toUpperCase() : binding.key,
     ctrlKey: binding.mod === true,
     metaKey: false,
-    altKey: false,
+    altKey: binding.alt === true,
     // `?` takes Shift on most layouts; the character is what counts.
     shiftKey: binding.shift === true || binding.key === "?",
     target,
@@ -68,6 +68,7 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
         ? a.key === b.key
         : a.key.toLowerCase() === b.key.toLowerCase() &&
           (a.mod === true) === (b.mod === true) &&
+          (a.alt === true) === (b.alt === true) &&
           (a.shift === true) === (b.shift === true));
     const clashes: string[] = [];
     ACTIONS.forEach((a, i) => {
@@ -242,6 +243,83 @@ describe("[A7.3.12.m5-11.keymap] one keymap: no key does two things, and single 
     expect(
       actionOf(press({ key: "Enter", mod: true }, field, { isComposing: true }), "composer", true),
     ).toBeUndefined();
+  });
+
+  test("on macOS Cmd is the command key: Control and Option keep editing a text field", async () => {
+    Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+    vi.resetModules();
+    const mac = await import("./keymap.ts");
+    Reflect.deleteProperty(navigator, "platform");
+    document.body.innerHTML = '<input type="text">';
+    const field = document.body.querySelector("input");
+    const on = (key: string, held: Partial<KeyPress>) =>
+      mac.actionOf(
+        {
+          key,
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+          target: field,
+          ...held,
+        },
+        "page",
+        true,
+      );
+    expect(on("b", { metaKey: true })).toBe("side-menu");
+    expect(on("[", { metaKey: true })).toBe("back");
+    // Control+B moves the caret back a character, Option+Left a word.
+    expect(on("b", { ctrlKey: true })).toBeUndefined();
+    expect(on("ArrowLeft", { altKey: true })).toBeUndefined();
+    expect(on("ArrowRight", { altKey: true })).toBeUndefined();
+    // Ctrl+Enter where a field decides it itself (a reply, the new task's description) too.
+    expect(mac.commandHeld({ ctrlKey: false, metaKey: true })).toBe(true);
+    expect(mac.commandHeld({ ctrlKey: true, metaKey: false })).toBe(false);
+  });
+
+  test("[A7.3.12.panel.keys] the panel's Ctrl+Alt keys match as T3 Code matches them", async () => {
+    document.body.innerHTML = '<input type="text">';
+    const field = document.body.querySelector("input");
+    const at = (keymap: Pick<typeof import("./keymap.ts"), "actionOf">, held: Partial<KeyPress>) =>
+      keymap.actionOf(
+        {
+          key: "b",
+          code: "KeyB",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+          target: field,
+          ...held,
+        },
+        "page",
+        true,
+      );
+    const here = { actionOf };
+    expect(at(here, { ctrlKey: true, altKey: true })).toBe("panel");
+    expect(at(here, { key: "e", code: "KeyE", ctrlKey: true, altKey: true })).toBe("panel-wide");
+    // Shift or a missing Alt is another key.
+    expect(at(here, { ctrlKey: true, altKey: true, shiftKey: true })).toBeUndefined();
+    expect(at(here, { ctrlKey: true })).toBe("side-menu");
+    // A press with AltGr is never a command.
+    const altGr = (k: string) => k === "AltGraph";
+    expect(at(here, { ctrlKey: true, altKey: true, getModifierState: altGr })).toBeUndefined();
+    // Ctrl+Alt+E types "é" on some layouts, with or without AltGr's flag: in a field it types;
+    // elsewhere the physical key decides.
+    const e = { key: "é", code: "KeyE", ctrlKey: true, altKey: true };
+    expect(at(here, e)).toBeUndefined();
+    expect(at(here, { ...e, target: document.body })).toBe("panel-wide");
+
+    Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+    vi.resetModules();
+    const mac = await import("./keymap.ts");
+    Reflect.deleteProperty(navigator, "platform");
+    // Option+B types "∫" on a Mac: the key is still the B.
+    expect(at(mac, { key: "∫", metaKey: true, altKey: true })).toBe("panel");
+    expect(at(mac, { key: "∫", metaKey: true, altKey: true, target: document.body })).toBe("panel");
+    expect(at(mac, { metaKey: true, altKey: true })).toBe("panel");
+    // Control and Option is not Cmd and Option.
+    expect(at(mac, { key: "∫", ctrlKey: true, altKey: true })).toBeUndefined();
   });
 
   test("the sheet lists what works: without single keys, an action keeps only its other keys", () => {

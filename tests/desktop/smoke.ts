@@ -17,7 +17,9 @@
 //      which it does only after the service accepted its token), keeps no token in localStorage,
 //      names its own build in Settings > About as the service's, makes everything larger on Ctrl +
 //      and puts it back on Ctrl 0, stays on the service's origin when the page navigates away, and
-//      opens no popup. Then Start TTasks again, as the page's button asks for it: the window ends,
+//      opens no popup. The system's controls stand over the page's 48 px top row at 100 and 150 %,
+//      clear of its buttons, and a mouse's side button steps once back and once forward. Then Start
+//      TTasks again, as the page's button asks for it: the window ends,
 //      and the install's own command starts one window again, signed in at the space it showed.
 //   3. `ttasks open` with the sandbox allowed: the window shows; a second `ttasks open` is handed to
 //      it.
@@ -27,8 +29,9 @@
 //   6. `ttasks uninstall --yes` at a terminal: the entry, the command and the program go; the data
 //      folder stays.
 // It stops at its first failed step. As an extra for the owner's eyes, never an assertion, it takes
-// pictures of the window on the space's Today in both themes (pictures(), into
-// $RUNNER_TEMP/window-pictures): a picture that fails is said in the log and fails nothing.
+// pictures of the window on the space's Today in both themes, the overlay's controls included
+// (pictures(), into $RUNNER_TEMP/window-pictures): a picture that fails is said in the log and
+// fails nothing.
 //
 // The job's log is public: nothing this prints holds a sign-in code. A URL is shown by its origin
 // and path, and every detail and error is scrubbed of `#k=…` before it is printed.
@@ -168,10 +171,11 @@ async function scaleKeys(page: WindowPage, electron: ElectronApplication): Promi
 }
 
 /**
- * The window on the space's Today, in Sumi and then Washi, as the window shows its page. It moves
- * as a person does, by the side menu and Settings: loading an address again would drop the
- * window's sign-in, which it keeps only in memory. An extra: whatever fails here is said and fails
- * nothing. Under Xvfb no window manager runs, so there is no frame, title bar or panel to picture.
+ * The window on the space's Today, in Sumi and then Washi, as the screen shows it: the overlay's
+ * controls are the window's, so a picture of the page alone would leave them out. It moves as a
+ * person does, by the side menu and Settings: loading an address again would drop the window's
+ * sign-in, which it keeps only in memory. An extra: whatever fails here is said and fails nothing.
+ * Under Xvfb no window manager runs, so there is no shadow, panel or desktop's own decoration.
  */
 async function pictures(page: WindowPage, electron: ElectronApplication): Promise<void> {
   try {
@@ -197,7 +201,16 @@ async function pictures(page: WindowPage, electron: ElectronApplication): Promis
       await page.mouse.move(700, 600);
       await page.locator("main").waitFor({ state: "visible", timeout: 30_000 });
       await page.waitForTimeout(1_000);
-      await page.screenshot({ path: join(PICTURES, `linux-${theme.toLowerCase()}.png`) });
+      const png = await electron.evaluate(async ({ BrowserWindow, desktopCapturer, screen }) => {
+        const bounds = BrowserWindow.getAllWindows()[0]?.getBounds();
+        const [shown] = await desktopCapturer.getSources({
+          types: ["screen"],
+          thumbnailSize: screen.getPrimaryDisplay().size,
+        });
+        if (bounds === undefined || shown === undefined) throw new Error("no window on screen");
+        return shown.thumbnail.crop(bounds).toPNG().toString("base64");
+      });
+      writeFileSync(join(PICTURES, `linux-${theme.toLowerCase()}.png`), Buffer.from(png, "base64"));
     }
     const title = await electron.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows().map((w) => w.getTitle()),
@@ -206,6 +219,76 @@ async function pictures(page: WindowPage, electron: ElectronApplication): Promis
   } catch (error) {
     console.log(`pictures: not all taken (${error instanceof Error ? error.message : "an error"})`);
   }
+}
+
+/**
+ * The page's top row is the window's bar: at 100 and 150 % the overlay is 48 CSS px high and its
+ * controls stand clear of the row's buttons, wherever the desktop puts them. A mouse's side button
+ * (an app command on Linux) is one step back, and the other one step forward.
+ */
+async function titleBar(page: WindowPage, electron: ElectronApplication): Promise<void> {
+  type Rect = { left: number; right: number; width: number };
+  type Shown = {
+    navigator: {
+      windowControlsOverlay?: {
+        visible: boolean;
+        getTitlebarAreaRect(): { x: number; width: number; height: number };
+      };
+    };
+    document: { querySelectorAll(selector: string): { getBoundingClientRect(): Rect }[] };
+    ttasksDesktop: { scale: { set(scale: number): void } };
+  };
+  const scale = (value: number) =>
+    page.evaluate((v) => {
+      (globalThis as unknown as Shown).ttasksDesktop.scale.set(v);
+    }, value);
+  for (const zoom of [1, 1.5]) {
+    await scale(zoom);
+    await page.waitForTimeout(500);
+    const row = await page.evaluate(() => {
+      const shown = globalThis as unknown as Shown;
+      const overlay = shown.navigator.windowControlsOverlay;
+      const area = overlay?.getTitlebarAreaRect();
+      const parts = [
+        ...shown.document.querySelectorAll(
+          'header button, header input, [data-part="side-menu"], [data-part="back"], [data-part="forward"]',
+        ),
+      ]
+        .map((part) => part.getBoundingClientRect())
+        .filter((rect) => rect.width > 0);
+      return {
+        visible: overlay?.visible === true,
+        area: area === undefined ? null : { x: area.x, width: area.width, height: area.height },
+        left: Math.min(...parts.map((r) => r.left)),
+        right: Math.max(...parts.map((r) => r.right)),
+      };
+    });
+    const { area } = row;
+    check(
+      `at ${String(zoom * 100)} % the system's controls stand over the 48 px row, clear of its buttons`,
+      row.visible &&
+        area !== null &&
+        Math.abs(area.height - 48) < 1 &&
+        row.left >= area.x &&
+        row.right <= area.x + area.width,
+      JSON.stringify(row),
+    );
+  }
+  await scale(1);
+  const press = (command: string) =>
+    electron.evaluate(({ BrowserWindow }, name) => {
+      BrowserWindow.getAllWindows()[0]?.emit("app-command", {}, name);
+    }, command);
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await page.waitForURL(/\/inbox$/);
+  await page.getByRole("link", { name: /^Waiting/ }).click();
+  await page.waitForURL(/\/waiting$/);
+  await press("browser-backward");
+  await page.waitForTimeout(1_000);
+  check("a side button steps back once", page.url().endsWith("/inbox"), shown(page.url()));
+  await press("browser-forward");
+  await page.waitForTimeout(1_000);
+  check("the other steps forward once", page.url().endsWith("/waiting"), shown(page.url()));
 }
 
 /**
@@ -438,6 +521,7 @@ try {
     check("no token in the window's localStorage", !keys.includes("ttasks.token"), keys.join());
     if (landed) await aboutNamesWindow(page);
     if (landed) await scaleKeys(page, electron);
+    if (landed) await titleBar(page, electron);
     // The page's own globals, typed for this Node file.
     type Page = { open(url: string): unknown; location: { href: string } };
     const popup = await page.evaluate(

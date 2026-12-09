@@ -27,6 +27,7 @@ import type { Receipt, Run } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { Session } from "../context.ts";
 import { useToast } from "../app/frame.ts";
+import { useCopyLink } from "./link.ts";
 import { useT } from "../i18n/intl.tsx";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { refusalText } from "../folder/FolderDialog.tsx";
@@ -73,7 +74,7 @@ import { Unsaved } from "../edit/Unsaved.tsx";
 import { useEditState, useEdits } from "../edit/useEdits.ts";
 import { KeptTitles } from "../row/KeptTitles.tsx";
 import { MoreIcon } from "../app/Icons.tsx";
-import { WindowFrame, toolClass } from "../window/Window.tsx";
+import { WindowFrame, toolClass, type FrameMove } from "../window/Window.tsx";
 import { Reply } from "./Reply.tsx";
 import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
@@ -139,7 +140,10 @@ export interface TaskWindowProps {
   /** The task the window followed here from, by its reference: Back goes to it. */
   readonly behind?: string | undefined;
   readonly onBack?: () => void;
-  readonly onClose: () => void;
+  /** None in the side panel, whose tabs close what they show. */
+  readonly onClose?: (() => void) | undefined;
+  /** Into the side panel from a window, or out of it as a window. */
+  readonly move?: FrameMove | undefined;
 }
 
 /** Two texts a person reads as the same: case, spacing and a closing full stop aside. */
@@ -835,9 +839,8 @@ function TaskPath({
 /** The rare actions: the task's link to the clipboard, and the move to the Trash. */
 function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boolean }) {
   const t = useT();
-  const say = useToast();
   const edits = useEdits();
-  const { live } = useContext(Session);
+  const copyLink = useCopyLink();
   const label = t("window.menu");
   return (
     <MenuTrigger>
@@ -849,15 +852,7 @@ function TaskMenu({ task, still }: { readonly task: TaskRow; readonly still: boo
           aria-label={label}
           onAction={(key) => {
             if (key === "link") {
-              const link = `${window.location.origin}/s/${live.spaceId ?? ""}/task/${task.ref}`;
-              navigator.clipboard.writeText(link).then(
-                () => {
-                  say(t("window.linkCopied"));
-                },
-                () => {
-                  say(t("row.copyFailed"));
-                },
-              );
+              copyLink(task);
             } else if (key === "trash") {
               edits.trash(task);
             }
@@ -895,6 +890,7 @@ export function TaskWindow({
   behind,
   onBack,
   onClose,
+  move,
 }: TaskWindowProps) {
   const t = useT();
   const clock = useClock(false);
@@ -1122,6 +1118,7 @@ export function TaskWindow({
         </>
       }
       onClose={onClose}
+      move={move}
       heading={heading}
       lead={
         trashed ? null : (

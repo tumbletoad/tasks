@@ -6,7 +6,15 @@
 // Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { taskWindow, threadDrawn, PROMPT_FIELD, promptField, showsSpace, signIn } from "./page.ts";
+import {
+  taskWindow,
+  threadDrawn,
+  PROMPT_FIELD,
+  promptField,
+  showsSpace,
+  signIn,
+  expectWords,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /** What the person goes to as the box closes: a control pressed, or a field given the focus. */
@@ -85,7 +93,7 @@ const DESCRIPTION: Next = {
 /** The description takes the steps typed and Ctrl+Enter; the brief keeps its own words. */
 async function stepsSaved(page: Page, window: Locator, saved: Locator): Promise<void> {
   await page.keyboard.type("1. Empty the inbox\n2. Clear the desk");
-  await page.keyboard.press("Control+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(window.locator('[data-part="context"] li')).toHaveText(
     ["Empty the inbox", "Clear the desk"],
     { timeout: SLOW_MS },
@@ -175,7 +183,7 @@ test.describe("[A5.text.focus.e2e] What a person goes to keeps the keys from a t
       note,
     );
     await page.keyboard.type("Measure twice");
-    await expect(note).toHaveValue("Measure twice");
+    await expectWords(note, "Measure twice");
     await expect(saved).toHaveText("An hour, with coffee");
   });
 

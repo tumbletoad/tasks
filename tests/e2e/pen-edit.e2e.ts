@@ -119,7 +119,7 @@ test.describe("[A5.entry.correct.e2e] The person corrects an agent's words behin
       { timeout: SLOW_MS },
     );
     await box.focus();
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(toast(page)).toHaveText("Description changed");
     await expect(context).toContainText("from January");
 
@@ -211,7 +211,7 @@ test.describe("[A5.text.add.e2e] A task without a brief or a description is give
     await page.keyboard.type("- closed on Sundays");
     await preview.click();
     await expect(preview).toBeFocused();
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(toast(page)).toHaveText("Description changed");
     const context = row.locator('[data-part="context"]');
     await expect(context.locator("strong")).toHaveText("Main Street");

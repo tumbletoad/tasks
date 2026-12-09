@@ -1,12 +1,13 @@
 // Which window an address shows, and how a window that names itself in the address opens and
 // closes. One window shows at a time: Settings (`?settings=<section>`), else a routine's
-// (`?routine=<ref>`), else a project's (`?project=<id>`), else the new task's (its own history entry), else a task's (`?task=<ref>`, in
-// the list that holds its data). A window opens on an entry of its own over the page, so a reload
-// shows it again, Back closes it and Forward opens it again; a link to it opens it over the page it
-// names, with that page beneath it.
+// (`?routine=<ref>`), else a project's (`?project=<id>`), else the new task's (its own history
+// entry), else a task's (`?task=<ref>`, over any page of the space). A window opens on an entry of
+// its own over the page, so a reload shows it again, Back closes it and Forward opens it again; a
+// link to it opens it over the page it names, with that page beneath it.
 import { useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { kept } from "./history.ts";
+import { searchQueryOf, SEGMENT } from "../route.ts";
+import { kept, windowed } from "./history.ts";
 
 /** The windows that name themselves in the address, in the order one shows. */
 const KEYS = ["settings", "routine", "project"] as const;
@@ -32,6 +33,32 @@ export function windowShown(location: {
   if (key !== undefined) return key;
   if (location.state?.adding === true) return "new";
   return typeof search["task"] === "string" ? "task" : undefined;
+}
+
+/** The task the address's search names (a reference or an ID, by its shape), when its window is the one shown. */
+export function taskOf(search: Record<string, unknown>): string | undefined {
+  const task = search["task"];
+  return typeof task === "string" && SEGMENT.test(task) && windowShown({ search }) === "task"
+    ? task
+    : undefined;
+}
+
+/** The search's address: without words it is a task link's way to the task's view. */
+const SEARCH = /^\/s\/[^/]+\/search$/u;
+
+/**
+ * The task whose window the address shows in `space`, over any of its pages. A link to another
+ * space names none here, also in the frame before that space's page takes this one's place.
+ */
+export function windowTask(
+  location: { readonly pathname: string; readonly search: unknown; readonly state: unknown },
+  space: string,
+): string | undefined {
+  if (!location.pathname.startsWith(`/s/${space}/`) || !windowed(location.pathname)) {
+    return undefined;
+  }
+  if (SEARCH.test(location.pathname) && searchQueryOf(location).trim() === "") return undefined;
+  return taskOf(location.search as Record<string, unknown>);
 }
 
 /** `href` (a path with its search) with `key`'s window at `value` and no other, or without it. */

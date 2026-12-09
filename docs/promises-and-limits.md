@@ -34,7 +34,11 @@ lists only what is built; each section ends with its limits.
 - A file attached to a note or to a run's request is at most 25 MB. It stays in the space as long
   as the space does, also after its note is taken back or deleted: taking a note back frees no
   room.
-- A file added to a note that is never sent is removed after a week: attach it again.
+- A file added to a note or a run's request that is never sent is removed after a week. The box,
+  or the note waiting above it, then names it and asks you to attach it again, and keeps your
+  words. A file still uploading when the page reloads is asked for the same way.
+- A note waiting for its files is sent by the tab that holds them. After a reload, a waiting note
+  whose files are all uploaded goes when you press **Send again**.
 - A file is not kept when it would leave the disk less than 1 GB free, which the space's backups
   need.
 
@@ -42,7 +46,8 @@ lists only what is built; each section ends with its limits.
 
 - Undo and Redo cover what is a nuisance to put back by hand: checking off and reopening, the Trash,
   removing a note, the words of any text, moves, setting questions aside, a new project, archiving,
-  and turning a task into a routine or back. Anything else you change back by doing it again.
+  turning a task into a routine or back, and a routine's pause, schedule and who does it. Anything
+  else you change back by doing it again.
 - Undo and Redo never write over a change made since, by anyone, you included: nothing changes, you
   are told who changed what, and that step leaves your history.
 - A task's history (`ttasks show <task> --section history`) names each Undo and Redo, and the change
@@ -391,6 +396,8 @@ lists only what is built; each section ends with its limits.
 
 - In TTasks's window the sign-in lives in memory only, and the page runs inside Chromium's sandbox
   unless you choose otherwise.
+- In TTasks's window the page's top row moves the window, also on the dimmed page around an open
+  window: a press there moves the window and leaves the open window as it is.
 - In TTasks's window an `https:` or `http:` link opens in your default browser and a `mailto:`
   link in your mail app. When your computer refuses one, the page says so, with the system's
   reason when it gives one, and offers the address to copy. A link of any other kind, such as a
@@ -416,6 +423,8 @@ lists only what is built; each section ends with its limits.
 - Words you typed and did not send stay in the browser, and are never deleted because their task is
   missing: those of a task that is gone are listed at the foot of the Trash.
 - A page left open moves to the new day by itself and keeps what you are typing.
+- What you type in a task in the side panel stays when you switch tabs, hide the panel, or move the
+  task between the panel and a window.
 - What you type in the top field, a search included, stays out of the page's address. A paste of
   more than a title loses no word.
 
@@ -430,6 +439,11 @@ lists only what is built; each section ends with its limits.
   it: that press does nothing, or acts on what moved there.
 - A file the space lost shows as not available; one that is not a picture says so only once you
   press it.
+- The side panel holds tasks only: a page or a project you open from a task in it opens in the main
+  view. Its tabs are kept in this browser, so another browser starts with none.
+- On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
+  Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.
+  The panel's buttons work everywhere.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's

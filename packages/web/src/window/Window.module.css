@@ -1,37 +1,65 @@
 /*
- * The window over the page. From 720 px: a fixed size, one column, the header across the top, the
- * heading, the main column and the foot fixed under it. Only the main column scrolls, so nothing
- * that grows moves what is being read. Below 720 px: the whole screen, one scrolling column, the
- * header stuck to the top and the foot to the bottom. A window with a navigation column has it on
- * the left, and on a phone shows either it or the main column, with Back to the list in the header.
- * Tokens only.
+ * The window over the page. It stands over the page but for the room the shell keeps beside it at
+ * the end (--k-aside), and each width below is that room's or the frame's own, not the screen's.
+ * From 720 px: the person's width (--k-window-width, which WindowEdges.tsx keeps) within the room, a
+ * fixed height, one column, the header across the top, the heading, the main column and the foot
+ * fixed under it. Only the main column scrolls, so nothing that grows moves what is being read.
+ * Below 720 px: the whole room, one scrolling column, the header stuck to the top and the foot to
+ * the bottom. A window with a navigation column has it on the left, and on a phone shows either it
+ * or the main column, with Back to the list in the header. A frame narrower than 720 px, whatever
+ * holds it, has the narrow paddings. Tokens only.
  */
 
 .overlay {
+  container: over / inline-size;
   position: fixed;
-  inset: 0;
+  inset-block: 0;
+  inset-inline: 0 var(--k-aside, 0px);
   /* Over the page, under the toast and the dialogs a window opens. */
   z-index: 25;
   display: grid;
   place-items: center;
-  padding: 24px;
   background: color-mix(in srgb, var(--k-bg) 70%, transparent);
 }
 
+/* Beside the main view the dim reaches over the top bar too, up to the slot at the bar's end: the
+   bar belongs to the page under the window, the side panel and its buttons stay lit. */
+.overlay::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 100%;
+  width: max(0px, var(--k-aside, 0px) - var(--k-top-end, 0px));
+  height: var(--k-top);
+  background: inherit;
+}
+
+/* 24 px of the room stays around a window on every side. */
 .modal {
   /* What a field inside sizes to: the prompt bar grows to half of it. */
-  --k-window-height: min(880px, 100dvh - 48px);
-  width: min(1040px, 100%);
-  height: min(880px, 100%);
+  --k-frame-height: min(880px, 100dvh - 48px);
+  width: min(var(--k-window-width), 100% - 48px);
+  height: min(880px, 100% - 48px);
+  /* Never taller than the overlay for what it holds: the main column scrolls instead. */
+  min-height: 0;
   border: 1px solid var(--k-line-strong);
   border-radius: 12px;
   background: var(--k-raised);
-  overflow: hidden;
 }
 
 .dialog {
+  position: relative;
   height: 100%;
   outline: none;
+}
+
+/* The handles: just outside the window's border on each side. */
+.edge[data-side="start"] {
+  inset-inline-start: -8px;
+}
+
+.edge[data-side="end"] {
+  inset-inline-end: -8px;
 }
 
 /*
@@ -41,7 +69,7 @@
 .fit {
   align-self: start;
   height: auto;
-  margin-top: max(0px, calc((100dvh - 48px - 880px) / 2));
+  margin-top: max(24px, calc((100dvh - 880px) / 2));
 }
 
 .fit .dialog,
@@ -59,8 +87,12 @@
 }
 
 .frame {
+  container: frame / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* The window's corners, inside its border. */
+  overflow: hidden;
+  border-radius: 11px;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "head"
@@ -106,6 +138,8 @@
 
 .head {
   grid-area: head;
+  /* What stands in the header fits the window's width, which the person sets (Chips.module.css). */
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -282,20 +316,39 @@
   border-top: 1px solid var(--k-line);
 }
 
-@media (max-width: 719px) {
-  .overlay {
-    padding: 0;
+@container frame (max-width: 719px) {
+  .head {
+    padding-inline-start: 16px;
   }
 
+  .title {
+    padding: 16px 16px 4px;
+  }
+
+  .main {
+    padding: 8px calc(16px - var(--k-bar)) 20px 52px;
+  }
+
+  .foot {
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+}
+
+@container over (max-width: 719px) {
   .modal,
   .fit {
-    --k-window-height: 100dvh;
+    --k-frame-height: 100dvh;
     align-self: stretch;
     width: 100%;
     height: 100%;
     margin-top: 0;
     border: 0;
     border-radius: 0;
+  }
+
+  /* The whole room has no width to drag. */
+  .edge {
+    display: none;
   }
 
   .fit .dialog,
@@ -308,6 +361,7 @@
   /* The main column takes the rest, so the foot stays at the window's foot. */
   .frame {
     grid-template-rows: auto auto 1fr auto;
+    border-radius: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -316,12 +370,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    padding-inline-start: 16px;
     background: var(--k-raised);
-  }
-
-  .title {
-    padding: 16px 16px 4px;
   }
 
   .frame:has(> .nav) {
@@ -371,18 +420,17 @@
   .main {
     min-height: auto;
     overflow: visible;
-    padding: 8px 16px 20px 52px;
+    padding-inline-end: 16px;
   }
 
   .foot {
     position: sticky;
     bottom: 0;
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     background: var(--k-raised);
   }
 }
 
-@media (max-width: 479px) {
+@container frame (max-width: 479px) {
   .main {
     padding-inline-start: 16px;
   }

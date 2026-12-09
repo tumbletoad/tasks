@@ -36,7 +36,7 @@ const styles = classes(css, [
 ]);
 
 /** A file's size in the page's words: "189 KB". */
-function sizeWords(bytes: number, t: Translate): string {
+export function sizeWords(bytes: number, t: Translate): string {
   if (bytes < 1000) return t("attached.bytes", { n: bytes });
   if (bytes < 1_000_000) return t("attached.kb", { n: Math.round(bytes / 1000) });
   return t("attached.mb", { n: Math.round(bytes / 100_000) / 10 });
@@ -124,14 +124,44 @@ function useSave(file: EntryFile, lost?: () => void): () => void {
   };
 }
 
+/** The class of a file's chip, for a chip drawn in a place of its own. */
+export const chipClass = styles.chip;
+
+/**
+ * What a file's chip shows: a picture's small copy or the file's icon, its name and its size (or
+ * what stands for it).
+ */
+export function ChipFace({
+  name,
+  size,
+  thumb,
+  onBroken,
+}: {
+  readonly name: string;
+  readonly size: string;
+  readonly thumb?: string | undefined;
+  /** The small copy cannot be drawn. */
+  readonly onBroken?: () => void;
+}) {
+  return (
+    <>
+      {thumb === undefined ? (
+        <FileIcon />
+      ) : (
+        <img className={styles.thumb} src={thumb} alt="" draggable={false} onError={onBroken} />
+      )}
+      <span dir="auto">{name}</span>
+      <span className={styles.size}>{size}</span>
+    </>
+  );
+}
+
 /** A file the space lost: its name, said as not available, and nothing to press. */
 function Lost({ file }: { readonly file: EntryFile }) {
   const t = useT();
   return (
     <span className={`${styles.chip} ${styles.lost}`} data-part="file" data-lost="">
-      <FileIcon />
-      <span dir="auto">{file.name}</span>
-      <span className={styles.size}>{t("attached.lost")}</span>
+      <ChipFace name={file.name} size={t("attached.lost")} />
     </span>
   );
 }
@@ -159,9 +189,7 @@ function SaveChip({ file }: { readonly file: EntryFile }) {
       aria-label={t("attached.save", { name: file.name, size: sizeWords(file.size, t) })}
       onClick={save}
     >
-      <FileIcon />
-      <span dir="auto">{file.name}</span>
-      <span className={styles.size}>{sizeWords(file.size, t)}</span>
+      <ChipFace name={file.name} size={sizeWords(file.size, t)} />
     </button>
   );
 }
@@ -186,21 +214,14 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
           setOpen(true);
         }}
       >
-        {read.state === "read" && !broken ? (
-          <img
-            className={styles.thumb}
-            src={read.url}
-            alt=""
-            draggable={false}
-            onError={() => {
-              setBroken(true);
-            }}
-          />
-        ) : (
-          <FileIcon />
-        )}
-        <span dir="auto">{file.name}</span>
-        <span className={styles.size}>{sizeWords(file.size, t)}</span>
+        <ChipFace
+          name={file.name}
+          size={sizeWords(file.size, t)}
+          thumb={read.state === "read" && !broken ? read.url : undefined}
+          onBroken={() => {
+            setBroken(true);
+          }}
+        />
       </button>
       {open ? (
         <PictureView

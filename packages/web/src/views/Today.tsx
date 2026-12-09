@@ -10,7 +10,15 @@
 // and none is guessed: done this week shows a dash until a read answers, and while the last one
 // failed.
 import { Link } from "@tanstack/react-router";
-import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useIntl } from "react-intl";
 import { changeLogOf } from "../app/changes.ts";
 import { classes } from "../app/css.ts";
@@ -29,7 +37,7 @@ import { Session } from "../context.ts";
 import type { Group } from "../list/items.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { affects } from "../store/queries.ts";
-import { questionsWaiting, trail, type RowQuestion, type TaskRow } from "@ttasks/client/store";
+import { questionsWaiting, trail, type RowQuestion } from "@ttasks/client/store";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import { useEdits } from "../edit/useEdits.ts";
@@ -43,7 +51,9 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { routinePlace } from "../routine/model.ts";
 import { ProjectLink } from "../app/project-link.tsx";
+import { useShownTask } from "../task/Tasks.tsx";
 import { useRoutineWindow } from "../routine/address.ts";
+import { windowShowing } from "../window/Window.tsx";
 import routineCss from "../routine/Routine.module.css";
 
 const styles = classes(css, [
@@ -65,13 +75,7 @@ const ANY = (): boolean => true;
 
 const COMPLETED = { kind: "completed" } as const;
 
-export interface TodayProps {
-  /** The task the URL holds expanded. */
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}
-
-export function TodayPage({ task, onExpand }: TodayProps) {
+export function TodayPage() {
   const t = useT();
   const { live } = useContext(Session);
   const state = useLive();
@@ -113,7 +117,7 @@ export function TodayPage({ task, onExpand }: TodayProps) {
   return (
     <div>
       <Day clock={clock} numbers={numbers} finished={finished} />
-      <TodayQuestions onExpand={onExpand} />
+      <TodayQuestions />
       <TodayRoutines today={today} clock={clock} />
       <TaskList
         key="today"
@@ -123,8 +127,6 @@ export function TodayPage({ task, onExpand }: TodayProps) {
         groups={groups}
         clock={clock}
         empty={t("today.nothing")}
-        expand={task}
-        onExpand={onExpand}
       />
       <PageChanges />
     </div>
@@ -158,12 +160,9 @@ const QUESTIONS_SHOWN = 3;
  * task's title opens its window, where a note or a reply answers them, with the focus in its field;
  * a project's opens its window and the space's its page, each with the question and its reply.
  */
-function TodayQuestions({
-  onExpand,
-}: {
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}) {
+function TodayQuestions() {
   const t = useT();
+  const { expand, shown } = useShownTask();
   const { tasks, asking, instances, space, nodes } = useLive();
   const edits = useEdits();
   const spaceAsks = useSpaceQuestion();
@@ -196,9 +195,7 @@ function TodayQuestions({
     // A run's question: the field its answer is typed in, once its runs are read. Else the
     // composer, where a note answers; a window without one (a finished task's) its first control.
     const field = () => {
-      const card = document.querySelector<HTMLElement>(
-        `[data-part="window-dialog"][data-key="${CSS.escape(opening.id)}"]`,
-      );
+      const card = windowShowing(opening.id);
       if (opening.reply) {
         return card?.querySelector<HTMLElement>('[data-part="reply-words"]') ?? null;
       }
@@ -230,6 +227,17 @@ function TodayQuestions({
       watch.disconnect();
     };
   }, [opening]);
+  // The window showed the task and then went, or another took its place before the field came:
+  // the person went on, and the wait is over.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (opening === undefined) {
+      arrived.current = false;
+      return;
+    }
+    if (shown === opening.id) arrived.current = true;
+    else if (arrived.current || shown !== undefined) setOpening(undefined);
+  }, [opening, shown]);
   if (rows.length === 0) return null;
   const count = rows.reduce(
     (n, row) => n + ("kind" in row ? (row.questions?.length ?? 0) : questionsWaiting(row)),
@@ -262,7 +270,7 @@ function TodayQuestions({
                 type="button"
                 className={styles.askingTask}
                 onClick={() => {
-                  onExpand(row);
+                  expand(row);
                   setOpening({
                     id: row.id,
                     reply: row.questions?.[0]?.ref.startsWith("ru_") === true,

@@ -10,6 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage } from "@ttasks/client/store";
@@ -166,7 +167,9 @@ async function mount(task?: string) {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <SearchPage q="due:today" task={task} onExpand={() => undefined} />
+          <Tasks task={task}>
+            <SearchPage q="due:today" />
+          </Tasks>
         </Session.Provider>
       </I18n>,
     );

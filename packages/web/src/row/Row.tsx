@@ -11,6 +11,7 @@
 import {
   memo,
   useContext,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -22,18 +23,20 @@ import { whoWords } from "../actor.ts";
 import type { Leaving } from "../edit/edits.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT, type Translate } from "../i18n/intl.tsx";
-import { is } from "../keys/keymap.ts";
+import { commandHeld, is } from "../keys/keymap.ts";
 import { useIntl } from "react-intl";
 import { aboveTitle, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { agentMarker } from "../task/runs.ts";
 import { placeFact, sourceFacts } from "../task/sources.ts";
 import { AppMark } from "../app/AppMark.tsx";
+import { useRowMenu } from "../app/ContextMenu.tsx";
 import { classes } from "../app/css.ts";
 import { readOnly, type RowActions } from "./actions.ts";
 import { tileClick, type BusyOf } from "./launch.ts";
 import { formatInstant } from "@ttasks/client/today";
 import { priorityTip, renderRow, type RowContext, type RowModel } from "./model.ts";
 import { sayMsg } from "./say.ts";
+import { TaskMenu } from "./TaskMenu.tsx";
 import { answer } from "../theme/motion.ts";
 import { useServes } from "../store/hooks.ts";
 import { useHasDraft, useKeptActions } from "../unsent.ts";
@@ -396,14 +399,22 @@ function RowView({
     const tip = priorityTip(priority);
     return tip === undefined ? undefined : sayMsg(t, tip);
   };
-  const show = () => {
-    actions.show(task);
+  // With the command key held, beside the list in the side panel; the focus stays on the row.
+  const show = (click?: Parameters<typeof commandHeld>[0]) => {
+    actions.show(task, click !== undefined && commandHeld(click) ? "panel" : undefined);
   };
   // The title is corrected in the window, for typo fixes: only an open task's, the one kind the
   // service changes.
   const rename = () => {
     if (active && !still) actions.show(task, "rename");
   };
+  // The Trash takes the task's subtasks along, finished ones too: focus goes past them.
+  const trash = (from: HTMLElement) => {
+    focusAfter(from, under(from, task.id, live.getState().tasks.values()));
+    edits.trash(task);
+  };
+  const title = useRef<HTMLButtonElement>(null);
+  const menu = useRowMenu(title);
   // The row the person moved out of the view: while focus holds it there with the data it
   // had, its move is done, so the button goes. Newer data (an undo) brings it back.
   const [movedFrom, setMovedFrom] = useState<TaskRow | undefined>(undefined);
@@ -436,6 +447,7 @@ function RowView({
       onFocus={() => {
         if (!current) actions.current(task);
       }}
+      {...menu.rowProps}
     >
       <div className={styles.line} data-row-line="">
         <span className={styles.marker} data-kind={model.marker?.kind}>
@@ -483,11 +495,12 @@ function RowView({
             event.currentTarget
               .querySelector<HTMLElement>('[data-part="title"]')
               ?.focus({ preventScroll: true });
-            show();
+            show(event);
           }}
         >
           <div className={styles.tline}>
             <button
+              ref={title}
               type="button"
               className={styles.title}
               data-part="title"
@@ -496,22 +509,21 @@ function RowView({
               tabIndex={tab}
               onClick={(event) => {
                 // The second click of a double-click is the editor's.
-                if (event.detail < 2) show();
+                if (event.detail < 2) show(event);
               }}
               onDoubleClick={rename}
               onKeyDown={(event) => {
                 if (is(event.nativeEvent, "rename")) {
                   event.preventDefault();
                   rename();
+                } else if (is(event.nativeEvent, "open-in-panel")) {
+                  event.preventDefault();
+                  actions.show(task, "panel");
                 } else if (is(event.nativeEvent, "trash")) {
                   event.preventDefault();
                   // A held key moves one task: its repeats reach the next row's title.
                   if (event.repeat || still) return;
-                  // The Trash takes the task's subtasks along, finished ones too: focus goes
-                  // past them.
-                  const from = event.currentTarget;
-                  focusAfter(from, under(from, task.id, live.getState().tasks.values()));
-                  edits.trash(task);
+                  trash(event.currentTarget);
                 }
               }}
             >
@@ -581,6 +593,22 @@ function RowView({
         </span>
       </div>
       {beneath === undefined ? null : <div className={styles.beneath}>{beneath}</div>}
+      {menu.at === undefined ? null : (
+        <TaskMenu
+          at={menu.at}
+          home={title}
+          task={task}
+          starred={model.starred}
+          actions={actions}
+          busy={busy}
+          instances={instances}
+          last={last}
+          trash={() => {
+            if (title.current !== null) trash(title.current);
+          }}
+          onClose={menu.close}
+        />
+      )}
     </li>
   );
 }

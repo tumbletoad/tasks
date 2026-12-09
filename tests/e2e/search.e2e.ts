@@ -204,7 +204,7 @@ test.describe("[A7.3.12.m5-10.e2e.search] Search results are a list like any oth
     await expect(row).not.toHaveAttribute("data-leaving", /./, { timeout: SLOW_MS });
     await expect(row.locator('[data-part="check"]')).toBeChecked();
     await expect(titles(page, "To do")).toHaveCount(2);
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(row.locator('[data-part="check"]')).not.toBeChecked({ timeout: SLOW_MS });
 
     // Escape leaves the search for where the person was, with the draft as it was.

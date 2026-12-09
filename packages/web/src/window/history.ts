@@ -27,9 +27,13 @@ export function kept(state: object): Record<string, unknown> {
   );
 }
 
-/** The addresses whose `?task=` is a task's window: the views with a task list, a project, a search. */
-const WINDOWED =
-  /^\/s\/[^/]+\/(?:today|inbox|open|waiting|review|backlog|completed|agents|trash|search|project\/[^/]+)$/u;
+/** The addresses whose `?task=` is a task's window: every page of a space but a task link. */
+const WINDOWED = /^\/s\/[^/]+\/(?:[a-z]+|project\/[^/]+(?:\/(?:library|notes))?|page\/[^/]+)$/u;
+
+/** Whether a task's window stands over the page at `path`. */
+export function windowed(path: string): boolean {
+  return WINDOWED.test(path);
+}
 
 /** A task link, which hands the task on to the view that holds it. */
 const TASK_ROUTE = /^\/s\/[^/]+\/task\/[^/]+$/u;
@@ -67,7 +71,7 @@ export function standWindowsOnTheirViews(router: {
 }
 
 /**
- * The view's window: `(task)` opens it, or follows to another task when one is open; `()` closes
+ * The task's window: `(task)` opens it, or follows to another task when one is open; `()` closes
  * it; `(undefined, true)` drops a task that does not exist from the URL.
  */
 export function useTaskWindow(): (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void {

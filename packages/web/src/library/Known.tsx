@@ -5,7 +5,7 @@
 // longer than one read says how many more it holds, and reads on. A search's sources are drawn as
 // these.
 import { Link } from "@tanstack/react-router";
-import { useContext, useState } from "react";
+import { useContext, useState, type MouseEvent } from "react";
 import type { OutputOf } from "@ttasks/contracts";
 import { ViewIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
@@ -286,8 +286,8 @@ export function FoundSources({
           "data-part": "source-holder",
           "data-ref": source.ref,
           dir: "auto",
-          onClick: () => {
-            noteFollowed(source.ref);
+          onClick: (event: MouseEvent<HTMLElement>) => {
+            noteFollowed(event.currentTarget);
           },
         } as const;
         return (

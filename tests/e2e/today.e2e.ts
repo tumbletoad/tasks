@@ -22,6 +22,7 @@ import {
   signIn,
   violations,
   watchViolations,
+  expectWords,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
@@ -152,7 +153,7 @@ test.describe("[A5.3.4.e2e.new-day] A page left open into the next day shows tha
     await expect(dateOf(page)).toHaveText(on(3).full);
 
     await expect(card).toBeVisible();
-    await expect(field).toHaveValue(`Half a thought (${tag})`);
+    await expectWords(field, `Half a thought (${tag})`);
     await expect(field).toBeFocused();
   });
 });

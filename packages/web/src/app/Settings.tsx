@@ -217,7 +217,7 @@ export function SettingsWindow({ section }: { readonly section: Section | "" }) 
   };
 
   return (
-    <WindowOverlay label={t("nav.settings")} onClose={settings.close}>
+    <WindowOverlay label={t("nav.settings")} onClose={settings.close} ownWidth>
       <WindowFrame
         // The heading and the chosen section name the page: the path says only where it is.
         path={<span>{t("nav.settings")}</span>}

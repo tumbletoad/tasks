@@ -5,6 +5,7 @@
 // the same words find, each with what holds it, to open. The results are frozen: a
 // change that could alter what matches shows "Results changed" with Refresh instead of moving
 // rows, and an expired cursor starts the search again by itself.
+import { useTaskRead } from "../task/Tasks.tsx";
 import { ProjectLink } from "../app/project-link.tsx";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -121,8 +122,6 @@ function useFoundLibrary(q: string): FoundLibrary {
 export interface SearchPageProps {
   /** The search as the URL holds it. */
   readonly q: string;
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
 }
 
 /** A project as search finds it: its name, and its brief under it. */
@@ -141,7 +140,7 @@ function FoundProject({ node }: { readonly node: NodeRow }) {
   );
 }
 
-export function SearchPage({ q, task, onExpand }: SearchPageProps) {
+export function SearchPage({ q }: SearchPageProps) {
   const t = useT();
   useTitle(t("nav.search"));
   const query = q.trim();
@@ -163,7 +162,7 @@ export function SearchPage({ q, task, onExpand }: SearchPageProps) {
           </button>
         </p>
       )}
-      <Results key={query} q={query} task={task} onExpand={onExpand} />
+      <Results key={query} q={query} />
     </>
   );
 }
@@ -188,7 +187,7 @@ function firstResult(): HTMLElement | null {
 /** How many frames the results wait for their first row to be drawn before giving up focus. */
 const FOCUS_FRAMES = 10;
 
-function Results({ q, task, onExpand }: ResultsProps) {
+function Results({ q }: ResultsProps) {
   const t = useT();
   const { api, live } = useContext(Session);
   const state = useLive();
@@ -271,6 +270,7 @@ function Results({ q, task, onExpand }: ResultsProps) {
     },
     [open.query, done.query],
   );
+  useTaskRead(onRead);
 
   // What a search finds can depend on the day (due:today, a star, created:-7d, the ranking's
   // stars): on the page's next day it is read again, where the reader is. The answer shown is the
@@ -411,8 +411,8 @@ function Results({ q, task, onExpand }: ResultsProps) {
                     params={{ space: state.space?.id ?? "", project: node.id }}
                     className={rowStyles.row}
                     data-ref={node.id}
-                    onClick={() => {
-                      noteFollowed(node.id);
+                    onClick={(event) => {
+                      noteFollowed(event.currentTarget);
                     }}
                   >
                     <FoundProject node={node} />
@@ -454,9 +454,6 @@ function Results({ q, task, onExpand }: ResultsProps) {
           filter={filter}
           groups={groups}
           empty={ready && nothing && !found.failed ? t("search.none") : undefined}
-          expand={task}
-          onExpand={onExpand}
-          onRead={onRead}
         />
       )}
       {done.state.more && done.state.phase !== "failed" ? (

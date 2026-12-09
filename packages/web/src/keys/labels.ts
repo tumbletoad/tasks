@@ -15,6 +15,7 @@ const NAMED: Readonly<Record<string, MessageId>> = {
   ArrowLeft: "key.left",
   ArrowRight: "key.right",
   " ": "key.space",
+  ContextMenu: "key.menu",
 };
 
 /** The caps of one binding, in the order they are pressed: `["Ctrl", "Shift", "Z"]`. */
@@ -26,6 +27,7 @@ export function useKeyCaps(): (binding: Binding) => string[] {
       const named = NAMED[binding.key];
       return [
         ...(binding.mod === true ? [t(mac ? "key.cmd" : "key.ctrl")] : []),
+        ...(binding.alt === true ? [t(mac ? "key.option" : "key.alt")] : []),
         ...(binding.shift === true ? [t("key.shift")] : []),
         named === undefined
           ? binding.mod === true && binding.key.length === 1

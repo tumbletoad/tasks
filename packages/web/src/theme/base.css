@@ -29,9 +29,49 @@
   --k-calm-fade: cubic-bezier(0.37, 0, 0.63, 1);
   --k-gutter: 48px;
   --k-sidebar: 260px;
-  --k-top: 64px;
+  --k-top: 48px;
+  /* The top row's ends keep clear of the window's own controls, at either end or both, where the
+     system puts them (`titlebar-area-*`); a browser has none. */
+  --k-room-start: max(14px, env(titlebar-area-x, 0px));
+  --k-room-end: max(
+    16px,
+    calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+  );
   /* A scroll bar's width: a column that keeps room for one takes it off its own end padding. */
   --k-bar: 10px;
+}
+
+/*
+ * In the app's window the top row moves the window. The grip (index.html) covers the row from
+ * before the page draws, on every screen; what a person presses, types in or drags, and every
+ * surface that opens over the row, is taken out of it: by its role, or by `data-surface` where it
+ * has none. A browser ignores both.
+ */
+.grip {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--k-top);
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+:where(
+  button,
+  a[href],
+  input,
+  textarea,
+  select,
+  label,
+  [role="separator"],
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="menu"],
+  [role="listbox"],
+  [role="tooltip"],
+  [data-surface]
+) {
+  -webkit-app-region: no-drag;
 }
 
 @media (max-width: 1359px) {

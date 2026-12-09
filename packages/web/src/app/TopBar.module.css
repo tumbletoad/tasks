@@ -1,9 +1,10 @@
+/* The field and its two buttons: the top row's centre column, which centres them (Shell.module.css). */
 .bar {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  container: top-bar / inline-size;
 }
 
 /* The field: at most 440 px, a pill, with its `/` hint. */
@@ -18,7 +19,7 @@
 
 .input {
   width: 100%;
-  height: 36px;
+  height: 32px;
   padding-block: 0;
   padding-inline: 36px 36px;
   border: 1px solid var(--k-line-strong);
@@ -265,6 +266,26 @@
   border-radius: 50%;
   background: var(--k-late);
   content: "";
+}
+
+/* Where the row is short of room (a narrow window, a large scale, the system's controls), Refresh
+   goes first, then the field's `/` hint, so the field keeps room for a title a person can read. The
+   window's least width (apps/desktop/src/title-bar.ts) leaves it that room. A phone's 390 px keeps
+   Refresh beside the side panel's button. */
+@container top-bar (width < 264px) {
+  .refresh {
+    display: none;
+  }
+}
+
+@container top-bar (width < 240px) {
+  .input {
+    padding-inline-end: 12px;
+  }
+
+  .hint {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

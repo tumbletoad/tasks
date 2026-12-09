@@ -16,7 +16,6 @@ import {
   choose,
   picture,
   LINE_END,
-  LINE_START,
   openTask,
   trashFrom,
   promptField,
@@ -24,6 +23,7 @@ import {
   signIn,
   violations,
   watchViolations,
+  expectWords,
 } from "./page.ts";
 import { FAKE_QUESTION } from "./codex-cases.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
@@ -377,7 +377,7 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await page.goto(`${world.origin}/s/${space}/task/${ref}`);
     await showsSpace(page, world.mira.name);
     const back = taskWindow(page, ref);
-    await expect(promptField(back)).toHaveValue(newer, { timeout: SLOW_MS });
+    await expectWords(promptField(back), newer, { timeout: SLOW_MS });
     await expect(back.locator('[data-part="kept-note"]')).toContainText(note);
     await expect(back.locator('[data-part="kept-title"]')).toContainText(typed);
     await expect(back.locator('[data-part="unsaved"] [data-part="unsaved-value"]')).toHaveText(
@@ -864,9 +864,9 @@ test.describe("[A5.trash.e2e.key] Delete on a focused row", () => {
     await titleOf(third).click();
     const composer = promptField(taskWindow(page, third));
     await composer.fill("A note");
-    await composer.press(LINE_START);
     await composer.press("Delete");
-    await expect(composer).toHaveValue(" note");
+    await expectWords(composer, "A note");
+    await expect(rowOf(page, third)).toBeVisible();
     await taskWindow(page, third).locator('[data-part="window-close"]').click();
     await titleOf(third).focus();
     await page.keyboard.press("?");

@@ -17,11 +17,10 @@ import { clockPaused } from "./fixture.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 /**
- * The keys that put a text field's caret at the end or the start of its line, as the browser's
- * own editing binds them on this machine: Firefox on macOS scrolls the page on End and Home.
+ * The key that puts a text field's caret at the end of its line, as the browser's own editing binds
+ * it on this machine: Firefox on macOS scrolls the page on End.
  */
 export const LINE_END = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
-export const LINE_START = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
 
 /** The key that moves focus on to links too: Safari's Tab passes them by default, Option+Tab does not. */
 export const linkTab = (page: Page): string =>
@@ -139,6 +138,33 @@ export const PROMPT_FIELD = '[data-part="composer"]';
 /** The prompt bar's field in `scope`. */
 export function promptField(scope: Page | Locator): Locator {
   return scope.locator(PROMPT_FIELD);
+}
+
+/** The words the prompt bar's `field` holds, exactly: a file's chip as `[](attachment:<slot>)`. */
+function promptWords(field: Locator): Promise<string> {
+  return field.evaluate((root) => {
+    let text = "";
+    const walk = (node: Node) => {
+      if (node instanceof HTMLElement && node.dataset["slot"] !== undefined) {
+        text += `[](attachment:${node.dataset["slot"]})`;
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE) text += node.textContent ?? "";
+      for (const child of node.childNodes) walk(child);
+    };
+    walk(root);
+    return text;
+  });
+}
+
+/** Waits until the prompt bar's `field` holds exactly `words`, or words that match them. */
+export async function expectWords(
+  field: Locator,
+  words: string | RegExp,
+  options: { readonly timeout?: number } = {},
+): Promise<void> {
+  const poll = expect.poll(() => promptWords(field), options);
+  await (typeof words === "string" ? poll.toBe(words) : poll.toMatch(words));
 }
 
 /**
@@ -451,4 +477,39 @@ export async function axeFound(
     },
     { include, rules },
   );
+}
+
+/** The app's window as the page meets it: a bridge that does nothing asked of it here. */
+export function inWindow(): void {
+  Object.assign(globalThis, {
+    ttasksDesktop: {
+      signIn: () => undefined,
+      restart: () => undefined,
+      onOpen: () => undefined,
+      onSettings: () => undefined,
+      onNotOpened: () => () => undefined,
+      scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
+      build: null,
+    },
+  });
+}
+
+/**
+ * The system's controls where `area` says, in CSS pixels: the room the root's rule gives each end of
+ * the row, with these values where the system's `titlebar-area-*` would stand.
+ */
+export async function controlsAt(page: Page, area: { x: number; width: number }): Promise<void> {
+  await page.evaluate((made) => {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+    for (const name of ["--k-room-start", "--k-room-end"]) {
+      const declared = rules
+        .map((rule) => (rule instanceof CSSStyleRule ? rule.style.getPropertyValue(name) : ""))
+        .find((value) => value.includes("titlebar-area"));
+      if (declared === undefined) throw new Error(`no ${name} from titlebar-area-*`);
+      const value = declared
+        .replaceAll(/env\(titlebar-area-x[^)]*\)/g, `${String(made.x)}px`)
+        .replaceAll(/env\(titlebar-area-width[^)]*\)/g, `${String(made.width)}px`);
+      document.documentElement.style.setProperty(name, value);
+    }
+  }, area);
 }

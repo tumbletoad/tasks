@@ -1,8 +1,10 @@
 // The frame every view sits in: the sidebar of views and areas, whose right edge drags its width
-// (SidebarEdge.tsx), the top bar, the status bar for service problems, and the routed view. Views
-// have no heading; the active sidebar item and the tab's title name
-// the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button. Settings opens in a
-// window over whatever is on screen (settings-address.tsx).
+// (SidebarEdge.tsx), the top row, the status bar for service problems, and the routed view. Views
+// have no heading; the active sidebar item and the tab's title name the view. The top row starts
+// over the side menu with its button (StartGroup.tsx), holds the top bar centred over the rest, and
+// ends in a place for the buttons of what shows beside the view. Below 1,024 px the sidebar
+// becomes a drawer behind that button. Settings opens in a window over whatever is on screen
+// (settings-address.tsx).
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
@@ -15,10 +17,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf, viewOf, windowOver } from "../keys/keymap.ts";
+import { actionOf, is, viewOf, windowOver } from "../keys/keymap.ts";
 import { arrive, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
@@ -26,14 +28,15 @@ import { ClosedArrival } from "./closed.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
-import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
-import { valueOf, windowShown } from "../window/address.ts";
+import { valueOf, windowShown, windowTask } from "../window/address.ts";
+import { useTaskWindow } from "../window/history.ts";
 import { ProjectAt } from "./ProjectWindow.tsx";
 import { settingsOf } from "./settings-address.tsx";
 import { staleWay } from "./stale.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { useLive } from "../store/hooks.ts";
 import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
@@ -41,7 +44,10 @@ import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
+import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
 import { Tips } from "./Tips.tsx";
+import { PanelContext } from "../panel/context.ts";
+import { PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
 import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
 import { TopBar } from "./TopBar.tsx";
@@ -56,12 +62,13 @@ const styles = classes(css, [
   "drawerBody",
   "drawerLinks",
   "frame",
+  "end",
   "line",
   "main",
-  "menu",
   "overlay",
   "sidebar",
   "skip",
+  "start",
   "top",
 ]);
 
@@ -84,6 +91,11 @@ export function Shell({ space }: { readonly space: string }) {
   const toastHandle = useRef<ToastHandle | undefined>(undefined);
   const plain = useRef(0);
   const [drawer, setDrawer] = useState(false);
+  const [menuHidden, setMenuHidden] = useSideMenuHidden();
+  const toggleSideMenu = useCallback(() => {
+    if (menuIsDrawer()) setDrawer((open) => !open);
+    else setMenuHidden((hidden) => !hidden);
+  }, [setMenuHidden]);
   // Archived in the sidebar, open or folded: the side menu and the drawer show the same.
   const [shelf, setShelf] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -92,8 +104,55 @@ export function Shell({ space }: { readonly space: string }) {
   const router = useRouter();
   const side = useRef<HTMLElement>(null);
   const { singleKeys } = useMachine();
-  const sidebar = useSidebarWidth();
-  const [resizing, setResizing] = useState(false);
+  const panel = usePanelHost(space, !menuHidden && !menuIsDrawer());
+  const panelNow = useRef(panel);
+  panelNow.current = panel;
+  // The side menu gives way to the panel beside the list.
+  const sidebar = useSidebarWidth(panel.mode === "beside" ? panel.width : 0);
+  // The panel's button and key: shown, the focus goes into it; hidden, back to the list.
+  const togglePanel = useCallback(() => {
+    const now = panelNow.current;
+    if (now.mode === "hidden") {
+      now.moves.setOpen(true);
+      now.enter();
+      return;
+    }
+    const inside = (document.activeElement?.closest("aside[data-panel]") ?? null) !== null;
+    now.moves.setOpen(false);
+    if (inside) now.toList();
+  }, []);
+  // Going to a view, also the one on screen, gives it back.
+  const toView = useCallback(() => {
+    panelNow.current.leave();
+  }, []);
+  // The windows and their dim stand over the main view: the panel beside it stays lit.
+  const aside = panel.mode === "beside" ? panel.width : 0;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--k-aside", `${String(aside)}px`);
+    return () => {
+      root.style.removeProperty("--k-aside");
+    };
+  }, [aside]);
+  // The dim reaches over the top bar up to the slot at its end, which stays lit with the panel.
+  const slot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = slot.current;
+    const bar = end?.parentElement;
+    if (end === null || bar === null || bar === undefined) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const room = parseFloat(getComputedStyle(end).marginInlineEnd) || 0;
+      root.style.setProperty("--k-top-end", `${String(end.offsetWidth + room)}px`);
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(end);
+    watch.observe(bar);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--k-top-end");
+    };
+  }, []);
   const sheetControl = useMemo(
     () => ({
       open: () => {
@@ -103,6 +162,12 @@ export function Shell({ space }: { readonly space: string }) {
     [],
   );
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const pathBefore = useRef(path);
+  useEffect(() => {
+    if (pathBefore.current === path) return;
+    pathBefore.current = path;
+    toView();
+  }, [path, toView]);
   // The one window the address shows, of those the shell holds: Settings or a routine's.
   const shown = useRouterState({ select: (s) => windowShown(s.location) });
   const welcomed = useRouterState({ select: (s) => s.location.state.welcomed === true });
@@ -115,6 +180,8 @@ export function Shell({ space }: { readonly space: string }) {
   const project = useRouterState({
     select: (s) => valueOf(s.location.search as Record<string, unknown>, "project"),
   });
+  const task = useRouterState({ select: (s) => windowTask(s.location, space) });
+  const onExpand = useTaskWindow();
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;
   const endedNow = useRef(ended);
@@ -205,6 +272,16 @@ export function Shell({ space }: { readonly space: string }) {
     const onKey = (event: KeyboardEvent) => {
       const waited = wait.take();
       if (event.defaultPrevented) return;
+      // The drawer is a dialog, where the page's keys wait: its own key closes it.
+      if (
+        is(event, "side-menu") &&
+        event.target instanceof Element &&
+        event.target.closest("[data-drawer]") !== null
+      ) {
+        event.preventDefault();
+        setDrawer(false);
+        return;
+      }
       // A window over the page holds the person's work: `g` waits until it closes.
       const go = windowOver() ? undefined : actionOf(event, "go", singleKeys, waited);
       const action = go === undefined ? actionOf(event, "page", singleKeys) : undefined;
@@ -214,11 +291,17 @@ export function Shell({ space }: { readonly space: string }) {
       }
       if (endedNow.current && action !== "sheet") return;
       const view = viewOf(go);
+      if (view !== undefined) toView();
       if (go === "go") wait.start(event.key);
       else if (go === "go-projects") {
-        // Below 1,024 px the side menu is the drawer's: it opens on its projects.
+        // A hidden side menu shows; below 1,024 px the menu is the drawer's: it opens on its projects.
         if (side.current?.checkVisibility() === true) projectTarget(side.current)?.focus();
-        else {
+        else if (!menuIsDrawer()) {
+          setMenuHidden(false);
+          requestAnimationFrame(() => {
+            projectTarget(side.current)?.focus();
+          });
+        } else {
           setDrawer(true);
           requestAnimationFrame(() => {
             projectTarget(document.querySelector("[data-drawer]"))?.focus();
@@ -236,13 +319,29 @@ export function Shell({ space }: { readonly space: string }) {
           void router.navigate({ href: to.href });
         }
       }
-      // The top field is behind a window: it waits until the window closes.
-      else if ((action === "new" || action === "search") && windowOver()) return;
-      else if (action === "undo") void edits.undo();
+      // The top field and the panel are behind a window: they wait until the window closes.
+      else if (
+        (action === "new" ||
+          action === "search" ||
+          action === "panel" ||
+          action === "panel-wide") &&
+        windowOver()
+      )
+        return;
+      else if (action === "panel") togglePanel();
+      else if (action === "panel-wide") {
+        const now = panelNow.current;
+        if (now.mode === "hidden" || now.state.tabs.length === 0) return;
+        now.moves.setWide(!now.state.wide);
+      } else if (action === "undo") void edits.undo();
       else if (action === "redo") void edits.redo();
       else if (action === "new") askField({ kind: "new" });
       else if (action === "search") askField({ kind: "search" });
       else if (action === "sheet") setSheet(true);
+      else if (action === "side-menu") toggleSideMenu();
+      // The window has no browser to go back: a browser tab's own keys do it there.
+      else if (action === "back" && desktop !== undefined) history.back();
+      else if (action === "forward" && desktop !== undefined) history.forward();
       else if (!toList(event)) return;
       event.preventDefault();
     };
@@ -253,7 +352,7 @@ export function Shell({ space }: { readonly space: string }) {
       window.removeEventListener("pointerdown", onPointer, true);
       wait.stop();
     };
-  }, [edits, singleKeys, router, space]);
+  }, [edits, singleKeys, router, space, setMenuHidden, toggleSideMenu, togglePanel, toView]);
   // A page that changes by other means (a key, a link in the page) closes the drawer too.
   useEffect(() => {
     setDrawer(false);
@@ -272,130 +371,169 @@ export function Shell({ space }: { readonly space: string }) {
   }, [path]);
 
   let content: ReactNode;
+  // A task's window stands over a view: none while the page shows none.
+  let over = false;
   if (showsNothing(state)) {
     content = <NotShown space={space} copy={live.copy} gone={state.gone} />;
   } else if (state.phase === "starting" || state.phase === "connecting") {
     content = <p className={styles.line}>{t("app.starting")}</p>;
   } else {
     content = <Outlet />;
+    over = true;
   }
 
   return (
     <ToastContext.Provider value={say}>
       <ClosedArrival />
-      <SheetContext.Provider value={sheetControl}>
-        <Going.Provider value={going}>
-          <div
-            className={styles.frame}
-            data-phase={state.phase}
-            data-welcomed={welcomed || undefined}
-            data-going={going || undefined}
-            data-resizing={resizing || undefined}
-            style={{ "--k-sidebar": `${String(sidebar.width)}px` } as CSSProperties}
-          >
-            {/* Focus moves without following the link: a `#main` entry would not hold the search the
+      <PanelContext value={panel}>
+        <Tasks task={over ? task : undefined} onExpand={onExpand} page={path}>
+          <SheetContext.Provider value={sheetControl}>
+            <Going.Provider value={going}>
+              <div
+                className={styles.frame}
+                data-phase={state.phase}
+                data-welcomed={welcomed || undefined}
+                data-going={going || undefined}
+                data-menu={menuHidden ? "hidden" : undefined}
+                data-panel={panel.mode === "hidden" ? undefined : panel.mode}
+                data-panel-fits={panel.fits || undefined}
+                data-desktop={desktop === undefined ? undefined : ""}
+                style={
+                  {
+                    "--k-sidebar": `${String(sidebar.width)}px`,
+                    "--k-panel": `${String(panel.width)}px`,
+                  } as CSSProperties
+                }
+              >
+                {/* Focus moves without following the link: a `#main` entry would not hold the search the
               tab's entry holds (route.ts). */}
-            <a
-              className={styles.skip}
-              href="#main"
-              onClick={(event) => {
-                event.preventDefault();
-                // To the list's row, where j and k work; a view without rows takes it whole.
-                if (!reachList()) document.getElementById("main")?.focus();
-              }}
-            >
-              {t("app.skip")}
-            </a>
-            <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
-              <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
-              <SidebarEdge sidebar={sidebar} onDragging={setResizing} />
-            </nav>
-            <div className={styles.column}>
-              <header className={styles.top}>
-                <Button
-                  className={styles.menu}
-                  aria-label={t("nav.menu")}
-                  onPress={() => {
-                    setDrawer(true);
+                <a
+                  className={styles.skip}
+                  href="#main"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    // To the list's row, where j and k work; a view without rows takes it whole.
+                    if (!reachList()) document.getElementById("main")?.focus();
                   }}
                 >
-                  <MenuIcon />
-                </Button>
-                <TopBar
-                  space={space}
-                  live={(state.phase === "live" || state.phase === "offline") && !ended}
-                  ended={ended}
-                />
-              </header>
-              {state.stale ? <StaleBar /> : null}
-              {/* A page of an older build is refused by the service, which runs: it is not offline. */}
-              {state.phase === "offline" && !state.stale ? (
-                <div className={styles.bar} data-tone="late" role="status">
-                  <span>{t("app.offline")}</span>
-                  {/* The window signs in again: a service that moved to another port is found. */}
-                  {desktop === undefined ? null : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        desktop?.signIn();
-                      }}
-                    >
-                      {t("app.reconnect")}
-                    </button>
-                  )}
-                </div>
-              ) : null}
-              {state.installed !== undefined && !state.stale ? (
-                <div className={styles.bar} role="status" data-part="installed">
-                  {t("app.installed", {
-                    version: state.installed.version,
-                    running: state.installed.running,
-                  })}
-                </div>
-              ) : null}
-              <SpaceBar state={state} />
-              <main id="main" tabIndex={-1} className={styles.main} data-as-of={shownAsOf}>
-                {content}
-              </main>
-            </div>
-            <ModalOverlay
-              ref={dimMotion}
-              className={styles.overlay}
-              isOpen={drawer}
-              onOpenChange={setDrawer}
-              isDismissable
-            >
-              <Modal className={styles.drawer}>
-                <Dialog className={styles.drawerBody} aria-label={t("nav.label")} data-drawer="">
-                  {/* A link closes the drawer, also the one to the view already on screen. */}
-                  <div
-                    className={styles.drawerLinks}
-                    onClick={(event) => {
-                      if ((event.target as Element).closest("a[href]") !== null) setDrawer(false);
-                    }}
+                  {t("app.skip")}
+                </a>
+                <StartGroup menuHidden={menuHidden} drawer={drawer} onSideMenu={toggleSideMenu} />
+                <nav
+                  ref={side}
+                  className={styles.sidebar}
+                  aria-label={t("nav.label")}
+                  onClick={(event) => {
+                    if ((event.target as Element).closest("a[href]") !== null) toView();
+                  }}
+                >
+                  <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                  <SidebarEdge sidebar={sidebar} />
+                </nav>
+                <div className={styles.column}>
+                  <header className={styles.top}>
+                    <TopBar
+                      space={space}
+                      live={(state.phase === "live" || state.phase === "offline") && !ended}
+                      ended={ended}
+                    />
+                    <div ref={slot} className={styles.end} data-slot="top-end">
+                      <PanelButtons host={panel} onToggle={togglePanel} />
+                    </div>
+                  </header>
+                  {state.stale ? <StaleBar /> : null}
+                  {/* A page of an older build is refused by the service, which runs: it is not offline. */}
+                  {state.phase === "offline" && !state.stale ? (
+                    <div className={styles.bar} data-tone="late" role="status">
+                      <span>{t("app.offline")}</span>
+                      {/* The window signs in again: a service that moved to another port is found. */}
+                      {desktop === undefined ? null : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            desktop?.signIn();
+                          }}
+                        >
+                          {t("app.reconnect")}
+                        </button>
+                      )}
+                    </div>
+                  ) : null}
+                  {state.installed !== undefined && !state.stale ? (
+                    <div className={styles.bar} role="status" data-part="installed">
+                      {t("app.installed", {
+                        version: state.installed.version,
+                        running: state.installed.running,
+                      })}
+                    </div>
+                  ) : null}
+                  <SpaceBar state={state} />
+                  <main
+                    id="main"
+                    tabIndex={-1}
+                    className={styles.main}
+                    data-as-of={shownAsOf}
+                    // A panel in the view's place leaves the view where it was, out of reach.
+                    inert={panel.mode === "cover"}
                   >
-                    <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
-                  </div>
-                </Dialog>
-              </Modal>
-            </ModalOverlay>
-            {shown === "settings" ? (
-              <SettingsWindow section={settings ?? ""} />
-            ) : shown === "routine" && routine !== undefined ? (
-              <RoutineAt routineRef={routine} />
-            ) : shown === "project" && project !== undefined ? (
-              <ProjectAt id={project} />
-            ) : null}
-            <Toast
-              toast={ended ? withoutAction(toast) : toast}
-              onDone={done}
-              handle={toastHandle}
-            />
-            <Sheet isOpen={sheet} onOpenChange={setSheet} />
-            <Tips />
-          </div>
-        </Going.Provider>
-      </SheetContext.Provider>
+                    {content}
+                  </main>
+                </div>
+                <SidePanel host={panel} />
+                <ModalOverlay
+                  ref={dimMotion}
+                  className={styles.overlay}
+                  isOpen={drawer}
+                  onOpenChange={setDrawer}
+                  isDismissable
+                >
+                  <Modal className={styles.drawer}>
+                    <Dialog
+                      className={styles.drawerBody}
+                      aria-label={t("nav.label")}
+                      data-drawer=""
+                    >
+                      <div className={styles.start}>
+                        <SideMenuButton
+                          expanded
+                          onPress={() => {
+                            setDrawer(false);
+                          }}
+                        />
+                      </div>
+                      {/* A link closes the drawer, also the one to the view already on screen. */}
+                      <div
+                        className={styles.drawerLinks}
+                        onClick={(event) => {
+                          if ((event.target as Element).closest("a[href]") === null) return;
+                          setDrawer(false);
+                          toView();
+                        }}
+                      >
+                        <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
+                      </div>
+                    </Dialog>
+                  </Modal>
+                </ModalOverlay>
+                {shown === "settings" ? (
+                  <SettingsWindow section={settings ?? ""} />
+                ) : shown === "routine" && routine !== undefined ? (
+                  <RoutineAt routineRef={routine} />
+                ) : shown === "project" && project !== undefined ? (
+                  <ProjectAt id={project} />
+                ) : null}
+                <Toast
+                  toast={ended ? withoutAction(toast) : toast}
+                  onDone={done}
+                  handle={toastHandle}
+                />
+                <Sheet isOpen={sheet} onOpenChange={setSheet} />
+                <Tips />
+              </div>
+            </Going.Provider>
+          </SheetContext.Provider>
+        </Tasks>
+      </PanelContext>
     </ToastContext.Provider>
   );
 }

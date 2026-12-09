@@ -26,7 +26,8 @@ import { placeTitles } from "../task/place.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { onKept } from "../kept.ts";
 import { whoWords } from "../actor.ts";
-import { letGo, useUnsent } from "../unsent.ts";
+import { letGo, readDraftFiles, useUnsent } from "../unsent.ts";
+import { readable } from "../files/attach.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
 import { TrashedRoutines } from "../routine/TrashedRoutines.tsx";
@@ -65,13 +66,7 @@ const AHEAD = "0px 0px 100% 0px";
 /** Typing in the find field reads once the person pauses this long. */
 const FIND_MS = 250;
 
-export interface TrashProps {
-  /** The task the URL holds expanded. */
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}
-
-export function TrashPage({ task, onExpand }: TrashProps) {
+export function TrashPage() {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
@@ -108,14 +103,7 @@ export function TrashPage({ task, onExpand }: TrashProps) {
         }}
       />
       {/* Another search is another query: it starts at its top. */}
-      <TrashList
-        key={q}
-        q={q}
-        task={task}
-        onExpand={onExpand}
-        others={routines === true || pages === true}
-        onSettled={settle}
-      />
+      <TrashList key={q} q={q} others={routines === true || pages === true} onSettled={settle} />
       <TrashedRoutines q={q} onRows={setRoutines} />
       <TrashedPages q={q} onRows={setPages} />
       <UnsentWords hidden={!settled} />
@@ -151,11 +139,9 @@ function whereOf(row: TrashedRow, nodes: Nodes, t: Translate): string {
 
 function TrashList({
   q,
-  task,
-  onExpand,
   others,
   onSettled,
-}: TrashProps & {
+}: {
   readonly q: string;
   readonly others: boolean;
   readonly onSettled: () => void;
@@ -277,8 +263,6 @@ function TrashList({
             ? undefined
             : t(q === "" ? "view.empty.trash" : "trash.noMatch")
         }
-        expand={task}
-        onExpand={onExpand}
         beneath={beneath}
       />
       {!served ? (
@@ -456,11 +440,13 @@ function UnsentWords({ hidden }: { readonly hidden: boolean }) {
   const shown = words.filter((word) => where.has(word.task) && !known.has(word.task));
   if (hidden || shown.length === 0) return null;
   const textOf = (word: (typeof shown)[number]): string =>
-    word.kind !== "edit"
-      ? word.text
-      : typeof word.shown === "string"
-        ? word.shown
-        : sayMsg(t, word.shown);
+    word.kind === "draft"
+      ? readable(word.text, readDraftFiles(space, word.task))
+      : word.kind !== "edit"
+        ? word.text
+        : typeof word.shown === "string"
+          ? word.shown
+          : sayMsg(t, word.shown);
   return (
     <section className={styles.unsent} aria-label={t("trash.unsent")}>
       <h2 className={list.line}>{t("trash.unsent")}</h2>

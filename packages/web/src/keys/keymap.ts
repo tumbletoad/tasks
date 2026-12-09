@@ -28,6 +28,8 @@ export interface Binding {
   readonly mod?: true;
   /** With Shift. A character never says so: the character typed is what counts. */
   readonly shift?: true;
+  /** With Alt (Option on macOS). */
+  readonly alt?: true;
   /** Pressed while this key waits: `t` after `g`. */
   readonly after?: string;
 }
@@ -68,6 +70,14 @@ const GO_TO = VIEWS.map((view) => ({
   label: VIEW_LABEL[view],
 }));
 
+/**
+ * Back and Forward as this system's browsers have them: Cmd+[ and Cmd+] on macOS, Alt and an arrow
+ * elsewhere.
+ */
+const MAC = isMac();
+const BACK: Binding = MAC ? { key: "[", mod: true } : { key: "ArrowLeft", alt: true };
+const FORWARD: Binding = MAC ? { key: "]", mod: true } : { key: "ArrowRight", alt: true };
+
 export const KEYMAP = [
   { id: "new", scope: "page", keys: [{ key: "n" }], label: "keys.new" },
   {
@@ -90,6 +100,31 @@ export const KEYMAP = [
   },
   { id: "message", scope: "page", keys: [{ key: "F6" }], label: "keys.message", inFields: true },
   { id: "close", scope: "page", keys: [{ key: "Escape" }], label: "keys.close", inFields: true },
+  {
+    id: "side-menu",
+    scope: "page",
+    keys: [{ key: "b", mod: true }],
+    label: "keys.sideMenu",
+    inFields: true,
+  },
+  // T3 Code's keys for its right panel: Ctrl+Alt (Cmd+Option on macOS) and a letter.
+  {
+    id: "panel",
+    scope: "page",
+    keys: [{ key: "b", mod: true, alt: true }],
+    label: "keys.panel",
+    inFields: true,
+  },
+  {
+    id: "panel-wide",
+    scope: "page",
+    keys: [{ key: "e", mod: true, alt: true }],
+    label: "keys.panelWide",
+    inFields: true,
+  },
+  // From a text field too, as a browser's keys go back from one.
+  { id: "back", scope: "page", keys: [BACK], label: "keys.back", inFields: true },
+  { id: "forward", scope: "page", keys: [FORWARD], label: "keys.forward", inFields: true },
 
   { id: "next", scope: "list", keys: [{ key: "j" }, { key: "ArrowDown" }], label: "keys.next" },
   {
@@ -105,6 +140,19 @@ export const KEYMAP = [
   // The title is a button: the browser opens and closes the task on Enter and Space.
   { id: "expand", scope: "list", keys: [{ key: "Enter" }, { key: " " }], label: "keys.expand" },
   { id: "rename", scope: "list", keys: [{ key: "F2" }], label: "keys.rename" },
+  {
+    id: "open-in-panel",
+    scope: "list",
+    keys: [{ key: "Enter", mod: true }],
+    label: "keys.openInPanel",
+  },
+  // The row's menu, as a right click opens it: Windows' and Linux's keys for a context menu.
+  {
+    id: "menu",
+    scope: "list",
+    keys: [{ key: "F10", shift: true }, { key: "ContextMenu" }],
+    label: "keys.menu",
+  },
   // A Mac's keyboard has no Delete key: Cmd+Backspace is its Finder's.
   {
     id: "trash",
@@ -169,11 +217,13 @@ export const viewOf = (id: ActionId | undefined): View | undefined =>
 
 /** A single key: one character typed without Ctrl, Cmd or Alt. */
 export const isSingle = (binding: Binding): boolean =>
-  binding.mod !== true && binding.key.length === 1 && binding.key !== " ";
+  binding.mod !== true && binding.alt !== true && binding.key.length === 1 && binding.key !== " ";
 
 /** What a key press is, as the map reads it (a DOM KeyboardEvent, or a test's object). */
 export interface KeyPress {
   readonly key: string;
+  /** The physical key: `KeyB` whatever the layout types there. */
+  readonly code?: string;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly altKey: boolean;
@@ -184,14 +234,46 @@ export interface KeyPress {
   getModifierState?(key: string): boolean;
 }
 
+/** Whether `press` is a key of an input method's composition (229: Chromium's "Process"). */
+export const composing = (press: KeyPress): boolean =>
+  press.isComposing === true || press.keyCode === 229;
+
+/**
+ * Whether `press` holds the command key: Ctrl, or Cmd alone on macOS, where Control and a letter
+ * edit text (Control+B moves the caret back a character). AltGr reports Ctrl and Alt on Windows: it
+ * types characters, it is not a command. Every key with Ctrl in it asks this.
+ */
+export function commandHeld(
+  press: Pick<KeyPress, "ctrlKey" | "metaKey" | "getModifierState">,
+): boolean {
+  if (press.getModifierState?.("AltGraph") === true) return false;
+  return MAC ? press.metaKey : press.ctrlKey || press.metaKey;
+}
+
+/**
+ * Whether `press` is `binding`, a letter with Ctrl and Alt (Cmd and Option on macOS). A layout that
+ * types a character on the letter's key with them (Option+B is ∫) still gives the key, except in a
+ * field outside macOS, where Ctrl+Alt is how such a layout types it (é on Ctrl+Alt+E).
+ */
+function matchesModAlt(press: KeyPress, binding: Binding, field: boolean): boolean {
+  if (!commandHeld(press) || !press.altKey || (MAC && press.ctrlKey)) return false;
+  if ((binding.shift === true) !== press.shiftKey) return false;
+  const key = press.key.toLowerCase();
+  if (key === binding.key) return true;
+  const typed = press.key.length === 1 && !/^[a-z]$/u.test(key);
+  return typed && press.code === `Key${binding.key.toUpperCase()}` && (MAC || !field);
+}
+
 /** Whether `press` is `binding`. */
-function matches(press: KeyPress, binding: Binding): boolean {
-  // AltGr reports Ctrl and Alt on Windows: it types characters, it is not a command.
+function matches(press: KeyPress, binding: Binding, field: boolean): boolean {
+  if (binding.mod === true && binding.alt === true) return matchesModAlt(press, binding, field);
   const altGr = press.getModifierState?.("AltGraph") === true;
-  const mod = !altGr && (press.ctrlKey || press.metaKey);
+  const mod = commandHeld(press);
+  // On macOS a press with Control is no command.
   const alt = !altGr && press.altKey;
-  if (isSingle(binding)) return !mod && !alt && press.key === binding.key;
-  if ((binding.mod === true) !== mod || alt) return false;
+  const control = MAC && press.ctrlKey;
+  if (isSingle(binding)) return !mod && !alt && !control && press.key === binding.key;
+  if (control || (binding.mod === true) !== mod || (binding.alt === true) !== alt) return false;
   if ((binding.shift === true) !== press.shiftKey) return false;
   return binding.mod === true
     ? press.key.toLowerCase() === binding.key.toLowerCase()
@@ -242,8 +324,7 @@ export function actionOf(
   singleKeys: boolean,
   after?: string,
 ): ActionId | undefined {
-  // An input method's composition: the key is the composition's (229: Chromium's "Process").
-  if (press.isComposing === true || press.keyCode === 229) return undefined;
+  if (composing(press)) return undefined;
   const modal = inModal(press.target);
   if ((scope === "page" || scope === "go") && modal) return undefined;
   const field = modal || inField(press.target);
@@ -251,7 +332,7 @@ export function actionOf(
     if (action.scope !== scope) continue;
     for (const binding of action.keys) {
       if (binding.after !== undefined && binding.after !== after) continue;
-      if (!matches(press, binding)) continue;
+      if (!matches(press, binding, field)) continue;
       if (isSingle(binding) && (!singleKeys || field)) continue;
       if (field && action.inFields !== true) continue;
       return action.id as ActionId;
@@ -265,9 +346,9 @@ export function actionOf(
  * answers inside itself, such as Escape closing what is open.
  */
 export function is(press: KeyPress, id: ActionId): boolean {
-  if (press.isComposing === true || press.keyCode === 229) return false;
+  if (composing(press)) return false;
   const action = (KEYMAP as readonly KeyAction[]).find((a) => a.id === id);
-  return action?.keys.some((binding) => matches(press, binding)) ?? false;
+  return action?.keys.some((binding) => matches(press, binding, inField(press.target))) ?? false;
 }
 
 /** The actions a view offers: the page's, and those of the parts it shows. */
@@ -294,6 +375,7 @@ export function ariaKeys(bindings: readonly Binding[], mac: boolean): string | u
   const parts = bindings.map((binding) =>
     [
       ...(binding.mod === true ? [mac ? "Meta" : "Control"] : []),
+      ...(binding.alt === true ? ["Alt"] : []),
       ...(binding.shift === true ? ["Shift"] : []),
       named[binding.key] ??
         (binding.mod === true && binding.key.length === 1

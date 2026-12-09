@@ -28,6 +28,7 @@ import { NotSent, Unanswered } from "../edit/calls.ts";
 import unsaved from "../edit/Unsaved.module.css";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
+import { commandHeld } from "../keys/keymap.ts";
 import { EyeIcon, PencilIcon } from "../row/icons.tsx";
 import {
   keepRefusedText,
@@ -398,7 +399,7 @@ export function TextEditor({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
     const saves = paragraphs
-      ? event.ctrlKey || event.metaKey
+      ? commandHeld(event)
       : !event.shiftKey && event.target === field.current;
     if (event.key === "Enter" && saves) {
       event.preventDefault();

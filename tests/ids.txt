@@ -25,6 +25,7 @@ A1.3.16.prefs.read
 A1.3.16.prefs.registry
 A1.5.attachments.asked
 A1.5.attachments.backup
+A1.5.attachments.bar.e2e
 A1.5.attachments.bridge
 A1.5.attachments.clients
 A1.5.attachments.doctor
@@ -330,6 +331,7 @@ A2.desktop.menu
 A2.desktop.own-install
 A2.desktop.scale
 A2.desktop.theme
+A2.desktop.title-bar
 A2.desktop.window-rules
 A2.desktop.windows-exe
 A2.files.rename-when-free
@@ -693,6 +695,7 @@ A5.3.3.e2e.owner-screens
 A5.3.3.e2e.sidebar-folds
 A5.3.3.e2e.sidebar-foot
 A5.3.3.e2e.sidebar-width
+A5.3.3.e2e.top-row
 A5.3.3.e2e.ways-out
 A5.3.3.web.folds
 A5.3.3.web.landing
@@ -800,6 +803,7 @@ A5.routines.e2e
 A5.routines.e2e.agent
 A5.routines.e2e.agent-activity
 A5.routines.e2e.refresh
+A5.routines.e2e.undo
 A5.routines.e2e.window
 A5.routines.store
 A5.routines.today
@@ -810,7 +814,12 @@ A5.routines.web.new
 A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
+A5.row-menu.e2e
+A5.row-menu.web.browser
+A5.row-menu.web.entries
+A5.row-menu.web.keys
 A5.source.detach
+A5.steps.web.kept
 A5.task.changes.web.read
 A5.task.changes.web.thread
 A5.text.add.e2e
@@ -865,6 +874,7 @@ A7.3.12.e2e.sidebar-fixed
 A7.3.12.e2e.use-here
 A7.3.12.found.page
 A7.3.12.found.place
+A7.3.12.frame.web.focus
 A7.3.12.launch.e2e.left-out
 A7.3.12.m5-01.e2e.add-once
 A7.3.12.m5-01.e2e.space-per-tab
@@ -939,6 +949,10 @@ A7.3.12.new-task.e2e.draft
 A7.3.12.new-task.e2e.screens
 A7.3.12.page.close
 A7.3.12.page.close.runs
+A7.3.12.panel.e2e
+A7.3.12.panel.keys
+A7.3.12.panel.web.kept
+A7.3.12.panel.web.layout
 A7.3.12.project-window.e2e
 A7.3.12.request.e2e.screens
 A7.3.12.request.e2e.thread
@@ -951,6 +965,7 @@ A7.3.12.settings.e2e.restore
 A7.3.12.settings.e2e.scale
 A7.3.12.settings.find
 A7.3.12.welcome.e2e.tempo
+A7.3.12.window-width.e2e
 A7.3.14.m6-11.e2e.pack
 A7.3.18.6.accept.parts
 A7.3.18.6.manifest-check
@@ -1019,6 +1034,7 @@ M6.page.last-agents
 M6.page.open-choice
 M6.page.open-folder-question
 M6.page.open-once
+M6.page.prompt-editor.e2e
 M6.page.prompt-field
 M6.page.run-as-typed
 M6.page.run-continue
