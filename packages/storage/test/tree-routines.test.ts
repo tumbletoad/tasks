@@ -477,6 +477,18 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     expect(routine(id)["rule"]).toBe("FREQ=WEEKLY;BYDAY=TU");
   });
 
+  test("a schedule an agent changed since keeps the person's Undo, even when the open time is the same", () => {
+    const id = chore();
+    ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=MO,TU" }));
+    ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=MO" }, { who: fx.agent }));
+    expect(open(id)).toEqual({ due_date: "2026-12-07", due_at: null });
+    expect(send("undo", {})).toMatchObject({
+      status: "unchanged",
+      result: { kept: { work: [{ by: { kind: "agent", label: "agent:codex" } }] } },
+    });
+    expect(routine(id)["rule"]).toBe("FREQ=WEEKLY;BYDAY=MO");
+  });
+
   test("a change that moves only the open time is no step: Undo takes back the change before it", () => {
     const id = chore();
     ok(send("routine.set", { routine: id, title: "Water the ferns" }));
