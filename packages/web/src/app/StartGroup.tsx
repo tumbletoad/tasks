@@ -21,6 +21,7 @@ import { useKeyLabel } from "../keys/labels.ts";
 import { classes } from "./css.ts";
 import { NextIcon, PreviousIcon, SideMenuIcon } from "./Icons.tsx";
 import css from "./Shell.module.css";
+import { useViewportWidth } from "./viewport.ts";
 
 const styles = classes(css, ["start", "startButton"]);
 
@@ -35,18 +36,11 @@ export function useSideMenuHidden(): readonly [boolean, Dispatch<SetStateAction<
   return [hidden, setHidden] as const;
 }
 
-const WIDE = "(min-width: 1024px)";
+/** The narrowest window that docks the side menu (Shell.module.css). */
+const DOCKS = 1024;
 
 /** Whether the menu is a drawer: the window is narrower than the side menu's layout. */
-export const menuIsDrawer = () => !window.matchMedia(WIDE).matches;
-
-const subscribeWidth = (onChange: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener("change", onChange);
-  return () => {
-    query.removeEventListener("change", onChange);
-  };
-};
+export const menuIsDrawer = () => window.innerWidth < DOCKS;
 
 // The window's own history: the Navigation API, which the window's engine has.
 const subscribeHistory = (onChange: () => void) => {
@@ -84,7 +78,7 @@ export function StartGroup({
   readonly onSideMenu: () => void;
 }) {
   const t = useT();
-  const expanded = useSyncExternalStore(subscribeWidth, menuIsDrawer) ? drawer : !menuHidden;
+  const expanded = useViewportWidth() < DOCKS ? drawer : !menuHidden;
   const keyed = useKeyed();
   const side = keyed("side-menu", t("nav.sideMenu"));
   return (
