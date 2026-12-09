@@ -28,6 +28,8 @@ export interface Binding {
   readonly mod?: true;
   /** With Shift. A character never says so: the character typed is what counts. */
   readonly shift?: true;
+  /** With Alt (Option on macOS). */
+  readonly alt?: true;
   /** Pressed while this key waits: `t` after `g`. */
   readonly after?: string;
 }
@@ -68,6 +70,14 @@ const GO_TO = VIEWS.map((view) => ({
   label: VIEW_LABEL[view],
 }));
 
+/**
+ * Back and Forward as this system's browsers have them: Cmd+[ and Cmd+] on macOS, Alt and an arrow
+ * elsewhere.
+ */
+const MAC = isMac();
+const BACK: Binding = MAC ? { key: "[", mod: true } : { key: "ArrowLeft", alt: true };
+const FORWARD: Binding = MAC ? { key: "]", mod: true } : { key: "ArrowRight", alt: true };
+
 export const KEYMAP = [
   { id: "new", scope: "page", keys: [{ key: "n" }], label: "keys.new" },
   {
@@ -90,6 +100,16 @@ export const KEYMAP = [
   },
   { id: "message", scope: "page", keys: [{ key: "F6" }], label: "keys.message", inFields: true },
   { id: "close", scope: "page", keys: [{ key: "Escape" }], label: "keys.close", inFields: true },
+  {
+    id: "side-menu",
+    scope: "page",
+    keys: [{ key: "b", mod: true }],
+    label: "keys.sideMenu",
+    inFields: true,
+  },
+  // From a text field too, as a browser's keys go back from one.
+  { id: "back", scope: "page", keys: [BACK], label: "keys.back", inFields: true },
+  { id: "forward", scope: "page", keys: [FORWARD], label: "keys.forward", inFields: true },
 
   { id: "next", scope: "list", keys: [{ key: "j" }, { key: "ArrowDown" }], label: "keys.next" },
   {
@@ -176,7 +196,7 @@ export const viewOf = (id: ActionId | undefined): View | undefined =>
 
 /** A single key: one character typed without Ctrl, Cmd or Alt. */
 export const isSingle = (binding: Binding): boolean =>
-  binding.mod !== true && binding.key.length === 1 && binding.key !== " ";
+  binding.mod !== true && binding.alt !== true && binding.key.length === 1 && binding.key !== " ";
 
 /** What a key press is, as the map reads it (a DOM KeyboardEvent, or a test's object). */
 export interface KeyPress {
@@ -195,10 +215,13 @@ export interface KeyPress {
 function matches(press: KeyPress, binding: Binding): boolean {
   // AltGr reports Ctrl and Alt on Windows: it types characters, it is not a command.
   const altGr = press.getModifierState?.("AltGraph") === true;
-  const mod = !altGr && (press.ctrlKey || press.metaKey);
+  // On macOS the command key is Cmd alone: Control and a letter edit text there (Control+B moves the
+  // caret back a character), so a press with Control is no command.
+  const mod = !altGr && (MAC ? press.metaKey : press.ctrlKey || press.metaKey);
   const alt = !altGr && press.altKey;
-  if (isSingle(binding)) return !mod && !alt && press.key === binding.key;
-  if ((binding.mod === true) !== mod || alt) return false;
+  const control = MAC && press.ctrlKey;
+  if (isSingle(binding)) return !mod && !alt && !control && press.key === binding.key;
+  if (control || (binding.mod === true) !== mod || (binding.alt === true) !== alt) return false;
   if ((binding.shift === true) !== press.shiftKey) return false;
   return binding.mod === true
     ? press.key.toLowerCase() === binding.key.toLowerCase()
@@ -301,6 +324,7 @@ export function ariaKeys(bindings: readonly Binding[], mac: boolean): string | u
   const parts = bindings.map((binding) =>
     [
       ...(binding.mod === true ? [mac ? "Meta" : "Control"] : []),
+      ...(binding.alt === true ? ["Alt"] : []),
       ...(binding.shift === true ? ["Shift"] : []),
       named[binding.key] ??
         (binding.mod === true && binding.key.length === 1

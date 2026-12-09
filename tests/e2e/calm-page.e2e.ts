@@ -47,7 +47,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await first.getByRole("checkbox").click();
     await expect(first).toHaveCount(0, { timeout: SLOW_MS });
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(before);
 
     // From its window, closed by Escape, and Ctrl+Z.
@@ -60,7 +60,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await page.locator("main").focus();
     await expect(first).toHaveCount(0, { timeout: SLOW_MS });
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(before);
 
     await page.reload();
@@ -96,7 +96,7 @@ test.describe("[A7.calm.page.e2e] The page does not move under the person", () =
     await expect(dentist).toHaveCount(0, { timeout: SLOW_MS });
     const next = row("Return the library books").locator('[data-part="title"]');
     await next.focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => order(page), { timeout: SLOW_MS }).toEqual(before);
     await expect(next).toBeFocused();
   });

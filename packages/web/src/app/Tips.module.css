@@ -13,6 +13,8 @@
   line-height: 1.125rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
+  /* A click on the label reaches what is under it (Tips.tsx). */
+  pointer-events: none;
 }
 
 .tip[data-placed="false"] {

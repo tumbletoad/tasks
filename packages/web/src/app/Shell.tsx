@@ -1,8 +1,10 @@
 // The frame every view sits in: the sidebar of views and areas, whose right edge drags its width
-// (SidebarEdge.tsx), the top bar, the status bar for service problems, and the routed view. Views
-// have no heading; the active sidebar item and the tab's title name
-// the view. Below 1,024 px the sidebar becomes a drawer behind a Menu button. Settings opens in a
-// window over whatever is on screen (settings-address.tsx).
+// (SidebarEdge.tsx), the top row, the status bar for service problems, and the routed view. Views
+// have no heading; the active sidebar item and the tab's title name the view. The top row starts
+// over the side menu with its button (StartGroup.tsx), holds the top bar centred over the rest, and
+// ends in a place for the buttons of what shows beside the view. Below 1,024 px the sidebar
+// becomes a drawer behind that button. Settings opens in a window over whatever is on screen
+// (settings-address.tsx).
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useCallback,
@@ -15,10 +17,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Button, Dialog, Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
-import { actionOf, viewOf, windowOver } from "../keys/keymap.ts";
+import { actionOf, is, viewOf, windowOver } from "../keys/keymap.ts";
 import { arrive, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
@@ -26,7 +28,6 @@ import { ClosedArrival } from "./closed.tsx";
 import { askField } from "./field.ts";
 import { ToastContext, type SayHow, type ToastAction } from "./frame.ts";
 import { Toast, type Shown, type ToastHandle } from "./Toast.tsx";
-import { MenuIcon } from "./Icons.tsx";
 import { SettingsWindow } from "./Settings.tsx";
 import { routineOf } from "../routine/address.ts";
 import { RoutineAt } from "../routine/RoutineCard.tsx";
@@ -43,6 +44,7 @@ import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
 import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
 import { SpaceBar } from "./SpaceBar.tsx";
+import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
 import { Tips } from "./Tips.tsx";
 import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
@@ -58,12 +60,13 @@ const styles = classes(css, [
   "drawerBody",
   "drawerLinks",
   "frame",
+  "end",
   "line",
   "main",
-  "menu",
   "overlay",
   "sidebar",
   "skip",
+  "start",
   "top",
 ]);
 
@@ -86,6 +89,11 @@ export function Shell({ space }: { readonly space: string }) {
   const toastHandle = useRef<ToastHandle | undefined>(undefined);
   const plain = useRef(0);
   const [drawer, setDrawer] = useState(false);
+  const [menuHidden, setMenuHidden] = useSideMenuHidden();
+  const toggleSideMenu = useCallback(() => {
+    if (menuIsDrawer()) setDrawer((open) => !open);
+    else setMenuHidden((hidden) => !hidden);
+  }, [setMenuHidden]);
   // Archived in the sidebar, open or folded: the side menu and the drawer show the same.
   const [shelf, setShelf] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -209,6 +217,16 @@ export function Shell({ space }: { readonly space: string }) {
     const onKey = (event: KeyboardEvent) => {
       const waited = wait.take();
       if (event.defaultPrevented) return;
+      // The drawer is a dialog, where the page's keys wait: its own key closes it.
+      if (
+        is(event, "side-menu") &&
+        event.target instanceof Element &&
+        event.target.closest("[data-drawer]") !== null
+      ) {
+        event.preventDefault();
+        setDrawer(false);
+        return;
+      }
       // A window over the page holds the person's work: `g` waits until it closes.
       const go = windowOver() ? undefined : actionOf(event, "go", singleKeys, waited);
       const action = go === undefined ? actionOf(event, "page", singleKeys) : undefined;
@@ -220,9 +238,14 @@ export function Shell({ space }: { readonly space: string }) {
       const view = viewOf(go);
       if (go === "go") wait.start(event.key);
       else if (go === "go-projects") {
-        // Below 1,024 px the side menu is the drawer's: it opens on its projects.
+        // A hidden side menu shows; below 1,024 px the menu is the drawer's: it opens on its projects.
         if (side.current?.checkVisibility() === true) projectTarget(side.current)?.focus();
-        else {
+        else if (!menuIsDrawer()) {
+          setMenuHidden(false);
+          requestAnimationFrame(() => {
+            projectTarget(side.current)?.focus();
+          });
+        } else {
           setDrawer(true);
           requestAnimationFrame(() => {
             projectTarget(document.querySelector("[data-drawer]"))?.focus();
@@ -247,6 +270,10 @@ export function Shell({ space }: { readonly space: string }) {
       else if (action === "new") askField({ kind: "new" });
       else if (action === "search") askField({ kind: "search" });
       else if (action === "sheet") setSheet(true);
+      else if (action === "side-menu") toggleSideMenu();
+      // The window has no browser to go back: a browser tab's own keys do it there.
+      else if (action === "back" && desktop !== undefined) history.back();
+      else if (action === "forward" && desktop !== undefined) history.forward();
       else if (!toList(event)) return;
       event.preventDefault();
     };
@@ -257,7 +284,7 @@ export function Shell({ space }: { readonly space: string }) {
       window.removeEventListener("pointerdown", onPointer, true);
       wait.stop();
     };
-  }, [edits, singleKeys, router, space]);
+  }, [edits, singleKeys, router, space, setMenuHidden, toggleSideMenu]);
   // A page that changes by other means (a key, a link in the page) closes the drawer too.
   useEffect(() => {
     setDrawer(false);
@@ -299,6 +326,8 @@ export function Shell({ space }: { readonly space: string }) {
               data-welcomed={welcomed || undefined}
               data-going={going || undefined}
               data-resizing={resizing || undefined}
+              data-menu={menuHidden ? "hidden" : undefined}
+              data-desktop={desktop === undefined ? undefined : ""}
               style={{ "--k-sidebar": `${String(sidebar.width)}px` } as CSSProperties}
             >
               {/* Focus moves without following the link: a `#main` entry would not hold the search the
@@ -314,26 +343,20 @@ export function Shell({ space }: { readonly space: string }) {
               >
                 {t("app.skip")}
               </a>
+              <StartGroup menuHidden={menuHidden} drawer={drawer} onSideMenu={toggleSideMenu} />
               <nav ref={side} className={styles.sidebar} aria-label={t("nav.label")}>
                 <Sidebar space={space} shelfOpen={shelf} onShelf={setShelf} />
                 <SidebarEdge sidebar={sidebar} onDragging={setResizing} />
               </nav>
               <div className={styles.column}>
                 <header className={styles.top}>
-                  <Button
-                    className={styles.menu}
-                    aria-label={t("nav.menu")}
-                    onPress={() => {
-                      setDrawer(true);
-                    }}
-                  >
-                    <MenuIcon />
-                  </Button>
                   <TopBar
                     space={space}
                     live={(state.phase === "live" || state.phase === "offline") && !ended}
                     ended={ended}
                   />
+                  {/* The buttons of what shows beside the view go here. */}
+                  <div className={styles.end} data-slot="top-end" />
                 </header>
                 {state.stale ? <StaleBar /> : null}
                 {/* A page of an older build is refused by the service, which runs: it is not offline. */}
@@ -375,6 +398,14 @@ export function Shell({ space }: { readonly space: string }) {
               >
                 <Modal className={styles.drawer}>
                   <Dialog className={styles.drawerBody} aria-label={t("nav.label")} data-drawer="">
+                    <div className={styles.start}>
+                      <SideMenuButton
+                        expanded
+                        onPress={() => {
+                          setDrawer(false);
+                        }}
+                      />
+                    </div>
                     {/* A link closes the drawer, also the one to the view already on screen. */}
                     <div
                       className={styles.drawerLinks}
