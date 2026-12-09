@@ -84,6 +84,10 @@ function browserMenu(event: globalThis.MouseEvent): boolean {
   const target = event.target;
   if (!(target instanceof Element)) return true;
   if (target.closest("input, textarea, select, [contenteditable], a[href]") !== null) return true;
+  return selected(target);
+}
+
+function selected(target: Element): boolean {
   const selection = window.getSelection();
   if (selection === null || selection.isCollapsed) return false;
   for (let i = 0; i < selection.rangeCount; i += 1) {
@@ -101,6 +105,9 @@ let closeShown: (() => void) | undefined;
  */
 export function useRowMenu(home: RefObject<HTMLElement | null>) {
   const [at, setAt] = useState<MenuAt | undefined>(undefined);
+  // Whether the browser's menu applies, judged as the button went down: Safari selects the word
+  // under a right click before the menu's event, and that selection is not the person's.
+  const pressed = useRef<boolean | undefined>(undefined);
   const close = useCallback(() => {
     setAt(undefined);
   }, []);
@@ -116,11 +123,19 @@ export function useRowMenu(home: RefObject<HTMLElement | null>) {
       "data-menu": at === undefined ? undefined : "",
       // A right button held on text selects a word in some browsers: not when the menu is ours.
       onMouseDown: (event: MouseEvent<HTMLElement>) => {
-        if (event.button === 2 && !browserMenu(event.nativeEvent)) event.preventDefault();
+        // A Control-click is a right click on a Mac.
+        if (event.button !== 2 && !event.ctrlKey) return;
+        pressed.current = browserMenu(event.nativeEvent);
+        if (event.button === 2 && !pressed.current) event.preventDefault();
       },
       onContextMenu: (event: MouseEvent<HTMLElement>) => {
-        if (browserMenu(event.nativeEvent)) return;
+        const browser = pressed.current ?? browserMenu(event.nativeEvent);
+        pressed.current = undefined;
+        if (browser) return;
         event.preventDefault();
+        if (event.target instanceof Element && selected(event.target)) {
+          window.getSelection()?.removeAllRanges();
+        }
         open(event.currentTarget, event.clientX);
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
