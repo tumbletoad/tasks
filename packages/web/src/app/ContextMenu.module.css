@@ -1,0 +1,45 @@
+/* The trigger a row's menu needs, which a person never sees: the menu opens at the pointer. */
+.anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* A line between the menu's groups. */
+.line {
+  height: 1px;
+  margin: 4px 8px;
+  border: 0;
+  background: var(--k-line);
+}
+
+/* A fact's value beside its name, as its chip shows it. */
+.value {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  color: var(--k-muted);
+}
+
+.more {
+  display: grid;
+  flex: none;
+  width: 16px;
+  margin-inline-start: -8px;
+  color: var(--k-muted);
+  rotate: -90deg;
+}
+
+.more svg,
+.check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.check {
+  display: grid;
+  flex: none;
+  width: 16px;
+  margin-inline-start: auto;
+  color: var(--k-accent);
+}

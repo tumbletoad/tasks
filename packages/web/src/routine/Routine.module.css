@@ -318,3 +318,10 @@
 .lines > .preview:empty {
   display: none;
 }
+
+/* The row whose menu is open, marked as a task's row is, without moving what is in it. */
+.item[data-menu] {
+  border-radius: 8px;
+  background: var(--k-hover);
+  box-shadow: 0 0 0 6px var(--k-hover);
+}
