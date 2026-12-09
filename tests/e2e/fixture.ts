@@ -239,6 +239,11 @@ export const test = base.extend<
   // page asks again on a timer) is rejected then, and that failed whichever test ran next.
   context: async ({ context }, use, info) => {
     stillOnTheClock(context);
+    // Firefox hands a file chooser to Playwright in two processes: the page tells Playwright, then
+    // the browser asks whether to open its own. A wait for the chooser that ends between the two
+    // leaves the browser's own chooser open, and that input takes no press again. A listener for
+    // the page's whole life keeps every chooser with Playwright.
+    context.on("page", (page) => page.on("filechooser", () => undefined));
     const timeline = await PageTimeline.watch(context);
     await use(context);
     // A file's tests share its worlds: a write the page sent and the test did not wait for is

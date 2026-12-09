@@ -726,13 +726,13 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     const composer = promptField(window);
     await composer.click();
     await page.keyboard.type("Two notes");
-    // The page's picker is caught once the browser has heard the wait: a key press, unlike a click,
-    // reaches the page at once, so the wait starts a step before it.
-    const chooser = page.waitForEvent("filechooser");
     await page.keyboard.press("Tab");
     await expect(window.locator('[data-part="attach"]')).toBeFocused();
-    await page.keyboard.press("Enter");
-    await (await chooser).setFiles([textFile("first.txt", "one"), textFile("second.txt", "two")]);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.keyboard.press("Enter"),
+    ]);
+    await chooser.setFiles([textFile("first.txt", "one"), textFile("second.txt", "two")]);
     await uploaded(window, 2);
     // From the field back to the files: each cross is a stop of its own.
     await composer.focus();
