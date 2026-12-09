@@ -15,6 +15,7 @@ const NAMED: Readonly<Record<string, MessageId>> = {
   ArrowLeft: "key.left",
   ArrowRight: "key.right",
   " ": "key.space",
+  ContextMenu: "key.menu",
 };
 
 /** The caps of one binding, in the order they are pressed: `["Ctrl", "Shift", "Z"]`. */

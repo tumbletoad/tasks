@@ -5,7 +5,7 @@
 // is one by this check's own predicate. Making them one rule would change which commit a warning
 // names; the two stay as they are. Its statements run on a reader whose `tasks`, `notes` and
 // others may be views, so the tree's own tables are named `main.`.
-import { undoRule, type KindRows } from "../undo-rule.ts";
+import { ROUTINE_ROWS, undoRule, type KindRows } from "../undo-rule.ts";
 
 /** The kind of the node change row `a` is of. */
 const kindOf = (a: string): string => `(SELECT kind FROM main.nodes WHERE id = ${a}.entity_id)`;
@@ -98,6 +98,7 @@ const KINDS: KindRows = {
     "WHERE d.seq = c.seq AND d.entity = 'nodes' AND d.field = 'kind' AND d.entity_id = c.node_id " +
     "AND (c.entity IN ('routines', 'runs') OR (c.entity = 'tasks' " +
     "AND c.field IN ('due', 'planned_for', 'inbox'))))",
+  routine: ROUTINE_ROWS,
 };
 
 const RULE = undoRule(KINDS);

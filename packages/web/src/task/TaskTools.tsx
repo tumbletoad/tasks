@@ -46,6 +46,8 @@ export interface Opener {
   readonly held: (instance: Instance) => string | undefined;
   /** It opens a second session: the app runs the task here, or that was asked and not answered. */
   readonly another: (instance: Instance) => boolean;
+  /** What Open in `instance` is called: Open in it, or Open another in it. */
+  readonly name: (instance: Instance) => string;
   /** Whether the app opens or runs the task here now. */
   readonly state: (instance: Instance) => BusyTileState;
 }
@@ -109,6 +111,8 @@ export function useOpener({
     list,
     first,
     open,
+    name: (instance) =>
+      t(another(instance) ? "composer.openAnother" : "row.openIn", { label: instance.label }),
     openFirst: () => {
       if (first === undefined) {
         say(t("composer.noAgent"));
@@ -145,14 +149,12 @@ export function TaskTools({
   // A space that cannot open tasks yet offers neither Open nor Copy, and a task in the Trash
   // neither until it is restored.
   const launches = useServes("launch/busy") && task.deleted_at === undefined;
-  const { first, list, held, another, open } = opener;
+  const { first, list, held, another, open, name } = opener;
   /** Why `instance` refused its last Open here, as its button and its menu item say it. */
   const refused = (instance: Instance): string | undefined => {
     const why = cannot.get(instance.key);
     return why === undefined ? undefined : t("composer.refused", { why });
   };
-  const name = (instance: Instance) =>
-    t(another(instance) ? "composer.openAnother" : "row.openIn", { label: instance.label });
   const tip = (instance: Instance) =>
     held(instance) ??
     refused(instance) ??

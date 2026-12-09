@@ -801,6 +801,7 @@ A5.routines.e2e
 A5.routines.e2e.agent
 A5.routines.e2e.agent-activity
 A5.routines.e2e.refresh
+A5.routines.e2e.undo
 A5.routines.e2e.window
 A5.routines.store
 A5.routines.today
@@ -811,6 +812,10 @@ A5.routines.web.new
 A5.routines.web.places
 A5.routines.web.schedule-words
 A5.routines.web.schedule-words-same
+A5.row-menu.e2e
+A5.row-menu.web.browser
+A5.row-menu.web.entries
+A5.row-menu.web.keys
 A5.source.detach
 A5.task.changes.web.read
 A5.task.changes.web.thread
