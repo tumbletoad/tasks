@@ -427,7 +427,9 @@
     display: none;
   }
 
+  /* As tall as the thread: the frame scrolls, and the foot follows the thread's end. */
   .main {
+    min-height: auto;
     overflow: visible;
     padding: 8px 16px 20px 52px;
   }

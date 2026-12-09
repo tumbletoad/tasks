@@ -156,22 +156,28 @@ async function filed(world: World, tag: string): Promise<string> {
 const noteWith = (window: Locator, text: string): Locator =>
   window.locator('[data-entry="note"]').filter({ hasText: text });
 
-/** Whether every picture in `scope` has been drawn. */
-const drawn = (scope: Locator) =>
-  expect
+/**
+ * Brings `scope` into view and waits until every picture in it is drawn: each preview holds its
+ * picture, read once it came near the screen, and every picture there has loaded.
+ */
+async function drawn(scope: Locator): Promise<void> {
+  await scope.scrollIntoViewIfNeeded();
+  await expect
     .poll(
       () =>
-        scope
-          .locator("img")
-          .evaluateAll((all) =>
-            all.every(
-              (img) =>
-                (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0,
-            ),
-          ),
+        scope.evaluate((root) => {
+          const loaded = (img: HTMLImageElement | null) =>
+            img !== null && img.complete && img.naturalWidth > 0;
+          return (
+            [...root.querySelectorAll("figure")].every((figure) =>
+              loaded(figure.querySelector("img")),
+            ) && [...root.querySelectorAll("img")].every(loaded)
+          );
+        }),
       { timeout: SLOW_MS },
     )
     .toBe(true);
+}
 
 async function opened(page: Page, world: World, ref: string): Promise<Locator> {
   await signIn(page, world, `/s/${world.mira.id}/task/${ref}`);
@@ -265,8 +271,7 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
         const lost = noteWith(window, "And the log from Tuesday.");
         await lost.getByRole("button", { name: /^Save app\.log/ }).click();
         await expect(lost.locator("[data-lost]")).toHaveCount(1);
-        await drawn(window);
-        await noteWith(window, "The sketch").scrollIntoViewIfNeeded();
+        await drawn(noteWith(window, "The sketch"));
         await picture(shot, `files-${theme}-1440.png`);
         expect(await axeFound(shot), `axe in ${theme}`).toEqual([]);
         await noteWith(window, "The sketch")
@@ -285,8 +290,24 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(scroll, "horizontal scroll at 390 px").toBeLessThanOrEqual(0);
-        await noteWith(window, "The board as it is today").scrollIntoViewIfNeeded();
+        await drawn(noteWith(window, "The board as it is today"));
         await picture(shot, `files-${theme}-390.png`);
+        // At the thread's end the last note stands above the composer, not under it.
+        const ends = await noteWith(window, "And the log from Tuesday.").evaluate((last) => {
+          const field = last.closest('[role="dialog"]')?.querySelector("textarea");
+          let frame = field?.parentElement ?? null;
+          while (frame !== null && getComputedStyle(frame).overflowY !== "auto") {
+            frame = frame.parentElement;
+          }
+          frame?.scrollTo({ top: frame.scrollHeight });
+          return {
+            last: last.getBoundingClientRect().bottom,
+            composer: field?.getBoundingClientRect().top ?? 0,
+          };
+        });
+        expect(ends.last, "the last note ends above the composer").toBeLessThanOrEqual(
+          ends.composer,
+        );
         expect(await axeFound(shot), `axe in ${theme} at 390 px`).toEqual([]);
       } finally {
         await context.close();
