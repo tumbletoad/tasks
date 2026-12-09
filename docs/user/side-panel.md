@@ -24,15 +24,18 @@ its tabs, and what you typed in them.
 
 ## Tabs
 
-Click a tab to show what it holds. Close it with its ×, a middle click, or Delete. Right-click a
-tab, or press Shift+F10 on it, for **Open as a window** (a page, Activity or Agents: **Open in the
-main view**), **Close** and **Close the others**. The same button stands in the header above what
-the tab shows; Activity and Agents have no header, as their tab names them. What you typed goes
-along, and the panel shows the tab you last opened it from again.
+Click a tab to show what it holds. Activity and Agents come back as you left them, at the same
+lines and the same row, until you reload the page. Close a tab with its ×, a middle click, or
+Delete. Right-click a tab, or press Shift+F10 on it, for **Open as a window** (a page, Activity or
+Agents: **Open in the main view**), **Close** and **Close the others**. The same button stands in
+the header above what the tab shows; Activity and Agents have no header, as their tab names them.
+What you typed goes along, and the panel shows the tab you last opened it from again.
 
 Clicking a task or a routine in the list opens its window as usual. For the one the panel already
 shows, its tab answers instead and the focus goes into it. Esc in the panel, or closing a tab,
-takes you back to the list, onto the row of what the tab held when the list shows it.
+takes you back to the list, onto the row of what the tab held when the list shows it. Where the
+panel stands in the list's place, closing a tab shows the next one, and the list comes back with
+the last.
 
 Something that no longer exists keeps its tab, which says so. A task that becomes a routine, or a
 routine that stops repeating, stays in its tab.

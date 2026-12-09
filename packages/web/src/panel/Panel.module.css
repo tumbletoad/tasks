@@ -209,6 +209,19 @@
   outline: none;
 }
 
+/* A tab's body. One kept drawn while another is shown keeps its place and scroll, out of sight. */
+.pane {
+  display: grid;
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.pane[inert] {
+  visibility: hidden;
+}
+
 .frame {
   border-radius: 0;
   animation: arrive var(--k-quick) var(--k-quick-ease);
@@ -229,9 +242,9 @@
   padding: 20px 24px 48px 56px;
 }
 
-/* A view under the tabs: the main view's gutter, clear of the tabs' line. */
+/* A view under the tabs: the panel's gutter, as a task's, clear of the tabs' line. */
 .view {
-  padding: 12px var(--k-gutter) 48px;
+  padding: 12px 16px 48px;
 }
 
 /* The focus a view takes as its tab is shown: Tab goes on to its first row. */

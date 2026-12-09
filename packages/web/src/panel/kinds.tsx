@@ -47,6 +47,11 @@ export interface PanelKind {
     | { readonly main: (space: string, ref: string) => string };
   /** Focuses its row in the main view; false when the main view shows none. */
   readonly toRow?: (ref: string, item: Item | undefined) => boolean;
+  /**
+   * Its body stays drawn, hidden, while another tab is shown, so the person comes back to the lines
+   * and the row they left: a view, whose place is all its own.
+   */
+  readonly kept?: true;
 }
 
 /** Focuses the main view's element that `selector` finds; false when there is none. */
@@ -187,6 +192,7 @@ function viewKind(view: keyof typeof VIEWS): PanelKind {
       );
     },
     outside: { main: (space) => `/s/${space}/${view}` },
+    kept: true,
   };
 }
 

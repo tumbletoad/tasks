@@ -11,6 +11,7 @@
 import {
   memo,
   useContext,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -30,6 +31,7 @@ import { agentMarker } from "../task/runs.ts";
 import { placeFact, sourceFacts } from "../task/sources.ts";
 import { AppMark } from "../app/AppMark.tsx";
 import { useRowMenu } from "../app/ContextMenu.tsx";
+import { paneOf } from "../list/reach.ts";
 import { classes } from "../app/css.ts";
 import { readOnly, type RowActions } from "./actions.ts";
 import { tileClick, type BusyOf } from "./launch.ts";
@@ -295,7 +297,11 @@ export function focusAfter(from: HTMLElement, leaving: ReadonlySet<string> = new
   };
   const next =
     titles.slice(at + 1).find(open) ?? titles.slice(0, Math.max(at, 0)).reverse().find(open);
-  (next ?? document.getElementById("main"))?.focus({ preventScroll: true });
+  // The list's pane: the panel's tab keeps the focus, at its view's start where it has one.
+  const pane = paneOf(from);
+  (next ?? pane?.querySelector<HTMLElement>("[data-panel-focus]") ?? pane)?.focus({
+    preventScroll: true,
+  });
 }
 
 /**
@@ -394,7 +400,8 @@ function RowView({
           ...whoWords(leaving.by, instances, t),
           time: formatInstant(leaving.at ?? 0, ctx.clock, { timeStyle: "short" }),
         });
-  const described = `row-${task.id}-desc`;
+  // Its own: the same task can stand in two lists, the main view's and the side panel's.
+  const described = useId();
   const tipOf = (priority: RowModel["priority"]) => {
     const tip = priorityTip(priority);
     return tip === undefined ? undefined : sayMsg(t, tip);

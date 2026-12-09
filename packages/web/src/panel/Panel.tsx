@@ -1,8 +1,9 @@
 // The side panel: tasks a person keeps beside the list, each a tab, one shown. It stands below the
 // top bar at the page's end, its width the person's (dragged at its divider), until the list would
 // have less than its own room: then it takes the main view's place, as it does when maximised.
-// Only the shown tab's task is drawn: what is typed in it is kept for the task (unsent.ts), so a
-// tab that goes and comes back finds it. It never animates its width; what it shows fades in.
+// Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left.
+// What is typed in a task is kept for the task (unsent.ts), so a tab that goes and comes back finds
+// it. It never animates its width; what it shows fades in.
 //
 // The tabs are text, the shown one in ink over the accent's line. Arrows move between them, Enter
 // shows one, Delete closes it, and its menu (a right click, Shift+F10) offers Open as a window (or
@@ -59,9 +60,13 @@ const styles = classes(css, [
   "close",
   "line",
   "body",
+  "pane",
   "empty",
 ]);
 const shell = classes(shellCss, ["startButton"]);
+
+/** What a hidden tab's body reads of its thing: its tab shows the shown one's only. */
+const ignore = (): void => undefined;
 
 /** Where the panel stands in a page `viewport` wide, and how wide it is beside the main view. */
 export function panelLayout(
@@ -262,7 +267,8 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         frame = requestAnimationFrame(find);
         return;
       }
-      const within = body.current;
+      const within =
+        body.current?.querySelector<HTMLElement>(":scope > [data-pane]") ?? body.current;
       const active = document.activeElement;
       if (within !== null && active !== within && within.contains(active)) return;
       const heading = within?.querySelector<HTMLElement>(
@@ -319,7 +325,8 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   }, [host.backAsked, toMain]);
   const outside = useOutside(host);
   if (mode === "hidden") return null;
-  const Body = shown === undefined ? undefined : KINDS[shown.kind].Body;
+  // The shown tab's body, and those of kinds kept drawn while hidden, each in its own pane.
+  const drawn = state.tabs.filter((tab) => tab === shown || KINDS[tab.kind].kept === true);
   return (
     <aside
       className={styles.panel}
@@ -362,22 +369,34 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         aria-label={shown?.title ?? t("panel.label")}
         data-part="panel-body"
       >
-        {shown === undefined || Body === undefined ? (
+        {shown === undefined ? (
           <p className={styles.empty} data-part="panel-empty">
             {t("panel.empty", { mod: isMac() ? "⌘" : "Ctrl" })}
           </p>
-        ) : (
-          <InPanel value={shown}>
-            <Body
-              key={`${shown.kind}:${shown.ref}`}
-              tab={shown}
-              onRead={onRead}
-              out={() => {
-                outside(shown);
-              }}
-            />
-          </InPanel>
-        )}
+        ) : null}
+        {drawn.map((tab) => {
+          const Body = KINDS[tab.kind].Body;
+          const here = tab === shown;
+          return (
+            <div
+              key={`${tab.kind}:${tab.ref}`}
+              className={styles.pane}
+              tabIndex={-1}
+              data-pane={here ? "" : undefined}
+              inert={!here}
+            >
+              <InPanel value={tab}>
+                <Body
+                  tab={tab}
+                  onRead={here ? onRead : ignore}
+                  out={() => {
+                    outside(tab);
+                  }}
+                />
+              </InPanel>
+            </div>
+          );
+        })}
       </div>
     </aside>
   );
@@ -508,11 +527,20 @@ function Tab({
       active === document.body ||
       button.current?.closest("aside")?.contains(active) === true;
     moves.close(tab.ref);
-    if (inside) {
-      requestAnimationFrame(() => {
-        focusBack(tab, item);
-      });
+    if (!inside) return;
+    // Standing in the main view's place, the panel keeps the focus while a tab is left, and gives
+    // the main view back with the last.
+    if (host.mode === "cover") {
+      if (host.state.tabs.length > 1) host.enter();
+      else {
+        host.leave();
+        host.back();
+      }
+      return;
     }
+    requestAnimationFrame(() => {
+      focusBack(tab, item);
+    });
   };
   return (
     <div

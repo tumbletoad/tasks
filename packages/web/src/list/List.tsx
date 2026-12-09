@@ -547,9 +547,10 @@ export function List({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    const line = target.closest("[data-row-line]");
-    // A text field in the row (the title being edited) keeps its keys (keymap.ts).
-    const action = line === null ? undefined : actionOf(event.nativeEvent, "list", singleKeys);
+    // Anywhere in a row, a question's button included; a text field in it (the title being
+    // edited) keeps its keys (keymap.ts).
+    const row = target.closest("[data-key]");
+    const action = row === null ? undefined : actionOf(event.nativeEvent, "list", singleKeys);
     const move = action === undefined ? undefined : MOVES[action];
     const from = current === undefined ? undefined : index.get(current);
     if (from === undefined) return;
