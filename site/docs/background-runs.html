@@ -56,12 +56,14 @@ effect: the settings check names it as a key it does not know.</p>
 <li>Open the task&#39;s window.</li>
 <li>Type what you want done in <strong>Add a note or ask an agent</strong>. Left empty, the agent works on the
 task as it stands.</li>
-<li>Press <strong>Run</strong> beside the field, or Ctrl+Enter.</li>
+<li>Press <strong>Run</strong> beside the field. Ctrl+Enter runs what you typed; with the field empty it starts
+nothing, so a run on the whole task is always the button&#39;s.</li>
 </ol>
-<p>The chip beside <strong>Run</strong> names the agent, its model and its reasoning. Click it to choose the app,
-the model and its level of reasoning, Fast and Ultracode where the model offers them, and what the
-run may do. <strong>Default model</strong> and <strong>Default</strong> leave the choice to the app. A choice holds while
-the window is open, and a run makes it the task&#39;s.</p>
+<p>The chip beside <strong>Run</strong> names the agent, its model and its reasoning, and <strong>Edits only</strong> or <strong>Read
+only</strong> when the run has less than full access. Click it to choose the app, the model and its level
+of reasoning, Fast and Ultracode where the model offers them, and what the run may do. <strong>Default
+model</strong> and <strong>Default</strong> leave the choice to the app, without Fast or Ultracode. Your choice is kept
+with the task in this browser, as a draft is, until a run takes it.</p>
 <p>Until you choose, Run uses the app, model, level, options and access the task&#39;s last run used,
 else those of the space&#39;s last run. A model or an option the app no longer offers falls back to
 its default. A finished task runs nothing: <strong>Reopen</strong> it beside its status first. A project&#39;s
@@ -83,7 +85,7 @@ no time limit ends a run.</p>
 <p>The run&#39;s answer shows in the task&#39;s notes and log, under a line that names the model it ran on,
 and Fast, Ultracode or a narrower access when the run had them. A run that needs you stops with
 its question: type your answer under it and press <strong>Reply</strong>, and the agent works on with it in a
-new run, with the same model, options and access. When its conversation can be picked up,
+new run, with the same model and options, and the narrower of its access and the chip&#39;s. When its conversation can be picked up,
 <strong>Continue in Claude Code</strong> opens it in a terminal instead; for a run that still works, <strong>Stop and
 continue</strong> does both.</p>
 <p>A restart of TTasks&#39;s service, also for an update, ends the runs that work. An update waits for
