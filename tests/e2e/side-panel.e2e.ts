@@ -234,10 +234,9 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     tree: world,
   }) => {
     await watchViolations(page);
-    const tree = await worktop(page, world, 1920);
-    const quote = await ownTask(world, tree, "Ask the joiner about the corner");
-    const mark = await ownTask(world, tree, "Mark the sink cut-out");
-    await expect(title(page, mark)).toBeVisible({ timeout: SLOW_MS });
+    const quote = await ownTask(world, treeOf(world), "Ask the joiner about the corner");
+    const mark = await ownTask(world, treeOf(world), "Mark the sink cut-out");
+    await worktop(page, world, 1920);
 
     // Dock: from the window to the panel, with what was typed.
     await title(page, quote).click();
@@ -471,10 +470,9 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     tree: world,
   }) => {
     await watchViolations(page);
+    const top = await ownTask(world, treeOf(world), "Seal the worktop");
+    const step = await ownTask(world, treeOf(world), "Buy a spirit level", top);
     const tree = await worktop(page, world, 1920);
-    const top = await ownTask(world, tree, "Seal the worktop");
-    const step = await ownTask(world, tree, "Buy a spirit level", top);
-    await expect(title(page, top)).toBeVisible({ timeout: SLOW_MS });
 
     // The subtask docked beside the list, its parent in a window: its link follows there.
     await title(page, top).click();
@@ -511,8 +509,8 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     tree: world,
   }) => {
     await watchViolations(page);
+    const ref = await ownTask(world, treeOf(world), "Oil the oak sample");
     const tree = await worktop(page, world, 1920);
-    const ref = await ownTask(world, tree, "Oil the oak sample");
     const shown = await intoPanel(page, ref);
     const asOf = async () =>
       ((await world.op(tree.id, "task.get", { task: ref })) as { as_of: string }).as_of;
