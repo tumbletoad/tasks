@@ -1,13 +1,14 @@
-// The side panel: tasks kept beside the list as tabs, in Chromium and Firefox. The ways in (a
-// click with the command key, its Enter, the row's menu, the top bar's button and keys), the tabs,
-// a window over the main view with the panel lit beside it, Dock and "Open as a window", the
-// narrow window where the panel takes the view's place, and nothing typed lost on the way.
+// The side panel: tasks kept beside the list as tabs. The ways in (a click with the command key,
+// its Enter, the row's menu, the top bar's button and keys), the tabs, a window over the main view
+// with the panel lit beside it, Dock and "Open as a window", the narrow window where the panel
+// takes the view's place, and nothing typed lost on the way.
 // Pictures in Sumi and Washi at 1,920 and 1,280 px and a narrow window. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   atRest,
   eachTheme,
+  expectWords,
   picture,
   promptField,
   showsSpace,
@@ -76,7 +77,7 @@ async function typeNote(scope: Locator, text: string): Promise<void> {
   const field = promptField(scope);
   await field.click();
   await field.pressSequentially(text);
-  await expect(field).toContainText(text);
+  await expectWords(field, text);
 }
 
 /** Pictures of the page in both themes at each width, at rest. */
@@ -211,7 +212,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(window).toHaveCount(0);
     const docked = shownTask(page, tree.quote.ref);
     await expect(docked).toBeVisible({ timeout: SLOW_MS });
-    await expect(promptField(docked)).toContainText("Ask about the corner");
+    await expectWords(promptField(docked), "Ask about the corner");
     await expect(heading(docked)).toBeFocused();
 
     // A tab switch, with a new subtask's title half typed in the other tab.
@@ -219,26 +220,64 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await measure.locator('[data-part="step-add"]').click();
     await page.keyboard.type("Buy a spirit level");
     await tab(page, tree.quote.ref).locator('[role="tab"]').click();
-    await expect(promptField(docked)).toContainText("Ask about the corner");
+    await expectWords(promptField(docked), "Ask about the corner");
     await tab(page, tree.measure.ref).locator('[role="tab"]').click();
     await expect(measure.getByRole("textbox", { name: /subtask/i })).toHaveValue(
       "Buy a spirit level",
     );
+    // A new page's title in one tab, the brief's editor open in the other.
+    await measure.locator('[data-part="new-page"]').click();
+    await page.keyboard.type("Oak offcuts");
+    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await docked.locator('[data-part="add-summary"]').click();
+    await page.keyboard.type("Two fitters by Friday");
+    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await expect(measure.locator('[data-part="new-page-title"]')).toHaveValue("Oak offcuts");
+    await expect(measure.getByRole("textbox", { name: /subtask/i })).toHaveValue(
+      "Buy a spirit level",
+    );
+    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    // The brief's editor closed with the switch, and saved what was typed in it.
+    await expect(docked.locator('[data-part="summary"]')).toHaveText("Two fitters by Friday", {
+      timeout: SLOW_MS,
+    });
+
+    // A note that waits above the box for its file shows in its tab, also after a switch.
+    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await page.route("**/api/v1/files/upload", (route) => route.abort("connectionreset"));
+    await typeNote(measure, "The scans");
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      measure.locator('[data-part="attach"]').click(),
+    ]);
+    await chooser.setFiles([
+      { name: "scan-1.txt", mimeType: "text/plain", buffer: Buffer.from("page one") },
+    ]);
+    await promptField(measure).press("Enter");
+    await expectWords(promptField(measure), "");
+    const waiting = measure.locator('[data-part="unsent-note"]').filter({ hasText: "The scans" });
+    await expect(waiting.locator('[data-part="bar-file-waits"]')).toHaveText(
+      /^scan-1\.txt was not uploaded\./u,
+    );
+    await tab(page, tree.quote.ref).locator('[role="tab"]').click();
+    await tab(page, tree.measure.ref).locator('[role="tab"]').click();
+    await expect(waiting.locator('[data-part="bar-file-waits"]')).toHaveText(
+      /^scan-1\.txt was not uploaded\./u,
+    );
+    await page.unroute("**/api/v1/files/upload");
 
     // A hide: the panel's button, and back.
     await tab(page, tree.quote.ref).locator('[role="tab"]').click();
     await toggle(page).click();
     await expect(panel(page)).toHaveCount(0);
     await toggle(page).click();
-    await expect(promptField(shownTask(page, tree.quote.ref))).toContainText(
-      "Ask about the corner",
-    );
+    await expectWords(promptField(shownTask(page, tree.quote.ref)), "Ask about the corner");
 
     // Open as a window: the tab goes, the window has what was typed and the focus.
     await shownTask(page, tree.quote.ref).locator('[data-part="window-undock"]').click();
     await expect(tab(page, tree.quote.ref)).toHaveCount(0);
     await expect(window).toBeVisible({ timeout: SLOW_MS });
-    await expect(promptField(window)).toContainText("Ask about the corner");
+    await expectWords(promptField(window), "Ask about the corner");
     await expect(window.locator(":focus")).toHaveCount(1);
     expect(await violations(page)).toEqual([]);
   });
