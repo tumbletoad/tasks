@@ -404,7 +404,8 @@ lists only what is built; each section ends with its limits.
   file, opens nothing.
 - Task text cannot run scripts or load remote images, and a website you visit cannot read or change
   your tasks through the page.
-- An attached file never runs in the page: a picture is shown, and any other file is only saved.
+- An attached file never runs in the page: a picture is shown, Markdown and text are shown as
+  words in the side panel, and any other file is only saved.
 - A field sends only what you typed in it. What you are typing stays when an agent changes that
   field or finishes the task.
 - An edit that failed or conflicted stays, also after a reload, until you decide; Try again shows
@@ -439,9 +440,12 @@ lists only what is built; each section ends with its limits.
   it: that press does nothing, or acts on what moved there.
 - A file the space lost shows as not available; one that is not a picture says so only once you
   press it.
-- The side panel holds tasks, routines, projects, pages, Activity and Agents: another view or a
-  project's screen you open from it opens in the main view. Its tabs are kept in this browser, so another browser starts with
-  none.
+- The side panel holds tasks, routines, projects, pages, Activity, Agents, the Library and the
+  files attached to notes: a task list or a project's screen you open from it opens in the main
+  view. Its tabs are kept in this browser, so another browser starts with none.
+- A file's tab in the side panel shows the first 200 KB of Markdown and the first 1 MB of text;
+  Save gives the whole file. It reads only files attached in the space: a file on your computer
+  that a task names by its path opens in its own program, as before.
 - On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
   Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.
   The panel's buttons work everywhere.

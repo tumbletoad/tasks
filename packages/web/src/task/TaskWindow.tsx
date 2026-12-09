@@ -82,7 +82,7 @@ import { useLive, useServes } from "../store/hooks.ts";
 import { Knowledge } from "../library/Knowledge.tsx";
 import { Steps } from "./Steps.tsx";
 import { surfaceMotion } from "../theme/motion.ts";
-import { usePanelClick } from "../panel/context.ts";
+import { FilesOf, usePanelClick } from "../panel/context.ts";
 
 const styles = classes(css, [
   "body",
@@ -1104,251 +1104,253 @@ export function TaskWindow({
       : ([...state.tasks.values()].find((row) => row.ref === behind)?.title ?? behind);
 
   return (
-    <WindowFrame
-      id={task.id}
-      path={<TaskPath task={task} movable={editable} onFollow={actions.show} />}
-      back={
-        behindTitle === undefined || onBack === undefined
-          ? undefined
-          : { label: t("window.back", { title: behindTitle }), go: onBack }
-      }
-      menu={
-        <>
-          {hidden ? null : (
-            <TaskTools
-              task={task}
-              opener={opener}
-              cannot={cannot}
-              folder={folderHere(task, shown ? detail : undefined, launches)}
-              actions={actions}
-            />
-          )}
-          <TaskMenu task={task} still={still} />
-        </>
-      }
-      onClose={onClose}
-      move={move}
-      heading={heading}
-      lead={
-        trashed ? null : (
-          <input
-            type="checkbox"
-            className={`${styles.box} ${cue}`}
-            data-part="check"
-            data-priority={priorityOf(task.priority)}
-            data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
-            aria-label={sayMsg(
-              t,
-              checkName(task.title, priorityOf(task.priority), task.lifecycle === "archived"),
-            )}
-            checked={checked}
-            disabled={!checkable}
-            onChange={() => {
-              actions.check(task);
-            }}
-          />
-        )
-      }
-      title={
-        <>
-          {briefLine}
-          {unresolved === undefined ? null : (
-            <p className={styles.unresolved} role="status" data-part="unresolved">
-              {t(unresolved === "reading" ? "task.rereading" : "task.rereadFailed")}
-            </p>
-          )}
-          <div className={chip.facts} hidden={hidden}>
-            <Facts
-              task={task}
-              clock={clock}
-              folder={
-                shown ? (
-                  <FolderChip
-                    task={task}
-                    detail={detail}
-                    base={base}
-                    refused={refused}
-                    launches={launches}
-                    writes={writes?.folder}
-                  />
-                ) : undefined
-              }
-            />
-          </div>
-        </>
-      }
-      main={
-        <div className={styles.body} hidden={hidden} data-part="task-main">
-          {editable ? (
-            <KeptWords space={space} owner={task.id} part="brief" open={editingBrief} />
-          ) : null}
-          {/* A title the person typed while the task was finished stays readable, with Copy and
-              Discard; Try again only once the task is active again. */}
-          <Unsaved task={task.id} field="title" finished={!active} trashed={trashed} />
-          {/* A check-off, an undo or the like that a page did not get to send before it went. */}
-          <KeptActions task={task} actions={kept} />
-          {/* What another tab is typing, or what was typed before the task was finished. */}
-          <KeptTitles
-            space={space}
-            task={task.id}
-            finished={!active || trashed}
-            trashed={trashed}
-          />
-          {/* All that the window's reads bring, drawn once with them: nothing drawn moves when they
-              arrive. */}
-          {!shown ? (
-            failed && detail === undefined ? (
-              <p className={styles.line} role="status">
-                {t("thread.failed")}
-              </p>
-            ) : null
-          ) : (
-            <>
-              {detail.outcome === undefined ? null : (
-                <div
-                  className={styles.outcome}
-                  data-part="outcome"
-                  {...asks(writes?.ask("outcome"), t("ask.tip"))}
-                >
-                  <span className={styles.icon} role="img" aria-label={t("task.outcome")}>
-                    <OutcomeIcon />
-                  </span>
-                  <div data-fact="">
-                    <Markdown text={detail.outcome} />
-                  </div>
-                </div>
-              )}
-              <Description
+    <FilesOf value={{ kind: "task", ref: task.ref }}>
+      <WindowFrame
+        id={task.id}
+        path={<TaskPath task={task} movable={editable} onFollow={actions.show} />}
+        back={
+          behindTitle === undefined || onBack === undefined
+            ? undefined
+            : { label: t("window.back", { title: behindTitle }), go: onBack }
+        }
+        menu={
+          <>
+            {hidden ? null : (
+              <TaskTools
                 task={task}
-                text={detail.description}
-                base={base}
-                onAsk={writes?.ask("description")}
-                // Only an open task's description changes, as its brief and title: the service
-                // refuses a finished one's.
-                write={active ? writes?.text.description : undefined}
-                partial={detail.descriptionPartial === true}
-              />
-              <Steps
-                task={task}
+                opener={opener}
+                cannot={cannot}
+                folder={folderHere(task, shown ? detail : undefined, launches)}
                 actions={actions}
-                canAdd={writes !== undefined && active}
-                finished={detail.task.subtasks?.filter((s) => s.lifecycle !== "active")}
               />
-              <Knowledge task={task} above={detail.above} />
-              <ul className={styles.links}>
-                <Sources task={task} detail={detail} base={base} writes={writes} />
-                {detail.learnings.map((learning, i) => (
-                  <li
-                    key={`learning:${String(i)}`}
-                    className={styles.link}
-                    data-part="learning"
-                    {...asks(writes?.ask("learnings"), t("ask.tip"))}
+            )}
+            <TaskMenu task={task} still={still} />
+          </>
+        }
+        onClose={onClose}
+        move={move}
+        heading={heading}
+        lead={
+          trashed ? null : (
+            <input
+              type="checkbox"
+              className={`${styles.box} ${cue}`}
+              data-part="check"
+              data-priority={priorityOf(task.priority)}
+              data-dropped={(leaving === undefined && task.lifecycle === "archived") || undefined}
+              aria-label={sayMsg(
+                t,
+                checkName(task.title, priorityOf(task.priority), task.lifecycle === "archived"),
+              )}
+              checked={checked}
+              disabled={!checkable}
+              onChange={() => {
+                actions.check(task);
+              }}
+            />
+          )
+        }
+        title={
+          <>
+            {briefLine}
+            {unresolved === undefined ? null : (
+              <p className={styles.unresolved} role="status" data-part="unresolved">
+                {t(unresolved === "reading" ? "task.rereading" : "task.rereadFailed")}
+              </p>
+            )}
+            <div className={chip.facts} hidden={hidden}>
+              <Facts
+                task={task}
+                clock={clock}
+                folder={
+                  shown ? (
+                    <FolderChip
+                      task={task}
+                      detail={detail}
+                      base={base}
+                      refused={refused}
+                      launches={launches}
+                      writes={writes?.folder}
+                    />
+                  ) : undefined
+                }
+              />
+            </div>
+          </>
+        }
+        main={
+          <div className={styles.body} hidden={hidden} data-part="task-main">
+            {editable ? (
+              <KeptWords space={space} owner={task.id} part="brief" open={editingBrief} />
+            ) : null}
+            {/* A title the person typed while the task was finished stays readable, with Copy and
+              Discard; Try again only once the task is active again. */}
+            <Unsaved task={task.id} field="title" finished={!active} trashed={trashed} />
+            {/* A check-off, an undo or the like that a page did not get to send before it went. */}
+            <KeptActions task={task} actions={kept} />
+            {/* What another tab is typing, or what was typed before the task was finished. */}
+            <KeptTitles
+              space={space}
+              task={task.id}
+              finished={!active || trashed}
+              trashed={trashed}
+            />
+            {/* All that the window's reads bring, drawn once with them: nothing drawn moves when they
+              arrive. */}
+            {!shown ? (
+              failed && detail === undefined ? (
+                <p className={styles.line} role="status">
+                  {t("thread.failed")}
+                </p>
+              ) : null
+            ) : (
+              <>
+                {detail.outcome === undefined ? null : (
+                  <div
+                    className={styles.outcome}
+                    data-part="outcome"
+                    {...asks(writes?.ask("outcome"), t("ask.tip"))}
                   >
-                    <span className={styles.icon} role="img" aria-label={t("task.learning")}>
-                      <BulbIcon />
+                    <span className={styles.icon} role="img" aria-label={t("task.outcome")}>
+                      <OutcomeIcon />
                     </span>
                     <div data-fact="">
-                      <Markdown text={learning} />
+                      <Markdown text={detail.outcome} />
                     </div>
-                  </li>
-                ))}
-              </ul>
-              <hr className={styles.hairline} />
-              <Thread
-                notes={detail.notes}
-                changes={detail.changes}
-                readSince={detail.readSince}
-                log={detail.log}
-                receipts={receipts}
-                runs={runs}
-                instances={instances}
-                partial={detail.partial}
-                onOlder={older}
-                loadingOlder={loadingOlder ?? false}
-                olderFailed={olderFailed ?? false}
-                {...(writes === undefined ? {} : { onOpenAgain: writes.openAgain })}
-                onOpenInT3={actions.openInT3}
-                removed={detail.removedNotes}
-                onRemove={
-                  writes === undefined || base === undefined
-                    ? undefined
-                    : (note) => {
-                        writes.notes.remove(task, note, base).catch((error: unknown) => {
-                          say(refusalText(error, t("note.notRemoved")));
-                        });
-                      }
-                }
-                runsFailed={runsFailed}
-                edit={
-                  writes === undefined || base === undefined
-                    ? undefined
+                  </div>
+                )}
+                <Description
+                  task={task}
+                  text={detail.description}
+                  base={base}
+                  onAsk={writes?.ask("description")}
+                  // Only an open task's description changes, as its brief and title: the service
+                  // refuses a finished one's.
+                  write={active ? writes?.text.description : undefined}
+                  partial={detail.descriptionPartial === true}
+                />
+                <Steps
+                  task={task}
+                  actions={actions}
+                  canAdd={writes !== undefined && active}
+                  finished={detail.task.subtasks?.filter((s) => s.lifecycle !== "active")}
+                />
+                <Knowledge task={task} above={detail.above} />
+                <ul className={styles.links}>
+                  <Sources task={task} detail={detail} base={base} writes={writes} />
+                  {detail.learnings.map((learning, i) => (
+                    <li
+                      key={`learning:${String(i)}`}
+                      className={styles.link}
+                      data-part="learning"
+                      {...asks(writes?.ask("learnings"), t("ask.tip"))}
+                    >
+                      <span className={styles.icon} role="img" aria-label={t("task.learning")}>
+                        <BulbIcon />
+                      </span>
+                      <div data-fact="">
+                        <Markdown text={learning} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <hr className={styles.hairline} />
+                <Thread
+                  notes={detail.notes}
+                  changes={detail.changes}
+                  readSince={detail.readSince}
+                  log={detail.log}
+                  receipts={receipts}
+                  runs={runs}
+                  instances={instances}
+                  partial={detail.partial}
+                  onOlder={older}
+                  loadingOlder={loadingOlder ?? false}
+                  olderFailed={olderFailed ?? false}
+                  {...(writes === undefined ? {} : { onOpenAgain: writes.openAgain })}
+                  onOpenInT3={actions.openInT3}
+                  removed={detail.removedNotes}
+                  onRemove={
+                    writes === undefined || base === undefined
+                      ? undefined
+                      : (note) => {
+                          writes.notes.remove(task, note, base).catch((error: unknown) => {
+                            say(refusalText(error, t("note.notRemoved")));
+                          });
+                        }
+                  }
+                  runsFailed={runsFailed}
+                  edit={
+                    writes === undefined || base === undefined
+                      ? undefined
+                      : {
+                          space,
+                          task: task.id,
+                          base,
+                          save: (entry, words, from) =>
+                            writes.text.entry(task, entry, words, from ?? base),
+                        }
+                  }
+                  // A tab whose copy of the space is gone stops nothing: its copy's runs are not the
+                  // space's.
+                  {...(ended
+                    ? {}
                     : {
-                        space,
-                        task: task.id,
-                        base,
-                        save: (entry, words, from) =>
-                          writes.text.entry(task, entry, words, from ?? base),
-                      }
-                }
-                // A tab whose copy of the space is gone stops nothing: its copy's runs are not the
-                // space's.
-                {...(ended
-                  ? {}
-                  : {
-                      onStop: (run: Run) => {
-                        actions.stop(task, run);
-                      },
-                    })}
-                {...(ended || writes === undefined ? {} : { onContinue: writes.continueRun })}
-                {...(ended || writes === undefined || !active
-                  ? {}
-                  : {
-                      // The answer goes under each run whose question waits on the task: the
-                      // task's waiting questions name it, whatever run works meanwhile. The answer
-                      // runs as the run that asked, with no more access than the chip now names.
-                      reply: (run: Run, label: string, more: ReactNode) => {
-                        const instance = instances.find((i) => i.key === run.instance);
-                        return task.questions?.some((q) => q.ref === run.id) !== true ||
-                          instance === undefined ? (
-                          more
-                        ) : (
-                          <Reply
-                            space={space}
-                            owner={task.id}
-                            run={run.id}
-                            label={label}
-                            onSend={(words) =>
-                              actions
-                                .run(
-                                  task,
-                                  replyChoice(instance, run, chooser.choice?.permission),
-                                  words,
-                                )
-                                .then((queued) => queued !== undefined)
-                            }
-                          >
-                            {more}
-                          </Reply>
-                        );
-                      },
-                    })}
-              />
-            </>
-          )}
-          {failed && detail !== undefined ? (
-            <p className={styles.line} role="status">
-              {t("task.stale")}
-            </p>
-          ) : null}
-        </div>
-      }
-      foot={
-        hidden ? undefined : writes === undefined ? (
-          <KeptDraft task={task} />
-        ) : (
-          <Composer task={task} chooser={chooser} actions={actions} onOpen={opener.openFirst} />
-        )
-      }
-    />
+                        onStop: (run: Run) => {
+                          actions.stop(task, run);
+                        },
+                      })}
+                  {...(ended || writes === undefined ? {} : { onContinue: writes.continueRun })}
+                  {...(ended || writes === undefined || !active
+                    ? {}
+                    : {
+                        // The answer goes under each run whose question waits on the task: the
+                        // task's waiting questions name it, whatever run works meanwhile. The answer
+                        // runs as the run that asked, with no more access than the chip now names.
+                        reply: (run: Run, label: string, more: ReactNode) => {
+                          const instance = instances.find((i) => i.key === run.instance);
+                          return task.questions?.some((q) => q.ref === run.id) !== true ||
+                            instance === undefined ? (
+                            more
+                          ) : (
+                            <Reply
+                              space={space}
+                              owner={task.id}
+                              run={run.id}
+                              label={label}
+                              onSend={(words) =>
+                                actions
+                                  .run(
+                                    task,
+                                    replyChoice(instance, run, chooser.choice?.permission),
+                                    words,
+                                  )
+                                  .then((queued) => queued !== undefined)
+                              }
+                            >
+                              {more}
+                            </Reply>
+                          );
+                        },
+                      })}
+                />
+              </>
+            )}
+            {failed && detail !== undefined ? (
+              <p className={styles.line} role="status">
+                {t("task.stale")}
+              </p>
+            ) : null}
+          </div>
+        }
+        foot={
+          hidden ? undefined : writes === undefined ? (
+            <KeptDraft task={task} />
+          ) : (
+            <Composer task={task} chooser={chooser} actions={actions} onOpen={opener.openFirst} />
+          )
+        }
+      />
+    </FilesOf>
   );
 }

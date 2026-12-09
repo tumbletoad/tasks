@@ -31,7 +31,10 @@ import {
   useState,
   type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
+  type ReactNode,
+  type RefObject,
 } from "react";
 import { Button } from "react-aria-components";
 import { useIntl } from "react-intl";
@@ -178,27 +181,89 @@ function ProjectLink({
   readonly within?: boolean;
 }) {
   const t = useT();
+  const router = useRouter();
+  const panel = usePanel();
   const name = label ?? project.title;
-  return (
-    <Link
-      to="/s/$space/project/$project"
-      params={{ space, project: project.id }}
-      className={styles.item}
-      activeProps={{ "aria-current": "page" }}
-      activeOptions={IGNORE_TASK}
-      data-empty={n === 0 || undefined}
-      data-within={within || undefined}
-      onPointerOver={tipIfCut}
-      onFocus={tipIfCut}
-      {...(n === undefined ? {} : { "aria-label": t("nav.counted", { view: name, count: n }) })}
-    >
-      <span className={styles.label} data-label="" dir="auto">
-        {name}
-      </span>
-      <Count n={n} />
-      <GoHint id="go-projects" />
-    </Link>
+  const link = useRef<HTMLAnchorElement>(null);
+  const dock = useDock(
+    link,
+    name,
+    () => {
+      void router.navigate({
+        to: "/s/$space/project/$project",
+        params: { space, project: project.id },
+      });
+    },
+    panel === undefined
+      ? undefined
+      : () => {
+          panel.open({ kind: "project", ref: project.id, title: project.title }, false);
+        },
   );
+  return (
+    <>
+      <Link
+        ref={link}
+        to="/s/$space/project/$project"
+        params={{ space, project: project.id }}
+        className={styles.item}
+        activeProps={{ "aria-current": "page" }}
+        activeOptions={IGNORE_TASK}
+        data-empty={n === 0 || undefined}
+        data-within={within || undefined}
+        onPointerOver={tipIfCut}
+        onFocus={tipIfCut}
+        {...(n === undefined ? {} : { "aria-label": t("nav.counted", { view: name, count: n }) })}
+        {...dock.props}
+      >
+        <span className={styles.label} data-label="" dir="auto">
+          {name}
+        </span>
+        <Count n={n} />
+        <GoHint id="go-projects" />
+      </Link>
+      {dock.menu}
+    </>
+  );
+}
+
+/**
+ * An item of the side menu that can stand in the side panel (`dock`, where the page has one): a
+ * click with the command key puts it there, and its menu (a right click, Shift+F10) offers Open and
+ * Open in the side panel. Any other item keeps the browser's click and menu.
+ */
+function useDock(
+  link: RefObject<HTMLAnchorElement | null>,
+  label: string,
+  open: () => void,
+  dock: (() => void) | undefined,
+): { readonly props: object; readonly menu: ReactNode } {
+  const t = useT();
+  const menu = useRowMenu(link);
+  if (dock === undefined) return { props: {}, menu: null };
+  return {
+    props: {
+      ...menu.rowProps,
+      onClick: (event: MouseEvent) => {
+        if (linkWay(event, true) !== "panel") return;
+        event.preventDefault();
+        dock();
+      },
+    },
+    menu:
+      menu.at === undefined ? null : (
+        <ContextMenu
+          at={menu.at}
+          home={link}
+          label={label}
+          onClose={menu.close}
+          entries={[
+            { kind: "action", id: "open", text: t("menu.open"), part: "menu-open", run: open },
+            { kind: "action", id: "panel", text: t("panel.dock"), part: "menu-panel", run: dock },
+          ]}
+        />
+      ),
+  };
 }
 
 /**
@@ -206,8 +271,9 @@ function ProjectLink({
  * and what closes folds away as they close the gap.
  */
 /**
- * A view in the side menu: a click goes to it. One that can stand in the side panel goes there by
- * a click with the command key, or by its menu (a right click, Shift+F10).
+ * A view in the side menu: a click goes to it. Those read beside the work (Activity, Agents and the
+ * Library) can stand in the side panel. The task lists cannot: the main view is where a person works
+ * through a list, one at a time, with its keys.
  */
 function ViewItem({
   space,
@@ -227,12 +293,19 @@ function ViewItem({
   const router = useRouter();
   const panel = usePanel();
   const link = useRef<HTMLAnchorElement>(null);
-  const menu = useRowMenu(link);
   const label = t(VIEW_LABEL[view]);
-  const docks = panel !== undefined && isPanelKey(view);
-  const dock = () => {
-    if (isPanelKey(view)) panel?.open({ kind: view, ref: view, title: label }, false);
-  };
+  const dock = useDock(
+    link,
+    label,
+    () => {
+      void router.navigate({ to: "/s/$space/$view", params: { space, view } });
+    },
+    panel === undefined || !isPanelKey(view)
+      ? undefined
+      : () => {
+          panel.open({ kind: view, ref: view, title: label }, false);
+        },
+  );
   return (
     <li>
       <Link
@@ -249,12 +322,7 @@ function ViewItem({
           : count === undefined
             ? {}
             : { "aria-label": t("nav.counted", { view: label, count }) })}
-        {...(docks ? menu.rowProps : {})}
-        onClick={(event) => {
-          if (!docks || linkWay(event, true) !== "panel") return;
-          event.preventDefault();
-          dock();
-        }}
+        {...dock.props}
       >
         <ViewIcon view={view} />
         <span className={styles.label}>{label}</span>
@@ -270,26 +338,7 @@ function ViewItem({
         )}
         <GoHint id={goTo(view)} />
       </Link>
-      {menu.at === undefined ? null : (
-        <ContextMenu
-          at={menu.at}
-          home={link}
-          label={label}
-          onClose={menu.close}
-          entries={[
-            {
-              kind: "action",
-              id: "open",
-              text: t("menu.open"),
-              part: "menu-open",
-              run: () => {
-                void router.navigate({ to: "/s/$space/$view", params: { space, view } });
-              },
-            },
-            { kind: "action", id: "panel", text: t("panel.dock"), part: "menu-panel", run: dock },
-          ]}
-        />
-      )}
+      {dock.menu}
     </li>
   );
 }

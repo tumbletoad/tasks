@@ -4,6 +4,7 @@
 // shows (RunBody): its state with Stop, its answer, and Continue; one that ended asking takes the
 // person's answer under its question (Reply), a run of its own that quotes the question.
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { FilesOf } from "../panel/context.ts";
 import { Button } from "react-aria-components";
 import type { LastUsed } from "@ttasks/contracts/runs";
 import { Refused, requestId, type Run } from "../api.ts";
@@ -284,44 +285,46 @@ export function NodeRuns({
           return queued !== undefined;
         });
   return (
-    <div className={styles.runs} data-part="node-runs">
-      {failed ? (
-        <p role="status" data-part="runs-failed">
-          {t("thread.runsFailed")}
-        </p>
-      ) : null}
-      {[...shown]
-        .reverse()
-        .filter((of) =>
-          question
-            ? of === asking || of === answered
-            : of === run || of === asking || runView(of, "").stoppable,
-        )
-        .map((of) => (
-          <RunBody
-            key={of.id}
-            run={of}
-            label={labelOf(of)}
-            onStop={stop}
-            onContinue={resume}
-            on={on === "space" ? "space" : "project"}
-            {...(of === asking && instance !== undefined
-              ? {
-                  reply: (more) => (
-                    <Reply
-                      space={space}
-                      owner={on === "space" ? space : on}
-                      run={of.id}
-                      label={labelOf(of)}
-                      onSend={reply}
-                    >
-                      {more}
-                    </Reply>
-                  ),
-                }
-              : {})}
-          />
-        ))}
-    </div>
+    <FilesOf value={on === "space" ? undefined : { kind: "project", ref: on }}>
+      <div className={styles.runs} data-part="node-runs">
+        {failed ? (
+          <p role="status" data-part="runs-failed">
+            {t("thread.runsFailed")}
+          </p>
+        ) : null}
+        {[...shown]
+          .reverse()
+          .filter((of) =>
+            question
+              ? of === asking || of === answered
+              : of === run || of === asking || runView(of, "").stoppable,
+          )
+          .map((of) => (
+            <RunBody
+              key={of.id}
+              run={of}
+              label={labelOf(of)}
+              onStop={stop}
+              onContinue={resume}
+              on={on === "space" ? "space" : "project"}
+              {...(of === asking && instance !== undefined
+                ? {
+                    reply: (more) => (
+                      <Reply
+                        space={space}
+                        owner={on === "space" ? space : on}
+                        run={of.id}
+                        label={labelOf(of)}
+                        onSend={reply}
+                      >
+                        {more}
+                      </Reply>
+                    ),
+                  }
+                : {})}
+            />
+          ))}
+      </div>
+    </FilesOf>
   );
 }

@@ -53,7 +53,7 @@ import { useTextWrites } from "../task/textWrites.ts";
 import { Thread } from "../task/Thread.tsx";
 import { keepTextDraft, pageLeaving, readTextDraft, BRIEF_MAX, TITLE_MAX } from "../unsent.ts";
 import { toolClass, WindowFrame, WindowOverlay, type FrameMove } from "../window/Window.tsx";
-import { usePanel } from "../panel/context.ts";
+import { FilesOf, usePanel } from "../panel/context.ts";
 /** An agent's words: as many as a run's request holds. */
 const WORDS_MAX = 16_000;
 
@@ -221,7 +221,7 @@ export function RoutineCard({
     routine.by === "you" ? undefined : state.instances.find((i) => i.key === routine.by);
   const due = active && !routine.paused && routine.due_date <= clock.today;
   return (
-    <>
+    <FilesOf value={{ kind: "routine", ref: routine.ref }}>
       <WindowFrame
         id={routine.id}
         path={
@@ -537,7 +537,7 @@ export function RoutineCard({
           </Modal>
         </ModalOverlay>
       ) : null}
-    </>
+    </FilesOf>
   );
 }
 

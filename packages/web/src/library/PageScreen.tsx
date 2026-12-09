@@ -29,6 +29,7 @@ import { Markdown } from "../task/markdown.tsx";
 import { TEXT_MAX } from "../unsent.ts";
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import type { PageView, TrashedPage, Version } from "./calls.ts";
+import { PanelFocus } from "../panel/context.ts";
 import { LibraryLink } from "./Library.tsx";
 import css from "./Library.module.css";
 import { Notes } from "./Notes.tsx";
@@ -335,6 +336,7 @@ export function PageView({
 }) {
   const t = useT();
   const say = useToast();
+  const start = useContext(PanelFocus);
   const { api, live } = useContext(Session);
   const state = useLive();
   const writes = useLibraryWrites();
@@ -546,7 +548,7 @@ export function PageView({
           onDone={again}
           view={(text, pen) => (
             <div className={styles.titleLine}>
-              <h1 className={styles.pageTitle} tabIndex={-1} data-part="page-heading">
+              <h1 ref={start} className={styles.pageTitle} tabIndex={-1} data-part="page-heading">
                 {inPanel ? null : <span className={styles.ref}>{view.ref}</span>}
                 <span dir="auto">{text}</span>
               </h1>

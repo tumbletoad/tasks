@@ -13,6 +13,7 @@ import { findEntry, readsOnly, type ErrorBody } from "../../packages/contracts/s
 import { atomicWrite } from "../../packages/files/src/index.ts";
 import { openSpace, type Id } from "../../packages/storage/src/index.ts";
 import {
+  diagnostics,
   instanceToml,
   registerSpaces,
   removeRuntimeDir,
@@ -22,6 +23,7 @@ import {
   tempRoot,
   waitReady,
   within,
+  type Proc,
   type ServiceJson,
 } from "../../packages/service/test/harness.ts";
 import { homeFolder, hostFacts } from "../../packages/service/src/hub/paths.ts";
@@ -260,9 +262,19 @@ export const worldFolder = (): WorldFolder => tempRoot("e2e");
 /** The service's TTASKS_HOME in a world's folder. */
 export const worldHome = (folder: WorldFolder): string => join(folder.root, "h");
 
+/** Whether the service of a world's start still runs, as the report of a failed start says it. */
+function serviceState(service: Proc | undefined): string {
+  if (service === undefined) return "the service had not been started";
+  const { exitCode, signalCode } = service.child;
+  if (exitCode !== null) return `the service had exited with code ${String(exitCode)}`;
+  if (signalCode !== null) return `the service had stopped on ${signalCode}`;
+  return "the service was still running";
+}
+
 /**
- * Starts a world in the folder `given`, or in one of its own. A caller that gives the folder keeps
- * it when the start fails, to read the service's log, and removes it.
+ * Starts a world in the folder `given`, whose log a caller can read while the start runs, or in one
+ * of its own. A failed start stops its service, removes the folder and throws with what the
+ * service left: whether it still ran, its log and its crash reports.
  */
 export async function startWorld(
   ui: string,
@@ -272,10 +284,11 @@ export async function startWorld(
   const temp = given ?? worldFolder();
   const services = new Services();
   const terminal = new FakeTerminal();
+  const home = worldHome(temp);
   let json: ServiceJson | undefined;
+  let service: Proc | undefined;
   const sessions: RpcSession[] = [];
   try {
-    const home = worldHome(temp);
     const spacesRoot = join(temp.root, "spaces");
     mkdirSync(spacesRoot, { recursive: true });
     const seeded = await seedMira(spacesRoot, {
@@ -429,6 +442,7 @@ export async function startWorld(
         ...(options.clock === true ? { E2E_CLOCK: clockFile } : {}),
         ...(options.t3 === undefined ? {} : { T3CODE_HOME: options.t3, E2E_LINKS: links }),
       });
+      service = proc;
       json = await waitReady(home, proc.pid);
       const endpoint = json.endpoint?.path;
       const http = json["http"] as { port?: number } | null;
@@ -730,10 +744,20 @@ export async function startWorld(
     };
   } catch (error) {
     for (const s of sessions.splice(0)) s.close();
+    const state = serviceState(service);
     await terminal.close();
     await services.stopAll();
+    // The log and the crash reports, read once the service is gone, and its stderr: no task text,
+    // prompts or tokens (log.ts), so a run's report may show them.
+    const stderr = service?.stderr().trimEnd() ?? "";
+    const why = [
+      state,
+      ...diagnostics(home).map(({ file, text }) => `--- ${file}\n${text.trimEnd()}`),
+      ...(stderr === "" ? [] : [`--- the service's stderr\n${stderr}`]),
+    ].join("\n");
     removeRuntimeDir(json);
-    if (given === undefined && existsSync(temp.root)) temp.cleanup();
-    throw error;
+    if (existsSync(temp.root)) temp.cleanup();
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`the world did not start: ${message}\n${why}`, { cause: error });
   }
 }

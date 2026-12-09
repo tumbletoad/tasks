@@ -120,7 +120,7 @@ export function Shell({ space }: { readonly space: string }) {
     }
     const inside = (document.activeElement?.closest("aside[data-panel]") ?? null) !== null;
     now.moves.setOpen(false);
-    if (inside) now.back();
+    if (inside) now.toMain();
   }, []);
   // Going to a view, also the one on screen, gives it back; a link the command key put in the panel
   // goes nowhere.

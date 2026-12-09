@@ -23,6 +23,7 @@ import { classes } from "../app/css.ts";
 import { CrossIcon, ChevronIcon, PanelIcon, WindowIcon } from "../app/Icons.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { useFocusReturn } from "../library/parts.tsx";
+import { PanelFocus } from "../panel/context.ts";
 import css from "./Window.module.css";
 import { WIDTH_PROPERTY, WINDOW_USUAL, WindowEdges, useWindowWidth } from "./WindowEdges.tsx";
 import { dimMotion } from "../theme/motion.ts";
@@ -281,20 +282,28 @@ export function WindowFrame({
   useFocusReturn(pathOf);
   const footing = useFootRoom();
   const takesFocus = useContext(TakesFocus);
+  const inPanel = useContext(PanelFocus);
   // Focus starts on the heading, before the dialog would take it for itself, without a scroll. Its
-  // ring shows only for the keyboard: a window opened by a click or a link looks at rest.
+  // ring shows only for the keyboard: a window opened by a click or a link looks at rest. In the
+  // side panel, the panel puts it there when asked.
   useLayoutEffect(() => {
-    if (!takesFocus) return;
+    if (!takesFocus) {
+      // Named while the frame is drawn, and no longer once it is gone.
+      inPanel?.(start?.current ?? head.current);
+      return () => {
+        inPanel?.(null);
+      };
+    }
     const field = start?.current;
     if (field !== null && field !== undefined) {
       field.focus({ preventScroll: true });
-      return;
+      return undefined;
     }
     const heading = head.current;
-    if (heading === null) return;
-    heading.toggleAttribute("data-focus-ring", input === "key");
-    heading.focus({ preventScroll: true });
-  }, [id, start, takesFocus]);
+    heading?.toggleAttribute("data-focus-ring", input === "key");
+    heading?.focus({ preventScroll: true });
+    return undefined;
+  }, [id, start, takesFocus, inPanel]);
   return (
     <>
       {nav === undefined ? null : (
