@@ -2,8 +2,9 @@
 //
 // A task's brief and description in its card, with the real live store and edits, rendered by
 // React into a DOM (happy-dom): named so, added where there is none, corrected, emptied with Undo,
-// previewed as Markdown, kept as not saved when refused, and only read on a finished task. The
-// client answers `task.update` as each test says. Fixture text only.
+// previewed as Markdown, kept as not saved when refused, and only read on a finished task; and a new
+// subtask's title, kept while its window is gone. The client answers `task.update` as each test
+// says. Fixture text only.
 import { areaNode, nodesOf } from "@ttasks/client/test/nodes";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
 import { PRODUCT_ID } from "@ttasks/brand";
@@ -170,6 +171,7 @@ beforeEach(() => {
   toasts.length = 0;
   said.length = 0;
   localStorage.clear();
+  sessionStorage.clear();
   reply = () => Promise.resolve({ as_of: WROTE, result: "updated" });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
@@ -533,5 +535,41 @@ describe("[A5.text.add.web.card] a task's brief and description in its card", ()
     expect(button("Edit the brief")).toBeUndefined();
     expect(button("Add a brief")).toBeUndefined();
     expect(button("Add a description")).toBeUndefined();
+  });
+});
+
+describe("[A5.steps.web.kept] a new subtask's title outlives its window", () => {
+  test("words typed for a new subtask are there, the field open, when the window comes back; Escape lets them go", async () => {
+    await card({});
+    click(button("Subtask"));
+    const field = () =>
+      document.querySelector<HTMLInputElement>('input[aria-label^="New subtask of"]');
+    expect(document.activeElement).toBe(field());
+    act(() => {
+      const open = field();
+      if (open === null) return;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        open,
+        "Find the old card",
+      );
+      open.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => {
+      root.unmount();
+    });
+    expect(field()).toBeNull();
+
+    await card({});
+    expect(field()?.value).toBe("Find the old card");
+    // The window's own first field has the keys, not the field that came back.
+    expect(document.activeElement).not.toBe(field());
+    press(field(), "Escape");
+    expect(field()).toBeNull();
+    act(() => {
+      root.unmount();
+    });
+    await card({});
+    expect(field()).toBeNull();
+    expect(button("Subtask")).toBeDefined();
   });
 });

@@ -18,6 +18,7 @@ import priorityCss from "../row/priority.module.css";
 import rowCss from "../row/Row.module.css";
 import { sayMsg } from "../row/say.ts";
 import { useLive } from "../store/hooks.ts";
+import { keepNewTitle, readNewTitle } from "../unsent.ts";
 import css from "./Steps.module.css";
 
 /** A step's circle is a task row's, with its priority. */
@@ -44,10 +45,18 @@ export function Steps({
   const say = useToast();
   const state = useLive();
   const edits = useEdits();
-  const { api } = useContext(Session);
+  const { api, live } = useContext(Session);
   const heading = useId();
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
+  const space = live.spaceId ?? "";
+  // A title typed before the frame went comes back, its field open but not taking focus.
+  const [title, setTitle] = useState(() => readNewTitle(space, "step", task.id) ?? "");
+  const [adding, setAdding] = useState<"asked" | "kept" | false>(() =>
+    title === "" ? false : "kept",
+  );
+  const typing = (words: string) => {
+    setTitle(words);
+    keepNewTitle(space, "step", task.id, words);
+  };
   const all = useMemo(() => stepsOf(state.tasks.values(), task.id), [state.tasks, task.id]);
   const steps = all.filter((s) => s.lifecycle === "active");
   // A step open now is not done, whatever an older read said.
@@ -62,7 +71,7 @@ export function Steps({
     event.preventDefault();
     const words = title.trim();
     if (words === "") return;
-    setTitle("");
+    typing("");
     edits
       .write(
         (request) =>
@@ -145,9 +154,9 @@ export function Steps({
             value={title}
             maxLength={300}
             dir="auto"
-            autoFocus
+            autoFocus={adding === "asked"}
             onChange={(event) => {
-              setTitle(event.target.value);
+              typing(event.target.value);
             }}
             onBlur={() => {
               if (title.trim() === "") setAdding(false);
@@ -156,7 +165,7 @@ export function Steps({
               // Escape leaves the field; the window stays open.
               if (event.key === "Escape") {
                 event.stopPropagation();
-                setTitle("");
+                typing("");
                 setAdding(false);
               }
             }}
@@ -168,7 +177,7 @@ export function Steps({
           className={styles.add}
           data-part="step-add"
           onClick={() => {
-            setAdding(true);
+            setAdding("asked");
           }}
         >
           <PlusIcon />

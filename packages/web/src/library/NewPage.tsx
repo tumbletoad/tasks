@@ -10,6 +10,7 @@ import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import css from "./Library.module.css";
 import { fromHere } from "./parts.tsx";
+import { keepNewTitle, readNewTitle } from "../unsent.ts";
 import { useLibraryWrites } from "./writes.ts";
 
 const styles = classes(css, ["newPage", "firstPage", "newTitle"]);
@@ -36,8 +37,15 @@ export function NewPage({
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | null;
   const { live } = useContext(Session);
   const writes = useLibraryWrites();
-  const [open, setOpen] = useState(false);
+  const space = live.spaceId ?? "";
+  // A title typed before the field went comes back, its field open but not taking focus.
+  const [kept] = useState(() => readNewTitle(space, "page", on));
+  const [open, setOpen] = useState<"asked" | "kept" | false>(kept === undefined ? false : "kept");
   const [sending, setSending] = useState(false);
+  const close = () => {
+    keepNewTitle(space, "page", on, undefined);
+    setOpen(false);
+  };
   if (!open) {
     return (
       <button
@@ -45,7 +53,7 @@ export function NewPage({
         className={first ? styles.firstPage : styles.newPage}
         data-part="new-page"
         onClick={() => {
-          setOpen(true);
+          setOpen("asked");
         }}
       >
         <PlusIcon />
@@ -57,8 +65,9 @@ export function NewPage({
     <input
       ref={(field) => {
         // The field is what the person just asked for.
-        field?.focus();
+        if (open === "asked") field?.focus();
       }}
+      defaultValue={open === "kept" ? kept : undefined}
       className={styles.newTitle}
       data-part="new-page-title"
       aria-label={t("library.newTitle")}
@@ -66,11 +75,14 @@ export function NewPage({
       maxLength={TITLE_MAX}
       readOnly={sending}
       dir="auto"
+      onChange={(event) => {
+        keepNewTitle(space, "page", on, event.target.value);
+      }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === "Escape") {
           event.preventDefault();
-          setOpen(false);
+          close();
           return;
         }
         if (event.key !== "Enter") return;
@@ -82,7 +94,7 @@ export function NewPage({
         writes.create(on, title).then(
           (ref) => {
             setSending(false);
-            setOpen(false);
+            close();
             if (ref === "") return;
             void router?.navigate({
               to: "/s/$space/page/$ref",
