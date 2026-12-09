@@ -4,7 +4,10 @@
 // the label says more than the name, carries the same words, so the label itself is hidden from
 // assistive technology. Escape closes it (WCAG 1.4.13), and also what Escape closes where the focus
 // is: a label is never what a person sees as open, so one press closes the window or the editor. The
-// pointer may move onto a label, and it stays while the pointer is on either.
+// pointer may move onto a label, and it stays while the pointer is on either; a label is never what
+// the pointer presses, so a click on it reaches what is under it, and the press takes the label
+// away. Focus shows a label only where the browser shows the focus (`:focus-visible`): focus the
+// page moves back after a click shows none.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import css from "./Tips.module.css";
 import { classes } from "./css.ts";
@@ -37,8 +40,6 @@ export function Tips() {
   const [shown, setShown] = useState<Shown | undefined>(undefined);
   const [place, setPlace] = useState<{ left: number; top: number } | undefined>(undefined);
   const label = useRef<HTMLDivElement>(null);
-  /** The pointer is on the label. */
-  const over = useRef(false);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,6 +48,17 @@ export function Tips() {
     let visible = false;
     /** The label shows for keyboard focus, not for the mouse. */
     let focused = false;
+    /** Where the mouse is: the label takes no pointer events, so its place tells. */
+    let x = -1;
+    let y = -1;
+    /** The wait before a label the mouse left goes. */
+    let leaving: ReturnType<typeof setTimeout> | undefined;
+    const onLabel = () => {
+      const box = label.current?.getBoundingClientRect();
+      return (
+        box !== undefined && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+      );
+    };
     const show = (element: HTMLElement, delay: number, byFocus = false, at?: number) => {
       clearTimeout(timer);
       current = element;
@@ -60,29 +72,41 @@ export function Tips() {
     };
     const hide = () => {
       clearTimeout(timer);
+      clearTimeout(leaving);
+      leaving = undefined;
       current = undefined;
-      over.current = false;
       if (!visible) return;
       visible = false;
       setShown(undefined);
     };
     const onOver = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
-      if (label.current?.contains(event.target as Node) === true) {
-        clearTimeout(timer);
-        return;
-      }
       const element = tipOf(event.target);
       if (element === current) return;
+      // Off the element before its label came: it does not come. A label that shows goes as the
+      // mouse leaves it and its element (onMove).
       if (element === undefined) {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          if (!over.current) hide();
-        }, GRACE_MS);
+        if (!visible) hide();
         return;
       }
       // From one labelled element to the next, the label follows at once.
       show(element, visible ? 0 : REST_MS, false, event.clientY);
+    };
+    // The mouse may cross from the element to its label: the label waits a moment for it, and
+    // stays while the mouse is on either.
+    const onMove = (event: PointerEvent) => {
+      x = event.clientX;
+      y = event.clientY;
+      if (event.pointerType !== "mouse" || !visible || focused || current === undefined) return;
+      if (current.contains(event.target as Node) || onLabel()) {
+        clearTimeout(leaving);
+        leaving = undefined;
+      } else {
+        leaving ??= setTimeout(() => {
+          leaving = undefined;
+          if (!onLabel() && current?.matches(":hover") !== true) hide();
+        }, GRACE_MS);
+      }
     };
     const onFocus = (event: FocusEvent) => {
       const element = tipOf(event.target);
@@ -117,6 +141,7 @@ export function Tips() {
       else if (!byFocus && element.matches(":hover")) show(element, REST_MS);
     };
     document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("focusin", onFocus);
     document.addEventListener("pointerdown", onPress, true);
     document.addEventListener("focusout", onBlur);
@@ -124,7 +149,9 @@ export function Tips() {
     window.addEventListener("scroll", onScroll, true);
     return () => {
       clearTimeout(timer);
+      clearTimeout(leaving);
       document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointermove", onMove);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("focusout", onBlur);
@@ -170,12 +197,6 @@ export function Tips() {
       aria-hidden="true"
       data-placed={place !== undefined}
       style={place === undefined ? undefined : { left: place.left, top: place.top }}
-      onPointerEnter={() => {
-        over.current = true;
-      }}
-      onPointerLeave={() => {
-        over.current = false;
-      }}
     >
       {shown.text}
     </div>
