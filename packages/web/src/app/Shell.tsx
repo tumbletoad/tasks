@@ -290,7 +290,7 @@ export function Shell({ space }: { readonly space: string }) {
   return (
     <ToastContext.Provider value={say}>
       <ClosedArrival />
-      <Tasks task={over ? task : undefined} onExpand={onExpand}>
+      <Tasks task={over ? task : undefined} onExpand={onExpand} page={path}>
         <SheetContext.Provider value={sheetControl}>
           <Going.Provider value={going}>
             <div

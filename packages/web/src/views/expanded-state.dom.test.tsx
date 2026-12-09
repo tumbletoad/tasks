@@ -486,6 +486,55 @@ describe("[A5.3.15.web.expanded-state] the expanded task's state holds against t
     expect(card?.querySelector('[data-part="composer"]')).not.toBeNull();
   });
 
+  test("a window the address keeps across a change of view gives the focus back to its row there", async () => {
+    const frame = () =>
+      act(async () => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+    const id = "t_00002";
+    mount(<TaskList key="today" view="open" filter={OPEN} empty="" />, {
+      task: "M-2",
+      page: "/today",
+    });
+    apply(snapshot([task(1), task(2), task(3)]));
+    await settle();
+    expect(expandedOf(id)).toBe("true");
+    // Back to the entry of another view with the same task: the window stays, and Close gives
+    // the focus to the task's row in the view now under it.
+    mount(<TaskList key="open" view="open" filter={OPEN} empty="" />, {
+      task: "M-2",
+      page: "/open",
+    });
+    expect(expandedOf(id)).toBe("true");
+    act(() => {
+      windowOf(id)?.querySelector<HTMLElement>('[data-part="window-close"]')?.click();
+    });
+    await frame();
+    expect(document.activeElement).toBe(titleOf(id));
+  });
+
+  test("a window whose row left the list while it was open gives the focus to the nearest row left", async () => {
+    mount(<TaskList view="open" filter={OPEN} empty="" />);
+    apply(snapshot([task(1), task(2), task(3)]));
+    const id = "t_00002";
+    act(() => {
+      titleOf(id)?.focus();
+      titleOf(id)?.click();
+    });
+    expect(expandedOf(id)).toBe("true");
+    // An agent moves it to the Trash: its row leaves, its window stays.
+    apply(batch(11, [task(2, { deleted_at: Date.UTC(2026, 10, 2), version: 2 })], ["deleted_at"]));
+    expect(keys()).toEqual(["t_00001", "t_00003"]);
+    expect(expandedOf(id)).toBe("true");
+    act(() => {
+      windowOf(id)?.querySelector<HTMLElement>('[data-part="window-close"]')?.click();
+    });
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(document.activeElement).toBe(titleOf("t_00003"));
+  });
+
   test("Close puts focus back on the row's title, as Escape does", async () => {
     const tasks = [task(1), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);

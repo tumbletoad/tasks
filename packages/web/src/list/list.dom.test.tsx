@@ -12,7 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
-import { Tasks } from "../task/Tasks.tsx";
+import { Tasks, type TasksProps } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -180,12 +180,12 @@ afterEach(() => {
   live.stop();
 });
 
-function mount(node: ReactNode) {
+function mount(node: ReactNode, window: Omit<TasksProps, "children"> = {}) {
   act(() => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <Tasks>{node}</Tasks>
+          <Tasks {...window}>{node}</Tasks>
         </Session.Provider>
       </I18n>,
     );
@@ -674,6 +674,46 @@ describe("[P1.web.finish-focus] after the finish dialog, focus goes where the an
     asked();
     await answer("finish-all");
     expect(document.activeElement).toBe(titleOf(next.id));
+  });
+
+  test("the question leaves with the page that asked it, also when the service asks it late, and finishes nothing", async () => {
+    const list = <TaskList view="open" filter={OPEN} empty="" />;
+    const dialog = () => document.querySelector('[data-part="finish-dialog"]');
+    mount(list, { page: "/inbox" });
+    apply(snapshot([parent, ...steps, next]));
+    const boxOf = (id: string) =>
+      document.querySelector<HTMLInputElement>(`li[data-key="${id}"] [data-part="check"]`);
+    act(() => {
+      boxOf(parent.id)?.click();
+    });
+    expect(dialog()).not.toBeNull();
+    // Back to another view: the question goes, and does not come back with the page.
+    mount(list, { page: "/today" });
+    expect(dialog()).toBeNull();
+    mount(list, { page: "/inbox" });
+    expect(dialog()).toBeNull();
+    expect(finished).toEqual([]);
+
+    // Steps the page does not hold: the service names them, after the person left the page.
+    let refuse: (error: unknown) => void = () => undefined;
+    (api.client.task as unknown as { finish: () => Promise<never> }).finish = () =>
+      new Promise((_, reject) => {
+        refuse = reject;
+      });
+    act(() => {
+      boxOf(next.id)?.click();
+    });
+    mount(list, { page: "/today" });
+    refuse(
+      Object.assign(new Error("open subtasks"), {
+        code: "precondition_failed",
+        data: { cause: "OPEN_SUBTASKS", subtasks: ["M-9"] },
+      }),
+    );
+    await act(async () => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    expect(dialog()).toBeNull();
   });
 });
 

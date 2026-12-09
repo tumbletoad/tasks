@@ -137,6 +137,11 @@ export interface TasksProps {
    * the address.
    */
   readonly onExpand?: Expand;
+  /**
+   * The page under the window, by its path. A question a page asked (a check-off's) leaves with
+   * it, and the focus goes back to a row only on the page the window was shown over.
+   */
+  readonly page?: string | undefined;
   readonly children: ReactNode;
 }
 
@@ -151,7 +156,7 @@ export function Tasks(props: TasksProps) {
 
 const nowhere: Expand = () => undefined;
 
-function TaskWindowHost({ task: wantedRef, onExpand = nowhere, children }: TasksProps) {
+function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }: TasksProps) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -165,13 +170,21 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, children }: Tasks
   const { busy, last, cannot } = useAgentApps();
   const reads = useFollowWrites();
   const [showing, setShowing] = useState<string | undefined>(undefined);
-  // A check-off of a task with open subtasks waits for the person's choice in the dialog.
-  const [toConfirm, setToConfirm] = useState<{
+  const pageNow = useRef(page);
+  pageNow.current = page;
+  // A check-off of a task with open subtasks waits for the person's choice in the dialog, on the
+  // page that asked: another page (Back, the side menu, a `g` key) drops the question.
+  const [asked, setToConfirm] = useState<{
     task: TaskRow;
     open: readonly Pick<TaskRow, "id" | "ref" | "title">[];
     /** The box the person checked: focus moves on from it once the dialog is answered. */
     from?: HTMLElement;
+    page: string | undefined;
   }>();
+  const toConfirm = asked?.page === page ? asked : undefined;
+  useEffect(() => {
+    setToConfirm((known) => (known === undefined || known.page === page ? known : undefined));
+  }, [page]);
   // The dialog's answer, for the focus move: past the steps "all" took, else to the next row.
   const afterDialog = useRef<{ from: HTMLElement; leaving: ReadonlySet<string> }>(undefined);
   useEffect(() => {
@@ -432,7 +445,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, children }: Tasks
    * new page puts it where it goes.
    */
   const shownOver = useRef<string | undefined>(undefined);
-  if (wantedRef !== undefined) shownOver.current = window.location.pathname;
+  if (wantedRef !== undefined) shownOver.current = page;
   // The window closed (Close, Escape, Back): focus goes back to the row it was opened from, or the
   // nearest row that is left, unless it already went somewhere in the page. After the overlay gave
   // focus back, which it does as it goes.
@@ -451,7 +464,7 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, children }: Tasks
     }
     const shown = shownBefore.current;
     if (shown !== undefined) {
-      const here = shownOver.current === window.location.pathname;
+      const here = shownOver.current === pageNow.current;
       returning.current = here ? (opener.current ?? rowsAround(shown)) : undefined;
       opener.current = undefined;
       shownBefore.current = undefined;
@@ -715,15 +728,24 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, children }: Tasks
         // stays on the box while the dialog asks: Cancel leaves it there.
         const open = openBelow(live.getState().tasks.values(), task.id);
         if (open.length > 0) {
-          setToConfirm({ task, open, ...(from === undefined ? {} : { from }) });
+          setToConfirm({
+            task,
+            open,
+            ...(from === undefined ? {} : { from }),
+            page: pageNow.current,
+          });
           return;
         }
         if (from !== undefined) focusAfter(from);
+        const where = pageNow.current;
         edits.checkOff(task, undefined, undefined, (refs) => {
+          // The service's answer came after the person left the page: nothing asks there.
+          if (pageNow.current !== where) return;
           const rows = [...live.getState().tasks.values()];
           setToConfirm({
             task,
             open: refs.map((ref) => rows.find((r) => r.ref === ref) ?? { id: ref, ref, title: "" }),
+            page: where,
           });
         });
       },
