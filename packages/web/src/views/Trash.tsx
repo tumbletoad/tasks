@@ -26,7 +26,8 @@ import { placeTitles } from "../task/place.ts";
 import { pathText } from "../task/PlacePath.tsx";
 import { onKept } from "../kept.ts";
 import { whoWords } from "../actor.ts";
-import { letGo, useUnsent } from "../unsent.ts";
+import { letGo, readDraftFiles, useUnsent } from "../unsent.ts";
+import { readable } from "../files/attach.ts";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
 import { TrashedPages } from "../library/TrashedPages.tsx";
 import { TrashedRoutines } from "../routine/TrashedRoutines.tsx";
@@ -439,11 +440,13 @@ function UnsentWords({ hidden }: { readonly hidden: boolean }) {
   const shown = words.filter((word) => where.has(word.task) && !known.has(word.task));
   if (hidden || shown.length === 0) return null;
   const textOf = (word: (typeof shown)[number]): string =>
-    word.kind !== "edit"
-      ? word.text
-      : typeof word.shown === "string"
-        ? word.shown
-        : sayMsg(t, word.shown);
+    word.kind === "draft"
+      ? readable(word.text, readDraftFiles(space, word.task))
+      : word.kind !== "edit"
+        ? word.text
+        : typeof word.shown === "string"
+          ? word.shown
+          : sayMsg(t, word.shown);
   return (
     <section className={styles.unsent} aria-label={t("trash.unsent")}>
       <h2 className={list.line}>{t("trash.unsent")}</h2>

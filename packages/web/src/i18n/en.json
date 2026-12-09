@@ -1206,6 +1206,9 @@
   "composer.noteKept": "Note not confirmed as saved",
   "composer.noteOnItsWay": "Note on its way",
   "composer.noteAgain": "Send again",
+  "composer.noteWaits": "Note waits for its files",
+  "composer.noteTooLong": "The note is too long with its files' names: shorten it",
+  "composer.runWaitsFor": "Runs once {name} is uploaded",
   "composer.noteAnswers": "Note saved. It answers every question that was waiting here.",
   "composer.noAgent": "No agent is set up here. Copy the prompt instead.",
   "composer.left": "{left, plural, =0 {Full: a note or request holds {max, number} characters} one {# character left} other {# characters left}}",
@@ -1581,5 +1584,15 @@
   "attached.namedBroken": "{name} · cannot be shown",
   "attached.brokenLong": "This picture cannot be shown here. Save it to open it in another app.",
   "attached.again": "Try again",
-  "attached.failed": "{name} could not be read. Try again."
+  "attached.failed": "{name} could not be read. Try again.",
+  "attached.tile": "{name}, {size}",
+  "attached.uploading": "{name}, uploading",
+  "attached.remove": "Remove {name}",
+  "attached.notUploaded": "{name} was not uploaded.",
+  "attached.noRoom": "{name} was not uploaded: the disk is too full to keep it.",
+  "attached.readOnly": "{name} was not uploaded: {why}.",
+  "attached.gone": "{name} is no longer here: attach it again.",
+  "attached.attachAgain": "Attach again",
+  "attached.tooLarge": "{name} is larger than 25 MB, the most a file may be.",
+  "attached.waits": "{name} is not uploaded: try it again, or remove it."
 }

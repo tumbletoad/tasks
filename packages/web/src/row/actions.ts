@@ -2,7 +2,7 @@
 // without a cycle.
 import type { Instance } from "@ttasks/contracts/runs";
 import type { RunChoice } from "./launch.ts";
-import type { Receipt, Run } from "../api.ts";
+import type { Receipt, Run, UploadedFile } from "../api.ts";
 import type { TaskRow } from "@ttasks/client/store";
 import type { RowMove } from "./model.ts";
 
@@ -20,6 +20,13 @@ export interface OpenWith {
 }
 
 /** What a row's controls do. The list keeps one object for every row, so it never changes. */
+/** The files a run's request attaches, and what to do when the store no longer holds one. */
+interface RunFiles {
+  readonly uploads: readonly UploadedFile[];
+  /** The run was refused: the store no longer holds the `index`th upload. */
+  readonly lost: (index: number) => void;
+}
+
 export interface RowActions {
   /**
    * Shows the task in the view's window: a row's title, its tile while its session runs, or a link
@@ -50,10 +57,15 @@ export interface RowActions {
   readonly openInT3: (launch: string) => void;
   /**
    * Run: the chosen instance works on the task in the background, on the chosen model or the app's
-   * default, with the composer's `text` as its request. The run the service queued, or undefined
-   * when it queued none (it said why).
+   * default, with the composer's `text` as its request and `files` attached. The run the service
+   * queued, or undefined when it queued none (it said why, or `files` heard of the file it lost).
    */
-  readonly run: (task: TaskRow, choice: RunChoice, text?: string) => Promise<Run | undefined>;
+  readonly run: (
+    task: TaskRow,
+    choice: RunChoice,
+    text?: string,
+    files?: RunFiles,
+  ) => Promise<Run | undefined>;
   /** Stop a run of the task: it answers at once, and the thread follows the run's record. */
   readonly stop: (task: TaskRow, run: Run) => void;
   readonly star: (task: TaskRow, on: boolean) => void;

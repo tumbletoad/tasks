@@ -67,7 +67,14 @@ end, such as M-14, to move it to another project.</p>
 <p>Type in <strong>Add a note or ask an agent</strong> at the foot of the window and press Enter to save it as
 a note. Agents that work on the task read your notes, so a note is also how you tell them
 something. A note has a pen to correct it and a bin to take it back.</p>
-<p>A note can carry files, such as a screenshot, of up to 25 MB each. From a terminal:</p>
+<p>A note can carry files, such as a screenshot, of up to 25 MB each. Paste one into the box, drop
+it on the box, or pick it with the paperclip (<strong>Add a file</strong>). A pasted file stands where you
+pasted it, as a chip with its name and size, and every file shows as a small tile above the text,
+with a cross to take it out. A file uploads at once. Enter empties the box straight away: the note
+waits above it with its files until they are there, even when you close the window, and a file
+that did not upload says why, with <strong>Try again</strong>. <strong>Run</strong> waits for the files with your words in
+the box. The box keeps your words and files when you close the window or reload.</p>
+<p>From a terminal:</p>
 <pre><code class="language-sh">ttasks note M-14 &quot;The export, as the clinic sees it&quot; --files screenshot.png
 </code></pre>
 <p>An agent that works on the task reads the note&#39;s files, and attaches its own the same way.</p>

@@ -462,6 +462,29 @@ function unknownOp(reply: { status: number; body: string }): boolean {
 }
 
 /** The service's refusal in an answer, as an error with its code, words, data and hint. */
+/** What an upload answers: the hash and size the store holds the bytes under. */
+export interface Upload {
+  readonly sha256: string;
+  readonly size: number;
+}
+
+/** A file a note or a run attaches: its upload and the name it is shown by. */
+export interface UploadedFile extends Upload {
+  readonly name: string;
+}
+
+function uploadOf(body: string): Upload | undefined {
+  try {
+    const { result } = JSON.parse(body) as { result?: { sha256?: unknown; size?: unknown } };
+    const { sha256, size } = result ?? {};
+    return typeof sha256 === "string" && /^[0-9a-f]{64}$/u.test(sha256) && typeof size === "number"
+      ? { sha256, size }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function refusal(reply: { status: number; body: string }): Refused {
   let error: { code?: unknown; message?: unknown; data?: unknown; hint?: unknown } | undefined;
   try {
@@ -569,6 +592,30 @@ export class Api {
     });
     if (reply.status === 200) return reply.arrayBuffer();
     throw refusal(this.#checked(path, { status: reply.status, body: await reply.text() }));
+  }
+
+  /**
+   * `POST /api/v1/files/upload`: a file's bytes into the space's store, before the note or the run
+   * that attaches them names them by the hash and size this answers. Sent once: an upload lost on
+   * its way is the person's to try again. `signal` drops it.
+   */
+  async uploadFile(bytes: Blob, signal?: AbortSignal): Promise<Upload> {
+    const path = "/api/v1/files/upload";
+    const reply = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", ...this.#headers(path) },
+      body: bytes,
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      redirect: "error",
+      ...(signal === undefined ? {} : { signal }),
+    });
+    const body = await reply.text();
+    this.#checked(path, { status: reply.status, body });
+    const result = reply.status === 200 ? uploadOf(body) : undefined;
+    if (result === undefined) throw refusal({ status: reply.status, body });
+    return result;
   }
 
   /** What a new space of this name gets unless the person chooses: its prefix and its folder. */
@@ -897,6 +944,7 @@ export class Api {
     },
     id: string,
     text?: string,
+    uploads?: readonly UploadedFile[],
   ): Promise<Run> {
     const reply = await this.#result<{ run: Run }>("/api/v1/launch/run", {
       task: on,
@@ -907,6 +955,7 @@ export class Api {
       ...(agent.permission === undefined ? {} : { permission: agent.permission }),
       request_id: id,
       ...(text === undefined || text.trim() === "" ? {} : { text }),
+      ...(uploads === undefined || uploads.length === 0 ? {} : { uploads }),
     });
     return reply.run;
   }

@@ -2,7 +2,16 @@
 // fixture data, at 1,440 and 390 px.
 import { expect, type Browser, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { eachTheme, taskOn, taskWindow, picture, promptField, showsSpace, signIn } from "./page.ts";
+import {
+  eachTheme,
+  expectWords,
+  taskOn,
+  taskWindow,
+  picture,
+  promptField,
+  showsSpace,
+  signIn,
+} from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
 
 interface Added {
@@ -69,7 +78,7 @@ test.describe("[A5.3.6.e2e.draft-mark] A row says when its composer holds unsent
         // Saved as a note: the words went somewhere, and the mark goes.
         await title.click();
         await card.locator('[data-part="note"]').click();
-        await expect(composer).toHaveValue("", { timeout: SLOW_MS });
+        await expectWords(composer, "", { timeout: SLOW_MS });
         await card.locator('[data-part="window-close"]').click();
         await expect(mark).toHaveCount(0);
       } finally {

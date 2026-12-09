@@ -5,7 +5,7 @@
 import { act, createRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, test } from "vitest";
-import { promptField } from "../../test/prompt-field.ts";
+import { fieldText, promptField } from "../../test/prompt-field.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { PromptField, type PromptFieldHandle } from "./PromptField.tsx";
 
@@ -21,7 +21,9 @@ afterEach(() => {
   host?.remove();
 });
 
-function draw(props: { onAttach?: () => void; keys?: string[] } = {}) {
+function draw(
+  props: { onFiles?: (files: File[], inline: boolean) => readonly number[]; keys?: string[] } = {},
+) {
   const handle = createRef<PromptFieldHandle>();
   function Field() {
     const [value, setValue] = useState("Check the draft");
@@ -32,7 +34,7 @@ function draw(props: { onAttach?: () => void; keys?: string[] } = {}) {
         onChange={setValue}
         onKeyDown={(event) => props.keys?.push(event.key)}
         label="Note or request"
-        {...(props.onAttach === undefined ? {} : { onAttach: props.onAttach })}
+        {...(props.onFiles === undefined ? {} : { onFiles: props.onFiles })}
       />
     );
   }
@@ -54,13 +56,19 @@ function draw(props: { onAttach?: () => void; keys?: string[] } = {}) {
 describe("[M6.page.prompt-field] the prompt bar's field, through its handle", () => {
   test("insert puts the words at the caret in place of the selection, and the caret after them", () => {
     const { handle, field } = draw();
+    const words = field.querySelector("div")?.firstChild;
     act(() => {
       field.focus();
-      field.setSelectionRange(10, 15);
+      const draft = document.createRange();
+      draft.setStart(words as Node, 10);
+      draft.setEnd(words as Node, 15);
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(draft);
+      document.dispatchEvent(new Event("selectionchange"));
       handle.current?.insert("request");
+      handle.current?.insert("!");
     });
-    expect(field.value).toBe("Check the request");
-    expect(field.selectionStart).toBe(17);
+    expect(fieldText(field)).toBe("Check the request!");
     expect(handle.current?.focused()).toBe(true);
   });
 
@@ -68,9 +76,10 @@ describe("[M6.page.prompt-field] the prompt bar's field, through its handle", ()
     const { handle, field } = draw();
     act(() => {
       handle.current?.focus({ end: true });
+      handle.current?.insert(" now");
     });
     expect(document.activeElement).toBe(field);
-    expect(field.selectionStart).toBe(field.value.length);
+    expect(fieldText(field)).toBe("Check the draft now");
   });
 
   test("a key reaches the caller, except while an input method composes", () => {
@@ -85,21 +94,24 @@ describe("[M6.page.prompt-field] the prompt bar's field, through its handle", ()
     expect(keys).toEqual(["Enter"]);
   });
 
-  test("the clip shows only once something adds files", () => {
+  test("the clip shows only once something adds files, and opens the file picker", () => {
     expect(
       draw().field.closest('[data-part="prompt-bar"]')?.querySelector('[data-part="attach"]'),
     ).toBeNull();
     act(() => {
       root?.unmount();
     });
-    let asked = 0;
-    const { field } = draw({ onAttach: () => (asked += 1) });
-    const clip = field
-      .closest('[data-part="prompt-bar"]')
-      ?.querySelector<HTMLButtonElement>('[data-part="attach"]');
-    act(() => {
-      clip?.click();
+    const { field } = draw({ onFiles: () => [] });
+    const bar = field.closest('[data-part="prompt-bar"]');
+    const picker = bar?.querySelector<HTMLInputElement>('[data-part="attach-picker"]');
+    let opened = 0;
+    picker?.addEventListener("click", (event) => {
+      event.preventDefault();
+      opened += 1;
     });
-    expect(asked).toBe(1);
+    act(() => {
+      bar?.querySelector<HTMLButtonElement>('[data-part="attach"]')?.click();
+    });
+    expect(opened).toBe(1);
   });
 });

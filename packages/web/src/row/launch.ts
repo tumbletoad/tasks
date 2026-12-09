@@ -444,8 +444,11 @@ export const runAgent = ({ instance, model, effort, options, permission }: RunCh
 });
 
 /** A choice and the person's words as one text: the same text again is the same Run. */
-export const runAsked = (choice: RunChoice, text: string | undefined): string =>
-  JSON.stringify([runAgent(choice), text ?? ""]);
+export const runAsked = (
+  choice: RunChoice,
+  text: string | undefined,
+  uploads: readonly { readonly sha256: string }[] = [],
+): string => JSON.stringify([runAgent(choice), text ?? "", uploads.map((file) => file.sha256)]);
 
 /** The model of a choice as its instance names it: its name in the list, else as given. */
 export const modelName = (instance: Instance | undefined, model: string): string =>
