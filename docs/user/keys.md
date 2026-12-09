@@ -47,6 +47,7 @@ Press `g`, then:
 | Enter or Space | Open or close the task |
 | F2 | Rename the task |
 | Delete or Ctrl+Backspace | Move the task to the Trash |
+| Shift+F10 or Menu | Open the task's menu |
 
 ## In the New task field
 

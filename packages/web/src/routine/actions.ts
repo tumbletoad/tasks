@@ -33,8 +33,6 @@ const SAID: Readonly<Record<Action, MessageId>> = {
 
 /** What a routine's card asks of it. */
 export interface RoutineCardActions {
-  readonly pause: (routine: RoutineRow) => void;
-  readonly resume: (routine: RoutineRow) => void;
   readonly finish: (routine: RoutineRow) => void;
   /** Stop repeating: it is a plain task again. */
   readonly toTask: (routine: RoutineRow) => void;

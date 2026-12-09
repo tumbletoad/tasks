@@ -629,3 +629,8 @@ a.source:hover {
     background: Highlight;
   }
 }
+
+/* The row whose menu is open: as under the pointer, while the menu is about it. */
+.row[data-menu] > .line {
+  background: var(--k-hover);
+}
