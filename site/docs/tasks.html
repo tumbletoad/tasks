@@ -62,8 +62,12 @@ end, such as M-14, to move it to another project.</p>
 <p>Type in <strong>Add a note or ask an agent</strong> at the foot of the window and press Enter to save it as
 a note. Agents that work on the task read your notes, so a note is also how you tell them
 something. A note has a pen to correct it and a bin to take it back.</p>
+<p>A note can carry files, such as a screenshot, of up to 25 MB each. From a terminal:</p>
+<pre><code class="language-sh">ttasks note M-14 &quot;The export, as the clinic sees it&quot; --files screenshot.png
+</code></pre>
+<p>An agent that works on the task reads the note&#39;s files, and attaches its own the same way.</p>
 <p>With an agent app set up, <strong>Open</strong> at the top of the window opens the task in it, and <strong>Run</strong>
-beside the field hands what you typed to an agent that works in the background. See
+under the field hands what you typed to an agent that works in the background. See
 <a href="open-in-an-agent.html">Hand a task to an agent</a>.</p>
 <h2 id="check-it-off">Check it off</h2>
 <p>Click the circle in front of the task, in a list or in its window. It leaves the list at once,

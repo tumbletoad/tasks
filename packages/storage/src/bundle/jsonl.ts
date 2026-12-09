@@ -78,6 +78,8 @@ export function writeJsonl(
     tolerant?: boolean;
     maxBytes?: number;
     seeText?: (table: string, column: string, text: string) => void;
+    /** Each row as it is written. */
+    seeRow?: (table: string, row: Readonly<Record<string, unknown>>) => void;
   },
 ): JsonlReport {
   let fd: number;
@@ -121,6 +123,7 @@ export function writeJsonl(
           pending.push(line);
           pendingBytes += line.length;
           report.rows += 1;
+          options.seeRow?.(table.name, row);
           if (pendingBytes >= FLUSH_AT) flush();
         }
         report.tables += 1;

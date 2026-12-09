@@ -2,6 +2,7 @@
 // recognised on open, its writer in the storage worker taking requests and keeping their receipts, and its reader reading what they wrote. What the tree does not take yet is refused.
 // Fixture text only.
 import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { SCHEMA_STEPS } from "../migrations/index.ts";
 import { newId } from "../src/ids.ts";
 import { StorageWorker } from "../src/worker/client.ts";
 import { createFixtureSpace, tempFolders, TEST_MACHINE } from "./space-helpers.ts";
@@ -20,7 +21,7 @@ describe("[S2.tree.space] a tree space in a folder, served by the storage worker
     const worker = await StorageWorker.start({ driver: "node:sqlite" });
     workers.push(worker);
     const writer = await worker.openSpaceWriter(created.folder, { machine: MACHINE });
-    expect(writer.revision).toEqual({ major: 1, minor: 1 });
+    expect(writer.revision).toEqual(SCHEMA_STEPS.at(-1)?.revision);
     const human = await writer.actor("human", "user");
     const request = {
       space_id: writer.spaceId,

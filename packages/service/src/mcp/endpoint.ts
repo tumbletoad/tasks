@@ -6,7 +6,7 @@
 // Task content never leaves through a side door: a tool's arguments and results reach only the
 // request path and the tool's own result. Events carry a connection number, a tool name from the
 // generated list and fixed words.
-import type { JsonObject } from "@ttasks/bridge/protocol";
+import { READ_FILE, type JsonObject } from "@ttasks/bridge/protocol";
 import { AppError } from "@ttasks/contracts";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import type { McpChannel } from "../local/index.ts";
@@ -126,15 +126,26 @@ export function toolCaller(options: {
   readonly log?: (event: McpEvent) => void;
   readonly seen?: McpEndpointOptions["seen"];
   readonly binding: Binding;
+  /** Asks the bridge, as for a chunk of a file the agent attaches (ChannelTransport.ask). */
+  readonly ask?: ChannelTransport["ask"];
 }): ToolCall {
-  const caller: Caller = {
+  const base: Caller = {
     ...bridgeCaller(options.context, options.ops.machine.id, options.binding),
     shows: showsWhole,
   };
-  const { client, folder } = caller;
-  return async (tool, args) => {
+  const { client, folder } = base;
+  const { ask } = options;
+  return async (tool, args, request) => {
     const entry = toolEntry(tool);
     if (entry === undefined) return text(renderError(INTERNAL.toBody()), true);
+    // The bridge reads a file only for the tool call that offered it, while that call waits.
+    const caller: Caller =
+      ask === undefined || request === undefined
+        ? base
+        : {
+            ...base,
+            readFile: (path, at) => ask(READ_FILE, { path, at, call: request.id }, request.signal),
+          };
     try {
       const result = await opCall(options.ops, caller, { op: entry.name, input: args });
       options.seen?.(client?.instance, client?.app, folder);
@@ -222,6 +233,7 @@ export function mcpEndpoint(options: McpEndpointOptions): (channel: McpChannel) 
       ...(log === undefined ? {} : { log }),
       ...(options.seen === undefined ? {} : { seen: options.seen }),
       binding,
+      ask: (method, params, signal) => transport.ask(method, params, signal),
     });
     // serveStdio starts the transport before it returns, so the channel's line handler is set
     // before this hook returns, as the local server asks.

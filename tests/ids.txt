@@ -23,6 +23,19 @@ A1.3.16.prefs.effort-stored
 A1.3.16.prefs.machine
 A1.3.16.prefs.read
 A1.3.16.prefs.registry
+A1.5.attachments.asked
+A1.5.attachments.backup
+A1.5.attachments.bridge
+A1.5.attachments.clients
+A1.5.attachments.doctor
+A1.5.attachments.export
+A1.5.attachments.lost
+A1.5.attachments.older-read-only
+A1.5.attachments.rows
+A1.5.attachments.run
+A1.5.attachments.run-brief
+A1.5.attachments.service
+A1.5.attachments.store
 A1.5.backup.bundle-limits
 A1.5.backup.crash-windows
 A1.5.backup.failure-shown
@@ -57,6 +70,7 @@ A1.5.errors.codes
 A1.5.history.across-restart
 A1.5.history.runs
 A1.5.ids.property
+A1.5.migration.attachments
 A1.5.migration.barrier
 A1.5.migration.proven-barrier
 A1.5.migration.rehearsal

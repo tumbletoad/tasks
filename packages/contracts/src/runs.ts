@@ -600,6 +600,8 @@ export interface NewRun {
   session?: string;
   /** The person's instruction. */
   request: string;
+  /** The files the person attached to it, already in the space's store, by hash. */
+  uploads?: readonly RunUpload[];
   /** SHA-256 of the brief, lower-case hex. The brief itself is never stored. */
   briefHash: string;
   permission: RunPermission;
@@ -610,6 +612,13 @@ export interface NewRun {
   effort?: string;
   /** The options the person switched; without one, the app's own default. */
   options?: RunOptions;
+}
+
+/** A file in the space's store a run's request carries: its hash, size and the name it shows. */
+export interface RunUpload {
+  readonly sha256: string;
+  readonly size: number;
+  readonly name: string;
 }
 
 /** A run record, as every backend of the execution store returns it. */

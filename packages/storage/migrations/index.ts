@@ -4,5 +4,10 @@
 import type { SchemaStep } from "../src/schema.ts";
 import { TREE_STEP } from "../src/tree/schema.ts";
 import { NODE_LAUNCHES_STEP } from "./1001-node-launches.ts";
+import { ATTACHMENTS_STEP } from "./1002-attachments.ts";
 
-export const SCHEMA_STEPS: readonly SchemaStep[] = [TREE_STEP, NODE_LAUNCHES_STEP];
+export const SCHEMA_STEPS: readonly SchemaStep[] = [
+  TREE_STEP,
+  NODE_LAUNCHES_STEP,
+  ATTACHMENTS_STEP,
+];

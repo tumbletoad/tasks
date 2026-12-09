@@ -104,7 +104,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
   });
 
   test("the rules are data on the entry, and the input schemas carry none", () => {
-    expect(entryAdd.agent).toEqual({ hidden: ["for_agents"], max: [["text", 2000]] });
+    expect(entryAdd.agent).toEqual({ hidden: ["for_agents", "uploads"], max: [["text", 2000]] });
     expect(entryAdd.defaults).toEqual([["kind", "progress"]]);
     expect(taskFinish.agent?.required).toEqual(["outcome"]);
     // The full schema is plain Zod: no default, so the user's default comes from the entry.
@@ -223,6 +223,7 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
       "add_tasks",
       "complete_task",
       "delete_tasks",
+      "get_file",
       "get_task",
       "list_tree",
       "organize",
@@ -368,9 +369,15 @@ describe("[A3.5.registry.agent-projection] agent projection and the MCP tool lis
     for (const tool of mcpTools(registry).tools) {
       // A tool with write actions is no read, even when most calls of it only read (organize). One
       // whose write actions are all a later step's only reads now (preferences).
-      const read = ["status", "get_task", "search", "preferences", "read", "list_tree"].includes(
-        tool.name,
-      );
+      const read = [
+        "status",
+        "get_task",
+        "get_file",
+        "search",
+        "preferences",
+        "read",
+        "list_tree",
+      ].includes(tool.name);
       expect(tool.annotations, tool.name).toEqual({
         readOnlyHint: read,
         destructiveHint: false,

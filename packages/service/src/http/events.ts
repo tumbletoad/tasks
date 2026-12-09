@@ -35,6 +35,8 @@ export const ROUTES = [
   "space",
   /** `POST /api/v1/machine/pref` and `/terminal`: Settings for this machine. */
   "machine",
+  /** `POST /api/v1/files/upload` and `/read`: a file's bytes into a space, and out (files.ts). */
+  "files",
   /** Another path under `/api/`. */
   "api_other",
   /** Any other path. */

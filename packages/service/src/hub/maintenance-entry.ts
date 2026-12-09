@@ -1,5 +1,5 @@
 // The maintenance worker's entry: one space's backup upkeep, off the main thread, which holds no
-// SQLite connection. The job comes in workerData, and one content-free report or a code goes back:
+// SQLite connection. The job comes in workerData, and one report or a code goes back:
 // leftovers, the daily backup when it is due, retention.
 import { parentPort, workerData } from "node:worker_threads";
 import {
@@ -12,6 +12,7 @@ import {
   DEFAULT_DRIVER,
   listBackups,
   loadDriver,
+  lostNames,
   planRetention,
   removeBackupLeftovers,
 } from "@ttasks/storage";
@@ -83,12 +84,16 @@ async function upkeep(job: MaintenanceJob): Promise<MaintenanceReport> {
             b.createdAt <= clock.now,
         ).length;
   const unchecked = retention?.unchecked;
+  // What the newest backup recorded the space had lost, by its rows' names: known again after a
+  // restart, before the next backup.
+  const lostFiles = lostNames(checked, job.folder, own?.backups[0]?.sidecar?.lost_files ?? []);
   return {
     leftovers,
     backup: due ? "taken" : "not_due",
     removed: retention?.removed.length ?? 0,
     unverified: (retention?.unverified.length ?? 0) + broken,
     ...(searchIndexDamaged ? { searchIndexDamaged: true as const } : {}),
+    ...(lostFiles.length === 0 ? {} : { lostFiles }),
     ...(retention === undefined ? {} : { checked: true as const }),
     ...(verifiedAt === undefined ? {} : { verifiedAt }),
     ...(unchecked === undefined

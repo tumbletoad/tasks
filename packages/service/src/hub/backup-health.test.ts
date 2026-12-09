@@ -102,7 +102,7 @@ describe("[A1.5.backup.failure-shown] what a space's backups report, run by run"
 
     // An hourly run is under way, still seeing yesterday's backups, when the person makes one now.
     const slow = watch.begin();
-    watch.proven(AT);
+    watch.proven(AT, []);
     watch.ran(slow, run({ checked: true, unverified: 1, verifiedAt: AT - 86_400_000 }));
     expect(watch.view()).toBeUndefined();
     watch.failed(slow, "BACKUP_FAILED");
@@ -124,5 +124,22 @@ describe("[A1.5.backup.failure-shown] what a space's backups report, run by run"
     watch.reset();
     watch.failed(before, "BACKUP_FAILED");
     expect(watch.view()).toBeUndefined();
+  });
+});
+
+describe("[A1.5.attachments.lost] the files a space lost for good, as its newest backup found them", () => {
+  test("each upkeep run reports them, one whose backups folder is away keeps them, a backup the person made replaces them", () => {
+    const watch = new BackupWatch();
+    watch.ran(watch.begin(), run({ lostFiles: ["scan.png"] }));
+    expect(watch.lost()).toEqual(["scan.png"]);
+    watch.ran(watch.begin(), run({ backup: "away" }));
+    expect(watch.lost()).toEqual(["scan.png"]);
+    watch.ran(watch.begin(), run());
+    expect(watch.lost()).toEqual([]);
+    watch.proven(AT, []);
+    expect(watch.lost()).toEqual([]);
+    watch.proven(AT, ["notes.pdf"]);
+    watch.reset();
+    expect(watch.lost()).toEqual([]);
   });
 });

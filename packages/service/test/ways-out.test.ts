@@ -146,7 +146,7 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
     SLOW,
     async () => {
       // A build whose upgrade fails midway, then one whose upgrade works.
-      let steps: "midway" | "1.2" = "midway";
+      let steps: "midway" | "1.3" = "midway";
       const w = await httpWorld(
         "ways-out-upgrade",
         {},
@@ -199,7 +199,7 @@ describe("[A2.3.1.hub.ways-out] the page gets a space out of a state that is not
         feed.ws.close();
       }
 
-      steps = "1.2";
+      steps = "1.3";
       const upgraded = await page.call("again", {
         space: id,
         folder: failed.folder,

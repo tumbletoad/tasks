@@ -16,7 +16,7 @@
 // note on the task, which the page reads with the task's other notes: a receipt names it by its
 // reference. A run as the page reads it holds the person's request and the agent's answer, task
 // text that travels in a request's or a response's body only.
-import { AppError, RequestId } from "@ttasks/contracts";
+import { AppError, RequestId, Uploads } from "@ttasks/contracts";
 import { NODE_RUN_WAITS } from "@ttasks/storage";
 import {
   isOpenRun,
@@ -32,6 +32,7 @@ import {
   type RunOptions,
   type RunPermission,
   type RunRecord,
+  type RunUpload,
 } from "@ttasks/contracts/runs";
 import {
   isOpenLaunch,
@@ -54,11 +55,36 @@ import {
 import { leftOutOf, type LeftOut } from "../launch/open.ts";
 import { copyGone, findSpace, isAmbiguity } from "../ops/copies.ts";
 import { launchError } from "../ops/handlers.ts";
+import { runFiles } from "../ops/files.ts";
 import { readOnly, type OpsHost, type ServedSpace } from "../ops/index.ts";
 import { readLaunchTask, type TaskFolder } from "../ops/read.ts";
 import { workOn } from "../runs/agent.ts";
 import { askedOptions, askedPermission, runAnswer } from "../runs/service.ts";
 import type { HttpLog } from "./events.ts";
+
+/**
+ * The served space a page's request names (its `TTasks-Space`): an ID or a name. `copy`, the
+ * copy the page loaded, must be the one served (copies.ts copyGone).
+ */
+export function tabSpace(
+  spaces: readonly ServedSpace[],
+  ref: string | undefined,
+  copy: string | undefined,
+): ServedSpace {
+  if (ref === undefined) throw invalid("Name the space of this tab.", "space");
+  const found = findSpace(
+    spaces.filter((s) => s.id !== undefined && s.reader !== undefined),
+    ref,
+  );
+  const space = isAmbiguity(found) ? undefined : found;
+  const served = space?.reader !== undefined && space.id !== undefined;
+  if (served && (copy === undefined || space.copy === copy)) return space;
+  if (copy !== undefined) throw copyGone(spaces, ref);
+  throw new AppError({
+    code: "space_unavailable",
+    message: "This space cannot be reached on this machine now.",
+  });
+}
 
 /** An instance as the page draws its tile, with a route Open knows. */
 export interface UiInstance extends Instance {
@@ -128,6 +154,7 @@ export interface UiRunPort {
       readonly options?: RunOptions;
       readonly permission?: RunPermission;
       readonly request: string | null;
+      readonly uploads?: readonly RunUpload[];
       readonly requestId: string;
     },
   ): Promise<RunRecord>;
@@ -204,6 +231,17 @@ export interface UiRun {
   readonly version: number;
   /** On a project or the space: its question still waits for the person (`NODE_RUN_WAITS`). */
   readonly waits?: true;
+  /** The files the person attached to the request, which `asked` may name by their IDs. */
+  readonly files?: readonly { id: string; name: string; type: string; size: number }[];
+}
+
+/** A run's files as the page lists them, none when it has none. */
+async function filesOfRun(space: ServedSpace, run: string): Promise<Pick<UiRun, "files">> {
+  if (space.reader === undefined) return {};
+  const files = await runFiles(space.reader, run);
+  return files.length === 0
+    ? {}
+    : { files: files.map(({ id, name, type, size }) => ({ id, name, type, size })) };
 }
 
 /**
@@ -485,24 +523,8 @@ export class UiLaunches {
     for (const off of this.#unlisten) off();
   }
 
-  /**
-   * The served space a request names (its `TTasks-Space`): an ID or a name. `copy`, the
-   * copy the page loaded, must be the one served (copies.ts copyGone).
-   */
   #space(ref: string | undefined, copy: string | undefined): ServedSpace {
-    if (ref === undefined) throw invalid("Name the space of this tab.", "space");
-    const found = findSpace(
-      this.#options.host.spaces().filter((s) => s.id !== undefined && s.reader !== undefined),
-      ref,
-    );
-    const space = isAmbiguity(found) ? undefined : found;
-    const served = space?.reader !== undefined && space.id !== undefined;
-    if (served && (copy === undefined || space.copy === copy)) return space;
-    if (copy !== undefined) throw copyGone(this.#options.host.spaces(), ref);
-    throw new AppError({
-      code: "space_unavailable",
-      message: "This space cannot open tasks on this machine now.",
-    });
+    return tabSpace(this.#options.host.spaces(), ref, copy);
   }
 
   /**
@@ -639,6 +661,10 @@ export class UiLaunches {
     const options = askedOptions(input["options"]);
     const permission = askedPermission(input["permission"]);
     const task = runTarget(input);
+    const uploads =
+      input["uploads"] === undefined ? undefined : Uploads.safeParse(input["uploads"]);
+    if (uploads?.success === false)
+      throw invalid("Expected the files the upload answered.", "uploads");
     if (instance !== undefined && (typeof instance !== "string" || !INSTANCE_KEY.test(instance))) {
       throw invalid("Expected an instance's key.", "instance");
     }
@@ -669,9 +695,10 @@ export class UiLaunches {
       ...(options === undefined ? {} : { options }),
       ...(permission === undefined ? {} : { permission }),
       request: words,
+      ...(uploads === undefined ? {} : { uploads: uploads.data }),
       requestId,
     });
-    return uiRun(queued, runs.live(queued, space));
+    return { ...uiRun(queued, runs.live(queued, space)), ...(await filesOfRun(space, queued.id)) };
   }
 
   /**
@@ -707,6 +734,7 @@ export class UiLaunches {
       shown.map(async ({ run }) => ({
         ...uiRun(run, runs.live(run, space), (await runs.continuable(run)).ok),
         ...(waiting.has(run.id) ? { waits: true as const } : {}),
+        ...(await filesOfRun(space, run.id)),
       })),
     );
     return read.reverse();

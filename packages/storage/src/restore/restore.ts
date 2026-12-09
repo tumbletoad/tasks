@@ -22,6 +22,12 @@
 // what a restore does: retention keeps the newest backup verified this way (backup/retention.ts),
 // and `restore latest` restores its candidates directly (rescue.ts).
 //
+// FILES NEVER STOP A RESTORE. A file the database names that is found nowhere whole leaves its row
+// in place, and the restore names the file (unpack.ts). A trial finds a backup partial when it
+// lacks a file the space still held whole when it was taken (the sidecar's `lost_files` lists the
+// others): such a backup restores, but is not verified. A restore in place names the missing files
+// before it switches anything, and switches only when the caller accepts restoring without them.
+//
 // In place (disaster recovery): the restored copy is claimed in its staging folder first, with a
 // new epoch and a new incarnation (claim.ts), then swapped in for the live space, whose folder
 // becomes `<slug>.replaced-<utc>`: kept, never deleted (folders.ts has the steps and the crash
@@ -37,7 +43,7 @@
 // writer of this process that has the space open refuses it, and none opens meanwhile.
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import {
   FOLDER_MODE,
   fsCall,
@@ -76,6 +82,7 @@ import { firstWrite, markCopy, prepareCopy } from "./mark.ts";
 import {
   inFolder,
   isBundleFile,
+  type FilesTo,
   removeDatabase,
   unpackAny,
   type CopyPlace,
@@ -115,6 +122,8 @@ export interface RestoreInPlaceOptions extends RestoreOptions {
    * (writer-lock.ts swapGuard).
    */
   swap?: SwapHooks;
+  /** Restores even when files would be missing: FILES_MISSING names them otherwise. */
+  withoutMissingFiles?: boolean;
 }
 
 /**
@@ -134,6 +143,8 @@ export interface RestoredSpace {
   revision: Revision;
   /** The backup's sidecar or the bundle's export.json. */
   source: RestoreSource;
+  /** The rows whose file was found nowhere whole, by name: restored without their file. */
+  missing: readonly MissingFile[];
 }
 
 export interface RestoredInPlace extends RestoredSpace {
@@ -203,6 +214,7 @@ export async function restoreBackupWith(
       now,
       { ...options, migrate: true },
       seams,
+      { copy: true },
     );
     writeManifest(names.staging, manifestFor(copy.space, copy.step, appVersion));
     fsyncFolder(names.staging);
@@ -222,7 +234,8 @@ export async function restoreBackupWith(
  * `migrate` the copy brought to the build's schema first: a restore into a new folder asks for it,
  * a trial does not. A
  * restore into a new folder runs them in its staging folder; a verification runs exactly these on a
- * scratch copy (verifyBackupFile). The caller removes `place` on failure.
+ * scratch copy (verifyBackupFile). `files`: what becomes of the files it names (unpack.ts). The
+ * caller removes `place` on failure.
  */
 export async function restoreCopy(
   checked: CheckedDriver,
@@ -231,8 +244,9 @@ export async function restoreCopy(
   now: number,
   options: { busyTimeoutMs?: number; spaceId?: Id<"sp">; migrate?: boolean },
   seams: RestoreSeams,
+  files: FilesTo,
 ): Promise<Unpacked> {
-  const unpacked = await unpackAny(checked, file, place, busy(options), seams);
+  const unpacked = await unpackAny(checked, file, place, busy(options), seams, files);
   seams.at?.("unpacked");
   refuseOtherSpace(unpacked.space.spaceId, [options.spaceId]);
   const invalid = isBundleFile(file) ? bundleInvalid : backupInvalid;
@@ -269,15 +283,15 @@ export interface VerifyOptions extends UnpackSeams {
 /**
  * A trial restore of the backup `backupFile` (see the header): restoreCopy on a scratch copy beside
  * it, under a backup's own temporary name (`.backup.tmp-<random>.db`), so a crash leaves only a
- * leftover that the listing names and cleanup removes. The scratch copy is removed again. Throws
- * what the restore threw: BUNDLE_LIMIT_EXCEEDED when the database's size, with the free-space
- * reserve, does not fit on the disk.
+ * leftover that the listing names and cleanup removes. The scratch copy is removed again. The files
+ * are checked where they are. Throws what the restore threw: BUNDLE_LIMIT_EXCEEDED when the
+ * database's size, with the free-space reserve, does not fit on the disk.
  */
 export async function trialRestore(
   checked: CheckedDriver,
   backupFile: string,
   options: VerifyOptions = {},
-): Promise<RestoreSource> {
+): Promise<Pick<Unpacked, "source" | "missing">> {
   const scratch = join(dirname(backupFile), `${BACKUP_TEMP_PREFIX}${temporaryTag()}.db`);
   try {
     const copy = await restoreCopy(
@@ -287,8 +301,9 @@ export async function trialRestore(
       Date.now(),
       options,
       options,
+      { copy: false },
     );
-    return copy.source;
+    return { source: copy.source, missing: copy.missing };
   } finally {
     removeDatabase(scratch);
   }
@@ -296,8 +311,14 @@ export async function trialRestore(
 
 /** What a trial restore found. */
 export type TrialVerdict =
-  /** The restore ran to its end: the backup restores. */
+  /** The restore ran to its end: the backup restores, with every file the space still held. */
   | { readonly state: "verified"; readonly sidecar: BackupSidecar }
+  /** The backup restores, but lacks files the space held whole when it was taken (see the header). */
+  | {
+      readonly state: "partial";
+      readonly sidecar: BackupSidecar;
+      readonly missing: readonly MissingFile[];
+    }
   /** The backup does not restore: it is damaged (fault.ts). */
   | { readonly state: "failed" }
   /**
@@ -313,10 +334,12 @@ export async function verifyBackupFile(
   options: VerifyOptions = {},
 ): Promise<TrialVerdict> {
   try {
-    const source = await trialRestore(checked, backupFile, options);
-    return source.kind === "backup"
+    const { source, missing } = await trialRestore(checked, backupFile, options);
+    if (source.kind !== "backup") return { state: "failed" };
+    const lacking = lackedFiles(source.sidecar, missing);
+    return lacking.length === 0
       ? { state: "verified", sidecar: source.sidecar }
-      : { state: "failed" };
+      : { state: "partial", sidecar: source.sidecar, missing: lacking };
   } catch (error) {
     if (backupFault(error, backupFile) === "damaged") return { state: "failed" };
     return error instanceof StorageError
@@ -325,13 +348,20 @@ export async function verifyBackupFile(
   }
 }
 
+/** The missing files a backup should have held: those the space still held whole when it was taken. */
+export const lackedFiles = (
+  sidecar: BackupSidecar,
+  missing: readonly MissingFile[],
+): MissingFile[] => missing.filter((f) => !(sidecar.lost_files ?? []).includes(f.sha256));
+
 const busy = (options: { busyTimeoutMs?: number }): { busyTimeoutMs?: number } =>
   options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
 
-const pick = (u: { space: SpaceRow; revision: Revision; source: RestoreSource }) => ({
+const pick = (u: Pick<Unpacked, "space" | "revision" | "source" | "missing">) => ({
   space: u.space,
   revision: u.revision,
   source: u.source,
+  missing: u.missing,
 });
 
 /**
@@ -455,10 +485,18 @@ export async function restoreInPlaceWith(
       inFolder(names.staging),
       busy(options),
       seams,
+      { copy: true, live: names.live },
     );
     seams.at?.("unpacked");
     // The live files may no longer say which space they were: the caller's ID still does.
     refuseOtherSpace(unpacked.space.spaceId, [options.spaceId, live.spaceId]);
+    if (unpacked.missing.length > 0 && options.withoutMissingFiles !== true) {
+      throw new StorageError(
+        "FILES_MISSING",
+        "Neither the backup nor the space holds some of the files it names",
+        { files: unpacked.missing },
+      );
+    }
     // The claim happens in the staging folder, before the copy takes the space's name: no crash
     // can leave an unclaimed old incarnation in place of the live space. It is this restore's
     // first write (mark.ts firstWrite), after the copy is prepared (prepareCopy).

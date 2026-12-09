@@ -16,6 +16,7 @@ import {
   USER_LIMITS,
   patterns,
 } from "../schemas.ts";
+import { AttachPaths, FileId, Uploads } from "../files.ts";
 import { EntryOn, EntryOnAnswer } from "../pages.ts";
 import { AS_OF_NEXT, requestId } from "./fixture.ts";
 import { LUMEN } from "./page-read.ts";
@@ -41,6 +42,8 @@ export const EntryAddInput = z.strictObject({
     .describe("Links that back the entry")
     .optional(),
   for_agents: z.boolean().describe("Address the note to agents").optional(),
+  files: AttachPaths.optional(),
+  uploads: Uploads.optional(),
   at: PastInput.describe(
     "When a log entry was made, only for older work: ISO date or instant",
   ).optional(),
@@ -56,6 +59,7 @@ export const EntryAddResult = z.strictObject({
     .regex(patterns.entryRef)
     .describe("Its ordinal: l3 for a log entry, n2 for a note"),
   kind: z.enum(ENTRY_KINDS_IN).describe("Entry kind"),
+  files: z.array(FileId).describe("The attached files' IDs, in the order given").optional(),
   as_of: WriteAsOf,
   replayed: Replayed.optional(),
 });
@@ -70,7 +74,7 @@ export const entryAdd = defineEntry({
   audience: "caller",
   ops: ["log.add", "note.add"],
   input: EntryAddInput,
-  agent: { hidden: ["for_agents"], max: [["text", AGENT_LIMITS.entry]] },
+  agent: { hidden: ["for_agents", "uploads"], max: [["text", AGENT_LIMITS.entry]] },
   defaults: [["kind", "progress"]],
   output: EntryAddResult,
   faces: {
@@ -81,14 +85,14 @@ export const entryAdd = defineEntry({
         summary:
           "Record work in a task's log: progress, evidence, a decision, a blocker or a question.",
         positional: ["task", "text"],
-        exclude: ["for_agents"],
+        exclude: ["for_agents", "uploads"],
       },
       {
         verb: "note",
         summary: "Leave a note on a task for people and its agents to read, or take one back.",
         positional: ["task", "text"],
         fixed: { kind: "note" },
-        exclude: ["at"],
+        exclude: ["at", "uploads"],
       },
     ],
     mcp: {
@@ -96,8 +100,9 @@ export const entryAdd = defineEntry({
       title: "Log on a task",
       description:
         "Use often while working: log progress, evidence, decisions, blockers or questions on " +
-        "a task. kind note records a note for the user, only when the user asks for one. With " +
-        "on, instead of task: a decision or fact that belongs to a project, the space or a page.",
+        "a task. kind note records a note for the user, only when the user asks for one. on, " +
+        "instead of task: what belongs to a project, the space or a page. files attaches " +
+        "files, such as a screenshot.",
     },
   },
   budget: { typical: 40, max: 80 },

@@ -24,6 +24,7 @@ import {
   type RunOptions,
   type RunPermission,
   type RunRecord,
+  type RunUpload,
 } from "@ttasks/contracts/runs";
 import {
   decodeRun,
@@ -85,6 +86,10 @@ import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
 import { InstanceModels } from "./models.ts";
 import { claimRoutines } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
+import { copyRunFiles, runFiles, sayFiles } from "../ops/files.ts";
+
+/** The folder in a run's folder that holds the files the person attached to its request. */
+const FILES_FOLDER = "files";
 
 /** How long Continue waits for a run it stopped to end before it gives up and opens nothing. */
 const CONTINUE_STOP_MS = 120_000;
@@ -161,6 +166,8 @@ export interface RunRequest {
   readonly instance?: string;
   /** The person's request, or null for "work on this task". */
   readonly request: string | null;
+  /** The files the person attached to the request, already in the space's store. */
+  readonly uploads?: readonly RunUpload[];
   readonly requestId: string;
   /** The model and its effort level, as the instance's program names them; without, the app's own. */
   readonly model?: string;
@@ -223,9 +230,18 @@ async function sameAsked(
 ): Promise<boolean> {
   const words =
     asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
-  if (run.request !== normaliseRunText(words)) return false;
+  // The run's request names its files by their IDs where the person's named them by place.
+  const files = await runFiles(reader, run.id);
+  const request =
+    run.request === null
+      ? null
+      : sayFiles(run.request, files, (_file, at) => `attachment:${String(at + 1)}`);
+  if (request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
   if (run.model !== asked.model || run.effort !== asked.effort) return false;
+  const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
+  const sent = JSON.stringify((asked.uploads ?? []).map(named));
+  if (JSON.stringify(files.map(named)) !== sent) return false;
   if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
   // An option the model did not offer was not stored: the stored ones are as asked.
   const stored = run.options ?? {};
@@ -646,11 +662,15 @@ export class RunService {
           place: null,
           // A task's run always holds what was asked: the person's words, else to work on the task.
           request: words ?? workOn(task.ref),
+          ...(asked.uploads === undefined || asked.uploads.length === 0
+            ? {}
+            : { uploads: asked.uploads }),
           briefHash: runBriefHash(
             task.ref,
             task.title,
             words !== null && words.trim() !== "",
             routine !== undefined,
+            (asked.uploads?.length ?? 0) > 0,
           ),
           permission: asked.permission ?? DEFAULT_RUN_PERMISSION,
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
@@ -1000,19 +1020,30 @@ export class RunService {
       const ticket = newTicket();
       let built: BuiltRun | StartRefusal;
       try {
-        const toolsPath = join(this.#files.folder(run.id), TOOLS_FILE);
-        built = await buildRun(agents, served, run, this.#options.machine, ticket, toolsPath);
+        const folder = this.#files.folder(run.id);
+        built = await buildRun(
+          agents,
+          served,
+          run,
+          this.#options.machine,
+          ticket,
+          join(folder, TOOLS_FILE),
+          join(folder, FILES_FOLDER),
+        );
       } catch (error) {
         if (error instanceof AppError && error.code === "not_found")
           return { refused: "task_closed" };
         throw error;
       }
       if (typeof built === "string") return { refused: built };
-      const { command, toolsFile } = built;
+      const { command, toolsFile, files } = built;
+      const space = served.folder;
       return {
         command: () => {
-          // The run's folder is there now: its tools file goes in before its program starts.
+          // The run's folder is there now: its tools file and the files the person attached go in
+          // before its program starts, and its brief says which of them are there.
           if (toolsFile !== undefined) this.#files.writePrivate(run.id, TOOLS_FILE, toolsFile);
+          const copied = space === undefined ? [] : copyRunFiles(space, files);
           this.#tickets.set(ticket, {
             space: lane.space,
             copy: served.copy,
@@ -1024,7 +1055,7 @@ export class RunService {
             this.#tickets.delete(ticket);
           };
           void lane.host.hosting(run.id).then(forget, forget);
-          return command;
+          return command(copied);
         },
       };
     }

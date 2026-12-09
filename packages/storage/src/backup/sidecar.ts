@@ -7,7 +7,7 @@
 // sidecar is a crash's leftover, never a backup. The sidecar records what the snapshot holds, read
 // from the copy itself: the space, its authority epoch and incarnation, the last commit, the schema
 // revision, the size and SHA-256 of the database and of the compressed file, and the rows per
-// table. `<utc>` is the moment the backup began, to the millisecond, as 20261113T031500.123Z.
+// table, and the files the space had already lost. `<utc>` is the moment the backup began, to the millisecond, as 20261113T031500.123Z.
 import { lstatSync } from "node:fs";
 import { errnoCode, fsError, readBounded, type FileIo, NODE_IO } from "../files.ts";
 import { isId, type Id } from "../ids.ts";
@@ -48,6 +48,11 @@ export interface BackupSidecar {
   counts: Record<string, number>;
   /** The app version that wrote the backup. */
   written_by: string;
+  /**
+   * The files the snapshot names that the space no longer held whole when the backup was taken,
+   * by hash, when there are any: the backup could not carry them (backup.ts).
+   */
+  lost_files?: string[];
 }
 
 /** The parts of a backup's name. */
@@ -151,6 +156,16 @@ function decodeSidecar(json: unknown): BackupSidecar | undefined {
   if (typeof sha256 !== "string" || !SHA256.test(sha256)) return undefined;
   if (typeof compressed_sha256 !== "string" || !SHA256.test(compressed_sha256)) return undefined;
   if (!isAppVersion(written_by) || !isRecord(counts)) return undefined;
+  const lost = json["lost_files"];
+  if (
+    lost !== undefined &&
+    (!Array.isArray(lost) ||
+      lost.length === 0 ||
+      !lost.every((h) => typeof h === "string" && SHA256.test(h)) ||
+      new Set(lost).size !== lost.length)
+  ) {
+    return undefined;
+  }
   const tableCounts: Record<string, number> = {};
   for (const [table, count] of Object.entries(counts)) {
     if (!TABLE.test(table) || !inRange(count, "seq")) return undefined;
@@ -171,6 +186,7 @@ function decodeSidecar(json: unknown): BackupSidecar | undefined {
     compressed_sha256,
     counts: tableCounts,
     written_by,
+    ...(lost === undefined ? {} : { lost_files: lost as string[] }),
   };
 }
 

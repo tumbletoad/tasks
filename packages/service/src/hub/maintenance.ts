@@ -56,6 +56,8 @@ export interface MaintenanceReport {
    * and nothing was removed.
    */
   readonly unchecked?: { readonly code?: string };
+  /** The files the newest backup found neither the space nor its backups hold, by their names. */
+  readonly lostFiles?: readonly string[];
 }
 
 export type MaintenanceReply =

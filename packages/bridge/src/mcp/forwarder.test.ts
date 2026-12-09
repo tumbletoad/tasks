@@ -3,14 +3,22 @@
 // tests/forwarder/ runs the same behaviour through real processes and sockets.
 import { PassThrough, Writable } from "node:stream";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { LocalError, type Bound, type JsonObject, type LineSession } from "../protocol/index.ts";
+import {
+  LocalError,
+  READ_FILE,
+  type Bound,
+  type JsonObject,
+  type LineSession,
+} from "../protocol/index.ts";
 import type { BaseContext } from "./context.ts";
 import { Forwarder, MAX_HELD_BYTES, MAX_PENDING, type Dial } from "./forwarder.ts";
 import { VERSION_META, lightParams } from "./message.ts";
 import { parseOffline, type OfflineContent } from "./offline.ts";
 import { SOURCE_LIB } from "./run.ts";
 import { Unavailable } from "./unavailable.ts";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const CONTENT = parseOffline(readFileSync(SOURCE_LIB, "utf8")) as OfflineContent;
 
@@ -635,5 +643,55 @@ describe("[A2.3.7.bridge.restart] losing and finding the service", () => {
     connect(asSession(late));
     await flush();
     expect(late.closed).toBe(true);
+  });
+});
+
+describe("[A1.5.attachments.bridge] the agent's files are read where the agent works", () => {
+  test("the service gets the bytes of a path a waiting tool call offered, and of nothing else, never on stdout", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "ttasks-forwarder-"));
+    try {
+      const shot = join(folder, "shot.png");
+      const gone = join(folder, "gone.png");
+      const other = join(folder, "other.png");
+      writeFileSync(shot, "fixture picture");
+      writeFileSync(other, "fixture other");
+      const session = new FakeSession();
+      const { output, line } = rig(() => Promise.resolve(asSession(session)));
+      await flush();
+      line(request(7, "tools/call", { name: "add_entry", arguments: { files: [shot, gone] } }));
+      await vi.waitFor(() => {
+        expect(session.sent).toHaveLength(1);
+      });
+      const asked = async (id: string, params: JsonObject): Promise<unknown> => {
+        session.deliver(request(id, READ_FILE, params));
+        const answer = () =>
+          session.sent.map((l) => JSON.parse(l) as JsonObject).find((m) => m["id"] === id);
+        await vi.waitFor(() => {
+          expect(answer()).toBeDefined();
+        });
+        return answer()?.["result"];
+      };
+      expect(await asked("ttasks:1", { path: shot, at: 0, call: 7 })).toEqual({
+        size: 15,
+        data: Buffer.from("fixture picture").toString("base64"),
+      });
+      expect(await asked("ttasks:2", { path: gone, at: 0, call: 7 })).toEqual({
+        problem: "missing",
+      });
+      // A path the call did not offer, and a call that is not waiting, read nothing.
+      expect(await asked("ttasks:3", { path: other, at: 0, call: 7 })).toEqual({
+        problem: "unreadable",
+      });
+      expect(await asked("ttasks:4", { path: shot, at: 0, call: 8 })).toEqual({
+        problem: "unreadable",
+      });
+      session.deliver({ jsonrpc: "2.0", id: 7, result: { content: [] } });
+      expect(await asked("ttasks:5", { path: shot, at: 0, call: 7 })).toEqual({
+        problem: "unreadable",
+      });
+      expect(output.json().map((m) => m["id"])).toEqual([7]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

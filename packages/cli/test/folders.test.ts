@@ -1,9 +1,9 @@
 // Folders at the command line: `ttasks add` and `ttasks set` give a task its folder with --folder,
 // a folder relative to the working one, --here and folder=, and clear it; `ttasks project` makes a
 // project with its folder, and with --create makes the folder first, as the person's mkdir would,
-// removed after a refusal and kept after a lost reply; one undo takes the whole act back; `ttasks
-// project list` shows the folders. The CLI in this process
-// against a service in this process; fixture text and temporary folders only.
+// removed after a refusal and kept after a lost reply; one undo takes the whole act back; a note's
+// --files are read from the working folder; `ttasks project list` shows the folders. The CLI in
+// this process against a service in this process; fixture text and temporary folders only.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -65,6 +65,15 @@ describe("[A3.3.4.folders.cli] folders at the command line", () => {
     // --here and --folder name two folders: a usage error before any call.
     const both = await tasks(["set", ref, "--here", "folder=."], portal);
     expect(both.code).toBe(2);
+
+    // A note's files are read relative to the working folder, as the person typed them.
+    writeFileSync(join(portal, "shot.png"), Buffer.from("fixture picture"));
+    const noted = await tasks(
+      ["note", ref, "The fixture shot", "--files", "shot.png", "--json"],
+      portal,
+    );
+    expect(noted.code, noted.stdout + noted.stderr).toBe(0);
+    expect((await tasks(["show", ref, "--json"], w.root)).stdout).toContain('"name":"shot.png"');
   });
 
   test("ttasks project create --folder --create makes the folder and binds it, and one undo takes it back", async () => {

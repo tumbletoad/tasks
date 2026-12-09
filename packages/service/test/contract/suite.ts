@@ -30,7 +30,7 @@ import {
   type ErrorBody,
 } from "@ttasks/contracts";
 import { presetSession, SHIM_METHODS, type Attachment, type SpawnPlan } from "@ttasks/launch";
-import type { RpcSession } from "@ttasks/bridge/protocol";
+import { readFileChunk, type RpcSession } from "@ttasks/bridge/protocol";
 import { DEFAULT_DRIVER, StorageWorker } from "@ttasks/storage";
 import type { HttpStart } from "../../src/http/index.ts";
 import { startService, type RunningService, type StartOptions } from "../../src/hub/service.ts";
@@ -429,7 +429,13 @@ export async function contractWorld(
   ): Promise<Record<string, unknown>> =>
     (await opCall(
       service.ops,
-      { class: "cli-interactive", env: {}, ...(by === "agent" ? { principal: ASIDE } : {}) },
+      {
+        class: "cli-interactive",
+        env: {},
+        // It reads a file it attaches where it works, as a command line or a bridge does.
+        readFile: (path, at) => readFileChunk({ path, at }, portal),
+        ...(by === "agent" ? { principal: ASIDE } : {}),
+      },
       { op: entry, input, space },
     )) as Record<string, unknown>;
   return {
@@ -542,6 +548,7 @@ const VERIFIED = new Set([
   "note.remove 0",
   "note.remove 1",
   "entry.edit 0",
+  "file.get 0",
   "task.finish 0",
   "task.finish 1",
   "task.reopen 0",
@@ -657,6 +664,14 @@ function meaning(entry: string, value: Value): unknown {
         task: value["task"],
         entry: value["entry"],
         kind: value["kind"],
+      };
+    case "file.get":
+      // The copy is in this machine's state folder, under the file's own name.
+      return {
+        name: value["name"],
+        type: value["type"],
+        size: value["size"],
+        path: String(value["path"]).endsWith(String(value["name"])),
       };
     case "task.finish":
       return {
@@ -1038,6 +1053,7 @@ const GRANT_CALLS: readonly [string, (n: number) => Record<string, unknown>][] =
   ["space.status", () => ({})],
   ["task.search", () => ({ q: "status:open" })],
   ["task.get", () => ({ task: "M-1" })],
+  ["file.get", () => ({ file: "at_4k8q2w6z0r4c8f2h6j0n4p8s2v" })],
   ["page.read", () => ({ target: "space" })],
   ["tree.list", () => ({ root: "space" })],
   [
@@ -1222,6 +1238,8 @@ export function contractSuite(name: string, open: () => Promise<ContractTranspor
             if (entry.name === "folder.manage" && typeof input["folder"] === "string") {
               input["folder"] = transport.portal;
             }
+            // An example's file stands for the one BEFORE attached in the world.
+            if (entry.name === "file.get" && worldFile !== undefined) input["file"] = worldFile;
             // A verified example's launch reference stands for a launch of its task in the world:
             // `task.get 0` loads M-14 by the reference its Brief gave.
             if (typeof input["launch"] === "string" && VERIFIED.has(key)) {
@@ -1327,12 +1345,31 @@ const BEFORE: Readonly<
     await t.call("task.reopen", { task: "M-15", base: await base(), request_id: rid() }, "user");
     await t.call("task.finish", { task: "M-15", base: await base(), request_id: rid() }, "user");
   },
+  // M-14's screenshot, attached by an agent from the portal.
+  "file.get 0": async (t) => {
+    const path = join(t.portal, "export-times.png");
+    writeFileSync(path, Buffer.concat([PNG, Buffer.alloc(48_213 - PNG.length)]));
+    const made = await t.aside("entry.add", {
+      task: "M-14",
+      kind: "note",
+      text: "The export times, as the clinic sees them.",
+      files: [path],
+      request_id: asideId(),
+    });
+    worldFile = (made["files"] as string[] | undefined)?.[0];
+  },
   // M-15's check-off by the user, undone just now.
   "history.redo 0": async (t, base) => {
     await t.call("task.finish", { task: "M-15", base: await base(), request_id: rid() }, "user");
     await t.call("history.undo", { request_id: rid() }, "user");
   },
 };
+
+/** A PNG file's first bytes: what makes a file a picture. */
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** The file `file.get 0`'s BEFORE attached. */
+let worldFile: string | undefined;
 
 /** The tasks the world starts with, M-1 to M-15. */
 const WORLD_TASKS = 15;

@@ -172,6 +172,8 @@ export class Tx {
    * it wrote or found, as the result of the operation it stands for.
    */
   readonly slots: Slot[] = [];
+  /** The space folder, whose store holds the files a request attaches; none in some tests. */
+  folder: string | undefined;
 
   constructor(
     conn: Connection,
@@ -211,7 +213,7 @@ export class Tx {
     return takeTaskRef(this.conn);
   }
 
-  newId<P extends "t" | "p" | "n" | "pg" | "s" | "lk" | "la" | "ru" | "fo" | "oc">(
+  newId<P extends "t" | "p" | "n" | "pg" | "s" | "lk" | "la" | "ru" | "fo" | "oc" | "at">(
     prefix: P,
   ): Id<P> {
     return newId(prefix, this.random);

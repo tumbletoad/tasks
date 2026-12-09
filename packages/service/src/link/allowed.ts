@@ -63,16 +63,20 @@ const keep = (...fields: string[]): Record<string, Spec> =>
   Object.fromEntries(fields.map((f) => [f, "keep"]));
 
 const BY: Spec = { ...keep("at", "change"), by: "author" };
+/** A phone shows a file by its name: its bytes stay on the computer. */
+const FILE: Spec = keep("name", "type", "size");
 const NOTE: Spec = {
   ...keep("ref", "for_agents", "at", "text", "cut", "slice"),
   author: "author",
   edited: BY,
   removed: BY,
+  files: [FILE],
 };
 const LOG: Spec = {
   ...keep("ref", "kind", "at", "text", "cut", "slice"),
   author: "author",
   edited: BY,
+  files: [FILE],
 };
 const SOURCE: Spec = keep("id", "key", "kind", "title", "who", "url", "at", "ref", "cut");
 const TASK: Spec = {
@@ -128,23 +132,26 @@ const TASK_GET: Spec = {
   notes: [NOTE],
   removed_notes: [NOTE],
 };
-const RUN: Spec = keep(
-  "id",
-  "state",
-  "reason",
-  "waiting",
-  "quiet_since",
-  "queued_at",
-  "started_at",
-  "ended_at",
-  "asked",
-  "outcome",
-  "answer",
-  "answer_final",
-  "answer_cut",
-  "refused",
-  "version",
-);
+const RUN: Spec = {
+  ...keep(
+    "id",
+    "state",
+    "reason",
+    "waiting",
+    "quiet_since",
+    "queued_at",
+    "started_at",
+    "ended_at",
+    "asked",
+    "outcome",
+    "answer",
+    "answer_final",
+    "answer_cut",
+    "refused",
+    "version",
+  ),
+  files: [FILE],
+};
 
 /** A task's row in a phone's feed: its own fields, never where it opens or its last agents. */
 export const FEED_TASK: Spec = {

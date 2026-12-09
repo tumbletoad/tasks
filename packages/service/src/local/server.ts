@@ -64,6 +64,7 @@ import {
   type ConnectionClass,
   type RpcMethod,
 } from "./classes.ts";
+import { AskedRequests } from "./asked.ts";
 import { isLive, type GrantStore } from "./grants.ts";
 
 export interface ServerLimits {
@@ -152,6 +153,11 @@ export interface RpcContext {
   notify(method: string, params?: JsonObject): boolean;
   /** Resolves once the connection's queued output has drained, or the connection closed. */
   drained(): Promise<void>;
+  /**
+   * Asks the client while this request is worked on, as for a file's bytes, naming the request as
+   * `call`, and resolves with its result (asked.ts says when it fails).
+   */
+  ask(method: string, params: JsonObject): Promise<unknown>;
 }
 
 /** One rpc method. Throw contracts' AppError for registry errors, RpcError for protocol ones. */
@@ -470,6 +476,8 @@ class Connection {
   readonly #id: number;
   readonly #started = performance.now();
   readonly #inflight = new Map<string, AbortController>();
+  /** The service's own requests to the client. */
+  readonly #asked = new AskedRequests("s");
   readonly #pauses = new Set<PauseReason>();
   /** Lines waiting for the peer to read, in order. See #write. */
   readonly #outbox: Waiting[] = [];
@@ -890,6 +898,7 @@ class Connection {
     }
     for (const controller of this.#inflight.values()) controller.abort();
     this.#inflight.clear();
+    this.#asked.close();
     this.#outbox.length = 0;
     this.#offeredBytes = 0;
     for (const resolve of this.#drainWaiters.splice(0)) resolve();
@@ -1071,9 +1080,15 @@ class Connection {
       return;
     }
     if (method === undefined) {
-      // A response, with exactly one of result and error, is not answered: the service sends rpc
-      // clients no requests. Anything else without a method is not a request either.
-      if (Object.hasOwn(message, "result") !== Object.hasOwn(message, "error")) return;
+      // A response, with exactly one of result and error, is not answered: it settles the
+      // service's own request, if it is one. Anything else without a method is not a request.
+      if (Object.hasOwn(message, "result") !== Object.hasOwn(message, "error")) {
+        this.#asked.answered(
+          id,
+          Object.hasOwn(message, "result") ? { value: message["result"] } : undefined,
+        );
+        return;
+      }
       this.#replyError(isRequestId(id) ? id : null, RPC_ERROR.invalidRequest, "Invalid request");
       return;
     }
@@ -1162,6 +1177,18 @@ class Connection {
         );
       },
       drained: () => this.#drained(),
+      ask: (name, payload) =>
+        this.#phase !== "rpc"
+          ? Promise.reject(new Error("The connection closed"))
+          : this.#asked.ask((asked) => {
+              this.#write(
+                encodeLine(
+                  { jsonrpc: "2.0", id: asked, method: name, params: { ...payload, call: id } },
+                  this.#shared.limits.maxLineBytes,
+                ),
+                true,
+              );
+            }, controller.signal),
     };
     void (async () => {
       try {

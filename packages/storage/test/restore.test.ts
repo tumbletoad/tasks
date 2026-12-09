@@ -40,7 +40,7 @@ import { createRequest, FIXTURE_MACHINE, ownerCredential } from "./fixture-reque
 import { checkedDriver, createFixtureSpace, TEST_MACHINE, tempFolders } from "./space-helpers.ts";
 import { markOlderBackup } from "./older-format.ts";
 import { encodeRevision } from "../src/schema.ts";
-import { standIn0102, STEPS_1_2 } from "./stand-in-steps.ts";
+import { standIn0103, STEPS_1_3 } from "./stand-in-steps.ts";
 import { blocked, rejection, sent, workerWithSteps } from "./worker-helpers.ts";
 
 const folders = tempFolders("restore");
@@ -219,12 +219,12 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
   test("a backup of a newer revision than this build is refused, and leaves nothing", async () => {
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
-    // The space as a build one step on left it: its schema, revision and format are 1.2's.
+    // The space as a build one step on left it: its schema, revision and format are 1.3's.
     const raw = await rawWriter(folder);
     try {
-      standIn0102.up(raw);
-      raw.pragma("user_version", encodeRevision(standIn0102.revision));
-      raw.exec("UPDATE space SET format_minor = 2 WHERE one = 1");
+      standIn0103.up(raw);
+      raw.pragma("user_version", encodeRevision(standIn0103.revision));
+      raw.exec("UPDATE space SET format_minor = 3 WHERE one = 1");
     } finally {
       raw.close();
     }
@@ -232,9 +232,9 @@ describe("[A1.5.restore.new-folder] restore into a new folder", () => {
       checked,
       folder,
       { backupDir: backupsBeside(folder), kind: "manual" },
-      { steps: STEPS_1_2 },
+      { steps: STEPS_1_3 },
     );
-    expect(newer.sidecar.user_version).toBe(encodeRevision(standIn0102.revision));
+    expect(newer.sidecar.user_version).toBe(encodeRevision(standIn0103.revision));
     const parent = folders.make();
     await expectCode(
       () => restoreBackup(checked, newer.file, join(parent, "mira")),
@@ -891,10 +891,10 @@ describe("[A1.5.restore.recovery] recovering a space with a rollback journal", (
     const checked = await checkedDriver();
     const { folder } = await createFixtureSpace(folders.make());
     writeFileSync(join(folder, `${DATABASE_FILE}-journal`), "");
-    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_1_2 });
-    expect(recovered.revision).toEqual({ major: 1, minor: 1 });
-    expect((await readFacts(folder)).userVersion).toBe(encodeRevision({ major: 1, minor: 1 }));
-    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_2 });
+    const recovered = recoverSpaceWith(checked, folder, {}, { steps: STEPS_1_3 });
+    expect(recovered.revision).toEqual({ major: 1, minor: 2 });
+    expect((await readFacts(folder)).userVersion).toBe(encodeRevision({ major: 1, minor: 2 }));
+    const reader = openSpaceWith(checked, folder, { role: "reader" }, { steps: STEPS_1_3 });
     expect(reader.readOnlyReasons).toEqual(["older_revision"]);
     reader.conn.close();
   });
@@ -1000,7 +1000,7 @@ describe("[A1.5.restore.claim-in-place] a space another machine or an earlier in
     const made = await createFixtureSpace(folders.make(), "mira", { machineId: OTHER_MACHINE });
     const folder = made.folder;
     // A build one step on: the space is at an older revision, and another machine owns it.
-    const w = await workerWithSteps("1.2");
+    const w = await workerWithSteps("1.3");
     workers.push(w);
     const refused = await rejection(
       w.openSpaceWriter(folder, { backupDir: backupsBeside(folder), machine: FIXTURE_MACHINE }),
@@ -1052,7 +1052,7 @@ describe("[A1.5.restore.claim-in-place] a space another machine or an earlier in
       backupDir: backupsBeside(folder),
       machine: FIXTURE_MACHINE,
     });
-    expect(writer.migration?.to).toEqual({ major: 1, minor: 2 });
+    expect(writer.migration?.to).toEqual({ major: 1, minor: 3 });
     const result = await writer.submit(
       createRequest(writer.spaceId, ownerCredential(await ownerOf(folder)), "Here now"),
     );

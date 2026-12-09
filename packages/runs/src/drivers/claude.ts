@@ -90,9 +90,15 @@ const SETTINGS: Readonly<Record<RunOption, string>> = {
 
 /**
  * The arguments after the program: print mode, the permission, the model and effort when the run
- * names them, the options it switched as settings of the run, and the tools file when given.
+ * names them, the options it switched as settings of the run, the tools file when given, and
+ * the folders outside the working folder the run reads, such as the files the person attached,
+ * which a mode below full access would otherwise ask about.
  */
-export function claudeArgs(run: ClaudeRun, toolsFile?: string): string[] {
+export function claudeArgs(
+  run: ClaudeRun,
+  toolsFile?: string,
+  reads: readonly string[] = [],
+): string[] {
   const settings = Object.fromEntries(
     RUN_OPTIONS.flatMap((option) => {
       const on = run.options?.[option];
@@ -113,6 +119,7 @@ export function claudeArgs(run: ClaudeRun, toolsFile?: string): string[] {
     ...(run.effort === undefined ? [] : ["--effort", run.effort]),
     ...(Object.keys(settings).length === 0 ? [] : ["--settings", JSON.stringify(settings)]),
     ...(toolsFile === undefined ? [] : ["--mcp-config", toolsFile]),
+    ...(run.permission === "full-access" ? [] : reads.flatMap((folder) => ["--add-dir", folder])),
   ];
 }
 

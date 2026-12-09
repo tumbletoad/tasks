@@ -22,6 +22,7 @@ import {
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
+import { linkFiles, mintFiles, recordFiles, readUploads, type Upload } from "./attachments.ts";
 import { TreeProblem } from "./fields.ts";
 
 export type Input = Record<string, unknown>;
@@ -842,12 +843,14 @@ const noteAdd: Run = (tx, input) => {
   const { owner, node } =
     onTask === undefined ? noteHolder(tx, input["on"]) : { owner: onTask, node: onTask };
   const kind = str(input, "kind") ?? "note";
-  const body = String(input["body"]);
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
+  const body = linkFiles(String(input["body"]), minted);
   const at = typeof input["at"] === "number" ? input["at"] : tx.at;
   const note = addNote(tx, owner, node, body, kind, input["for_agents"] === true, at);
+  const files = recordFiles(tx, minted, node, { note_id: note.id }, node);
   const on = taskOfNote(tx, owner);
   entrySlot(tx, note, kind, owner, on);
-  return { note, ...on };
+  return { note, ...(files.length === 0 ? {} : { files }), ...on };
 };
 
 /** A note's words, and its removal, are the person's to correct: an agent writes a new note. */
@@ -1177,6 +1180,7 @@ const checkNoteAdd: Check = (f) => {
     body: (k) => f.text(k, log ? LOG : NOTE),
     kind: (k) => f.oneOf(k, NOTE_KINDS),
     for_agents: (k) => f.boolean(k),
+    uploads: (k) => readUploads(f, k),
     at: (k) => f.instant(k),
   });
 };

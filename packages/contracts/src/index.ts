@@ -4,6 +4,7 @@ export * from "./a1-errors.ts";
 export type * from "./about.ts";
 export * from "./define.ts";
 export * from "./errors.ts";
+export * from "./files.ts";
 export * from "./http.ts";
 export * from "./user-only.ts";
 export * from "./operations.ts";
