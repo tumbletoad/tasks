@@ -15,6 +15,7 @@ import { Unserved, type Api } from "../api.ts";
 import { ToastContext, type ToastAction } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { Tasks } from "../task/Tasks.tsx";
+import { keepNewTitle } from "../unsent.ts";
 import type { Toast } from "../edit/edits.ts";
 import { editsOf } from "../edit/useEdits.ts";
 import { I18n } from "../i18n/intl.tsx";
@@ -570,6 +571,13 @@ describe("[A5.steps.web.kept] a new subtask's title outlives its window", () => 
     });
     await card({});
     expect(field()).toBeNull();
+    expect(button("Subtask")).toBeDefined();
+  });
+
+  test("a title kept for a new subtask of another task does not show under this one", async () => {
+    keepNewTitle(SPACE.id, "step", "t_00002", "Find the old card");
+    await card({});
+    expect(document.querySelector('input[aria-label^="New subtask of"]')).toBeNull();
     expect(button("Subtask")).toBeDefined();
   });
 });
