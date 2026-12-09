@@ -89,20 +89,28 @@
   max-width: none;
 }
 
-/* The field is centred on the row itself, not on what the slot at its end leaves: nothing in the
-   row moves when the slot gains or loses a button. */
+/* The field is centred on the row where there is room. Where there is not, it gives way to the start
+   group, and at the end to the system's controls and the slot, which keeps room for both of the
+   panel's buttons: nothing in the row moves when the slot gains or loses one. */
 .top {
+  --k-slot: 68px;
+  --k-row-start: max(16px, calc(var(--k-start) + 16px - var(--k-shown)));
+  --k-row-end: calc(var(--k-slot) + var(--k-room-end));
+
   position: sticky;
   top: 0;
   z-index: 2;
   display: grid;
   grid-template-areas: ". centre end";
-  grid-template-columns: 1fr minmax(0, 520px) 1fr;
+  /* The centre's width is set before the ends share what is left: they never starve it. */
+  grid-template-columns:
+    minmax(var(--k-row-start), 1fr)
+    min(520px, max(0px, 100% - var(--k-row-start) - var(--k-row-end) - 16px))
+    minmax(var(--k-row-end), 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
   height: var(--k-top);
   margin-inline: calc(-1 * var(--k-gutter));
-  padding-inline: max(16px, calc(var(--k-start) + 16px - var(--k-shown))) var(--k-room-end);
   background: var(--k-bg);
 }
 
@@ -116,6 +124,7 @@
   justify-self: end;
   align-items: center;
   gap: 4px;
+  margin-inline-end: var(--k-room-end);
 }
 
 .end:empty {

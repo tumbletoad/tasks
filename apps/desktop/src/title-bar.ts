@@ -28,9 +28,10 @@ export const overlayOf = (zoom: number, dark: boolean) => ({
 /**
  * The row's least width at a zoom of 1, in CSS pixels: the side menu's button (62 with its room;
  * Back and Forward stand aside below 600), a field a title reads in (160), New task and its gap
- * (40). Refresh and the field's `/` hint give way first (TopBar.module.css).
+ * (40), the side panel's two buttons and their gap (76). Refresh and the field's `/` hint give way
+ * first (TopBar.module.css).
  */
-const LEAST_ROW = 270;
+const LEAST_ROW = 346;
 /** The system's controls at the row's end or start, in points at every zoom: Windows' are widest. */
 const CONTROLS = 140;
 

@@ -478,3 +478,38 @@ export async function axeFound(
     { include, rules },
   );
 }
+
+/** The app's window as the page meets it: a bridge that does nothing asked of it here. */
+export function inWindow(): void {
+  Object.assign(globalThis, {
+    ttasksDesktop: {
+      signIn: () => undefined,
+      restart: () => undefined,
+      onOpen: () => undefined,
+      onSettings: () => undefined,
+      onNotOpened: () => () => undefined,
+      scale: { steps: [1], now: () => 1, set: () => undefined, onChange: () => () => undefined },
+      build: null,
+    },
+  });
+}
+
+/**
+ * The system's controls where `area` says, in CSS pixels: the room the root's rule gives each end of
+ * the row, with these values where the system's `titlebar-area-*` would stand.
+ */
+export async function controlsAt(page: Page, area: { x: number; width: number }): Promise<void> {
+  await page.evaluate((made) => {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+    for (const name of ["--k-room-start", "--k-room-end"]) {
+      const declared = rules
+        .map((rule) => (rule instanceof CSSStyleRule ? rule.style.getPropertyValue(name) : ""))
+        .find((value) => value.includes("titlebar-area"));
+      if (declared === undefined) throw new Error(`no ${name} from titlebar-area-*`);
+      const value = declared
+        .replaceAll(/env\(titlebar-area-x[^)]*\)/g, `${String(made.x)}px`)
+        .replaceAll(/env\(titlebar-area-width[^)]*\)/g, `${String(made.width)}px`);
+      document.documentElement.style.setProperty(name, value);
+    }
+  }, area);
+}

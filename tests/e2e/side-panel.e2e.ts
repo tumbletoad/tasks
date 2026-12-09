@@ -7,8 +7,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   atRest,
+  controlsAt,
   eachTheme,
   expectWords,
+  inWindow,
   picture,
   promptField,
   showsSpace,
@@ -79,6 +81,28 @@ async function dimmed(page: Page, target: Locator): Promise<boolean> {
       return dialog !== null && hit !== null && hit !== dialog && hit.contains(dialog);
     },
     [box.x + box.width / 2, box.y + box.height / 2],
+  );
+}
+
+/** Whether a press at the middle of `target` is the page's in the app's window, not a drag of it. */
+async function pressable(page: Page, target: Locator): Promise<boolean> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("not drawn");
+  return atPoint(page, box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Whether a press at `x`, `y` is the page's: the drag region is the grip's less what is taken out. */
+async function atPoint(page: Page, x: number, y: number): Promise<boolean> {
+  return page.evaluate(
+    ([px, py]) =>
+      [...document.querySelectorAll("*")].some((element) => {
+        if (getComputedStyle(element).getPropertyValue("-webkit-app-region") !== "no-drag") {
+          return false;
+        }
+        const rect = element.getBoundingClientRect();
+        return px >= rect.left && px <= rect.right && py >= rect.top && py <= rect.bottom;
+      }),
+    [x, y],
   );
 }
 
@@ -321,6 +345,38 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await intoPanel(page, tree.measure.ref);
     await expect(page.locator('[data-part="panel-wide"]')).toBeVisible();
     expect(await placeOf()).toEqual(before);
+    // With the system's controls at the row's end (Windows' 138 px, made up): centred on the row
+    // where there is room, giving way where there is not, and still when the slot loses a button.
+    const centre = async (selector: string) => {
+      const box = await page.locator(selector).first().boundingBox();
+      return box === null ? Number.NaN : Math.round(box.x + box.width / 2);
+    };
+    for (const width of [1920, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await controlsAt(page, { x: 0, width: width - 138 });
+      if (width === 1920) await toggle(page).click();
+      await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(width === 1920 ? 0 : 1);
+      const place = await placeOf();
+      const slot = await page.locator('[data-slot="top-end"]').boundingBox();
+      const group = await page.locator("header > div").first().boundingBox();
+      if (slot === null || group === null) throw new Error("not drawn");
+      expect(slot.x + slot.width).toBeLessThanOrEqual(width - 138 + 0.5);
+      expect(group.x + group.width).toBeLessThanOrEqual(slot.x);
+      if (width === 1920) {
+        expect(
+          Math.abs((await centre("header > div")) - (await centre("header"))),
+        ).toBeLessThanOrEqual(1);
+      }
+      await toggle(page).click();
+      await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(width === 1920 ? 1 : 0);
+      expect(await placeOf()).toEqual(place);
+    }
+    await toggle(page).click();
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty("--k-room-start");
+      document.documentElement.style.removeProperty("--k-room-end");
+    });
+    await page.setViewportSize({ width: 1920, height: 900 });
     await page.keyboard.press("ControlOrMeta+Alt+e");
     await expect(panel(page)).toHaveAttribute("data-panel", "cover");
     await expect(page.locator("main")).not.toBeVisible();
@@ -362,6 +418,50 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     // Where there is room again, it stands beside the list.
     await page.setViewportSize({ width: 1920, height: 900 });
     await expect(panel(page)).toHaveAttribute("data-panel", "beside");
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("in the app's window the panel, its tabs' menu and its buttons take a press, the row above the panel moves the window, and over a window's dim the row's controls take a press that closes it", async ({
+    page,
+    tree: world,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "only Chromium draws the app's window");
+    await watchViolations(page);
+    await page.addInitScript(inWindow);
+    const tree = await worktop(page, world, 1920);
+    await intoPanel(page, tree.measure.ref);
+    for (const part of [
+      toggle(page),
+      page.locator('[data-part="panel-wide"]'),
+      tab(page, tree.measure.ref).getByRole("tab"),
+      tab(page, tree.measure.ref).locator('[data-part="panel-tab-close"]'),
+      panel(page).locator('[role="separator"][data-side="start"]'),
+    ]) {
+      expect(await pressable(page, part)).toBe(true);
+    }
+    await tab(page, tree.measure.ref).click({ button: "right" });
+    for (const entry of await page.getByRole("menuitem").all()) {
+      expect(await pressable(page, entry)).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    // The row's empty part above the panel moves the window.
+    const aside = await panel(page).boundingBox();
+    const wide = await page.locator('[data-part="panel-wide"]').boundingBox();
+    if (aside === null || wide === null) throw new Error("not drawn");
+    expect(await atPoint(page, (aside.x + wide.x) / 2, 24)).toBe(false);
+
+    // Over a window's dim, the row's controls take the press, which closes the window.
+    await title(page, tree.quote.ref).click();
+    const window = taskWindow(page, tree.quote.ref);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    const add = page.locator('[data-part="top-new"]');
+    expect(await dimmed(page, add)).toBe(true);
+    expect(await pressable(page, add)).toBe(true);
+    expect(await pressable(page, page.locator("header input").first())).toBe(true);
+    await add.click({ force: true });
+    await expect(window).toHaveCount(0);
+    await expect(page.locator('[data-part="new-title"]')).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
   });
 

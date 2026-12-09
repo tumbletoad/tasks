@@ -142,7 +142,7 @@ export function Shell({ space }: { readonly space: string }) {
     if (end === null || bar === null || bar === undefined) return;
     const root = document.documentElement;
     const measure = () => {
-      const room = parseFloat(getComputedStyle(bar).paddingInlineEnd) || 0;
+      const room = parseFloat(getComputedStyle(end).marginInlineEnd) || 0;
       root.style.setProperty("--k-top-end", `${String(end.offsetWidth + room)}px`);
     };
     const watch = new ResizeObserver(measure);

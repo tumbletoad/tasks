@@ -1,12 +1,9 @@
-/* Centred in the top row: the field and its two buttons. */
+/* The field and its two buttons: the top row's centre column, which centres them (Shell.module.css). */
 .bar {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 520px;
-  margin-inline: auto;
   container: top-bar / inline-size;
 }
 
