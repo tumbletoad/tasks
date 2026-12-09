@@ -13,6 +13,7 @@ import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { FileStrip } from "../files/Files.tsx";
+import { FilesOf } from "../panel/context.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
@@ -211,42 +212,48 @@ export function Notes({
   const { read, again, older } = useNotesRead(target, task);
   const { space } = useLive();
   const editable = space?.read_only === undefined;
+  const files =
+    target === "space"
+      ? undefined
+      : ({ kind: kind === "comments" ? "page" : "project", ref: target } as const);
   return (
-    <section className={styles.section} data-part={kind}>
-      {tab ? null : <h2 className={styles.heading}>{t(words.heading)}</h2>}
-      {editable ? <NoteField target={target} owner={owner} kind={kind} onAdded={again} /> : null}
-      {read === undefined ? null : read === "failed" ? (
-        <p className={styles.quiet} role="status">
-          {t("notes.readFailed")}
-          <button type="button" className={styles.more} onClick={again}>
-            {t("edit.tryAgain")}
-          </button>
-        </p>
-      ) : read.notes.length === 0 ? (
-        <p className={styles.quiet}>{t(words.none)}</p>
-      ) : (
-        <>
-          <ol className={entry.thread} data-part="note-list">
-            {read.notes.map((note) => (
-              <NoteItem
-                key={note.ref}
-                target={target}
-                owner={owner}
-                note={note}
-                base={read.base}
-                editable={editable}
-                onDone={again}
-              />
-            ))}
-          </ol>
-          {older === undefined ? null : (
-            <button type="button" className={styles.more} data-part="notes-older" onClick={older}>
-              {t("notes.older")}
+    <FilesOf value={files}>
+      <section className={styles.section} data-part={kind}>
+        {tab ? null : <h2 className={styles.heading}>{t(words.heading)}</h2>}
+        {editable ? <NoteField target={target} owner={owner} kind={kind} onAdded={again} /> : null}
+        {read === undefined ? null : read === "failed" ? (
+          <p className={styles.quiet} role="status">
+            {t("notes.readFailed")}
+            <button type="button" className={styles.more} onClick={again}>
+              {t("edit.tryAgain")}
             </button>
-          )}
-        </>
-      )}
-    </section>
+          </p>
+        ) : read.notes.length === 0 ? (
+          <p className={styles.quiet}>{t(words.none)}</p>
+        ) : (
+          <>
+            <ol className={entry.thread} data-part="note-list">
+              {read.notes.map((note) => (
+                <NoteItem
+                  key={note.ref}
+                  target={target}
+                  owner={owner}
+                  note={note}
+                  base={read.base}
+                  editable={editable}
+                  onDone={again}
+                />
+              ))}
+            </ol>
+            {older === undefined ? null : (
+              <button type="button" className={styles.more} data-part="notes-older" onClick={older}>
+                {t("notes.older")}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+    </FilesOf>
   );
 }
 

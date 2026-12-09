@@ -15,6 +15,39 @@ export interface EntryFile {
 
 export const isPicture = (file: EntryFile): boolean => file.type.startsWith("image/");
 
+/** What the side panel shows a file as, by its name's ending. */
+export type FileView = "markdown" | "text" | "picture";
+
+const VIEWS: ReadonlyMap<string, FileView> = new Map<string, FileView>([
+  ...["md", "markdown"].map((end) => [end, "markdown"] as const),
+  ...[
+    "txt",
+    "log",
+    "csv",
+    "tsv",
+    "json",
+    "jsonl",
+    "yaml",
+    "yml",
+    "toml",
+    "xml",
+    "ini",
+    "diff",
+    "patch",
+  ].map((end) => [end, "text"] as const),
+  ...["png", "jpg", "jpeg", "gif", "webp"].map((end) => [end, "picture"] as const),
+]);
+
+/** How the panel shows a file named `name`: none for a file it cannot show. */
+export const viewOf = (name: string): FileView | undefined =>
+  VIEWS.get(/\.([^.]+)$/u.exec(name)?.[1]?.toLowerCase() ?? "");
+
+/** How the panel shows `file`; a picture only when the space holds it as one. */
+export function panelView(file: EntryFile): FileView | undefined {
+  const view = viewOf(file.name);
+  return view === undefined || (view === "picture") === isPicture(file) ? view : undefined;
+}
+
 /** The most bytes a tab keeps of what it read. */
 const KEPT_BYTES = 64 * 1024 * 1024;
 

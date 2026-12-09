@@ -235,6 +235,34 @@
   animation: arrive var(--k-quick) var(--k-quick-ease);
 }
 
+/* A file reads in the panel's gutter: Markdown as a page's words, text as it is, a picture at the
+   panel's width at most. */
+.file {
+  padding: 16px 20px 48px;
+}
+
+.plain {
+  margin: 0;
+  font-family: var(--k-font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+
+.picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.again {
+  margin-inline-start: 8px;
+}
+
 /* A page or a view reads as on its screen, under the frame's header, in the panel's width, and
    scrolls on its own. */
 .scroll {

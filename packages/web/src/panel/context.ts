@@ -12,7 +12,7 @@ import {
   type RefCallback,
 } from "react";
 import { commandHeld } from "../keys/keymap.ts";
-import type { PanelKey, PanelMoves, PanelState, PanelTab } from "./state.ts";
+import type { FileOwner, PanelKey, PanelMoves, PanelState, PanelTab } from "./state.ts";
 
 /** Where the panel stands: not shown, beside the main view, or in its place. */
 export type PanelMode = "hidden" | "beside" | "cover";
@@ -42,6 +42,7 @@ export interface PanelThing {
   readonly title?: string | undefined;
   readonly from?: string | undefined;
   readonly pen?: true | undefined;
+  readonly owner?: FileOwner | undefined;
 }
 
 export interface Panel {
@@ -87,6 +88,9 @@ export const usePanel = (): Panel | undefined => useContext(PanelContext);
 
 /** The tab a part of the page stands in, inside the panel; none outside it. */
 export const InPanel = createContext<PanelTab | undefined>(undefined);
+
+/** What the files drawn inside are attached to, for the tab one of them opens in. */
+export const FilesOf = createContext<FileOwner | undefined>(undefined);
 
 /**
  * Where the focus starts in the body of the tab a part of the page stands in: each body names its

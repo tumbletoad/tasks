@@ -8,11 +8,11 @@
 // Each body names where the focus starts in it (PanelFocus). What is typed in one is kept for the
 // thing (unsent.ts), so a tab that goes and comes back, or moves between window and panel, finds
 // it. A thing that no longer exists keeps its tab, which says so.
-import { useContext, useEffect, useState, type ComponentType } from "react";
+import { useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { trail } from "@ttasks/client/store";
 import { areaSlots, VIEW_LABEL } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
-import { MainViewIcon, ViewIcon } from "../app/Icons.tsx";
+import { FileIcon, MainViewIcon, ViewIcon } from "../app/Icons.tsx";
 import { ProjectCard } from "../app/ProjectWindow.tsx";
 import { SpaceLibrary } from "../app/pages.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
@@ -32,6 +32,7 @@ import { AgentsPage } from "../views/Agents.tsx";
 import { FrameHead, frameClass } from "../window/Window.tsx";
 import { PanelFocus, usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
+import { PanelFile } from "./PanelFile.tsx";
 import { PanelTask, taskItem } from "./PanelTask.tsx";
 import type { PanelKey, PanelTab } from "./state.ts";
 
@@ -43,15 +44,20 @@ export interface PanelKind {
   /** The thing in the live rows, named in the page's words; none when they do not hold it. */
   readonly find: (state: LiveState, ref: string, t: Translate) => Item | undefined;
   readonly Body: ComponentType<BodyProps>;
-  /** Where it opens outside the panel: its window over the page, or its address in the main view. */
-  readonly outside:
+  /**
+   * Where it opens outside the panel: its window over the page, or its address in the main view;
+   * none for a file, which has no place of its own.
+   */
+  readonly outside?:
     | { readonly window: "task" | "routine" | "project" }
     | { readonly main: (space: string, ref: string) => string };
+  /** Its tab's mark where the live rows do not hold it: a file's. */
+  readonly mark?: ReactNode;
   /** Focuses its row in the main view; false when the main view shows none. */
   readonly toRow?: (ref: string, item: Item | undefined) => boolean;
   /**
    * Its body stays drawn, hidden, while another tab is shown, so the person comes back to the lines
-   * and the row they left: a view, whose place is all its own.
+   * and the row they left: a view, or a file, whose place is all its own.
    */
   readonly kept?: true;
 }
@@ -198,6 +204,22 @@ function viewKind(view: keyof typeof VIEWS): PanelKind {
   };
 }
 
+/** A file's tab, with the title of the thing it is attached to as the live rows hold it now. */
+function FileBody(props: BodyProps) {
+  const t = useT();
+  const live = useLive();
+  const { owner } = props.tab;
+  const item = owner === undefined ? undefined : KINDS[owner.kind].find(live, owner.ref, t);
+  return (
+    <PanelFile
+      {...props}
+      owner={
+        owner === undefined || item === undefined ? undefined : { ...owner, title: item.title }
+      }
+    />
+  );
+}
+
 export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
   task: {
     find: (state, ref) => {
@@ -270,6 +292,19 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
   activity: viewKind("activity"),
   agents: viewKind("agents"),
   library: viewKind("library"),
+  // A file attached to a task: its tab's title is its name, which says how it is shown. A long one
+  // is read for a while, so it stays drawn, as a view does.
+  file: {
+    find: () => undefined,
+    Body: FileBody,
+    kept: true,
+    toRow: (ref) => focusInMain(`[data-file="${CSS.escape(ref)}"]`),
+    mark: (
+      <span className={styles.icon} aria-hidden="true">
+        <FileIcon />
+      </span>
+    ),
+  },
 };
 
 const KEYS = Object.keys(KINDS) as readonly PanelKey[];
