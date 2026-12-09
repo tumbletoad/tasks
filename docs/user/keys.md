@@ -15,7 +15,7 @@ Cmd stands where these pages say Ctrl.
 | F6 | Go to the action of the message at the foot of the page, such as Undo |
 | Esc | Close what is open: an editor, the task, the chosen day, the search |
 | Ctrl+B | Show or hide the side menu |
-| Alt+← and Alt+→ (Cmd+[ and Cmd+] on a Mac) | Back and Forward in the app's window, as in a browser |
+| Alt+← and Alt+→ (Cmd+[ and Cmd+] on a Mac) | Back and Forward in the app's window, as in a browser, and so do a mouse's side buttons |
 
 ## Go to a view
 

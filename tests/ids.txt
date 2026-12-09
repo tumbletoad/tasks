@@ -329,6 +329,7 @@ A2.desktop.menu
 A2.desktop.own-install
 A2.desktop.scale
 A2.desktop.theme
+A2.desktop.title-bar
 A2.desktop.window-rules
 A2.desktop.windows-exe
 A2.files.rename-when-free

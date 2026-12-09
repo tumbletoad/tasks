@@ -29,6 +29,11 @@
 // person's default app for it (rules.ts opensOutside), and when the system refuses it the page says
 // why and offers its address to copy.
 //
+// The window draws no title bar of its own: the page's top row is the bar, which moves the window,
+// and the system's controls stand over it (title-bar.ts), in the page's theme and at its scale. The
+// status page is dark, so they are light over it. A mouse's side buttons step through the page's
+// history, as its Back and Forward buttons and keys do.
+//
 // The window shows everything at one scale of SCALES (scale.ts), kept in the window's profile, so
 // it is the same after a restart, and the same on the status page and whatever port the service
 // moves to. Ctrl + and Ctrl - (Cmd on a Mac) and Ctrl with the wheel step through it, Ctrl 0 puts it
@@ -95,6 +100,14 @@ import {
   type Target,
 } from "./rules.ts";
 import { readScale, scaleKeyOf, SCALES, scaleText, stepScale, type ScaleStep } from "./scale.ts";
+import {
+  commandStepOf,
+  lightsAt,
+  overlayOf,
+  swipeStepOf,
+  titleBarOf,
+  type HistoryStep,
+} from "./title-bar.ts";
 import { say } from "./words.ts";
 
 /** The page's background (Sumi's), so the window shows no white flash before the page paints. */
@@ -127,6 +140,8 @@ let origin: string | undefined;
 let signingIn = false;
 let lastSignIn = 0;
 let scale = 1;
+/** Whether the system's controls stand in Electron's overlay (Windows and Linux). */
+let overlay = false;
 /** Set once the app quits: a Mac window that closes then closes, instead of hiding. */
 let quitting = false;
 const MAC = process.platform === "darwin";
@@ -332,12 +347,35 @@ function setScale(next: number, tell: boolean): void {
   if (win === undefined || next === scale) return;
   scale = next;
   win.webContents.setZoomFactor(next);
+  fitTitleBar();
   if (tell) win.webContents.send(SCALED, next);
   try {
     atomicWrite(scaleFile, scaleText(next), 0o600);
   } catch {
     // The window opens at the scale it kept before.
   }
+}
+
+/** Whether the window shows the service's page, rather than its own status page. */
+const showsPage = (): boolean => win !== undefined && onOrigin(win.webContents.getURL(), origin);
+
+/** The controls over the row, to the scale and to what shows: the page's theme, or the dark status page. */
+function fitTitleBar(): void {
+  if (win === undefined || win.isDestroyed()) return;
+  if (MAC) {
+    // In full screen the lights are the system's, and come back to their place after it.
+    if (!win.isFullScreen()) win.setWindowButtonPosition(lightsAt(scale));
+  } else if (overlay) {
+    win.setTitleBarOverlay(overlayOf(scale, !showsPage() || nativeTheme.shouldUseDarkColors));
+  }
+}
+
+/** One step through the page's history, as a mouse's side button asks; none on the status page. */
+function stepHistory(step: HistoryStep | undefined): void {
+  if (win === undefined || step === undefined || !showsPage()) return;
+  const history = win.webContents.navigationHistory;
+  if (step === "back" && history.canGoBack()) history.goBack();
+  else if (step === "forward" && history.canGoForward()) history.goForward();
 }
 
 function openOutside(url: string): void {
@@ -355,8 +393,12 @@ function createWindow(target: Target): void {
     place,
     screen.getAllDisplays().map((d) => d.bounds),
   );
+  // The status page shows first, dark.
+  const bar = titleBarOf(process.platform, scale, true);
+  overlay = typeof bar.titleBarOverlay === "object";
   const window = new BrowserWindow({
     ...(bounds ?? DEFAULT_SIZE),
+    ...bar,
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
@@ -412,6 +454,14 @@ function createWindow(target: Target): void {
   window.on("closed", () => {
     win = undefined;
   });
+  window.on("leave-full-screen", fitTitleBar);
+  // Windows and Linux report a side button as an app command, and a Mac's mouse drivers as a swipe.
+  window.on("app-command", (_event, command) => {
+    stepHistory(commandStepOf(command));
+  });
+  window.on("swipe", (_event, direction) => {
+    stepHistory(swipeStepOf(direction));
+  });
   const contents = window.webContents;
   contents.on("before-input-event", (event, input) => {
     const step = scaleKeyOf(input, process.platform === "darwin");
@@ -428,6 +478,7 @@ function createWindow(target: Target): void {
   // nothing. A document that came back would hold no sign-in.
   contents.on("did-navigate", () => {
     contents.navigationHistory.clear();
+    fitTitleBar();
   });
   contents.on("did-fail-load", (_event, code, _text, url, isMainFrame) => {
     // -3 is a load the window itself replaced (ERR_ABORTED).
@@ -635,6 +686,8 @@ if (!app.requestSingleInstanceLock(toQuit ? { quit: true } : started)) {
         permission === "clipboard-sanitized-write" && requestingOrigin === origin,
     );
     scale = readSavedScale();
+    // The page's theme, or the system's when the page follows it.
+    nativeTheme.on("updated", fitTitleBar);
     createWindow(started);
   });
 }

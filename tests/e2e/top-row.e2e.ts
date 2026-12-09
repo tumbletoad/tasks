@@ -3,7 +3,8 @@
 // whose text and caret the key leaves, and it stays as it was left after a reload; below 1,024 px
 // the same button and key open and close the drawer. In the app's window Back and Forward move
 // through the page's history, are dimmed where there is nowhere to go, and stay in reach over a
-// task's window, which Back closes with what was typed in it kept; a browser tab has its own.
+// task's window, which Back closes with what was typed in it kept, and the row keeps clear of the
+// system's controls wherever they stand; a browser tab has its own.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
@@ -214,5 +215,52 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     await back(page).click();
     await expect(window).toBeHidden({ timeout: SLOW_MS });
     await expect(page).toHaveURL(/\/today$/);
+  });
+
+  test("in the app's window the row keeps clear of the system's controls, at either end or both", async ({
+    page,
+    world,
+  }) => {
+    await page.addInitScript(inWindow);
+    await open(page, world);
+    const width = 1200;
+    await page.setViewportSize({ width, height: 800 });
+    // Where each system puts its controls: a Mac's lights at the start, Windows' buttons at the
+    // end, and a Linux desktop's at both.
+    const systems = [
+      { x: 92, width: width - 92 },
+      { x: 0, width: width - 138 },
+      { x: 70, width: width - 70 - 100 },
+    ];
+    for (const area of systems) {
+      const row = await page.evaluate((made) => {
+        // The room the root's rule gives each end, with these values where the system's
+        // `titlebar-area-*` would stand.
+        const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+        for (const name of ["--k-room-start", "--k-room-end"]) {
+          const declared = rules
+            .map((rule) => (rule instanceof CSSStyleRule ? rule.style.getPropertyValue(name) : ""))
+            .find((value) => value.includes("titlebar-area"));
+          if (declared === undefined) throw new Error(`no ${name} from titlebar-area-*`);
+          const value = declared
+            .replaceAll(/env\(titlebar-area-x[^)]*\)/g, `${String(made.x)}px`)
+            .replaceAll(/env\(titlebar-area-width[^)]*\)/g, `${String(made.width)}px`);
+          document.documentElement.style.setProperty(name, value);
+        }
+        const parts = [
+          ...document.querySelectorAll(
+            'header button, header input, [data-part="side-menu"], [data-part="back"], [data-part="forward"]',
+          ),
+        ]
+          .map((part) => part.getBoundingClientRect())
+          .filter((rect) => rect.width > 0);
+        return {
+          left: Math.min(...parts.map((rect) => rect.left)),
+          right: Math.max(...parts.map((rect) => rect.right)),
+        };
+      }, area);
+      expect(row.left, JSON.stringify(area)).toBeGreaterThanOrEqual(area.x);
+      expect(row.right, JSON.stringify(area)).toBeLessThanOrEqual(area.x + area.width);
+    }
   });
 });
