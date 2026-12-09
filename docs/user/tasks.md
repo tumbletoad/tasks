@@ -32,8 +32,8 @@ A note can carry files, such as a screenshot, of up to 25 MB each. Paste one int
 it on the box, or pick it with the paperclip (**Add a file**). A pasted file stands where you
 pasted it, as a chip with its name and size, and every file shows as a small tile above the text,
 with a cross to take it out. A file uploads at once: Enter and **Run** wait until it is there, and
-a file that did not upload says why, with **Try again**. The box keeps your words and files when
-you close the window or reload.
+the text stays as it went until it is saved. A file that did not upload says why, with **Try
+again**. The box keeps your words and files when you close the window or reload.
 
 From a terminal:
 

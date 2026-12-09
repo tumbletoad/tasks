@@ -24,7 +24,7 @@ export interface ChipPlace {
 let chipsMade = 0;
 
 /** A file a chip names: its own ID, and its name. */
-export interface ChipName {
+interface ChipName {
   readonly id: string;
   readonly name: string;
 }

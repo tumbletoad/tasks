@@ -596,12 +596,7 @@ function Bar({
   const { singleKeys } = useMachine();
   return (
     <>
-      <KeptNotes
-        task={f.owner}
-        shown={f.out}
-        flying={f.flying}
-        send={f.again}
-      />
+      <KeptNotes task={f.owner} shown={f.out} flying={f.flying} send={f.again} />
       <PromptField
         ref={f.field}
         value={f.text}

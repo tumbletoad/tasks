@@ -120,6 +120,15 @@ async function clip(target: Locator, kind: "copy" | "cut"): Promise<Carried> {
   }, kind);
 }
 
+/**
+ * Two frames: the box has read a caret the keys moved. A headless browser tells it only after a
+ * frame, where a person's next key comes much later.
+ */
+const caretRead = (page: Page): Promise<unknown> =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+
 /** Holds each request to `url` until the test lets it go: in the order they came. */
 async function holding(page: Page, url: string): Promise<Route[]> {
   const held: Route[] = [];
@@ -593,13 +602,13 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     const composer = promptField(window);
     await composer.click();
     await page.keyboard.type("Two notes");
+    // The page's picker is caught once the browser has heard the wait: a key press, unlike a click,
+    // reaches the page at once, so the wait starts a step before it.
+    const chooser = page.waitForEvent("filechooser");
     await page.keyboard.press("Tab");
     await expect(window.locator('[data-part="attach"]')).toBeFocused();
-    const [chooser] = await Promise.all([
-      page.waitForEvent("filechooser"),
-      page.keyboard.press("Enter"),
-    ]);
-    await chooser.setFiles([textFile("first.txt", "one"), textFile("second.txt", "two")]);
+    await page.keyboard.press("Enter");
+    await (await chooser).setFiles([textFile("first.txt", "one"), textFile("second.txt", "two")]);
     await uploaded(window, 2);
     // From the field back to the files: each cross is a stop of its own.
     await composer.focus();
@@ -689,19 +698,6 @@ test.describe("[M6.page.prompt-editor.e2e] The prompt box as an editor", () => {
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expectWords(composer, "First line\nsecond line");
 
-    // Delete and Backspace take the letter beside the caret.
-    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowLeft");
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-    await page.keyboard.press("Delete");
-    await expectWords(composer, "First line\nsecond ine");
-    await page.keyboard.press("Backspace");
-    await expectWords(composer, "First line\nsecondine");
-    await page.keyboard.type(" l");
-    await page.keyboard.press("End");
-    await expectWords(composer, "First line\nsecond line");
-
     // Ctrl+B (Cmd+B on macOS) is the page's, for the side menu: the box neither takes nor blocks it.
     await page.evaluate(() => {
       globalThis.addEventListener("keydown", (event) => {
@@ -725,6 +721,19 @@ test.describe("[M6.page.prompt-editor.e2e] The prompt box as an editor", () => {
     await page.keyboard.press("Enter");
     await expectWords(composer, "", { timeout: SLOW_MS });
     expect(await notes(world, ref)).toEqual(["First line\nsecond line and a third"]);
+
+    // Delete and Backspace take the letter beside the caret.
+    await page.keyboard.type("abcd");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await caretRead(page);
+    await page.keyboard.press("Delete");
+    await expectWords(composer, "abd");
+    await page.keyboard.press("Backspace");
+    await expectWords(composer, "ad");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await expectWords(composer, "");
 
     // A paste longer than the box takes: its start comes in, and the line under it says it is full.
     await carry(composer, "paste", { text: "x".repeat(20_001) });
