@@ -143,7 +143,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
         : over.parentElement?.getBoundingClientRect().right;
     });
     expect(Math.round(dim ?? Number.NaN)).toBeLessThanOrEqual(Math.round(aside.x) + 1);
-    await pictures(page, world, "panel-window", [1920]);
+    await pictures(page, world, "panel-window", [1920, 1280]);
     await page.setViewportSize({ width: 1920, height: 900 });
 
     // Under the window the panel is inert: the click is the pointer's, where the panel stands.
@@ -223,7 +223,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
     await expect(panel(page).locator('[data-part="panel-body"]')).toBeFocused();
     await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(0);
-    await pictures(page, world, "panel-empty", [1920]);
+    await pictures(page, world, "panel-empty", [1920, 1280]);
     await page.setViewportSize({ width: 1920, height: 900 });
     await page.keyboard.press("ControlOrMeta+Alt+b");
     await expect(panel(page)).toHaveCount(0);
