@@ -18,6 +18,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
+import { FollowProvider } from "../task/follow.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import { FakeFrames } from "../../test/fake-frames.ts";
@@ -139,7 +140,9 @@ async function mount(at: string) {
     component: () => (
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <Outlet />
+          <FollowProvider>
+            <Outlet />
+          </FollowProvider>
         </Session.Provider>
       </I18n>
     ),

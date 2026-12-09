@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PRODUCT_ID } from "@ttasks/brand";
 import { Unserved, type Api } from "../api.ts";
 import { Session } from "../context.ts";
+import { FollowProvider } from "../task/follow.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage } from "@ttasks/client/store";
@@ -187,13 +188,15 @@ beforeEach(() => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <TaskList
-            view="trash"
-            filter={() => false}
-            empty=""
-            expand="M-50"
-            onExpand={() => undefined}
-          />
+          <FollowProvider>
+            <TaskList
+              view="trash"
+              filter={() => false}
+              empty=""
+              expand="M-50"
+              onExpand={() => undefined}
+            />
+          </FollowProvider>
         </Session.Provider>
       </I18n>,
     );

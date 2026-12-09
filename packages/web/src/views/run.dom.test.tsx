@@ -14,6 +14,7 @@ import { Unserved, Refused, type Api, type Busy, type Opened, type Run } from ".
 import type { Instance } from "@ttasks/contracts/runs";
 import { ToastContext } from "../app/frame.ts";
 import { Session } from "../context.ts";
+import { FollowProvider } from "../task/follow.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -235,7 +236,9 @@ function mount(node: ReactNode, api: Api) {
     root.render(
       <I18n>
         <ToastContext.Provider value={(text) => toasts.push(text)}>
-          <Session.Provider value={{ api, live }}>{node}</Session.Provider>
+          <Session.Provider value={{ api, live }}>
+            <FollowProvider>{node}</FollowProvider>
+          </Session.Provider>
         </ToastContext.Provider>
       </I18n>,
     );

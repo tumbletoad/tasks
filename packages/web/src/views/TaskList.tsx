@@ -4,8 +4,9 @@
 // copied: the list derives its items from the published rows and keeps no rows of its own.
 //
 // What it holds itself: which task its window shows (one at a time, over the list, which stays as it
-// is) and which row is current, the launch receipts of the tasks this tab follows, the rows an agent
-// has just added (they fade in), and the screen reader's summary of agents' changes in the view.
+// is) and which row is current, the rows an agent has just added (they fade in), and the screen
+// reader's summary of agents' changes in the view. What a task's agents did is read where the task
+// is shown (task/follow.tsx).
 import { actorName } from "../actor.ts";
 import {
   useCallback,
@@ -17,8 +18,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Refused, requestId, type Receipt, type Run } from "../api.ts";
-import type { Instance, LastUsed } from "@ttasks/contracts/runs";
+import { Refused, requestId, type Receipt } from "../api.ts";
+import type { Instance } from "@ttasks/contracts/runs";
 import { useToast } from "../app/frame.ts";
 import { useShowFolder } from "../folder/show.ts";
 import { classes } from "../app/css.ts";
@@ -39,19 +40,9 @@ import { Latest } from "../latest.ts";
 import { List, type Place } from "../list/List.tsx";
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
-import { TaskWindow } from "../task/TaskWindow.tsx";
-import {
-  afterRun,
-  busyByTask,
-  MARKER_REASONS,
-  runAgent,
-  runAsked,
-  sameLast,
-  startsRun,
-  type BusyOf,
-  type Cannot,
-  type FolderRefusal,
-} from "../row/launch.ts";
+import { TaskWindow, type TaskWindowProps } from "../task/TaskWindow.tsx";
+import { useAgentApps, useFollowWrites, useTaskFollow } from "../task/follow.tsx";
+import { afterRun, MARKER_REASONS, runAgent, runAsked, type FolderRefusal } from "../row/launch.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { contextFor, type RowView } from "../row/model.ts";
 import { sayMsg } from "../row/say.ts";
@@ -63,44 +54,19 @@ import { useLive, useServes } from "../store/hooks.ts";
 import { openBelow, type TaskRow } from "@ttasks/client/store";
 import { FinishDialog } from "../task/FinishDialog.tsx";
 import { rowOfFacts } from "../task/detail.ts";
-import { mergeRuns, runRefusal, withStops } from "../task/runs.ts";
+import { runRefusal } from "../task/runs.ts";
 import css from "./TaskList.module.css";
 import { openAsked, openName, runName, unansweredOpens, unansweredRuns } from "./unanswered.ts";
 
 const styles = classes(css, ["line", "announce"]);
 
-const NO_RECEIPTS: readonly Receipt[] = [];
-const NO_RUNS: readonly Run[] = [];
 const NO_INSTANCES: readonly Instance[] = [];
 /** How long a row an agent added keeps its accent. */
 const FRESH_MS = 1_200;
 /** Agents' changes are announced once the burst has been quiet this long. */
 const QUIET_MS = 2_000;
-/**
- * What a working run says changes nothing in its record, so the runs of a task with one are read
- * again this often: how long it has said nothing stays true. A failed read is tried again as often:
- * what it would have brought may never be announced again.
- */
-const WORKING_REREAD_MS = 60_000;
-/**
- * A T3 Code thread the task may still have: its state is read again each minute while its window is
- * open, also while T3 Code did not answer, so it shows once T3 Code is back.
- */
-const t3Open = (receipt: Receipt): boolean =>
-  receipt.route === "t3-mcp" &&
-  receipt.state === "confirmed" &&
-  receipt.session !== "ended" &&
-  receipt.session !== "restored";
-
-/** The waits before a failed read of busy is tried again, the last one repeating. */
-const BUSY_RETRY_MS = [1_000, 2_000, 5_000, 15_000] as const;
-
-function without(set: ReadonlySet<string>, item: string): ReadonlySet<string> {
-  const next = new Set(set);
-  next.delete(item);
-  return next;
-}
-
+/** How often a failed read of the window's task is tried again. */
+const REREAD_MS = 60_000;
 /** The row a window opens from and the rows of its list in order, for focus to come back to. */
 function rowsAround(key: string | undefined): { key: string | undefined; keys: readonly string[] } {
   const own =
@@ -131,6 +97,14 @@ function focusNear({ key, keys }: { key: string | undefined; keys: readonly stri
       }
     }
   }
+}
+
+/** The task window with what the task's agents did, read while it is shown. */
+function FollowedTaskWindow(
+  props: Omit<TaskWindowProps, "receipts" | "runs" | "read" | "runsFailed" | "refused">,
+) {
+  const followed = useTaskFollow(props.task.id);
+  return <TaskWindow {...props} {...followed} />;
 }
 
 /** A view's groups from the live rows: a view hands its rows to the list. */
@@ -241,51 +215,12 @@ export function TaskList({
     }
     return merged ?? state.tasks;
   }, [state.tasks, holding]);
-  const [receipts, setReceipts] = useState<ReadonlyMap<string, readonly Receipt[]>>(new Map());
-  /** What busies each task's agent apps on this machine, as the service last said. */
-  const [busy, setBusy] = useState<ReadonlyMap<string, BusyOf>>(new Map());
-  /** The agents the space last opened a task in and ran one with here: Open's and Run's default. */
-  const [last, setLast] = useState<LastUsed>({});
-  const used = useCallback((next: LastUsed) => {
-    setLast((before) => (sameLast(before, next) ? before : next));
-  }, []);
-  /** Why an instance refused its last Open from here: its menu item says so until one goes through. */
-  const [cannot, setCannot] = useState<Cannot>(new Map());
-  const refusedIn = useCallback((instance: string, why: string | undefined) => {
-    setCannot((before) => {
-      if (before.get(instance) === why) return before;
-      const next = new Map(before);
-      if (why === undefined) next.delete(instance);
-      else next.set(instance, why);
-      return next;
-    });
-  }, []);
-  const busyReads = useRef(new Latest());
-  /** A failed read of busy is tried again: the timer and how many tries failed in a row. */
-  const busyRetry = useRef<{ timer?: ReturnType<typeof setTimeout>; failed: number }>({
-    failed: 0,
-  });
-  /** The runs of the tasks the tab follows, oldest first, as the service last said. */
-  const [runs, setRuns] = useState<ReadonlyMap<string, readonly Run[]>>(new Map());
-  /**
-   * The runs whose Stop is on its way, each with its version when Stop was pressed and how many
-   * reads of runs had begun then.
-   */
-  const [stops, setStops] = useState<
-    ReadonlyMap<string, { readonly version: number; readonly reads: number }>
-  >(new Map());
-  /** How many reads of runs have begun. */
-  const runReadsBegun = useRef(0);
-  const runReads = useRef(new Latest());
-  /** The tasks whose last read of their runs failed. */
-  const [runsFailed, setRunsFailed] = useState<ReadonlySet<string>>(new Set());
+  const { busy, last, cannot } = useAgentApps();
+  const reads = useFollowWrites();
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
   /** The window's task, read with `task.get` because the live rows do not hold it. */
   const [injected, setInjected] = useState<TaskRow | undefined>(undefined);
-  /** The tasks whose receipts the tab follows: the window's, and every one it launched. */
-  const watched = useRef(new Set<string>());
-  const receiptReads = useRef(new Latest());
   /** This tab's Opens still waiting for their answer, by task and instance. */
   const clicks = useRef(new Map<string, Promise<Receipt | undefined>>());
   const changed = useRef(onExpand);
@@ -365,158 +300,13 @@ export function TaskList({
     [grouping, clock, efforts],
   );
 
-  const loadReceipts = useCallback(
-    (task: string) => {
-      const newest = receiptReads.current.begin(task);
-      api
-        .receipts(task)
-        .then((list) => {
-          // An older read that answers late never replaces a newer list.
-          if (newest()) setReceipts((known) => new Map(known).set(task, list));
-        })
-        .catch((error: unknown) => {
-          live.failed(error);
-          // Read, if only as nothing: the window draws its thread all the same.
-          setReceipts((known) => (known.has(task) ? known : new Map(known).set(task, [])));
-        });
-    },
-    [api, live],
-  );
-
-  // A read that fails is tried again while the tab is live, so Open never stays held, or offered,
-  // on what a tab last heard. An offline tab reads again once it is live.
-  const loadBusy = useCallback(() => {
-    const retry = busyRetry.current;
-    const read = (): void => {
-      clearTimeout(retry.timer);
-      const newest = busyReads.current.begin("busy");
-      api
-        .busy()
-        .then((reply) => {
-          retry.failed = 0;
-          if (!newest()) return;
-          setBusy((known) => busyByTask(reply.busy, known));
-          used(reply.last);
-        })
-        .catch((error: unknown) => {
-          if (live.failed(error) || !newest() || api.unserved.has("launch/busy")) return;
-          const wait = BUSY_RETRY_MS[Math.min(retry.failed, BUSY_RETRY_MS.length - 1)];
-          retry.failed += 1;
-          retry.timer = setTimeout(() => {
-            if (live.getState().phase === "live") read();
-          }, wait);
-        });
-    };
-    read();
-  }, [api, live, used]);
-
   // Whenever the tab is live, on mount and again after it was offline, it reads what busies the
   // agent apps: a launch may have started or ended while it heard nothing.
   const phase = state.phase;
+  const { loadBusy } = reads;
   useEffect(() => {
     if (phase === "live") loadBusy();
   }, [phase, loadBusy]);
-  useEffect(() => {
-    const retry = busyRetry.current;
-    return () => {
-      clearTimeout(retry.timer);
-    };
-  }, []);
-
-  const loadRuns = useCallback(
-    (task: string) => {
-      const newest = runReads.current.begin(task);
-      const begun = ++runReadsBegun.current;
-      api
-        .runs(task)
-        .then((list) => {
-          if (!newest()) return;
-          setRuns((known) => new Map(known).set(task, mergeRuns(known.get(task) ?? [], list)));
-          setRunsFailed((known) => (known.has(task) ? without(known, task) : known));
-          // A read that left after a Stop and still finds its run waiting or working: the Stop may
-          // never arrive, so it is offered again.
-          setStops((known) => {
-            const unstopped = list.filter(
-              (run) =>
-                (run.state === "queued" || run.state === "running") &&
-                (known.get(run.id)?.reads ?? begun) < begun,
-            );
-            if (unstopped.length === 0) return known;
-            const next = new Map(known);
-            for (const run of unstopped) next.delete(run.id);
-            return next;
-          });
-        })
-        .catch((error: unknown) => {
-          live.failed(error);
-          if (!newest()) return;
-          // The thread draws all the same, and says what it shows of the runs may be old: of a
-          // space that has no runs yet, it shows nothing of them.
-          setRuns((known) => (known.has(task) ? known : new Map(known).set(task, [])));
-          if (api.unserved.has("launch/runs")) return;
-          setRunsFailed((known) => (known.has(task) ? known : new Set(known).add(task)));
-        });
-    },
-    [api, live],
-  );
-
-  // The minute reads again the runs of every task with a working run, and while its window is open
-  // what a read failed to bring: the task's runs, or the task a fresh snapshot left out, and the
-  // receipts of a task with a T3 Code thread, whose state T3 Code tells only when asked. Keyed by
-  // what it reads, not by each read: a read of another task's runs must not start the minute again.
-  const again = useMemo(
-    () =>
-      [
-        ...[...runs]
-          .filter(
-            ([task, list]) =>
-              (runsFailed.has(task) && task === showing) ||
-              list.some((run) => run.state === "running"),
-          )
-          .map(([task]) => `runs:${task}`),
-        ...(unresolved?.failed === true && unresolved.id === showing
-          ? [`task:${unresolved.id}`]
-          : []),
-        ...(showing !== undefined && receipts.get(showing)?.some(t3Open) === true
-          ? [`receipts:${showing}`]
-          : []),
-      ]
-        .sort()
-        .join(" "),
-    [runs, runsFailed, showing, unresolved, receipts],
-  );
-
-  // A launch event refreshes what busies the agent apps, for every row, and the receipts of its
-  // task, which the tab follows from then on: a tile mirrors a launch made in another tab or at the
-  // terminal. A new run refreshes the space's last choice with them, so Run follows a run started
-  // elsewhere. A run event refreshes the runs of a task the tab follows: every tab, and a reload,
-  // shows a run as the service has it. A fresh snapshot refreshes all.
-  useEffect(
-    () =>
-      live.onChanges(({ changes, reset }) => {
-        if (reset || changes.some((change) => change.type === "launch" || startsRun(change))) {
-          loadBusy();
-        }
-        const named = new Set<string>(reset ? watched.current : []);
-        const ran = new Set<string>(reset ? watched.current : []);
-        for (const change of changes) {
-          if (change.type === "run") {
-            if (change.task !== undefined && watched.current.has(change.task)) ran.add(change.task);
-            continue;
-          }
-          if (change.type !== "launch") continue;
-          // A launch the feed does not tie to a task refreshes every task the tab follows.
-          if (change.task === undefined) for (const task of watched.current) named.add(task);
-          else named.add(change.task);
-        }
-        for (const task of named) {
-          watched.current.add(task);
-          loadReceipts(task);
-        }
-        for (const task of ran) loadRuns(task);
-      }),
-    [live, loadBusy, loadReceipts, loadRuns],
-  );
 
   const readOut = useRef(onRead);
   readOut.current = onRead;
@@ -556,20 +346,18 @@ export function TaskList({
     [api, live, say, t],
   );
 
+  // A read of the window's task that a fresh snapshot left out failed: it is tried again.
+  const unread =
+    unresolved?.failed === true && unresolved.id === showing ? unresolved.id : undefined;
   useEffect(() => {
-    if (again === "") return;
+    if (unread === undefined) return;
     const timer = setInterval(() => {
-      for (const key of again.split(" ")) {
-        const [kind, task = ""] = key.split(":");
-        if (kind === "task") readAgain(task);
-        else if (kind === "receipts") loadReceipts(task);
-        else loadRuns(task);
-      }
-    }, WORKING_REREAD_MS);
+      readAgain(unread);
+    }, REREAD_MS);
     return () => {
       clearInterval(timer);
     };
-  }, [again, loadRuns, readAgain, loadReceipts]);
+  }, [unread, readAgain]);
 
   // An update that takes the window's task out of the live rows (completed, archived) carries its
   // newest row: the window shows it until it closes, as an injected row. A fresh
@@ -699,11 +487,8 @@ export function TaskList({
       const inStore = live.getState().tasks.has(task.id);
       setInjected((known) => (known?.id === task.id ? known : inStore ? undefined : task));
       setUnresolved((known) => (known?.id === task.id ? known : undefined));
-      watched.current.add(task.id);
-      loadReceipts(task.id);
-      loadRuns(task.id);
     },
-    [loadReceipts, loadRuns, live],
+    [live],
   );
 
   /**
@@ -851,51 +636,7 @@ export function TaskList({
     [live, chosen, showTask],
   );
 
-  /** The click's receipt shows at once, unless a list already holds it: that one is newer. */
-  const shown = useCallback(
-    (task: TaskRow, receipt: Receipt) => {
-      setReceipts((known) => {
-        const list = known.get(task.id) ?? [];
-        if (list.some((r) => r.id === receipt.id)) return known;
-        return new Map(known).set(task.id, [...list, receipt]);
-      });
-      loadReceipts(task.id);
-    },
-    [loadReceipts],
-  );
-
-  /**
-   * A run as the service just answered for it shows at once, in its place among the task's runs,
-   * unless a newer read has it further along; the task's runs are read again.
-   */
-  const showRun = useCallback(
-    (task: string, run: Run, reload = true) => {
-      setRuns((known) => {
-        const list = known.get(task) ?? [];
-        const at = list.findIndex((r) => r.id === run.id);
-        if (at < 0) return new Map(known).set(task, [...list, run]);
-        if ((list[at]?.version ?? -1) > run.version) return known;
-        const next = [...list];
-        next[at] = run;
-        return new Map(known).set(task, next);
-      });
-      if (reload) loadRuns(task);
-    },
-    [loadRuns],
-  );
-
-  /** Each task's last Open refused on its folder, until an Open of it goes through. */
-  const [refusals, setRefusals] = useState<ReadonlyMap<string, FolderRefusal>>(new Map());
-  const refuse = useCallback((task: string, refused: FolderRefusal | undefined) => {
-    setRefusals((known) => {
-      if (known.get(task) === refused) return known;
-      const next = new Map(known);
-      if (refused === undefined) next.delete(task);
-      else next.set(task, refused);
-      return next;
-    });
-  }, []);
-
+  const { refuse, refusedIn, setLast } = reads;
   const answers = useOpenAnswer(refusedIn);
   const { toClipboard } = answers;
 
@@ -922,7 +663,7 @@ export function TaskList({
         const name = openName(live.spaceId ?? "", task.id, instance.key);
         const asked = openAsked(another, request, run);
         const launch = (markFolder: boolean): Promise<Receipt | undefined> => {
-          watched.current.add(task.id);
+          reads.watch(task.id);
           const id = unansweredOpens.idFor(name, asked);
           return api
             .openLaunch(task.id, instance.key, id, {
@@ -935,7 +676,7 @@ export function TaskList({
               const { receipt } = opened;
               unansweredOpens.answered(name, id);
               refuse(task.id, undefined);
-              shown(task, receipt);
+              reads.receipt(task.id, receipt);
               loadBusy();
               return (await answers.opened(opened, instance)) ? receipt : undefined;
             })
@@ -945,7 +686,7 @@ export function TaskList({
               if (live.failed(error)) return undefined;
               if (!answered) {
                 say(t("row.openUnanswered", { label: instance.label }));
-                loadReceipts(task.id);
+                reads.loadReceipts(task.id);
                 return undefined;
               }
               const found = answers.refused(error, instance);
@@ -993,11 +734,11 @@ export function TaskList({
       // Copy: the pointer brief, as a launch of its own whose reference an agent redeems.
       // Shift+Copy: the context pack, for an app without the tools.
       copy: (task, pack = false) => {
-        watched.current.add(task.id);
+        reads.watch(task.id);
         return api
           .openLaunch(task.id, undefined, requestId(), { pack })
           .then(({ receipt, copy }) => {
-            shown(task, receipt);
+            reads.receipt(task.id, receipt);
             return copy === undefined ? false : toClipboard(copy, pack);
           })
           .catch((error: unknown) => {
@@ -1019,7 +760,7 @@ export function TaskList({
       // service answers it, also after a reload, the same Run carries the same request ID, so the
       // service gives that run back instead of starting a second.
       run: (task, choice, text) => {
-        watched.current.add(task.id);
+        reads.watch(task.id);
         const { instance } = choice;
         const name = runName(live.spaceId ?? "", task.id);
         const id = unansweredRuns.idFor(name, runAsked(choice, text));
@@ -1029,7 +770,7 @@ export function TaskList({
             const again = unansweredRuns.again(name, id);
             unansweredRuns.answered(name, id);
             refuse(task.id, undefined);
-            showRun(task.id, run);
+            reads.showRun(task.id, run);
             setLast((before) => afterRun(before, choice));
             // A press again answered with a run that already ended: that request was taken
             // before. The words stay, and the next press is a new run.
@@ -1045,7 +786,7 @@ export function TaskList({
             if (live.failed(error)) return undefined;
             if (!refusedHere) {
               say(t("run.unanswered"));
-              loadRuns(task.id);
+              reads.loadRuns(task.id);
               return undefined;
             }
             const readOnly = readOnlyReason(error);
@@ -1065,20 +806,12 @@ export function TaskList({
       // record then says what ended. Without an answer the Stop may have arrived: the run shows as
       // the service last said, with its Stop, and is read again.
       stop: (task, run) => {
-        const reads = runReadsBegun.current;
-        setStops((known) => new Map(known).set(run.id, { version: run.version, reads }));
-        const answered = () => {
-          setStops((known) => {
-            const next = new Map(known);
-            next.delete(run.id);
-            return next;
-          });
-        };
+        const answered = reads.stopping(run);
         api
           .stopRun(run.id)
           .then((after) => {
             answered();
-            showRun(task.id, after);
+            reads.showRun(task.id, after);
           })
           .catch((error: unknown) => {
             answered();
@@ -1092,7 +825,7 @@ export function TaskList({
                     : t("run.stopUnanswered"),
               );
             }
-            loadRuns(task.id);
+            reads.loadRuns(task.id);
           });
       },
       // The star is a person's edit like any other: shown at once, with a base, undoable.
@@ -1138,13 +871,11 @@ export function TaskList({
     live,
     edits,
     show,
+    reads,
     refuse,
-    refusedIn,
     say,
-    shown,
-    showRun,
+    setLast,
     loadBusy,
-    loadRuns,
     t,
     list,
     toClipboard,
@@ -1207,14 +938,10 @@ export function TaskList({
           name={showingRow.ref}
           onClose={closeWindow}
         >
-          <TaskWindow
+          <FollowedTaskWindow
             key={showingRow.id}
             task={showingRow}
-            receipts={receipts.get(showingRow.id) ?? NO_RECEIPTS}
             busy={busy.get(showingRow.id)}
-            runs={withStops(runs.get(showingRow.id) ?? NO_RUNS, stops)}
-            read={receipts.has(showingRow.id) && runs.has(showingRow.id)}
-            runsFailed={runsFailed.has(showingRow.id)}
             unresolved={
               unresolved?.id === showingRow.id
                 ? unresolved.failed
@@ -1226,7 +953,6 @@ export function TaskList({
             last={last}
             cannot={cannot}
             actions={actions}
-            refused={refusals.get(showingRow.id)}
             renaming={renaming === showingRow.ref}
             behind={behindNow()}
             onBack={() => {
