@@ -10,7 +10,6 @@ import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive, usePagedQuery } from "../store/hooks.ts";
-import type { TaskRow } from "@ttasks/client/store";
 import { completedGroups, completedSource } from "./completed.ts";
 import css from "./TaskList.module.css";
 import { TaskList, type GroupsOf } from "./TaskList.tsx";
@@ -24,13 +23,7 @@ const QUERY = { kind: "completed" } as const;
 /** How far below the screen the list's end starts the next page: one screen ahead. */
 const AHEAD = "0px 0px 100% 0px";
 
-export interface CompletedProps {
-  /** The task the URL holds expanded. */
-  readonly task?: string | undefined;
-  readonly onExpand: (task: Pick<TaskRow, "ref"> | undefined, gone?: boolean) => void;
-}
-
-export function CompletedPage({ task, onExpand }: CompletedProps) {
+export function CompletedPage() {
   const t = useT();
   const { api } = useContext(Session);
   const clock = useClock(false);
@@ -71,8 +64,6 @@ export function CompletedPage({ task, onExpand }: CompletedProps) {
         clock={clock}
         // A routine finished for good is something completed too: no line says nothing is.
         empty={state.phase === "ready" && !anyFinished ? t("view.empty.completed") : undefined}
-        expand={task}
-        onExpand={onExpand}
       />
       {state.phase === "failed" ? (
         <p className={styles.line} role="status">

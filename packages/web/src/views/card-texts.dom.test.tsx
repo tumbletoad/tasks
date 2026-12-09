@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Unserved, type Api } from "../api.ts";
 import { ToastContext, type ToastAction } from "../app/frame.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import type { Toast } from "../edit/edits.ts";
 import { editsOf } from "../edit/useEdits.ts";
 import { I18n } from "../i18n/intl.tsx";
@@ -148,13 +149,9 @@ function mount() {
           }}
         >
           <Session.Provider value={{ api, live }}>
-            <TaskList
-              view="open"
-              filter={() => true}
-              empty=""
-              expand="M-1"
-              onExpand={() => undefined}
-            />
+            <Tasks task="M-1">
+              <TaskList view="open" filter={() => true} empty="" />
+            </Tasks>
           </Session.Provider>
         </ToastContext.Provider>
       </I18n>,

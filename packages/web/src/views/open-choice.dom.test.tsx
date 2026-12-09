@@ -13,6 +13,7 @@ import { Unserved, Refused, type Api, type Busy, type Receipt, type Run } from "
 import type { Instance, LastUsed } from "@ttasks/contracts/runs";
 import { afterRun, type runAgent } from "../row/launch.ts";
 import { Session } from "../context.ts";
+import { Tasks } from "../task/Tasks.tsx";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import type { BatchMessage, SnapshotMessage, TaskRow } from "@ttasks/client/store";
@@ -204,7 +205,9 @@ beforeEach(() => {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live }}>
-          <TaskList view="open" filter={() => true} empty="" />
+          <Tasks>
+            <TaskList view="open" filter={() => true} empty="" />
+          </Tasks>
         </Session.Provider>
       </I18n>,
     );
