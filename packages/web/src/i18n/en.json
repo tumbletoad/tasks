@@ -37,6 +37,7 @@
   "panel.empty": "Open a task here with {mod}+click on it, or {mod}+Enter on its row. It stays beside the list while you work.",
   "panel.dock": "Open in the side panel",
   "panel.undock": "Open as a window",
+  "panel.toMain": "Open in the main view",
   "panel.close": "Close",
   "panel.closeTab": "Close {title}",
   "panel.closeOthers": "Close the others",

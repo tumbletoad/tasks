@@ -5,9 +5,16 @@
 import { useCallback, useMemo, useState } from "react";
 import { browserKept } from "../kept.ts";
 
-/** A task in the panel, by its reference; its title as it was last seen, for a tab not yet read. */
+/** The kinds of thing a tab holds (kinds.tsx). */
+export const PANEL_KEYS = ["task"] as const;
+export type PanelKey = (typeof PANEL_KEYS)[number];
+
+/**
+ * A thing in the panel, by its kind and reference (a project's: its ID); its title as it was last
+ * seen, for a tab not yet read. References are one per space across kinds, so one names a tab.
+ */
 export interface PanelTab {
-  readonly kind: "task";
+  readonly kind: PanelKey;
   readonly ref: string;
   readonly title: string;
 }
@@ -30,8 +37,9 @@ const nameOf = (space: string) => `panel.${space}`;
 function tabOf(value: unknown): PanelTab | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { kind, ref, title } = value as Partial<Record<keyof PanelTab, unknown>>;
-  if (kind !== "task" || typeof ref !== "string" || !REF.test(ref)) return undefined;
-  return { kind, ref, title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref };
+  const known = PANEL_KEYS.find((key) => key === kind);
+  if (known === undefined || typeof ref !== "string" || !REF.test(ref)) return undefined;
+  return { kind: known, ref, title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref };
 }
 
 /** The panel as this browser kept it for `space`; an empty, hidden one when nothing fits. */

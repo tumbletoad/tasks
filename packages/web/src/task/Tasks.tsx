@@ -395,7 +395,11 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
       const beside = panelNow.current;
       if (how === "panel" && beside !== undefined) {
         beside.open(
-          { ref: task.ref, ...("title" in task ? { title: task.title as string } : {}) },
+          {
+            kind: "task",
+            ref: task.ref,
+            ...("title" in task ? { title: task.title as string } : {}),
+          },
           false,
         );
         return;
@@ -722,7 +726,10 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
                     to: "panel" as const,
                     go: () => {
                       docked.current = true;
-                      panel.open(showingRow, true);
+                      panel.open(
+                        { kind: "task", ref: showingRow.ref, title: showingRow.title },
+                        true,
+                      );
                       closeWindow();
                     },
                   },

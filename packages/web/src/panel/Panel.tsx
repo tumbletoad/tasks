@@ -30,15 +30,11 @@ import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { isMac } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
-import { priorityOf } from "../row/model.ts";
-import priorityCss from "../row/priority.module.css";
 import { useLive } from "../store/hooks.ts";
-import type { TaskRow } from "@ttasks/client/store";
 import { focusRowOf } from "../task/Tasks.tsx";
-import { useTaskRow } from "../task/useTaskRow.ts";
 import type { Panel, PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
-import { PanelTask, useUndock } from "./PanelTask.tsx";
+import { KINDS, plainMark, useOutside, type Item } from "./kinds.tsx";
 import {
   LIST_LEAST,
   PANEL_LEAST,
@@ -55,14 +51,12 @@ const styles = classes(css, [
   "edge",
   "strip",
   "tab",
-  "mark",
   "name",
   "close",
   "line",
   "body",
   "empty",
 ]);
-const { cue } = classes(priorityCss, ["cue"]);
 const shell = classes(shellCss, ["startButton"]);
 
 /** Where the panel stands in a page `viewport` wide, and how wide it is beside the main view. */
@@ -135,10 +129,10 @@ export function usePanelHost(
   const toList = useCallback(() => {
     setListAsked((n) => n + 1);
   }, []);
-  const open = useCallback(
-    (task: { readonly ref: string; readonly title?: string }, focus: boolean) => {
-      const row = [...live.getState().tasks.values()].find((r) => r.ref === task.ref);
-      moves.add({ kind: "task", ref: task.ref, title: task.title ?? row?.title ?? task.ref });
+  const open = useCallback<Panel["open"]>(
+    ({ kind, ref, title }, focus) => {
+      const found = KINDS[kind].find(live.getState(), ref);
+      moves.add({ kind, ref, title: title ?? found?.title ?? ref });
       // A panel in the main view's place hides the list: the person goes in with the task.
       if (focus || covers) setFocusAsked((n) => n + 1);
     },
@@ -244,11 +238,17 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
     },
   });
   const shown = state.tabs.find((tab) => tab.ref === state.shown);
-  // The shown tab's task, read as the window reads its own. One that became a routine leaves.
-  const read = useTaskRow(mode === "hidden" ? undefined : shown?.ref, (why) => {
-    if (why === "routine" && shown !== undefined) host.moves.close(shown.ref);
-  });
+  // What the shown tab's body read of its thing: its tab shows that over the live rows.
+  const [read, setRead] = useState<{ readonly ref: string; readonly item: Item | undefined }>();
+  const onRead = useCallback(
+    (item: Item | undefined) => {
+      if (shown !== undefined) setRead({ ref: shown.ref, item });
+    },
+    [shown],
+  );
+  const outside = useOutside();
   if (mode === "hidden") return null;
+  const Body = shown === undefined ? undefined : KINDS[shown.kind].Body;
   return (
     <aside
       className={styles.panel}
@@ -282,7 +282,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
           {...drag}
         />
       ) : null}
-      <Tabs host={host} shownRow={read.row} />
+      <Tabs host={host} shownItem={read?.ref === shown?.ref ? read?.item : undefined} />
       <div
         ref={body}
         className={styles.body}
@@ -291,12 +291,19 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
         aria-label={shown?.title ?? t("panel.label")}
         data-part="panel-body"
       >
-        {shown === undefined ? (
+        {shown === undefined || Body === undefined ? (
           <p className={styles.empty} data-part="panel-empty">
             {t("panel.empty", { mod: isMac() ? "⌘" : "Ctrl" })}
           </p>
         ) : (
-          <PanelTask key={shown.ref} tab={shown} read={read} />
+          <Body
+            key={`${shown.kind}:${shown.ref}`}
+            tab={shown}
+            onRead={onRead}
+            out={() => {
+              outside(shown);
+            }}
+          />
         )}
       </div>
     </aside>
@@ -306,10 +313,10 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
 /** The strip of tabs: one line, scrolled sideways when they do not fit. */
 function Tabs({
   host,
-  shownRow,
+  shownItem,
 }: {
   readonly host: ReturnType<typeof usePanelHost>;
-  readonly shownRow: TaskRow | undefined;
+  readonly shownItem: Item | undefined;
 }) {
   const t = useT();
   const { state, moves } = host;
@@ -360,10 +367,10 @@ function Tabs({
     >
       {state.tabs.map((tab) => (
         <Tab
-          key={tab.ref}
+          key={`${tab.kind}:${tab.ref}`}
           tab={tab}
           shown={tab.ref === state.shown}
-          read={tab.ref === state.shown ? shownRow : undefined}
+          read={tab.ref === state.shown ? shownItem : undefined}
           pulse={tab.ref === state.shown ? host.pulse : 0}
           host={host}
           onKeyDown={onKeyDown}
@@ -383,33 +390,31 @@ function Tab({
 }: {
   readonly tab: PanelTab;
   readonly shown: boolean;
-  /** The shown tab's task as the panel read it. */
-  readonly read: TaskRow | undefined;
+  /** The shown tab's thing as its body read it. */
+  readonly read: Item | undefined;
   readonly pulse: number;
   readonly host: ReturnType<typeof usePanelHost>;
   readonly onKeyDown: (event: KeyboardEvent<HTMLElement>, tab: PanelTab, close: () => void) => void;
 }) {
   const t = useT();
-  const { tasks } = useLive();
+  const live = useLive();
   const { moves } = host;
-  const inLive = useMemo(
-    () => [...tasks.values()].find((r) => r.ref === tab.ref),
-    [tasks, tab.ref],
-  );
-  const row = read ?? inLive;
-  const title = row?.title ?? tab.title;
+  const kind = KINDS[tab.kind];
+  const inLive = useMemo(() => kind.find(live, tab.ref), [kind, live, tab.ref]);
+  const item = read ?? inLive;
+  const title = item?.title ?? tab.title;
   // A title changed since the tab was made is the tab's from now on.
   useEffect(() => {
-    if (row !== undefined) moves.rename(tab.ref, row.title);
-  }, [row, moves, tab.ref]);
+    if (item !== undefined) moves.rename(tab.ref, item.title);
+  }, [item?.title, moves, tab.ref]);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(button);
   // The shown tab, and each answer to a row's click, in sight in the strip.
   useEffect(() => {
     if (shown) button.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [shown, pulse]);
-  const undock = useUndock();
-  // As a window's Close: the focus goes back to the task's row, else to the list. A middle click
+  const outside = useOutside();
+  // As a window's Close: the focus goes back to the thing's row, else to the list. A middle click
   // takes it there only from the panel, or from nowhere.
   const close = (here: boolean) => {
     const active = document.activeElement;
@@ -421,7 +426,7 @@ function Tab({
     moves.close(tab.ref);
     if (inside) {
       requestAnimationFrame(() => {
-        focusRowOf(row?.id);
+        focusRowOf(item?.row);
       });
     }
   };
@@ -458,12 +463,7 @@ function Tab({
           moves.show(tab.ref);
         }}
       >
-        <span
-          className={`${styles.mark} ${cue}`}
-          data-priority={row === undefined ? undefined : priorityOf(row.priority)}
-          data-done={(row !== undefined && row.lifecycle !== "active") || undefined}
-          aria-hidden="true"
-        />
+        {item?.mark ?? plainMark}
         <span className={styles.name} dir="auto">
           {title}
         </span>
@@ -494,11 +494,11 @@ function Tab({
           entries={[
             {
               kind: "action",
-              id: "window",
-              text: t("panel.undock"),
-              part: "menu-window",
+              id: "out",
+              text: t(kind.outside === "window" ? "panel.undock" : "panel.toMain"),
+              part: kind.outside === "window" ? "menu-window" : "menu-main",
               run: () => {
-                undock(row ?? tab);
+                outside(tab);
               },
             },
             { kind: "line" },
