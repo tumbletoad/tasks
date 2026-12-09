@@ -1,0 +1,219 @@
+/* An entry's files under its words: previews of the pictures, then chips of the other files. */
+.strip {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.picture {
+  margin: 0;
+  max-width: 168px;
+}
+
+.frame {
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 104px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 8px;
+  background: var(--k-sunken);
+  color: var(--k-muted);
+  cursor: zoom-in;
+}
+
+.frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frame:hover {
+  border-color: var(--k-control);
+}
+
+.caption {
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 0.71875rem;
+  color: var(--k-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A file as a chip: under an entry, and where its text names it. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 7px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--k-sunken);
+  font: inherit;
+  font-size: 0.78125rem;
+  line-height: 1;
+  color: var(--k-text);
+  vertical-align: -5px;
+  cursor: pointer;
+}
+
+.chip > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--k-muted);
+}
+
+button.chip:hover {
+  background: var(--k-hover);
+}
+
+.chip[data-image] {
+  cursor: zoom-in;
+}
+
+.thumb {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--k-line-strong);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.size {
+  flex: none;
+  font-size: 0.71875rem;
+  color: var(--k-muted);
+}
+
+.lost {
+  color: var(--k-muted);
+  cursor: default;
+}
+
+/* A picture large over the page. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--k-bg) 82%, transparent);
+}
+
+.modal {
+  max-width: 100%;
+  max-height: 100%;
+  outline: none;
+}
+
+.dialog {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  outline: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--k-line);
+  border-radius: 999px;
+  background: var(--k-raised);
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--k-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.act {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 28px;
+  justify-content: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--k-text-2);
+  cursor: pointer;
+}
+
+.act[data-hovered] {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+.act[data-disabled] {
+  color: var(--k-muted);
+  cursor: default;
+}
+
+.big {
+  display: block;
+  max-width: min(1200px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px var(--k-line-strong);
+  object-fit: contain;
+}
+
+.said {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 44ch;
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--k-line);
+  border-radius: 12px;
+  background: var(--k-raised);
+  color: var(--k-text-2);
+}
+
+@media (forced-colors: active) {
+  .chip,
+  .frame {
+    border: 1px solid ButtonText;
+  }
+}

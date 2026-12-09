@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./about": "./src/about.ts",
     "./limits": "./src/limits.ts",
+    "./file-references": "./src/file-references.ts",
     "./preferences": "./src/preferences.ts",
     "./query-terms": "./src/query-terms.ts",
     "./day": "./src/day.ts",

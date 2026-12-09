@@ -2,6 +2,7 @@
 // (attachments/store.ts); an operation names each by its hash, size and name, and the writer
 // records a row for it once the store holds that file whole. The writer serializes this look with
 // the clean-up, so a file it finds stays.
+import { replaceReferences } from "@ttasks/contracts/file-references";
 import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { storedFile, isSha256 } from "../attachments/store.ts";
 import { misuse } from "../errors.ts";
@@ -71,9 +72,6 @@ export function mintFiles(
   });
 }
 
-/** A code span or a fenced block, which a reference is never read from, or a reference. */
-const REFERENCE = /(`+)[^]*?\1|\]\(attachment:(\d{1,4})\)/gu;
-
 /**
  * A text's references to the files its own write attaches, `](attachment:N)` for the write's Nth
  * file, made the files' IDs: `](attachment:at_…)`, the form a text names one of its files by at a
@@ -82,9 +80,9 @@ const REFERENCE = /(`+)[^]*?\1|\]\(attachment:(\d{1,4})\)/gu;
  */
 export function linkFiles(text: string, minted: readonly Minted[]): string {
   if (minted.length === 0) return text;
-  return text.replace(REFERENCE, (whole, _code: string | undefined, n: string | undefined) => {
-    const file = n === undefined ? undefined : minted[Number(n) - 1];
-    return file === undefined ? whole : `](attachment:${file.id})`;
+  return replaceReferences(text, ({ opening, target }) => {
+    const file = /^\d+$/u.test(target) ? minted[Number(target) - 1] : undefined;
+    return file === undefined ? undefined : `${opening}](attachment:${file.id})`;
   });
 }
 

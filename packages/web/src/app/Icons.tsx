@@ -246,3 +246,19 @@ export const CheckIcon = () => (
     <path d="m5.5 12.5 4.2 4.2 8.8-9.4" />
   </Icon>
 );
+
+/** A sheet with a folded corner: a file. */
+export const FileIcon = () => (
+  <Icon>
+    <path d="M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8Z" />
+    <path d="M14 3.5V8h4.5" />
+  </Icon>
+);
+
+/** An arrow down onto a tray: save the file. */
+export const SaveIcon = () => (
+  <Icon>
+    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+    <path d="M5 17v1.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V17" />
+  </Icon>
+);

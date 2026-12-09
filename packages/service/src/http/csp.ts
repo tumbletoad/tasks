@@ -27,7 +27,8 @@ export function contentSecurityPolicy(port: number, nonce?: string): string {
     "default-src 'self'",
     "script-src 'self'",
     nonce === undefined ? "style-src 'self'" : `style-src 'self' 'nonce-${nonce}'`,
-    "img-src 'self' data:",
+    // The files of notes, read with the tab's sign-in and shown from addresses of its own.
+    "img-src 'self' data: blob:",
     `connect-src 'self' ws://127.0.0.1:${p} ws://localhost:${p}`,
     "worker-src 'none'",
     "frame-ancestors 'none'",
