@@ -218,7 +218,7 @@ test.describe("[A2.3.10.5.copies.e2e] a person looks inside a backup on the page
     // Undo from that tab reaches nothing.
     const before = (await world.op(id, "task.get", { task: ref })) as { task: { title: string } };
     await page.locator("main").click({ position: { x: 4, y: 4 } });
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(gone).toBeVisible();
     const after = (await world.op(id, "task.get", { task: ref })) as { task: { title: string } };
     expect(after.task.title).toBe(before.task.title);

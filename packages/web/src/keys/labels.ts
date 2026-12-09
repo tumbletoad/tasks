@@ -26,6 +26,7 @@ export function useKeyCaps(): (binding: Binding) => string[] {
       const named = NAMED[binding.key];
       return [
         ...(binding.mod === true ? [t(mac ? "key.cmd" : "key.ctrl")] : []),
+        ...(binding.alt === true ? [t(mac ? "key.option" : "key.alt")] : []),
         ...(binding.shift === true ? [t("key.shift")] : []),
         named === undefined
           ? binding.mod === true && binding.key.length === 1

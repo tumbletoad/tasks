@@ -93,7 +93,7 @@ const DESCRIPTION: Next = {
 /** The description takes the steps typed and Ctrl+Enter; the brief keeps its own words. */
 async function stepsSaved(page: Page, window: Locator, saved: Locator): Promise<void> {
   await page.keyboard.type("1. Empty the inbox\n2. Clear the desk");
-  await page.keyboard.press("Control+Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
   await expect(window.locator('[data-part="context"] li')).toHaveText(
     ["Empty the inbox", "Clear the desk"],
     { timeout: SLOW_MS },
