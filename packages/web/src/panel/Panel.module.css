@@ -1,0 +1,205 @@
+/* The side panel. Beside the main view it is the frame's third column, below the top bar and as
+   high as the screen; in the main view's place it covers the view below the top bar, the side menu
+   left in sight. It never animates its width; what it shows fades in. Tokens only. */
+
+.panel {
+  position: sticky;
+  top: var(--k-top);
+  z-index: 1;
+  grid-column: -2 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: calc(100vh - var(--k-top));
+  margin-top: var(--k-top);
+  border-inline-start: 1px solid var(--k-line);
+  background: var(--k-bg);
+}
+
+.panel[data-panel="cover"] {
+  position: fixed;
+  inset-block: var(--k-top) 0;
+  inset-inline: var(--k-shown) 0;
+  height: auto;
+  margin-top: 0;
+  border-inline-start: 0;
+}
+
+/* The divider's handle, just outside the panel's border. */
+.edge {
+  inset-inline-start: -8px;
+}
+
+/* The strip: one line of text tabs over one hairline, scrolled sideways when they do not fit. */
+.strip {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  height: 37px;
+  padding-inline: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--k-line);
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  /* Wide enough to tell two tasks apart, never so wide that one tab fills the strip. */
+  max-width: 220px;
+  color: var(--k-muted);
+  transition: color var(--k-quick) var(--k-quick-ease);
+}
+
+.tab:hover,
+.tab[data-shown] {
+  color: var(--k-text);
+}
+
+.tab > [role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.tab > [role="tab"]:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -6px;
+  border-radius: 8px;
+}
+
+/* The task's circle, small: its priority's ring, as on its row. */
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: var(--weight, 1px) solid var(--ring, var(--k-control));
+  border-radius: 50%;
+  background: var(--fill, transparent);
+}
+
+.mark[data-done] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--k-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--k-quick) var(--k-quick-ease);
+}
+
+.close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tab:hover .close,
+.tab:focus-within .close,
+.tab[data-shown] .close {
+  opacity: 1;
+}
+
+.close:hover {
+  background: var(--k-hover);
+  color: var(--k-text);
+}
+
+/* The shown tab's line, on the hairline. Each answer to a click draws it again, once. */
+.line {
+  position: absolute;
+  inset-inline: 6px 4px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--k-accent);
+}
+
+.line[data-pulse] {
+  animation: pulse 520ms var(--k-quick-ease);
+}
+
+@keyframes pulse {
+  30% {
+    transform: scaleY(2.5);
+    opacity: 0.5;
+  }
+}
+
+.body {
+  /* The frame's height, for what sizes itself by it (the prompt field). */
+  --k-frame-height: calc(100dvh - var(--k-top) - 37px);
+
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  outline: none;
+}
+
+.frame {
+  border-radius: 0;
+  animation: arrive var(--k-quick) var(--k-quick-ease);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.empty,
+.gone {
+  align-self: center;
+  justify-self: center;
+  max-width: 300px;
+  margin: 0;
+  padding: 24px;
+  color: var(--k-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame,
+  .line[data-pulse] {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .line {
+    background: Highlight;
+  }
+}

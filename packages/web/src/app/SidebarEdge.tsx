@@ -13,7 +13,7 @@ import { useViewportWidth } from "./viewport.ts";
 const styles = classes(css, ["edge"]);
 
 /** In CSS pixels: the narrowest that still reads, the usual, and the widest at any window size. */
-const SIDEBAR_LEAST = 208;
+export const SIDEBAR_LEAST = 208;
 const SIDEBAR_USUAL = 260;
 const SIDEBAR_MOST = 440;
 /** The room the list keeps beside the menu, its gutters included. */
@@ -46,9 +46,10 @@ export interface SidebarWidth {
   readonly reset: () => void;
 }
 
-export function useSidebarWidth(): SidebarWidth {
+/** The side menu's width beside a panel `beside` wide at the page's end, or none. */
+export function useSidebarWidth(beside = 0): SidebarWidth {
   const [chosen, setChosen] = useState(readSidebarWidth);
-  const most = widestIn(useViewportWidth());
+  const most = widestIn(useViewportWidth() - beside);
   const set = useCallback(
     (width: number, keep: boolean) => {
       const next = within(width, most);
@@ -65,33 +66,24 @@ export function useSidebarWidth(): SidebarWidth {
 }
 
 /** The handle on the menu's right edge. */
-export function SidebarEdge({
-  sidebar,
-  onDragging,
-}: {
-  readonly sidebar: SidebarWidth;
-  readonly onDragging: (dragging: boolean) => void;
-}) {
+export function SidebarEdge({ sidebar }: { readonly sidebar: SidebarWidth }) {
   const t = useT();
   const { width, most, set, reset } = sidebar;
   const drag = useEdgeDrag({
     width,
-    onStart: () => {
-      onDragging(true);
-    },
     onMove: (from, dx) => {
       set(from + dx, false);
       return from + dx;
     },
     onEnd: (to) => {
       if (to !== undefined) set(to, true);
-      onDragging(false);
     },
     onReset: reset,
   });
   return (
     <Separator
       className={styles.edge}
+      data-side="end"
       label={t("nav.width")}
       tip={t("nav.widthTip")}
       least={SIDEBAR_LEAST}

@@ -107,6 +107,21 @@ export const KEYMAP = [
     label: "keys.sideMenu",
     inFields: true,
   },
+  // T3 Code's keys for its right panel: Ctrl+Alt (Cmd+Option on macOS) and a letter.
+  {
+    id: "panel",
+    scope: "page",
+    keys: [{ key: "b", mod: true, alt: true }],
+    label: "keys.panel",
+    inFields: true,
+  },
+  {
+    id: "panel-wide",
+    scope: "page",
+    keys: [{ key: "e", mod: true, alt: true }],
+    label: "keys.panelWide",
+    inFields: true,
+  },
   // From a text field too, as a browser's keys go back from one.
   { id: "back", scope: "page", keys: [BACK], label: "keys.back", inFields: true },
   { id: "forward", scope: "page", keys: [FORWARD], label: "keys.forward", inFields: true },
@@ -125,6 +140,12 @@ export const KEYMAP = [
   // The title is a button: the browser opens and closes the task on Enter and Space.
   { id: "expand", scope: "list", keys: [{ key: "Enter" }, { key: " " }], label: "keys.expand" },
   { id: "rename", scope: "list", keys: [{ key: "F2" }], label: "keys.rename" },
+  {
+    id: "open-in-panel",
+    scope: "list",
+    keys: [{ key: "Enter", mod: true }],
+    label: "keys.openInPanel",
+  },
   // The row's menu, as a right click opens it: Windows' and Linux's keys for a context menu.
   {
     id: "menu",
@@ -201,6 +222,8 @@ export const isSingle = (binding: Binding): boolean =>
 /** What a key press is, as the map reads it (a DOM KeyboardEvent, or a test's object). */
 export interface KeyPress {
   readonly key: string;
+  /** The physical key: `KeyB` whatever the layout types there. */
+  readonly code?: string;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly altKey: boolean;
@@ -211,8 +234,25 @@ export interface KeyPress {
   getModifierState?(key: string): boolean;
 }
 
+/**
+ * Whether `press` is `binding`, a letter with Ctrl and Alt (Cmd and Option on macOS), as T3 Code
+ * matches its own (`keybindingMatching.ts`): AltGr that typed a character is typing, not the key;
+ * a layout that typed another character on the letter's key (Option+B is ∫) is still the key.
+ */
+function matchesModAlt(press: KeyPress, binding: Binding): boolean {
+  const altGr = press.getModifierState?.("AltGraph") === true;
+  if (!MAC && altGr && !/^[a-z0-9]$/iu.test(press.key)) return false;
+  const modifiers = MAC ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
+  if (!modifiers || !press.altKey || (binding.shift === true) !== press.shiftKey) return false;
+  const key = press.key.toLowerCase();
+  if (key === binding.key) return true;
+  const typed = press.key.length === 1 && !/^[a-z]$/u.test(key);
+  return typed && press.code === `Key${binding.key.toUpperCase()}`;
+}
+
 /** Whether `press` is `binding`. */
 function matches(press: KeyPress, binding: Binding): boolean {
+  if (binding.mod === true && binding.alt === true) return matchesModAlt(press, binding);
   // AltGr reports Ctrl and Alt on Windows: it types characters, it is not a command.
   const altGr = press.getModifierState?.("AltGraph") === true;
   // On macOS the command key is Cmd alone: Control and a letter edit text there (Control+B moves the
@@ -333,6 +373,11 @@ export function ariaKeys(bindings: readonly Binding[], mac: boolean): string | u
     ].join("+"),
   );
   return parts.length === 0 ? undefined : parts.join(" ");
+}
+
+/** Whether a click held the command key: Cmd on a Mac, where Control and a click is a right click. */
+export function modClick(click: { readonly ctrlKey: boolean; readonly metaKey: boolean }): boolean {
+  return MAC ? click.metaKey : click.ctrlKey || click.metaKey;
 }
 
 /** Whether this machine is a Mac: Cmd stands where Ctrl does. */

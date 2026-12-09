@@ -54,7 +54,10 @@ const canGoBack = () => navigation.canGoBack;
 const canGoForward = () => navigation.canGoForward;
 
 /** The press that `id` is, for a tip and for `aria-keyshortcuts`. */
-function useKeyed(): (id: ActionId, tip: string) => { tip: string; aria: string | undefined } {
+export function useKeyed(): (
+  id: ActionId,
+  tip: string,
+) => { tip: string; aria: string | undefined } {
   const t = useT();
   const keyLabel = useKeyLabel();
   return (id, tip) => {

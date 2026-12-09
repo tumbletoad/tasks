@@ -1,0 +1,63 @@
+/* An edge's handle: unseen until a pointer is on it, it is held, or it has the keyboard's focus.
+   Where it stands is its owner's: outside the border it moves, so it never covers a scroll bar. */
+.edge {
+  position: absolute;
+  inset-block: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+}
+
+/* The line stands on the border's side of the handle. */
+.edge[data-side="start"]::after {
+  inset-inline-end: 0;
+}
+
+.edge[data-side="end"]::after {
+  inset-inline-start: 0;
+}
+
+.edge:hover::after,
+.edge[data-held]::after {
+  background: var(--k-line-strong);
+}
+
+.edge:focus-visible {
+  outline: none;
+}
+
+.edge:focus-visible::after {
+  background: var(--k-focus);
+}
+
+/* Forced colours would paint the line as the page's ground: it keeps the system's colours. */
+@media (forced-colors: active) {
+  .edge::after {
+    forced-color-adjust: none;
+  }
+
+  .edge:hover::after,
+  .edge[data-held]::after {
+    background: CanvasText;
+  }
+
+  .edge:focus-visible::after {
+    background: Highlight;
+  }
+}
+
+/* While an edge is held the pointer may cross the page: it keeps the resize cursor and selects no
+   text. */
+:root:has(.edge[data-held]),
+:root:has(.edge[data-held]) * {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
+}

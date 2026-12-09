@@ -41,75 +41,13 @@
   outline: none;
 }
 
-/* The handles: just outside the window's border on each side, so they never cover its scroll bar.
-   Unseen until a pointer is on one, the width is held, or the keyboard's focus is on it. */
-.edge {
-  position: absolute;
-  inset-block: 0;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
+/* The handles: just outside the window's border on each side. */
 .edge[data-side="start"] {
   inset-inline-start: -8px;
 }
 
 .edge[data-side="end"] {
   inset-inline-end: -8px;
-}
-
-.edge::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  width: 2px;
-}
-
-.edge[data-side="start"]::after {
-  inset-inline-end: 0;
-}
-
-.edge[data-side="end"]::after {
-  inset-inline-start: 0;
-}
-
-.edge:hover::after,
-.modal[data-resizing] .edge::after {
-  background: var(--k-line-strong);
-}
-
-.edge:focus-visible {
-  outline: none;
-}
-
-.edge:focus-visible::after {
-  background: var(--k-focus);
-}
-
-/* Forced colours would paint the line as the page's ground: it keeps the system's colours. */
-@media (forced-colors: active) {
-  .edge::after {
-    forced-color-adjust: none;
-  }
-
-  .edge:hover::after,
-  .modal[data-resizing] .edge::after {
-    background: CanvasText;
-  }
-
-  .edge:focus-visible::after {
-    background: Highlight;
-  }
-}
-
-/* While an edge is held the pointer may cross the page: it keeps the resize cursor and selects no
-   text. */
-.overlay:has(> .modal[data-resizing]),
-.overlay:has(> .modal[data-resizing]) * {
-  cursor: col-resize;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /*

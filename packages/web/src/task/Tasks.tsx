@@ -42,6 +42,7 @@ import {
 } from "../views/unanswered.ts";
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
+import { usePanel } from "../panel/context.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
 import { FinishDialog } from "./FinishDialog.tsx";
@@ -118,7 +119,7 @@ function focusNear({ key, keys }: { key: string | undefined; keys: readonly stri
 }
 
 /** The task window with what the task's agents did, read while it is shown. */
-function FollowedTaskWindow(
+export function FollowedTaskWindow(
   props: Omit<TaskWindowProps, "receipts" | "runs" | "read" | "runsFailed" | "refused">,
 ) {
   const followed = useTaskFollow(props.task.id);
@@ -170,6 +171,12 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
   const { busy, last, cannot } = useAgentApps();
   const reads = useFollowWrites();
   const [showing, setShowing] = useState<string | undefined>(undefined);
+  // The side panel, read when a task is opened: the actions stay one object for every row.
+  const panel = usePanel();
+  const panelNow = useRef(panel);
+  panelNow.current = panel;
+  /** The window went into the panel: the focus went with it, not back to a row. */
+  const docked = useRef(false);
   const pageNow = useRef(page);
   pageNow.current = page;
   // A check-off of a task with open subtasks waits for the person's choice in the dialog, on the
@@ -464,7 +471,8 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
     }
     const shown = shownBefore.current;
     if (shown !== undefined) {
-      const here = shownOver.current === pageNow.current;
+      const here = shownOver.current === pageNow.current && !docked.current;
+      docked.current = false;
       returning.current = here ? (opener.current ?? rowsAround(shown)) : undefined;
       opener.current = undefined;
       shownBefore.current = undefined;
@@ -499,7 +507,20 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
    * (read with `task.get`). From a row, the window opens over the list; from the window, it follows.
    */
   const show = useCallback(
-    (task: Pick<TaskRow, "ref">, how?: "rename") => {
+    (task: Pick<TaskRow, "ref">, how?: "rename" | "panel" | "window") => {
+      const beside = panelNow.current;
+      if (how === "panel" && beside !== undefined) {
+        beside.open(
+          { ref: task.ref, ...("title" in task ? { title: task.title as string } : {}) },
+          false,
+        );
+        return;
+      }
+      // The task the panel shows beside the list answers there, not in a second copy.
+      if (how === undefined && beside?.mode === "beside" && beside.state.shown === task.ref) {
+        beside.reveal();
+        return;
+      }
       setRenaming(how === "rename" ? task.ref : undefined);
       // A row hands its whole task (a finished one the live rows may not hold); a link, its reference.
       const row =
@@ -809,6 +830,18 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
               window.history.back();
             }}
             onClose={closeWindow}
+            {...(panel === undefined
+              ? {}
+              : {
+                  move: {
+                    to: "panel" as const,
+                    go: () => {
+                      docked.current = true;
+                      panel.open(showingRow, true);
+                      closeWindow();
+                    },
+                  },
+                })}
           />
         </WindowOverlay>
       )}

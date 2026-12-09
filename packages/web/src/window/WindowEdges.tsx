@@ -6,9 +6,10 @@
 // person's when the browser window narrows and widens again.
 import { useCallback, useRef, useState, type RefObject } from "react";
 import { classes } from "../app/css.ts";
-import { Separator, useEdgeDrag } from "../app/Edge.tsx";
+import { edgeClass, Separator, useEdgeDrag } from "../app/Edge.tsx";
 import { useViewportWidth } from "../app/viewport.ts";
 import { useT } from "../i18n/intl.tsx";
+import { usePanel } from "../panel/context.ts";
 import { browserKept } from "../kept.ts";
 import css from "./Window.module.css";
 
@@ -77,15 +78,15 @@ export function WindowEdges({
   readonly modal: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const most = Math.min(MOST, useViewportWidth() - 2 * MARGIN);
+  // The room is the page's less the side panel beside the main view.
+  const panel = usePanel();
+  const aside = panel?.mode === "beside" ? panel.width : 0;
+  const most = Math.min(MOST, useViewportWidth() - aside - 2 * MARGIN);
   const shown = within(width.kept, most);
   const separator = useRef<HTMLDivElement>(null);
   const drag = (side: 1 | -1) => ({
     width: shown,
     focus: separator,
-    onStart: () => {
-      modal.current?.setAttribute("data-resizing", "");
-    },
     onMove: (from: number, dx: number) => {
       const to = within(from + 2 * side * dx, most);
       modal.current?.style.setProperty(WIDTH_PROPERTY, `${String(to)}px`);
@@ -95,7 +96,6 @@ export function WindowEdges({
     onEnd: (to: number | undefined) => {
       if (to !== undefined) width.set(to);
       modal.current?.style.removeProperty(WIDTH_PROPERTY);
-      modal.current?.removeAttribute("data-resizing");
     },
     onReset: width.reset,
   });
@@ -105,7 +105,13 @@ export function WindowEdges({
   const tip = t("window.widthTip");
   return (
     <>
-      <div className={styles.edge} data-side="start" data-tip={tip} aria-hidden {...start} />
+      <div
+        className={`${edgeClass} ${styles.edge}`}
+        data-side="start"
+        data-tip={tip}
+        aria-hidden
+        {...start}
+      />
       <Separator
         ref={separator}
         className={styles.edge}

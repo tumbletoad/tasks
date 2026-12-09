@@ -26,6 +26,24 @@
   display: none;
 }
 
+/* The side panel beside the main view (panel/Panel.module.css): the third column, under the top
+   bar, which reaches over it. In the view's place it leaves the view where it was, unseen. */
+.frame[data-panel="beside"] {
+  grid-template-columns: var(--k-sidebar) minmax(0, 1fr) var(--k-panel);
+}
+
+.frame[data-panel="beside"][data-menu="hidden"] {
+  grid-template-columns: minmax(0, 1fr) var(--k-panel);
+}
+
+.frame[data-panel="beside"] .column > .top {
+  margin-inline-end: calc(-1 * var(--k-gutter) - var(--k-panel));
+}
+
+.frame[data-panel="cover"] .main {
+  visibility: hidden;
+}
+
 /* The last step of the first opening: the list arrives as the steps before it did. */
 .frame[data-welcomed] {
   animation: arrive var(--k-calm) var(--k-calm-ease) both;
@@ -51,61 +69,9 @@
   background: var(--k-sunken);
 }
 
-/* The handle: just outside the menu's border, so it never covers the menu's scroll bar. Unseen
-   until a pointer is on it, it is held, or it has the keyboard's focus. */
+/* The handle: just outside the menu's border. */
 .edge {
-  position: absolute;
-  inset-block: 0;
   inset-inline-end: -7px;
-  width: 7px;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.edge::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 2px;
-}
-
-.edge:hover::after,
-.frame[data-resizing] .edge::after {
-  background: var(--k-line-strong);
-}
-
-.edge:focus-visible {
-  outline: none;
-}
-
-.edge:focus-visible::after {
-  background: var(--k-focus);
-}
-
-/* Forced colours would paint the line as the page's ground: it keeps the system's colours. */
-@media (forced-colors: active) {
-  .edge::after {
-    forced-color-adjust: none;
-  }
-
-  .edge:hover::after,
-  .frame[data-resizing] .edge::after {
-    background: CanvasText;
-  }
-
-  .edge:focus-visible::after {
-    background: Highlight;
-  }
-}
-
-/* While the edge is held the pointer may cross the page: it keeps the resize cursor and selects
-   no text. */
-.frame[data-resizing],
-.frame[data-resizing] * {
-  cursor: col-resize;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .column {

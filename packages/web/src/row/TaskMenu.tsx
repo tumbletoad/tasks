@@ -1,5 +1,5 @@
 // What a task's row offers on a right click (app/ContextMenu.tsx), each the action the page has for
-// it elsewhere: Open; the status, priority and star; Open in its agent and Copy the prompt, the
+// it elsewhere: Open, and Open in the side panel; the status, priority and star; Open in its agent and Copy the prompt, the
 // window's header's own (Shift copies the context pack); Copy link; Move to Trash. A finished task
 // offers Reopen in place of its facts, and one in the Trash only Open, Restore and Copy link.
 import { useContext, type ComponentProps, type RefObject } from "react";
@@ -10,6 +10,7 @@ import { Session } from "../context.ts";
 import { priorityChange, statusChange } from "../edit/change.ts";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
+import { usePanel } from "../panel/context.ts";
 import { NONE, priorityFact, statusChoices, statusName } from "../task/Facts.tsx";
 import { useCopyLink } from "../task/link.ts";
 import { useOpener } from "../task/TaskTools.tsx";
@@ -49,6 +50,7 @@ export function TaskMenu({
   // Open and Copy as the window's header offers them, in a space that opens tasks in agent apps.
   const opener = useOpener({ task, busy, instances, last, actions });
   const launches = useServes("launch/busy");
+  const panel = usePanel();
   const trashed = task.deleted_at !== undefined;
   const active = task.lifecycle === "active" && !trashed;
   const entries: MenuEntry[] = [
@@ -61,6 +63,19 @@ export function TaskMenu({
         actions.show(task);
       },
     },
+    ...(panel === undefined
+      ? []
+      : [
+          {
+            kind: "action",
+            id: "panel",
+            text: t("menu.openInPanel"),
+            part: "menu-panel",
+            run: () => {
+              actions.show(task, "panel");
+            },
+          } satisfies MenuEntry,
+        ]),
     { kind: "line" },
   ];
   if (trashed) {

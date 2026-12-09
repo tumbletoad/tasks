@@ -91,7 +91,9 @@ async function addTasks(world: World, space: string, titles: readonly string[]) 
 
 /** An entry that opens the task in an agent app names the app: as one entry, whichever it is. */
 const agentless = (entries: readonly string[]) =>
-  entries.map((entry) => (entry.startsWith("Open in ") ? "Open in its agent" : entry));
+  entries.map((entry) =>
+    entry.startsWith("Open in ") && entry !== "Open in the side panel" ? "Open in its agent" : entry,
+  );
 
 test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
   test("on a task: under the row at the pointer, above it at the screen's foot, on the screen at both widths, by the keys alone, and each entry does what its original does", async ({
@@ -128,6 +130,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     expect(await onScreen(page, menu)).toBe(true);
     expect(agentless(await entriesOf(menu))).toEqual([
       "Open",
+      "Open in the side panel",
       "-",
       "Status",
       "Priority",
@@ -182,7 +185,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await page.keyboard.press("Shift+F10");
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Open", exact: true })).toBeFocused();
-    for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowDown");
     await expect(menu.getByRole("menuitemcheckbox", { name: "Star" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(menu).toHaveCount(0);
@@ -192,7 +195,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     await page.keyboard.press("Shift+F10");
     const star = menu.getByRole("menuitemcheckbox", { name: "Star" });
     await expect(star).toHaveAttribute("aria-checked", "true");
-    for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowDown");
     await expect(star).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(row.locator('[data-part="star"]')).toHaveAttribute("aria-pressed", "false");
@@ -369,6 +372,7 @@ test.describe("[A5.row-menu.e2e] A right click on a row opens its menu", () => {
     const doneMenu = menuOf(page, doneTitle);
     expect(agentless(await entriesOf(doneMenu))).toEqual([
       "Open",
+      "Open in the side panel",
       "-",
       "Reopen",
       "-",

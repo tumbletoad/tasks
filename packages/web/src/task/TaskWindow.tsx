@@ -74,7 +74,7 @@ import { Unsaved } from "../edit/Unsaved.tsx";
 import { useEditState, useEdits } from "../edit/useEdits.ts";
 import { KeptTitles } from "../row/KeptTitles.tsx";
 import { MoreIcon } from "../app/Icons.tsx";
-import { WindowFrame, toolClass } from "../window/Window.tsx";
+import { WindowFrame, toolClass, type FrameMove } from "../window/Window.tsx";
 import { Reply } from "./Reply.tsx";
 import { Thread } from "./Thread.tsx";
 import { useDetail } from "./useDetail.ts";
@@ -140,7 +140,10 @@ export interface TaskWindowProps {
   /** The task the window followed here from, by its reference: Back goes to it. */
   readonly behind?: string | undefined;
   readonly onBack?: () => void;
-  readonly onClose: () => void;
+  /** None in the side panel, whose tabs close what they show. */
+  readonly onClose?: (() => void) | undefined;
+  /** Into the side panel from a window, or out of it as a window. */
+  readonly move?: FrameMove | undefined;
 }
 
 /** Two texts a person reads as the same: case, spacing and a closing full stop aside. */
@@ -887,6 +890,7 @@ export function TaskWindow({
   behind,
   onBack,
   onClose,
+  move,
 }: TaskWindowProps) {
   const t = useT();
   const clock = useClock(false);
@@ -1114,6 +1118,7 @@ export function TaskWindow({
         </>
       }
       onClose={onClose}
+      move={move}
       heading={heading}
       lead={
         trashed ? null : (
