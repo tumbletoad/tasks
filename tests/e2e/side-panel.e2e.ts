@@ -1056,7 +1056,10 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
     await tab(page, "agents").getByRole("tab").click();
     await pictures(page, world, "panel-agents", [1920, 1280, 900]);
     await page.setViewportSize({ width: 1920, height: 900 });
-    await agents.locator('[data-part="to-main"]').click();
+    // A view's tab has no header: Open in the main view is in its menu, by the keys here.
+    await expect(agents.locator("header")).toHaveCount(0);
+    await tab(page, "agents").getByRole("tab").press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Open in the main view" }).press("Enter");
     await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/agents$`, "u"), { timeout: SLOW_MS });
     await expect(tab(page, "agents")).toHaveCount(0);
 

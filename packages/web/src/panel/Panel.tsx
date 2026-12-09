@@ -246,9 +246,9 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   const t = useT();
   const { state, mode } = host;
   const body = useRef<HTMLDivElement>(null);
-  // Asked for the focus: the shown tab's heading takes it once its thing is drawn, unless a part
-  // of it took the focus as it came (the pen of a page just made); an empty panel, or a thing not
-  // drawn within a second, takes it itself. A window that moved into the panel closes on its way
+  // Asked for the focus: the shown tab's heading (a view's: its scroll) takes it once its thing is
+  // drawn, unless a part of it took the focus as it came (the pen of a page just made); an empty
+  // panel, or a thing not drawn within a second, takes it itself. A window that moved into the panel closes on its way
   // back in the history, and gives the focus back as it goes: the panel takes it a frame after.
   useEffect(() => {
     if (host.focusAsked === 0) return;
@@ -266,7 +266,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       const active = document.activeElement;
       if (within !== null && active !== within && within.contains(active)) return;
       const heading = within?.querySelector<HTMLElement>(
-        '[data-part="window-heading"], [data-part="page-heading"]',
+        '[data-part="window-heading"], [data-part="page-heading"], [data-panel-focus]',
       );
       if (heading !== null && heading !== undefined) {
         heading.focus({ preventScroll: true });

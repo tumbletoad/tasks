@@ -103,7 +103,7 @@ function PanelProject({ tab, out }: BodyProps) {
 }
 
 /**
- * Open in the main view, the one act that makes a page or a view beside the list useful: named
+ * A page's Open in the main view, the one act that makes it beside the list useful: named
  * where the header has room, its mark alone where it has not.
  */
 function ToMain({ out }: { readonly out: () => void }) {
@@ -154,7 +154,10 @@ function PanelPage({ tab, out }: BodyProps) {
   );
 }
 
-/** The views a tab can hold: the view's own page, under the frame's header, in its own scroll. */
+/**
+ * The views a tab can hold: the view's own page in its own scroll, with no header, since the tab
+ * names it already. The tab's menu has Open in the main view.
+ */
 const VIEWS = { activity: ActivityPage, agents: AgentsPage } as const;
 
 /** A view as a kind: its reference is its name, and it is always there. */
@@ -172,12 +175,10 @@ function viewKind(view: keyof typeof VIEWS): PanelKind {
             ),
           }
         : undefined,
-    Body: function PanelView({ out }: BodyProps) {
-      const t = useT();
+    Body: function PanelView() {
       return (
         <div className={`${frameClass} ${styles.frame}`} data-part="panel-view" data-ref={view}>
-          <FrameHead path={<PathEnd>{t(VIEW_LABEL[view])}</PathEnd>} menu={<ToMain out={out} />} />
-          <div className={styles.scroll} data-scroller="">
+          <div className={styles.scroll} data-scroller="" data-panel-focus="" tabIndex={-1}>
             <div className={styles.view}>
               <Page />
             </div>

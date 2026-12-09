@@ -25,9 +25,10 @@ its tabs, and what you typed in them.
 ## Tabs
 
 Click a tab to show what it holds. Close it with its ×, a middle click, or Delete. Right-click a
-tab for **Open as a window** (a page, Activity or Agents: **Open in the main view**), **Close** and
-**Close the others**. The same button stands in the panel itself, in the header above what the tab shows. What
-you typed goes along, and the panel shows the tab you last opened it from again.
+tab, or press Shift+F10 on it, for **Open as a window** (a page, Activity or Agents: **Open in the
+main view**), **Close** and **Close the others**. The same button stands in the header above what
+the tab shows; Activity and Agents have no header, as their tab names them. What you typed goes
+along, and the panel shows the tab you last opened it from again.
 
 Clicking a task or a routine in the list opens its window as usual. For the one the panel already
 shows, its tab answers instead and the focus goes into it. Esc in the panel, or closing a tab,
