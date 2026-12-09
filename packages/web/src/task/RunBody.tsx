@@ -7,6 +7,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Run } from "../api.ts";
 import { classes } from "../app/css.ts";
+import { FileStrip, withFiles } from "../files/Files.tsx";
+import type { EntryFile } from "../files/files.ts";
 import { useT } from "../i18n/intl.tsx";
 import { sayMsg } from "../row/say.ts";
 import css from "./Task.module.css";
@@ -101,20 +103,36 @@ function Folded({
  */
 export function Asked({
   words,
+  files,
   part,
   node = false,
 }: {
   readonly words: string | null;
+  /** The files the request carries: a chip where the words name one, and all of them below. */
+  readonly files?: readonly EntryFile[] | undefined;
   readonly part: string;
   readonly node?: boolean;
 }) {
   const t = useT();
+  // The words go into the sentence where it holds them, with a chip where they name a file.
+  const [before, after] = t("run.asked", { words: "\u0000" }).split("\u0000");
   return (
-    <Folded text={words ?? ""} className={styles.askedBox} part={part}>
-      <p className={styles.asked} dir="auto">
-        {words === null ? t(node ? "run.askedNode" : "run.askedTask") : t("run.asked", { words })}
-      </p>
-    </Folded>
+    <>
+      <Folded text={words ?? ""} className={styles.askedBox} part={part}>
+        <p className={styles.asked} dir="auto">
+          {words === null ? (
+            t(node ? "run.askedNode" : "run.askedTask")
+          ) : (
+            <>
+              {before}
+              {withFiles(words, files)}
+              {after}
+            </>
+          )}
+        </p>
+      </Folded>
+      <FileStrip files={files} />
+    </>
   );
 }
 
@@ -153,7 +171,7 @@ export function RunBody({ run, label, onStop, onContinue, on = "task", reply }: 
     ) : null;
   return (
     <div data-part="run" data-tone={view.tone}>
-      <Asked words={run.asked} part="run-asked" node={on !== "task"} />
+      <Asked words={run.asked} files={run.files} part="run-asked" node={on !== "task"} />
       <p className={styles.runState} data-part="run-state" aria-live="polite">
         {view.status.map((m) => (
           <span key={m.id}>{sayMsg(t, m)}</span>

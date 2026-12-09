@@ -54,6 +54,7 @@ import type { Detail, DetailNote, SourceOutput } from "./detail.ts";
 import css from "./Task.module.css";
 import priorityCss from "../row/priority.module.css";
 import { Facts } from "./Facts.tsx";
+import { FileStrip } from "../files/Files.tsx";
 import { LINK_REL, Markdown } from "./markdown.tsx";
 import { useSourceWrites, type SourceWrites } from "./sourceWrites.ts";
 import { useNoteWrites, type NoteWrites } from "./noteWrites.ts";
@@ -392,7 +393,8 @@ function Sources({
                     at: Date.parse(note.removed.at),
                   })}
                 </div>
-                <Markdown text={note.text} />
+                <Markdown text={note.text} files={note.files} />
+                <FileStrip files={note.files} />
               </div>
               {putBack === undefined || base === undefined ? null : (
                 <span className={styles.acts}>

@@ -10,6 +10,7 @@
 // refetches it when the feed touches the task.
 import type { Client } from "@ttasks/contracts/generated/client.ts";
 import { nodeAt, type Nodes, type TaskRow } from "@ttasks/client/store";
+import type { EntryFile } from "../files/files.ts";
 
 type GetResult = Awaited<ReturnType<Client["task"]["get"]>>;
 type DigestView = Extract<GetResult, { view: "digest" }>;
@@ -43,6 +44,7 @@ export interface DetailNote {
   /** The pages read so far hold only part of its text: it cannot be corrected from here. */
   readonly partial?: true;
   readonly forAgents: boolean;
+  readonly files?: readonly EntryFile[];
   /** The launches this note was the person's request for, oldest first, by reference. */
   readonly requestFor?: readonly { readonly launch: string; readonly instance: string }[];
 }
@@ -62,6 +64,7 @@ export interface DetailLog {
   /** The pages read so far hold only part of its text: it cannot be corrected from here. */
   readonly partial?: true;
   readonly logKind: string;
+  readonly files?: readonly EntryFile[];
 }
 
 export interface Detail {
@@ -137,7 +140,8 @@ function joined<T extends { ref: string; text: string; slice?: Slice | undefined
     for (const entry of page) {
       const last = out.at(-1);
       if (last !== undefined && last.entry.ref === entry.ref) {
-        last.entry = { ...last.entry, text: last.entry.text + entry.text };
+        // A part read later brings what the first did not carry, such as the entry's files.
+        last.entry = { ...entry, ...last.entry, text: last.entry.text + entry.text };
         last.last = entry.slice;
       } else {
         out.push({ entry, first: entry.slice, last: entry.slice });
@@ -210,6 +214,7 @@ export function mergePages(
     ...(n.edited === undefined ? {} : { edited: n.edited }),
     ...(n.partial === undefined ? {} : { partial: n.partial }),
     forAgents: n.for_agents,
+    ...(n.files === undefined ? {} : { files: n.files }),
     ...(n.request_for === undefined ? {} : { requestFor: n.request_for }),
   });
   const byTime = <E extends { at: string; ref: string }>(a: E, b: E) =>
@@ -234,6 +239,7 @@ export function mergePages(
         ...(l.edited === undefined ? {} : { edited: l.edited }),
         ...(l.partial === undefined ? {} : { partial: l.partial }),
         logKind: l.kind,
+        ...(l.files === undefined ? {} : { files: l.files }),
       }))
       .sort(byTime),
     sources: pages.flatMap((p) => p.sources ?? []),

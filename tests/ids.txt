@@ -36,6 +36,7 @@ A1.5.attachments.run
 A1.5.attachments.run-brief
 A1.5.attachments.service
 A1.5.attachments.store
+A1.5.attachments.view
 A1.5.backup.bundle-limits
 A1.5.backup.crash-windows
 A1.5.backup.failure-shown

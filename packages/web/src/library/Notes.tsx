@@ -12,6 +12,7 @@ import { ViewIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
+import { FileStrip } from "../files/Files.tsx";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT, type MessageId } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
@@ -436,11 +437,12 @@ function NoteItem({
           onDone={onDone}
           view={(words, pen) => (
             <div className={styles.noteText} data-part="entry-text">
-              <Markdown text={words} className={entry.text} />
+              <Markdown text={words} className={entry.text} files={note.files} />
               {pen}
             </div>
           )}
         />
+        <FileStrip files={note.files} />
       </div>
       <span className={`${entry.acts} ${styles.noteActs}`}>
         {editable && note.kind === "note" ? (
