@@ -245,9 +245,8 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await page.keyboard.press("t");
     await expect(page).toHaveURL(/\/today/);
     await expect(panel(page)).toHaveCount(0);
-    // Where there is room, it stands beside the list when asked.
+    // Where there is room again, it stands beside the list.
     await page.setViewportSize({ width: 1920, height: 900 });
-    await toggle(page).click();
     await expect(panel(page)).toHaveAttribute("data-panel", "beside");
     expect(await violations(page)).toEqual([]);
   });
@@ -269,6 +268,8 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(tab(page, tree.measure.ref)).toBeVisible();
     await tab(page, tree.measure.ref).locator('[data-part="panel-tab-close"]').click();
     await expect(tabs(page)).toHaveCount(0);
+    // As a window's Close: back on the task's row.
+    await expect(title(page, tree.measure.ref)).toBeFocused();
     await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
 
     // A tab kept for a task this space does not hold.

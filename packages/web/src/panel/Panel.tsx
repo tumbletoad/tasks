@@ -33,7 +33,7 @@ import { reachList } from "../list/reach.ts";
 import { priorityOf } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { useLive } from "../store/hooks.ts";
-import { useShownTask } from "../task/Tasks.tsx";
+import { focusRowOf, useShownTask } from "../task/Tasks.tsx";
 import type { Panel, PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
 import { PanelTask } from "./PanelTask.tsx";
@@ -43,6 +43,7 @@ import {
   PANEL_USUAL,
   usePanelState,
   usePanelWidth,
+  type PanelMoves,
   type PanelState,
   type PanelTab,
 } from "./state.ts";
@@ -83,17 +84,43 @@ export function usePanelHost(
   menuShown: boolean,
 ): Panel & { readonly most: number; readonly resize: (width: number, keep: boolean) => void } {
   const { live } = useContext(Session);
-  const [state, moves] = usePanelState(space);
+  const [state, keptMoves] = usePanelState(space);
   const [kept, keep] = usePanelWidth();
   // A drag shows its width at once and keeps it when let go.
   const [held, setHeld] = useState<number | undefined>(undefined);
   const viewport = useViewportWidth();
-  const { mode, width, most } = panelLayout(state, viewport, menuShown, held ?? kept);
-  const [pulse, setPulse] = useState(0);
-  const [focusAsked, setFocusAsked] = useState(0);
   const fits =
     panelLayout({ open: true, wide: false }, viewport, menuShown, kept).mode === "beside";
+  // Put away while the window is too narrow for it beside the list: back once there is room.
+  const [away, setAway] = useState(false);
+  if (away && fits) setAway(false);
+  const { mode, width, most } = panelLayout(
+    { open: state.open && !away, wide: state.wide },
+    viewport,
+    menuShown,
+    held ?? kept,
+  );
+  const [pulse, setPulse] = useState(0);
+  const [focusAsked, setFocusAsked] = useState(0);
   const covers = state.wide || !fits;
+  // Whatever opens the panel brings it back.
+  const moves = useMemo<PanelMoves>(
+    () => ({
+      ...keptMoves,
+      add: (tab) => {
+        setAway(false);
+        keptMoves.add(tab);
+      },
+      setOpen: (open) => {
+        setAway(false);
+        keptMoves.setOpen(open);
+      },
+    }),
+    [keptMoves],
+  );
+  const putAway = useCallback(() => {
+    setAway(true);
+  }, []);
   const open = useCallback(
     (task: { readonly ref: string; readonly title?: string }, focus: boolean) => {
       const row = [...live.getState().tasks.values()].find((r) => r.ref === task.ref);
@@ -130,11 +157,26 @@ export function usePanelHost(
       reveal,
       enter,
       fits,
+      putAway,
       pulse,
       focusAsked,
       resize,
     }),
-    [state, moves, mode, width, most, open, reveal, enter, fits, pulse, focusAsked, resize],
+    [
+      state,
+      moves,
+      mode,
+      width,
+      most,
+      open,
+      reveal,
+      enter,
+      fits,
+      putAway,
+      pulse,
+      focusAsked,
+      resize,
+    ],
   );
 }
 
@@ -313,11 +355,7 @@ function Tab({
   const close = () => {
     moves.close(tab.ref);
     requestAnimationFrame(() => {
-      const row = document.querySelector<HTMLElement>(
-        `main li[data-task="${CSS.escape(tab.ref)}"] [data-part="title"]`,
-      );
-      if (row !== null) row.focus();
-      else reachList();
+      focusRowOf(row?.id);
     });
   };
   return (

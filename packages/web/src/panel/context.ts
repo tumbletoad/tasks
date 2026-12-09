@@ -24,6 +24,8 @@ export interface Panel {
   readonly enter: () => void;
   /** The panel would stand beside the main view, not in its place, if it were open and narrow. */
   readonly fits: boolean;
+  /** Hides the panel while the window is too narrow for it beside the list. */
+  readonly putAway: () => void;
   /** Counts each answer and each ask for the focus, so the panel acts on every one. */
   readonly pulse: number;
   readonly focusAsked: number;

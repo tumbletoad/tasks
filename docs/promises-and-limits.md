@@ -406,6 +406,8 @@ lists only what is built; each section ends with its limits.
 - Words you typed and did not send stay in the browser, and are never deleted because their task is
   missing: those of a task that is gone are listed at the foot of the Trash.
 - A page left open moves to the new day by itself and keeps what you are typing.
+- What you type in a task in the side panel stays when you switch tabs, hide the panel, or move the
+  task between the panel and a window.
 - What you type in the top field, a search included, stays out of the page's address. A paste of
   more than a title loses no word.
 
@@ -420,6 +422,10 @@ lists only what is built; each section ends with its limits.
   it: that press does nothing, or acts on what moved there.
 - A file the space lost shows as not available; one that is not a picture says so only once you
   press it.
+- The side panel holds tasks only: a page or a project you open from a task in it opens in the main
+  view. Its tabs are kept in this browser, so another browser starts with none.
+- In a text field, a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International
+  types é on Ctrl+Alt+E) types it: the panel's buttons still work.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's

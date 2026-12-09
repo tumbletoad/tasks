@@ -122,12 +122,12 @@ export function Shell({ space }: { readonly space: string }) {
     if (inside && !reachList()) document.getElementById("main")?.focus();
   }, []);
   // Going to a view, also the one on screen, puts a panel in the view's place back beside it, or
-  // hides it when there is no room beside.
+  // away until there is room beside it.
   const toView = useCallback(() => {
     const now = panelNow.current;
     if (now.mode !== "cover") return;
-    if (now.state.wide && now.fits) now.moves.setWide(false);
-    else now.moves.setOpen(false);
+    if (now.state.wide) now.moves.setWide(false);
+    if (!now.fits) now.putAway();
   }, []);
   // The windows and their dim stand over the main view: the panel beside it stays lit.
   const aside = panel.mode === "beside" ? panel.width : 0;

@@ -1,7 +1,7 @@
 # Keys
 
 `?` shows every key in TTasks. A single letter never acts while you type in a field. On a Mac,
-Cmd stands where these pages say Ctrl.
+Cmd stands where these pages say Ctrl, and Option where they say Alt.
 
 ## Anywhere
 
@@ -15,6 +15,8 @@ Cmd stands where these pages say Ctrl.
 | F6 | Go to the action of the message at the foot of the page, such as Undo |
 | Esc | Close what is open: an editor, the task, the chosen day, the search |
 | Ctrl+B | Show or hide the side menu |
+| Ctrl+Alt+B | Show or hide the side panel |
+| Ctrl+Alt+E | Give the side panel the whole view, or put it back |
 | Alt+← and Alt+→ (Cmd+[ and Cmd+] on a Mac) | Back and Forward in the app's window, as in a browser |
 
 ## Go to a view
@@ -45,9 +47,19 @@ Press `g`, then:
 | Home, End | First task, last task |
 | `]`, `[` | Next group, previous group |
 | Enter or Space | Open or close the task |
+| Ctrl+Enter | Open the task in the side panel |
 | F2 | Rename the task |
 | Delete or Ctrl+Backspace | Move the task to the Trash |
 | Shift+F10 or Menu | Open the task's menu |
+
+## In the side panel's tabs
+
+| Key | Does |
+|---|---|
+| ← and → | Previous tab, next tab |
+| Home, End | First tab, last tab |
+| Delete | Close the tab |
+| Esc | Back to the list |
 
 ## In the New task field
 

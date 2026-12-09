@@ -43,6 +43,7 @@ import {
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
 import { usePanel } from "../panel/context.ts";
+import { reachList } from "../list/reach.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
 import { FinishDialog } from "./FinishDialog.tsx";
@@ -116,6 +117,13 @@ function focusNear({ key, keys }: { key: string | undefined; keys: readonly stri
       }
     }
   }
+}
+
+/** Focus on a task's row in the list on screen, as a window's Close gives it; else on the list. */
+export function focusRowOf(id: string | undefined): void {
+  focusNear(rowsAround(id));
+  const at = document.activeElement;
+  if (at === null || at.closest("[data-list]") === null) reachList();
 }
 
 /** The task window with what the task's agents did, read while it is shown. */
