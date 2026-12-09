@@ -13,6 +13,7 @@ import { Session } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Live } from "../live.ts";
 import { RoutineLists, type RoutineActions } from "../routine/Routine.tsx";
+import { Tasks } from "../task/Tasks.tsx";
 import { searchGroups, type FoundRow } from "../views/search.ts";
 import { TaskList } from "../views/TaskList.tsx";
 import { FakeFrames } from "../../test/fake-frames.ts";
@@ -79,13 +80,15 @@ function showTasks(tasks: TaskRow[]): void {
     root.render(
       <I18n>
         <Session.Provider value={{ api, live: session }}>
-          <TaskList
-            view="today"
-            grouping="flat"
-            filter={() => false}
-            groups={() => searchGroups(tasks as FoundRow[], [], new Map())}
-            empty=""
-          />
+          <Tasks>
+            <TaskList
+              view="today"
+              grouping="flat"
+              filter={() => false}
+              groups={() => searchGroups(tasks as FoundRow[], [], new Map())}
+              empty=""
+            />
+          </Tasks>
         </Session.Provider>
       </I18n>,
     );
@@ -319,17 +322,23 @@ describe("[A5.row-menu.web.browser] the browser's own menu stays where a person 
       title.dispatchEvent(release);
     });
     expect(release.defaultPrevented).toBe(true);
+    expect(document.querySelector('[data-part="window-dialog"]')).toBeNull();
     // The next touch is the person's own again.
     act(() => {
       document.body.dispatchEvent(
         new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }),
       );
     });
-    const next = new MouseEvent("click", { bubbles: true, cancelable: true });
+    let reached = false;
+    const listen = () => {
+      reached = true;
+    };
+    document.body.addEventListener("click", listen);
     act(() => {
-      title.dispatchEvent(next);
+      document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
-    expect(next.defaultPrevented).toBe(false);
+    document.body.removeEventListener("click", listen);
+    expect(reached).toBe(true);
   });
 
   test("the row's own buttons, the check circle among them, open the row's menu", () => {
