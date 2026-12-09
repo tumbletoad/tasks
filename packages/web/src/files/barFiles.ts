@@ -3,10 +3,10 @@
 // it is sent or taken out, so an upload that failed, or one the store no longer holds, is sent
 // again without asking. An upload belongs to the tab, not to the window it started in: one still
 // under way when the window closes is kept when it is done. A file a reload or another tab knows
-// only by its name is asked for again.
+// only by its name is asked for again. Everything here names a file by its ID (attach.ts).
 import { useMemo, useSyncExternalStore } from "react";
 import { ATTACHMENT_MAX_BYTES } from "@ttasks/contracts/limits";
-import type { Api } from "../api.ts";
+import { requestId, type Api } from "../api.ts";
 import { keepDraftFiles, readDraftFiles, useDraftFiles } from "../unsent.ts";
 import { fileName, nextSlot, thumbnail, type DraftFile } from "./attach.ts";
 
@@ -17,11 +17,10 @@ interface Held {
   readonly error?: unknown;
 }
 
+/** By the file's ID. */
 const held = new Map<string, Held>();
 const listeners = new Set<() => void>();
 let version = 0;
-
-const keyOf = (space: string, owner: string, slot: number) => `${space}.${owner}.${String(slot)}`;
 
 function tell(): void {
   version += 1;
@@ -35,35 +34,34 @@ const hear = (listener: () => void) => {
   };
 };
 
-/** Changes the kept file `slot` with `to`, if the draft still holds it. */
+/** Changes the kept file `id` with `to`, if the draft still holds it. */
 function change(
   space: string,
   owner: string,
-  slot: number,
+  id: string,
   to: (file: DraftFile) => DraftFile,
 ): void {
   const files = readDraftFiles(space, owner);
-  if (!files.some((file) => file.slot === slot)) return;
+  if (!files.some((file) => file.id === id)) return;
   keepDraftFiles(
     space,
     owner,
-    files.map((file) => (file.slot === slot ? to(file) : file)),
+    files.map((file) => (file.id === id ? to(file) : file)),
   );
 }
 
-/** Uploads `bytes` as the file `slot`: kept when the store holds them. */
-function upload(api: Api, space: string, owner: string, slot: number, bytes: Blob): void {
-  const key = keyOf(space, owner, slot);
-  held.set(key, { bytes, state: "uploading" });
+/** Uploads `bytes` as the file `id`: kept when the store holds them. */
+function upload(api: Api, space: string, owner: string, id: string, bytes: Blob): void {
+  held.set(id, { bytes, state: "uploading" });
   tell();
   const settle = (next: Held) => {
-    // Only this upload's own end: the file may have been replaced or taken out meanwhile.
-    if (held.get(key)?.bytes === bytes) held.set(key, next);
+    // Only this upload's own end: the file may have been taken out, or sent again, meanwhile.
+    if (held.get(id)?.bytes === bytes) held.set(id, next);
     tell();
   };
   api.uploadFile(bytes).then(
     (stored) => {
-      change(space, owner, slot, (file) => ({ ...file, upload: stored }));
+      change(space, owner, id, (file) => ({ ...file, upload: stored }));
       settle({ bytes, state: "done" });
     },
     (error: unknown) => {
@@ -73,9 +71,9 @@ function upload(api: Api, space: string, owner: string, slot: number, bytes: Blo
 }
 
 /** A picture's small copy, kept beside the file once drawn. */
-function drawThumb(space: string, owner: string, slot: number, bytes: Blob): void {
+function drawThumb(space: string, owner: string, id: string, bytes: Blob): void {
   void thumbnail(bytes).then((thumb) => {
-    if (thumb !== undefined) change(space, owner, slot, (file) => ({ ...file, thumb }));
+    if (thumb !== undefined) change(space, owner, id, (file) => ({ ...file, thumb }));
   });
 }
 
@@ -88,8 +86,8 @@ export type BarFile = DraftFile &
     | { readonly state: "missing" }
   );
 
-function barFile(space: string, owner: string, file: DraftFile): BarFile {
-  const here = held.get(keyOf(space, owner, file.slot));
+function barFile(file: DraftFile): BarFile {
+  const here = held.get(file.id);
   if (here?.state === "uploading") return { ...file, state: "uploading" };
   if (file.upload !== undefined) return { ...file, state: "kept" };
   if (here?.state === "failed") return { ...file, state: "failed", error: here.error };
@@ -106,15 +104,15 @@ export interface Bar {
    * file may be is not added: `tooLarge` hears its name.
    */
   readonly add: (list: readonly File[], inline: boolean) => number[];
-  readonly remove: (slot: number) => void;
+  readonly remove: (id: string) => void;
   /** Uploads a failed file again. */
-  readonly again: (slot: number) => void;
-  /** Puts `bytes` in place of the file `slot`, which keeps its place in the text. */
-  readonly replace: (slot: number, bytes: File) => void;
-  /** The store no longer holds the upload of `slot`: it goes again, or is asked for. */
-  readonly lost: (slot: number) => void;
-  /** The files went with a note or a run: they leave the bar. */
-  readonly sent: (slots: readonly number[]) => void;
+  readonly again: (id: string) => void;
+  /** Puts `bytes` in place of the file `id`, as a file of its own in the same place in the text. */
+  readonly replace: (id: string, bytes: File) => void;
+  /** The store no longer holds the upload of `id`: it goes again, or is asked for. */
+  readonly lost: (id: string) => void;
+  /** The files went with a note or a run: this tab lets go of their bytes. */
+  readonly sent: (ids: readonly string[]) => void;
 }
 
 /** The files of `owner`'s bar, kept current as this tab and the others change them. */
@@ -127,75 +125,80 @@ export function useBar(
   const kept = useDraftFiles(space, owner);
   const known = useSyncExternalStore(hear, () => version);
   const files = useMemo(
-    () => kept.map((file) => barFile(space, owner, file)),
+    () => kept.map(barFile),
     // `known` is how the tab's uploads stand: a change of it is a change of the files.
-    [kept, known, space, owner],
+    [kept, known],
   );
 
-  const keep = (next: DraftFile[]) => {
-    keepDraftFiles(space, owner, next);
-  };
   const fits = (bytes: File): boolean => {
     if (bytes.size <= ATTACHMENT_MAX_BYTES) return true;
     tooLarge(fileName(bytes.name));
     return false;
   };
-  const start = (slot: number, bytes: Blob) => {
-    drawThumb(space, owner, slot, bytes);
-    upload(api, space, owner, slot, bytes);
+  const start = (id: string, bytes: Blob) => {
+    drawThumb(space, owner, id, bytes);
+    upload(api, space, owner, id, bytes);
   };
+  const fileOf = (bytes: File, slot: number, inline: boolean): DraftFile => ({
+    id: requestId(),
+    slot,
+    name: fileName(bytes.name),
+    type: bytes.type,
+    size: bytes.size,
+    inline,
+  });
 
   return {
     files,
-    now: () => readDraftFiles(space, owner).map((file) => barFile(space, owner, file)),
+    now: () => readDraftFiles(space, owner).map(barFile),
     add: (list, inline) => {
       const now = readDraftFiles(space, owner);
-      const added = list.filter(fits).map((bytes, i) => ({
-        bytes,
-        file: {
-          slot: nextSlot(now) + i,
-          name: fileName(bytes.name),
-          type: bytes.type,
-          size: bytes.size,
-          inline,
-        },
-      }));
-      keep([...now, ...added.map(({ file }) => file)]);
-      for (const { bytes, file } of added) start(file.slot, bytes);
+      const added = list
+        .filter(fits)
+        .map((bytes, i) => ({ bytes, file: fileOf(bytes, nextSlot(now) + i, inline) }));
+      keepDraftFiles(space, owner, [...now, ...added.map(({ file }) => file)]);
+      for (const { bytes, file } of added) start(file.id, bytes);
       return added.map(({ file }) => file.slot);
     },
-    remove: (slot) => {
-      held.delete(keyOf(space, owner, slot));
-      keep(readDraftFiles(space, owner).filter((file) => file.slot !== slot));
+    remove: (id) => {
+      held.delete(id);
+      keepDraftFiles(
+        space,
+        owner,
+        readDraftFiles(space, owner).filter((file) => file.id !== id),
+      );
       tell();
     },
-    again: (slot) => {
-      const here = held.get(keyOf(space, owner, slot));
-      if (here !== undefined) upload(api, space, owner, slot, here.bytes);
+    again: (id) => {
+      const here = held.get(id);
+      if (here !== undefined) upload(api, space, owner, id, here.bytes);
     },
-    replace: (slot, bytes) => {
+    replace: (id, bytes) => {
       if (!fits(bytes)) return;
-      change(space, owner, slot, ({ inline }) => ({
-        slot,
-        inline,
-        name: fileName(bytes.name),
-        type: bytes.type,
-        size: bytes.size,
-      }));
-      start(slot, bytes);
+      const now = readDraftFiles(space, owner);
+      const was = now.find((file) => file.id === id);
+      if (was === undefined) return;
+      const next = fileOf(bytes, was.slot, was.inline);
+      held.delete(id);
+      keepDraftFiles(
+        space,
+        owner,
+        now.map((file) => (file.id === id ? next : file)),
+      );
+      start(next.id, bytes);
     },
-    lost: (slot) => {
-      change(space, owner, slot, (file) => {
+    lost: (id) => {
+      change(space, owner, id, (file) => {
         const next = { ...file };
         delete next.upload;
         return next;
       });
-      const here = held.get(keyOf(space, owner, slot));
-      if (here !== undefined) upload(api, space, owner, slot, here.bytes);
+      const here = held.get(id);
+      if (here !== undefined) upload(api, space, owner, id, here.bytes);
+      else tell();
     },
-    sent: (slots) => {
-      for (const slot of slots) held.delete(keyOf(space, owner, slot));
-      keep(readDraftFiles(space, owner).filter((file) => !slots.includes(file.slot)));
+    sent: (ids) => {
+      for (const id of ids) held.delete(id);
       tell();
     },
   };

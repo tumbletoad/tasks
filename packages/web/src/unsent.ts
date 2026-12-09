@@ -184,6 +184,15 @@ export interface NoteRequest {
 
 const NOTE_ID = /^[0-9a-f-]{36}$/u;
 
+/** Whether two notes are the same request: the same words with the same files, in their order. */
+export const sameNote = (
+  a: Pick<NoteRequest, "words" | "uploads">,
+  b: Pick<NoteRequest, "words" | "uploads">,
+): boolean =>
+  a.words === b.words &&
+  JSON.stringify((a.uploads ?? []).map(({ sha256, name }) => [sha256, name])) ===
+    JSON.stringify((b.uploads ?? []).map(({ sha256, name }) => [sha256, name]));
+
 function noteOf(value: unknown): NoteRequest | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { words, id, uploads } = value as { words?: unknown; id?: unknown; uploads?: unknown };
@@ -909,7 +918,13 @@ export function useUnsent(space: string): readonly Unsent[] {
 
 /** A value a caller holds: what it shows, or what it sent and the service now holds. */
 export type Held =
-  | { readonly kind: "draft"; readonly task: string; readonly text: string }
+  /** With `files`, the IDs of the files that went with the text: the others stay. */
+  | {
+      readonly kind: "draft";
+      readonly task: string;
+      readonly text: string;
+      readonly files?: readonly string[];
+    }
   | { readonly kind: "note"; readonly task: string; readonly id: string }
   /** Without `tab`, this tab's. */
   | { readonly kind: "title"; readonly task: string; readonly text: string; readonly tab?: string }
@@ -932,11 +947,21 @@ export type Held =
 /** Lets go of `held`, while it is still the value kept: a newer one, from anywhere, stays. */
 export function letGo(space: string, held: Held): void {
   switch (held.kind) {
-    case "draft":
+    case "draft": {
+      const went = held.files;
+      if (went !== undefined && went.length > 0) {
+        const files = readDraftFiles(space, held.task);
+        keepDraftFiles(
+          space,
+          held.task,
+          files.filter((file) => !went.includes(file.id)),
+        );
+      }
       if (readDraft(space, held.task) !== held.text) return;
-      browserKept.keep(filesName(space, held.task), undefined);
+      if (went === undefined) browserKept.keep(filesName(space, held.task), undefined);
       keep(draftName(space, held.task), undefined);
       return;
+    }
     case "note":
       for (const { name, note } of notesAt(space, held.task)) {
         if (note.id === held.id) keep(name, undefined);

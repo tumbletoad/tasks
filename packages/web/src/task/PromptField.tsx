@@ -33,6 +33,8 @@ const styles = classes(css, ["bar", "text", "above", "tools", "attach", "pick"])
 
 /** What a chip in the text shows of its file. */
 export interface ChipFile {
+  /** Its file's own ID: a chip copied into another box finds its file only there. */
+  readonly id: string;
   readonly name: string;
   readonly size: number;
   /** A picture's small copy. */
@@ -52,6 +54,8 @@ export interface PromptFieldProps {
   readonly value: string;
   /** What the person typed; none on a field that only shows. */
   readonly onChange?: (value: string) => void;
+  /** The text holds still: what was sent from it waits for its answer. Files may still come. */
+  readonly still?: boolean;
   /** A key pressed in the field, never while an input method composes. */
   readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly label: string;
@@ -73,7 +77,19 @@ export interface PromptFieldProps {
 const NO_FILES: ReadonlyMap<number, ChipFile> = new Map();
 
 export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(function PromptField(
-  { value, onChange, onKeyDown, label, placeholder, maxLength, above, files, onFiles, tools },
+  {
+    value,
+    onChange,
+    still = false,
+    onKeyDown,
+    label,
+    placeholder,
+    maxLength,
+    above,
+    files,
+    onFiles,
+    tools,
+  },
   handle,
 ) {
   const t = useT();
@@ -83,11 +99,15 @@ export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(funct
   const [dropping, setDropping] = useState(false);
   const [chips, setChips] = useState<readonly ChipPlace[]>([]);
   const known = files ?? NO_FILES;
-  const slots = useMemo(() => new Set(known.keys()), [known]);
+  const chipFiles = useMemo(
+    () => new Map([...known].map(([slot, { id, name }]) => [slot, { id, name }])),
+    [known],
+  );
   const options: EditorOptions = {
     value,
-    files: slots,
+    files: chipFiles,
     editable: onChange !== undefined,
+    still,
     label,
     placeholder,
     maxLength,
@@ -119,8 +139,8 @@ export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(funct
   });
   // Before the browser draws, so a value set and focused within one click is there to focus.
   useLayoutEffect(() => {
-    editor.current?.setFiles(slots);
-  }, [slots]);
+    editor.current?.setFiles(chipFiles);
+  }, [chipFiles]);
   useLayoutEffect(() => {
     editor.current?.setValue(value);
   }, [value]);

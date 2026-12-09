@@ -1,5 +1,7 @@
 // The files a person adds to the prompt bar, until the note or the run that attaches them. Each is
 // uploaded at once and kept beside the draft (unsent.ts) by its upload, so a reload brings it back.
+// Each file is known by its own ID from the moment it is added: its upload, its small copy, its
+// removal and a second try all name it, so what ends late for a file taken out reaches no other.
 // The draft's text names a pasted file where its chip stands, as `[](attachment:<slot>)`: its slot
 // is its own for as long as the draft lasts, so an undo that brings a chip back finds its file. A
 // pasted file goes when its chip goes; a dropped or picked one stands above the text alone. What is
@@ -10,6 +12,8 @@ import type { Upload, UploadedFile } from "../api.ts";
 
 /** A file in the prompt bar. */
 export interface DraftFile {
+  /** The file's own: a file attached again, or the same file added twice, has another. */
+  readonly id: string;
   /** Its number in the draft's text, never another file's while the draft lasts. */
   readonly slot: number;
   readonly name: string;
@@ -173,11 +177,14 @@ export async function thumbnail(file: Blob): Promise<string | undefined> {
 }
 
 /** A draft's files as kept, read by their shape: what is read back is untrusted. */
+const FILE_ID = /^[0-9a-f-]{36}$/u;
+
 export function draftFilesOf(value: unknown): DraftFile[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown): DraftFile[] => {
     if (typeof item !== "object" || item === null) return [];
-    const { slot, name, type, size, inline, thumb, upload } = item as Record<string, unknown>;
+    const { id, slot, name, type, size, inline, thumb, upload } = item as Record<string, unknown>;
+    if (typeof id !== "string" || !FILE_ID.test(id)) return [];
     if (typeof slot !== "number" || !Number.isInteger(slot) || slot < 1 || slot > 9999) return [];
     if (typeof name !== "string" || name === "" || name.length > FILE_NAME_CHARS) return [];
     if (typeof type !== "string" || type.length > 100) return [];
@@ -186,6 +193,7 @@ export function draftFilesOf(value: unknown): DraftFile[] {
     const kept = uploadOf(upload);
     return [
       {
+        id,
         slot,
         name,
         type,

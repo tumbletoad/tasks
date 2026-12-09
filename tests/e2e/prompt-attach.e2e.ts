@@ -4,12 +4,13 @@
 // does not go: too large, the service gone, a read-only space, an upload the store let go. Then the
 // box as an editor in each browser: lines, the keys, undo, pasted text, the length, an input method.
 // Every file is drawn or written here.
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "./fixture.ts";
 import {
+  answerOf,
   axeFound,
   eachTheme,
   expectWords,
@@ -108,6 +109,38 @@ async function carry(target: Locator, kind: "paste" | "drop", what: Carried): Pr
   );
 }
 
+/** What a copy or a cut in `target` puts on the clipboard, read as another program reads it. */
+async function clip(target: Locator, kind: "copy" | "cut"): Promise<Carried> {
+  return target.evaluate((element, kind) => {
+    const data = new DataTransfer();
+    const event = new ClipboardEvent(kind, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: data });
+    element.dispatchEvent(event);
+    return { text: data.getData("text/plain"), html: data.getData("text/html") };
+  }, kind);
+}
+
+/** Holds each request to `url` until the test lets it go: in the order they came. */
+async function holding(page: Page, url: string): Promise<Route[]> {
+  const held: Route[] = [];
+  await page.route(url, (route) => {
+    held.push(route);
+  });
+  return held;
+}
+
+const NOTE = "**/api/v1/op/entry.add";
+const UPLOAD = "**/api/v1/files/upload";
+
+/** What a note was sent with. */
+interface NoteBody {
+  readonly text: string;
+  readonly request_id: string;
+  readonly uploads?: readonly { readonly sha256: string; readonly name: string }[];
+}
+
+const shaOf = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
+
 /** Picks `files` with the bar's paperclip, through the browser's file picker. */
 async function pick(page: Page, window: Locator, files: readonly Bytes[]): Promise<void> {
   const [chooser] = await Promise.all([
@@ -138,7 +171,7 @@ async function notes(world: World, ref: string): Promise<string[]> {
 
 /** Every file of a kept upload is taken out of the space: as the week's upkeep does. */
 function letGo(world: World, bytes: Buffer): void {
-  const sha = createHash("sha256").update(bytes).digest("hex");
+  const sha = shaOf(bytes);
   const spaces = join(dirname(world.home), "spaces");
   const found = readdirSync(spaces, { recursive: true, encoding: "utf8" }).filter((path) =>
     path.endsWith(sha),
@@ -313,6 +346,11 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await pick(page, window, [textFile("scan-3.txt", "page three")]);
     await expect(tile(window, "scan-3.txt")).toHaveAttribute("data-state", "uploading");
     await composer.press("Enter");
+    await expect(window.locator('[data-part="waits-for"]')).toHaveText(
+      "Goes once scan-3.txt is uploaded",
+    );
+    // What went is what stood at the press: the words hold still until it is saved.
+    await page.keyboard.type(", and more");
     await expectWords(composer, "The scans");
     release();
     await expectWords(composer, "", { timeout: SLOW_MS });
@@ -356,6 +394,194 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await page.keyboard.press("Enter");
     await expectWords(composer, "", { timeout: SLOW_MS });
     expect(await notes(world, ref)).toEqual(["The receipt"]);
+  });
+
+  test("a note carries the files that stood at the press, each by its own identity: one taken out while it uploads leaves nothing behind, and one added while the note is on its way stays", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, "Send the right plan");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    const run = test.info().project.name;
+    const old = textFile("plan.txt", `the old plan (${run})`);
+    const fresh = textFile("plan.txt", `the new plan (${run})`);
+    await composer.click();
+    await page.keyboard.type("The plan");
+
+    // The old plan taken out while it uploads, the new one picked: the old upload ends first.
+    const uploads = await holding(page, UPLOAD);
+    await pick(page, window, [old]);
+    await expect.poll(() => uploads.length).toBe(1);
+    await tile(window, "plan.txt").getByRole("button", { name: "Remove plan.txt" }).click();
+    await pick(page, window, [fresh]);
+    await expect.poll(() => uploads.length).toBe(2);
+    await uploads[0]?.continue();
+    await expect(tile(window, "plan.txt")).toHaveAttribute("data-state", "uploading");
+
+    // Enter waits for the new plan; the note is held on its way while another file comes.
+    const answers = await holding(page, NOTE);
+    await composer.press("Enter");
+    await uploads[1]?.continue();
+    await expect.poll(() => answers.length, { timeout: SLOW_MS }).toBe(1);
+    const sent = answers[0]?.request().postDataJSON() as NoteBody;
+    expect(sent.uploads?.map((file) => file.sha256)).toEqual([shaOf(fresh.buffer)]);
+    await page.unroute(UPLOAD);
+    await pick(page, window, [textFile("next-steps.txt", `then the roof (${run})`)]);
+    await expect(tilesOf(window)).toHaveCount(2);
+    await answers[0]?.continue();
+    await expectWords(composer, "", { timeout: SLOW_MS });
+    await uploaded(window, 1);
+    await expect(tile(window, "next-steps.txt")).toBeVisible();
+    expect(await notes(world, ref)).toEqual(["The plan"]);
+  });
+
+  test("a note whose answer was lost, sent again with another file, is a new note", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, "Share the photo");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    const run = test.info().project.name;
+    const first = textFile("photo.txt", `the first photo (${run})`);
+    const second = textFile("photo.txt", `the second photo (${run})`);
+    await composer.click();
+    await page.keyboard.type("The photo");
+    await pick(page, window, [first]);
+    await uploaded(window, 1);
+
+    // The service saves the note, and its answer is lost on the way back, twice.
+    const bodies: NoteBody[] = [];
+    await page.route(
+      NOTE,
+      async (route) => {
+        bodies.push(route.request().postDataJSON() as NoteBody);
+        await answerOf(route);
+        await route.abort("connectionreset");
+      },
+      { times: 2 },
+    );
+    await composer.press("Enter");
+    await expect(toast(page)).toHaveText("The note was not saved. Its words are kept here.");
+    await expectWords(composer, "The photo");
+
+    // The same words with another file: another request, not the first one again.
+    await tile(window, "photo.txt").getByRole("button", { name: "Remove photo.txt" }).click();
+    await pick(page, window, [second]);
+    await uploaded(window, 1);
+    const [again] = await Promise.all([page.waitForRequest(NOTE), composer.press("Enter")]);
+    await expectWords(composer, "", { timeout: SLOW_MS });
+    const body = again.postDataJSON() as NoteBody;
+    expect(body.request_id).not.toBe(bodies[0]?.request_id);
+    expect(body.uploads?.map((file) => file.sha256)).toEqual([shaOf(second.buffer)]);
+    expect(await notes(world, ref)).toEqual(["The photo", "The photo"]);
+  });
+
+  test("a chip copies and cuts as itself in the box, and as its file's name for any other program; a file refused at a paste changes nothing", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, "Move the sketch");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    await composer.click();
+    await page.keyboard.type("See ");
+    await carry(composer, "paste", { files: [await drawn(page, "frame-sketch.png", 120)] });
+    await page.keyboard.type("for the frame");
+    await uploaded(window, 1);
+
+    await page.keyboard.press("ControlOrMeta+a");
+    const copied = await clip(composer, "copy");
+    expect(copied.text).toBe("See frame-sketch.png for the frame");
+    await expectWords(composer, "See [](attachment:1) for the frame");
+    const cut = await clip(composer, "cut");
+    await expectWords(composer, "");
+    await expect(tilesOf(window)).toHaveCount(0);
+    await carry(composer, "paste", cut);
+    await expectWords(composer, "See [](attachment:1) for the frame");
+    await expect(tilesOf(window)).toHaveCount(1);
+
+    // A chip from another box whose file this one does not hold comes as its file's name.
+    const elsewhere = (cut.html ?? "").replace(/data-ttasks-file="[^"]*"/u, 'data-ttasks-file="x"');
+    await page.keyboard.press("ControlOrMeta+a");
+    await carry(composer, "paste", { text: cut.text ?? "", html: elsewhere });
+    await expectWords(composer, "See frame-sketch.png for the frame");
+
+    // A file larger than a file may be, pasted over the words: they stay.
+    await page.keyboard.press("ControlOrMeta+a");
+    await carry(composer, "paste", {
+      files: [
+        {
+          name: "recording.mov",
+          mimeType: "video/quicktime",
+          buffer: Buffer.alloc(26 * 1024 ** 2),
+        },
+      ],
+    });
+    await expect(toast(page)).toHaveText(
+      "recording.mov is larger than 25 MB, the most a file may be.",
+    );
+    await expectWords(composer, "See frame-sketch.png for the frame");
+  });
+
+  test("the same file picked twice stands twice, each with its own cross; files in a second tab show there and go with its note", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, "Note from two tabs");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    const list = textFile("list.txt", `bread, tea (${test.info().project.name})`);
+    await composer.click();
+    await page.keyboard.type("The list");
+    await pick(page, window, [list]);
+    await pick(page, window, [list]);
+    await uploaded(window, 2);
+    await tilesOf(window).first().getByRole("button", { name: "Remove list.txt" }).click();
+    await uploaded(window, 1);
+
+    const other = await page.context().newPage();
+    const there = await openTask(other, world, ref);
+    await expectWords(promptField(there), "The list", { timeout: SLOW_MS });
+    await uploaded(there, 1);
+    await promptField(there).click();
+    const [sent] = await Promise.all([other.waitForRequest(NOTE), other.keyboard.press("Enter")]);
+    expect((sent.postDataJSON() as NoteBody).uploads?.map((file) => file.sha256)).toEqual([
+      shaOf(list.buffer),
+    ]);
+    await expectWords(promptField(there), "", { timeout: SLOW_MS });
+    await expect(tilesOf(window)).toHaveCount(0, { timeout: SLOW_MS });
+    expect(await notes(world, ref)).toEqual(["The list"]);
+    await other.close();
+  });
+
+  test("a reload while a file uploads keeps the words and asks for the file again", async ({
+    page,
+    world,
+  }) => {
+    const ref = await addTask(world, "Scan the form");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    const form = textFile("form.txt", `signed (${test.info().project.name})`);
+    await composer.click();
+    await page.keyboard.type("The form");
+    const uploads = await holding(page, UPLOAD);
+    await pick(page, window, [form]);
+    await expect.poll(() => uploads.length).toBe(1);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.reload();
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await expectWords(composer, "The form", { timeout: SLOW_MS });
+    await expect(waitsOf(window)).toHaveText(
+      /^form\.txt is no longer here: attach it again\.Attach again$/u,
+    );
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      waitsOf(window).getByRole("button", { name: "Attach again" }).click(),
+    ]);
+    await chooser.setFiles([form]);
+    await uploaded(window, 1);
   });
 
   test("by keyboard alone: the paperclip after the text, a file's cross, and Enter", async ({
@@ -463,6 +689,19 @@ test.describe("[M6.page.prompt-editor.e2e] The prompt box as an editor", () => {
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await expectWords(composer, "First line\nsecond line");
 
+    // Delete and Backspace take the letter beside the caret.
+    for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowLeft");
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await page.keyboard.press("Delete");
+    await expectWords(composer, "First line\nsecond ine");
+    await page.keyboard.press("Backspace");
+    await expectWords(composer, "First line\nsecondine");
+    await page.keyboard.type(" l");
+    await page.keyboard.press("End");
+    await expectWords(composer, "First line\nsecond line");
+
     // Ctrl+B (Cmd+B on macOS) is the page's, for the side menu: the box neither takes nor blocks it.
     await page.evaluate(() => {
       globalThis.addEventListener("keydown", (event) => {
@@ -483,13 +722,16 @@ test.describe("[M6.page.prompt-editor.e2e] The prompt box as an editor", () => {
     await expectWords(composer, "First line\nsecond line and a third");
     await expect(tilesOf(window)).toHaveCount(0);
 
-    // A paste that would pass the box's length is refused whole.
-    await carry(composer, "paste", { text: "x".repeat(20_001) });
-    await expectWords(composer, "First line\nsecond line and a third");
-
     await page.keyboard.press("Enter");
     await expectWords(composer, "", { timeout: SLOW_MS });
     expect(await notes(world, ref)).toEqual(["First line\nsecond line and a third"]);
+
+    // A paste longer than the box takes: its start comes in, and the line under it says it is full.
+    await carry(composer, "paste", { text: "x".repeat(20_001) });
+    await expect.poll(async () => (await composer.textContent())?.length).toBe(20_000);
+    await expect(window.locator('[data-part="limit"]')).toHaveText(
+      "Full: a note or request holds 20,000 characters",
+    );
   });
 
   test("an input method's words come in whole, and Enter while it composes is the input method's @one-browser", async ({

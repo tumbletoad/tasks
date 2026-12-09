@@ -94,7 +94,7 @@ export function BarFiles({
   const t = useT();
   const { live } = useContext(Session);
   const picker = useRef<HTMLInputElement>(null);
-  const asked = useRef<number | undefined>(undefined);
+  const asked = useRef<string | undefined>(undefined);
   const told = useRef(new WeakSet<object>());
   // A sign-in that expired, or another build of the service: the page's own handler, once.
   useEffect(() => {
@@ -113,7 +113,7 @@ export function BarFiles({
       <div className={styles.tiles}>
         {files.map((file) => (
           <Tile
-            key={file.slot}
+            key={file.id}
             file={file}
             onRemove={
               onRemove === undefined
@@ -128,7 +128,7 @@ export function BarFiles({
       {bar === undefined || waiting.length === 0 ? null : (
         <div role="status">
           {waiting.map((file) => (
-            <p key={file.slot} className={line.line} data-part="bar-file-waits">
+            <p key={file.id} className={line.line} data-part="bar-file-waits">
               {file.state === "failed"
                 ? failure(t, file.name, file.error)
                 : t("attached.gone", { name: file.name })}
@@ -137,10 +137,10 @@ export function BarFiles({
                 className={line.act}
                 onClick={() => {
                   if (file.state === "failed") {
-                    bar.again(file.slot);
+                    bar.again(file.id);
                     return;
                   }
-                  asked.current = file.slot;
+                  asked.current = file.id;
                   picker.current?.click();
                 }}
               >
