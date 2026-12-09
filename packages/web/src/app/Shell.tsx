@@ -117,7 +117,7 @@ export function Shell({ space }: { readonly space: string }) {
   const project = useRouterState({
     select: (s) => valueOf(s.location.search as Record<string, unknown>, "project"),
   });
-  const task = useRouterState({ select: (s) => windowTask(s.location) });
+  const task = useRouterState({ select: (s) => windowTask(s.location, space) });
   const onExpand = useTaskWindow();
   // The tab's copy of its space is gone: nothing more is saved from it, so nothing invites a change.
   const ended = state.gone !== undefined;

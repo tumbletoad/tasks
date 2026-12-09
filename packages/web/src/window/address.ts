@@ -46,13 +46,18 @@ export function taskOf(search: Record<string, unknown>): string | undefined {
 /** The search's address: without words it is a task link's way to the task's view. */
 const SEARCH = /^\/s\/[^/]+\/search$/u;
 
-/** The task whose window the address shows: over a view with a task list, a project or a search. */
-export function windowTask(location: {
-  readonly pathname: string;
-  readonly search: unknown;
-  readonly state: unknown;
-}): string | undefined {
-  if (!windowed(location.pathname)) return undefined;
+/**
+ * The task whose window the address shows in `space`: over a view with a task list, a project or
+ * a search. A link to another space names none here, also in the frame before that space's page
+ * takes this one's place.
+ */
+export function windowTask(
+  location: { readonly pathname: string; readonly search: unknown; readonly state: unknown },
+  space: string,
+): string | undefined {
+  if (!location.pathname.startsWith(`/s/${space}/`) || !windowed(location.pathname)) {
+    return undefined;
+  }
   if (SEARCH.test(location.pathname) && searchQueryOf(location).trim() === "") return undefined;
   return taskOf(location.search as Record<string, unknown>);
 }
