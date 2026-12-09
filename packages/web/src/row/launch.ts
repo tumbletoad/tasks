@@ -2,6 +2,7 @@
 // on it does. Pure, so every state is a unit test.
 import type { Busy, Run } from "../api.ts";
 import {
+  DEFAULT_RUN_PERMISSION,
   RUN_OPTIONS,
   type Instance,
   type LastUsed,
@@ -235,14 +236,15 @@ export const agentFor = (
 
 /**
  * What a Run starts: an instance, the model and effort level it names, if any, the options it
- * switches and its access.
+ * switches and its access. The access is always named, the default as the service stores it, so
+ * the same Run is the same text before and after the service recorded it (`runAsked`).
  */
 export interface RunChoice {
   readonly instance: Instance;
   readonly model?: string | undefined;
   readonly effort?: string | undefined;
   readonly options?: RunOptions | undefined;
-  readonly permission?: RunPermission | undefined;
+  readonly permission: RunPermission;
 }
 
 /**
@@ -300,14 +302,15 @@ export const picked = (choice: RunChoice, instance: Instance, model?: string): R
   instance,
   ...(model === undefined ? {} : { model }),
   ...optionsFor(instance, model, choice.options),
-  ...(choice.permission === undefined ? {} : { permission: choice.permission }),
+  permission: choice.permission,
 });
 
 /**
  * What Run starts without a choice, of the instances in `list`: the instance with the model and
  * effort the task's last run named, else the space's last run here, else the first instance on
  * the app's default (`agentFor`). The access is the task's last run's, whichever instance it ran
- * on, else the space's last run's: a run never has more than the person last chose.
+ * on, else the space's last run's, else the default: a run never has more than the person last
+ * chose.
  */
 export function runFor(
   list: readonly Instance[],
@@ -317,11 +320,10 @@ export function runFor(
   const instance = agentFor(list, "run", task, space);
   if (instance === undefined) return undefined;
   const from = [task.last, space].find((last) => last?.run === instance.key);
-  const permission = task.last?.permission ?? space.permission;
   return {
     instance,
     ...stillOffered(instance, from),
-    ...(permission === undefined ? {} : { permission }),
+    permission: task.last?.permission ?? space.permission ?? DEFAULT_RUN_PERMISSION,
   };
 }
 
@@ -344,7 +346,7 @@ export const afterRun = (
   ...(model === undefined ? {} : { model }),
   ...(effort === undefined ? {} : { effort }),
   ...(options === undefined ? {} : { options }),
-  ...(permission === undefined ? {} : { permission }),
+  permission,
 });
 
 /** Whether two last choices are the same, field by field. */
