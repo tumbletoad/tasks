@@ -31,7 +31,7 @@ import { effortOptions, type TaskRow } from "@ttasks/client/store";
 import { DuePicker } from "./DuePicker.tsx";
 import { useMakeRoutine } from "../routine/actions.ts";
 import chipCss from "./Chips.module.css";
-import { ChipMenu, Chips, Still, chipClass } from "./Chip.tsx";
+import { ChipMenu, Chips, Still, chipClass, type Choice } from "./Chip.tsx";
 import css from "./Task.module.css";
 
 const styles = classes(css, ["plain"]);
@@ -56,10 +56,39 @@ const UNSAVED_FACTS: readonly Field[] = [
 ];
 
 /** A chip's choice of no value: no priority, or no effort. No level's name starts with `-`. */
-const NONE = "-";
+export const NONE = "-";
 
-/** The priorities a person sets here: P1 to P3, and none (P4) by choosing the chosen one again. */
-export const PRIORITIES = [1, 2, 3] as const;
+/** A status by its name: the four the page knows in the person's words, another as it is. */
+export function statusName(key: string, t: Translate): string {
+  const id = STATUS_LABEL[key];
+  return id === undefined ? key : t(id);
+}
+
+/** The status fact's choices: the space's statuses, and the task's own when it is not one. */
+export function statusChoices(
+  statuses: readonly string[],
+  status: string,
+  t: Translate,
+): readonly Choice[] {
+  const keys = statuses.includes(status) ? statuses : [...statuses, status];
+  return keys.map((key) => ({ key, text: statusName(key, t) }));
+}
+
+/** The priority fact: P1 to P3 and none (P4), as a choice's key and as words. */
+export function priorityFact(
+  level: number | undefined,
+  t: Translate,
+): { readonly value: string; readonly shown: string; readonly choices: readonly Choice[] } {
+  const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
+  return {
+    value: priority === undefined ? NONE : String(priority),
+    shown: priority === undefined ? t("fact.noPriority") : t("row.priority", { level: priority }),
+    choices: [
+      ...[1, 2, 3].map((n) => ({ key: String(n), text: t("row.priority", { level: n }) })),
+      { key: NONE, text: t("edit.none") },
+    ],
+  };
+}
 
 /** The status fact: the lifecycle for a finished task, Inbox, else the status's name. */
 function statusOf(task: TaskRow, t: Translate): string {
@@ -397,15 +426,10 @@ export function Facts({
     );
   }
 
-  const statuses: string[] = [...state.scales.statuses];
-  if (!statuses.includes(task.status)) statuses.push(task.status);
   const efforts = effortOptions(state.scales, task.effort);
   const effort = task.effort === "" ? undefined : task.effort;
   const waiting = task.status === "waiting" || waitingOpen || waitingKept;
-  const statusName = (key: string) => {
-    const id = STATUS_LABEL[key];
-    return id === undefined ? key : t(id);
-  };
+  const priorities = priorityFact(level, t);
   return (
     <>
       <Chips>
@@ -413,9 +437,9 @@ export function Facts({
           part="status"
           label={t("fact.status")}
           value={task.status}
-          shown={statusName(task.status)}
+          shown={statusName(task.status, t)}
           icon={<StatusIcon />}
-          choices={statuses.map((key) => ({ key, text: statusName(key) }))}
+          choices={statusChoices(state.scales.statuses, task.status, t)}
           onChoose={(status) => {
             edits.edit(task, statusChange(status));
           }}
@@ -441,17 +465,12 @@ export function Facts({
         <ChipMenu
           part="priority"
           label={t("fact.priority")}
-          value={priority === undefined ? NONE : String(priority)}
-          shown={
-            priority === undefined ? t("fact.noPriority") : t("row.priority", { level: priority })
-          }
+          value={priorities.value}
+          shown={priorities.shown}
           icon={<FlagIcon />}
           empty={priority === undefined}
           priority={priority}
-          choices={[
-            ...PRIORITIES.map((n) => ({ key: String(n), text: t("row.priority", { level: n }) })),
-            { key: NONE, text: t("edit.none") },
-          ]}
+          choices={priorities.choices}
           onChoose={(key) => {
             edits.edit(task, priorityChange(key === NONE ? 4 : Number(key)));
           }}

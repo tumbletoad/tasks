@@ -11,6 +11,7 @@
 import {
   memo,
   useContext,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -28,12 +29,14 @@ import { aboveTitle, type NodeRow, type TaskRow } from "@ttasks/client/store";
 import { agentMarker } from "../task/runs.ts";
 import { placeFact, sourceFacts } from "../task/sources.ts";
 import { AppMark } from "../app/AppMark.tsx";
+import { ContextMenu, useRowMenu } from "../app/ContextMenu.tsx";
 import { classes } from "../app/css.ts";
 import { readOnly, type RowActions } from "./actions.ts";
 import { tileClick, type BusyOf } from "./launch.ts";
 import { formatInstant } from "@ttasks/client/today";
 import { priorityTip, renderRow, type RowContext, type RowModel } from "./model.ts";
 import { sayMsg } from "./say.ts";
+import { useTaskMenu } from "./menu.ts";
 import { answer } from "../theme/motion.ts";
 import { useServes } from "../store/hooks.ts";
 import { useHasDraft, useKeptActions } from "../unsent.ts";
@@ -404,6 +407,22 @@ function RowView({
   const rename = () => {
     if (active && !still) actions.show(task, "rename");
   };
+  // The Trash takes the task's subtasks along, finished ones too: focus goes past them.
+  const trash = (from: HTMLElement) => {
+    focusAfter(from, under(from, task.id, live.getState().tasks.values()));
+    edits.trash(task);
+  };
+  const title = useRef<HTMLButtonElement>(null);
+  const menu = useRowMenu(title);
+  const entries = useTaskMenu({
+    task,
+    model,
+    actions,
+    launches: useServes("launch/busy"),
+    trash: () => {
+      if (title.current !== null) trash(title.current);
+    },
+  });
   // The row the person moved out of the view: while focus holds it there with the data it
   // had, its move is done, so the button goes. Newer data (an undo) brings it back.
   const [movedFrom, setMovedFrom] = useState<TaskRow | undefined>(undefined);
@@ -436,6 +455,7 @@ function RowView({
       onFocus={() => {
         if (!current) actions.current(task);
       }}
+      {...menu.rowProps}
     >
       <div className={styles.line} data-row-line="">
         <span className={styles.marker} data-kind={model.marker?.kind}>
@@ -488,6 +508,7 @@ function RowView({
         >
           <div className={styles.tline}>
             <button
+              ref={title}
               type="button"
               className={styles.title}
               data-part="title"
@@ -507,11 +528,7 @@ function RowView({
                   event.preventDefault();
                   // A held key moves one task: its repeats reach the next row's title.
                   if (event.repeat || still) return;
-                  // The Trash takes the task's subtasks along, finished ones too: focus goes
-                  // past them.
-                  const from = event.currentTarget;
-                  focusAfter(from, under(from, task.id, live.getState().tasks.values()));
-                  edits.trash(task);
+                  trash(event.currentTarget);
                 }
               }}
             >
@@ -581,6 +598,15 @@ function RowView({
         </span>
       </div>
       {beneath === undefined ? null : <div className={styles.beneath}>{beneath}</div>}
+      {menu.at === undefined ? null : (
+        <ContextMenu
+          at={menu.at}
+          home={title}
+          label={task.title}
+          entries={entries()}
+          onClose={menu.close}
+        />
+      )}
     </li>
   );
 }

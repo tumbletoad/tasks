@@ -3,11 +3,12 @@
 // routine…" in its card does. Due routines offer Skip beside it. A row without actions (the
 // search's) checks nothing off. A routine's title opens its window over the page (RoutineCard.tsx).
 import { useRouterState } from "@tanstack/react-router";
-import { type MouseEvent } from "react";
+import { useRef, type MouseEvent } from "react";
 import { useIntl } from "react-intl";
 import { routineWait, type Nodes, type RoutineRow } from "@ttasks/client/store";
 import type { Clock } from "@ttasks/client/today";
 import type { Instance } from "@ttasks/contracts/runs";
+import { ContextMenu, useRowMenu, type MenuEntry } from "../app/ContextMenu.tsx";
 import { classes } from "../app/css.ts";
 import { Icon } from "../app/Icons.tsx";
 import { useList, useT } from "../i18n/intl.tsx";
@@ -78,6 +79,8 @@ function RoutineLink({
 export interface RoutineActions {
   readonly done: (routine: RoutineRow) => void;
   readonly skip: (routine: RoutineRow) => void;
+  readonly pause: (routine: RoutineRow) => void;
+  readonly resume: (routine: RoutineRow) => void;
   /** An agent's routine runs again for its open time. None: the line offers no Run again. */
   readonly run?: (routine: RoutineRow) => void;
 }
@@ -117,8 +120,61 @@ export function RoutineItem({
   // Its loop stays its glyph; its priority is the ring's, as on a task's circle.
   const priority = priorityOf(routine.priority);
   const tip = priorityTip(priority);
+  const title = useRef<HTMLButtonElement>(null);
+  const menu = useRowMenu(title);
+  // Its menu (app/ContextMenu.tsx): Open, Active or Paused as its card has them, and Skip where
+  // the row offers it.
+  const entries = (): readonly MenuEntry[] => [
+    {
+      kind: "action",
+      id: "open",
+      text: t("menu.open"),
+      part: "menu-open",
+      run: () => onOpen?.(routine),
+    },
+    ...(finished || actions === undefined
+      ? []
+      : [
+          { kind: "line" } as const,
+          {
+            kind: "choices",
+            id: "status",
+            text: t("fact.status"),
+            part: "menu-routine-status",
+            value: routine.paused ? "paused" : "active",
+            shown: t(routine.paused ? "routine.paused" : "routine.active"),
+            choices: [
+              { key: "active", text: t("routine.active") },
+              { key: "paused", text: t("routine.paused") },
+            ],
+            choose: (key: string) => {
+              (key === "paused" ? actions.pause : actions.resume)(routine);
+            },
+          } as const,
+        ]),
+    ...(due
+      ? [
+          {
+            kind: "action",
+            id: "skip",
+            text: t("routine.skip"),
+            part: "menu-skip",
+            run: () => {
+              actions.skip(routine);
+            },
+          } as const,
+        ]
+      : []),
+  ];
+  // A row whose title opens nothing has no menu: the search's, whose title is a link.
+  const menuable = actions !== undefined && onOpen !== undefined;
   return (
-    <div className={styles.item} data-part="routine" data-ref={routine.ref}>
+    <div
+      className={styles.item}
+      data-part="routine"
+      data-ref={routine.ref}
+      {...(menuable ? menu.rowProps : {})}
+    >
       {/* A finished routine comes back no more: its box is its mark, and checks nothing off. */}
       {finished || actions === undefined ? (
         <span
@@ -150,6 +206,7 @@ export function RoutineItem({
           <div className={styles.title}>{routine.title}</div>
         ) : (
           <button
+            ref={title}
             type="button"
             className={`${styles.title} ${styles.open}`}
             data-part="routine-open"
@@ -226,6 +283,15 @@ export function RoutineItem({
           {t("routine.skip")}
         </button>
       ) : null}
+      {menu.at === undefined ? null : (
+        <ContextMenu
+          at={menu.at}
+          home={title}
+          label={routine.title}
+          entries={entries()}
+          onClose={menu.close}
+        />
+      )}
     </div>
   );
 }

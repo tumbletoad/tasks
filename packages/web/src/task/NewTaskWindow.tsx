@@ -31,7 +31,7 @@ import { useNewTaskWindow } from "../window/history.ts";
 import { WindowFrame, WindowOverlay } from "../window/Window.tsx";
 import { ChipMenu, Chips, chipClass } from "./Chip.tsx";
 import { DuePill } from "./DuePicker.tsx";
-import { PRIORITIES, shortDate, STATUS_LABEL } from "./Facts.tsx";
+import { NONE, priorityFact, shortDate, statusName } from "./Facts.tsx";
 import { addOf, empty, emptyDraft, keepDraft, readDraft, same, type NewDraft } from "./newDraft.ts";
 import { pathText } from "./PlacePath.tsx";
 import { PlacePicker } from "./PlacePicker.tsx";
@@ -44,9 +44,6 @@ import editorCss from "./TextEditor.module.css";
 const task = classes(taskCss, ["titleEdit", "brief", "strip", "button", "hint"]);
 const chip = classes(chipCss, ["facts"]);
 const editor = classes(editorCss, ["box", "field"]);
-
-/** A chip's choice of no value: no priority, or no effort. No level's name starts with `-`. */
-const NONE = "-";
 
 /**
  * Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. A key held down
@@ -161,13 +158,10 @@ export function NewTaskWindow({
   };
 
   const statuses = state.scales.statuses;
-  const statusName = (key: string) => {
-    const id = STATUS_LABEL[key];
-    return id === undefined ? key : t(id);
-  };
   const status = draft.status ?? "open";
   const level = draft.priority;
   const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
+  const priorities = priorityFact(level, t);
   const efforts = effortOptions(state.scales, draft.effort ?? "");
   const mover = moverOf(t("fact.control", { label: t("fact.project"), value: where }), where);
   return (
@@ -243,9 +237,9 @@ export function NewTaskWindow({
                   part="status"
                   label={t("fact.status")}
                   value={status}
-                  shown={statusName(status)}
+                  shown={statusName(status, t)}
                   icon={<StatusIcon />}
-                  choices={statuses.map((key) => ({ key, text: statusName(key) }))}
+                  choices={statuses.map((key) => ({ key, text: statusName(key, t) }))}
                   onChoose={(next) => {
                     set({ status: next });
                   }}
@@ -269,22 +263,12 @@ export function NewTaskWindow({
                 <ChipMenu
                   part="priority"
                   label={t("fact.priority")}
-                  value={priority === undefined ? NONE : String(priority)}
-                  shown={
-                    priority === undefined
-                      ? t("fact.noPriority")
-                      : t("row.priority", { level: priority })
-                  }
+                  value={priorities.value}
+                  shown={priorities.shown}
                   icon={<FlagIcon />}
                   empty={priority === undefined}
                   priority={priority}
-                  choices={[
-                    ...PRIORITIES.map((n) => ({
-                      key: String(n),
-                      text: t("row.priority", { level: n }),
-                    })),
-                    { key: NONE, text: t("edit.none") },
-                  ]}
+                  choices={priorities.choices}
                   onChoose={(key) => {
                     set({ priority: key === NONE ? undefined : Number(key) });
                   }}

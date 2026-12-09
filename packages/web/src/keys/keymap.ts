@@ -105,6 +105,13 @@ export const KEYMAP = [
   // The title is a button: the browser opens and closes the task on Enter and Space.
   { id: "expand", scope: "list", keys: [{ key: "Enter" }, { key: " " }], label: "keys.expand" },
   { id: "rename", scope: "list", keys: [{ key: "F2" }], label: "keys.rename" },
+  // The row's menu, as a right click opens it: Windows' and Linux's keys for a context menu.
+  {
+    id: "menu",
+    scope: "list",
+    keys: [{ key: "F10", shift: true }, { key: "ContextMenu" }],
+    label: "keys.menu",
+  },
   // A Mac's keyboard has no Delete key: Cmd+Backspace is its Finder's.
   {
     id: "trash",

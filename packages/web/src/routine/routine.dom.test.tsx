@@ -63,6 +63,8 @@ const skipped: string[] = [];
 const actions: RoutineActions = {
   done: (r) => done.push(r.title),
   skip: (r) => skipped.push(r.title),
+  pause: (r) => skipped.push(`pause ${r.title}`),
+  resume: (r) => skipped.push(`resume ${r.title}`),
   run: (r) => skipped.push(`run ${r.title}`),
 };
 
@@ -241,7 +243,8 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
   const trashed: string[] = [];
   const changed: string[] = [];
   let answer = true;
-  const cardActions: RoutineCardActions & Pick<RoutineActions, "done" | "skip"> = {
+  const cardActions: RoutineCardActions &
+    Pick<RoutineActions, "done" | "skip" | "pause" | "resume"> = {
     done: (r) => paused.push(`done ${r.title}`),
     skip: (r) => paused.push(`skip ${r.title}`),
     pause: (r) => paused.push(`pause ${r.title}`),
@@ -587,7 +590,7 @@ describe("[A5.routines.web.card] a routine's card: its title and schedule named 
 });
 
 /** A card's actions that do nothing: the test reads only what it shows. */
-const cardless: RoutineCardActions & Pick<RoutineActions, "done" | "skip"> = {
+const cardless: RoutineCardActions & Pick<RoutineActions, "done" | "skip" | "pause" | "resume"> = {
   done: () => undefined,
   skip: () => undefined,
   pause: () => undefined,

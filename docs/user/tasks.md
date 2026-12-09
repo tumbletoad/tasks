@@ -2,6 +2,9 @@
 
 Click a task's title to open it in a window over the view. Esc closes it.
 
+Right-click a task or a routine in a list to change its status, star it, copy its link or move it
+to the Trash without opening it.
+
 ## What a task holds
 
 - **Title**: click it to correct it.
