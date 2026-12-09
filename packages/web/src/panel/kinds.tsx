@@ -4,7 +4,7 @@
 // kind, and what this browser keeps of them.
 //
 // A task, a routine and a project stand in the window's frame, as their windows do; a page and a
-// view (Activity, Agents) as on their screens, a page under the same frame's header.
+// view (Activity, Agents, the Library) as on their screens, a page under the same frame's header.
 // Each body names where the focus starts in it (PanelFocus). What is typed in one is kept for the
 // thing (unsent.ts), so a tab that goes and comes back, or moves between window and panel, finds
 // it. A thing that no longer exists keeps its tab, which says so.
@@ -14,6 +14,7 @@ import { areaSlots, VIEW_LABEL } from "@ttasks/client/today";
 import { classes } from "../app/css.ts";
 import { MainViewIcon, ViewIcon } from "../app/Icons.tsx";
 import { ProjectCard } from "../app/ProjectWindow.tsx";
+import { SpaceLibrary } from "../app/pages.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
 import { PageView } from "../library/PageScreen.tsx";
 import { useRoutineActions } from "../routine/actions.ts";
@@ -158,7 +159,7 @@ function PanelPage({ tab, out }: BodyProps) {
  * The views a tab can hold: the view's own page in its own scroll, with no header, since the tab
  * names it already. The tab's menu has Open in the main view.
  */
-const VIEWS = { activity: ActivityPage, agents: AgentsPage } as const;
+const VIEWS = { activity: ActivityPage, agents: AgentsPage, library: SpaceLibrary } as const;
 
 /** A view as a kind: its reference is its name, and it is always there. */
 function viewKind(view: keyof typeof VIEWS): PanelKind {
@@ -268,6 +269,7 @@ export const KINDS: { readonly [K in PanelKey]: PanelKind } = {
   },
   activity: viewKind("activity"),
   agents: viewKind("agents"),
+  library: viewKind("library"),
 };
 
 const KEYS = Object.keys(KINDS) as readonly PanelKey[];

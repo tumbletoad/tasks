@@ -1214,3 +1214,92 @@ test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", 
     await expect(body(page, "panel-view", "agents")).toBeVisible();
   });
 });
+
+test.describe("[A7.3.12.panel.library] the Library and the side menu's projects beside the list", () => {
+  test("the side menu docks the Library and a project by the command key and by their menu, and a task list not at all; the docked Library lays itself out by its own width, and a page opened in it opens beside it", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    await world.op(tree.id, "page.write", {
+      action: "create",
+      on: "space",
+      title: "Fixture tool care",
+      brief: "How each tool is kept sharp, oiled and dry between jobs",
+      body: "Fixture: oil the plane after each use.",
+    });
+    await worktop(page, world, 1440);
+    const at = page.url();
+    const project = (id: string) => page.locator(`nav li[data-node="${id}"] > div > a`);
+    const menuEntry = (name: string) => page.getByRole("menuitem", { name, exact: true });
+
+    // The Library, by the command key: beside the list, which stays where it is with the focus.
+    await title(page, tree.measure.ref).focus();
+    await sideMenu(page, "library").click({ modifiers: ["ControlOrMeta"] });
+    const library = body(page, "panel-view", "library");
+    const row = library.locator('[data-part="page-row"]', { hasText: "Fixture tool care" });
+    await expect(row).toBeVisible({ timeout: SLOW_MS });
+    expect(page.url()).toBe(at);
+
+    // Its own width, not the window's: narrow, a page's brief stands under its title.
+    const lines = async (scope: Locator) => {
+      const [name, brief] = await Promise.all([
+        scope.getByText("Fixture tool care", { exact: true }).boundingBox(),
+        scope.getByText(/^How each tool is kept/u).boundingBox(),
+      ]);
+      return (brief?.y ?? 0) > (name?.y ?? 0) + 4 ? 2 : 1;
+    };
+    expect(await lines(row)).toBe(2);
+    await page.mouse.move(150, 780);
+    await pictures(page, world, "panel-library", [1440]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const edge = page.getByRole("separator", { name: "Side panel width" });
+    await edge.press("Home");
+    await edge.blur();
+    await atRest(page);
+    await picture(page, "panel-library-least.png");
+
+    // A page in it opens as a tab beside it.
+    await row.click();
+    const shownPage = panel(page).locator('[data-part="panel-page"]');
+    await expect(shownPage).toContainText("Fixture tool care", { timeout: SLOW_MS });
+    await expect(shownPage.locator('[data-part="page-heading"]')).toBeFocused();
+    await expect(tabs(page)).toHaveCount(2);
+    expect(page.url()).toBe(at);
+
+    // A project: the command key, then the menu, each a tab; the menu's Open goes to its screen.
+    await project(tree.kitchen.id).click({ modifiers: ["ControlOrMeta"] });
+    await expect(body(page, "panel-project", tree.kitchen.id)).toBeVisible({ timeout: SLOW_MS });
+    expect(page.url()).toBe(at);
+    await project(tree.essays.id).click({ button: "right" });
+    await expect(menuEntry("Open in the side panel")).toBeVisible();
+    await atRest(page);
+    await picture(page, "panel-project-menu.png");
+    await menuEntry("Open in the side panel").press("Enter");
+    await expect(body(page, "panel-project", tree.essays.id)).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(4);
+    await project(tree.essays.id).press("Shift+F10");
+    await menuEntry("Open").press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/project/${tree.essays.id}$`, "u"));
+
+    // A task list is the main view's: no menu of ours, and the command key is not ours either.
+    await sideMenu(page, "inbox").click({ button: "right" });
+    await expect(menuEntry("Open in the side panel")).toHaveCount(0);
+
+    // In the main view the same Library has room for a page on one line.
+    await sideMenu(page, "library").click();
+    const inMain = page
+      .getByRole("main")
+      .locator('[data-part="page-row"]', { hasText: "Fixture tool care" });
+    await expect(inMain).toBeVisible({ timeout: SLOW_MS });
+    expect(await lines(inMain)).toBe(1);
+    // On a phone the Library is as narrow as the docked one.
+    await toggle(page).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await lines(inMain)).toBe(2);
+    await atRest(page);
+    await picture(page, "library-390.png");
+    expect(await violations(page)).toEqual([]);
+  });
+});

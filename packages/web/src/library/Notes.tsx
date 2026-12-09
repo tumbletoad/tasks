@@ -36,6 +36,7 @@ import css from "./Library.module.css";
 import { Penned } from "./parts.tsx";
 
 const styles = classes(css, [
+  "place",
   "library",
   "noteText",
   "noteActs",
@@ -465,8 +466,10 @@ function NoteItem({
 /** A project's Notes tab: its notes in the Library's column. */
 export function ProjectNotes({ project }: { readonly project: string }) {
   return (
-    <div className={styles.library} data-part="project-notes">
-      <Notes target={project} owner={project} kind="notes" tab />
+    <div className={styles.place}>
+      <div className={styles.library} data-part="project-notes">
+        <Notes target={project} owner={project} kind="notes" tab />
+      </div>
     </div>
   );
 }

@@ -209,6 +209,22 @@
   }
 }
 
+/* The space's Library is headed as a project's screen is, by the Library's own width. */
+@container library (max-width: 599px) {
+  .head {
+    padding-inline-start: 16px;
+  }
+
+  /* Open, Run and Copy start under the name: there is no room beside it. */
+  .head .acts {
+    margin-inline-start: -8px;
+  }
+
+  .head .add {
+    margin-inline-start: 0;
+  }
+}
+
 /* The quiet line above a project's routines, after its open tasks. */
 .routines {
   margin: 20px 0 4px;
