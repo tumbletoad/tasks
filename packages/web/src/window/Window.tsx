@@ -288,18 +288,21 @@ export function WindowFrame({
   // side panel, the panel puts it there when asked.
   useLayoutEffect(() => {
     if (!takesFocus) {
+      // Named while the frame is drawn, and no longer once it is gone.
       inPanel?.(start?.current ?? head.current);
-      return;
+      return () => {
+        inPanel?.(null);
+      };
     }
     const field = start?.current;
     if (field !== null && field !== undefined) {
       field.focus({ preventScroll: true });
-      return;
+      return undefined;
     }
     const heading = head.current;
-    if (heading === null) return;
-    heading.toggleAttribute("data-focus-ring", input === "key");
-    heading.focus({ preventScroll: true });
+    heading?.toggleAttribute("data-focus-ring", input === "key");
+    heading?.focus({ preventScroll: true });
+    return undefined;
   }, [id, start, takesFocus, inPanel]);
   return (
     <>
