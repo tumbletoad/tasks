@@ -23,6 +23,8 @@ const UNDO_KINDS = [
   "dismissal",
   /** A task that became a routine ("Repeat…"), or a routine a task again, with what came along. */
   "repeat",
+  /** A routine paused or resumed, its schedule, who does it and an agent's words, with its open time. */
+  "routine",
 ] as const;
 
 type UndoKind = (typeof UNDO_KINDS)[number];
@@ -60,6 +62,16 @@ export const newerSql = (of: string, runs: string): string =>
 
 /** For each kind, an SQL condition on change row `c`: that row is of the kind. */
 export type KindRows = Readonly<Record<UndoKind, string>>;
+
+/**
+ * A routine's own setting, in either writer's schema: the open time only beside a new pause,
+ * schedule or doer, since the service's clock moves it on alone.
+ */
+export const ROUTINE_ROWS =
+  "c.entity = 'routines' AND c.action = 'set' AND (c.field IN ('paused', 'schedule', 'instance', " +
+  "'instruction') OR (c.field = 'open' AND EXISTS (SELECT 1 FROM main.changes d WHERE d.seq = c.seq " +
+  "AND d.entity = 'routines' AND d.entity_id = c.entity_id AND d.field IN ('paused', 'schedule', " +
+  "'instance'))))";
 
 export interface UndoRule {
   /** Whether commit `seq` (an SQL expression) is a step. */

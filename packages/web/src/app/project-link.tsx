@@ -28,7 +28,7 @@ export function ProjectLink({
       data-ref={node.id}
       dir="auto"
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        noteFollowed(node.id);
+        noteFollowed(event.currentTarget);
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();

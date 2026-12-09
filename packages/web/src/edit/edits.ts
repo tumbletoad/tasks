@@ -10,12 +10,12 @@
 //   overwritten silently: "Apply mine" is the person's explicit choice.
 // - Undo is for what is a nuisance to put back by hand: a check-off or a reopen, a move to the
 //   Trash or out of it, a removed note, a text, out of the Inbox, a move into another project or
-//   the top, questions set aside, a new group or an unarchive (`#stepped`, STEP_FIELDS, `write`'s
-//   `undo`): the steps the service takes back (storage's steps.ts). Every other change saves
-//   without Undo. The history is one line, so a change without Undo made in this tab ends the Undo
-//   and Redo of what came before it (`#moved`). A change made elsewhere ends nothing here: each
-//   Undo names its own commit, and the service keeps a step that newer work stands in the way of,
-//   saying whose it was.
+//   the top, questions set aside, a new group or an unarchive, a routine's choices (`#stepped`,
+//   STEP_FIELDS, `write`'s `undo`): the steps the service takes back (storage's undo-rule.ts).
+//   Every other change saves without Undo. The history is one line, so a change without Undo made
+//   in this tab ends the Undo and Redo of what came before it (`#moved`). A change made elsewhere
+//   ends nothing here: each Undo names its own commit, and the service keeps a step that newer
+//   work stands in the way of, saying whose it was.
 // - A check-off by mistake is undone with one action. The row shows checked and struck through for
 //   a moment, then leaves at once; its toast's Undo names its own commit.
 // - Two windows, or a person and an agent, on one task: every edit carries a base, so the

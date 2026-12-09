@@ -52,7 +52,7 @@
 .text::after {
   content: attr(data-copy) " ";
   display: block;
-  max-height: calc(var(--k-window-height, 100dvh) / 2);
+  max-height: calc(var(--k-frame-height, 100dvh) / 2);
   overflow: hidden;
   visibility: hidden;
 }
