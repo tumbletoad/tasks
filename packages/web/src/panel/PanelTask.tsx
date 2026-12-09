@@ -1,7 +1,7 @@
 // The shown tab's task, in the window's frame: the same task window, with what the panel changes.
 // A task a link inside it opens comes as a tab beside it; its header offers "Open as a window" where
 // a window offers "Open in the side panel"; the tabs close it, so it has no Close. A task that no
-// longer exists keeps its tab, which says so.
+// longer exists keeps its tab, which says so; one that becomes a routine stays in it as one.
 import { useEffect, useMemo } from "react";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
@@ -26,9 +26,9 @@ export function PanelTask({ tab, onRead, out }: BodyProps) {
   const { busy, last, cannot } = useAgentApps();
   const { actions } = useShownTask();
   const panel = usePanel();
-  // Read as the window reads its own. One that became a routine leaves.
+  // Read as the window reads its own.
   const read = useTaskRow(tab.ref, (why) => {
-    if (why === "routine") panel?.moves.close(tab.ref);
+    if (why === "routine") panel?.moves.change(tab.ref, { kind: "routine" });
   });
   const { row } = read;
   useEffect(() => {
@@ -41,17 +41,17 @@ export function PanelTask({ tab, onRead, out }: BodyProps) {
       ...actions,
       show: (task, how) => {
         if (how === "window" || panel === undefined) actions.show(task, how);
-        else panel.open({ kind: "task", ref: task.ref }, true);
+        else panel.open({ kind: "task", ref: task.ref, from: tab.ref }, true);
       },
       current: () => undefined,
     }),
-    [actions, panel],
+    [actions, panel, tab.ref],
   );
 
   if (read.gone || (row === undefined && read.unresolved === "failed")) {
     return (
       <p className={styles.gone} data-part="panel-gone">
-        {t(read.gone ? "panel.gone" : "panel.unread", { ref: tab.ref })}
+        {read.gone ? t("panel.gone", { name: tab.ref }) : t("panel.unread", { ref: tab.ref })}
       </p>
     );
   }

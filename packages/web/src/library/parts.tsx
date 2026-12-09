@@ -1,5 +1,5 @@
 // The pieces the Library and a page's screen share: who changed something and how long ago, a text
-// the person corrects with the pen, and a list of pages to open.
+// the person corrects with the pen, a link to a page, and a list of pages to open.
 import { Link } from "@tanstack/react-router";
 import { useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useIntl, type IntlShape } from "react-intl";
@@ -12,6 +12,7 @@ import type { PageRow } from "@ttasks/client/store";
 import { KeptWords, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
 import type { TextPart } from "../unsent.ts";
 import { actorName, IN_TEXT } from "../actor.ts";
+import { linkWay, usePanel, usePanelOpen } from "../panel/context.ts";
 import css from "./Library.module.css";
 
 const styles = classes(css, ["rows", "row", "ref", "title", "brief", "meta"]);
@@ -206,6 +207,54 @@ export function useFocusReturn(root: RefObject<HTMLElement | null>, drawn = true
   }, [root, drawn]);
 }
 
+/**
+ * A link to a page: its screen; with the command key held, or inside the side panel, a tab there.
+ * Another button or key is the browser's.
+ */
+export function PageLink({
+  page,
+  from,
+  className,
+  part,
+  tip,
+  dir,
+  children,
+}: {
+  readonly page: { readonly ref: string; readonly title: string };
+  /** The name of where the person is: the page's way back. */
+  readonly from?: string | undefined;
+  readonly className?: string | undefined;
+  readonly part?: string | undefined;
+  readonly tip?: string | undefined;
+  readonly dir?: "auto" | undefined;
+  readonly children: ReactNode;
+}) {
+  const { live } = useContext(Session);
+  const panel = usePanel();
+  const open = usePanelOpen();
+  return (
+    <Link
+      to="/s/$space/page/$ref"
+      params={{ space: live.spaceId ?? "", ref: page.ref }}
+      {...(from === undefined ? {} : { state: () => ({ from: fromHere(from) }) })}
+      className={className}
+      data-part={part}
+      data-ref={page.ref}
+      data-tip={tip}
+      dir={dir}
+      onClick={(event) => {
+        noteFollowed(event.currentTarget);
+        const way = linkWay(event, panel !== undefined);
+        if (way === "browser") return;
+        const thing = { kind: "page", ref: page.ref, title: page.title } as const;
+        if (open(thing, way === "panel" ? "panel" : undefined)) event.preventDefault();
+      }}
+    >
+      {children}
+    </Link>
+  );
+}
+
 /** One page to open: its reference, title and brief, and a quiet line after them. */
 function PageLine({
   page,
@@ -217,20 +266,9 @@ function PageLine({
   readonly from: string;
   readonly meta: string;
 }) {
-  const { live } = useContext(Session);
   return (
     <li>
-      <Link
-        to="/s/$space/page/$ref"
-        params={{ space: live.spaceId ?? "", ref: page.ref }}
-        state={() => ({ from: fromHere(from) })}
-        className={styles.row}
-        data-part="page-row"
-        data-ref={page.ref}
-        onClick={(event) => {
-          noteFollowed(event.currentTarget);
-        }}
-      >
+      <PageLink page={page} from={from} className={styles.row} part="page-row">
         <span className={styles.ref}>{page.ref}</span>
         <span className={styles.title} dir="auto">
           {page.title}
@@ -241,7 +279,7 @@ function PageLine({
           </span>
         )}
         <span className={styles.meta}>{meta}</span>
-      </Link>
+      </PageLink>
     </li>
   );
 }

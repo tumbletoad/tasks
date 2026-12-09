@@ -607,3 +607,236 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 });
+
+/** The panel's body for a tab of `part` (panel-routine, panel-project, panel-page) at `ref`. */
+const body = (page: Page, part: string, ref: string): Locator =>
+  panel(page).locator(`[data-part="${part}"][data-ref="${ref}"]`);
+const textBox = (scope: Locator): Locator => scope.locator('[data-part="text-edit"]');
+
+/** `scope` shows `words`: saved as its text, or kept in a box still open on them. */
+async function shows(scope: Locator, words: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        scope.evaluate(
+          (element, typed) =>
+            element.textContent.includes(typed) ||
+            [...element.querySelectorAll("textarea, input")].some(
+              (field) => (field as HTMLInputElement).value === typed,
+            ),
+          words,
+        ),
+      { timeout: SLOW_MS },
+    )
+    .toBe(true);
+}
+
+/** A routine of this test's own in Worktop. */
+async function ownRoutine(world: World, tree: Tree, name: string): Promise<string> {
+  const added = (await world.op(tree.id, "task.add", {
+    tasks: [{ title: name, under: tree.worktop.id, repeat: "every saturday" }],
+  })) as { tasks: readonly { ref: string }[] };
+  const ref = added.tasks[0]?.ref;
+  if (ref === undefined) throw new Error("the routine was not added");
+  return ref;
+}
+
+/** A project of this test's own in Worktop. */
+async function ownProject(world: World, tree: Tree, name: string): Promise<string> {
+  const made = (await world.op(tree.id, "group.manage", {
+    action: "create",
+    path: `${tree.worktop.id}/${name}`,
+  })) as { project: { id: string } };
+  return made.project.id;
+}
+
+/** Shows another tab and then `ref`'s again; hides the panel and shows it again. */
+async function awayAndBack(page: Page, ref: string, other: string): Promise<void> {
+  await tab(page, other).getByRole("tab").click();
+  await expect(tab(page, other)).toHaveAttribute("data-shown", "true");
+  await tab(page, ref).getByRole("tab").click();
+  await toggle(page).click();
+  await expect(panel(page)).toHaveCount(0);
+  await toggle(page).click();
+  await expect(tab(page, ref)).toHaveAttribute("data-shown", "true");
+}
+
+test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in the panel as tabs", () => {
+  test("a routine: its row's command-key click, Enter and menu open it beside the list; a note being written stays through a tab switch, a hide and a move to a window and back; Stop repeating keeps it in its tab as a task, and one in the Trash says so", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    const sweep = await ownRoutine(world, tree, "Sweep the porch");
+    const water = await ownRoutine(world, tree, "Water the ferns");
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await signIn(page, world, `/s/${tree.id}/routines`);
+    const row = (ref: string) =>
+      page
+        .getByRole("main")
+        .locator(`[data-part="routine"][data-ref="${ref}"] [data-part="routine-open"]`);
+    await expect(row(sweep)).toBeVisible({ timeout: SLOW_MS });
+
+    await row(sweep).click({ modifiers: ["ControlOrMeta"] });
+    const shown = body(page, "panel-routine", sweep);
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expect(row(sweep)).toBeFocused();
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
+    // Its tab's mark is its row's: the loop.
+    await expect(tab(page, sweep).getByRole("tab").locator("svg")).toHaveCount(1);
+    await row(water).focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(body(page, "panel-routine", water)).toBeVisible({ timeout: SLOW_MS });
+    await expect(row(water)).toBeFocused();
+    await row(sweep).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in the side panel" }).click();
+    await expect(tabs(page)).toHaveCount(2);
+    await expect(tab(page, sweep)).toHaveAttribute("data-shown", "true");
+
+    const words = "Fixture: the broom is in the shed";
+    await typeNote(shown, words);
+    await awayAndBack(page, sweep, water);
+    await expectWords(promptField(shown), words);
+    await shown.locator('[data-part="window-undock"]').click();
+    const window = page.locator('[data-part="window-dialog"]');
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await expect(tab(page, sweep)).toHaveCount(0);
+    await expectWords(promptField(window), words);
+    await window.locator('[data-part="window-dock"]').click();
+    await expect(window).toHaveCount(0);
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expectWords(promptField(shown), words);
+    await pictures(page, world, "panel-routine", [1920, 1280, 900]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+
+    // Stop repeating: a task again, in the same tab.
+    await shown.locator('[data-part="window-menu"]').click();
+    await page.locator('[data-part="routine-to-task"]').click();
+    await expect(shownTask(page, sweep)).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(2);
+    // One moved to the Trash keeps its tab, which says so.
+    await tab(page, water).getByRole("tab").click();
+    const other = body(page, "panel-routine", water);
+    await other.locator('[data-part="window-menu"]').click();
+    await page.locator('[data-part="move-to-trash"]').click();
+    await expect(panel(page).locator('[data-part="panel-gone"]')).toContainText(water, {
+      timeout: SLOW_MS,
+    });
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a project: a link to it inside the panel opens it beside its tab; its window's Open in the side panel puts it in a tab and Open as a window takes it back; its brief written in the panel is kept through a tab switch and each move", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const own = await ownProject(world, treeOf(world), "Fixture shelf");
+    const tree = await worktop(page, world, 1920);
+    const task = await intoPanel(page, tree.measure.ref);
+    await task
+      .locator('[data-part="window-path"]')
+      .getByRole("link", { name: tree.kitchen.title })
+      .click();
+    const kitchen = body(page, "panel-project", tree.kitchen.id);
+    await expect(kitchen).toBeVisible({ timeout: SLOW_MS });
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
+    await expect(tabs(page)).toHaveCount(2);
+    await expect(heading(kitchen)).toBeFocused();
+
+    await page.goto(new URL(`?project=${own}`, page.url()).href);
+    const window = page.locator(`[data-part="window-dialog"][data-ref="${own}"]`);
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await window.locator('[data-part="window-dock"]').click();
+    await expect(window).toHaveCount(0);
+    const shown = body(page, "panel-project", own);
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(3);
+    await expect(heading(shown)).toBeFocused();
+
+    const brief = (scope: Locator) => scope.locator('[data-part="project-brief"]');
+    const words = "Fixture: oak boards, two brackets";
+    await brief(shown).locator('[data-part="pen"]').click();
+    await textBox(shown).fill(words);
+    await awayAndBack(page, own, tree.measure.ref);
+    await expect(brief(shown)).toContainText(words, { timeout: SLOW_MS });
+    const more = "Fixture: oak boards, three brackets";
+    await brief(shown).locator('[data-part="pen"]').click();
+    await textBox(shown).fill(more);
+    await shown.locator('[data-part="window-undock"]').click();
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    await expect(tab(page, own)).toHaveCount(0);
+    await shows(window, more);
+    await window.locator('[data-part="window-dock"]').click();
+    await expect(window).toHaveCount(0);
+    await shows(shown, more);
+    await pictures(page, world, "panel-project", [1920, 1280, 900]);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("a page: a link inside the panel opens it beside its tab, never twice, and the command key opens one from the main view; its words written in the panel are kept through a tab switch and a hide, and Open in the main view shows it there and the tab it came from again; a page made in the panel opens beside it with its pen", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    const own = await ownTask(world, tree, "Draw the cut list");
+    await world.op(tree.id, "page.write", {
+      action: "create",
+      on: own,
+      title: "Fixture board lengths",
+      brief: "The boards, longest first",
+      body: "Fixture: 120 cm, 90 cm.",
+    });
+    await worktop(page, world, 1920);
+    const task = await intoPanel(page, own);
+    const link = task.locator('[data-part="knowledge-page"]', { hasText: "Fixture board lengths" });
+    await link.click();
+    const shown = panel(page).locator('[data-part="panel-page"]');
+    await expect(shown).toBeVisible({ timeout: SLOW_MS });
+    const ref = (await shown.getAttribute("data-ref")) ?? "";
+    await expect(tabs(page)).toHaveCount(2);
+    await expect(shown.locator('[data-part="page-heading"]')).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`/project/${tree.worktop.id}$`, "u"));
+    await tab(page, own).getByRole("tab").click();
+    await link.click();
+    await expect(tabs(page)).toHaveCount(2);
+    await expect(tab(page, ref)).toHaveAttribute("data-shown", "true");
+
+    const words = "Fixture: 120 cm, 90 cm, 60 cm.";
+    const pageBody = (scope: Locator) => scope.locator('[data-part="page-body"]');
+    await pageBody(shown).locator('[data-part="pen"]').click();
+    await textBox(shown).fill(words);
+    await awayAndBack(page, ref, own);
+    await expect(pageBody(shown)).toContainText(words, { timeout: SLOW_MS });
+    await pictures(page, world, "panel-page", [1920, 1280, 900]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+
+    await shown.locator('[data-part="page-to-main"]').click();
+    await expect(page).toHaveURL(new RegExp(`/page/${ref}$`, "u"), { timeout: SLOW_MS });
+    await expect(tab(page, ref)).toHaveCount(0);
+    await expect(tab(page, own)).toHaveAttribute("data-shown", "true");
+    await expect(pageBody(page.getByRole("main"))).toContainText(words, { timeout: SLOW_MS });
+
+    // From the main view, the command key: the main view stays where it is.
+    const library = `/s/${tree.id}/project/${tree.kitchen.id}/library`;
+    await page.goto(new URL(library, page.url()).href);
+    const row = page.getByRole("main").locator('[data-part="page-row"]', { hasText: tree.page });
+    await row.click({ modifiers: ["ControlOrMeta"], timeout: SLOW_MS });
+    await expect(panel(page).locator('[data-part="panel-page"]')).toContainText(tree.page, {
+      timeout: SLOW_MS,
+    });
+    await expect(page).toHaveURL(new RegExp(`${library}$`, "u"));
+
+    // A page made inside the panel opens beside its task, its pen open.
+    await tab(page, own).getByRole("tab").click();
+    const mine = shownTask(page, own);
+    await mine.locator('[data-part="new-page"]').click();
+    await mine.locator('[data-part="new-page-title"]').fill("Fixture cut list");
+    await mine.locator('[data-part="new-page-title"]').press("Enter");
+    const made = panel(page).locator('[data-part="panel-page"]');
+    await expect(made).toContainText("Fixture cut list", { timeout: SLOW_MS });
+    await expect(textBox(made)).toBeFocused();
+    expect(await violations(page)).toEqual([]);
+  });
+});

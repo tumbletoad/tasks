@@ -31,8 +31,8 @@ export function RoutinesPage() {
         clock={clock}
         actions={actions}
         instances={state.instances}
-        onOpen={(routine) => {
-          windows.open(routine.ref);
+        onOpen={(routine, how) => {
+          windows.open(routine.ref, how);
         }}
       />
       {state.space === undefined ? null : (
@@ -73,8 +73,8 @@ export function FinishedRoutines() {
           clock={clock}
           actions={actions}
           instances={state.instances}
-          onOpen={(r) => {
-            windows.open(r.ref);
+          onOpen={(r, how) => {
+            windows.open(r.ref, how);
           }}
         />
       ))}

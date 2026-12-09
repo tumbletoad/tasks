@@ -98,6 +98,46 @@
   background: var(--k-accent);
 }
 
+/* A routine's: its loop in the circle, the ring its priority's, as its row's box. */
+.loop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: var(--weight, 1px) solid var(--ring, var(--k-control));
+  border-radius: 50%;
+  background: var(--fill, transparent);
+  color: var(--k-running);
+}
+
+.loop svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* A project's: its area's dot, as in the side menu. */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: 1px;
+  border-radius: 50%;
+  background: var(--k-slot, var(--k-muted));
+}
+
+/* A page's: the book, as a page's link has it. */
+.icon {
+  flex: none;
+  display: grid;
+  color: var(--k-muted);
+}
+
+.icon svg {
+  width: 14px;
+  height: 14px;
+}
+
 .name {
   min-width: 0;
   overflow: hidden;
@@ -168,9 +208,24 @@
   outline: none;
 }
 
+.frame,
+.page {
+  animation: arrive var(--k-quick) var(--k-quick-ease);
+}
+
 .frame {
   border-radius: 0;
-  animation: arrive var(--k-quick) var(--k-quick-ease);
+}
+
+/* A page reads as on its screen, in the panel's width, and scrolls in it. */
+.page {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.page > article {
+  max-width: none;
+  padding-inline: 24px;
 }
 
 @keyframes arrive {
@@ -195,6 +250,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .frame,
+  .page,
   .line[data-pulse] {
     animation: none;
   }

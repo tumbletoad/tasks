@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { browserKept } from "../kept.ts";
 
 /** The kinds of thing a tab holds (kinds.tsx). */
-export const PANEL_KEYS = ["task"] as const;
+export const PANEL_KEYS = ["task", "routine", "project", "page"] as const;
 export type PanelKey = (typeof PANEL_KEYS)[number];
 
 /**
@@ -17,6 +17,10 @@ export interface PanelTab {
   readonly kind: PanelKey;
   readonly ref: string;
   readonly title: string;
+  /** The tab whose link opened it: shown again when it goes to the main view. */
+  readonly from?: string | undefined;
+  /** A page the person just made: its body's pen opens, once. */
+  readonly pen?: true | undefined;
 }
 
 export interface PanelState {
@@ -36,10 +40,16 @@ const nameOf = (space: string) => `panel.${space}`;
 
 function tabOf(value: unknown): PanelTab | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { kind, ref, title } = value as Partial<Record<keyof PanelTab, unknown>>;
+  const { kind, ref, title, from, pen } = value as Partial<Record<keyof PanelTab, unknown>>;
   const known = PANEL_KEYS.find((key) => key === kind);
   if (known === undefined || typeof ref !== "string" || !REF.test(ref)) return undefined;
-  return { kind: known, ref, title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref };
+  return {
+    kind: known,
+    ref,
+    title: typeof title === "string" ? title.slice(0, TITLE_MAX) : ref,
+    ...(typeof from === "string" && REF.test(from) ? { from } : {}),
+    ...(pen === true ? { pen } : {}),
+  };
 }
 
 /** The panel as this browser kept it for `space`; an empty, hidden one when nothing fits. */
@@ -67,8 +77,10 @@ export interface PanelMoves {
   readonly closeOthers: (ref: string) => void;
   readonly setOpen: (open: boolean) => void;
   readonly setWide: (wide: boolean) => void;
-  /** A tab's task is known by a newer title. */
+  /** A tab's thing is known by a newer title. */
   readonly rename: (ref: string, title: string) => void;
+  /** A tab's thing became another kind (a task a routine, or back), or its pen was opened. */
+  readonly change: (ref: string, to: Pick<PanelTab, "kind" | "pen">) => void;
 }
 
 /** The panel of `space` and what changes it; each change is kept at once. */
@@ -133,6 +145,20 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
           before.wide === wide || (wide && before.tabs.length === 0)
             ? before
             : { ...before, wide, open: before.open || wide },
+        );
+      },
+      change: (ref, to) => {
+        change((before) =>
+          before.tabs.some((t) => t.ref === ref && (t.kind !== to.kind || t.pen !== to.pen))
+            ? {
+                ...before,
+                tabs: before.tabs.map((t) =>
+                  t.ref === ref
+                    ? { kind: to.kind, ref, title: t.title, from: t.from, pen: to.pen }
+                    : t,
+                ),
+              }
+            : before,
         );
       },
       rename: (ref, title) => {

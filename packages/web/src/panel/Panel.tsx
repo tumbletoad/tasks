@@ -23,6 +23,7 @@ import { Separator, useEdgeDrag } from "../app/Edge.tsx";
 import { CrossIcon, NarrowIcon, PanelIcon, WideIcon } from "../app/Icons.tsx";
 import shellCss from "../app/Shell.module.css";
 import { useKeyed } from "../app/StartGroup.tsx";
+import { useRouterState } from "@tanstack/react-router";
 import { Button } from "react-aria-components";
 import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
 import { useViewportWidth } from "../app/viewport.ts";
@@ -32,7 +33,7 @@ import { isMac } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
 import { useLive } from "../store/hooks.ts";
 import { focusRowOf } from "../task/Tasks.tsx";
-import type { Panel, PanelMode } from "./context.ts";
+import { InPanel, type Panel, type PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
 import { KINDS, plainMark, useOutside, type Item } from "./kinds.tsx";
 import {
@@ -125,14 +126,22 @@ export function usePanelHost(
     if (state.wide) keptMoves.setWide(false);
     if (!fits) setAway(true);
   }, [mode, state.wide, fits, keptMoves]);
+  // The main view went elsewhere (a link in the panel to a screen, Back): it is given back.
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const seen = useRef(path);
+  useEffect(() => {
+    if (seen.current === path) return;
+    seen.current = path;
+    leave();
+  }, [path, leave]);
   const [listAsked, setListAsked] = useState(0);
   const toList = useCallback(() => {
     setListAsked((n) => n + 1);
   }, []);
   const open = useCallback<Panel["open"]>(
-    ({ kind, ref, title }, focus) => {
+    ({ kind, ref, title, from, pen }, focus) => {
       const found = KINDS[kind].find(live.getState(), ref);
-      moves.add({ kind, ref, title: title ?? found?.title ?? ref });
+      moves.add({ kind, ref, title: title ?? found?.title ?? ref, from, pen });
       // A panel in the main view's place hides the list: the person goes in with the task.
       if (focus || covers) setFocusAsked((n) => n + 1);
     },
@@ -197,14 +206,19 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   const t = useT();
   const { state, mode } = host;
   const body = useRef<HTMLDivElement>(null);
-  // Asked for the focus: the shown tab's heading takes it once its task is drawn; an empty panel,
-  // or a task not drawn within a second, takes it itself.
+  // Asked for the focus: the shown tab's heading takes it once its thing is drawn, unless a part
+  // of it took the focus as it came (the pen of a page just made); an empty panel, or a thing not
+  // drawn within a second, takes it itself.
   useEffect(() => {
     if (host.focusAsked === 0) return;
     let frames = 0;
     let frame = requestAnimationFrame(function find() {
       const within = body.current;
-      const heading = within?.querySelector<HTMLElement>('[data-part="window-heading"]');
+      const active = document.activeElement;
+      if (within !== null && active !== within && within.contains(active)) return;
+      const heading = within?.querySelector<HTMLElement>(
+        '[data-part="window-heading"], [data-part="page-heading"]',
+      );
       if (heading !== null && heading !== undefined) {
         heading.focus({ preventScroll: true });
         return;
@@ -296,14 +310,16 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
             {t("panel.empty", { mod: isMac() ? "⌘" : "Ctrl" })}
           </p>
         ) : (
-          <Body
-            key={`${shown.kind}:${shown.ref}`}
-            tab={shown}
-            onRead={onRead}
-            out={() => {
-              outside(shown);
-            }}
-          />
+          <InPanel value={shown}>
+            <Body
+              key={`${shown.kind}:${shown.ref}`}
+              tab={shown}
+              onRead={onRead}
+              out={() => {
+                outside(shown);
+              }}
+            />
+          </InPanel>
         )}
       </div>
     </aside>

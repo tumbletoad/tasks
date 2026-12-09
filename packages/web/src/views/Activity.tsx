@@ -7,6 +7,7 @@
 // the top with nothing held it comes into sight. Older lines load as the end comes near, and
 // "Older" stays for the keyboard.
 import { Link } from "@tanstack/react-router";
+import { PageLink } from "../library/parts.tsx";
 import {
   useContext,
   useEffect,
@@ -100,14 +101,9 @@ function TargetLink({ target, space }: { readonly target: Target; readonly space
         {target.name}
       </Link>
     ) : target.kind === "page" && target.ref !== undefined && target.trash !== true ? (
-      <Link
-        to="/s/$space/page/$ref"
-        params={{ space, ref: target.ref }}
-        className={styles.task}
-        dir="auto"
-      >
+      <PageLink page={{ ref: target.ref, title: target.name }} className={styles.task} dir="auto">
         {target.name}
-      </Link>
+      </PageLink>
     ) : (
       <span dir="auto">{target.name}</span>
     );

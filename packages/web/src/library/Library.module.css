@@ -573,6 +573,12 @@
   color: var(--k-muted);
 }
 
+/* In the side panel: the way to the main view, at the row's end. */
+.toMain {
+  margin-block: -4px;
+  margin-inline-start: auto;
+}
+
 .back {
   color: var(--k-text-2);
   text-decoration: none;
@@ -620,6 +626,8 @@
   font-weight: 600;
   line-height: 1.875rem;
   color: var(--k-text);
+  /* The side panel's focus rests here, as on a window's heading. */
+  outline: none;
 }
 
 .pageTitle .ref {

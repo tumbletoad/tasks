@@ -251,6 +251,14 @@ export const PanelIcon = () => (
   </Icon>
 );
 
+/** A window with a column at its end and an arrow out of it: into the main view. */
+export const MainViewIcon = () => (
+  <Icon>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d="M14.5 4.5v15M11 12H6.5M8.5 9.5 6 12l2.5 2.5" />
+  </Icon>
+);
+
 /** A window standing free, its bar across the top. */
 export const WindowIcon = () => (
   <Icon>

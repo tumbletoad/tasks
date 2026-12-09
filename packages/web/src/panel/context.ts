@@ -1,11 +1,22 @@
-// The side panel as every way of opening a task asks it: a row's Ctrl+click and Ctrl+Enter, its
-// menu, a window's "Open in the side panel", and a link followed inside the panel, which opens a
-// tab beside the one it stands in. A page without a panel (a test's) has none: the window opens.
-import { createContext, useContext } from "react";
-import type { PanelKey, PanelMoves, PanelState } from "./state.ts";
+// The side panel as every way of opening asks it: a row's Ctrl+click and Ctrl+Enter, its menu, a
+// link's Ctrl+click, a window's "Open in the side panel", and a link followed inside the panel,
+// which opens a tab beside the one it stands in. A page without a panel (a test's) has none: the
+// thing opens its own way.
+import { createContext, useCallback, useContext, useRef, type MouseEvent } from "react";
+import { commandHeld } from "../keys/keymap.ts";
+import type { PanelKey, PanelMoves, PanelState, PanelTab } from "./state.ts";
 
 /** Where the panel stands: not shown, beside the main view, or in its place. */
 export type PanelMode = "hidden" | "beside" | "cover";
+
+/** A thing to open as a tab: its kind and reference, and its title when the opener has it. */
+export interface PanelThing {
+  readonly kind: PanelKey;
+  readonly ref: string;
+  readonly title?: string | undefined;
+  readonly from?: string | undefined;
+  readonly pen?: true | undefined;
+}
 
 export interface Panel {
   readonly state: PanelState;
@@ -17,10 +28,7 @@ export interface Panel {
    * Opens the thing as a tab and shows it. `focus`: the person goes in with it; without, the focus
    * stays where it is, unless the panel then stands in the main view's place.
    */
-  readonly open: (
-    thing: { readonly kind: PanelKey; readonly ref: string; readonly title?: string },
-    focus: boolean,
-  ) => void;
+  readonly open: (thing: PanelThing, focus: boolean) => void;
   /** The shown tab answers once (its line pulses) and the focus goes into it. */
   readonly reveal: () => void;
   /** The focus goes into the panel: its shown tab, or the panel when it holds none. */
@@ -41,3 +49,40 @@ export interface Panel {
 export const PanelContext = createContext<Panel | undefined>(undefined);
 
 export const usePanel = (): Panel | undefined => useContext(PanelContext);
+
+/** The tab a part of the page stands in, inside the panel; none outside it. */
+export const InPanel = createContext<PanelTab | undefined>(undefined);
+
+/**
+ * Opens a thing in the panel where the person asks for it there (`"panel"`: the command key, a
+ * menu's "Open in the side panel"), and from inside the panel, as a tab beside the one the link
+ * stands in. Says whether the panel took it; else the thing opens its own way.
+ */
+export function usePanelOpen(): (thing: PanelThing, how?: "panel" | "window") => boolean {
+  // Read when a link is followed: the way stays one function while the panel changes.
+  const shell = usePanel();
+  const panel = useRef(shell);
+  panel.current = shell;
+  const here = useContext(InPanel)?.ref;
+  return useCallback(
+    (thing, how) => {
+      const now = panel.current;
+      if (now === undefined || how === "window") return false;
+      if (how === "panel") now.open(thing, false);
+      else if (here === undefined) return false;
+      else now.open({ ...thing, from: here }, true);
+      return true;
+    },
+    [here],
+  );
+}
+
+/**
+ * What a click on a link to a thing asks: its own way, the side panel (the command key held, where
+ * there is a panel), or the browser's own (another button or key: a new tab, a new window).
+ */
+export function linkWay(click: MouseEvent, panel: boolean): "own" | "panel" | "browser" {
+  if (click.button !== 0 || click.shiftKey || click.altKey) return "browser";
+  if (commandHeld(click)) return panel ? "panel" : "browser";
+  return click.ctrlKey || click.metaKey ? "browser" : "own";
+}
