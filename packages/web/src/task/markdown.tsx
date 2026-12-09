@@ -2,14 +2,15 @@
 // agents and arrive from emails, tickets and chats, so they are untrusted text. They are parsed
 // here into React elements from a small subset: paragraphs with their line breaks, `#` lines as
 // strong lines (no heading elements in the task), lists, quotes, fenced code, inline code,
-// emphasis and links. Where the text names one of its entry's files, `](attachment:at_…)`, the
-// file's chip stands (files/Files.tsx). Nothing is ever HTML: raw HTML in the text shows as the text it is, React
-// escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise and
+// emphasis and links. Where the text names one of its entry's files (contracts' file-references.ts),
+// the file's chip stands (files/Files.tsx). Nothing is ever HTML: raw HTML in the text shows as the
+// text it is, React escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise and
 // Trusted Types are never asked. A link opens only through an allowed scheme (`https:`, `http:`,
 // `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is its text.
 import type { ReactNode } from "react";
+import { replaceReferences } from "@ttasks/contracts/file-references";
 import { FileChip } from "../files/Files.tsx";
-import { referenced, type EntryFile } from "../files/files.ts";
+import type { EntryFile } from "../files/files.ts";
 import { safeHref } from "../row/model.ts";
 
 /** A source or content link opens with no opener and no referrer. */
@@ -17,7 +18,7 @@ export const LINK_REL = ["noopener", "noreferrer"].join(" ");
 
 /** Inline tokens are looked for in this order at each place; the earliest match wins. */
 const INLINE =
-  /`([^`\n]+)`|(!?)\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)|\*\*([^*\n]+)\*\*|(?<![\w_])__([^_\n]+)__(?![\w_])|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/gu;
+  /\uE000(\d{1,3})\uE001|`([^`\n]+)`|\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)|\*\*([^*\n]+)\*\*|(?<![\w_])__([^_\n]+)__(?![\w_])|(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<![\w_])_([^_\n]+)_(?!\w)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/gu;
 
 /** How deep emphasis may nest inside emphasis: beyond it, the rest is text. */
 const MAX_DEPTH = 4;
@@ -32,10 +33,24 @@ function link(text: ReactNode, url: string, key: string): ReactNode {
   );
 }
 
-/** An entry's files by their IDs. */
-type Files = ReadonlyMap<string, EntryFile>;
+/** The files the text names, in the order of the marks that stand in their places. */
+type Files = readonly EntryFile[];
 
-const NO_FILES: Files = new Map();
+/**
+ * The text with a mark where it names one of `files`, to be drawn as that file's chip: the rule of
+ * what is a reference is the one storage reads by, so code stays text.
+ */
+function placeFiles(text: string, files: Files): { text: string; placed: Files } {
+  const placed: EntryFile[] = [];
+  if (files.length === 0) return { text, placed };
+  const marked = replaceReferences(text, ({ target }) => {
+    const file = files.find((one) => one.id === target);
+    if (file === undefined) return undefined;
+    placed.push(file);
+    return `\uE000${String(placed.length - 1)}\uE001`;
+  });
+  return { text: marked, placed };
+}
 
 /** The inline content of one line of text. */
 function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
@@ -46,15 +61,13 @@ function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
     const start = match.index;
     if (start > at) out.push(text.slice(at, start));
     const k = `${key}.${String((n += 1))}`;
-    const [whole, code, bang, label, url, bold1, bold2, em1, em2, bare] = match;
+    const [whole, place, code, label, url, bold1, bold2, em1, em2, bare] = match;
     const inner = (s: string) => (depth >= MAX_DEPTH ? [s] : inline(s, files, k, depth + 1));
-    const file = url === undefined ? undefined : files.get(referenced(url) ?? "");
-    if (code !== undefined) out.push(<code key={k}>{code}</code>);
-    else if (file !== undefined) out.push(<FileChip key={k} file={file} />);
-    else if (label !== undefined && url !== undefined) {
-      if (bang === "!") out.push(bang);
-      out.push(link(inner(label), url, k));
-    } else if (bold1 !== undefined || bold2 !== undefined)
+    const file = place === undefined ? undefined : files[Number(place)];
+    if (file !== undefined) out.push(<FileChip key={k} file={file} />);
+    else if (code !== undefined) out.push(<code key={k}>{code}</code>);
+    else if (label !== undefined && url !== undefined) out.push(link(inner(label), url, k));
+    else if (bold1 !== undefined || bold2 !== undefined)
       out.push(<strong key={k}>{inner(bold1 ?? bold2 ?? "")}</strong>);
     else if (em1 !== undefined || em2 !== undefined)
       out.push(<em key={k}>{inner(em1 ?? em2 ?? "")}</em>);
@@ -226,10 +239,10 @@ export function Markdown({
   /** The entry's files, which its text may name at a place. */
   readonly files?: readonly EntryFile[] | undefined;
 }) {
-  const named = files === undefined ? NO_FILES : new Map(files.map((file) => [file.id, file]));
+  const { text: marked, placed } = placeFiles(text, files ?? []);
   return (
     <div className={className} dir="auto" data-md="">
-      {markdown(text, headings, named)}
+      {markdown(marked, headings, placed)}
     </div>
   );
 }

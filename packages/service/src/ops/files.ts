@@ -4,6 +4,7 @@
 import { lstatSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AppError } from "@ttasks/contracts";
+import { replaceReferences } from "@ttasks/contracts/file-references";
 import { ATTACHMENT_MAX_BYTES, FILE_NAME_CHARS } from "@ttasks/contracts/limits";
 import { makeDir } from "@ttasks/files";
 import {
@@ -272,21 +273,18 @@ export function copyRunFiles(space: string, planned: readonly PlannedFile[]): bo
   });
 }
 
-/** A file's reference in a text: `](attachment:<its ID>)`, the form a writer links it by. */
-const REFERENCE = /\]\(attachment:(at_[0-9a-z]{26})\)/gu;
-
 /**
  * A text with its references to its own files said otherwise: by `say`, for each file it carries;
- * a reference to another file stays.
+ * a reference to another file, or one in code, stays.
  */
 export function sayFiles(
   text: string,
   files: readonly AttachedRow[],
   say: (file: AttachedRow, at: number) => string,
 ): string {
-  return text.replace(REFERENCE, (whole, id: string) => {
-    const at = files.findIndex((f) => f.id === id);
+  return replaceReferences(text, ({ opening, target }) => {
+    const at = files.findIndex((f) => f.id === target);
     const file = files[at];
-    return file === undefined ? whole : `](${say(file, at)})`;
+    return file === undefined ? undefined : `${opening}](${say(file, at)})`;
   });
 }

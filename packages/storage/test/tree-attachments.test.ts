@@ -125,13 +125,14 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     const said = ok(
       fx.send("note.add", {
         on: "M-1",
-        body: "The scan: ![scan.png](attachment:2). The invoice is below.",
+        body: "The scan: ![scan.png](attachment:2). The invoice is below: [](attachment:1).",
         uploads: [upload(TEXT, "invoice.txt"), upload(PNG, "scan.png")],
       }),
     ) as { note: { id: string }; files: string[] };
     const body = fx.conn.prepare("SELECT body FROM notes WHERE id = $id").get({ id: said.note.id });
     expect(body?.["body"]).toBe(
-      `The scan: ![scan.png](attachment:${String(said.files[1])}). The invoice is below.`,
+      `The scan: ![scan.png](attachment:${String(said.files[1])}). The invoice is below: ` +
+        `[](attachment:${String(said.files[0])}).`,
     );
     // A reference never stops a save: a place the write has no file for, one in code, and any in
     // a write without files stay as written.
