@@ -17,7 +17,7 @@ Cmd stands where these pages say Ctrl, and Option where they say Alt.
 | Ctrl+B | Show or hide the side menu |
 | Ctrl+Alt+B | Show or hide the side panel |
 | Ctrl+Alt+E | Give the side panel the whole view, or put it back |
-| Alt+← and Alt+→ (Cmd+[ and Cmd+] on a Mac) | Back and Forward in the app's window, as in a browser |
+| Alt+← and Alt+→ (Cmd+[ and Cmd+] on a Mac) | Back and Forward in the app's window, as in a browser, and so do a mouse's side buttons |
 
 ## Go to a view
 

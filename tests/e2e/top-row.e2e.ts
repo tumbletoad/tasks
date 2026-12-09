@@ -3,7 +3,9 @@
 // whose text and caret the key leaves, and it stays as it was left after a reload; below 1,024 px
 // the same button and key open and close the drawer. In the app's window Back and Forward move
 // through the page's history, are dimmed where there is nowhere to go, and stay in reach over a
-// task's window, which Back closes with what was typed in it kept; a browser tab has its own.
+// task's window, which Back closes with what was typed in it kept, and the row keeps clear of the
+// system's controls wherever they stand, with room for a title in the window's least width; a
+// browser tab has its own.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
@@ -18,6 +20,8 @@ import {
   spaceSwitcher,
 } from "./page.ts";
 import { SLOW_MS, type World } from "./world.ts";
+import { SCALES } from "../../apps/desktop/src/scale.ts";
+import { leastWidth } from "../../apps/desktop/src/title-bar.ts";
 
 const sideMenu = (page: Page) => page.getByRole("navigation", { name: "Views and projects" });
 const menuButton = (page: Page) => page.getByRole("button", { name: "Side menu" });
@@ -43,6 +47,26 @@ function inWindow(): void {
 async function shown(page: Page, theme: string): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await atRest(page);
+}
+
+/**
+ * The system's controls where `area` says, in CSS pixels: the room the root's rule gives each end of
+ * the row, with these values where the system's `titlebar-area-*` would stand.
+ */
+async function controlsAt(page: Page, area: { x: number; width: number }): Promise<void> {
+  await page.evaluate((made) => {
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+    for (const name of ["--k-room-start", "--k-room-end"]) {
+      const declared = rules
+        .map((rule) => (rule instanceof CSSStyleRule ? rule.style.getPropertyValue(name) : ""))
+        .find((value) => value.includes("titlebar-area"));
+      if (declared === undefined) throw new Error(`no ${name} from titlebar-area-*`);
+      const value = declared
+        .replaceAll(/env\(titlebar-area-x[^)]*\)/g, `${String(made.x)}px`)
+        .replaceAll(/env\(titlebar-area-width[^)]*\)/g, `${String(made.width)}px`);
+      document.documentElement.style.setProperty(name, value);
+    }
+  }, area);
 }
 
 async function open(page: Page, world: World): Promise<void> {
@@ -241,5 +265,84 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     await back(page).click();
     await expect(window).toBeHidden({ timeout: SLOW_MS });
     await expect(page).toHaveURL(/\/today$/);
+  });
+
+  test("in the app's window the row keeps clear of the system's controls, at either end or both", async ({
+    page,
+    world,
+  }) => {
+    await page.addInitScript(inWindow);
+    await open(page, world);
+    const width = 1200;
+    await page.setViewportSize({ width, height: 800 });
+    // Where each system puts its controls: a Mac's lights at the start, Windows' buttons at the
+    // end, and a Linux desktop's at both.
+    const systems = [
+      { x: 92, width: width - 92 },
+      { x: 0, width: width - 138 },
+      { x: 70, width: width - 70 - 100 },
+    ];
+    for (const area of systems) {
+      await controlsAt(page, area);
+      const row = await page.evaluate(() => {
+        const parts = [
+          ...document.querySelectorAll(
+            'header button, header input, [data-part="side-menu"], [data-part="back"], [data-part="forward"]',
+          ),
+        ]
+          .map((part) => part.getBoundingClientRect())
+          .filter((rect) => rect.width > 0);
+        return {
+          left: Math.min(...parts.map((rect) => rect.left)),
+          right: Math.max(...parts.map((rect) => rect.right)),
+        };
+      });
+      expect(row.left, JSON.stringify(area)).toBeGreaterThanOrEqual(area.x);
+      expect(row.right, JSON.stringify(area)).toBeLessThanOrEqual(area.x + area.width);
+    }
+  });
+
+  test("in the window's least width a title typed in the top field shows whole, at every scale", async ({
+    page,
+    world,
+  }) => {
+    await page.addInitScript(inWindow);
+    await open(page, world);
+    const field = page.getByRole("textbox", { name: "New task" });
+    for (const scale of SCALES) {
+      // The page's width in the least window at this scale, with Windows' caption buttons (138
+      // points) at its end.
+      const width = Math.floor(leastWidth(scale) / scale);
+      await page.setViewportSize({ width, height: 600 });
+      const area = { x: 0, width: width - 138 / scale };
+      await controlsAt(page, area);
+      await field.fill("Pay the rent");
+      // The title's width in the field's font, and the room the field shows text in.
+      const shows = await field.evaluate((input: HTMLInputElement) => {
+        const style = getComputedStyle(input);
+        const context = document.createElement("canvas").getContext("2d");
+        if (context === null) throw new Error("no canvas");
+        context.font = style.font;
+        const px = (value: string) => parseFloat(value);
+        return {
+          title: Math.ceil(context.measureText(input.value).width),
+          room: Math.floor(
+            input.getBoundingClientRect().width -
+              px(style.paddingInlineStart) -
+              px(style.paddingInlineEnd) -
+              px(style.borderInlineStartWidth) -
+              px(style.borderInlineEndWidth),
+          ),
+        };
+      });
+      const at = `${String(scale)}: ${JSON.stringify(shows)}`;
+      expect(shows.room, at).toBeGreaterThanOrEqual(100);
+      expect(shows.title, at).toBeLessThanOrEqual(shows.room);
+      await expect(page.getByRole("button", { name: "New task" })).toBeInViewport();
+      const add = await page.getByRole("button", { name: "New task" }).boundingBox();
+      // To the half pixel: the controls' width is a fraction at most scales.
+      expect((add?.x ?? Infinity) + (add?.width ?? 0), at).toBeLessThanOrEqual(area.width + 0.5);
+      await field.fill("");
+    }
   });
 });
