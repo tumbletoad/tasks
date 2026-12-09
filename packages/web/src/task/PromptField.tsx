@@ -54,8 +54,6 @@ export interface PromptFieldProps {
   readonly value: string;
   /** What the person typed; none on a field that only shows. */
   readonly onChange?: (value: string) => void;
-  /** The text holds still: what was sent from it waits for its answer. Files may still come. */
-  readonly still?: boolean;
   /** A key pressed in the field, never while an input method composes. */
   readonly onKeyDown?: (event: KeyboardEvent) => void;
   readonly label: string;
@@ -77,19 +75,7 @@ export interface PromptFieldProps {
 const NO_FILES: ReadonlyMap<number, ChipFile> = new Map();
 
 export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(function PromptField(
-  {
-    value,
-    onChange,
-    still = false,
-    onKeyDown,
-    label,
-    placeholder,
-    maxLength,
-    above,
-    files,
-    onFiles,
-    tools,
-  },
+  { value, onChange, onKeyDown, label, placeholder, maxLength, above, files, onFiles, tools },
   handle,
 ) {
   const t = useT();
@@ -107,7 +93,6 @@ export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(funct
     value,
     files: chipFiles,
     editable: onChange !== undefined,
-    still,
     label,
     placeholder,
     maxLength,

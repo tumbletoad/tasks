@@ -36,8 +36,6 @@ export interface EditorOptions {
   readonly value: string;
   readonly files: Files;
   readonly editable: boolean;
-  /** The text holds still: what the person does changes nothing in it. */
-  readonly still: boolean;
   readonly label: string;
   readonly placeholder: string | undefined;
   readonly maxLength: number | undefined;
@@ -221,7 +219,7 @@ class Chip implements NodeView, ChipPlace {
   }
 }
 
-/** A change the editor makes from outside, which neither holding still nor the length refuses. */
+/** A value set from outside (another tab, a sent draft): the length does not refuse it. */
 const OUTSIDE = "outside";
 
 /** The editor in `host`, which it takes for its own: nothing else draws in it. */
@@ -241,7 +239,6 @@ export class PromptEditor {
     this.#text = options.value;
     const fits = (tr: Transaction): boolean => {
       if (!tr.docChanged || tr.getMeta(OUTSIDE) === true) return true;
-      if (this.options.still) return false;
       const most = this.options.maxLength;
       if (most === undefined) return true;
       const after = textOf(tr.doc).length;
@@ -352,7 +349,6 @@ export class PromptEditor {
   #paste(view: EditorView, event: ClipboardEvent): boolean {
     const data = event.clipboardData;
     if (data === null || !this.options.editable) return false;
-    if (this.options.still) return true;
     const files = pastedFiles(data);
     if (files.length > 0) {
       const most = this.options.maxLength;
@@ -382,7 +378,7 @@ export class PromptEditor {
   #drop(view: EditorView, event: DragEvent, moved: boolean): boolean {
     const data = event.dataTransfer;
     if (data === null || data.files.length > 0) return true;
-    if (moved || view.dragging !== null || this.options.still) return this.options.still;
+    if (moved || view.dragging !== null) return false;
     if (data.getData("text/html").includes("data-ttasks-file")) return false;
     const text = data.getData("text/plain");
     const at = view.posAtCoords({ left: event.clientX, top: event.clientY });

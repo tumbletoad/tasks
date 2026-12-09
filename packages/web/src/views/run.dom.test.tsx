@@ -643,8 +643,8 @@ describe("[A5.3.8.web.open-once] an Open that got no answer is the same Open whe
   });
 });
 
-describe("[M6.page.run-as-typed] Run sends the words as typed, and the field holds them still until the run is queued", () => {
-  test("an indented block keeps its indent; what is typed while Run is on its way changes nothing", async () => {
+describe("[M6.page.run-as-typed] Run sends the words as typed, and lets go only of a draft that is what it sent", () => {
+  test("an indented block keeps its indent; a draft edited only in its whitespace while Run is on its way stays", async () => {
     let answer: () => void = () => undefined;
     startAnswer = () =>
       new Promise<Run>((resolve) => {
@@ -656,17 +656,33 @@ describe("[M6.page.run-as-typed] Run sends the words as typed, and the field hol
     click(1);
     await settle();
     expect(started.map((s) => s.text)).toEqual(["    const a = 1;\n      return a;"]);
-    // The person types while the Run is on its way: the field holds what went.
-    type("Something else");
-    await settle();
-    expect(fieldText(composer())).toBe("\n    const a = 1;\n      return a;\n");
+    // The person fixes the indent of the last line while the Run is on its way.
+    type("\n    const a = 1;\n    return a;\n");
     answer();
+    await settle();
+    expect(fieldText(composer())).toBe("\n    const a = 1;\n    return a;\n");
+    expect(readDraft(SPACE.id, TASK.id)).toBe("\n    const a = 1;\n    return a;\n");
+    // A trailing space is an edit too.
+    startAnswer = () =>
+      new Promise<Run>((resolve) => {
+        answer = () => {
+          resolve(record({ state: "queued", version: 1 }));
+        };
+      });
+    type("Check it");
+    click(1);
+    await settle();
+    type("Check it ");
+    answer();
+    await settle();
+    expect(fieldText(composer())).toBe("Check it ");
+    // Unchanged, the words go once the service holds them.
+    startAnswer = queued;
+    type("Check that");
+    click(1);
     await settle();
     expect(fieldText(composer())).toBe("");
     expect(readDraft(SPACE.id, TASK.id)).toBe("");
-    // Once it went, the field is the person's again.
-    type("Check that");
-    expect(fieldText(composer())).toBe("Check that");
   });
 });
 

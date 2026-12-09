@@ -12,6 +12,8 @@ import { test } from "./fixture.ts";
 import {
   answerOf,
   axeFound,
+  openRow,
+  taskWindow,
   eachTheme,
   expectWords,
   openTask,
@@ -165,11 +167,14 @@ const tile = (window: Locator, name: string) =>
   barOf(window).locator(`[data-part="bar-file"][data-tip="${name}"]`);
 const chipsOf = (window: Locator) => promptField(window).locator('[data-part="prompt-file"]');
 const waitsOf = (window: Locator) => barOf(window).locator('[data-part="bar-file-waits"]');
+/** The notes on their way above the bar, each with its files and its line. */
+const unsent = (window: Locator, text: string) =>
+  window.locator('[data-part="unsent-note"]').filter({ hasText: text });
 const toast = (page: Page) => page.locator('[data-part="toast-text"]');
 const noteWith = (window: Locator, text: string) =>
   window.locator('[data-entry="note"]').filter({ hasText: text });
 
-/** The text of the task's notes as the service keeps them, newest last. */
+/** The text of the task's notes as the service lists them, newest first. */
 async function notes(world: World, ref: string): Promise<string[]> {
   const read = (await world.op(world.mira.id, "task.get", {
     task: ref,
@@ -300,7 +305,7 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await expect(tilesOf(window)).toHaveCount(0);
   });
 
-  test("an upload that did not go says which file and why: the service gone, a read-only space; Note waits while one uploads and says which file holds it", async ({
+  test("an upload that did not go says which file and why: the service gone, a read-only space; a note leaves the box at its press and waits above it for its files", async ({
     page,
     world,
   }) => {
@@ -310,20 +315,27 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await composer.click();
     await page.keyboard.type("The scans");
 
-    // The service gone mid-upload: the file says so, Note waits for it, Try again sends it.
-    await page.route("**/api/v1/files/upload", (route) => route.abort("connectionreset"));
+    // The service gone mid-upload: the file says so, with Try again.
+    await page.route(UPLOAD, (route) => route.abort("connectionreset"));
     await pick(page, window, [textFile("scan-1.txt", "page one")]);
     await expect(waitsOf(window)).toHaveText(/^scan-1\.txt was not uploaded\.Try again$/u);
+    // A note with it leaves the box, and waits above it with the file and its Try again.
     await composer.press("Enter");
-    await expect(toast(page)).toHaveText("scan-1.txt is not uploaded: try it again, or remove it.");
-    await expectWords(composer, "The scans");
-    await page.unroute("**/api/v1/files/upload");
-    await waitsOf(window).getByRole("button", { name: "Try again" }).click();
-    await uploaded(window, 1);
-    await expect(waitsOf(window)).toHaveCount(0);
+    await expectWords(composer, "");
+    const first = unsent(window, "The scans");
+    await expect(first.locator('[data-part="kept-note"]')).toContainText(
+      "Note waits for its files",
+    );
+    await expect(first.locator('[data-part="bar-file-waits"]')).toHaveText(
+      /^scan-1\.txt was not uploaded\.Try again$/u,
+    );
+    await page.unroute(UPLOAD);
+    await first.getByRole("button", { name: "Try again" }).click();
+    await expect(first).toHaveCount(0, { timeout: SLOW_MS });
+    expect(await notes(world, ref)).toEqual(["The scans"]);
 
     // A read-only space keeps the file out, and says why.
-    await page.route("**/api/v1/files/upload", (route) =>
+    await page.route(UPLOAD, (route) =>
       route.fulfill({
         status: 409,
         contentType: "application/json",
@@ -341,31 +353,25 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
       /^scan-2\.txt was not uploaded: this is a restored copy\.Try again$/u,
     );
     await tile(window, "scan-2.txt").getByRole("button", { name: "Remove scan-2.txt" }).click();
-    await page.unroute("**/api/v1/files/upload");
+    await page.unroute(UPLOAD);
 
-    // A press while a file uploads waits for it, then goes with it.
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route("**/api/v1/files/upload", async (route) => {
-      await held;
-      await route.continue();
-    });
+    // A press while a file uploads: the note waits above the box, and the box is the person's.
+    const uploads = await holding(page, UPLOAD);
+    await composer.click();
+    await page.keyboard.type("The last scan");
     await pick(page, window, [textFile("scan-3.txt", "page three")]);
-    await expect(tile(window, "scan-3.txt")).toHaveAttribute("data-state", "uploading");
+    await expect.poll(() => uploads.length).toBe(1);
     await composer.press("Enter");
-    await expect(window.locator('[data-part="waits-for"]')).toHaveText(
-      "Goes once scan-3.txt is uploaded",
-    );
-    // What went is what stood at the press: the words hold still until it is saved.
-    await page.keyboard.type(", and more");
-    await expectWords(composer, "The scans");
-    release();
-    await expectWords(composer, "", { timeout: SLOW_MS });
-    await expect(noteWith(window, "The scans")).toBeVisible();
-    expect(await notes(world, ref)).toEqual(["The scans"]);
-    await page.unroute("**/api/v1/files/upload");
+    await page.keyboard.type("Next");
+    await expectWords(composer, "Next");
+    const last = unsent(window, "The last scan");
+    await expect(last.locator('[data-part="kept-note"]')).toContainText("Note on its way");
+    await expect(last.locator('[data-part="bar-file"]')).toHaveAttribute("data-state", "uploading");
+    await uploads[0]?.continue();
+    await expect(last).toHaveCount(0, { timeout: SLOW_MS });
+    expect(await notes(world, ref)).toEqual(["The last scan", "The scans"]);
+    await expectWords(composer, "Next");
+    await page.unroute(UPLOAD);
   });
 
   test("an upload the space let go after a week asks for the file again and keeps the words", async ({
@@ -388,24 +394,23 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
 
     await composer.click();
     await page.keyboard.press("Enter");
-    await expect(waitsOf(window)).toHaveText(
+    await expectWords(composer, "");
+    const kept = unsent(window, "The receipt");
+    await expect(kept.locator('[data-part="bar-file-waits"]')).toHaveText(
       /^receipt\.txt is no longer here: attach it again\.Attach again$/u,
       { timeout: SLOW_MS },
     );
-    await expectWords(composer, "The receipt");
+    await expect(kept).toContainText("Note waits for its files");
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
-      waitsOf(window).getByRole("button", { name: "Attach again" }).click(),
+      kept.getByRole("button", { name: "Attach again" }).click(),
     ]);
     await chooser.setFiles([receipt]);
-    await uploaded(window, 1);
-    await composer.click();
-    await page.keyboard.press("Enter");
-    await expectWords(composer, "", { timeout: SLOW_MS });
+    await expect(kept).toHaveCount(0, { timeout: SLOW_MS });
     expect(await notes(world, ref)).toEqual(["The receipt"]);
   });
 
-  test("a note carries the files that stood at the press, each by its own identity: one taken out while it uploads leaves nothing behind, and one added while the note is on its way stays", async ({
+  test("a note takes the files that stood at its press, each by its own identity: one taken out while it uploads reaches no other, even when it ends last; words typed and a file added while the note waits stay in the box", async ({
     page,
     world,
   }) => {
@@ -418,34 +423,110 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     await composer.click();
     await page.keyboard.type("The plan");
 
-    // The old plan taken out while it uploads, the new one picked: the old upload ends first.
+    // The old plan taken out while it uploads, and the new one picked.
     const uploads = await holding(page, UPLOAD);
     await pick(page, window, [old]);
     await expect.poll(() => uploads.length).toBe(1);
     await tile(window, "plan.txt").getByRole("button", { name: "Remove plan.txt" }).click();
     await pick(page, window, [fresh]);
     await expect.poll(() => uploads.length).toBe(2);
-    await uploads[0]?.continue();
-    await expect(tile(window, "plan.txt")).toHaveAttribute("data-state", "uploading");
 
-    // Enter waits for the new plan; the note is held on its way while another file comes.
+    // Enter, and the next words at once, while the note waits for its file and then its answer.
     const answers = await holding(page, NOTE);
     await composer.press("Enter");
+    await page.keyboard.type("next");
+    await expectWords(composer, "next");
     await uploads[1]?.continue();
     await expect.poll(() => answers.length, { timeout: SLOW_MS }).toBe(1);
     const sent = answers[0]?.request().postDataJSON() as NoteBody;
+    expect(sent.text).toBe("The plan");
     expect(sent.uploads?.map((file) => file.sha256)).toEqual([shaOf(fresh.buffer)]);
+    // The removed plan's upload ends last, and reaches no file.
+    await uploads[0]?.continue();
     await page.unroute(UPLOAD);
     await pick(page, window, [textFile("next-steps.txt", `then the roof (${run})`)]);
-    await expect(tilesOf(window)).toHaveCount(2);
+    await expect(tilesOf(window)).toHaveCount(1);
     await answers[0]?.continue();
-    await expectWords(composer, "", { timeout: SLOW_MS });
+    await expect(unsent(window, "The plan")).toHaveCount(0, { timeout: SLOW_MS });
+    await expectWords(composer, "next");
     await uploaded(window, 1);
     await expect(tile(window, "next-steps.txt")).toBeVisible();
     expect(await notes(world, ref)).toEqual(["The plan"]);
   });
 
-  test("a note whose answer was lost, sent again with another file, is a new note", async ({
+  test("a note waiting for its file goes once it is uploaded, after its window was closed and opened again, and while it shows a step", async ({
+    page,
+    world,
+  }) => {
+    const run = test.info().project.name;
+    const ref = await addTask(world, "Send the floor plan");
+    const step = `Measure the hall (${run})`;
+    const added = (await world.op(world.mira.id, "task.add", {
+      tasks: [{ title: step, under: ref }],
+    })) as Added;
+    const stepRef = added.tasks[0]?.ref ?? "";
+    let window = await openTask(page, world, ref);
+    const uploads = await holding(page, UPLOAD);
+
+    // Closed and opened again while its file uploads.
+    await promptField(window).click();
+    await page.keyboard.type("The plan");
+    await pick(page, window, [textFile("plan.txt", `the hall plan (${run})`)]);
+    await expect.poll(() => uploads.length).toBe(1);
+    await promptField(window).press("Enter");
+    await window.locator('[data-part="window-close"]').click();
+    await expect(window).toHaveCount(0);
+    window = await openRow(page, ref);
+    await uploads[0]?.continue();
+    await expect.poll(() => notes(world, ref), { timeout: SLOW_MS }).toEqual(["The plan"]);
+    await expect(noteWith(window, "The plan")).toBeVisible({ timeout: SLOW_MS });
+
+    // The window shows a step while the next note's file uploads.
+    await promptField(window).click();
+    await page.keyboard.type("The photo");
+    const photo = textFile("photo.txt", `the hall photo (${run})`);
+    await pick(page, window, [photo]);
+    await expect.poll(() => uploads.length).toBe(2);
+    await promptField(window).press("Enter");
+    await window.locator('[data-part="steps"] [data-part="step-open"]').first().click();
+    await expect(taskWindow(page, stepRef)).toBeVisible({ timeout: SLOW_MS });
+    const [posted] = await Promise.all([page.waitForRequest(NOTE), uploads[1]?.continue()]);
+    const body = posted.postDataJSON() as NoteBody & { task: string };
+    expect(body.uploads?.map((file) => file.sha256)).toEqual([shaOf(photo.buffer)]);
+    await expect
+      .poll(() => notes(world, ref), { timeout: SLOW_MS })
+      .toEqual(["The photo", "The plan"]);
+  });
+
+  test("another tab's chip stays when a note's answer comes", async ({ page, world }) => {
+    const ref = await addTask(world, "Mark both photos");
+    const window = await openTask(page, world, ref);
+    const composer = promptField(window);
+    await composer.click();
+    await page.keyboard.type("The first ");
+    await carry(composer, "paste", { files: [await drawn(page, "first.png", 30)] });
+    await uploaded(window, 1);
+    const answers = await holding(page, NOTE);
+    await composer.press("Enter");
+    await expect.poll(() => answers.length, { timeout: SLOW_MS }).toBe(1);
+
+    // Another tab writes its own chip while the note waits for its answer.
+    const other = await page.context().newPage();
+    const there = await openTask(other, world, ref);
+    await promptField(there).click();
+    await other.keyboard.type("The second ");
+    await carry(promptField(there), "paste", { files: [await drawn(other, "second.png", 90)] });
+    await uploaded(there, 1);
+    await answers[0]?.continue();
+    await expect(unsent(window, "The first")).toHaveCount(0, { timeout: SLOW_MS });
+    await other.reload();
+    await expect(there).toBeVisible({ timeout: SLOW_MS });
+    await expectWords(promptField(there), "The second [](attachment:1) ", { timeout: SLOW_MS });
+    await expect(tile(there, "second.png")).toBeVisible();
+    await other.close();
+  });
+
+  test("a note whose answer was lost waits above the box; the same words with another file are a new note", async ({
     page,
     world,
   }) => {
@@ -473,17 +554,27 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     );
     await composer.press("Enter");
     await expect(toast(page)).toHaveText("The note was not saved. Its words are kept here.");
-    await expectWords(composer, "The photo");
+    const kept = unsent(window, "The photo");
+    await expect(kept.locator('[data-part="kept-note"]')).toContainText(
+      "Note not confirmed as saved",
+    );
+    await expectWords(composer, "");
 
     // The same words with another file: another request, not the first one again.
-    await tile(window, "photo.txt").getByRole("button", { name: "Remove photo.txt" }).click();
+    await composer.click();
+    await page.keyboard.type("The photo");
     await pick(page, window, [second]);
     await uploaded(window, 1);
     const [again] = await Promise.all([page.waitForRequest(NOTE), composer.press("Enter")]);
-    await expectWords(composer, "", { timeout: SLOW_MS });
     const body = again.postDataJSON() as NoteBody;
     expect(body.request_id).not.toBe(bodies[0]?.request_id);
     expect(body.uploads?.map((file) => file.sha256)).toEqual([shaOf(second.buffer)]);
+    await expect
+      .poll(() => notes(world, ref), { timeout: SLOW_MS })
+      .toEqual(["The photo", "The photo"]);
+    // The first, sent again, is the note the service already holds.
+    await kept.getByRole("button", { name: "Send again" }).click();
+    await expect(kept).toHaveCount(0, { timeout: SLOW_MS });
     expect(await notes(world, ref)).toEqual(["The photo", "The photo"]);
   });
 
@@ -578,8 +669,9 @@ test.describe("[A1.5.attachments.bar.e2e] The prompt bar takes files", () => {
     const uploads = await holding(page, UPLOAD);
     await pick(page, window, [form]);
     await expect.poll(() => uploads.length).toBe(1);
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+    // The upload is still held as the page goes: it never reaches the service.
     await page.reload();
+    await page.unroute(UPLOAD);
     await expect(window).toBeVisible({ timeout: SLOW_MS });
     await expectWords(composer, "The form", { timeout: SLOW_MS });
     await expect(waitsOf(window)).toHaveText(

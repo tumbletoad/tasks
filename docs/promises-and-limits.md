@@ -34,9 +34,11 @@ lists only what is built; each section ends with its limits.
 - A file attached to a note or to a run's request is at most 25 MB. It stays in the space as long
   as the space does, also after its note is taken back or deleted: taking a note back frees no
   room.
-- A file added to a note or a run's request that is never sent is removed after a week. The box
-  then names it and asks you to attach it again, and keeps your words. A file still uploading when
-  the page reloads is asked for the same way.
+- A file added to a note or a run's request that is never sent is removed after a week. The box,
+  or the note waiting above it, then names it and asks you to attach it again, and keeps your
+  words. A file still uploading when the page reloads is asked for the same way.
+- A note waiting for its files is sent by the tab that holds them. After a reload, a waiting note
+  whose files are all uploaded goes when you press **Send again**.
 - A file is not kept when it would leave the disk less than 1 GB free, which the space's backups
   need.
 

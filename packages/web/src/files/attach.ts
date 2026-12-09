@@ -86,10 +86,13 @@ export const readable = (text: string, files: readonly { slot: number; name: str
   replaceReferences(text, ({ target }) => files.find((file) => String(file.slot) === target)?.name);
 
 /** Words as sent, as a person reads them: each file by its name. */
-export const readableSent = (words: string, uploads: readonly UploadedFile[] = []): string =>
+export const readableSent = (
+  words: string,
+  files: readonly { readonly name: string }[] = [],
+): string =>
   readable(
     words,
-    uploads.map(({ name }, i) => ({ slot: i + 1, name })),
+    files.map(({ name }, i) => ({ slot: i + 1, name })),
   );
 
 /** The place in the files sent of the one the store no longer held, from the write's refusal. */

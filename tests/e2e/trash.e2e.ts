@@ -220,10 +220,9 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await composer.fill(note);
     await page.keyboard.press("Enter");
     await expect.poll(() => reached).toBe(true);
-    // The box holds the note still while it is on its way: the newer draft comes from another tab.
+    await composer.fill(draft);
     const other = await page.context().newPage();
     await openTask(other, world, ref);
-    await promptField(taskWindow(other, ref)).fill(draft);
     await trashFrom(taskWindow(other, ref));
     await expect(taskWindow(other, ref).locator('[data-part="in-trash"]')).toBeVisible({
       timeout: SLOW_MS,
@@ -322,11 +321,10 @@ test.describe("[A5.trash.e2e.unsent] Every unsent word of a removed task stays, 
     await promptField(card).fill(note);
     await other.keyboard.press("Enter");
     await expect.poll(() => held.length).toBe(2);
-    // A third tab, while the note holds the box still: a newer draft, and a title it goes away
-    // from before saving it.
+    await promptField(card).fill(draft);
+    // A third tab types a title and goes away before saving it.
     const third = await page.context().newPage();
     await openTask(third, world, ref);
-    await promptField(taskWindow(third, ref)).fill(draft);
     await taskWindow(third, ref).locator('[data-part="window-title"]').focus();
     await third.keyboard.press("F2");
     await third.keyboard.press(LINE_END);

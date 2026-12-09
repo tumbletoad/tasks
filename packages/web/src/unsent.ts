@@ -16,7 +16,7 @@ import { lastUsed, type LastUsed } from "@ttasks/contracts/runs";
 import type { ActionKeeper, KeptAction, Unsaved, UnsavedKeeper } from "./edit/edits.ts";
 import { browserKept, onKept, onKeptUnder, tabKept } from "./kept.ts";
 import type { UploadedFile } from "./api.ts";
-import { draftFilesOf, type DraftFile } from "./files/attach.ts";
+import { draftFilesOf, shownFiles, type DraftFile } from "./files/attach.ts";
 
 /** The composer's own limit: a longer draft is not kept. */
 export const DRAFT_MAX = 20_000;
@@ -173,49 +173,43 @@ export function letGoChoice(space: string, task: string, kept: string): void {
 // of it.
 
 /**
- * A note on its way: its words, the files it attaches and the request ID that saves them once,
- * also after a reload.
+ * A note on its way: its words as sent, the files it attaches in their order (each chip names its
+ * file's place among them), and the request ID that saves it once, also after a reload. It waits
+ * here for its files' uploads too.
  */
 export interface NoteRequest {
   readonly words: string;
   readonly id: string;
-  readonly uploads?: readonly UploadedFile[];
+  readonly files?: readonly DraftFile[];
 }
 
 const NOTE_ID = /^[0-9a-f-]{36}$/u;
 
-/** Whether two notes are the same request: the same words with the same files, in their order. */
-export const sameNote = (
-  a: Pick<NoteRequest, "words" | "uploads">,
-  b: Pick<NoteRequest, "words" | "uploads">,
-): boolean =>
-  a.words === b.words &&
-  JSON.stringify((a.uploads ?? []).map(({ sha256, name }) => [sha256, name])) ===
-    JSON.stringify((b.uploads ?? []).map(({ sha256, name }) => [sha256, name]));
+/** What a note attaches, once every one of its files is uploaded. */
+export function noteUploads(note: NoteRequest): UploadedFile[] | undefined {
+  const uploads: UploadedFile[] = [];
+  for (const { upload, name } of note.files ?? []) {
+    if (upload === undefined) return undefined;
+    uploads.push({ ...upload, name });
+  }
+  return uploads;
+}
+
+/** Whether two notes are the same request: the same words with the same uploads, in their order. */
+export function sameNote(a: NoteRequest, b: NoteRequest): boolean {
+  const kept = (note: NoteRequest) =>
+    JSON.stringify(noteUploads(note)?.map(({ sha256, name }) => [sha256, name]));
+  return a.words === b.words && noteUploads(a) !== undefined && kept(a) === kept(b);
+}
 
 function noteOf(value: unknown): NoteRequest | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { words, id, uploads } = value as { words?: unknown; id?: unknown; uploads?: unknown };
+  const { words, id, files } = value as { words?: unknown; id?: unknown; files?: unknown };
   if (typeof words !== "string" || words.length > DRAFT_MAX) return undefined;
   if (typeof id !== "string" || !NOTE_ID.test(id)) return undefined;
-  const files = uploadsOf(uploads);
-  if (words === "" && files.length === 0) return undefined;
-  return { words, id, ...(files.length === 0 ? {} : { uploads: files }) };
-}
-
-function uploadsOf(value: unknown): UploadedFile[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item: unknown) => {
-    if (typeof item !== "object" || item === null) return [];
-    const { sha256, size, name } = item as Record<string, unknown>;
-    return typeof sha256 === "string" &&
-      /^[0-9a-f]{64}$/u.test(sha256) &&
-      typeof size === "number" &&
-      typeof name === "string" &&
-      name !== ""
-      ? [{ sha256, size, name }]
-      : [];
-  });
+  const attached = draftFilesOf(files);
+  if (words === "" && attached.length === 0) return undefined;
+  return { words, id, ...(attached.length === 0 ? {} : { files: attached }) };
 }
 
 /** The task's notes on their way, each with the name it is kept under. */
@@ -241,6 +235,32 @@ export function readNotes(space: string, task: string): NoteRequest[] {
 /** Keeps a note as it is sent: its answer, or the person, lets it go (`letGo`). */
 export function keepNote(space: string, task: string, note: NoteRequest): void {
   keep(`${notePrefix(space, task)}.${note.id}`, JSON.stringify(note));
+}
+
+/** The file `id`, beside the task's draft or in one of its notes on their way. */
+export function readFile(space: string, task: string, id: string): DraftFile | undefined {
+  return [
+    ...readDraftFiles(space, task),
+    ...readNotes(space, task).flatMap((n) => n.files ?? []),
+  ].find((file) => file.id === id);
+}
+
+/** Changes the file `id` with `to`, wherever the task keeps it: beside its draft, or in a note. */
+export function changeFile(
+  space: string,
+  task: string,
+  id: string,
+  to: (file: DraftFile) => DraftFile,
+): void {
+  const swap = (files: readonly DraftFile[]) =>
+    files.map((file) => (file.id === id ? to(file) : file));
+  const draft = readDraftFiles(space, task);
+  if (draft.some((file) => file.id === id)) keepDraftFiles(space, task, swap(draft));
+  for (const note of readNotes(space, task)) {
+    if (note.files?.some((file) => file.id === id) === true) {
+      keepNote(space, task, { ...note, files: swap(note.files) });
+    }
+  }
 }
 
 /** The task's notes on their way, as this tab and the others change them. */
@@ -918,7 +938,10 @@ export function useUnsent(space: string): readonly Unsent[] {
 
 /** A value a caller holds: what it shows, or what it sent and the service now holds. */
 export type Held =
-  /** With `files`, the IDs of the files that went with the text: the others stay. */
+  /**
+   * With `files`, the IDs of the files that went with the text: the others stay, and the text goes
+   * only while each chip in it still names one of them.
+   */
   | {
       readonly kind: "draft";
       readonly task: string;
@@ -949,15 +972,21 @@ export function letGo(space: string, held: Held): void {
   switch (held.kind) {
     case "draft": {
       const went = held.files;
+      const files = readDraftFiles(space, held.task);
+      const same =
+        readDraft(space, held.task) === held.text &&
+        (went === undefined ||
+          shownFiles(held.text, files)
+            .filter((file) => file.inline)
+            .every((file) => went.includes(file.id)));
       if (went !== undefined && went.length > 0) {
-        const files = readDraftFiles(space, held.task);
         keepDraftFiles(
           space,
           held.task,
           files.filter((file) => !went.includes(file.id)),
         );
       }
-      if (readDraft(space, held.task) !== held.text) return;
+      if (!same) return;
       if (went === undefined) browserKept.keep(filesName(space, held.task), undefined);
       keep(draftName(space, held.task), undefined);
       return;
