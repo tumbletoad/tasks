@@ -21,7 +21,7 @@ const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe("[A7.3.12.project-window.e2e] A project opens in a small window from where it is named", () => {
-  test("from a task's path: its name renamed in place, Archive from its menu and Unarchive from its chips, Escape and Back to the task, Open the project to its screen; the side menu still goes to the screen", async ({
+  test("from a task's path: its name renamed in place, Archive from its menu and Unarchive from its chips, Escape and Back to the task, the project above it from its path with Back and Forward a window at a time, Open the project to its screen; the side menu still goes to the screen", async ({
     page,
     tree: world,
   }) => {
@@ -54,6 +54,25 @@ test.describe("[A7.3.12.project-window.e2e] A project opens in a small window fr
       task.locator('[data-part="window-path"]').getByRole("link", { name: tree.essays.title }),
     ).toBeFocused();
     await page.goForward();
+    await expect(opened).toBeVisible();
+
+    // The project it is in, from its path, is a new place: Back returns to Essays, then the task;
+    // Forward goes the same way again.
+    await opened
+      .locator('[data-part="window-path"]')
+      .getByRole("link", { name: tree.writing.title })
+      .click();
+    const parent = projectWindow(page, tree.writing.id);
+    await expect(parent).toBeVisible();
+    await page.goBack();
+    await expect(opened).toBeVisible();
+    await page.goBack();
+    await expect(task).toBeVisible();
+    await page.goForward();
+    await expect(opened).toBeVisible();
+    await page.goForward();
+    await expect(parent).toBeVisible();
+    await page.goBack();
     await expect(opened).toBeVisible();
 
     // Renamed in place: the side menu names it so too.
