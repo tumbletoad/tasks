@@ -91,7 +91,7 @@ button.chip:hover {
   background: var(--k-hover);
 }
 
-.chip[data-picture] {
+.chip[data-image] {
   cursor: zoom-in;
 }
 

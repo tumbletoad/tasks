@@ -2,7 +2,7 @@
 // large over the page, and any other file as a chip that saves it. A chip also stands where the
 // entry's text names a file (markdown.tsx). A file the space lost shows by name as not available
 // and opens nothing.
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { classes } from "../app/css.ts";
 import { useToast } from "../app/frame.ts";
@@ -144,7 +144,7 @@ function PictureChip({ file }: { readonly file: EntryFile }) {
         type="button"
         className={styles.chip}
         data-part="file"
-        data-picture=""
+        data-image=""
         aria-label={t("files.show", { name: file.name, size: sizeWords(file.size, t) })}
         onClick={() => {
           setOpen(true);
@@ -177,7 +177,7 @@ function Preview({ file }: { readonly file: EntryFile }) {
   const [open, setOpen] = useState(false);
   if (read.state === "lost") return <Lost file={file} />;
   return (
-    <figure className={styles.picture} data-part="file" data-picture="">
+    <figure className={styles.picture} data-part="file" data-image="">
       <button
         type="button"
         className={styles.frame}
@@ -215,12 +215,28 @@ function PictureView({
   const save = useSave(file);
   const [round, setRound] = useState(0);
   const read = useFileUrl(file, round);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // Escape is this view's wherever the focus is, before the window under it hears the key.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close.current();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+    };
+  }, []);
   return (
     <ModalOverlay
       ref={dimMotion}
       className={styles.overlay}
       isOpen
       isDismissable
+      isKeyboardDismissDisabled
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
