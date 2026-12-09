@@ -1,7 +1,7 @@
 // What the page asks of a routine: check off or skip its open time, pause, resume, finish it for
-// good, make it a task again, correct its words, move it to the Trash. Each is a person's write in turn with the tab's
-// others (edits.write), against what the screen shows, and its toast offers Undo, which takes back
-// a check-off or a skip until the routine changes again, and a finish or the Trash as a task's.
+// good, make it a task again, correct its words, schedule or agent, move it to the Trash. Each is
+// a person's write in turn with the tab's others (edits.write), against what the screen shows, and
+// its toast offers Undo, which takes it back unless the routine changed since.
 import { useContext, useMemo } from "react";
 import type { RoutineRow } from "@ttasks/client/store";
 import { requestId } from "../api.ts";

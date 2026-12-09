@@ -205,9 +205,13 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     holds(id, "2026-12-26", month.slice(0, 3));
     ok(send("redo", {}));
     holds(id, "2027-01-02", month);
-    // A new start that leaves the next date where it was still keeps the done's Undo back.
+    // A new start that leaves the next date where it was: Undo takes it back, and the change of
+    // schedule, though undone, keeps the done's Undo back.
+    const start = routine(id)["start"];
     ok(send("routine.set", { routine: id, start: "2026-12-30" }));
     holds(id, "2027-01-02", month);
+    ok(send("undo", {}));
+    expect(routine(id)["start"]).toBe(start);
     expect(send("undo", {})).toMatchObject({ status: "unchanged", result: { kept: {} } });
     holds(id, "2027-01-02", month);
     // A stale second click is held to what the person saw.
@@ -402,6 +406,42 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     expect(entries(id)).toEqual([]);
   });
 
+  test("Undo takes back a pause, a resume, a new schedule, a new doer and an agent's words, and Redo makes each again", () => {
+    const id = chore();
+    const was = routine(id);
+    const back = (field: string) => {
+      ok(send("undo", {}));
+      expect(routine(id)[field]).toBe(was[field]);
+    };
+    // Paused by mistake: Undo makes it active again, at the open time it had.
+    ok(send("routine.pause", { routine: id }));
+    back("paused");
+    expect(open(id)).toEqual({ due_date: "2026-12-05", due_at: null });
+    ok(send("redo", {}));
+    expect(routine(id)["paused"]).toBe(1);
+    // Resumed days later: Undo pauses it again, with the open time it had.
+    now = t(9);
+    ok(send("routine.resume", { routine: id }));
+    expect(open(id)).toEqual({ due_date: "2026-12-12", due_at: null });
+    ok(send("undo", {}));
+    expect(routine(id)["paused"]).toBe(1);
+    expect(open(id)).toEqual({ due_date: "2026-12-05", due_at: null });
+    ok(send("routine.resume", { routine: id }));
+    Object.assign(was, routine(id));
+    ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=SU" }));
+    back("rule");
+    expect(open(id)).toEqual({ due_date: "2026-12-12", due_at: null });
+    // Handed to an agent, with its words, and back to the person.
+    ok(send("routine.set", { routine: id, instance: "codex-work", instruction: "Water them." }));
+    back("instance");
+    expect(routine(id)).toMatchObject({ instruction: null, enabled_by: was["enabled_by"] });
+    ok(send("redo", {}));
+    Object.assign(was, routine(id));
+    ok(send("routine.set", { routine: id, instruction: "Water the ferns too." }));
+    back("instruction");
+    expect(was["instruction"]).toBe("Water them.");
+  });
+
   test("Undo takes back a done and a skip, unless the routine changed since", () => {
     const id = chore();
     now = t(4);
@@ -420,10 +460,12 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
     ok(send("undo", {}));
     expect(open(id)).toEqual({ due_date: "2026-12-05", due_at: null });
     expect(entries(id)).toEqual([]);
-    // A done, then a new schedule: the done's Undo is kept back.
+    // A done, then a new schedule: Undo takes back the schedule, and the done's Undo is kept back.
     ok(send("routine.done", { routine: id }));
     ok(send("routine.set", { routine: id, rule: "FREQ=WEEKLY;BYDAY=SU" }));
     expect(open(id)).toEqual({ due_date: "2026-12-13", due_at: null });
+    ok(send("undo", {}));
+    expect(open(id)).toEqual({ due_date: "2026-12-19", due_at: null });
     const kept = send("undo", {});
     expect(kept).toMatchObject({ status: "unchanged", result: { kept: {} } });
     expect(entries(id)).toHaveLength(1);
@@ -616,7 +658,7 @@ describe("[S2.tree.routines] routines on the tree writer, by a person and by the
       tasks: { id: string }[];
     };
     const id = made.tasks[0]?.id ?? "";
-    expect(send("routine.kind_back", { node: id, kind: "routine" }).status).toBe("rejected");
+    expect(send("routine.back", { node: id, kind: "routine" }).status).toBe("rejected");
     expect(kindOf(id)).toBe("task");
   });
 

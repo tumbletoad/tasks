@@ -1,7 +1,8 @@
 // Undo and Redo on the tree, by the one rule of undo-rule.ts: a person's commit is a step when every
 // row it changed is of the few kinds Undo is for (a check-off or a reopen, the Trash and out of it,
 // a removed note or source, words, out of the Inbox, a task's or a project's move, a dismissal, a
-// new project, an archive or unarchive, a routine's time done or skipped). Undo takes a step back
+// new project, an archive or unarchive, a routine's time done or skipped, its pause, schedule and
+// doer). Undo takes a step back
 // with the ordinary commands that write what its change rows held before, and Redo does the same to
 // the undo's own commit. Neither writes over a change made since, by anyone: only where every field
 // it writes still stands as the step left it, and never taking a task or a note out of sight that
@@ -14,7 +15,7 @@ import { formatTaskRef } from "../refs.ts";
 import { columnsValue, fieldJson } from "../write/fields.ts";
 import type { HistoryRun, Tx } from "./tx.ts";
 import { columnsOf, isEntity, TreeProblem } from "./fields.ts";
-import { newerSql, RUNS_OF_TASK, undoRule, type KindRows } from "../undo-rule.ts";
+import { newerSql, ROUTINE_ROWS, RUNS_OF_TASK, undoRule, type KindRows } from "../undo-rule.ts";
 
 /** A change row `c` of commit `c.seq` whose node the same commit also changed `field` of. */
 const sameNode = (field: string): string =>
@@ -72,6 +73,7 @@ const KINDS: KindRows = {
     `OR ((c.entity = 'routines' OR (c.entity = 'tasks' AND c.field IN ('due', 'planned_for', 'inbox'))) ` +
     `AND ${sameNode("kind")}) ` +
     `OR (c.entity = 'runs' AND c.field = 'state' AND ${sameNode("kind")})`,
+  routine: ROUTINE_ROWS,
 };
 
 const RULE = undoRule(KINDS);
@@ -197,7 +199,7 @@ function kindBack(conn: Connection, changes: readonly Stored[], id: string): Cal
     routines["paused"] = { paused: 1, enabled_by: r?.["enabled_by"] ?? null };
   }
   return {
-    command: "routine.kind_back",
+    command: "routine.back",
     input: {
       node: id,
       kind: was,
@@ -375,7 +377,14 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       });
       continue;
     }
-    // A routine's open time goes back with its entry; its pause and a cancelled run stay.
+    // A routine's own setting goes back as it was kept. Beside an entry, the Trash or an archive,
+    // its open time goes back with the entry, and its pause and a cancelled run stay.
+    if (first.entity === "routines" && changes.every((c) => c.entity === "routines")) {
+      const routines: Record<string, unknown> = {};
+      for (const c of group) if (c.field !== null) routines[c.field] = parsed(c.before);
+      calls.push({ command: "routine.back", input: { node: id, routines } });
+      continue;
+    }
     if (first.entity === "routines" || first.entity === "runs") continue;
     // A folder made with its project stays with it, archived or not.
     if (first.entity === "folders") continue;
