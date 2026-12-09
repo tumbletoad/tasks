@@ -11,6 +11,7 @@ import {
   eachTheme,
   openRow,
   picture,
+  expectWords,
   promptField,
   showsSpace,
   signIn,
@@ -210,7 +211,7 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     await back(page).click();
     await expect(window).toBeHidden({ timeout: SLOW_MS });
     await forward(page).click();
-    await expect(promptField(window)).toHaveValue("Ask about the parking");
+    await expectWords(promptField(window), "Ask about the parking");
     await back(page).click();
     await expect(window).toBeHidden({ timeout: SLOW_MS });
     await expect(page).toHaveURL(/\/today$/);
