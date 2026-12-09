@@ -20,6 +20,7 @@ export {
   StorageError,
   UnexpectedSpace,
   type MigrationAttempt,
+  type MissingFile,
 } from "./errors.ts";
 export { openSpaceConnection } from "./open.ts";
 export { encodeIdBody, ID_ALPHABET, isId, newId, type Id, type IdPrefix } from "./ids.ts";
@@ -96,6 +97,10 @@ export {
 // openSpaceWriter (which migrates first), claimSpace, restoreInPlace and recoverSpace. The
 // functions below read a space or write only new files.
 export { NODE_IO, type FileIo } from "./files.ts";
+// The files attached to notes and runs: a caller streams a file into the space's store, its
+// writer publishes it, and a reader copies one out.
+export { copyStored, hashFile, receiveFile, storedPath } from "./attachments/store.ts";
+export { lostNames } from "./attachments/named.ts";
 export { backupSpace, makeDurableFolder } from "./backup/backup.ts";
 export {
   backupHistories,

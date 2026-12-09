@@ -5,7 +5,7 @@
 //   export.json      what the bundle is (export-file.ts), with every other file's size and SHA-256
 //   space.json       the snapshot's manifest
 //   space.db         the snapshot, as for a backup, vacuumed
-//   attachments/…    exactly the blobs the snapshot's live attachment rows name
+//   attachments/…    the files the snapshot's attachment rows name that the space holds whole
 //   data.jsonl       with `withJsonl`: every table, one record per line (jsonl.ts)
 //
 // 0. Before anything is written, on the space's own read-only connection: the revision is one this
@@ -13,7 +13,8 @@
 //    (backup/snapshot.ts requireOwnSchema, the rule a restore applies: SPACE_SCHEMA_FOREIGN), and
 //    the free disk space, less the policy's reserve, holds the export's peak without data.jsonl
 //    (exportPeak). So an export that a restore would refuse, or that could fill the disk, writes
-//    nothing. data.jsonl, whose size is not known before, may hold half of what is left
+//    nothing. So does one whose database and named files pass the policy's count or total, named
+//    by the limit it hit (checkPlanned). data.jsonl, whose size is not known before, may hold half of what is left
 //    (jsonlBudget), counted as it is written: past that, BUNDLE_LIMIT_EXCEEDED.
 // 1. The connection copies the database in one backup step into a private work folder
 //    `.export.tmp-<random>` in the exports folder (`<space>/exports`), and closes. The copy
@@ -25,7 +26,9 @@
 //    hit is a warning on the record (ExportRecord.secrets): its kind and the table and column,
 //    never the text. It does not stop the export: history keeps text that nothing can remove, so a
 //    refusal would keep one pasted token from ever leaving with its own space.
-// 3. Every file is checked against its kind's limit, and the files together against the count and
+// 3. A file the space no longer holds whole is left out of the archive and named in the record
+//    (ExportRecord.missing): its rows still go, as a restore keeps the rows of a missing file.
+//    Every file is checked against its kind's limit, and the files together against the count and
 //    the total (the shared BundlePolicy), before the archive is written.
 // 4. The archive is written in the work folder and flushed. Each attachment is read through the
 //    descriptor that was checked: the regular file of its row under the space's own `attachments/`,
@@ -54,8 +57,10 @@ import {
   statSync,
 } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
+import { missingFiles, namedFiles } from "../attachments/named.ts";
+import { holdsWhole, storedName } from "../attachments/store.ts";
 import type { Connection } from "../driver.ts";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import {
   closeQuietly,
   FOLDER_MODE,
@@ -167,6 +172,8 @@ export interface ExportRecord {
   manifest: ExportManifest;
   /** Each kind and place once, in the order the scan met them. */
   secrets: SecretFinding[];
+  /** The rows whose file the space no longer holds whole, by name: left out of the archive. */
+  missing: MissingFile[];
 }
 
 /** The points a crash or a fault is injected at, in order. */
@@ -262,9 +269,22 @@ export async function exportBundleWith(
   try {
     // 0. What a restore would refuse, and what the disk cannot hold, before anything is written.
     const tables = checkSource(checked, opened.conn, steps);
+    const live = tables.some((table) => table.name === "attachments")
+      ? namedFiles(opened.conn)
+      : [];
+    const databaseSize = databaseBytes(opened.conn);
+    checkPlanned(
+      [
+        // space.json is a few hundred bytes.
+        { name: MANIFEST_FILE, size: 0 },
+        { name: DATABASE_FILE, size: databaseSize },
+        ...live.map((f) => ({ name: storedName(f.sha256), size: f.size })),
+      ],
+      policy,
+    );
     const peak = exportPeak(
-      databaseBytes(opened.conn),
-      liveAttachmentBytes(opened.conn, tables),
+      databaseSize,
+      live.reduce((sum, f) => sum + f.size, 0),
       0,
     );
     const free = (seams.freeBytes ?? freeBytes)(existingFolder(exportDir));
@@ -293,7 +313,7 @@ export async function exportBundleWith(
     const snapshotTables = productTables(checked, steps, facts.userVersion) ?? [];
     const jsonl = options.withJsonl === true ? join(work, JSONL_FILE) : undefined;
     const secrets = new Findings();
-    const blobs = scanSnapshot(checked, db, snapshotTables, busy, secrets, {
+    const { blobs, missing } = scanSnapshot(checked, db, dir, snapshotTables, busy, secrets, {
       file: jsonl,
       maxBytes: jsonlBudget(free, peak, policy),
     });
@@ -306,7 +326,7 @@ export async function exportBundleWith(
     const planned: { name: string; size: number }[] = [
       { name: MANIFEST_FILE, size: spaceJson.length },
       { name: DATABASE_FILE, size: sizeOf(db) },
-      ...blobs.map((b) => ({ name: blobName(b.sha256), size: b.size })),
+      ...blobs.map((b) => ({ name: storedName(b.sha256), size: b.size })),
       ...(jsonl === undefined ? [] : [{ name: JSONL_FILE, size: sizeOf(jsonl) }]),
     ];
     checkPlanned(planned, policy);
@@ -337,12 +357,25 @@ export async function exportBundleWith(
     fsCall(() => {
       makeDirExact(trial, FOLDER_MODE);
     });
-    await restoreCopy(checked, archive, inFolder(trial), createdAt, busy, {
-      policy,
-      steps,
-      ...(seams.freeBytes === undefined ? {} : { freeBytes: seams.freeBytes }),
-    });
+    const tried = await restoreCopy(
+      checked,
+      archive,
+      inFolder(trial),
+      createdAt,
+      busy,
+      {
+        policy,
+        steps,
+        ...(seams.freeBytes === undefined ? {} : { freeBytes: seams.freeBytes }),
+      },
+      { copy: false },
+    );
     removeQuietly(trial, io);
+    // A restore brings back what it can of a damaged file's bundle; an export never makes one.
+    const left = new Set(missing.map((f) => f.sha256));
+    if (tried.missing.some((f) => !left.has(f.sha256))) {
+      throw new StorageError("BUNDLE_INVALID", "A file did not read back from the archive");
+    }
     const digest = await fileDigest(archive);
     seams.at?.("verified");
 
@@ -371,6 +404,7 @@ export async function exportBundleWith(
       sha256: digest.sha256,
       manifest,
       secrets: secrets.list(),
+      missing,
     };
   } catch (error) {
     throw exportFailed(error);
@@ -404,18 +438,6 @@ function checkSource(
   const schema = conn.transaction("deferred", () => schemaObjects(conn));
   requireOwnSchema(checked, schema, userVersion, steps);
   return productTables(checked, steps, userVersion) ?? [];
-}
-
-/** The total size of the live attachment rows' blobs, each blob once. */
-function liveAttachmentBytes(conn: Connection, tables: readonly ProductTable[]): number {
-  if (!tables.some((table) => table.name === "attachments")) return 0;
-  const total = conn
-    .prepare(
-      "SELECT coalesce(sum(size), 0) AS n FROM " +
-        "(SELECT DISTINCT sha256, size FROM attachments WHERE deleted_at IS NULL)",
-    )
-    .get()?.["n"];
-  return inRange(total, "count") ? total : 0;
 }
 
 /** The codes an export passes on as they are: they say what is wrong with the space or bundle. */
@@ -468,16 +490,13 @@ function prepareSnapshot(
   for (const path of [`${db}-wal`, `${db}-shm`]) removeQuietly(path);
 }
 
-/** A live attachment row's blob: its hash and size. */
+/** An attachment row's file: its hash and size. */
 interface Blob {
   sha256: string;
   size: number;
 }
 
 const SHA256 = /^[0-9a-f]{64}$/;
-
-/** An attachment's path in a bundle and under a space. */
-const blobName = (sha256: string): string => `attachments/sha256/${sha256.slice(0, 2)}/${sha256}`;
 
 /** The secret-shaped strings an export met, each kind and place once. */
 class Findings {
@@ -493,17 +512,18 @@ class Findings {
 
 /**
  * The secret scan of every text value of the product's tables in the snapshot (writing data.jsonl
- * in the same pass when asked, at most `jsonl.maxBytes`), and the blobs its live attachment rows
- * name.
+ * in the same pass when asked, at most `jsonl.maxBytes`), and the files its attachment rows
+ * name: those the space folder `space` holds whole, and the rows of the others.
  */
 function scanSnapshot(
   checked: CheckedDriver,
   db: string,
+  space: string,
   tables: readonly ProductTable[],
   busy: { busyTimeoutMs?: number },
   secrets: Findings,
   jsonl: { file: string | undefined; maxBytes: number },
-): Blob[] {
+): { blobs: Blob[]; missing: MissingFile[] } {
   // `table` and `column` are the product's own names (snapshot.ts productTables).
   const see = (table: string, column: string, text: string): void => {
     const kind = findSecret(text);
@@ -514,14 +534,14 @@ function scanSnapshot(
     if (jsonl.file !== undefined) {
       writeJsonl(conn, jsonl.file, tables, { seeText: see, maxBytes: jsonl.maxBytes });
     } else scanText(conn, tables, see);
-    if (!tables.some((table) => table.name === "attachments")) return [];
+    if (!tables.some((table) => table.name === "attachments")) return { blobs: [], missing: [] };
     const rows = conn
       .prepare(
         "SELECT sha256, max(size) AS size, min(size) AS least FROM attachments " +
-          "WHERE deleted_at IS NULL GROUP BY sha256 ORDER BY sha256",
+          "GROUP BY sha256 ORDER BY sha256",
       )
       .all<{ sha256: unknown; size: unknown; least: unknown }>();
-    return rows.map((row) => {
+    const named = rows.map((row) => {
       if (
         typeof row.sha256 !== "string" ||
         !SHA256.test(row.sha256) ||
@@ -532,6 +552,9 @@ function scanSnapshot(
       }
       return { sha256: row.sha256, size: row.size };
     });
+    const whole = named.filter((b) => holdsWhole(space, b.sha256, b.size));
+    const lost = named.filter((b) => !whole.includes(b)).map((b) => b.sha256);
+    return { blobs: whole, missing: missingFiles(conn, lost) };
   } finally {
     conn.close();
     for (const path of [`${db}-wal`, `${db}-shm`]) removeQuietly(path);
@@ -562,14 +585,14 @@ function realOf(path: string): string {
 }
 
 /**
- * Opens the file of a live attachment row for reading: the regular file at
+ * Opens the file of an attachment row for reading: the regular file at
  * `attachments/sha256/<first two hex>/<hash>` of the space itself, reached through no link, in no
  * secrets folder, of the row's size. The checks hold for the file the descriptor reads: the path
  * resolves to the space's own place before and after the open, and the opened file is the one at
  * that place. The caller closes the descriptor.
  */
 function openAttachment(space: string, blob: Blob, secretFolders: readonly string[]): number {
-  const parts = blobName(blob.sha256).split("/");
+  const parts = storedName(blob.sha256).split("/");
   const path = join(space, ...parts);
   const expected = join(
     fsCall(() => realpathSync(space)),
@@ -695,7 +718,7 @@ async function writeArchive(archive: string, input: ArchiveInput): Promise<Expor
       let written;
       try {
         written = await writer.addFile(
-          blobName(blob.sha256),
+          storedName(blob.sha256),
           fd,
           blob.size,
           entryLimit("attachment", policy),

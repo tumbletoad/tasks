@@ -4,6 +4,7 @@
 // project as its area; under a project inside one, in both. Deeper levels show the nearest two.
 import { formatTaskRef, UNDER, type Row, type WorkerConnection } from "@ttasks/storage";
 import { REMOVED_NOTES, SUBTASKS, TASK_CHANGES } from "@ttasks/contracts";
+import { NOTE_FILES } from "./node-notes.ts";
 import type { ListedProject, TreeProject } from "./tree-groups.ts";
 import {
   foldersAbove,
@@ -58,7 +59,7 @@ const FROM_NOTES =
   "AND e.deleted_at IS NULL";
 const NOTE_COLUMNS =
   "e.ordinal, CASE WHEN e.for_agents = 1 THEN 'agents' END AS addressee, e.body, e.created_at, " +
-  `${AUTHOR} AS author, ${REQUEST_FOR} AS request_for, ${EDITED} AS edited`;
+  `${AUTHOR} AS author, ${REQUEST_FOR} AS request_for, ${EDITED} AS edited, ${NOTE_FILES} AS files`;
 const LOG_KINDS = "e.kind NOT IN ('note', 'learning')";
 
 /**
@@ -134,7 +135,8 @@ const TREE: Record<string, Statement> = {
   },
   log: {
     sql:
-      `SELECT e.ordinal, e.kind, e.body, e.created_at, ${AUTHOR} AS author, ${EDITED} AS edited ` +
+      `SELECT e.ordinal, e.kind, e.body, e.created_at, ${AUTHOR} AS author, ${EDITED} AS edited, ` +
+      `${NOTE_FILES} AS files ` +
       `${FROM_NOTES} AND ${LOG_KINDS} ` +
       "AND ($lupto IS NULL OR e.ordinal <= $lupto) ORDER BY e.ordinal DESC LIMIT $llimit",
     mode: "all",

@@ -28,6 +28,9 @@
 //   POST /api/v1/machine/folders   the folder chooser: the folders in a folder here, by name
 //   POST /api/v1/machine/folder_make  the folder chooser's new folder
 //   POST /api/v1/machine/project_folder  a project's folder here, and the machines with one
+//   POST /api/v1/files/upload    a file's bytes into the space's store, before the write that
+//                                attaches it (files.ts)
+//   POST /api/v1/files/read      an attached file's bytes, which the page shows from a blob:
 //
 // A connection counts as unauthenticated until a request on it presents a live token (or its
 // upgrade a live ticket); then it counts against that token, and a revocation of the token closes
@@ -66,6 +69,7 @@ import {
 import {
   bearerOf,
   checkRequest,
+  FILES_PREFIX,
   LAUNCH_PREFIX,
   MACHINE_PREFIX,
   OP_PREFIX,
@@ -77,6 +81,7 @@ import { newNonce, securityHeaders, type CachePolicy } from "./csp.ts";
 import { methodWord, type HttpClass, type HttpLog, type Refusal, type Route } from "./events.ts";
 import type { Visibility } from "./feed.ts";
 import type { RedeemCheck } from "./holders.ts";
+import { overFileLimit, readFileBytes, uploadFile } from "./files.ts";
 import { UiLaunches, type UiLaunchPort, type UiRunPort } from "./launches.ts";
 import type { HttpLimits } from "./limits.ts";
 import { shellFor, type UiBundle } from "./page.ts";
@@ -808,6 +813,7 @@ export class HttpApp {
         case "launch":
         case "space":
         case "machine":
+        case "files":
         case "op": {
           const grant = this.#grantOf(req);
           if (grant === undefined) {
@@ -846,6 +852,11 @@ export class HttpApp {
             await this.#space(res, port, path.slice(SPACE_PREFIX.length), input);
             return;
           }
+          if (route === "files") {
+            const space = headerText(req.headers[SPACE_HEADER]);
+            await this.#files(req, res, port, path.slice(FILES_PREFIX.length), space, copy);
+            return;
+          }
           if (route === "machine") {
             const input = await this.#readBody(req, res);
             const space = headerText(req.headers[SPACE_HEADER]);
@@ -872,6 +883,45 @@ export class HttpApp {
         return;
       }
       this.#failed(res, port, route, error);
+    }
+  }
+
+  /**
+   * `POST /api/v1/files/<action>`: `upload`, a file's bytes, of at most ATTACHMENT_MAX_BYTES,
+   * answered with their hash and size once on disk; `read`, an attached file's bytes.
+   */
+  async #files(
+    req: IncomingMessage,
+    res: ServerResponse,
+    port: number,
+    action: string,
+    space: string | undefined,
+    copy: string | undefined,
+  ): Promise<void> {
+    if (space !== undefined && (space.length > 200 || hasControl(space))) {
+      this.#refuse(res, port, "files", 400, "bad_json");
+      return;
+    }
+    const spaces = this.options.ops.spaces();
+    if (action === "upload") {
+      if (overFileLimit(Number(req.headers["content-length"] ?? "0"))) {
+        this.#refuse(res, port, "files", 413, "too_large");
+        return;
+      }
+      if (headerText(req.headers.expect)?.toLowerCase() === "100-continue") res.writeContinue();
+      try {
+        this.#json(res, port, 200, { result: await uploadFile(spaces, space, copy, req) });
+      } catch (error) {
+        this.#failed(res, port, "files", error);
+      }
+      return;
+    }
+    const input = await this.#readBody(req, res);
+    try {
+      const bytes = await readFileBytes(spaces, space, copy, input);
+      this.#send(res, port, 200, bytes, "application/octet-stream");
+    } catch (error) {
+      this.#failed(res, port, "files", error);
     }
   }
 

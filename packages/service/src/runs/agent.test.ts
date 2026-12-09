@@ -114,3 +114,13 @@ describe("[A4.3.11.run.brief-node] a run on a project or the space is told what 
     );
   });
 });
+
+describe("[A1.5.attachments.run-brief] a run's request brings its files", () => {
+  test("the brief lists each file's copy in the run's folder, after the person's words", () => {
+    const paths = ["/state/runs/ru_x/files/shot.png", "/state/runs/ru_x/files/2-shot.png"];
+    const brief = runBrief("M-1", "Fixture", "Fixture request", [], undefined, paths);
+    expect(brief.endsWith(paths.map((p) => `\n- ${p}`).join(""))).toBe(true);
+    expect(brief.indexOf("Fixture request")).toBeLessThan(brief.indexOf(paths[0] ?? ""));
+    expect(runBrief("M-1", "Fixture", "Fixture request")).not.toContain("attached");
+  });
+});

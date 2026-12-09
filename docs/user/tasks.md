@@ -24,6 +24,14 @@ Type in **Add a note or ask an agent** at the foot of the window and press Enter
 a note. Agents that work on the task read your notes, so a note is also how you tell them
 something. A note has a pen to correct it and a bin to take it back.
 
+A note can carry files, such as a screenshot, of up to 25 MB each. From a terminal:
+
+```sh
+ttasks note M-14 "The export, as the clinic sees it" --files screenshot.png
+```
+
+An agent that works on the task reads the note's files, and attaches its own the same way.
+
 With an agent app set up, the same field hands the task to an agent with what you typed. See
 [Hand a task to an agent](./open-in-an-agent.md).
 

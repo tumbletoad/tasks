@@ -70,6 +70,12 @@ through both the tools and the shell of an agent TTasks did not open, can be wri
 of one app share request IDs: a change sent with an ID another chat used counts as already done
 when it is the same, and is refused when it differs.</li>
 <li>Settings are not on Undo: you change them back by changing them again.</li>
+<li>A file attached to a note or to a run&#39;s request is at most 25 MB. It stays in the space as long
+as the space does, also after its note is taken back or deleted: taking a note back frees no
+room.</li>
+<li>A file added to a note that is never sent is removed after a week: attach it again.</li>
+<li>A file is not kept when it would leave the disk less than 1 GB free, which the space&#39;s backups
+need.</li>
 </ul>
 <h2 id="undo-history-and-the-trash">Undo, history and the Trash</h2>
 <ul>
@@ -165,12 +171,20 @@ keeps what was there before, and takes only a backup of that space.</li>
 copy&#39;s newest and says which, so name a backup to choose it yourself. When the disk is full or
 fails, it says so and restores no older one in its place.</li>
 <li><code>ttasks space rescue</code> writes every readable row saved before it began, also while the space is in
-use.</li>
+use, and copies each readable attached file beside them.</li>
 <li>A restored copy cannot be edited until you make it the current copy, and says which backup it came
 from. A restore never resumes a run or an agent session the backup held open, and an agent opened
 before it changes nothing in the restored space.</li>
 <li>A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
 the old data readable, and an older TTasks never writes a newer data format.</li>
+<li>Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
+space still holds is never counted as verified, so clean-up keeps an older one that has it.</li>
+<li>A lost file never stops a restore or sends it to an older backup: every task and note comes back,
+each file that a backup or the space still holds whole comes with it, and the restore names the
+files none held. Restoring over a space asks before it goes on without one. A damaged file inside
+an export holds back only itself.</li>
+<li>A file the space lost that its backups still hold is not lost: a restore brings it back. A file
+neither holds is named by the backup you make, by its restore and by <code>ttasks doctor</code>.</li>
 <li>An export that holds text shaped like a secret, such as an access token, is still written, and
 says what kind and where without printing it.</li>
 <li>Apart from the clean-up of scheduled backups, TTasks never deletes your data or a backup as a side
@@ -180,6 +194,9 @@ effect of something else.</li>
 <ul>
 <li>Backups and exports are not encrypted, and sit on the same disk as the TTasks home: a lost disk
 loses them with the space.</li>
+<li>A space&#39;s backups share one copy of each attached file in their folder. Clean-up never removes
+one, so the folder keeps every file the space ever held, and a single backup file is no copy of
+the files without its folder.</li>
 </ul>
 <h2 id="your-spaces-on-this-computer">Your spaces on this computer</h2>
 <ul>
@@ -253,6 +270,9 @@ it, also across a restart of TTasks. Every other agent names its task on each ch
 recorded as its app; two chats of one app cannot act on each other&#39;s task.</li>
 <li>An agent stays in the space it connected to, and through its registered connection reaches only
 the spaces you granted it.</li>
+<li>An agent attaches a file by its path where it runs, and its own connection sends the file: TTasks
+never opens a path an agent names. It reads an attached file through a copy of its own, made
+again when it changed, which goes after a day. The page never names a path: it uploads the file.</li>
 <li>An agent that asks what is on today gets what your Today shows, when your browser and the service
 share a time zone.</li>
 <li>Every note is visible to agents until you take it back. A note you take back is hidden from every
@@ -364,8 +384,10 @@ working.</li>
 and a server it left running holds it until you stop it.</li>
 <li>A Claude Code run gets TTasks&#39;s tools in a file in its folder, whose ticket opens your space only
 while the run runs.</li>
-<li>A run&#39;s folder keeps the agent&#39;s raw output, which is task text, for 14 days or the newest 200
-runs, and goes only once the answer is in the run&#39;s record. The agent app&#39;s own history keeps the
+<li>The files you attach to a run&#39;s request are copied into its folder before it starts, and the
+agent reads them there. Its brief names a file the space lost, which the run goes without.</li>
+<li>A run&#39;s folder keeps the agent&#39;s raw output, which is task text, and its files for 14 days or the
+newest 200 runs, and goes only once the answer is in the run&#39;s record. The agent app&#39;s own history keeps the
 conversation, as it keeps any session.</li>
 </ul>
 <p><strong>Limits</strong></p>
@@ -454,7 +476,8 @@ and never overwrites a folder of yours.</li>
 works once and for five minutes. Anyone on your network who sees the code could use it first.</li>
 <li>The phone checks that it reached the computer the code named, and its key never leaves the phone.</li>
 <li>A paired phone reads and edits only the space it was paired for, and is told nothing of this
-computer: not its folders, agent apps, backups or name. It writes only a captured task, a
+computer: not its folders, agent apps, backups or name. It shows a note&#39;s files by name; their
+contents stay on this computer. It writes only a captured task, a
 check-off or its Undo, a subtask and a note.</li>
 <li>A phone never starts or stops an agent unless you switched Run on for it; a note from it starts
 none.</li>

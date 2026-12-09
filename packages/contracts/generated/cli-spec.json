@@ -454,6 +454,25 @@
     },
     {
       "actors": "agent",
+      "auto": [],
+      "entry": "file.get",
+      "flags": [],
+      "inputOnly": [],
+      "kind": "read",
+      "positionals": [
+        {
+          "field": "file",
+          "help": "The file's ID, as the entry that carries it lists it",
+          "name": "file",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "summary": "A file attached to a note or a run's request, copied to this computer to read.",
+      "verb": "file"
+    },
+    {
+      "actors": "agent",
       "auto": [
         "cwd"
       ],
@@ -537,6 +556,14 @@
           ]
         },
         {
+          "field": "files",
+          "flag": "--files",
+          "help": "Files to attach by path, relative to your working folder; 25 MB each at most",
+          "repeat": true,
+          "required": false,
+          "type": "string"
+        },
+        {
           "field": "at",
           "flag": "--at",
           "help": "When a log entry was made, only for older work: ISO date or instant",
@@ -594,6 +621,14 @@
           "required": false,
           "type": "boolean",
           "userOnly": true
+        },
+        {
+          "field": "files",
+          "flag": "--files",
+          "help": "Files to attach by path, relative to your working folder; 25 MB each at most",
+          "repeat": true,
+          "required": false,
+          "type": "string"
         }
       ],
       "inputOnly": [

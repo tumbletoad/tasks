@@ -503,6 +503,15 @@ describe("[A4.3.11.claude.driver] the claude driver against the recorded print m
     );
     expect(full).not.toContain("--model");
     expect(full).not.toContain("--effort");
+    // A mode below full access reads the files the person attached without asking.
+    const files = "/state/runs/ru_x/files";
+    expect(claudeArgs({ permission: "read-only" }, undefined, [files]).slice(-2)).toEqual([
+      "--add-dir",
+      files,
+    ]);
+    expect(claudeArgs({ permission: "full-access" }, undefined, [files])).not.toContain(
+      "--add-dir",
+    );
     // The options a run switches are settings of the run, on or off over the person's own.
     const options = claudeArgs({
       permission: "full-access",

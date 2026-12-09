@@ -5,7 +5,7 @@ import { backupSpace, createSpace, listBackups, newId, restoreBackup } from "@tt
 import { checkedDriver } from "@ttasks/testkit";
 import { tempRoot } from "../../test/harness.ts";
 import { Maintenance } from "./maintenance.ts";
-import { backupsBeside } from "../../../storage/test/backup-helpers.ts";
+import { backupsBeside, rawWriter } from "../../../storage/test/backup-helpers.ts";
 
 const cleanups: (() => void)[] = [];
 const runners: Maintenance[] = [];
@@ -189,5 +189,55 @@ describe("[A1.5.backup.kept-unknown] the upkeep removes only files it knows to b
     });
     expect(report).toMatchObject({ backup: "taken", checked: true, unverified: 0, removed: 0 });
     expect(existsSync(barrier.file) && existsSync(barrier.sidecarFile)).toBe(true);
+  }, 60_000);
+});
+
+describe("[A1.5.attachments.lost] the upkeep names what the newest backup recorded as lost", () => {
+  test("a file no copy holds is named by the run that backs it up, and again by a run after a restart", async () => {
+    const { root, cleanup } = tempRoot("upkeep-lost");
+    cleanups.push(cleanup);
+    const checked = await checkedDriver();
+    const space = createSpace(checked, join(root, "mira"), {
+      name: "Mira",
+      ownerLabel: "Mira Okafor",
+      machineId: newId("m"),
+    });
+    // A row whose file is in no store: the space lost it before any backup held it.
+    const conn = await rawWriter(space.folder);
+    try {
+      conn
+        .prepare(
+          "INSERT INTO attachments (id, owner_id, name, type, size, sha256, created_at, created_by, " +
+            "created_seq, version) SELECT $id, n.id, 'scan.png', 'image/png', 3, $sha, 0, a.id, 0, 0 " +
+            "FROM nodes n, actors a WHERE n.kind = 'space' LIMIT 1",
+        )
+        .run({ id: newId("at"), sha: "a".repeat(64) });
+    } finally {
+      conn.close();
+    }
+    const start = Date.now() - 1000;
+    const job = {
+      folder: space.folder,
+      spaceId: space.space.spaceId,
+      incarnation: space.space.authority.incarnation,
+      backupDir: backupsBeside(space.folder),
+      cleanup: true,
+      atStart: true,
+      utcOffsetMinutes: noonAt(start),
+    };
+    const first = new Maintenance();
+    runners.push(first);
+    expect(await first.run({ ...job, now: start })).toMatchObject({
+      backup: "taken",
+      lostFiles: ["scan.png"],
+    });
+    // The service starts again: its first run takes no backup, and reads the newest one's record.
+    await first.stop();
+    const again = new Maintenance();
+    runners.push(again);
+    expect(await again.run({ ...job, now: start + 5000 })).toMatchObject({
+      backup: "not_due",
+      lostFiles: ["scan.png"],
+    });
   }, 60_000);
 });

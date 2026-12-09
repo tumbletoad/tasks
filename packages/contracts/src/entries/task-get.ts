@@ -12,6 +12,7 @@ import {
   TRAIL_LEVELS,
   TrailLevel,
 } from "../pages.ts";
+import { EntryFiles } from "../files.ts";
 import { TreeMap } from "../tree-map.ts";
 import { NodeReadView } from "./page-read.ts";
 import {
@@ -119,6 +120,7 @@ const NoteOutput = z.strictObject({
     .describe("The user's request for these launches, oldest first: history, not yours to do")
     .optional(),
   edited: Edited.optional(),
+  files: EntryFiles.optional(),
   cut: Cut.optional(),
   slice: Slice.optional(),
 });
@@ -167,6 +169,7 @@ const LogOutput = z.strictObject({
   at: At,
   text: z.string().describe("Entry text"),
   edited: Edited.optional(),
+  files: EntryFiles.optional(),
   cut: Cut.optional(),
   slice: Slice.optional(),
 });

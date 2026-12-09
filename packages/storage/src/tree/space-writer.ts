@@ -12,6 +12,7 @@ import { readReceipt, type Receipt, type ReceiptLookup } from "../write/receipts
 import { normaliseStored, type WriteResult } from "../write/request.ts";
 import { decodeRun, RUN_SQL, type RunRow } from "../write/runs.ts";
 import { TreeWriter, type TreeWriterOptions } from "./core.ts";
+import { publishReceived, sweepFiles, type Received } from "../attachments/store.ts";
 
 const MACHINE_OS = ["linux", "windows", "macos"] as const;
 export type MachineOs = (typeof MACHINE_OS)[number];
@@ -50,22 +51,56 @@ export class TreeSpaceWriter {
   readonly #conn: Connection;
   readonly #writer: TreeWriter;
   readonly #machine: MachineInfo;
+  readonly #folder: string | undefined;
+  readonly #clock: () => number;
 
-  /** `seams`: the crash harness's write points (the worker's faults); none in the product. */
+  /**
+   * `seams`: the crash harness's write points (the worker's faults); none in the product.
+   * `folder`: the space folder, whose store holds the files requests attach.
+   */
   constructor(
     conn: Connection,
     machine: MachineInfo,
     clock?: () => number,
     seams: WriteSeams = {},
+    folder?: string,
   ) {
     this.#conn = conn;
     this.#machine = machine;
+    this.#folder = folder;
+    this.#clock = clock ?? Date.now;
     const { at } = seams;
     this.#writer = new TreeWriter(conn, {
       machineId: machine.id,
       ...(clock === undefined ? {} : { clock }),
       ...(at === undefined ? {} : { at }),
+      ...(folder === undefined ? {} : { folder }),
     });
+  }
+
+  /**
+   * Gives a file receiveFile wrote its name in the space's store. Here, one call at a time with
+   * the requests that attach a file and with the clean-up (attachments/store.ts).
+   */
+  publishFile(received: Received): void {
+    publishReceived(this.#store(), received, this.#clock());
+  }
+
+  /** Removes the files of the store no row names that are a week old. How many went. */
+  sweepFiles(): number {
+    const named = this.#conn.prepare(
+      "SELECT 1 AS n FROM attachments WHERE sha256 = $sha256 LIMIT 1",
+    );
+    return sweepFiles(
+      this.#store(),
+      (sha256) => named.get({ sha256 }) !== undefined,
+      this.#clock(),
+    );
+  }
+
+  #store(): string {
+    if (this.#folder === undefined) throw misuse("This writer has no space folder");
+    return this.#folder;
   }
 
   /** Registers this machine once, by a system commit; only the authority writes. */

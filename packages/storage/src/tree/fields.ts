@@ -61,6 +61,8 @@ export const FIELDS = {
   },
   // A time done or skipped is written once; only Undo takes it back.
   occurrences: { deleted: ["deleted_at"] },
+  // A file on a note or a run is written once and never changes.
+  attachments: {},
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 
 export type Entity = keyof typeof FIELDS;
@@ -141,6 +143,18 @@ export const KEYS: Record<Entity, readonly string[]> = {
     "run_id",
     "why",
     "note",
+  ],
+  attachments: [
+    "id",
+    "owner_id",
+    "note_id",
+    "run_id",
+    "name",
+    "type",
+    "size",
+    "sha256",
+    "created_at",
+    "created_by",
   ],
 };
 

@@ -10,10 +10,13 @@
 //   twice.
 // - rescueSpace ("Rescue readable data"): every row that can still be read into
 //   `exchange/rescued/rescued-<utc>.jsonl` in the space folder, for review (bundle/jsonl.ts's
-//   format). A space its service has open is read as a backup reads it: one read transaction on a
-//   read-only connection beside the writer, one consistent moment. RESCUE NEVER OPENS A DAMAGED
-//   ORIGINAL THAT NOTHING HAS OPEN: opening a database, read-only too, can play a rollback journal
-//   back or leave files beside it, and the journal can be the last recovery material. So the
+//   format). The attached files the rows name are copied beside them, into a store of their own
+//   (`rescued-<utc>-files/`, by hash as the rows name them); the report names each file it could
+//   not copy. A space its service has open is read as a backup
+//   reads it: one read transaction on a read-only connection beside the writer, one consistent
+//   moment. RESCUE NEVER OPENS A DAMAGED ORIGINAL THAT NOTHING HAS OPEN: opening a database,
+//   read-only too, can play a rollback journal back or leave files beside it, and the journal can
+//   be the last recovery material. So the
 //   database file and its side files (`-wal`, `-shm`, `-journal`) are copied byte for byte, by
 //   plain file reads that never go through SQLite, into a private scratch folder
 //   `exchange/rescued/.rescue.tmp-<random>`, and only that copy is opened. Every file that was in
@@ -39,7 +42,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Connection } from "../driver.ts";
-import { StorageError } from "../errors.ts";
+import { StorageError, type MissingFile } from "../errors.ts";
 import {
   closeQuietly,
   createFileExact,
@@ -67,6 +70,7 @@ import { BUNDLE_POLICY, checkFreeSpace, existingFolder, freeBytes } from "../bac
 import { utcStamp } from "../backup/sidecar.ts";
 import { productTables, type ProductTable } from "../backup/snapshot.ts";
 import { writeJsonl, type JsonlReport } from "../bundle/jsonl.ts";
+import { fillStore } from "../attachments/store.ts";
 import { backupFault } from "./fault.ts";
 import {
   restoreBackupWith,
@@ -229,6 +233,10 @@ export interface RescueRecord extends JsonlReport {
    * keeps it from saying which space it holds, so the rows may be another space's.
    */
   identity: "confirmed" | "unconfirmed";
+  /** The folder beside the rows that holds their files by hash, when any was copied. */
+  files?: string;
+  /** The rows read whose file was not copied: lost from the space, or no room left; by name. */
+  missing: MissingFile[];
 }
 
 export interface RescueOptions {
@@ -435,16 +443,61 @@ function openServed(
 function writeRescue(
   checked: CheckedDriver,
   conn: Connection,
-  place: { out: string; now: number; maxBytes: number },
+  place: { space: string; out: string; now: number; maxBytes: number },
   options: RescueOptions,
 ): RescueRecord {
   const identity = identityOf(conn, options.spaceId);
   const tables = rescueTables(checked, conn, options.steps ?? SCHEMA_STEPS);
-  const file = join(place.out, `rescued-${utcStamp(place.now)}.jsonl`);
+  const stamp = utcStamp(place.now);
+  const file = join(place.out, `rescued-${stamp}.jsonl`);
   // Created exclusively: a file already there is refused and stays. One cut short by a failure
   // stays too, with the rows it holds: nothing a rescue wrote is removed.
-  const report = writeJsonl(conn, file, tables, { tolerant: true, maxBytes: place.maxBytes });
-  return { file, identity, ...report };
+  const attached: AttachedFile[] = [];
+  const report = writeJsonl(conn, file, tables, {
+    tolerant: true,
+    maxBytes: place.maxBytes,
+    seeRow: (table, row) => {
+      if (table !== "attachments") return;
+      const { name, sha256, size } = row;
+      if (typeof name === "string" && typeof sha256 === "string" && typeof size === "number") {
+        attached.push({ name, sha256, size });
+      }
+    },
+  });
+  const files = join(place.out, `rescued-${stamp}-files`);
+  return { file, identity, ...report, ...rescueFiles(attached, place.space, files, options) };
+}
+
+/** A file one rescued row attaches. */
+interface AttachedFile extends MissingFile {
+  readonly size: number;
+}
+
+/**
+ * Copies each file the rescued rows attach from the store of the space folder `space` into a
+ * store of its own at `to`, beside the rows, while the disk keeps its reserve: `to` when any was
+ * copied, and each row's file not copied, by name. Rows that do not read name nothing here: the
+ * report already names their table.
+ */
+function rescueFiles(
+  attached: readonly AttachedFile[],
+  space: string,
+  to: string,
+  options: RescueOptions,
+): { files?: string; missing: MissingFile[] } {
+  const left = new Set<string>();
+  let copied = false;
+  for (const f of new Map(attached.map((a) => [a.sha256, a])).values()) {
+    const free = (options.freeBytes ?? freeBytes)(existingFolder(to));
+    const room = f.size <= free - BUNDLE_POLICY.freeSpaceReserveBytes;
+    if (room && fillStore(space, to, f.sha256, f.size) === "copied") copied = true;
+    else left.add(f.sha256);
+  }
+  const missing = attached
+    .filter((a) => left.has(a.sha256))
+    .map(({ name, sha256 }) => ({ name, sha256 }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { ...(copied ? { files: to } : {}), missing };
 }
 
 /**
@@ -479,7 +532,7 @@ export function rescueSpace(
       makeDurableFolder(out);
       // Every table from one moment, as a backup reads it, while the writer goes on.
       return served.transaction("deferred", () =>
-        writeRescue(checked, served, { out, now, maxBytes: free - reserve }, options),
+        writeRescue(checked, served, { space: dir, out, now, maxBytes: free - reserve }, options),
       );
     } finally {
       closeQuietlyConn(served);
@@ -519,7 +572,12 @@ export function rescueSpace(
     }
     const conn = openCopy(checked, copy, busyTimeoutMs);
     try {
-      return writeRescue(checked, conn, { out, now, maxBytes: free - reserve - copying }, options);
+      return writeRescue(
+        checked,
+        conn,
+        { space: dir, out, now, maxBytes: free - reserve - copying },
+        options,
+      );
     } finally {
       closeQuietlyConn(conn);
     }

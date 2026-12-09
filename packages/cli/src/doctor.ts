@@ -339,21 +339,25 @@ interface Status {
     migrated?: Migrated;
     /** An open space whose backups are not working: what happened and what to do. */
     backup?: { why?: string; message?: string };
+    /** Files neither the open space nor its backups hold, by name. */
+    lost_files?: string[];
   }[];
 }
 
 /**
  * The spaces row: each space's state, with the service's own words for it. A space the person
  * closed, and a restored copy or another machine's space that is read-only by design, are as they
- * should be. One that did not open, is read-only because its migration failed, or whose backups
- * are not working is a warning. The migrations the service ran since `startedMs` are named.
+ * should be. One that did not open, is read-only because its migration failed, whose backups are
+ * not working, or that lost files for good is a warning. The migrations the service ran since
+ * `startedMs` are named.
  */
 export function spacesCheck(spaces: NonNullable<Status["spaces"]>, startedMs: number): Check {
   const bad = spaces.filter(
     (s) =>
       (s.state !== "open" && s.state !== "read_only" && s.state !== "closed") ||
       (s.state === "read_only" && s.reason === "migration_failed") ||
-      s.backup !== undefined,
+      s.backup !== undefined ||
+      (s.lost_files?.length ?? 0) > 0,
   );
   // A space's way out names `<folder>`, which ttasks space list shows: this row holds no path.
   const folders = spaces.some(
@@ -378,10 +382,17 @@ export function spacesCheck(spaces: NonNullable<Status["spaces"]>, startedMs: nu
                   ? `. ${migratedLine(s.migrated)}`
                   : "";
               const backup = s.backup?.message === undefined ? "" : `. ${s.backup.message}`;
-              return `${name}: ${s.state}${reason}${message}${migrated}${backup}`;
+              return `${name}: ${s.state}${reason}${message}${migrated}${backup}${lostLine(s.lost_files)}`;
             })
             .join("; ") + folders,
   };
+}
+
+/** The files a space lost for good: their notes keep them by name, without their bytes. */
+function lostLine(names: readonly string[] | undefined): string {
+  if (names === undefined || names.length === 0) return "";
+  const files = names.length === 1 ? "a file" : `${String(names.length)} files`;
+  return `. Neither the space nor its backups hold ${files} its notes attach: ${names.join(", ")}`;
 }
 
 /**

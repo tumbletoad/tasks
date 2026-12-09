@@ -24,7 +24,7 @@ import { newId, osRandom, type Id } from "../../packages/storage/src/ids.ts";
 import { claimSpace } from "../../packages/storage/src/restore/claim.ts";
 import { swapIntoPlace, swapNames } from "../../packages/storage/src/restore/folders.ts";
 import { restoreInPlaceWith } from "../../packages/storage/src/restore/restore.ts";
-import { unpackBackup } from "../../packages/storage/src/restore/unpack.ts";
+import { inFolder, unpackBackup } from "../../packages/storage/src/restore/unpack.ts";
 import { DATABASE_FILE, manifestFor, writeManifest } from "../../packages/storage/src/manifest.ts";
 import { openWriter } from "../../packages/storage/src/open.ts";
 import { createSpace, openSpace, SOURCE_APP_VERSION } from "../../packages/storage/src/space.ts";
@@ -57,7 +57,7 @@ const draft = (
   },
 });
 import { backupsBeside, reduce, type Acked, type BackupFacts } from "./protocol.ts";
-import { HARNESS_STEPS, REVISION_1_1, REVISION_1_2 } from "./steps.ts";
+import { HARNESS_STEPS, REVISION_1_2, REVISION_1_3 } from "./steps.ts";
 
 const made: string[] = [];
 afterEach(() => {
@@ -73,7 +73,7 @@ interface Built {
 }
 
 /**
- * A space at 1.1 with a history the ledger acknowledged: creates (one with a note and a source in
+ * A space at 1.2 with a history the ledger acknowledged: creates (one with a note and a source in
  * the same request), an agent actor's registration and its first request, patches, a request
  * decided twice-in-one, a note, a log entry, a conflict and a rejection.
  */
@@ -82,7 +82,7 @@ async function build(): Promise<Built> {
   made.push(dir);
   mkdirSync(join(dir, "s1"));
   const checked = await checkedDriver();
-  // At 1.1, as the harness creates its spaces (steps.ts).
+  // At 1.2, as the harness creates its spaces (steps.ts).
   const created = createSpace(checked, join(dir, "s1", "space"), {
     name: "Crash",
     ownerLabel: "Crash owner",
@@ -95,7 +95,7 @@ async function build(): Promise<Built> {
   ledger.incarnation = authority.incarnation;
   ledger.epoch = authority.epoch;
   ledger.epochs.add(authority.epoch);
-  ledger.revision = REVISION_1_1;
+  ledger.revision = REVISION_1_2;
   const { conn } = openSpace(checked, created.folder, { role: "writer" });
   const writer = new TreeSpaceWriter(conn, FIXTURE_MACHINE);
   writer.registerMachine();
@@ -343,12 +343,12 @@ describe(
     });
 
     test("a migration half done: the step's revision without its table, or its table without its revision", async () => {
-      // What a migration cut short would leave: the 1.2 revision without its table, or its table at
-      // 1.1. The build's chain has no revision between the two.
+      // What a migration cut short would leave: the 1.3 revision without its table, or its table at
+      // 1.2. The build's chain has no revision between the two.
       const bare = await build();
       damage(
         bare,
-        `UPDATE space SET format_minor = 2; PRAGMA user_version = ${String(REVISION_1_2)}`,
+        `UPDATE space SET format_minor = 3; PRAGMA user_version = ${String(REVISION_1_3)}`,
       );
       expect(names(await check(bare))).toContain("migration-atomic");
       const table = await build();
@@ -548,7 +548,7 @@ describe(
       const unpacked = await unpackBackup(
         built.checked,
         record.file,
-        join(swap.staging, DATABASE_FILE),
+        inFolder(swap.staging),
         {},
         { steps: HARNESS_STEPS },
       );

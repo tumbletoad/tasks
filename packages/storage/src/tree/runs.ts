@@ -55,6 +55,7 @@ import {
   type Check,
   type Input,
 } from "./commands.ts";
+import { linkFiles, mintFiles, readUploads, recordFiles, type Upload } from "./attachments.ts";
 import type { Command, Tx } from "./tx.ts";
 
 type Run = Command["run"];
@@ -211,6 +212,7 @@ const runCreate: Run = (tx, input) => {
     due === undefined ? 1 : Number(tx.get(SQL.attempts, { task, due })?.["n"] ?? 0) + 1;
   // A run queued while a question waits is the reply to it: its brief quotes the question.
   const replies = tx.all(TREE_REPLIED_SQL, { task }).map((row) => String(row["id"]));
+  const minted = mintFiles(tx, input["uploads"] as Upload[] | undefined);
   tx.create(
     "runs",
     {
@@ -221,7 +223,7 @@ const runCreate: Run = (tx, input) => {
       machine_id: machine,
       adapter: String(input["adapter"]),
       folder_id: folder,
-      request: String(input["request"]),
+      request: linkFiles(String(input["request"]), minted),
       spec: sortedJson({
         brief_hash: input["brief_hash"],
         permission: input["permission"],
@@ -243,6 +245,7 @@ const runCreate: Run = (tx, input) => {
     },
     null,
   );
+  recordFiles(tx, minted, task, { run_id: id }, null);
   return { run: { id } };
 };
 
@@ -394,7 +397,12 @@ export const RUNS: Readonly<Record<string, Command>> = {
   "run.create": {
     check: (f) => {
       const due = f.has("due_at") ? f.instant("due_at") : undefined;
-      return { ...withFolder(f, runCreateFields), ...(due === undefined ? {} : { due_at: due }) };
+      const uploads = f.has("uploads") ? readUploads(f, "uploads") : undefined;
+      return {
+        ...withFolder(f, runCreateFields),
+        ...(due === undefined ? {} : { due_at: due }),
+        ...(uploads === undefined ? {} : { uploads }),
+      };
     },
     ...recorded("run.create", runCreate),
   },

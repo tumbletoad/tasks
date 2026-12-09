@@ -45,6 +45,7 @@ import {
 } from "@ttasks/contracts";
 import { sessionRecord } from "@ttasks/contracts/launches";
 import { byOf, FIND_TASK } from "./errors.ts";
+import { filesOf } from "./node-notes.ts";
 import { COUNTED, TASK_OF } from "./tree-changes.ts";
 import {
   AREA_ID,
@@ -328,6 +329,7 @@ export const noteOf = (row: Row) => {
     text: text(row["body"]),
     ...editedOf(row["edited"]),
     ...(launches.length === 0 ? {} : { request_for: launches }),
+    ...filesOf(row["files"]),
     ...(typeof row["deleted_at"] === "number"
       ? { removed: { at: iso(row["deleted_at"]), by: text(row["removed_by"]) } }
       : {}),
@@ -367,6 +369,7 @@ export const logOf = (row: Row) => ({
   at: iso(row["created_at"]),
   text: text(row["body"]),
   ...editedOf(row["edited"]),
+  ...filesOf(row["files"]),
 });
 
 /** An entry's `edited`, from its EDITED column: none for words as they were written. */

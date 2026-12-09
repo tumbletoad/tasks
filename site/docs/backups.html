@@ -56,7 +56,9 @@ name, its ID.</p>
 <p>It makes a backup of your space and tries a restore of it. Do this before a change you are
 unsure about, such as letting an agent reorganise a whole project.</p>
 <p>To keep a copy off this computer, run <code>ttasks space export</code>. It writes one file into the space&#39;s
-<code>exports/</code> folder: copy that file to a drive or a place you trust.</p>
+<code>exports/</code> folder: copy that file to a drive or a place you trust. Backups keep the files attached
+to notes in their folder beside the backup files, so to carry backups elsewhere, copy the space&#39;s
+backups folder as a whole.</p>
 <h2 id="look-inside-an-older-backup">Look inside an older backup</h2>
 <pre><code class="language-sh">ttasks space restore latest --to restored-space
 </code></pre>
@@ -76,11 +78,13 @@ ttasks space open &lt;your space&#39;s folder&gt;
 <pre><code class="language-sh">ttasks space restore &lt;backup&gt; --in-place
 </code></pre>
 <p>This replaces your space with the backup. The space as it was is kept beside it, in its own
-folder.</p>
+folder. When neither the backup nor your space holds a file a note attaches, the restore names it
+and stops; add <code>--without-missing-files</code> to restore every task and note without those files.</p>
 <h2 id="when-a-space-does-not-open">When a space does not open</h2>
 <p>The page says why, and what to do. When nothing else works,
 <code>ttasks space rescue</code> writes every row it can still read into the space&#39;s <code>exchange/rescued/</code>
-folder.</p>
+folder, with the attached files it can still read in a folder beside them, and names each file it
+could not copy.</p>
 <p>What is kept and for how long, and where the protection of a backup stops, is under
 <a href="promises-and-limits.html#backups-exports-restore-and-upgrades">Backups, exports, restore and upgrades</a>.</p>
         </article>

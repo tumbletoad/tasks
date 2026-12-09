@@ -43,6 +43,7 @@ import {
 } from "../driver.ts";
 import { misuse, StorageError, UnexpectedSpace } from "../errors.ts";
 import { FILE_MODE } from "../files.ts";
+import type { Received } from "../attachments/store.ts";
 import type { Id } from "../ids.ts";
 import { DATABASE_FILE } from "../manifest.ts";
 import type { Role } from "../open.ts";
@@ -310,6 +311,8 @@ export interface InPlaceRestoreOptions {
   knownEpochs?: readonly number[];
   /** A next task reference other copies of the space reached (restore/restore.ts). */
   refFloor?: number;
+  /** Restores even when files would be missing (restore/restore.ts). */
+  withoutMissingFiles?: boolean;
   appVersion?: string;
   busyTimeoutMs?: number;
   holder?: HolderFacts;
@@ -680,6 +683,7 @@ export class StorageWorker {
           ...(options.spaceId === undefined ? {} : { spaceId: options.spaceId }),
           knownEpochs: [...(options.knownEpochs ?? [])],
           ...(options.refFloor === undefined ? {} : { refFloor: options.refFloor }),
+          ...(options.withoutMissingFiles === true ? { withoutMissingFiles: true } : {}),
           ...(options.appVersion === undefined ? {} : { appVersion: options.appVersion }),
           ...(options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs }),
           ...(options.holder === undefined ? {} : { holder: options.holder }),
@@ -951,6 +955,20 @@ export class SpaceWriterHandle {
   /** Every run of `machine` that is not final, oldest first: `openWork`. */
   openRuns(machine: string): Promise<RunRow[]> {
     return this.#queued(() => this.#worker.call("openRuns", { handle: this.handle, machine }));
+  }
+
+  /**
+   * Gives a file `receiveFile` wrote its name in the space's store, in the writer's queue: one at a
+   * time with the requests that attach files and with the clean-up (attachments/store.ts). The
+   * file is there, and its folder flushed, when this resolves.
+   */
+  publishFile(received: Received): Promise<null> {
+    return this.#queued(() => this.#worker.call("publishFile", { handle: this.handle, received }));
+  }
+
+  /** Removes the store's files no row names that are a week old, in the writer's queue. */
+  sweepFiles(): Promise<number> {
+    return this.#queued(() => this.#worker.call("sweepFiles", { handle: this.handle }));
   }
 
   /**

@@ -98,6 +98,8 @@ interface AdminExport {
    * attachment`) once. Words only, never text.
    */
   readonly secrets: readonly { readonly kind: string; readonly place: string }[];
+  /** The files the bundle leaves out because the space lost them, by name. */
+  readonly missing?: readonly string[];
 }
 
 export type AdminResult =
@@ -107,6 +109,8 @@ export type AdminResult =
       readonly backup: AdminBackup;
       /** The backup found the space's search index damaged (BackupRecord.searchIndexRemade). */
       readonly searchIndexDamaged?: true;
+      /** The files neither the space nor its backups hold, by name. */
+      readonly missing?: readonly string[];
     }
   | { readonly kind: "export"; readonly export: AdminExport }
   | {
@@ -116,6 +120,8 @@ export type AdminResult =
       readonly backup?: string;
       readonly history?: AdminHistory & { readonly this_copy: boolean };
       readonly others?: readonly AdminHistory[];
+      /** The files restored without their bytes, which neither copy held, by name. */
+      readonly missing?: readonly string[];
     }
   | {
       readonly kind: "rescue";
@@ -126,11 +132,20 @@ export type AdminResult =
       readonly failed: readonly string[];
       /** Whether the database said it holds the space the rescue was for (rescue.ts). */
       readonly identity: "confirmed" | "unconfirmed";
+      /** The folder beside the rows that holds the files they name, when any was copied. */
+      readonly files?: string;
+      /** The files the rescued rows name that could not be copied, by name. */
+      readonly missing?: readonly string[];
     };
 
 export type AdminReply =
   | { readonly ok: true; readonly result: AdminResult }
-  | { readonly ok: false; readonly code?: string; readonly backup?: string };
+  | {
+      readonly ok: false;
+      readonly code?: string;
+      readonly backup?: string;
+      readonly limit?: string;
+    };
 
 /** A job that failed: its storage code, which maps to an error body. */
 export class AdminFailed extends Error {
@@ -138,10 +153,13 @@ export class AdminFailed extends Error {
   readonly code: string | undefined;
   /** The backup's file name, for BACKUP_NOT_BROUGHT_FORWARD. */
   readonly backup: string | undefined;
-  constructor(code: string | undefined, backup?: string) {
+  /** Which limit, for BUNDLE_LIMIT_EXCEEDED. */
+  readonly limit: string | undefined;
+  constructor(code: string | undefined, backup?: string, limit?: string) {
     super("The space's storage work failed");
     this.code = code;
     this.backup = backup;
+    this.limit = limit;
   }
 }
 
@@ -155,7 +173,7 @@ export function runAdmin(job: AdminJob): Promise<AdminResult> {
     worker.once("message", (reply: AdminReply) => {
       settled = true;
       if (reply.ok) resolve(reply.result);
-      else reject(new AdminFailed(reply.code, reply.backup));
+      else reject(new AdminFailed(reply.code, reply.backup, reply.limit));
       void worker.terminate();
     });
     worker.once("error", () => {
@@ -170,3 +188,8 @@ export function runAdmin(job: AdminJob): Promise<AdminResult> {
     });
   });
 }
+
+/** Names of files a job left without their bytes, when there are any. */
+export const missingNames = (
+  missing: readonly { readonly name: string }[],
+): { missing?: string[] } => (missing.length === 0 ? {} : { missing: missing.map((f) => f.name) });

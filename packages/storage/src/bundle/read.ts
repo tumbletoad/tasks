@@ -10,12 +10,14 @@
 // 4. What is unpacked fits the free disk space, less the reserve.
 // 5. Each file streams through its kind's limit and the archive's ExpansionBudget, into a new
 //    owner-only file or nowhere, and its size and SHA-256 must be export.json's. An attachment's
-//    SHA-256 must also be the hash its name carries.
+//    SHA-256 must also be the hash its name carries. An attachment whose content alone is damaged
+//    (it does not decompress, or its CRC or hashes differ) is removed and named in `damaged`: the
+//    tasks and every other file still come back. Everything else must pass.
 // Nothing is used before every file has passed. The caller removes what it unpacked on failure.
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import { StorageError } from "../errors.ts";
-import { FOLDER_MODE, fsCall, makeDirExact } from "../files.ts";
+import { FOLDER_MODE, fsCall, makeDirExact, removeQuietly } from "../files.ts";
 import {
   ATTACHMENT_ENTRY,
   bundleEntryKind,
@@ -46,6 +48,8 @@ export interface ReadBundleOptions {
 export interface ReadBundle {
   manifest: ExportManifest;
   kept: Map<string, Buffer>;
+  /** The attachments whose content is damaged, by their names in the bundle: none unpacked. */
+  damaged: Set<string>;
 }
 
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -103,6 +107,7 @@ export async function readBundle(
 
     const keep = new Set(options.keep ?? []);
     const kept = new Map<string, Buffer>();
+    const damaged = new Set<string>();
     // In file order, so the archive is read front to back.
     const order = [...files.values()].sort((a, b) => a.entry.dataStart - b.entry.dataStart);
     for (const { entry, kind } of order) {
@@ -124,21 +129,33 @@ export async function readBundle(
           });
         }
         const sink = target === undefined ? undefined : fsCall(() => newPrivateFile(target));
-        got = await reader.read(entry, sink, limit, entryLabel(kind), budget);
-      }
-      if (got.size !== digest.size || got.sha256 !== digest.sha256) {
-        invalid("a file differs from export.json");
+        try {
+          got = await reader.read(entry, sink, limit, entryLabel(kind), budget);
+        } catch (error) {
+          if (kind !== "attachment" || !isInvalid(error)) throw error;
+          got = { size: -1, sha256: "" };
+        }
       }
       // An attachment's blob is named by its content's hash.
-      if (kind === "attachment" && got.sha256 !== ATTACHMENT_ENTRY.exec(entry.name)?.[2]) {
-        invalid("an attachment's content differs from its name");
-      }
+      const whole =
+        got.size === digest.size &&
+        got.sha256 === digest.sha256 &&
+        (kind !== "attachment" || got.sha256 === ATTACHMENT_ENTRY.exec(entry.name)?.[2]);
+      if (whole) continue;
+      if (kind !== "attachment") invalid("a file differs from export.json");
+      damaged.add(entry.name);
+      const target = targets.get(entry.name);
+      if (target !== undefined) removeQuietly(target);
     }
-    return { manifest, kept };
+    return { manifest, kept, damaged };
   } finally {
     reader.close();
   }
 }
+
+/** A bundle's content that does not verify, as against a limit it passes. */
+const isInvalid = (error: unknown): boolean =>
+  error instanceof StorageError && error.code === "BUNDLE_INVALID";
 
 function invalid(why: string): never {
   throw invalidArchive(why);

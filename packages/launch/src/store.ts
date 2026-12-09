@@ -34,6 +34,7 @@ import {
   takesReason,
   TEXT_CAP_BYTES,
   type NewRun,
+  type RunUpload,
   type RunEvidence,
   type RunEvidenceKey,
   type RunLimits,
@@ -475,7 +476,7 @@ function checkLimits(value: unknown): RunLimits {
 export function checkNewRun(value: unknown): NewRun {
   if (typeof value !== "object" || value === null) return refuseRun("", "Expected a run");
   const input = value as Record<string, unknown>;
-  const { task, machine, instance, adapter, place, session, request, briefHash } = input;
+  const { task, machine, instance, adapter, place, session, request, uploads, briefHash } = input;
   const { permission, limits, model, effort, options, ...more } = input;
   const known = new Set([
     "task",
@@ -485,6 +486,7 @@ export function checkNewRun(value: unknown): NewRun {
     "place",
     "session",
     "request",
+    "uploads",
     "briefHash",
   ]);
   if (Object.entries(more).some(([key, v]) => !known.has(key) && v !== undefined)) {
@@ -525,6 +527,10 @@ export function checkNewRun(value: unknown): NewRun {
   if (effort !== undefined && !matches(MODEL_ID, effort)) {
     return refuseRun("effort", "Expected an effort level as its agent program names it");
   }
+  // The space's writer checks each file as it attaches it.
+  if (uploads !== undefined && !Array.isArray(uploads)) {
+    return refuseRun("uploads", "Expected a list of files");
+  }
   const switched = options === undefined ? undefined : runOptionsOf(options);
   if (options !== undefined && switched === undefined) {
     return refuseRun("options", "Expected run options on or off");
@@ -537,6 +543,9 @@ export function checkNewRun(value: unknown): NewRun {
     place,
     ...(session === undefined ? {} : { session }),
     request: stored,
+    ...(uploads === undefined || uploads.length === 0
+      ? {}
+      : { uploads: uploads as readonly RunUpload[] }),
     briefHash,
     permission: permission as NewRun["permission"],
     limits: checkLimits(limits),

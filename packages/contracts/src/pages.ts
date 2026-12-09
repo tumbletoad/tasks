@@ -8,6 +8,7 @@
 // brief, a description on the space, an area or a project, and the person's text for agents there:
 // the one standing instruction for every task below it, which only a person writes.
 import { z } from "zod";
+import { EntryFiles } from "./files.ts";
 import { idPattern, LOG_KINDS, patterns, SOURCE_KINDS, TaskRef } from "./schemas.ts";
 
 /** Who may hold a page, and who holds the texts every task below inherits. */
@@ -157,6 +158,7 @@ export const NodeNote = z.strictObject({
     .strictObject({ at: At, by: By.describe("Who corrected it") })
     .describe("Its words were corrected since it was written")
     .optional(),
+  files: EntryFiles.optional(),
   cut: Count.describe("Characters left out: read it for them").optional(),
 });
 

@@ -34,6 +34,7 @@ const deleteTasks = toolOf("task.delete");
 const read = toolOf("page.read");
 const listTree = toolOf("tree.list");
 const writePage = toolOf("page.write");
+const getFile = toolOf("file.get");
 
 /** The first lines: the trigger and the start rule, within START_RULE_CHARS. */
 export const START_RULE =
@@ -53,6 +54,7 @@ export const INSTRUCTIONS = [
   `- ${INSTRUCTIONS_RULE}`,
   `- ${getTask} lists the pages known above the task. Read those that bear on the work with ${read}; ${search} scope "library" finds more.`,
   `- After each real milestone (finding, decision, fix, blocker), call ${addEntry} with one or two sentences.`,
+  `- A note's file, such as a screenshot: read it with ${getFile}.`,
   `- Keep the brief current with ${updateTask}: what the task is now, in one line.`,
   `- What a later task should know goes in a page: ${writePage}, as skill keeping-the-library says.`,
   `- When done, call ${completeTask} with a short outcome and the pages you updated, or "nothing reusable". Finished task again: ${reopenTask}.`,

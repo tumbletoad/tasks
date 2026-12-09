@@ -20,6 +20,7 @@ import {
 import { LocalError, RpcError, type TransportReason } from "./errors.ts";
 import { LineDecoder, encodeLine, type Frame } from "./framing.ts";
 import { canonicalJson } from "./jcs.ts";
+import { answerReadFile, filesOffered, READ_FILE } from "./read-file.ts";
 import {
   bindMessage,
   helloMessage,
@@ -441,6 +442,8 @@ export interface CallOptions {
 }
 
 interface Pending {
+  /** The paths the call offers as its files, which the service may ask for while it waits. */
+  readonly offered?: readonly string[];
   resolve(value: unknown): void;
   reject(error: Error): void;
 }
@@ -521,7 +524,9 @@ export class RpcSession {
               this.close();
             }, timeoutMs);
       signal?.addEventListener("abort", onAbort, { once: true });
+      const offered = filesOffered(params["input"]);
       this.#pending.set(id, {
+        ...(offered === undefined ? {} : { offered }),
         resolve: (value) => {
           settle();
           resolve(value);
@@ -571,7 +576,11 @@ export class RpcSession {
     if (message === undefined) return;
     const method = message["method"];
     if (typeof method === "string") {
-      if (message["id"] === undefined) this.onNotification?.(method, message["params"]);
+      const asked = message["id"];
+      if (asked === undefined) this.onNotification?.(method, message["params"]);
+      else if (typeof asked === "string" || typeof asked === "number") {
+        void this.#answer(asked, method, message["params"]);
+      }
       return;
     }
     const id = message["id"];
@@ -592,6 +601,21 @@ export class RpcSession {
     const text =
       isObject(error) && typeof error["message"] === "string" ? error["message"] : "Error";
     pending.reject(new RpcError(code, text, isObject(error) ? error["data"] : undefined));
+  }
+
+  /** The service's request while it works on a call: the one it makes is for a file's bytes. */
+  async #answer(id: string | number, method: string, params: unknown): Promise<void> {
+    const reply =
+      method === READ_FILE
+        ? {
+            jsonrpc: "2.0",
+            id,
+            result: await answerReadFile(params, (call) =>
+              typeof call === "number" ? this.#pending.get(call)?.offered : undefined,
+            ),
+          }
+        : { jsonrpc: "2.0", id, error: { code: RPC_ERROR.methodNotFound, message: "Not found" } };
+    if (!this.#closed) this.#socket.write(encodeLine(reply));
   }
 
   #end(): void {

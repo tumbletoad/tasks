@@ -14,9 +14,15 @@
 // table), its space row holds at most SPACE_ROW_MAX_BYTES, the revision is one this build knows and
 // not newer, the space's format is its
 // revision's, and its tables, indexes and views are exactly its revision's (backup/snapshot.ts
-// requireOwnSchema). A bundle's live attachment rows must each have their blob, with the row's size.
+// requireOwnSchema).
+//
+// Last, the files the database names (attachments/named.ts) are brought into the copy's folder: a
+// backup's from the store its backups folder keeps, a bundle's from the archive, and for a restore
+// in place, a file either lacks from the live space's store. A file found nowhere whole stops
+// nothing: the rows are restored, and the result names those files. A trial restore only checks a
+// backup's files where they are.
 import { basename, dirname, join } from "node:path";
-import { misuse, StorageError } from "../errors.ts";
+import { misuse, StorageError, type MissingFile } from "../errors.ts";
 import { removeQuietly } from "../files.ts";
 import { DATABASE_FILE, MANIFEST_FILE } from "../manifest.ts";
 import { stepPosition } from "../migrate/steps.ts";
@@ -25,7 +31,9 @@ import type { SpaceRow } from "../rows.ts";
 import type { Revision, SchemaStep } from "../schema.ts";
 import type { CheckedDriver } from "../startup-check.ts";
 import { SCHEMA_STEPS } from "../../migrations/index.ts";
-import { BUNDLE_POLICY, type BundlePolicy } from "../backup/policy.ts";
+import { BUNDLE_POLICY, checkFreeSpace, freeBytes, type BundlePolicy } from "../backup/policy.ts";
+import { missingFiles, namedFiles, type NamedFile } from "../attachments/named.ts";
+import { fillStore, holdsWhole, storedName, storedSize } from "../attachments/store.ts";
 import { holdBackup, inflateBackup } from "../backup/read.ts";
 import { DATA_SUFFIX, readSidecar, SIDECAR_SUFFIX, type BackupSidecar } from "../backup/sidecar.ts";
 import { checkSnapshot, requireOwnSchema, type SnapshotFacts } from "../backup/snapshot.ts";
@@ -54,6 +62,16 @@ export interface Unpacked {
   revision: Revision;
   step: SchemaStep;
   source: RestoreSource;
+  /** The rows whose file was found nowhere whole, by name. */
+  missing: readonly MissingFile[];
+}
+
+/** What becomes of the files the copy's database names (see the header). */
+export interface FilesTo {
+  /** Copied into the copy's folder; false for a trial, which checks a backup's where they are. */
+  readonly copy: boolean;
+  /** The live space's folder, whose store gives a file the backup or bundle lacks. */
+  readonly live?: string;
 }
 
 export interface UnpackOptions {
@@ -87,11 +105,12 @@ export async function unpackAny(
   file: string,
   place: CopyPlace,
   options: UnpackOptions,
-  seams: UnpackSeams = {},
+  seams: UnpackSeams,
+  files: FilesTo,
 ): Promise<Unpacked> {
   return isBundleFile(file)
-    ? unpackBundle(checked, file, place, options, seams)
-    : unpackBackup(checked, file, place.db, options, seams);
+    ? unpackBundle(checked, file, place, options, seams, files)
+    : unpackBackup(checked, file, place, options, seams, files);
 }
 
 const backupInvalid = (why: string): StorageError =>
@@ -101,16 +120,18 @@ const busy = (options: UnpackOptions): { busyTimeoutMs?: number } =>
   options.busyTimeoutMs === undefined ? {} : { busyTimeoutMs: options.busyTimeoutMs };
 
 /**
- * Unpacks the backup `backupFile` (a `.db.gz` beside its sidecar) into the new database file `db`,
- * its two files held open until it is done.
+ * Unpacks the backup `backupFile` (a `.db.gz` beside its sidecar) into `place`, its two files held
+ * open until the database is done.
  */
 export async function unpackBackup(
   checked: CheckedDriver,
   backupFile: string,
-  db: string,
+  place: CopyPlace,
   options: UnpackOptions,
   seams: UnpackSeams = {},
+  files: FilesTo = { copy: false },
 ): Promise<Unpacked> {
+  const { db } = place;
   const policy = seams.policy ?? BUNDLE_POLICY;
   const steps = seams.steps ?? SCHEMA_STEPS;
   const held = holdBackup(backupFile, policy);
@@ -131,11 +152,18 @@ export async function unpackBackup(
       record: "its sidecar",
       invalid: backupInvalid,
     });
+    const store = dirname(backupFile);
+    const missing = files.copy
+      ? bringFiles(checked, place, options, seams, files, [store], () => false)
+      : bringFiles(checked, place, options, seams, files, [], (f) =>
+          holdsWhole(store, f.sha256, f.size),
+        );
     return {
       space: facts.space,
       revision: step.revision,
       step,
       source: { kind: "backup", sidecar },
+      missing,
     };
   } finally {
     held.close();
@@ -148,14 +176,15 @@ async function unpackBundle(
   bundleFile: string,
   place: CopyPlace,
   options: UnpackOptions,
-  seams: UnpackSeams = {},
+  seams: UnpackSeams,
+  files: FilesTo,
 ): Promise<Unpacked> {
   if (place.db !== join(place.folder, DATABASE_FILE)) {
     throw misuse("A bundle unpacks its database into its attachments' folder");
   }
   const policy = seams.policy ?? BUNDLE_POLICY;
   const { db, folder } = place;
-  const { manifest, kept } = await readBundle(bundleFile, policy, {
+  const { manifest, kept, damaged } = await readBundle(bundleFile, policy, {
     extractTo: (name, kind) =>
       kind === "database"
         ? db
@@ -192,12 +221,18 @@ async function unpackBundle(
     named = undefined;
   }
   if (named !== facts.space.spaceId) throw bundleInvalid("its space.json names another space");
-  checkAttachments(checked, db, manifest, options);
+  // read.ts checked each file's content against the hash its name carries; a damaged one is not
+  // brought, and comes from the live space when restoring in place.
+  const missing = bringFiles(checked, place, options, seams, files, [], (f) => {
+    const name = storedName(f.sha256);
+    return manifest.files[name]?.size === f.size && !damaged.has(name);
+  });
   return {
     space: facts.space,
     revision: step.revision,
     step,
     source: { kind: "bundle", manifest },
+    missing,
   };
 }
 
@@ -294,39 +329,39 @@ function acceptRestored(
 }
 
 /**
- * Every live attachment row's blob is in the bundle, with the row's size (read.ts checked that
- * each blob's content is the hash its name and its row carry).
+ * The rows of the files the database at `place.db` names that `have` does not find, nor do the
+ * stores `from` and, when restoring in place, the live space's (see the header) bring. Before the
+ * first copy, the free disk space, less the policy's reserve, must hold every file a store offers.
  */
-function checkAttachments(
+function bringFiles(
   checked: CheckedDriver,
-  db: string,
-  manifest: ExportManifest,
+  place: CopyPlace,
   options: UnpackOptions,
-): void {
-  const conn = openReader(checked, db, busy(options));
+  seams: UnpackSeams,
+  files: FilesTo,
+  from: readonly string[],
+  have: (file: NamedFile) => boolean,
+): MissingFile[] {
+  const conn = openReader(checked, place.db, busy(options));
   try {
-    const has =
-      conn
-        .prepare(
-          "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = 'attachments'",
-        )
-        .get()?.["n"] === 1;
-    if (!has) return;
-    for (const row of conn
-      .prepare("SELECT DISTINCT sha256, size FROM attachments WHERE deleted_at IS NULL")
-      .iterate<{ sha256: unknown; size: unknown }>()) {
-      const hash = String(row.sha256);
-      const path = `attachments/sha256/${hash.slice(0, 2)}/${hash}`;
-      if (!Object.hasOwn(manifest.files, path)) {
-        throw bundleInvalid("an attachment of the space is missing from it");
-      }
-      if (manifest.files[path]?.size !== row.size) {
-        throw bundleInvalid("an attachment differs from its row");
-      }
+    const wanted = namedFiles(conn).filter((f) => !have(f));
+    if (wanted.length === 0) return [];
+    const stores = files.copy ? [...from, ...(files.live === undefined ? [] : [files.live])] : [];
+    const offered = wanted.filter((f) => stores.some((s) => storedSize(s, f.sha256) === f.size));
+    if (offered.length > 0) {
+      checkFreeSpace(
+        offered.reduce((sum, f) => sum + f.size, 0),
+        (seams.freeBytes ?? freeBytes)(place.folder),
+        seams.policy ?? BUNDLE_POLICY,
+      );
     }
+    const lost = wanted
+      .filter((f) => !stores.some((s) => fillStore(s, place.folder, f.sha256, f.size) === "copied"))
+      .map((f) => f.sha256);
+    return missingFiles(conn, lost);
   } finally {
     conn.close();
-    for (const path of [`${db}-wal`, `${db}-shm`]) removeQuietly(path);
+    for (const path of [`${place.db}-wal`, `${place.db}-shm`]) removeQuietly(path);
   }
 }
 
