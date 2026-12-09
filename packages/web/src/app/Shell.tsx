@@ -138,6 +138,25 @@ export function Shell({ space }: { readonly space: string }) {
       root.style.removeProperty("--k-aside");
     };
   }, [aside]);
+  // The dim reaches over the top bar up to the slot at its end, which stays lit with the panel.
+  const slot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const end = slot.current;
+    const bar = end?.parentElement;
+    if (end === null || bar === null || bar === undefined) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const room = parseFloat(getComputedStyle(bar).paddingInlineEnd) || 0;
+      root.style.setProperty("--k-top-end", `${String(end.offsetWidth + room)}px`);
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(end);
+    watch.observe(bar);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--k-top-end");
+    };
+  }, []);
   const sheetControl = useMemo(
     () => ({
       open: () => {
@@ -421,7 +440,7 @@ export function Shell({ space }: { readonly space: string }) {
                       live={(state.phase === "live" || state.phase === "offline") && !ended}
                       ended={ended}
                     />
-                    <div className={styles.end} data-slot="top-end">
+                    <div ref={slot} className={styles.end} data-slot="top-end">
                       <PanelButtons host={panel} onToggle={togglePanel} />
                     </div>
                   </header>

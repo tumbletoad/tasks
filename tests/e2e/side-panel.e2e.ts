@@ -57,6 +57,20 @@ async function intoPanel(page: Page, ref: string): Promise<Locator> {
   return shown;
 }
 
+/** Whether the open window's dim covers the middle of `target`. */
+async function dimmed(page: Page, target: Locator): Promise<boolean> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("not drawn");
+  return page.evaluate(
+    ([x, y]) => {
+      const dialog = document.querySelector('[data-part="window-dialog"]');
+      const hit = document.elementFromPoint(x ?? 0, y ?? 0);
+      return dialog !== null && hit !== null && hit !== dialog && hit.contains(dialog);
+    },
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+}
+
 /** Types `text` into the prompt field of `scope`, unsent. */
 async function typeNote(scope: Locator, text: string): Promise<void> {
   const field = promptField(scope);
@@ -152,6 +166,23 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await page.mouse.click(inPanel.x + 4, inPanel.y + inPanel.height / 2);
     await expect(window).toHaveCount(0);
 
+    // The top bar is the page's, under the dim at every width; the panel's buttons stay lit. A
+    // click on the dimmed New task button is a click outside: the window closes, nothing opens.
+    await title(page, tree.quote.ref).click();
+    await expect(window).toBeVisible({ timeout: SLOW_MS });
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await dimmed(page, page.locator('[data-part="top-new"]'))).toBe(true);
+      expect(await dimmed(page, page.locator("header input").first())).toBe(true);
+      expect(await dimmed(page, toggle(page))).toBe(false);
+      expect(await dimmed(page, page.locator('[data-part="panel-wide"]'))).toBe(false);
+    }
+    const newTask = await page.locator('[data-part="top-new"]').boundingBox();
+    if (newTask === null) throw new Error("not drawn");
+    await page.mouse.click(newTask.x + newTask.width / 2, newTask.y + newTask.height / 2);
+    await expect(window).toHaveCount(0);
+    await expect(page.locator('[data-part="new-title"]')).toHaveCount(0);
+
     // The shown tab's task: no window, its tab answers and the focus goes into it.
     await title(page, tree.measure.ref).click();
     await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
@@ -219,8 +250,16 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await watchViolations(page);
     const tree = await worktop(page, world, 1920);
 
+    // The top field stands where it stood, with the panel empty and with a tab in it.
+    const field = page.locator("header input").first();
+    const placeOf = async () => {
+      const box = await field.boundingBox();
+      return box === null ? undefined : { x: Math.round(box.x), width: Math.round(box.width) };
+    };
+    const before = await placeOf();
     await page.keyboard.press("ControlOrMeta+Alt+b");
     await expect(panel(page).locator('[data-part="panel-empty"]')).toBeVisible();
+    expect(await placeOf()).toEqual(before);
     await expect(panel(page).locator('[data-part="panel-body"]')).toBeFocused();
     await expect(page.locator('[data-part="panel-wide"]')).toHaveCount(0);
     await pictures(page, world, "panel-empty", [1920, 1280]);
@@ -229,6 +268,8 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     await expect(panel(page)).toHaveCount(0);
 
     await intoPanel(page, tree.measure.ref);
+    await expect(page.locator('[data-part="panel-wide"]')).toBeVisible();
+    expect(await placeOf()).toEqual(before);
     await page.keyboard.press("ControlOrMeta+Alt+e");
     await expect(panel(page)).toHaveAttribute("data-panel", "cover");
     await expect(page.locator("main")).not.toBeVisible();

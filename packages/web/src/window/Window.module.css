@@ -22,6 +22,18 @@
   background: color-mix(in srgb, var(--k-bg) 70%, transparent);
 }
 
+/* Beside the main view the dim reaches over the top bar too, up to the slot at the bar's end: the
+   bar belongs to the page under the window, the side panel and its buttons stay lit. */
+.overlay::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 100%;
+  width: max(0px, var(--k-aside, 0px) - var(--k-top-end, 0px));
+  height: var(--k-top);
+  background: inherit;
+}
+
 /* 24 px of the room stays around a window on every side. */
 .modal {
   /* What a field inside sizes to: the prompt bar grows to half of it. */

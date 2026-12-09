@@ -89,11 +89,15 @@
   max-width: none;
 }
 
+/* The field is centred on the row itself, not on what the slot at its end leaves: nothing in the
+   row moves when the slot gains or loses a button. */
 .top {
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-areas: ". centre end";
+  grid-template-columns: 1fr minmax(0, 520px) 1fr;
   align-items: center;
   gap: 8px;
   height: var(--k-top);
@@ -102,9 +106,14 @@
   background: var(--k-bg);
 }
 
-.end {
+.top > * {
+  grid-area: centre;
+}
+
+.top > .end {
   display: flex;
-  flex: none;
+  grid-area: end;
+  justify-self: end;
   align-items: center;
   gap: 4px;
 }

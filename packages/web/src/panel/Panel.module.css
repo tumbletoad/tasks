@@ -21,6 +21,8 @@
   position: fixed;
   inset-block: var(--k-top) 0;
   inset-inline: var(--k-shown) 0;
+  /* A fixed box aligned to its start would fit its content: it stretches between its insets. */
+  align-self: stretch;
   height: auto;
   margin-top: 0;
   border-inline-start: 0;
