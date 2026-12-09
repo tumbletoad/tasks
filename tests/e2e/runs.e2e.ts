@@ -139,11 +139,18 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     await said.locator("li").last().scrollIntoViewIfNeeded();
     await expect(said.locator("li").last()).toBeInViewport();
 
-    // The person's other agent is one click away, in the menu beside Run.
-    await stripOf(page, ref).getByRole("button", { name: "Run with another agent" }).click();
-    await page
-      .getByRole("menu", { name: "Run with another agent" })
-      .getByRole("menuitemradio", { name: `Run with ${OTHER_LABEL}` })
+    // The person's other agent is one click away, on the chip beside Run.
+    const pick = async (account: string) => {
+      await stripOf(page, ref).locator('[data-part="agent"]').click();
+      await page
+        .getByRole("listbox", { name: "Agents" })
+        .getByRole("option", { name: account, exact: true })
+        .click();
+    };
+    await pick(OTHER_LABEL.replace(/^.* · /u, ""));
+    await expect(runButton(page, ref)).toHaveCount(0);
+    await stripOf(page, ref)
+      .getByRole("button", { name: `Run with ${OTHER_LABEL}` })
       .click();
     const fourth = runsOf(page, ref).nth(3);
     await expect(fourth).toContainText(OTHER_LABEL);
@@ -153,11 +160,8 @@ test.describe("[M6.page.e2e.run] Run from the page, with and without words, and 
     await expect(
       stripOf(page, ref).getByRole("button", { name: `Run with ${OTHER_LABEL}` }),
     ).toBeVisible();
-    await stripOf(page, ref).getByRole("button", { name: "Run with another agent" }).click();
-    await page
-      .getByRole("menu", { name: "Run with another agent" })
-      .getByRole("menuitemradio", { name: `Run with ${CODEX_INSTANCE.label}` })
-      .click();
+    await pick(CODEX_INSTANCE.label.replace(/^.* · /u, ""));
+    await runButton(page, ref).click();
     await expect(stateOf(runsOf(page, ref).nth(4))).toContainText("Done.", { timeout: SLOW_MS });
     await expect(runButton(page, ref)).toBeVisible();
     expect(await violations(page)).toEqual([]);
@@ -860,7 +864,8 @@ test.describe("[M6.page.e2e.run-finished] A finished task is reopened on its sta
     });
     const page = await (await browser.newContext()).newPage();
     await openTask(page, world, ref);
-    await runButton(page, ref).click();
+    // Playwright waits for a control to be enabled: the click a person can still make is forced.
+    await runButton(page, ref).click({ force: true });
     await composerOf(page, ref).press(`${await modOf(page)}+Enter`);
     await expect(toast(page)).toContainText("Reopen beside its status");
     await reopen(page).click();
@@ -1105,7 +1110,11 @@ test.describe("[M6.page.e2e.run-access] A run's options and access", () => {
     await stripOf(page, ref).locator('[data-part="agent"]').click();
     await page.locator('[data-part="option-access"]').click();
     await page.getByRole("menuitemradio", { name: /^Read only/u }).click();
+    // The agent's menu stays open for more choices; Escape closes it and leaves the window.
+    await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(page.locator('[data-part="agent-menu"]')).toHaveCount(0);
+    await expect(taskWindow(page, ref)).toBeVisible();
     await page.route("**/api/v1/launch/run", (route) =>
       route.continue({
         postData: JSON.stringify({

@@ -383,12 +383,13 @@ test.describe("[A7.3.12.m5-06.e2e.keyboard] The task's window by keyboard alone"
     expect(reached).toContain("button:status");
     expect(reached).toContain("a:Van rental");
     const composer = reached.indexOf("textarea:composer");
-    expect(reached[composer + 1]).toBe("button:note");
+    // After the field, the bar's tools: one stop, on the agent chip.
+    expect(reached[composer + 1]).toBe("button:agent");
     expect(reached.indexOf("a:Van rental")).toBeLessThan(composer);
     expect(reached.indexOf("button:open")).toBeGreaterThan(reached.indexOf("button:area"));
     expect(reached.indexOf("button:copy")).toBeGreaterThan(reached.indexOf("button:open"));
     expect(reached.at(-1)).toBe("button:window-close");
-    for (let i = 0; i < 40 && (await active()) !== "button:note"; i += 1) {
+    for (let i = 0; i < 40 && (await active()) !== "button:agent"; i += 1) {
       await page.keyboard.press("Shift+Tab");
     }
     for (let i = 0; i < 6 && (await active()) !== "button:run"; i += 1) {

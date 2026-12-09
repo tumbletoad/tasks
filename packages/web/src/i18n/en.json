@@ -1181,7 +1181,7 @@
   "composer.run": "Run with {label}",
   "composer.withModel": "{label} · {model}",
   "composer.appDefault": "Default model",
-  "composer.agent": "Run with {agent}: choose the agent",
+  "composer.agent": "Agent: {agent}",
   "composer.agentTip": "Choose the agent, its model and its reasoning",
   "composer.agentMenu": "The agent Run works with",
   "composer.agents": "Agents",

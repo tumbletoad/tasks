@@ -13,6 +13,7 @@ import {
   type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import { ClipIcon } from "../row/icons.tsx";
@@ -67,17 +68,20 @@ export const PromptField = forwardRef<PromptFieldHandle, PromptFieldProps>(funct
       },
       insert: (text) => {
         const element = area.current;
-        if (element === null) return;
+        if (element === null || onChange === undefined) return;
+        const { selectionStart, selectionEnd, value: before } = element;
+        const next = before.slice(0, selectionStart) + text + before.slice(selectionEnd);
+        if (maxLength !== undefined && next.length > maxLength) return;
+        flushSync(() => {
+          onChange(next);
+        });
+        const caret = selectionStart + text.length;
         element.focus();
-        // The editor's own insert keeps undo; a browser without it gets the text set directly.
-        if (!document.execCommand("insertText", false, text)) {
-          const { selectionStart, selectionEnd } = element;
-          onChange?.(value.slice(0, selectionStart) + text + value.slice(selectionEnd));
-        }
+        element.setSelectionRange(caret, caret);
       },
       focused: () => document.hasFocus() && document.activeElement === area.current,
     }),
-    [onChange, value],
+    [onChange, maxLength],
   );
   const readOnly = onChange === undefined;
   return (

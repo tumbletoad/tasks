@@ -6,7 +6,7 @@
 //
 // Up and Down move in a column and a typed letter goes to the row it starts, Left and Right move
 // between the columns, and a long list scrolls in its column.
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   Button,
   Dialog,
@@ -91,6 +91,19 @@ export function AgentPicker({
   const offers = listed?.options ?? {};
   const named = choiceName(choice);
   const effortName = (level: string) => t("run.effort", { effort: level });
+
+  // A pick in the access menu leaves focus on the page for a moment before it returns to the
+  // menu: an Escape then is the picker's, and must not reach the window, which would close.
+  useEffect(() => {
+    if (!open) return;
+    const key = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.target !== document.body) return;
+      event.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [open]);
 
   const choose = (next: RunChoice, done: boolean) => {
     onChoose(next);

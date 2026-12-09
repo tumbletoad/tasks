@@ -18,12 +18,16 @@ effect: the settings check names it as a key it does not know.
 1. Open the task's window.
 2. Type what you want done in **Add a note or ask an agent**. Left empty, the agent works on the
    task as it stands.
-3. Press **Run** under the field, or Ctrl+Shift+Enter. Its menu, **Run with another agent**, chooses a
-   different app, and under each app the model it works with: **Default model** is the one the app
-   picks itself.
+3. Press **Run** beside the field, or Ctrl+Enter.
 
-Run uses the app, model, options and access the task's last run used, else those of the space's
-last run. A model or an option the app no longer offers falls back to its default. A project's
+The chip beside **Run** names the agent, its model and its reasoning. Click it to choose the app,
+the model and its level of reasoning, Fast and Ultracode where the model offers them, and what the
+run may do. **Default model** and **Default** leave the choice to the app. A choice holds while
+the window is open, and a run makes it the task's.
+
+Until you choose, Run uses the app, model, level, options and access the task's last run used,
+else those of the space's last run. A model or an option the app no longer offers falls back to
+its default. A finished task runs nothing: **Reopen** it beside its status first. A project's
 screen and the space's Library have **Run** too: the agent works through what is under it. From a
 terminal, `ttasks run <task> "what to do"` starts one, `--model` and `--effort` choose the model
 and its effort level as the app names them, and `--wait` prints its answer. `--fast` asks for the
