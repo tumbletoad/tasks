@@ -94,7 +94,7 @@ async function pressable(page: Page, target: Locator): Promise<boolean> {
 /** Whether a press at `x`, `y` is the page's: the drag region is the grip's less what is taken out. */
 async function atPoint(page: Page, x: number, y: number): Promise<boolean> {
   return page.evaluate(
-    ([px, py]) =>
+    ({ px, py }) =>
       [...document.querySelectorAll("*")].some((element) => {
         if (getComputedStyle(element).getPropertyValue("-webkit-app-region") !== "no-drag") {
           return false;
@@ -102,7 +102,7 @@ async function atPoint(page: Page, x: number, y: number): Promise<boolean> {
         const rect = element.getBoundingClientRect();
         return px >= rect.left && px <= rect.right && py >= rect.top && py <= rect.bottom;
       }),
-    [x, y],
+    { px: x, py: y },
   );
 }
 
@@ -237,6 +237,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     const tree = await worktop(page, world, 1920);
     const quote = await ownTask(world, tree, "Ask the joiner about the corner");
     const mark = await ownTask(world, tree, "Mark the sink cut-out");
+    await expect(title(page, mark)).toBeVisible({ timeout: SLOW_MS });
 
     // Dock: from the window to the panel, with what was typed.
     await title(page, quote).click();
@@ -473,6 +474,7 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     const tree = await worktop(page, world, 1920);
     const top = await ownTask(world, tree, "Seal the worktop");
     const step = await ownTask(world, tree, "Buy a spirit level", top);
+    await expect(title(page, top)).toBeVisible({ timeout: SLOW_MS });
 
     // The subtask docked beside the list, its parent in a window: its link follows there.
     await title(page, top).click();
