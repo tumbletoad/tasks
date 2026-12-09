@@ -951,6 +951,7 @@ A7.3.12.page.close.runs
 A7.3.12.panel.e2e
 A7.3.12.panel.e2e.kinds
 A7.3.12.panel.keys
+A7.3.12.panel.views
 A7.3.12.panel.web.kept
 A7.3.12.panel.web.layout
 A7.3.12.project-window.e2e

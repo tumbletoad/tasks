@@ -1,7 +1,7 @@
 // The side panel: tasks kept beside the list as tabs. The ways in (a click with the command key,
 // its Enter, the row's menu, the top bar's button and keys), the tabs, a window over the main view
 // with the panel lit beside it, Dock and "Open as a window", the narrow window where the panel
-// takes the view's place, and nothing typed lost on the way.
+// takes the view's place, nothing typed lost on the way, and Activity and Agents as tabs.
 // Pictures in Sumi and Washi at 1,920 and 1,280 px and a narrow window. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -983,5 +983,95 @@ test.describe("[A7.3.12.panel.e2e.kinds] routines, projects and pages stand in t
     await shown.locator('[data-part="project-screen"]').click();
     await expect(panel(page)).toHaveCount(0);
     await expect(title(page, tree.measure.ref)).toBeVisible();
+  });
+});
+
+test.describe("[A7.3.12.panel.views] Activity and Agents kept beside the list", () => {
+  test("the side menu's command key and menu open Activity and Agents as tabs; a row or a link there opens as a tab beside them; the docked list's keys stay in it; Open in the main view shows the view there", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = treeOf(world);
+    // Two tasks an agent asks about: the Agents list has rows, and Activity has lines.
+    const asks = [
+      await ownTask(world, tree, "Fixture choose the varnish"),
+      await ownTask(world, tree, "Fixture order the dowels"),
+    ];
+    for (const ref of asks) {
+      await world.op(
+        tree.id,
+        "entry.add",
+        { task: ref, kind: "question", text: "Fixture: which one?" },
+        "agent",
+      );
+    }
+    await worktop(page, world, 1920);
+    const at = page.url();
+    const menuItem = (view: string) => page.locator(`nav a[data-view="${view}"]`);
+    const docked = (view: string) => body(page, "panel-view", view);
+
+    await menuItem("agents").click({ modifiers: ["ControlOrMeta"] });
+    const agents = docked("agents");
+    const rowOf = (ref: string) => agents.locator(`li[data-task="${ref}"] [data-part="title"]`);
+    await expect(rowOf(asks[0] ?? "")).toBeVisible({ timeout: SLOW_MS });
+    expect(page.url()).toBe(at);
+
+    // The docked list's keys: j moves its own current row, and the main list's stays.
+    await title(page, tree.measure.ref).focus();
+    await rowOf(asks[0] ?? "").focus();
+    await page.keyboard.press("j");
+    await expect(rowOf(asks[1] ?? "")).toBeFocused();
+    await page.keyboard.press("k");
+    await expect(rowOf(asks[0] ?? "")).toBeFocused();
+
+    // A row clicked there opens as a tab beside it.
+    await rowOf(asks[0] ?? "").click();
+    await expect(shownTask(page, asks[0] ?? "")).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(2);
+    expect(page.url()).toBe(at);
+
+    await menuItem("activity").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in the side panel" }).click();
+    const activity = docked("activity");
+    await expect(
+      activity.getByRole("link", { name: /Fixture order the dowels/u }).first(),
+    ).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    await expect(tabs(page)).toHaveCount(3);
+    // The pointer leaves the side menu, where the menu was.
+    await page.mouse.move(960, 880);
+    await pictures(page, world, "panel-activity", [1920, 1280, 900]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await activity
+      .getByRole("link", { name: /Fixture order the dowels/u })
+      .first()
+      .click();
+    await expect(shownTask(page, asks[1] ?? "")).toBeVisible({ timeout: SLOW_MS });
+    await expect(tabs(page)).toHaveCount(4);
+
+    await tab(page, "agents").getByRole("tab").click();
+    await pictures(page, world, "panel-agents", [1920, 1280, 900]);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await agents.locator('[data-part="to-main"]').click();
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/agents$`, "u"), { timeout: SLOW_MS });
+    await expect(tab(page, "agents")).toHaveCount(0);
+
+    // Activity in the main view: a task's link takes the command key as every link to a thing does.
+    await menuItem("activity").click();
+    await tab(page, "activity")
+      .getByRole("button", { name: /^Close/u })
+      .click();
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /Fixture choose the varnish/u })
+      .first()
+      .click({ modifiers: ["ControlOrMeta"] });
+    await expect(tab(page, asks[0] ?? "")).toHaveAttribute("data-shown", "true", {
+      timeout: SLOW_MS,
+    });
+    await expect(page).toHaveURL(new RegExp(`/s/${tree.id}/activity$`, "u"));
+    expect(await violations(page)).toEqual([]);
   });
 });
