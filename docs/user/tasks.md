@@ -32,6 +32,9 @@ ttasks note M-14 "The export, as the clinic sees it" --files screenshot.png
 
 An agent that works on the task reads the note's files, and attaches its own the same way.
 
+In the window, a note shows each picture as a small preview: click it to see it large, and to
+save it. Any other file shows its name and size: click it to save it.
+
 With an agent app set up, the same field hands the task to an agent with what you typed. See
 [Hand a task to an agent](./open-in-an-agent.md).
 

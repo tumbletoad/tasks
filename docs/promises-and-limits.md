@@ -385,6 +385,7 @@ lists only what is built; each section ends with its limits.
   file, opens nothing.
 - Task text cannot run scripts or load remote images, and a website you visit cannot read or change
   your tasks through the page.
+- An attached file never runs in the page: a picture is shown, and any other file is only saved.
 - A field sends only what you typed in it. What you are typing stays when an agent changes that
   field or finishes the task.
 - An edit that failed or conflicted stays, also after a reload, until you decide; Try again shows
@@ -415,6 +416,8 @@ lists only what is built; each section ends with its limits.
 - Outside a view's list of tasks, such as a project's routines, the steps in a task's window, the
   side menu and a library page, what you aim at can still move under a press when an agent changes
   it: that press does nothing, or acts on what moved there.
+- A file the space lost shows as not available; one that is not a picture says so only once you
+  press it.
 - After `ttasks open --no-sandbox`, until `ttasks open --sandbox`, a fault in the page could reach
   your files.
 - On a computer that several people sign in to, another person could serve a page at TTasks's
