@@ -142,8 +142,9 @@ export function TaskTools({
   const t = useT();
   const { singleKeys } = useMachine();
   const mac = useMemo(isMac, []);
-  // A space that cannot open tasks yet offers neither Open nor Copy.
-  const launches = useServes("launch/busy");
+  // A space that cannot open tasks yet offers neither Open nor Copy, and a task in the Trash
+  // neither until it is restored.
+  const launches = useServes("launch/busy") && task.deleted_at === undefined;
   const { first, list, held, another, open } = opener;
   /** Why `instance` refused its last Open here, as its button and its menu item say it. */
   const refused = (instance: Instance): string | undefined => {
@@ -158,7 +159,7 @@ export function TaskTools({
     t(another(instance) ? "composer.anotherTip" : "composer.openTip", { label: instance.label });
   return (
     <>
-      {first === undefined ? null : (
+      {first === undefined || !launches ? null : (
         <span className={styles.openSplit}>
           <button
             type="button"

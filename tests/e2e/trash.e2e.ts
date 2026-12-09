@@ -136,7 +136,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     for (const twin of twins) await expect(rowOf(page, twin)).toHaveCount(0, { timeout: SLOW_MS });
     await expect(change).toHaveCount(0);
 
-    // A link to a task in the Trash opens it there, expanded and read-only, with Restore.
+    // A link to a task in the Trash opens it there, expanded and read-only, with Restore; neither
+    // Open nor Copy until it is back, and Copy link stays.
     await removeTasks(world, [one]);
     await page.goto(`${world.origin}/s/${space}/task/${one}`);
     await expect(page).toHaveURL(new RegExp(`/s/${space}/trash\\?task=${one}$`, "u"), {
@@ -144,6 +145,8 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
     });
     const shown = taskWindow(page, one);
     await expect(shown.locator('[data-part="in-trash"]')).toBeVisible({ timeout: SLOW_MS });
+    const tools = shown.locator('[data-part="window-tools"]');
+    await expect(tools.locator('[data-part="open"], [data-part="copy"]')).toHaveCount(0);
     await shown.locator('[data-part="window-menu"]').click();
     await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toHaveCount(0);
@@ -156,6 +159,7 @@ test.describe("[A5.trash.e2e] A task taken away and brought back in the page", (
       timeout: SLOW_MS,
     });
     await expect(shown.locator('[data-part="in-trash"]')).toHaveCount(0, { timeout: SLOW_MS });
+    await expect(tools.locator('[data-part="copy"]')).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 
