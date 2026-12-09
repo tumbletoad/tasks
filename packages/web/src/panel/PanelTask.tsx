@@ -2,7 +2,8 @@
 // A task a link inside it opens comes as a tab beside it; its header offers "Open as a window" where
 // a window offers "Open in the side panel"; the tabs close it, so it has no Close. A task that no
 // longer exists keeps its tab, which says so.
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import type { TaskRow } from "@ttasks/client/store";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
@@ -19,6 +20,19 @@ import type { PanelTab } from "./state.ts";
 const styles = classes(css, ["frame", "gone"]);
 const NO_INSTANCES: readonly Instance[] = [];
 
+/** Takes a tab's task out of the panel into a window over the page. */
+export function useUndock(): (task: Pick<TaskRow, "ref">) => void {
+  const { actions } = useShownTask();
+  const panel = usePanel();
+  return useCallback(
+    (task) => {
+      panel?.moves.close(task.ref);
+      actions.show(task, "window");
+    },
+    [actions, panel],
+  );
+}
+
 export function PanelTask({ tab, read }: { readonly tab: PanelTab; readonly read: TaskRowRead }) {
   const t = useT();
   const state = useLive();
@@ -26,6 +40,7 @@ export function PanelTask({ tab, read }: { readonly tab: PanelTab; readonly read
   const { busy, last, cannot } = useAgentApps();
   const { actions } = useShownTask();
   const panel = usePanel();
+  const undock = useUndock();
   const { row } = read;
 
   // Inside the panel a task followed by a link opens as a tab beside this one.
@@ -63,8 +78,7 @@ export function PanelTask({ tab, read }: { readonly tab: PanelTab; readonly read
         move={{
           to: "window",
           go: () => {
-            panel?.moves.close(tab.ref);
-            actions.show(row, "window");
+            undock(row);
           },
         }}
       />

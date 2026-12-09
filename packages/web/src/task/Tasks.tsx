@@ -399,8 +399,10 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
         );
         return;
       }
-      // The task the panel shows beside the list answers there, not in a second copy.
-      if (how === undefined && beside?.mode === "beside" && beside.state.shown === task.ref) {
+      // Opened from the list, the task the panel shows beside it answers there, not in a second
+      // copy. A link in a window follows in the window.
+      const fromList = how === undefined && latest.current.showing === undefined;
+      if (fromList && beside?.mode === "beside" && beside.state.shown === task.ref) {
         beside.reveal();
         return;
       }

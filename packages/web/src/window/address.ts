@@ -1,9 +1,9 @@
 // Which window an address shows, and how a window that names itself in the address opens and
 // closes. One window shows at a time: Settings (`?settings=<section>`), else a routine's
 // (`?routine=<ref>`), else a project's (`?project=<id>`), else the new task's (its own history
-// entry), else a task's (`?task=<ref>`, over a view with a task list). A window opens on an entry of its own over the page, so a reload
-// shows it again, Back closes it and Forward opens it again; a link to it opens it over the page it
-// names, with that page beneath it.
+// entry), else a task's (`?task=<ref>`, over any page of the space). A window opens on an entry of
+// its own over the page, so a reload shows it again, Back closes it and Forward opens it again; a
+// link to it opens it over the page it names, with that page beneath it.
 import { useRouter, type AnyRouter, type RouterHistory } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { searchQueryOf, SEGMENT } from "../route.ts";
@@ -47,9 +47,8 @@ export function taskOf(search: Record<string, unknown>): string | undefined {
 const SEARCH = /^\/s\/[^/]+\/search$/u;
 
 /**
- * The task whose window the address shows in `space`: over a view with a task list, a project or
- * a search. A link to another space names none here, also in the frame before that space's page
- * takes this one's place.
+ * The task whose window the address shows in `space`, over any of its pages. A link to another
+ * space names none here, also in the frame before that space's page takes this one's place.
  */
 export function windowTask(
   location: { readonly pathname: string; readonly search: unknown; readonly state: unknown },

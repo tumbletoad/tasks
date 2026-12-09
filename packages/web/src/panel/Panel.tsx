@@ -34,11 +34,11 @@ import { priorityOf } from "../row/model.ts";
 import priorityCss from "../row/priority.module.css";
 import { useLive } from "../store/hooks.ts";
 import type { TaskRow } from "@ttasks/client/store";
-import { focusRowOf, useShownTask } from "../task/Tasks.tsx";
+import { focusRowOf } from "../task/Tasks.tsx";
 import { useTaskRow } from "../task/useTaskRow.ts";
 import type { Panel, PanelMode } from "./context.ts";
 import css from "./Panel.module.css";
-import { PanelTask } from "./PanelTask.tsx";
+import { PanelTask, useUndock } from "./PanelTask.tsx";
 import {
   LIST_LEAST,
   PANEL_LEAST,
@@ -373,7 +373,7 @@ function Tab({
   }, [row, moves, tab.ref]);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRowMenu(button);
-  const { actions } = useShownTask();
+  const undock = useUndock();
   // As a window's Close: the focus goes back to the task's row, else to the list.
   const close = () => {
     moves.close(tab.ref);
@@ -448,8 +448,7 @@ function Tab({
               text: t("panel.undock"),
               part: "menu-window",
               run: () => {
-                moves.close(tab.ref);
-                actions.show({ ref: tab.ref }, "window");
+                undock(row ?? tab);
               },
             },
             { kind: "line" },

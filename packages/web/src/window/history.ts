@@ -27,9 +27,8 @@ export function kept(state: object): Record<string, unknown> {
   );
 }
 
-/** The addresses whose `?task=` is a task's window: the views with a task list, a project, a search. */
-const WINDOWED =
-  /^\/s\/[^/]+\/(?:today|inbox|open|waiting|review|backlog|completed|agents|trash|search|project\/[^/]+)$/u;
+/** The addresses whose `?task=` is a task's window: every page of a space but a task link. */
+const WINDOWED = /^\/s\/[^/]+\/(?:[a-z]+|project\/[^/]+(?:\/(?:library|notes))?|page\/[^/]+)$/u;
 
 /** Whether a task's window stands over the page at `path`. */
 export function windowed(path: string): boolean {

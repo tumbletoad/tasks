@@ -292,6 +292,47 @@ test.describe("[A7.3.12.panel.e2e] the side panel keeps tasks beside the list", 
     expect(await violations(page)).toEqual([]);
   });
 
+  test("a link in a window follows in the window, also to the shown tab's task; Open as a window over any page stays open through a reload", async ({
+    page,
+    tree: world,
+  }) => {
+    await watchViolations(page);
+    const tree = await worktop(page, world, 1920);
+    const added = (await world.op(tree.id, "task.add", {
+      tasks: [{ title: "Buy a spirit level", under: tree.measure.ref }],
+    })) as { tasks: readonly { ref: string }[] };
+    const step = added.tasks[0]?.ref ?? "";
+
+    // The subtask docked beside the list, its parent in a window: its link follows there.
+    await title(page, tree.measure.ref).click();
+    const parent = taskWindow(page, tree.measure.ref);
+    await expect(parent).toBeVisible({ timeout: SLOW_MS });
+    await parent.locator('[data-part="step-open"]', { hasText: "Buy a spirit level" }).click();
+    const child = taskWindow(page, step);
+    await expect(child).toBeVisible({ timeout: SLOW_MS });
+    await child.locator('[data-part="window-dock"]').click();
+    await expect(shownTask(page, step)).toBeVisible({ timeout: SLOW_MS });
+    await title(page, tree.measure.ref).click();
+    await expect(parent).toBeVisible({ timeout: SLOW_MS });
+    await parent.locator('[data-part="step-open"]', { hasText: "Buy a spirit level" }).click();
+    await expect(child).toBeVisible({ timeout: SLOW_MS });
+    await expect(tab(page, step).locator("[data-pulse]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-part="window-dialog"]')).toHaveCount(0);
+
+    // Over the Library, from the tab's menu.
+    await page.goto(new URL(`/s/${tree.id}/library`, page.url()).href);
+    await expect(tab(page, step)).toBeVisible({ timeout: SLOW_MS });
+    await tab(page, step).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open as a window" }).click();
+    await expect(child).toBeVisible({ timeout: SLOW_MS });
+    await expect(tab(page, step)).toHaveCount(0);
+    await page.reload();
+    await expect(child).toBeVisible({ timeout: SLOW_MS });
+    expect(new URL(page.url()).pathname).toBe(`/s/${tree.id}/library`);
+    expect(await violations(page)).toEqual([]);
+  });
+
   test("a tab's task is read as a window reads it: checked off and then moved to the Trash it offers Restore, and a read that fails says so", async ({
     page,
     tree: world,
