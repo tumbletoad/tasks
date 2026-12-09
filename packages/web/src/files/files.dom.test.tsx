@@ -165,7 +165,7 @@ const settle = () =>
   });
 
 describe("[A1.5.attachments.view] a note's files show where the note shows", () => {
-  test("the text shows a chip where it names one of its files, and the files stand under it", async () => {
+  test("the text shows a chip where it names one of its files, and under it each picture and the files it does not name", async () => {
     const { api } = fakeApi();
     const text =
       `The sketch ![shot.png](attachment:${SHOT.id}) shows it; the rules are in ` +
@@ -174,7 +174,7 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
     const shown = await draw(
       <>
         <Markdown text={text} files={[SHOT, RULES]} />
-        <FileStrip files={[SHOT, RULES]} />
+        <FileStrip files={[SHOT, RULES]} text={text} />
       </>,
       api,
     );
@@ -198,9 +198,32 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
     );
     expect(strip?.querySelector("figure img")?.getAttribute("src")).toMatch(/^blob:/u);
     expect(strip?.querySelector("figcaption")?.textContent).toBe("shot.png · 189 KB");
+    // The picture keeps its preview; the PDF has its chip in the text, and only there.
     expect(
       [...(strip?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Show shot.png, 189 KB", "Save request-rules.pdf, 412 KB"]);
+    ).toEqual(["Show shot.png, 189 KB"]);
+  });
+
+  test("a file the text names only in code stands under it, and a strip with nothing left is not drawn", async () => {
+    const { api } = fakeApi();
+    const shown = await draw(
+      <>
+        <div data-case="code">
+          <FileStrip files={[RULES]} text={`\`[rules](attachment:${RULES.id})\``} />
+        </div>
+        <div data-case="named">
+          <FileStrip files={[RULES]} text={`[](attachment:${RULES.id})`} />
+        </div>
+      </>,
+      api,
+    );
+    await settle();
+    expect(
+      shown
+        .querySelector('[data-case="code"] [data-part="files"] button')
+        ?.getAttribute("aria-label"),
+    ).toBe("Save request-rules.pdf, 412 KB");
+    expect(shown.querySelector('[data-case="named"]')?.childElementCount).toBe(0);
   });
 
   test("a run's request shows a chip where it names a file, and its files under it", async () => {

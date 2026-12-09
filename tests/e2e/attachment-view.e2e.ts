@@ -231,15 +231,13 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     await expect(several.locator("figure")).toHaveCount(2);
     await drawn(several);
 
-    // A PDF is a chip that saves it, in the text and under the note.
+    // A PDF the text names is a chip there that saves it, and is not repeated under the note.
     const rules = noteWith(window, "The rules are in");
-    await expect(rules.locator('[data-part="file"]')).toHaveCount(2);
+    await expect(rules.locator('[data-part="file"]')).toHaveCount(1);
+    await expect(rules.locator('[data-part="files"]')).toHaveCount(0);
     const [pdfSaved] = await Promise.all([
       page.waitForEvent("download"),
-      rules
-        .locator('[data-part="files"]')
-        .getByRole("button", { name: /^Save request-rules\.pdf/ })
-        .click(),
+      rules.getByRole("button", { name: /^Save request-rules\.pdf/ }).click(),
     ]);
     expect(pdfSaved.suggestedFilename()).toBe("request-rules.pdf");
 

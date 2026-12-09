@@ -442,7 +442,7 @@ function NoteItem({
             </div>
           )}
         />
-        <FileStrip files={note.files} />
+        <FileStrip files={note.files} text={note.text} />
       </div>
       <span className={`${entry.acts} ${styles.noteActs}`}>
         {editable && note.kind === "note" ? (

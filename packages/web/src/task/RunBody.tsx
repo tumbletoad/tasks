@@ -108,7 +108,7 @@ export function Asked({
   node = false,
 }: {
   readonly words: string | null;
-  /** The files the request carries: a chip where the words name one, and all of them below. */
+  /** The files the request carries: a chip where the words name one, the rest below. */
   readonly files?: readonly EntryFile[] | undefined;
   readonly part: string;
   readonly node?: boolean;
@@ -131,7 +131,7 @@ export function Asked({
           )}
         </p>
       </Folded>
-      <FileStrip files={files} />
+      <FileStrip files={files} text={words} />
     </>
   );
 }

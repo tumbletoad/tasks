@@ -350,11 +350,22 @@ function PictureView({
   );
 }
 
-/** The files an entry carries, under its words: the pictures first, then the other files. */
-export function FileStrip({ files }: { readonly files: readonly EntryFile[] | undefined }) {
+/**
+ * What stands under an entry: each picture's preview, and a chip for each other file that has no
+ * chip in `text` already, so that nothing shows twice.
+ */
+export function FileStrip({
+  files,
+  text,
+}: {
+  readonly files: readonly EntryFile[] | undefined;
+  readonly text?: string | null | undefined;
+}) {
   if (files === undefined || files.length === 0) return null;
+  const named = new Set(fileReferences(text ?? "").map((reference) => reference.target));
   const pictures = files.filter(isPicture);
-  const others = files.filter((file) => !isPicture(file));
+  const others = files.filter((file) => !isPicture(file) && !named.has(file.id));
+  if (pictures.length === 0 && others.length === 0) return null;
   return (
     <div className={styles.strip} data-part="files">
       {pictures.length === 0 ? null : (

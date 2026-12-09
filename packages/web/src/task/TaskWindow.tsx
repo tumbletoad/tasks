@@ -390,7 +390,7 @@ function Sources({
                   })}
                 </div>
                 <Markdown text={note.text} files={note.files} />
-                <FileStrip files={note.files} />
+                <FileStrip files={note.files} text={note.text} />
               </div>
               {putBack === undefined || base === undefined ? null : (
                 <span className={styles.acts}>

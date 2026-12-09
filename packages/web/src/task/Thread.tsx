@@ -826,7 +826,7 @@ function EntryLine({
             {item.text}
           </p>
         )}
-        <FileStrip files={item.files} />
+        <FileStrip files={item.files} text={item.markdown ? text : undefined} />
         {edit === undefined || words === undefined ? null : (
           <KeptWords space={edit.space} owner={edit.task} part={words.ref} open={editing} />
         )}
