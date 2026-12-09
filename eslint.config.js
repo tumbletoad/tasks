@@ -110,6 +110,16 @@ const noConsoleless = [
 // would let its service run the machine's `ttam`.
 const ENV_MESSAGE =
   "Build a child's environment with testEnv() of the test kit: it removes every TTasks variable and names no real Agent Monitor.";
+// A browser test presses the command key of the page's system: Cmd on a Mac, where Control and a
+// letter edit text. A caret key such as Control+End stays the test's own.
+const noControlChord = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(press|down|up)$/] > Literal[value=/^Control(\\+(Shift\\+)?([A-Za-z]|Enter))?$/]",
+    message: "Press ControlOrMeta: on a Mac page the command key is Cmd, and Control edits text.",
+  },
+];
+
 const noHandEnv = [
   {
     selector: "CallExpression[callee.property.name='startsWith'] > Literal[value=/^TTASKS_$/i]",
@@ -336,7 +346,13 @@ export default defineConfig([
   {
     files: TEST_FILES,
     rules: {
-      "no-restricted-syntax": ["error", ...noShell, ...noConsoleless, ...noHandEnv],
+      "no-restricted-syntax": [
+        "error",
+        ...noShell,
+        ...noConsoleless,
+        ...noHandEnv,
+        ...noControlChord,
+      ],
       "no-restricted-imports": "off",
     },
   },

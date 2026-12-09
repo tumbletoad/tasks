@@ -211,13 +211,23 @@ export interface KeyPress {
   getModifierState?(key: string): boolean;
 }
 
+/**
+ * Whether `press` holds the command key: Ctrl, or Cmd alone on macOS, where Control and a letter
+ * edit text (Control+B moves the caret back a character). AltGr reports Ctrl and Alt on Windows: it
+ * types characters, it is not a command. Every key with Ctrl in it asks this.
+ */
+export function commandHeld(
+  press: Pick<KeyPress, "ctrlKey" | "metaKey" | "getModifierState">,
+): boolean {
+  if (press.getModifierState?.("AltGraph") === true) return false;
+  return MAC ? press.metaKey : press.ctrlKey || press.metaKey;
+}
+
 /** Whether `press` is `binding`. */
 function matches(press: KeyPress, binding: Binding): boolean {
-  // AltGr reports Ctrl and Alt on Windows: it types characters, it is not a command.
   const altGr = press.getModifierState?.("AltGraph") === true;
-  // On macOS the command key is Cmd alone: Control and a letter edit text there (Control+B moves the
-  // caret back a character), so a press with Control is no command.
-  const mod = !altGr && (MAC ? press.metaKey : press.ctrlKey || press.metaKey);
+  const mod = commandHeld(press);
+  // On macOS a press with Control is no command.
   const alt = !altGr && press.altKey;
   const control = MAC && press.ctrlKey;
   if (isSingle(binding)) return !mod && !alt && !control && press.key === binding.key;

@@ -89,7 +89,7 @@ test.describe("[A7.undo.move.e2e] A move is taken back to where it stood", () =>
     await expect(crumbs(page)).toHaveText([top, "Attic", "Shelf"], { timeout: SLOW_MS });
     await expect(toast(page).getByRole("button", { name: "Undo" })).toBeVisible();
     await page.locator("main").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(crumbs(page)).toHaveText([top, "Shelf"], { timeout: SLOW_MS });
     await expect.poll(siblings, { timeout: SLOW_MS }).toEqual([shelf, desk, attic]);
     await picture(page, "undo-move-project.png");
