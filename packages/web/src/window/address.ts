@@ -160,3 +160,39 @@ export function standWindowsOnTheirPage(router: {
     });
   });
 }
+
+/** The names this computer answers to: the page is served on one of them, on whatever port. */
+const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** What an address of the space names: a thing, or another place of the space (a view, Settings). */
+export type Addressed =
+  | { readonly kind: "task" | "page" | "project" | "routine"; readonly ref: string }
+  | { readonly kind: "place"; readonly href: string };
+
+/**
+ * What `address` names in `space`, when it is an address of it: on this computer or the page's own
+ * host, at any port (the service's port can move), with a path in the space. A pasted address of a
+ * task's or a project's window names that thing over any page. Any other address names nothing.
+ */
+export function addressed(address: string, space: string, host: string): Addressed | undefined {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+  if (!LOOPBACK.has(url.hostname) && url.host !== host) return undefined;
+  const [, s, id, kind, ref, ...rest] = url.pathname.replace(/\/$/u, "").split("/");
+  if (s !== "s" || id !== space) return undefined;
+  const search = Object.fromEntries(url.searchParams);
+  const shown = windowShown({ search });
+  if (shown === "routine" || shown === "project") {
+    return { kind: shown, ref: valueOf(search, shown) ?? "" };
+  }
+  const task = taskOf(search);
+  if (task !== undefined) return { kind: "task", ref: task };
+  const thing = kind === "task" || kind === "page" || kind === "project";
+  if (thing && ref !== undefined && SEGMENT.test(ref) && rest.length === 0) return { kind, ref };
+  return { kind: "place", href: `${url.pathname}${url.search}` };
+}

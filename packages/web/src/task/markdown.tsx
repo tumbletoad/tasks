@@ -7,11 +7,19 @@
 // text it is, React escapes every string, and no string reaches `innerHTML`, so there is nothing to sanitise and
 // Trusted Types are never asked. A link opens only through an allowed scheme (`https:`, `http:`,
 // `mailto:`, `safeHref`), in a new tab with no opener and no referrer; any other link is its text.
-import type { ReactNode } from "react";
+// A link to the space on screen opens in the page instead, as the page's own links do.
+import { Link, useRouter } from "@tanstack/react-router";
+import { useContext, type ReactNode } from "react";
 import { replaceReferences } from "@ttasks/contracts/file-references";
+import { Session, type SessionValue } from "../context.ts";
 import { FileChip } from "../files/Files.tsx";
 import type { EntryFile } from "../files/files.ts";
+import { PageLink } from "../library/parts.tsx";
+import { linkWay, usePanel, usePanelClick } from "../panel/context.ts";
 import { safeHref } from "../row/model.ts";
+import { useLive } from "../store/hooks.ts";
+import { addressed, type Addressed } from "../window/address.ts";
+import { WindowLink } from "../window/WindowLink.tsx";
 
 /** A source or content link opens with no opener and no referrer. */
 export const LINK_REL = ["noopener", "noreferrer"].join(" ");
@@ -23,13 +31,96 @@ const INLINE =
 /** How deep emphasis may nest inside emphasis: beyond it, the rest is text. */
 const MAX_DEPTH = 4;
 
-function link(text: ReactNode, url: string, key: string): ReactNode {
+/** A link in the text: `label` is what it shows, else the address. */
+function link(label: ReactNode, url: string, key: string): ReactNode {
   const safe = safeHref(url);
-  if (safe === undefined) return text;
+  if (safe === undefined) return label ?? url;
+  return <TextLink key={key} href={safe.href} address={url} label={label} />;
+}
+
+function TextLink({
+  href,
+  address,
+  label,
+}: {
+  readonly href: string;
+  readonly address: string;
+  readonly label: ReactNode;
+}) {
+  // A text drawn outside a space's session (a test's) has no space of its own.
+  const space = (useContext(Session) as SessionValue | undefined)?.live.spaceId;
+  const own = space === undefined ? undefined : addressed(href, space, location.host);
+  if (space === undefined || own === undefined) {
+    return (
+      <a href={href} target="_blank" rel={LINK_REL} data-tip={address}>
+        {label ?? address}
+      </a>
+    );
+  }
+  return <OwnLink space={space} own={own} address={address} label={label} />;
+}
+
+/**
+ * A link to a thing of the space on screen, as the page's other links to it: in place, or in the
+ * side panel. Its bare address shows as the thing's reference, a project's as its title.
+ */
+function OwnLink({
+  space,
+  own,
+  address,
+  label,
+}: {
+  readonly space: string;
+  readonly own: Addressed;
+  readonly address: string;
+  readonly label: ReactNode;
+}) {
+  const click = usePanelClick();
+  const panel = usePanel();
+  const router = useRouter();
+  const { nodes } = useLive();
+  if (own.kind === "place") {
+    return (
+      <a
+        href={own.href}
+        data-tip={address}
+        onClick={(event) => {
+          if (linkWay(event, panel !== undefined) === "browser") return;
+          event.preventDefault();
+          void router.navigate({ href: own.href });
+        }}
+      >
+        {label ?? address}
+      </a>
+    );
+  }
+  const { kind, ref } = own;
+  if (kind === "task") {
+    return (
+      <Link
+        to="/s/$space/task/$task"
+        params={{ space, task: ref }}
+        data-tip={address}
+        onClick={(event) => {
+          click(event, { kind, ref });
+        }}
+      >
+        {label ?? ref}
+      </Link>
+    );
+  }
+  if (kind === "page") {
+    return (
+      <PageLink page={{ ref, title: ref }} tip={address}>
+        {label ?? ref}
+      </PageLink>
+    );
+  }
+  const shown = kind === "project" ? (nodes.get(ref)?.title ?? address) : ref;
   return (
-    <a key={key} href={safe.href} target="_blank" rel={LINK_REL} data-tip={url}>
-      {text}
-    </a>
+    <WindowLink of={kind} value={ref} tip={address}>
+      {label ?? shown}
+    </WindowLink>
   );
 }
 
@@ -71,7 +162,7 @@ function inline(text: string, files: Files, key = "i", depth = 0): ReactNode[] {
       out.push(<strong key={k}>{inner(bold1 ?? bold2 ?? "")}</strong>);
     else if (em1 !== undefined || em2 !== undefined)
       out.push(<em key={k}>{inner(em1 ?? em2 ?? "")}</em>);
-    else if (bare !== undefined) out.push(link(bare, bare, k));
+    else if (bare !== undefined) out.push(link(undefined, bare, k));
     else out.push(whole);
     at = start + whole.length;
   }
