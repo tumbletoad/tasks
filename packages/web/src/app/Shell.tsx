@@ -117,7 +117,7 @@ export function Shell({ space }: { readonly space: string }) {
       now.enter();
       return;
     }
-    const inside = document.activeElement?.closest("[data-panel]") !== null;
+    const inside = (document.activeElement?.closest("aside[data-panel]") ?? null) !== null;
     now.moves.setOpen(false);
     if (inside && !reachList()) document.getElementById("main")?.focus();
   }, []);

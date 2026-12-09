@@ -185,19 +185,22 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   const t = useT();
   const { state, mode } = host;
   const body = useRef<HTMLDivElement>(null);
-  // Asked for the focus: the shown tab's heading takes it once it is drawn, or the strip.
+  // Asked for the focus: the shown tab's heading takes it once its task is drawn; an empty panel,
+  // or a task not drawn within a second, takes it itself.
   useEffect(() => {
     if (host.focusAsked === 0) return;
     let frames = 0;
     let frame = requestAnimationFrame(function find() {
-      const heading = body.current?.querySelector<HTMLElement>('[data-part="window-heading"]');
+      const within = body.current;
+      const heading = within?.querySelector<HTMLElement>('[data-part="window-heading"]');
       if (heading !== null && heading !== undefined) {
         heading.focus({ preventScroll: true });
         return;
       }
       frames += 1;
-      if (frames < 60) frame = requestAnimationFrame(find);
-      else body.current?.focus({ preventScroll: true });
+      const empty = within?.querySelector('[data-part="panel-empty"]') !== null;
+      if (frames < 60 && !empty) frame = requestAnimationFrame(find);
+      else within?.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
