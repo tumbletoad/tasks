@@ -2,46 +2,53 @@
 // A task a link inside it opens comes as a tab beside it; its header offers "Open as a window" where
 // a window offers "Open in the side panel"; the tabs close it, so it has no Close. A task that no
 // longer exists keeps its tab, which says so.
-import { useCallback, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { TaskRow } from "@ttasks/client/store";
 import type { Instance } from "@ttasks/contracts/runs";
 import { classes } from "../app/css.ts";
 import { useT } from "../i18n/intl.tsx";
 import type { RowActions } from "../row/actions.ts";
+import { priorityOf } from "../row/model.ts";
+import priorityCss from "../row/priority.module.css";
 import { useLive, useServes } from "../store/hooks.ts";
 import { useAgentApps } from "../task/follow.tsx";
 import { FollowedTaskWindow, useShownTask } from "../task/Tasks.tsx";
-import type { TaskRowRead } from "../task/useTaskRow.ts";
+import { useTaskRow } from "../task/useTaskRow.ts";
 import { frameClass } from "../window/Window.tsx";
-import { usePanel } from "./context.ts";
+import { usePanel, type BodyProps, type Item } from "./context.ts";
 import css from "./Panel.module.css";
-import type { PanelTab } from "./state.ts";
 
-const styles = classes(css, ["frame", "gone"]);
+const styles = classes(css, ["frame", "gone", "mark"]);
+const { cue } = classes(priorityCss, ["cue"]);
 const NO_INSTANCES: readonly Instance[] = [];
 
-/** Takes a tab's task out of the panel into a window over the page. */
-export function useUndock(): (task: Pick<TaskRow, "ref">) => void {
-  const { actions } = useShownTask();
-  const panel = usePanel();
-  return useCallback(
-    (task) => {
-      panel?.moves.close(task.ref);
-      actions.show(task, "window");
-    },
-    [actions, panel],
-  );
-}
+/** A task as its tab shows it: the check circle, its priority's ring and filled once done. */
+export const taskItem = (row: TaskRow): Item => ({
+  title: row.title,
+  row: row.id,
+  mark: (
+    <span
+      className={`${styles.mark} ${cue}`}
+      data-priority={priorityOf(row.priority)}
+      data-done={row.lifecycle !== "active" || undefined}
+      aria-hidden="true"
+    />
+  ),
+});
 
-export function PanelTask({ tab, read }: { readonly tab: PanelTab; readonly read: TaskRowRead }) {
+export function PanelTask({ tab, onRead, out }: BodyProps) {
   const t = useT();
   const state = useLive();
   const launches = useServes("launch/busy");
   const { busy, last, cannot } = useAgentApps();
   const { actions } = useShownTask();
   const panel = usePanel();
-  const undock = useUndock();
+  // Read as the window reads its own. One that became a routine the panel shows as one.
+  const read = useTaskRow(tab.ref);
   const { row } = read;
+  useEffect(() => {
+    onRead(row === undefined ? undefined : taskItem(row));
+  }, [row, onRead]);
 
   // Inside the panel a task followed by a link opens as a tab beside this one.
   const panelActions = useMemo<RowActions>(
@@ -49,17 +56,17 @@ export function PanelTask({ tab, read }: { readonly tab: PanelTab; readonly read
       ...actions,
       show: (task, how) => {
         if (how === "window" || panel === undefined) actions.show(task, how);
-        else panel.open({ ref: task.ref }, true);
+        else panel.open({ kind: "task", ref: task.ref, from: tab.ref }, true);
       },
       current: () => undefined,
     }),
-    [actions, panel],
+    [actions, panel, tab.ref],
   );
 
   if (read.gone || (row === undefined && read.unresolved === "failed")) {
     return (
       <p className={styles.gone} data-part="panel-gone">
-        {t(read.gone ? "panel.gone" : "panel.unread", { ref: tab.ref })}
+        {read.gone ? t("panel.gone", { name: tab.ref }) : t("panel.unread", { ref: tab.ref })}
       </p>
     );
   }
@@ -75,12 +82,7 @@ export function PanelTask({ tab, read }: { readonly tab: PanelTab; readonly read
         last={last}
         cannot={cannot}
         actions={panelActions}
-        move={{
-          to: "window",
-          go: () => {
-            undock(row);
-          },
-        }}
+        move={{ to: "window", go: out }}
       />
     </div>
   );

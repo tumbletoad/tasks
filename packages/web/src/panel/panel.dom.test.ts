@@ -13,19 +13,22 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a tab that is not a task's goes, one tab per task, the shown one among them, as many as were kept", () => {
+test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a tab of a kind the panel does not hold goes, one tab per reference, the shown one among them, as many as were kept", () => {
   browserKept.keep(
     "panel.sp_1",
     JSON.stringify({
       tabs: [
         { kind: "task", ref: "G-1", title: "Measure" },
         { kind: "task", ref: "G-1", title: "Twice" },
-        { kind: "page", ref: "G-9", title: "A page" },
+        { kind: "page", ref: "G-9", title: "A page", from: "G-1", pen: true },
+        { kind: "routine", ref: "G-4", title: "Water the plants", from: "../x", pen: "yes" },
+        { kind: "project", ref: "nd_7", title: "Garden" },
+        { kind: "view", ref: "today", title: "Today" },
         { kind: "task", ref: "../x", title: "Not a reference" },
         { kind: "task", ref: "G-2" },
         "G-3",
       ],
-      shown: "G-9",
+      shown: "today",
       open: true,
       wide: "yes",
     }),
@@ -33,6 +36,9 @@ test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a
   expect(readPanel("sp_1")).toEqual({
     tabs: [
       { kind: "task", ref: "G-1", title: "Measure" },
+      { kind: "page", ref: "G-9", title: "A page", from: "G-1", pen: true },
+      { kind: "routine", ref: "G-4", title: "Water the plants" },
+      { kind: "project", ref: "nd_7", title: "Garden" },
       { kind: "task", ref: "G-2", title: "G-2" },
     ],
     shown: "G-1",

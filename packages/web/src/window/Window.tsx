@@ -195,6 +195,68 @@ export interface WindowFrameProps {
   readonly headingLabel?: string;
 }
 
+/**
+ * A frame's header, the hairline under it: the way back when a link was followed, where the thing
+ * is, then its tools, its other place and Close. A page in the side panel stands under it too.
+ */
+export function FrameHead({
+  path,
+  pathRef,
+  back,
+  menu,
+  move,
+  onClose,
+}: Pick<WindowFrameProps, "path" | "back" | "menu" | "move" | "onClose"> & {
+  readonly pathRef?: RefObject<HTMLElement | null>;
+}) {
+  const t = useT();
+  return (
+    <header className={styles.head}>
+      {back === undefined ? null : (
+        <button type="button" className={styles.back} data-part="window-back" onClick={back.go}>
+          <ChevronIcon />
+          <span dir="auto">{back.label}</span>
+        </button>
+      )}
+      <nav
+        ref={pathRef}
+        className={styles.path}
+        aria-label={t("window.path")}
+        data-part="window-path"
+      >
+        {path}
+      </nav>
+      <div className={styles.tools} data-part="window-tools">
+        {menu === undefined ? null : <span className={styles.menu}>{menu}</span>}
+        {move === undefined ? null : (
+          <button
+            type="button"
+            className={styles.tool}
+            data-part={move.to === "panel" ? "window-dock" : "window-undock"}
+            aria-label={t(move.to === "panel" ? "panel.dock" : "panel.undock")}
+            data-tip={t(move.to === "panel" ? "panel.dock" : "panel.undock")}
+            onClick={move.go}
+          >
+            {move.to === "panel" ? <PanelIcon /> : <WindowIcon />}
+          </button>
+        )}
+        {onClose === undefined ? null : (
+          <button
+            type="button"
+            className={styles.tool}
+            data-part="window-close"
+            aria-label={t("window.close")}
+            data-tip={t("window.closeTip")}
+            onClick={onClose}
+          >
+            <CrossIcon />
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
 export function WindowFrame({
   path,
   back,
@@ -212,7 +274,6 @@ export function WindowFrame({
   start,
   headingLabel,
 }: WindowFrameProps) {
-  const t = useT();
   const head = useRef<HTMLHeadingElement>(null);
   // Back from a window its path opened (a project's): focus goes to the link followed, after the
   // heading took it as the window came.
@@ -241,49 +302,14 @@ export function WindowFrame({
           {nav}
         </div>
       )}
-      <header className={styles.head}>
-        {back === undefined ? null : (
-          <button type="button" className={styles.back} data-part="window-back" onClick={back.go}>
-            <ChevronIcon />
-            <span dir="auto">{back.label}</span>
-          </button>
-        )}
-        <nav
-          ref={pathOf}
-          className={styles.path}
-          aria-label={t("window.path")}
-          data-part="window-path"
-        >
-          {path}
-        </nav>
-        <div className={styles.tools} data-part="window-tools">
-          {menu === undefined ? null : <span className={styles.menu}>{menu}</span>}
-          {move === undefined ? null : (
-            <button
-              type="button"
-              className={styles.tool}
-              data-part={move.to === "panel" ? "window-dock" : "window-undock"}
-              aria-label={t(move.to === "panel" ? "panel.dock" : "panel.undock")}
-              data-tip={t(move.to === "panel" ? "panel.dock" : "panel.undock")}
-              onClick={move.go}
-            >
-              {move.to === "panel" ? <PanelIcon /> : <WindowIcon />}
-            </button>
-          )}
-          {onClose === undefined ? null : (
-            <button
-              type="button"
-              className={styles.tool}
-              data-part="window-close"
-              aria-label={t("window.close")}
-              data-tip={t("window.closeTip")}
-              onClick={onClose}
-            >
-              <CrossIcon />
-            </button>
-          )}
-        </div>
-      </header>
+      <FrameHead
+        path={path}
+        pathRef={pathOf}
+        back={back}
+        menu={menu}
+        move={move}
+        onClose={onClose}
+      />
       <div className={styles.title}>
         {lead === undefined ? null : <span data-lead="">{lead}</span>}
         <h2 ref={head} tabIndex={-1} data-part="window-heading" aria-label={headingLabel}>

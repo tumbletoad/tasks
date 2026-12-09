@@ -5,11 +5,9 @@
 // many more it holds, come with the window's read of the task (its trail), as an agent gets them:
 // the rest are in that level's Library. A page opened from here goes back to the same list with
 // the task's window open: the way back is this address, `?task=` included.
-import { Link } from "@tanstack/react-router";
-import { useContext, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ViewIcon } from "../app/Icons.tsx";
 import { classes } from "../app/css.ts";
-import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { SourceIcon } from "../row/icons.tsx";
 import { safeHref } from "../row/model.ts";
@@ -21,7 +19,7 @@ import css from "./Library.module.css";
 import { LibraryLink } from "./Library.tsx";
 import { taskLists, type Level } from "./lists.ts";
 import { NewPage } from "./NewPage.tsx";
-import { fromHere, noteFollowed, useFocusReturn } from "./parts.tsx";
+import { PageLink, useFocusReturn } from "./parts.tsx";
 
 const styles = classes(css, [
   "knowledge",
@@ -118,24 +116,12 @@ function KnownLines({
   readonly from: string;
 }) {
   const t = useT();
-  const { live } = useContext(Session);
-  const space = live.spaceId ?? "";
   return (
     <ul className={styles.kPages}>
       {known.links.map((row) => (
         <li key={row.ref}>
           {row.kind === undefined ? (
-            <Link
-              to="/s/$space/page/$ref"
-              params={{ space, ref: row.ref }}
-              state={() => ({ from: fromHere(from) })}
-              className={styles.kPage}
-              data-part="knowledge-link"
-              data-ref={row.ref}
-              onClick={(event) => {
-                noteFollowed(event.currentTarget);
-              }}
-            >
+            <PageLink page={row} from={from} className={styles.kPage} part="knowledge-link">
               <span className={styles.kIcon} role="img" aria-label={t("known.page")}>
                 <ViewIcon view="library" />
               </span>
@@ -146,7 +132,7 @@ function KnownLines({
               <span className={styles.kOn} dir="auto">
                 {t("known.on", { where: row.on })}
               </span>
-            </Link>
+            </PageLink>
           ) : (
             <SourceLine id={row.ref} kind={row.kind} title={row.title} url={row.url} />
           )}
@@ -176,27 +162,20 @@ function Pages({
   /** The name of where the person is: the page's way back. */
   readonly from: string;
 }) {
-  const { live } = useContext(Session);
-  const space = live.spaceId ?? "";
   return (
     <ul className={styles.kPages}>
       {pages.map((page) => (
         <li key={page.id}>
-          <Link
-            to="/s/$space/page/$ref"
-            params={{ space, ref: page.ref }}
-            state={() => ({ from: fromHere(from) })}
+          <PageLink
+            page={page}
+            from={from}
             className={styles.kPage}
-            data-part="knowledge-page"
-            data-ref={page.ref}
-            onClick={(event) => {
-              noteFollowed(event.currentTarget);
-            }}
-            {...(page.brief === "" ? {} : { "data-tip": page.brief })}
+            part="knowledge-page"
+            tip={page.brief === "" ? undefined : page.brief}
           >
             <span className={styles.ref}>{page.ref}</span>
             <span dir="auto">{page.title}</span>
-          </Link>
+          </PageLink>
         </li>
       ))}
     </ul>

@@ -15,7 +15,7 @@ Each page answers one question and reads in a few minutes. Read them in order th
 - [Add a task](./add-tasks.md): the New task field and its shortcuts.
 - [Today and the other views](./views.md): where each task shows, and why.
 - [Work on a task](./tasks.md): its window, notes, checking off, Undo and the Trash.
-- [Keep a task beside the list](./side-panel.md): the side panel and its tabs.
+- [Keep work beside the list](./side-panel.md): the side panel and its tabs.
 - [Search](./search.md): words and filters that find any task.
 - [Projects](./projects.md): projects inside projects, and a folder for each.
 - [Routines](./routines.md): tasks that come back on a schedule.

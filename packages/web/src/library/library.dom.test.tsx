@@ -733,6 +733,29 @@ describe("[A5.pages.web.page] a page's screen against the contract's examples", 
       base: AS_OF,
     });
   });
+
+  test("a save refused after the page moved, the pen open again there, keeps the words typed on as well as the refused ones", async () => {
+    const answer = Promise.withResolvers<unknown>();
+    const refuse = () => {
+      answer.reject(Object.assign(new Error(PAGE_CONFLICT_EXAMPLE.message), PAGE_CONFLICT_EXAMPLE));
+    };
+    written = () => answer.promise;
+    await mount(<PageScreen page={PAGE.ref} />);
+    await click(named("Edit the page"));
+    type(part("text-edit") as HTMLTextAreaElement, "First words");
+    press(part("text-edit"), "Enter", { ctrlKey: true });
+    await settle();
+    // The page moves while its save is on its way, and the person types on in its new place.
+    await mount(<PageScreen page={PAGE.ref} />);
+    if (part("text-edit") === null) await click(named("Edit the page"));
+    type(part("text-edit") as HTMLTextAreaElement, "First words, and more");
+    act(refuse);
+    await settle();
+
+    await mount(<PageScreen page={PAGE.ref} />);
+    expect((part("text-edit") as HTMLTextAreaElement | null)?.value).toBe("First words, and more");
+    expect(part("not-saved-value")?.textContent).toBe("First words");
+  });
 });
 
 describe("[A5.pages.web.trash] the pages in the Trash", () => {

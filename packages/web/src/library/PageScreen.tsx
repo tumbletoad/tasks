@@ -1,6 +1,8 @@
-// A page of the library on a screen of its own (`/s/:space/page/:ref`): its title and brief, who
-// changed it last and why, its versions, and its body, each text with its pen. The way back names
-// where the person came from, kept in the history entry; without one it is what holds the page.
+// A page of the library on a screen of its own (`/s/:space/page/:ref`), or in a tab of the side
+// panel: its title and brief, who changed it last and why, its versions, and its body, each text
+// with its pen. On its screen, the way back names where the person came from, kept in the history
+// entry; without one it is what holds the page. In the panel, the frame's header above it says
+// where it is (panel/kinds.tsx).
 //
 // The versions list opens under the line of the last change, a part at a time. Show puts one
 // version's words in place of the body, read-only, under a line with Restore and the way back to
@@ -314,7 +316,23 @@ function Versions({
   );
 }
 
-export function PageScreen({ page: ref }: { readonly page: string }) {
+/** The page on its screen: a page the person just made opens with its body's pen, once. */
+export function PageScreen({ page }: { readonly page: string }) {
+  const fresh = useRouterState({ select: (s) => s.location.state.pen === "body" });
+  return <PageView page={page} fresh={fresh} />;
+}
+
+export function PageView({
+  page: ref,
+  fresh,
+  inPanel = false,
+}: {
+  readonly page: string;
+  /** A page the person just made: its body's pen opens. */
+  readonly fresh: boolean;
+  /** In the side panel, under the frame's header: its path and reference are there. */
+  readonly inPanel?: boolean;
+}) {
   const t = useT();
   const say = useToast();
   const { api, live } = useContext(Session);
@@ -334,8 +352,6 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
   // Trash hides its pages without writing them, and only that task's Restore brings them back).
   const [trashed, setTrashed] = useState<"page" | "owner" | undefined>(undefined);
   const banner = useRef<HTMLParagraphElement>(null);
-  // A page the person just made opens with its body's pen, once.
-  const fresh = useRouterState({ select: (s) => s.location.state.pen === "body" });
   const [opening, setOpening] = useState(fresh);
   const again = useCallback(() => {
     setRound((n) => n + 1);
@@ -411,7 +427,8 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
   const place = useRef<number | undefined>(undefined);
   if (notices !== shownNotices.current) {
     shownNotices.current = notices;
-    if (window.scrollY > 0 && words.current !== null) {
+    // The panel keeps its own place: the window's scroll is the main view's.
+    if (!inPanel && window.scrollY > 0 && words.current !== null) {
       place.current = words.current.getBoundingClientRect().top;
     }
   }
@@ -427,7 +444,7 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
     focusWords.current = false;
     words.current?.focus({ preventScroll: true });
   }, [read]);
-  useTitle(page?.title ?? ref);
+  useTitle(inPanel ? undefined : (page?.title ?? ref));
   if (read === undefined) return null;
   if (typeof read === "object" && "inTrash" in read) {
     const { inTrash } = read;
@@ -507,10 +524,12 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
   const meta = changed(last.by, Date.parse(last.at));
   return (
     <article className={styles.screen} data-part="page">
-      <div className={styles.top}>
-        <Back page={view} row={row} />
-        <Crumb row={row} />
-      </div>
+      {inPanel ? null : (
+        <div className={styles.top}>
+          <Back page={view} row={row} />
+          <Crumb row={row} />
+        </div>
+      )}
       <header className={styles.head}>
         <Penned
           owner={view.id}
@@ -527,8 +546,8 @@ export function PageScreen({ page: ref }: { readonly page: string }) {
           onDone={again}
           view={(text, pen) => (
             <div className={styles.titleLine}>
-              <h1 className={styles.pageTitle}>
-                <span className={styles.ref}>{view.ref}</span>
+              <h1 className={styles.pageTitle} tabIndex={-1} data-part="page-heading">
+                {inPanel ? null : <span className={styles.ref}>{view.ref}</span>}
                 <span dir="auto">{text}</span>
               </h1>
               {pen}

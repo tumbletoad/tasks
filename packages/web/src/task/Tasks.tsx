@@ -42,7 +42,6 @@ import {
 import { WindowOverlay } from "../window/Window.tsx";
 import { behindNow } from "../window/history.ts";
 import { usePanel } from "../panel/context.ts";
-import { reachList } from "../list/reach.ts";
 import { askFor } from "./composer.ts";
 import { rowOfFacts } from "./detail.ts";
 import { FinishDialog } from "./FinishDialog.tsx";
@@ -118,11 +117,13 @@ function focusNear({ key, keys }: { key: string | undefined; keys: readonly stri
   }
 }
 
-/** Focus on a task's row in the list on screen, as a window's Close gives it; else on the list. */
-export function focusRowOf(id: string | undefined): void {
+/**
+ * Focus on a task's row in the list on screen, as a window's Close gives it, or the nearest one
+ * left; false when the list holds neither.
+ */
+export function focusRowOf(id: string | undefined): boolean {
   focusNear(rowsAround(id));
-  const at = document.activeElement;
-  if (at === null || at.closest("[data-list]") === null) reachList();
+  return document.activeElement?.closest("[data-list]") != null;
 }
 
 /** The task window with what the task's agents did, read while it is shown. */
@@ -395,7 +396,11 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
       const beside = panelNow.current;
       if (how === "panel" && beside !== undefined) {
         beside.open(
-          { ref: task.ref, ...("title" in task ? { title: task.title as string } : {}) },
+          {
+            kind: "task",
+            ref: task.ref,
+            ...("title" in task ? { title: task.title as string } : {}),
+          },
           false,
         );
         return;
@@ -722,7 +727,10 @@ function TaskWindowHost({ task: wantedRef, onExpand = nowhere, page, children }:
                     to: "panel" as const,
                     go: () => {
                       docked.current = true;
-                      panel.open(showingRow, true);
+                      panel.open(
+                        { kind: "task", ref: showingRow.ref, title: showingRow.title },
+                        true,
+                      );
                       closeWindow();
                     },
                   },

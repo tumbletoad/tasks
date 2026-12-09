@@ -412,8 +412,8 @@ lists only what is built; each section ends with its limits.
 - Words you typed and did not send stay in the browser, and are never deleted because their task is
   missing: those of a task that is gone are listed at the foot of the Trash.
 - A page left open moves to the new day by itself and keeps what you are typing.
-- What you type in a task in the side panel stays when you switch tabs, hide the panel, or move the
-  task between the panel and a window.
+- What you type in a task, a routine, a project or a page in the side panel stays when you switch
+  tabs, hide the panel, or move it to a window or the main view and back.
 - What you type in the top field, a search included, stays out of the page's address. A paste of
   more than a title loses no word.
 
@@ -428,8 +428,9 @@ lists only what is built; each section ends with its limits.
   it: that press does nothing, or acts on what moved there.
 - A file the space lost shows as not available; one that is not a picture says so only once you
   press it.
-- The side panel holds tasks only: a page or a project you open from a task in it opens in the main
-  view. Its tabs are kept in this browser, so another browser starts with none.
+- The side panel holds tasks, routines, projects and pages: a view or a project's screen you open
+  from it opens in the main view. Its tabs are kept in this browser, so another browser starts with
+  none.
 - On a layout that types a character on Ctrl+Alt+B or Ctrl+Alt+E (US-International types é on
   Ctrl+Alt+E), that key shows or maximises the panel only outside a text field: in one, it types.
   The panel's buttons work everywhere.
