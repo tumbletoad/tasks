@@ -77,11 +77,15 @@ const Beneath = createContext<((rows: readonly TaskRow[] | undefined) => void) |
   undefined,
 );
 
-/** The main view's list hands the window its rows, in their order, while it shows them. */
+/**
+ * The main view's list hands the window its rows, in their order, while it shows them. A list in
+ * the side panel passes none and leaves the main list's rows alone.
+ */
 export function useListBeneath(rows: readonly TaskRow[] | undefined): void {
   const tell = useContext(Beneath);
   // Before the page paints: the window's arrows come with its first frame, not one after.
   useLayoutEffect(() => {
+    if (rows === undefined) return undefined;
     tell?.(rows);
     return () => {
       tell?.(undefined);

@@ -553,6 +553,27 @@ test.describe("[A7.3.12.m5-06.e2e.walk] The window walks the list beneath it", (
     await expect(page).toHaveURL(`${world.origin}${address}`);
     await expect(page.locator(`main li[data-task="${last}"] [data-part="title"]`)).toBeFocused();
 
+    // Agents kept in the side panel beside the list: the window still walks the main list, and
+    // again once the panel is hidden.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('nav a[data-view="agents"]').click({ modifiers: ["ControlOrMeta"] });
+    await expect(page.locator('aside[data-panel] [data-part="panel-view"]')).toBeVisible({
+      timeout: SLOW_MS,
+    });
+    await page.locator(`main li[data-task="${first}"] [data-part="title"]`).click();
+    await at(first);
+    await expect(next(first)).toBeEnabled();
+    await page.keyboard.press("j");
+    await at(second);
+    await page.keyboard.press("Escape");
+    await expect(taskWindow(page, second)).toBeHidden();
+    await page.keyboard.press("ControlOrMeta+Alt+b");
+    await expect(page.locator("aside[data-panel]")).toBeHidden();
+    await page.locator(`main li[data-task="${first}"] [data-part="title"]`).click();
+    await at(first);
+    await page.keyboard.press("j");
+    await at(second);
+
     // A task the list beneath does not show (another project's, its address kept from before):
     // no arrows, and j stays where it is.
     await page.goto(`${world.origin}${address}?task=${elsewhere}`);
