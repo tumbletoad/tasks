@@ -35,6 +35,7 @@ import { useRoutineActions } from "../routine/actions.ts";
 import { RoutineItem } from "../routine/Routine.tsx";
 import { projectRoutines } from "../routine/model.ts";
 import { useRoutineWindow } from "../routine/address.ts";
+import routineCss from "../routine/Routine.module.css";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { PlacePicker } from "../task/PlacePicker.tsx";
 import { ArchivedLine, useArchive } from "./Archived.tsx";
@@ -60,12 +61,12 @@ const styles = classes(css, [
   "tab",
   "count",
   "line",
-  "routines",
   "bar",
   "add",
   "done",
   "acts",
 ]);
+const routineStyles = classes(routineCss, ["aligned", "alignedHead"]);
 
 /** A tab is current only on its own address: the task list's is not current under `/library`. */
 const EXACT = { exact: true, includeSearch: false } as const;
@@ -594,8 +595,8 @@ function ProjectRoutines({ project, clock }: { readonly project: string; readonl
   const routines = projectRoutines(state.nodes, state.routines.values(), project);
   if (routines.length === 0) return null;
   return (
-    <section data-part="project-routines">
-      <h2 className={styles.routines}>{t("project.routines")}</h2>
+    <section data-part="project-routines" className={routineStyles.aligned}>
+      <h2 className={routineStyles.alignedHead}>{t("project.routines")}</h2>
       {routines.map(({ routine, place }) => (
         <RoutineItem
           key={routine.id}

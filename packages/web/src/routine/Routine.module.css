@@ -319,7 +319,7 @@
   margin-top: 20px;
 }
 
-/* Routines among task rows (Today, Completed): their rows line up with the tasks', under a quiet
+/* Routines among task rows (Today, Completed, a project's screen): their rows line up with the tasks', under a quiet
    line like Focus's. */
 .aligned {
   padding-inline-start: 20px;

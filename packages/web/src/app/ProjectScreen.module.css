@@ -254,13 +254,6 @@
 }
 
 /* The quiet line above a project's routines, after its open tasks. */
-.routines {
-  margin: 20px 0 4px;
-  color: var(--k-muted);
-  font-size: 0.875em;
-  font-weight: 600;
-}
-
 /* The space's name heads its own page, as a project's heads its screen. */
 .spaceName {
   margin: 0 0 4px;
