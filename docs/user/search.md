@@ -1,12 +1,12 @@
 # Search
 
-Press `/` or Ctrl+K, or the **+** at the start of the New task field, and type. The field
-searches the whole space as you type: projects, open tasks, finished ones, and the pages and
-sources of the Library. A task whose notes hold the words says **In its notes**.
+Type in the field at the top of every view, or press `/` or Ctrl+K to get there. It searches the
+whole space as you type: projects, open tasks, finished ones, and the pages and sources of the
+Library. A task whose notes hold the words says **In its notes**.
 
-Press ↓ to go into the results, and Esc to close the search. **Add "…" as a task**, above the
-results, puts what you typed in New task, unless a draft is there already: press Enter there to add
-it.
+Press ↓ to go into the results, and Esc to go back to where you were. **Add "…" as a task**, above
+the results, opens the new task's window with what you typed. While a draft waits in the window,
+it puts what you typed in the quick add instead.
 
 ## Words
 

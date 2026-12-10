@@ -4,7 +4,7 @@
 // narrow. Pictures in Sumi and Washi. Made-up text.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
-import { atRest, eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { quickAdd, atRest, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 interface Added {
@@ -149,7 +149,7 @@ test.describe("[A7.toast.place.e2e] The toast says what happened and to what, wh
         await expect(window).toHaveCount(0);
 
         // A toast with nothing to take back.
-        const field = page.getByRole("textbox", { name: "New task" });
+        const field = await quickAdd(page);
         await field.fill(`Buy stamps (${tag} ${theme})`);
         await field.press("Enter");
         await expect(said(page)).toContainText("Added to");

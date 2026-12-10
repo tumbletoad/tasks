@@ -12,7 +12,7 @@ Each page answers one question and reads in a few minutes. Read them in order th
 
 ## Every day
 
-- [Add a task](./add-tasks.md): the New task field and its shortcuts.
+- [Add a task](./add-tasks.md): the new task's window, the quick add and its shortcuts.
 - [Today and the other views](./views.md): where each task shows, and why.
 - [Work on a task](./tasks.md): its window, notes, checking off, Undo and the Trash.
 - [Keep work beside the list](./side-panel.md): the side panel and its tabs.
