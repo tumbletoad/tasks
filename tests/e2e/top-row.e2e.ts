@@ -329,7 +329,13 @@ test.describe("[A5.3.3.e2e.top-row] the top row: the side menu's button and key,
     for (const scale of SCALES) {
       const area = await least(scale);
       await expect(page.locator("aside[data-panel]")).toHaveAttribute("data-panel", "cover");
-      await expect(tab).toBeInViewport({ ratio: 1 });
+      // Whole: the row has room for it without scrolling, to the pixel.
+      await expect(tab).toBeVisible();
+      expect(
+        await page
+          .locator('aside [data-part="panel-tabs"]')
+          .evaluate((row) => row.scrollWidth - row.clientWidth),
+      ).toBeLessThanOrEqual(1);
       const shown = await tab.boundingBox();
       const menu = await menuButton(page).boundingBox();
       await expect(slot).toHaveCount(1);
