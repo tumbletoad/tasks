@@ -681,7 +681,7 @@ describe("[A2.3.10.cli.space-words] what ttasks space says, and the ways it name
     // Not open: its row and why, never "Opened", and a failure to a script.
     const opened = await user(["space", "open", older]);
     expect(opened.code).toBe(1);
-    expect(opened.stdout).toMatch(/^Mira \(M\)  unavailable: not_authority /u);
+    expect(opened.stdout).toMatch(/^Mira \(M\) {2}unavailable: not_authority /u);
     expect(opened.stdout).toContain(`${CLI_NAME} space claim <folder>`);
     const json = await user(["space", "open", older, "--json"]);
     expect(json.code).toBe(1);
