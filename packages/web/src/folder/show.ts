@@ -16,11 +16,11 @@ export function useShowFolder(): (owner: string) => void {
     (owner: string) => {
       api.showFolder(owner).then(
         ({ opened, machine }) => {
-          say(t("row.folderShown", { machine: machine ?? "", opened: opened ? "yes" : "no" }));
+          say(t("folder.shown", { machine: machine ?? "", opened: opened ? "yes" : "no" }));
         },
         (error: unknown) => {
           if (live.failed(error)) return;
-          say(t("row.folderNotShown", { reason: folderRefusal(error)?.reason ?? "other" }));
+          say(t("folder.notShown", { reason: folderRefusal(error)?.reason ?? "other" }));
         },
       );
     },

@@ -1,5 +1,5 @@
 // The task's tools in its window's header, before its menu: Open in an agent app with the menu of
-// the others beside it, Copy the prompt, and Open the folder in the file manager. Open and Copy
+// the others beside it, Copy the prompt, and Open folder. Open and Copy
 // take the task alone: what the composer holds stays there.
 //
 // Open is the agent the task last used for it, else the one the space last used here, else the
@@ -15,7 +15,7 @@ import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { ariaKeys, isMac, keysOf } from "../keys/keymap.ts";
 import type { RowActions } from "../row/actions.ts";
-import { CopyIcon, FolderOpenIcon } from "../row/icons.tsx";
+import { CopyIcon, FolderIcon } from "../row/icons.tsx";
 import {
   agentFor,
   openers,
@@ -222,13 +222,13 @@ export function TaskTools({
           type="button"
           className={toolClass}
           data-part="show-folder"
-          aria-label={t("place.show")}
-          data-tip={t("place.show")}
+          aria-label={t("folder.open")}
+          data-tip={t("folder.open")}
           onClick={() => {
             actions.folder(task);
           }}
         >
-          <FolderOpenIcon />
+          <FolderIcon />
         </button>
       ) : null}
     </>
