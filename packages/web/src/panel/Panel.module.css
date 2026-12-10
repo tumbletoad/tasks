@@ -47,13 +47,13 @@
   display: flex;
   flex: none;
   height: var(--k-top);
-  padding-inline: 12px calc(32px + var(--k-slot) + var(--k-room-end));
+  padding-inline-end: calc(32px + var(--k-slot) + var(--k-room-end));
   border-bottom: 1px solid var(--k-line);
 }
 
 /* In the view's place the start group may stand over the row's start too. */
 .panel[data-panel="cover"] .head {
-  padding-inline-start: max(12px, var(--k-row-start));
+  padding-inline-start: max(0px, var(--k-row-start) - 12px);
 }
 
 /* The tabs: one line of text, scrolled sideways when they do not fit. */
@@ -61,6 +61,8 @@
   display: flex;
   gap: 4px;
   min-width: 0;
+  padding-inline-start: 12px;
+  scroll-padding-inline: 12px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -69,9 +71,11 @@
 .tab {
   position: relative;
   display: flex;
-  flex: none;
+  /* Tabs narrow to share the row before it scrolls. */
+  flex: 0 1 auto;
   align-items: center;
   /* Wide enough to tell two tasks apart, never so wide that one tab fills the strip. */
+  min-width: 96px;
   max-width: 220px;
   color: var(--k-muted);
   transition: color var(--k-quick) var(--k-quick-ease);
