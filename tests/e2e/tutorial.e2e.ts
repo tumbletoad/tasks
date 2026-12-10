@@ -197,6 +197,8 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await page.keyboard.press("Enter");
     const updates = window.getByRole("list", { name: named(windowStep, "Updates") });
     await expect(updates).toContainText("My first note");
+    // The person reads the name the step gives over the window's lines.
+    await expect(window.locator("p", { hasText: /^Updates$/ })).toBeVisible();
     await pictures(page, fresh, "tutorial-step");
     await page.keyboard.press("Escape");
 

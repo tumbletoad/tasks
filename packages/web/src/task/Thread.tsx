@@ -42,6 +42,7 @@ import { KeptWords, LOG_MAX, Pen, TextEditor, useEditing, useSaved } from "./Tex
 
 const styles = classes(css, [
   "line",
+  "label",
   "thread",
   "earlier",
   "entry",
@@ -535,11 +536,23 @@ export function Thread({
       {t("thread.runsFailed")}
     </p>
   );
+  // The name the tutorial and the docs give this part of a window, in sight as its other parts' are.
+  const label = (
+    <p className={styles.label} aria-hidden="true">
+      {t("thread.label")}
+    </p>
+  );
   if (lines.length === 0 && !older) {
-    return runsFailed ? failedRuns : <p className={styles.line}>{t("thread.empty")}</p>;
+    return (
+      <>
+        {label}
+        {runsFailed ? failedRuns : <p className={styles.line}>{t("thread.empty")}</p>}
+      </>
+    );
   }
   return (
     <>
+      {label}
       {runsFailed ? failedRuns : null}
       {older && olderFailed ? (
         <p className={styles.line} role="status">
