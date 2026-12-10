@@ -189,7 +189,7 @@ const refs = (answer: Answer | undefined): string[] =>
 
 describe("[S2.replay.search] search by words and the filters a person and an agent use most", () => {
   test(
-    "words, OR and a negation; status, due, area and project, alone and together; the Inbox, the star, id: and has:questions; a finished task by scope",
+    "words, OR and a negation; status, due, area and project, alone and together; New and the Inbox, the star, id: and has:questions; a finished task by scope",
     async () => {
       const search = (q: string, more: Record<string, unknown> = {}): Step => ({
         op: "task.search",
@@ -229,6 +229,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
           input: { task: "{b}", set: { status: "blocked", inbox: true } },
           base: true,
         },
+        { op: "task.update", input: { task: "{c}", set: { status: "review" } }, base: true },
         {
           op: "entry.add",
           input: { task: "{a}", kind: "note", text: "Ask about the photo booth" },
@@ -244,6 +245,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         search("project:Home is:focus"),
         search("status:blocked due<2026-12-05"),
         search("is:new"),
+        search("is:inbox"),
         search("is:focus"),
         search("id:{a}"),
         search("bank -photo"),
@@ -258,7 +260,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
       expect(got.map((a) => a.code ?? a.status)).toEqual(got.map(() => "ok"));
       const ref = refsOf(got, steps);
       const [a, b, c] = ["a", "b", "c"].map((name) => ref.get(name) ?? name);
-      const found = got.slice(7).map((answer) => refs(answer).sort());
+      const found = got.slice(8).map((answer) => refs(answer).sort());
       expect(found).toEqual([
         [a],
         [a, b].sort(),
@@ -269,6 +271,7 @@ describe("[S2.replay.search] search by words and the filters a person and an age
         [c],
         [b],
         [b],
+        [b, c].sort(),
         [c],
         [a],
         [c],

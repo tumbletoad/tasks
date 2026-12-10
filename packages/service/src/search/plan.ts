@@ -437,6 +437,9 @@ function filterCondition(term: FilterTerm, ctx: PlanContext, b: Binder): string 
       switch (value) {
         case "new":
           return "t.inbox = 1";
+        case "inbox":
+          // What the page's Inbox holds: New tasks, and the tasks in Review.
+          return "t.lifecycle = 'active' AND (t.inbox = 1 OR t.status = 'review')";
         case "focus":
           // Starred for today or a day before, as the Focus view shows it.
           return `t.focus_on IS NOT NULL AND t.focus_on <= ${b.bind(ctx.today)}`;

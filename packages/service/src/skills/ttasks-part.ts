@@ -238,7 +238,7 @@ const library = (s: Say): string[] => [
 
 /** Organizing: one kind of project at any depth, named by its path. */
 const organizing = (s: Say): string[] => [
-  `- New tasks, which wait for the user to sort them: ${s.new}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}.`,
+  `- New tasks: ${s.new}. Projects at any depth, each with its path and open tasks: ${s.list}; path lists one project and all under it; ${s.archived}.`,
   `- The same work elsewhere: ${s.search} the task's title words first; project:<path> keeps it to one project and all under it.`,
   `- While sorting, use ${s.addEntry} only for what the user must know.`,
   s.filing,

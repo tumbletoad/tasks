@@ -84,7 +84,7 @@ describe("[A3.5.search.parser] the query language", () => {
     expect(refusal(() => parseQuery("-projects:portal")).hint).toBe("Did you mean project?");
     expect(refusal(() => parseQuery("stat:open")).hint).toBe("Did you mean status?");
     expect(refusal(() => parseQuery("is:nwe")).hint).toBe(
-      "Did you mean new? is: takes new, focus, overdue, bound, completed, archived, unwrapped.",
+      "Did you mean new? is: takes new, inbox, focus, overdue, bound, completed, archived, unwrapped.",
     );
   });
 

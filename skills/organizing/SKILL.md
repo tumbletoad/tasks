@@ -8,7 +8,8 @@ description: Use when you sort New tasks or shape projects, and to decide where 
 Projects at the top are the lasting parts of the user's life and work. A project inside one is a
 piece of work with an end.
 
-- File a task where the user would look for it. Prefer a project that exists over a new one.
+- File New tasks where the user would look for them; leave tasks in Review to the user. Prefer a
+  project that exists over a new one.
 - Make a project only for work with several tasks and an end. When no project fits, leave the
   task New and tell the user which project you would add.
 - When a task is the same work as another active task, say so to the user and change neither.

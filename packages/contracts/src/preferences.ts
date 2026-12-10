@@ -73,6 +73,8 @@ export const PREFERENCE_VALUE_BYTES = 16 * 1024;
 
 /** A status key, as the writer checks `tasks.status`. */
 const STATUS_KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
+/** A space's statuses until it names its own, in the order every list shows them. */
+export const DEFAULT_STATUSES = ["open", "review", "blocked", "backlog"] as const;
 /**
  * The longest level name a space holds, and so the longest a task's effort takes. An earlier build
  * let a person set names this long and a space keeps them; a name set anew is EFFORT_NAME_MAX.
@@ -179,7 +181,7 @@ export const PREFERENCES: readonly PreferenceSpec[] = [
       max: 20,
       unique: "self",
     },
-    default: ["open", "review", "blocked", "backlog"],
+    default: [...DEFAULT_STATUSES],
     writers: ["human", "agent"],
     summary: "The status keys a task may take, in their order",
   }),

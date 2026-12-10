@@ -5,7 +5,12 @@
 // this machine's settings, are read in packages/web/src/store/messages.ts.
 //
 // Rows are the service's compact rows: a field that is null in the space is absent.
-import { EFFORT_LEVELS, effortLevels, type EffortLevel } from "@ttasks/contracts/preferences";
+import {
+  DEFAULT_STATUSES,
+  EFFORT_LEVELS,
+  effortLevels,
+  type EffortLevel,
+} from "@ttasks/contracts/preferences";
 import {
   FINAL_RUN_STATES,
   ROUTINE_RETRIED,
@@ -403,7 +408,7 @@ const FIXED: Readonly<Record<string, Scales["effortsFixed"]>> = {
 
 /** A space's scales until its preferences say otherwise (`tasks.statuses`, `tasks.effort_scale`). */
 export const DEFAULT_SCALES: Scales = {
-  statuses: ["open", "review", "blocked", "backlog"],
+  statuses: DEFAULT_STATUSES,
   efforts: EFFORT_LEVELS,
 };
 

@@ -29,7 +29,7 @@ A filter narrows the search. Put it beside words or alone.
 | `project:garden` | Tasks in that project and every project inside it. `project:home/garden` names a path. |
 | `p:1`, `p<=2` | That priority, or higher. |
 | `due<7d`, `due:today`, `due:none` | Due within seven days (late ones too), today, or without a date. |
-| `is:overdue`, `is:new`, `is:completed` | Late tasks, New tasks that wait to be sorted, finished tasks. |
+| `is:overdue`, `is:new`, `is:inbox`, `is:completed` | Late tasks, New tasks, what the Inbox shows (New tasks and those in Review), finished tasks. |
 | `has:questions`, `has:notes` | Tasks with a question in their log, answered or not, or with notes. The questions that still wait for you are in the Agents view. |
 | `effort:s` | That effort level. |
 | `sort:effort` | The smallest work first. `sort:-effort` puts the largest first. |

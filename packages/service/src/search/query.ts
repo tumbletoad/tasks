@@ -69,6 +69,7 @@ export type Sort = (typeof SORT_VALUES)[number];
 
 const IS_VALUES = [
   "new",
+  "inbox",
   "focus",
   "overdue",
   "bound",
