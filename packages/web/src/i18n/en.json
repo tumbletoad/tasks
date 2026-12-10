@@ -1569,6 +1569,7 @@
   "routine.who": "Who does it",
   "routine.whoYou": "You",
   "routine.whoAgent": "An agent",
+  "routine.newAgentMissing": "The agent chosen is not set up on this computer: choose another, or You.",
   "routine.modelGone": "{agent} no longer offers {model}: its runs use the default model until you choose another.",
   "routine.words": "What the agent does each time",
   "routine.editWords": "Edit what the agent does",

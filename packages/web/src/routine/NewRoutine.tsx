@@ -108,9 +108,11 @@ export function NewRoutine({
     keepDraft(space, next);
   };
   const agents = runners(instances);
-  // The agent chosen, or the first one when the one kept for the draft is not here any more.
-  const agent = who === "" ? undefined : (agents.find((a) => a.key === who) ?? agents[0]);
-  const run = agent === undefined ? undefined : routineRunChoice(agent, choice);
+  const agent = agents.find((a) => a.key === who);
+  // A kept draft's agent that is not here any more: the person picks another, or You.
+  const missing = who !== "" && agent === undefined;
+  const shown = agent ?? (missing ? agents[0] : undefined);
+  const run = shown === undefined ? undefined : routineRunChoice(shown, choice);
   // One save at a time: a second press while it is on its way does nothing.
   const [saving, setSaving] = useState(false);
   const rule = parseRepeat(words, clock.today);
@@ -130,7 +132,10 @@ export function NewRoutine({
     );
   }
   const ready =
-    title.trim() !== "" && rule !== undefined && (run === undefined || task.trim() !== "");
+    title.trim() !== "" &&
+    rule !== undefined &&
+    !missing &&
+    (agent === undefined || task.trim() !== "");
   return (
     <form
       className={styles.form}
@@ -139,10 +144,9 @@ export function NewRoutine({
         event.preventDefault();
         if (!ready || saving) return;
         setSaving(true);
+        // The choice as kept: a list of models not known yet strips nothing of it.
         const doer =
-          run === undefined
-            ? undefined
-            : { key: run.instance.key, words: task.trim(), choice: keptChoice(run) };
+          agent === undefined ? undefined : { key: agent.key, words: task.trim(), choice };
         void onMake(title.trim(), formatRule(rule), doer).then((made) => {
           setSaving(false);
           if (!made) return;
@@ -187,12 +191,12 @@ export function NewRoutine({
             ? t("routine.notASchedule")
             : scheduleWords(rule, { t, list, locale: clock.locale })}
       </p>
-      {agents.length === 0 ? null : (
+      {agents.length === 0 && !missing ? null : (
         <select
           className={styles.field}
           data-part="routine-new-who"
           aria-label={t("routine.who")}
-          value={run === undefined ? "" : "agent"}
+          value={who === "" ? "" : "agent"}
           onChange={(event) => {
             change({ who: event.target.value === "" ? "" : (agents[0]?.key ?? ""), choice: {} });
           }}
@@ -201,7 +205,7 @@ export function NewRoutine({
           <option value="agent">{t("routine.whoAgent")}</option>
         </select>
       )}
-      {run === undefined ? null : (
+      {who === "" ? null : (
         <div className={`${styles.field} ${styles.ask}`}>
           <textarea
             className={styles.askWords}
@@ -214,13 +218,21 @@ export function NewRoutine({
               change({ task: event.target.value });
             }}
           />
-          <AgentPicker
-            list={agents}
-            choice={run}
-            onChoose={(next) => {
-              change({ who: next.instance.key, choice: keptChoice(next) });
-            }}
-          />
+          {missing ? (
+            <p className={`${styles.preview} ${styles.late}`} data-part="routine-new-missing">
+              {t("routine.newAgentMissing")}
+            </p>
+          ) : null}
+          {run === undefined ? null : (
+            <AgentPicker
+              below
+              list={agents}
+              choice={run}
+              onChoose={(next) => {
+                change({ who: next.instance.key, choice: keptChoice(next) });
+              }}
+            />
+          )}
         </div>
       )}
       <div className={styles.actions}>

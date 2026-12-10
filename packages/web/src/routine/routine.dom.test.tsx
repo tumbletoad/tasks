@@ -21,6 +21,7 @@ import { areaNode, nodesOf, projectNode, TEST_SPACE, treeOf } from "@ttasks/clie
 import { areaSlots } from "@ttasks/client/today";
 import { projectRoutines, routinePlace } from "./model.ts";
 import { promptField } from "../../test/prompt-field.ts";
+import { tabKept } from "../kept.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -961,6 +962,76 @@ describe("[A5.routines.web.choice] an agent's routine chooses its model and acce
           words: "Read my new mail and add a task for what needs me.",
           choice: { model: "model-small" },
         },
+      },
+    ]);
+  });
+
+  test("a kept form whose agent is gone waits for another or You, and Make sends the choice as kept", async () => {
+    const space = "sp_0123456789abcdefghjkmnpqrs";
+    const made: unknown[] = [];
+    const form = (key: string, instances: readonly (typeof CODEX)[]) => {
+      act(() => {
+        root.render(
+          <I18n>
+            <NewRoutine
+              key={key}
+              space={space}
+              clock={CLOCK}
+              instances={instances}
+              onMake={(_title, _rule, agent) => {
+                made.push(agent);
+                return Promise.resolve(true);
+              }}
+            />
+          </I18n>,
+        );
+      });
+    };
+    const kept = (who: string) => {
+      tabKept.keep(
+        `routine.${space}`,
+        JSON.stringify({
+          title: "Read the mail",
+          words: "weekdays at 8",
+          who,
+          task: "Read my new mail.",
+          choice: { model: "model-small", options: { fast: true } },
+        }),
+      );
+    };
+    const save = () => container.querySelector<HTMLButtonElement>('[data-part="routine-new-save"]');
+    const make = () =>
+      act(async () => {
+        save()?.click();
+        await Promise.resolve();
+      });
+
+    kept("codex-old");
+    form("gone", [CODEX]);
+    expect(container.querySelector('[data-part="routine-new-missing"]')?.textContent).toBe(
+      "The agent chosen is not set up on this computer: choose another, or You.",
+    );
+    expect(
+      container.querySelector<HTMLTextAreaElement>('[data-part="routine-new-words"]')?.value,
+    ).toBe("Read my new mail.");
+    expect(save()?.disabled).toBe(true);
+    await pickModel("model-large");
+    expect(container.querySelector('[data-part="routine-new-missing"]')).toBeNull();
+    await make();
+    expect(made).toEqual([
+      { key: "codex-work", words: "Read my new mail.", choice: { model: "model-large" } },
+    ]);
+
+    // Its models not known yet, the agent's chip shows no Fast, and Make still sends it.
+    made.length = 0;
+    kept("codex-work");
+    form("unknown", [{ ...CODEX, models: undefined } as unknown as typeof CODEX]);
+    await make();
+    expect(made).toEqual([
+      {
+        key: "codex-work",
+        words: "Read my new mail.",
+        choice: { model: "model-small", options: { fast: true } },
       },
     ]);
   });
