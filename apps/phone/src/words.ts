@@ -104,6 +104,9 @@ export const WORDS = {
   close: "Close",
   brief: "Brief",
   description: "Description",
+  /** A file a text names without a label. */
+  picture: "picture",
+  file: "file",
   thread: "Notes and log",
   knowledge: "Knowledge",
   // A task's steps, in the page's word for them.
