@@ -51,7 +51,6 @@ import { keptRows, type KeptRows } from "./setup-rows.ts";
 import { installedTasks } from "./harness.ts";
 
 const SLOW = 120_000;
-const SPACE = "sp_3z8sm956jp8dajmtsar5kx026c";
 const windows = process.platform === "win32";
 /** Root ignores a file's mode: the rows that need an unwritable file cannot be made. */
 const root = process.getuid?.() === 0;
@@ -174,8 +173,8 @@ async function viewOf(w: World, a: Adapter): Promise<HomeView> {
 
 async function apply(w: World, a: Adapter) {
   const view = await viewOf(w, a);
-  const [item] = planOf(w.input, [view], SPACE);
-  return applyHome(w.input, view, SPACE, w.rows, item?.change);
+  const [item] = planOf(w.input, [view]);
+  return applyHome(w.input, view, w.rows, item?.change);
 }
 
 async function remove(w: World, a: Adapter) {
@@ -208,7 +207,7 @@ function entryIn(a: Adapter, file: string): unknown {
 function expectedEntry(w: World, a: Adapter, instance: string): Record<string, unknown> {
   const entry = {
     command: w.input.tasks,
-    args: ["mcp", "--space", SPACE, "--instance", instance, "--app", a.app],
+    args: ["mcp", "--instance", instance, "--app", a.app],
   };
   return a.format === "toml"
     ? { ...entry, env_vars: [envVar("TICKET")], startup_timeout_sec: 20 }
@@ -323,8 +322,8 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
           );
         });
         const view = await viewOf(w, a);
-        const [item] = planOf(w.input, [view], SPACE);
-        expect((await applyHome(w.input, view, SPACE, rows, item?.change)).result).toBe("applied");
+        const [item] = planOf(w.input, [view]);
+        expect((await applyHome(w.input, view, rows, item?.change)).result).toBe("applied");
         expect(readRecords(w.input.stateDir)).toMatchObject([
           { state: "applied", grant: rows.live[0]?.grant },
         ]);
@@ -450,9 +449,9 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
             writeFileSync(file, saved);
           });
           const view = await viewOf(w, a);
-          const [item] = planOf(w.input, [view], SPACE);
+          const [item] = planOf(w.input, [view]);
           const what = `${a.app}: a save that ${save}`;
-          expect(await applyHome(w.input, view, SPACE, rows, item?.change), what).toMatchObject({
+          expect(await applyHome(w.input, view, rows, item?.change), what).toMatchObject({
             result: "failed",
             reason: "changed_meanwhile",
             access: "off",
@@ -498,10 +497,8 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
             if (armed && verb === "grant" && event === "a save during the grant") change();
           });
           const first = await viewOf(w, a);
-          const [item] = planOf(w.input, [first], SPACE);
-          expect((await applyHome(w.input, first, SPACE, rows, item?.change)).result).toBe(
-            "applied",
-          );
+          const [item] = planOf(w.input, [first]);
+          expect((await applyHome(w.input, first, rows, item?.change)).result).toBe("applied");
           // The "off until asked" row: registered, and its access gone.
           await rows.revoke(first.home);
           const view = await viewOf(w, a);
@@ -516,7 +513,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
             event === "the record cannot be written" ? unwritable(recordPath(w)) : null;
           let outcome;
           try {
-            outcome = await applyHome(w.input, view, "", rows);
+            outcome = await applyHome(w.input, view, rows);
           } finally {
             restore?.();
           }
@@ -553,10 +550,10 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         seed(file, a.format === "json" ? "{}\n" : 'model = "m"\n');
         const before = readFileSync(file);
         const view = await viewOf(w, a);
-        const [item] = planOf(w.input, [view], SPACE);
+        const [item] = planOf(w.input, [view]);
         // A scanner holds the just-written file: the first open after it is in place fails once.
         const outcome = await failingReadAfterWrite(file, () =>
-          applyHome(w.input, view, SPACE, w.rows, item?.change),
+          applyHome(w.input, view, w.rows, item?.change),
         );
         expect(outcome, a.app).toMatchObject({
           result: "failed",
@@ -588,10 +585,10 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
           const file = a.file(w);
           seed(file, a.format === "json" ? '{"k": 1}\n' : "k = 1\n");
           const view = await viewOf(w, a);
-          const [item] = planOf(w.input, [view], SPACE);
+          const [item] = planOf(w.input, [view]);
           if (newer === null) rmSync(file);
           else writeFileSync(file, newer);
-          return { w, file, outcome: await applyHome(w.input, view, SPACE, w.rows, item?.change) };
+          return { w, file, outcome: await applyHome(w.input, view, w.rows, item?.change) };
         };
         // The apps save their own settings into the file while they run: the entry joins them.
         const saved = await later(a.format === "json" ? '{"k": 2}\n' : "k = 2\n");
@@ -733,7 +730,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         const restore = unwritable(file);
         try {
           const view = await viewOf(w, a);
-          expect(planOf(w.input, [view], SPACE)[0]?.change, a.app).toBe("read_only");
+          expect(planOf(w.input, [view])[0]?.change, a.app).toBe("read_only");
           expect(await apply(w, a), a.app).toMatchObject({
             result: "left",
             reason: "read_only",
@@ -789,7 +786,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         for (const granted of [false, true]) {
           writeFileSync(file, withEntry);
           await w.rows.revoke((await viewOf(w, a)).home);
-          if (granted) await w.rows.grant((await viewOf(w, a)).home, SPACE);
+          if (granted) await w.rows.grant((await viewOf(w, a)).home);
           writeRecords(w.input.stateDir, [
             { ...record, state: "applying", gives_access: true, grant: null },
           ]);
@@ -807,7 +804,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         // The same in an apply that found the access live and attached to it: the entry comes out,
         // and the access it did not give stays.
         writeFileSync(file, withEntry);
-        await w.rows.grant((await viewOf(w, a)).home, SPACE);
+        await w.rows.grant((await viewOf(w, a)).home);
         writeRecords(w.input.stateDir, [
           { ...record, state: "applying", gives_access: false, grant: null },
         ]);
@@ -878,17 +875,17 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         // The service is gone once it refused the row: it confirms nothing after that.
         w.rows.refuse = { grant: "grant_failed", revoke: true };
         const view = await viewOf(w, a);
-        const [item] = planOf(w.input, [view], SPACE);
+        const [item] = planOf(w.input, [view]);
         const rows: Access = {
           read: (home) => w.rows.read(home),
           revoke: (home) => w.rows.revoke(home),
-          grant: (home, space) => {
+          grant: (home) => {
             w.rows.refuse.read = true;
-            return w.rows.grant(home, space);
+            return w.rows.grant(home);
           },
         };
         // Nothing claims the entry went: it stays, and the outcome says so.
-        expect(await applyHome(w.input, view, SPACE, rows, item?.change), a.app).toMatchObject({
+        expect(await applyHome(w.input, view, rows, item?.change), a.app).toMatchObject({
           result: "failed",
           reason: "grant_failed",
           access: "unknown",
@@ -922,9 +919,9 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         });
         rows.refuse.grant = "grant_failed";
         const view = await viewOf(w, a);
-        const [item] = planOf(w.input, [view], SPACE);
+        const [item] = planOf(w.input, [view]);
         try {
-          expect(await applyHome(w.input, view, SPACE, rows, item?.change), a.app).toMatchObject({
+          expect(await applyHome(w.input, view, rows, item?.change), a.app).toMatchObject({
             result: "failed",
             reason: "grant_failed",
             access: "off",
@@ -1101,10 +1098,7 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         const before = readFileSync(file);
         // A home that only the service's row still names, as after its folder was renamed.
         const gone = join(w.home, ".codex-gone");
-        await w.rows.grant(
-          { ...selected, app: "codex", home: gone, instance: "codex-gone" },
-          SPACE,
-        );
+        await w.rows.grant({ ...selected, app: "codex", home: gone, instance: "codex-gone" });
         const input: SetupInput = {
           ...w.input,
           rows: w.rows.live.map(({ app, home, instance }) => ({ app, home, instance })),
@@ -1118,8 +1112,8 @@ describe("[A3.3.13.setup.fixtures] agent setup's fixture table: each file and ev
         const rowOnly = views.find((v) => v.home.home === gone);
         if (view === undefined || rowOnly === undefined) throw new Error(`no ${a.app} home`);
         // Nothing is turned on.
-        expect(planOf(input, [view], SPACE)[0]?.change, a.app).toBeUndefined();
-        expect(await applyHome(input, view, SPACE, w.rows), a.app).toMatchObject({
+        expect(planOf(input, [view])[0]?.change, a.app).toBeUndefined();
+        expect(await applyHome(input, view, w.rows), a.app).toMatchObject({
           result: "left",
           reason: "record_unreadable",
         });
@@ -1417,14 +1411,9 @@ async function filesOf(w: World, input: SetupInput = live(w)): Promise<HomeView[
   );
 }
 
-/** Turns the default home on from `space`: each of its files as its answer offers. */
-async function turnOn(
-  w: World,
-  rows: Access = w.rows,
-  input: SetupInput = live(w),
-  space: string = SPACE,
-) {
-  return applyFiles(input, planOf(input, await filesOf(w, input), space), space, rows);
+/** Turns the default home on: each of its files as its answer offers. */
+async function turnOn(w: World, rows: Access = w.rows, input: SetupInput = live(w)) {
+  return applyFiles(input, planOf(input, await filesOf(w, input)), rows);
 }
 
 /** Turns the default home off. */
@@ -1448,7 +1437,7 @@ const dropRecordOf = (w: World, file: string) => {
 async function answers(w: World, input: SetupInput = live(w)) {
   return (await filesOf(w, input)).map((v) => ({
     file: v.home.file,
-    answer: toolsOf(input, v, ""),
+    answer: toolsOf(input, v),
   }));
 }
 
@@ -1625,9 +1614,9 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
       seed(two.plain, "{}\n");
       seed(two.inner, "{}\n");
       const input = live(v);
-      const items = planOf(input, await filesOf(v, input), SPACE);
+      const items = planOf(input, await filesOf(v, input));
       rmSync(two.inner);
-      expect(await applyFiles(input, items, SPACE, v.rows)).toMatchObject([
+      expect(await applyFiles(input, items, v.rows)).toMatchObject([
         { result: "applied", access: "on" },
         { result: "failed", reason: "changed_meanwhile", access: "on" },
       ]);
@@ -1679,12 +1668,12 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
       const restore = unwritable(inner);
       try {
         const input = live(w);
-        const items = planOf(input, await filesOf(w, input), SPACE);
+        const items = planOf(input, await filesOf(w, input));
         expect(items.map((i) => (typeof i.change === "string" ? i.change : "write"))).toEqual([
           "write",
           "read_only",
         ]);
-        expect(await applyFiles(input, items, SPACE, w.rows)).toMatchObject([
+        expect(await applyFiles(input, items, w.rows)).toMatchObject([
           { result: "applied", access: "on" },
           { result: "left", reason: "read_only", access: "on" },
         ]);
@@ -1819,7 +1808,7 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
       seed(plain, "{}\n");
       const [view] = await filesOf(w);
       if (view === undefined) throw new Error("no default home");
-      expect(toolsOf(live(w), view, "")).toMatchObject({ why: "missing", on: "add" });
+      expect(toolsOf(live(w), view)).toMatchObject({ why: "missing", on: "add" });
       w.rows.asked.length = 0;
       // A change right after the write, before setup reads its entry back.
       const out = await afterPlaced(
@@ -1872,7 +1861,7 @@ describe("[A3.3.13.setup.home-files] Each settings file of a home by itself: Cla
   );
 
   test(
-    "the home's space and instance are its live row's: a file whose record names another instance is not counted as on, and Off cleans it",
+    "the home's instance is its live row's: a file whose record names another instance is not counted as on, and Off cleans it",
     async () => {
       const w = await world();
       const { plain, inner } = twoFiles(w);
@@ -2163,7 +2152,7 @@ describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes an
       (v) => v.home.app === a.app && (a.folder === undefined || v.home.home.endsWith(a.folder)),
     );
     if (view === undefined) throw new Error(`no ${a.app} home`);
-    return planToken(input, SPACE, planOf(input, [view], SPACE));
+    return planToken(input, planOf(input, [view]));
   };
 
   test(
@@ -2231,7 +2220,7 @@ describe("[A3.3.13.setup.plan-bound] A plan is bound to what its apply writes an
         w.rows.asked.length = 0;
         w.rows.refuse.read = true;
         const view = await viewOf(w, a);
-        expect(await applyHome(w.input, view, SPACE, w.rows), a.app).toMatchObject({
+        expect(await applyHome(w.input, view, w.rows), a.app).toMatchObject({
           result: "left",
           reason: "access_unknown",
           access: "unknown",
@@ -2383,7 +2372,7 @@ describe("[A3.3.13.setup.home-files] Every record names a home to show: a record
       });
       const views = await filesOf(w, now);
       expect(views.map((v) => [v.home.file, v.state])).toEqual([[plain, "registered"]]);
-      expect(toolsOf(now, views[0] as HomeView, "").off).toBe(true);
+      expect(toolsOf(now, views[0] as HomeView).off).toBe(true);
       expect(await turnOff(w, w.rows, now)).toMatchObject([{ result: "removed", access: "off" }]);
       expect(entryIn(CLAUDE, plain)).toBeUndefined();
       expect(readRecords(w.input.stateDir)).toEqual([]);
@@ -2638,7 +2627,7 @@ describe("[A2.cli.uninstall.no-service] The uninstall takes an entry out also wh
       seed(plain, "{}\n");
       await turnOn(w);
       const answering = (error: AppError): Access => ({
-        grant: (home, space) => w.rows.grant(home, space),
+        grant: (home) => w.rows.grant(home),
         revoke: () => Promise.reject(error),
         read: (home) => w.rows.read(home),
       });

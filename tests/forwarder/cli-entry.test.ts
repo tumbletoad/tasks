@@ -144,7 +144,7 @@ describe("[A2.3.7.bridge.cli-entry] ttasks mcp through the CLI's entry", () => {
     { timeout: 60_000 },
     async () => {
       const where = home("cli-help");
-      for (const args of [["--help"], ["-h"], ["--space", "sp_test", "--help"]]) {
+      for (const args of [["--help"], ["-h"], ["--instance", "test-agent", "--help"]]) {
         const log = logFile();
         const help = tasks(where, ["mcp", ...args], log);
         expect(await help.proc.exit, args.join(" ")).toEqual({ code: 0, signal: null });

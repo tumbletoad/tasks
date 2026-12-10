@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import type { JsonObject } from "@ttasks/bridge/protocol";
 import type { Live, Named } from "../hub/named.ts";
 import type { HomeRow, HomeRows } from "../hub/home-rows.ts";
-import type { Decision, Presented, SessionPort } from "../ops/index.ts";
+import type { Decision, Presented, Session, SessionPort, ThreadLaunch } from "../ops/index.ts";
 import { BindNotYet, Bridges } from "./bridges.ts";
 import { decide, standing, type DecideSources } from "./decide.ts";
 
@@ -51,16 +51,31 @@ function sources(
     named?: Named;
     rows?: HomeRows;
     allows?: boolean;
-    machineDefault?: string;
+    /** The instances whose home is on; every one when not given. */
+    on?: readonly string[];
   } = {},
 ): DecideSources {
   return {
     named: () => options.named ?? { kind: "none" },
     rows: () => options.rows ?? { kind: "rows", rows: [] },
     runAllows: () => options.allows ?? false,
-    machineDefault: () => options.machineDefault,
+    instanceOn: (instance) => options.on?.includes(instance) ?? true,
   };
 }
+
+/** A launch's session in `space`, as a shell has it, or a bridge bound with `instance`. */
+const sessionIn = (space: string, instance?: string): Session => ({
+  session: "se_00000000000000000000000001",
+  space,
+  anchor: { kind: "task", id: TASK },
+  home: {
+    of: "launch",
+    launch: "la_00000000000000000000000001",
+    app: "codex",
+    home: HOME,
+    ...(instance === undefined ? {} : { instance }),
+  },
+});
 
 const one = (live: Live, by: "ticket" | "preset" = "ticket"): Named => ({ kind: "one", by, live });
 const ticket = { TTASKS_TICKET: "fixture-ticket" };
@@ -164,38 +179,25 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
     expect(decide(sources({ named: one(launch(1)), rows: { kind: "failed" } }), bridge())).toEqual({
       kind: "failed",
     });
-    expect(
-      standing(sources({ rows: { kind: "failed" } }), {
-        of: "launch",
-        launch: "la_00000000000000000000000001",
-        app: "codex",
-        home: HOME,
-      }),
-    ).toEqual({
+    expect(standing(sources({ rows: { kind: "failed" } }), sessionIn(S1))).toEqual({
       kind: "failed",
     });
   });
 
-  test("what a session may do now: its home's live row, the instance a bridge bound with, the default as manual, a run while it runs", () => {
-    const home = {
-      of: "launch",
-      launch: "la_00000000000000000000000001",
-      app: "codex",
-      home: HOME,
-    } as const;
-    const may = (rows: HomeRow[], instance?: string, machineDefault?: string) => {
-      const read = standing(
-        sources({
-          rows: { kind: "rows", rows },
-          ...(machineDefault === undefined ? {} : { machineDefault }),
-        }),
-        instance === undefined ? home : { ...home, instance },
-      );
+  test("what a session may do now: its own space only, while its home is on with the instance a bridge bound with; a run while it runs", () => {
+    const may = (rows: HomeRow[], instance?: string, space = S1) => {
+      const read = standing(sources({ rows: { kind: "rows", rows } }), sessionIn(space, instance));
       if (read.kind === "failed") throw new Error("failed");
       return { instance: read.instance, s1: read.may(S1), s2: read.may(S2) };
     };
-    // A shell takes the live row's instance at each call.
-    expect(may([row("codex-a")])).toEqual({ instance: "codex-a", s1: true, s2: false });
+    // A shell takes the live row's instance at each call; the rows name no space.
+    expect(may([row("codex-a", true, [])])).toEqual({ instance: "codex-a", s1: true, s2: false });
+    // A launch in the second space works there, whatever space a row from before names.
+    expect(may([row("codex-a")], undefined, S2)).toEqual({
+      instance: "codex-a",
+      s1: false,
+      s2: true,
+    });
     expect(may([row("codex-b"), row("codex-a", false)])).toEqual({
       instance: "codex-b",
       s1: true,
@@ -203,31 +205,106 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
     });
     // A bridge keeps the instance it bound with: another one registered since gives it nothing.
     expect(may([row("codex-b")], "codex-a")).toEqual({ instance: "codex-a", s1: false, s2: false });
+    // Turned off: nothing.
     expect(may([row("codex-a", false)], "codex-a")).toEqual({
       instance: "codex-a",
       s1: false,
       s2: false,
     });
-    // Manual while the home never had a row: the machine's default only; once setup registered
-    // the home, a bridge bound as manual is refused until it reconnects.
+    // A hand-made entry, in a home that never had a row: its launch's space, as manual. Once setup
+    // registered the home, a bridge bound as manual is refused until it reconnects.
     expect(may([], undefined, S2)).toEqual({ instance: "manual", s1: false, s2: true });
-    expect(may([row("codex-a")], "manual", S2)).toEqual({
-      instance: "manual",
-      s1: false,
-      s2: false,
-    });
+    expect(may([row("codex-a")], "manual")).toEqual({ instance: "manual", s1: false, s2: false });
     const runs = (allows: boolean) =>
       standing(sources({ allows }), {
-        of: "run",
-        run: "ru_00000000000000000000000009",
-        instance: "runner",
+        session: run.session,
+        space: S1,
+        anchor: { kind: "task", id: TASK },
+        home: { of: "run", run: "ru_00000000000000000000000009", instance: "runner" },
       });
     expect(runs(true)).toMatchObject({ kind: "read", instance: "runner" });
     const ran = runs(false);
     expect(ran.kind === "read" && ran.may(S1)).toBe(false);
   });
 
-  test("a bridge's bind settles its space once: what it holds, a session's own, else its entry's, the default, the only space by registered ID; else none", () => {
+  test("a T3 Code thread's bridge is the session of the thread's confirmed launch, as the instance it presents; its standing is that instance's home and its own space", () => {
+    const thread: ThreadLaunch = {
+      launch: "la_00000000000000000000000007",
+      space: S2,
+      task: TASK,
+      session: "se_00000000000000000000000007",
+    };
+    const t3 = (extra: Partial<Extract<Presented, { via: "bridge" }>> = {}) =>
+      bridge({ env: { T3CODE_THREAD_ID: "fixture-thread" }, thread, instance: "codex", ...extra });
+    const bound = decide(sources(), t3());
+    expect(bound).toMatchObject({
+      kind: "session",
+      by: "thread",
+      session: { space: S2, home: { of: "t3", launch: thread.launch, instance: "codex" } },
+    });
+    // No thread found at the bind: none, in the default as any other.
+    expect(decide(sources(), bridge({ env: { T3CODE_THREAD_ID: "fixture-thread" } }))).toEqual({
+      kind: "none",
+    });
+    // A ticket of its own wins; one that names nothing leaves the thread's session.
+    const named = sources({ named: one(launch(1)), rows: { kind: "rows", rows: [] } });
+    expect(decide(named, t3({ instance: null, env: { ...ticket } }))).toMatchObject({
+      kind: "session",
+      by: "ticket",
+    });
+    expect(decide(sources(), t3({ env: { ...ticket } }))).toMatchObject({ by: "thread" });
+    // A process that holds another space stays there, none.
+    expect(kindOf(decide(sources(), t3({ held: S1 })))).toBe("none:space");
+    expect(kindOf(decide(sources(), t3({ instance: "Not An ID" })))).toBe("none:home");
+    if (bound.kind !== "session") throw new Error("no session");
+    const standingOf = (on: readonly string[]) => {
+      const read = standing(sources({ on }), bound.session);
+      if (read.kind === "failed") throw new Error("failed");
+      return { instance: read.instance, s1: read.may(S1), s2: read.may(S2) };
+    };
+    expect(standingOf(["codex"])).toEqual({ instance: "codex", s1: false, s2: true });
+    expect(standingOf([])).toEqual({ instance: "codex", s1: false, s2: false });
+  });
+
+  test("a T3 Code thread TTasks made binds to its launch's space while no space has opened yet and while that space is closed, never the default; another thread works in the default", () => {
+    const thread: ThreadLaunch = {
+      launch: "la_00000000000000000000000007",
+      space: S2,
+      task: TASK,
+      session: "se_00000000000000000000000007",
+    };
+    const sessions: SessionPort = {
+      decide: (presented) => decide(sources(), presented),
+      standing: () => ({ kind: "failed" }),
+      live: () => new Map(),
+    };
+    const bind = (
+      spaces: { id: string | undefined; registered: string; state: string }[],
+      threadId: string,
+    ) =>
+      new Bridges({
+        sessions,
+        spaces: () => spaces,
+        defaultSpace: () => S1,
+        thread: (id) => (id === "fixture-thread" ? thread : undefined),
+      }).bind({
+        context: { instance: "codex", app: "codex", env: { T3CODE_THREAD_ID: threadId } },
+      });
+    // Before the service handed the configuration's spaces over: each opening.
+    const opening = [
+      { id: undefined, registered: S1, state: "opening" },
+      { id: undefined, registered: S2, state: "opening" },
+    ];
+    expect(bind(opening, "fixture-thread")).toEqual({ space: S2, state: "bound" });
+    const closed = [
+      { id: S1, registered: S1, state: "open" },
+      { id: S2, registered: S2, state: "closed" },
+    ];
+    expect(bind(closed, "fixture-thread")).toEqual({ space: S2, state: "bound" });
+    expect(bind(closed, "fixture-thread-of-its-own")).toEqual({ space: S1, state: "unbound" });
+  });
+
+  test("a bridge's bind settles its space once: what it holds, a session's own, else the default, the only space by registered ID; else none", () => {
     const port = (decision: Decision): SessionPort => ({
       decide: () => decision,
       standing: () => ({ kind: "failed" }),
@@ -244,10 +321,10 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
         home: { of: "launch", launch: "la_00000000000000000000000001", app: "codex", home: HOME },
       },
     };
-    const opening = [{ id: undefined, registered: S1, name: undefined, state: "opening" }];
+    const opening = [{ id: undefined, registered: S1, state: "opening" }];
     const open = [
-      { id: S1, registered: S1, name: "Mira", state: "open" },
-      { id: S2, registered: S2, name: "Life", state: "open" },
+      { id: S1, registered: S1, state: "open" },
+      { id: S2, registered: S2, state: "open" },
     ];
     const bind = (
       decision: Decision,
@@ -260,18 +337,21 @@ describe("[A3.3.7.binding.rule] the one rule, and the space a bridge's bind sett
         spaces: () => spaces,
         defaultSpace: () => defaultSpace,
       }).bind({ context });
-    expect(bind(session, { space: S1 })).toEqual({ space: S2, state: "bound" });
-    expect(bind(none, { space: S1, held_space: S2 })).toEqual({ space: S2, state: "unbound" });
-    expect(bind(none, { space: S1 })).toEqual({ space: S1, state: "unbound" });
-    expect(bind(none, { space: "life" })).toEqual({ space: S2, state: "unbound" });
-    expect(bind(none, { space: "nowhere" })).toEqual({ space: null, state: "unbound" });
-    expect(() => bind(none, { space: "Mira" }, opening)).toThrow(BindNotYet);
+    expect(bind(session, {})).toEqual({ space: S2, state: "bound" });
+    expect(bind(none, { held_space: S2 }, open, S1)).toEqual({
+      space: S2,
+      state: "unbound",
+    });
     expect(bind(none, {}, open, S2)).toEqual({ space: S2, state: "unbound" });
+    // No default among several spaces: none.
     expect(bind(none, {}, open)).toEqual({ space: null, state: "unbound" });
     // While spaces open: the only one by the ID its entry in the configuration names.
     expect(bind(none, {}, opening)).toEqual({ space: S1, state: "unbound" });
     expect(() => bind({ kind: "failed" }, {})).toThrow(BindNotYet);
     // A process told it has no space keeps none: a default set since gives it none.
-    expect(bind(none, { held_space: null }, open, S2)).toEqual({ space: null, state: "unbound" });
+    expect(bind(none, { held_space: null }, open, S2)).toEqual({
+      space: null,
+      state: "unbound",
+    });
   });
 });

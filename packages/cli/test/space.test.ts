@@ -135,8 +135,8 @@ describe("[A2.3.10.cli.space] ttasks space through the service", () => {
     const spaces = parsed(listed.stdout)["spaces"] as Row[];
     expect(spaces.map((s) => s.name).sort()).toEqual(["Life", "Mira"]);
 
-    // Two spaces: a verb must name one.
-    expect((await world.tasks(["status"])).code).toBe(2);
+    // The second space kept the first the default: a verb that names none works in Mira.
+    expect((await world.tasks(["status"])).code).toBe(0);
     const addId = "fixture-space-add-0001";
     const added = await world.tasks([
       "add",

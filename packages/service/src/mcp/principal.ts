@@ -48,9 +48,3 @@ export function clientOf(context: JsonObject): { instance?: string; app?: string
     ...(typeof app === "string" && app !== "" ? { app } : {}),
   };
 }
-
-/** The space a connection's calls use: the entry's `--space` (an ID or a name), or none. */
-export function spaceOf(context: JsonObject): string | undefined {
-  const value = context["space"];
-  return typeof value === "string" && value !== "" ? value : undefined;
-}

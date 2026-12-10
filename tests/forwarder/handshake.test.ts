@@ -52,17 +52,9 @@ const SENTINELS = {
   CODEX_THREAD_ID: "SENTINELTHREAD",
   T3CODE_THREAD_ID: "SENTINELT3",
 };
-const SENTINEL_ARGS = [
-  "--space",
-  "sp_sentinelspace",
-  "--instance",
-  "sentinelinst",
-  "--app",
-  "sentinelapp",
-];
+const SENTINEL_ARGS = ["--instance", "sentinelinst", "--app", "sentinelapp"];
 const SENTINEL_WORDS = [
   ...Object.values(SENTINELS),
-  "sentinelspace",
   "sentinelinst",
   "sentinelapp",
   "sentinelcwd",
@@ -217,7 +209,6 @@ describe("[A2.3.7.bridge.handshake] the forwarder's handshake with good and bad 
       expect(bind?.kind).toBe("bridge");
       expect(bind?.client).toMatchObject({ kind: "bridge", pid: bridge.pid, package: null });
       expect(bind?.context).toEqual({
-        space: "sp_sentinelspace",
         instance: "sentinelinst",
         app: "sentinelapp",
         cwd: join(where.root, "sentinelcwd"),

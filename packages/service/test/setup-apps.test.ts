@@ -47,7 +47,6 @@ import { keptRows } from "./setup-rows.ts";
 import { installedTasks } from "./harness.ts";
 
 const SLOW = 180_000;
-const SPACE = "sp_3z8sm956jp8dajmtsar5kx026c";
 /** The service's rows, as these tests keep them. */
 const ROWS = keptRows();
 const windows = process.platform === "win32";
@@ -173,18 +172,9 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       const view = only(await survey(input), "claude-desktop");
       expect(view.home).toMatchObject({ instance: "claude-desktop", file, hosts: [] });
       expect(view.state).toBe("not_registered");
-      const change = planChange(input, view, SPACE);
+      const change = planChange(input, view);
       if (typeof change === "string") throw new Error(change);
-      const argv = [
-        w.tasks,
-        "mcp",
-        "--space",
-        SPACE,
-        "--instance",
-        "claude-desktop",
-        "--app",
-        "claude-desktop",
-      ];
+      const argv = [w.tasks, "mcp", "--instance", "claude-desktop", "--app", "claude-desktop"];
       expect(change.entry).toEqual({ command: w.tasks, args: argv.slice(1) });
       expect(change.diff).toEqual([
         `+ mcpServers.${MCP_SERVER_KEY}.command = ${JSON.stringify(w.tasks)}`,
@@ -192,7 +182,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       ]);
       expect(readFileSync(file)).toEqual(before);
 
-      expect(await applyHome(input, view, SPACE, ROWS)).toMatchObject({ result: "applied" });
+      expect(await applyHome(input, view, ROWS)).toMatchObject({ result: "applied" });
       const text = readFileSync(file, "utf8");
       expect(text.startsWith(BOM)).toBe(true);
       expect(text.replaceAll("\r\n", "")).not.toContain("\n");
@@ -221,7 +211,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
 
       const registered = only(await survey(input), "claude-desktop");
       expect(registered.state).toBe("registered");
-      expect((await applyHome(input, registered, SPACE, ROWS)).result).toBe("unchanged");
+      expect((await applyHome(input, registered, ROWS)).result).toBe("unchanged");
       expect(await removeHome(input, registered, ROWS)).toMatchObject({ result: "removed" });
       expect(readFileSync(file)).toEqual(before);
       expect(readRecords(w.state)).toEqual([]);
@@ -241,8 +231,8 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
 
       // The app has not made its file yet: setup does not create it.
       const unset = only(await survey(input), "claude-desktop");
-      expect(planChange(input, unset, SPACE)).toBe("not_set_up");
-      expect(await applyHome(input, unset, SPACE, ROWS)).toMatchObject({
+      expect(planChange(input, unset)).toBe("not_set_up");
+      expect(await applyHome(input, unset, ROWS)).toMatchObject({
         result: "left",
         reason: "not_set_up",
       });
@@ -252,9 +242,9 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       const bare = '{\n  "preferences": {\n    "menuBarEnabled": true\n  }\n}\n';
       writeFileSync(file, bare);
       const view = only(await survey(input), "claude-desktop");
-      const change = planChange(input, view, SPACE);
+      const change = planChange(input, view);
       expect(typeof change !== "string" && change.diff[0]).toBe("+ mcpServers = {}");
-      expect((await applyHome(input, view, SPACE, ROWS)).result).toBe("applied");
+      expect((await applyHome(input, view, ROWS)).result).toBe("applied");
       expect(
         await removeHome(input, only(await survey(input), "claude-desktop"), ROWS),
       ).toMatchObject({
@@ -265,7 +255,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       // Changed by hand after apply: turning it off takes the access away and leaves the entry,
       // the person's from then on.
       expect(
-        (await applyHome(input, only(await survey(input), "claude-desktop"), SPACE, ROWS)).result,
+        (await applyHome(input, only(await survey(input), "claude-desktop"), ROWS)).result,
       ).toBe("applied");
       const edited = readFileSync(file, "utf8").replace('"--app"', '"--app-x"');
       writeFileSync(file, edited);
@@ -290,8 +280,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       writeFileSync(bigFile, large);
       const bigInput = await inputOf(big, bigPlace.env);
       expect(
-        (await applyHome(bigInput, only(await survey(bigInput), "claude-desktop"), SPACE, ROWS))
-          .result,
+        (await applyHome(bigInput, only(await survey(bigInput), "claude-desktop"), ROWS)).result,
       ).toBe("applied");
       expect(
         await removeHome(bigInput, only(await survey(bigInput), "claude-desktop"), ROWS),
@@ -328,14 +317,14 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
         ...first,
         home: { ...first.home, home: join(w.root, "other"), file: join(w.root, "other", "c.json") },
       };
-      expect(planOf(input, [first, second], SPACE).map((i) => i.change)).toEqual([
+      expect(planOf(input, [first, second]).map((i) => i.change)).toEqual([
         "ambiguous",
         "ambiguous",
       ]);
-      expect(planOf(input, [first], SPACE)[0]?.change).toMatchObject({
+      expect(planOf(input, [first])[0]?.change).toMatchObject({
         entry: { command: w.tasks },
       });
-      expect(await applyHome(input, first, SPACE, ROWS, "ambiguous")).toMatchObject({
+      expect(await applyHome(input, first, ROWS, "ambiguous")).toMatchObject({
         result: "left",
         reason: "ambiguous",
       });
@@ -357,10 +346,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
         sha256: null,
       };
       expect(broken).toMatchObject({ state: "refused", sha256: null });
-      expect(planOf(input, [first, broken], SPACE).map((i) => i.change)).toEqual([
-        "ambiguous",
-        undefined,
-      ]);
+      expect(planOf(input, [first, broken]).map((i) => i.change)).toEqual(["ambiguous", undefined]);
     },
     SLOW,
   );
@@ -429,7 +415,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       expect(work.home.file).toBe(join(w.home, "work-claude", ".claude.json"));
 
       for (const view of views) {
-        expect(await applyHome(input, view, SPACE, ROWS), view.home.instance).toMatchObject({
+        expect(await applyHome(input, view, ROWS), view.home.instance).toMatchObject({
           result: "applied",
         });
       }
@@ -582,7 +568,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       const view = only(await survey(input), "codex");
       expect(view.home).toMatchObject({ instance: "codex", hosts: ["codex-app"] });
       expect(codexEngines(input, view.home)).toEqual([{ kind: "app", exec: [engine] }]);
-      expect((await applyHome(input, view, SPACE, ROWS)).result).toBe("applied");
+      expect((await applyHome(input, view, ROWS)).result).toBe("applied");
       expect(readFileSync(join(w.home, ".codex", "config.toml"), "utf8")).toContain(
         `[mcp_servers.${MCP_SERVER_KEY}]`,
       );
@@ -611,7 +597,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       for (const app of ["codex", "claude-desktop"]) {
         const view = only(await survey(input), app);
         expect([app, view.state, view.refusal]).toEqual([app, "refused", "managed"]);
-        expect(await applyHome(input, view, SPACE, ROWS)).toMatchObject({
+        expect(await applyHome(input, view, ROWS)).toMatchObject({
           result: "left",
           reason: "managed",
         });
@@ -640,7 +626,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       repo(["add", pathIn(w.root, file)]);
       const view = only(await survey(input), "claude-desktop");
       expect([view.state, view.refusal]).toEqual(["refused", "managed"]);
-      expect(await applyHome(input, view, SPACE, ROWS)).toMatchObject({
+      expect(await applyHome(input, view, ROWS)).toMatchObject({
         result: "left",
         reason: "managed",
       });
@@ -655,7 +641,7 @@ describe("[A3.3.13.setup.apps] setup for Claude Desktop, the Codex app and T3's 
       writeFileSync(registered, DESKTOP_JSON);
       const later: SetupInput = { ...(await inputOf(r, at.env)), git: gitCommand };
       expect(
-        await applyHome(later, only(await survey(later), "claude-desktop"), SPACE, ROWS),
+        await applyHome(later, only(await survey(later), "claude-desktop"), ROWS),
       ).toMatchObject({ result: "applied" });
       const applied = readFileSync(registered);
       linkedRepository(r.root)(["add", pathIn(r.root, registered)]);

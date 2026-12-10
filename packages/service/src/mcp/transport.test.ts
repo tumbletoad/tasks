@@ -3,10 +3,17 @@
 // replay of the bridge's opening request. A fake channel stands in for the local server.
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { describe, expect, test, vi } from "vitest";
+import type { Bridges } from "../binding/bridges.ts";
 import type { McpChannel } from "../local/index.ts";
 import type { OpsHost } from "../ops/index.ts";
 import { mcpEndpoint } from "./endpoint.ts";
 import { ChannelTransport, type LineChannel, type TransportReason } from "./transport.ts";
+
+/** Every connection's bind settled on the probe space, as the default's would be. */
+const PROBE_BRIDGES = {
+  attach: () => ({ kind: "none", space: `sp_${"0".repeat(26)}` }),
+  closed: () => undefined,
+} as unknown as Bridges;
 
 type Json = Record<string, unknown>;
 
@@ -406,13 +413,12 @@ describe("[A3.3.3.mcp.transport] the endpoint's transport", () => {
     const ops = {
       machine: { id: "m_test" },
       spaces: () => [{ id: `sp_${"0".repeat(26)}`, name: "Probe", state: "open", reader }],
-      // The grant gate lets this connection (an entry without --instance) use the probe space,
-      // the one its entry names.
+      // The grant gate lets this connection (an entry without --instance) use the probe space.
       homes: { may: () => true },
     } as unknown as OpsHost;
     const channel = new FakeChannel() as FakeChannel & McpChannel;
-    Object.assign(channel, { connection: { id: 1, context: { space: `sp_${"0".repeat(26)}` } } });
-    mcpEndpoint({ ops, limits: { maxInFlight: 2 } })(channel);
+    Object.assign(channel, { connection: { id: 1, context: {} } });
+    mcpEndpoint({ ops, bridges: PROBE_BRIDGES, limits: { maxInFlight: 2 } })(channel);
     const meta = {
       _meta: {
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -507,13 +513,12 @@ describe("[A3.3.3.mcp.transport] the endpoint's transport", () => {
     const ops = {
       machine: { id: "m_test" },
       spaces: () => [{ id: `sp_${"0".repeat(26)}`, name: "Probe", state: "open", reader }],
-      // The grant gate lets this connection (an entry without --instance) use the probe space,
-      // the one its entry names.
+      // The grant gate lets this connection (an entry without --instance) use the probe space.
       homes: { may: () => true },
     } as unknown as OpsHost;
     const channel = new FakeChannel() as FakeChannel & McpChannel;
-    Object.assign(channel, { connection: { id: 1, context: { space: `sp_${"0".repeat(26)}` } } });
-    mcpEndpoint({ ops, limits: { maxInFlight: 2 } })(channel);
+    Object.assign(channel, { connection: { id: 1, context: {} } });
+    mcpEndpoint({ ops, bridges: PROBE_BRIDGES, limits: { maxInFlight: 2 } })(channel);
     const meta = {
       _meta: {
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",

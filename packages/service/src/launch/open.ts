@@ -50,8 +50,11 @@ export const UNAVAILABLE_REASONS = [
   "unc",
   /** The brief does not fit the route's budget. */
   "too_long",
-  /** The agent's home is registered for another space: its agent could not use TTasks here. */
-  "other_space",
+  /**
+   * A link route's agent connects as the app itself, which works in the machine's default space
+   * only, and this space is not it.
+   */
+  "default_space",
   /** T3 Code cannot open it now: the error names why (T3Unavailable). */
   "t3",
 ] as const;
@@ -115,21 +118,10 @@ export class LaunchFolderUnmarked extends Error {
   }
 }
 
-/**
- * The space the agent home a terminal click records is registered for, when its live registration
- * names another space than `space`: a session there could not use TTasks. Undefined when the home
- * may use `space`, has no live registration, or its registrations could not be read.
- */
-export type RegisteredElsewhere = (
-  app: string,
-  home: string | undefined,
-  space: string,
-) => string | undefined;
-
 export class LaunchUnavailable extends Error {
   override readonly name = "LaunchUnavailable";
   readonly reason: UnavailableReason;
-  /** `other_space`: the name of the space the home is registered for, when it is served. */
+  /** `default_space`: the default space's name, when there is one. */
   readonly works: string | undefined;
   /** `t3`: why T3 Code cannot open it now. */
   readonly t3: T3Unavailable | undefined;

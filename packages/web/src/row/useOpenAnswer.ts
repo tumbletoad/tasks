@@ -6,7 +6,6 @@ import { useCallback, useContext, useMemo } from "react";
 import type { Instance } from "@ttasks/contracts/runs";
 import type { Opened } from "../api.ts";
 import { useToast, type ToastAction } from "../app/frame.ts";
-import { useSettings } from "../app/settings-address.tsx";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
 import { useList, useT } from "../i18n/intl.tsx";
@@ -78,7 +77,6 @@ export function useOpenAnswer(
 ): OpenAnswer {
   const t = useT();
   const say = useToast();
-  const settings = useSettings();
   const list = useList();
   const { api, live } = useContext(Session);
 
@@ -186,21 +184,10 @@ export function useOpenAnswer(
         say(t("row.openReadOnly", { why: sayMsg(t, readOnlyWhy(readOnly)) }));
         return undefined;
       }
-      // Its agent could not use the tools in this space: Settings is where that changes.
+      // Its agent works only in the default space, and this task is in another one.
       const home = homeRefusal(error);
       if (home !== undefined) {
-        say(
-          t("row.openOtherSpace", {
-            label: instance.label,
-            space: home.works ?? t("apps.otherSpace"),
-          }),
-          {
-            label: { id: "apps.title" },
-            run: () => {
-              settings.open("apps");
-            },
-          },
-        );
+        say(t("row.openDefaultSpace", { label: instance.label, space: home.works ?? "none" }));
         return undefined;
       }
       // T3 Code cannot open it now: why, and Start or Pair where they help.
@@ -254,5 +241,5 @@ export function useOpenAnswer(
     };
 
     return { toClipboard, openInT3, opened, refused, folderSaid, copyRefused };
-  }, [api, live, say, settings, t, list, refusedIn, toClipboard]);
+  }, [api, live, say, t, list, refusedIn, toClipboard]);
 }

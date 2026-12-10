@@ -360,19 +360,7 @@ export function pageSpaceVerbs(host: PageSpacesHost): {
     },
     tutorial: async (_params, cls) => {
       const path = p.join(host.layout.spaces, TUTORIAL_FOLDER);
-      // A machine with one space of the person's and no default opens that space in a new tab and
-      // for a command that names none. Beside the tutorial it would have two, and neither: so that
-      // one becomes the default, and the tutorial changes nothing about where a new tab or an agent
-      // goes. A space that comes with the app is not the person's.
-      const shipped = new Set(SHIPPED_FOLDERS.map((name) => p.resolve(host.layout.spaces, name)));
-      const own = host.spaces.manager
-        .list()
-        .filter((view) => view.state !== "closed" && view.forgotten !== true)
-        .filter((view) => !shipped.has(p.resolve(entryFolder(view.entry))));
-      const only = own.length === 1 ? own[0]?.id : undefined;
-      if (host.defaults?.get() === undefined && only !== undefined) {
-        await host.defaults?.make(only, "ui");
-      }
+      // Beside the person's one space, the tutorial keeps that one the default (space-verbs.ts).
       try {
         // Asked again, it is the one there: opened as it was left, or as it is when open.
         if (existsSync(path))

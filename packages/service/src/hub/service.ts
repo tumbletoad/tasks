@@ -25,7 +25,7 @@ import { lstatSync, readFileSync, realpathSync, rmdirSync, rmSync } from "node:f
 import { release } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { CLI_NAME, envVar, PRODUCT_NAME } from "@ttasks/brand";
-import { nodeDetectHost, type Instance } from "@ttasks/launch";
+import { nodeDetectHost, sessionOf, type Instance } from "@ttasks/launch";
 import { StorageError, type Id, type SpaceWriterHandle } from "@ttasks/storage";
 import {
   DEFAULT_CONFIG,
@@ -138,7 +138,7 @@ import { retireWhenIdle } from "../version/retire.ts";
 import { journalPresent } from "../version/journal.ts";
 import { currentVersion } from "../version/switch.ts";
 import { t3Files, t3FileNames, t3HomeOf, t3Host, T3_STATE_DIR } from "./t3.ts";
-import { homeGate } from "./home-gate.ts";
+import { homeGate, homeOn } from "./home-gate.ts";
 import { homeRows } from "./home-rows.ts";
 import { namedBy } from "./named.ts";
 import { SeenCalls } from "./agent-homes.ts";
@@ -774,8 +774,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         ...config.spaces.filter((space) => space.enabled && !has.has(space.id)).map(openingEntry),
       ];
     };
-    // The grant gate: an agent home's calls reach only the spaces its live agent-home rows name,
-    // read from the grants table at each call.
+    // The grant gate: an agent home works while one live agent-home row names its instance, read
+    // from the grants table at each call.
     const homes = homeGate({
       grants: grantsOf,
       spaces: knownSpaces,
@@ -787,7 +787,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       named: (values) => namedBy({ launches: () => launching.service?.host, runs }, values),
       rows: (app, home) => homeRows({ grants: grantsOf, platform }, app, home),
       runAllows: (instance, space, run) => runs.allows(instance, space, run),
-      machineDefault: () => homes.machineDefault(),
+      instanceOn: (instance) => homeOn({ grants: grantsOf }, instance),
       live: (space, copy) => {
         const counts = new Map(launching.service?.host.liveSessions(space, copy) ?? []);
         for (const [task, count] of runs.liveSessions(space, copy)) {
@@ -804,6 +804,18 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       sessions,
       spaces: knownSpaces,
       defaultSpace: () => defaults.get(),
+      thread: (thread) => {
+        const made = t3.route.threadOf(thread);
+        return made === undefined
+          ? undefined
+          : {
+              launch: made.launch,
+              space: made.space,
+              task: made.task,
+              session: sessionOf({ id: made.launch }),
+              ...(made.copy === undefined ? {} : { copy: made.copy }),
+            };
+      },
     });
     // What `~` means in a folder here, and TTasks's own data, where no folder is bound.
     let personHome: string | undefined;
@@ -957,6 +969,8 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         backups: layout.backups,
         defaultSpace: () => defaults.get(),
         clearDefault: (id: string) => defaults.clear(id),
+        makeDefault: (id: string) => defaults.make(id, "kept"),
+        spacesFolder: layout.spaces,
         // What the space verbs do is recorded in machine.toml's [[spaces]] (space-records.ts).
         records: { configDir: layout.config, platform, log },
         manager: {
@@ -1084,14 +1098,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       t3: t3.route,
       runs,
       ...(accountHome === undefined ? {} : { home: accountHome }),
-      // The grant gate's rule for the session the click starts: its home's live row names its
-      // space (binding/decide.ts standing).
-      registeredElsewhere: (app, home, space) => {
-        if (home === undefined) return undefined;
-        const rows = homeRows({ grants: grantsOf, platform }, app, home);
-        const live = rows.kind === "rows" ? rows.rows.find((row) => row.live) : undefined;
-        return live === undefined || live.spaces.includes(space) ? undefined : live.spaces[0];
-      },
+      defaultSpace: () => homes.machineDefault(),
     });
     launching.service = launches;
     // The update from inside the app: the check for a newer release and Update (Settings).
@@ -1241,7 +1248,6 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
         },
         homes: hub.agentHomes,
         instances: hub.instances,
-        spaceName: (id) => made.spaces?.served().find((s) => s.id === id)?.name,
       });
       const pageFolders = pageFolderVerbs({ ops: hub.ops });
       const running = await startHttp({

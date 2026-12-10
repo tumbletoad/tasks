@@ -41,12 +41,16 @@ import {
   newGrantId,
   readPairing,
   readPlan,
+  readThread,
   writePairing,
   writePlan,
+  writeThread,
   type T3Files,
   type T3Pairing,
   type T3Plan,
   type T3Strategy,
+  type T3ThreadRecord,
+  type T3Where,
 } from "./t3-state.ts";
 
 /** Why the T3 route cannot open a task now. Each has a line for people (T3_TEXT). */
@@ -153,6 +157,8 @@ export interface T3PlanInput {
   readonly instance: Pick<Instance, "openPermission">;
   /** The resolved folder's identity, for the folder check. */
   readonly folder: FolderIdentity;
+  /** The space, its copy and the node the launch opens: the thread's record once confirmed. */
+  readonly where: Omit<T3Where, "launch">;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -386,6 +392,7 @@ export class T3Route {
       title: input.title,
       ...(runtimeMode === undefined ? {} : { runtimeMode }),
       folder: { dev: input.folder.dev.toString(), ino: input.folder.ino.toString() },
+      where: { ...input.where, launch: id },
       createdAt: this.#now(),
     };
     let pairing: T3Pairing;
@@ -508,9 +515,14 @@ export class T3Route {
     if (identity === undefined) return { kind: "pending" };
     const same =
       identity.dev.toString() === plan.folder.dev && identity.ino.toString() === plan.folder.ino;
-    return same
-      ? { kind: "confirmed", evidence: { folder_checked: true, thread } }
-      : { kind: "failed", reason: "folder_mismatch", evidence: { thread } };
+    if (!same) return { kind: "failed", reason: "folder_mismatch", evidence: { thread } };
+    writeThread(this.#options.files, thread, { ...plan.where, at: this.#now() });
+    return { kind: "confirmed", evidence: { folder_checked: true, thread } };
+  }
+
+  /** Where TTasks opened `thread` on this machine; undefined for a thread it did not make. */
+  threadOf(thread: string): T3ThreadRecord | undefined {
+    return readThread(this.#options.files, thread);
   }
 
   /**

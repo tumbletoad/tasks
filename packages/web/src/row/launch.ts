@@ -129,15 +129,15 @@ export interface FolderRefusal {
 }
 
 /**
- * The service's refusal of an Open whose agent app is registered for another space, with that
- * space's name when the service serves it; undefined for any other answer.
+ * The service's refusal of an Open whose agent app works only in the default space, with that
+ * space's name when there is one; undefined for any other answer.
  */
 export function homeRefusal(error: unknown): { readonly works?: string } | undefined {
   if (!(error instanceof Error)) return undefined;
   const data = (error as Error & { data?: unknown }).data;
   if (typeof data !== "object" || data === null) return undefined;
   const { field, reason, space } = data as Record<string, unknown>;
-  if (field !== "instance" || reason !== "other_space") return undefined;
+  if (field !== "instance" || reason !== "default_space") return undefined;
   return typeof space === "string" ? { works: space } : {};
 }
 

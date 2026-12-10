@@ -12,8 +12,8 @@
 //   ready.<instance>      a Claude Code or Codex instance's program, version and whether the app's
 //                         own status command found a login (its exit code alone), with the next step
 //   mcp.<instance>        the entry setup wrote: still there by the file and by the app's own
-//                         `mcp get`, running this install's command, its --space and --instance
-//                         the same as its grant row
+//                         `mcp get`, running this install's command, its --instance the same as
+//                         its grant row
 //   codex.engines.<inst>  each engine that reads a Codex home (the CLI, the Codex app's bundled
 //                         engine) reads TTasks's entry with its own `mcp get --json`
 //   bridge.<instance>     the entry's command as a synthetic stdio client: initialize and
@@ -26,7 +26,7 @@
 //                         temporary folder asks the model to call `status`, and the service must
 //                         have seen that call from the home's instance. It spends tokens.
 //   manual                an entry of TTasks's name that setup did not write: without --instance it
-//                         is a hand-made entry (print's), which reaches only the default space; with
+//                         is a hand-made entry (print's), which works in the default space; with
 //                         one, the grant gate refuses it until setup registers that instance
 //   block                 each instruction block setup wrote is there and current:
 //                         an older or a missing one warns; none chosen, or a file managed
@@ -142,7 +142,6 @@ interface Row {
   readonly app: string;
   readonly home: string;
   readonly instance: string;
-  readonly spaces: readonly string[];
 }
 
 /** The rows that need no registered home: they read only the environment. */
@@ -549,7 +548,6 @@ async function mcpCheck(
   const answer = toolsOf(
     row === undefined ? input : { ...input, rows: row === null ? [] : [row] },
     view,
-    "",
   );
   switch (view.state) {
     case "refused":
@@ -604,6 +602,13 @@ async function mcpCheck(
   }
   const argv = recordArgv(record);
   const command = argv[0] ?? "";
+  if (answer.why === "outdated") {
+    return {
+      id,
+      status: "fail",
+      detail: `${name(view)}: the entry was written by an older ${PRODUCT_NAME}, and its tools do not start. Run: ${fix}`,
+    };
+  }
   if (answer.why === "moved" || answer.why === "not_installed") {
     return {
       id,
@@ -625,15 +630,11 @@ async function mcpCheck(
       detail: `${name(view)}: the service gives this entry no access. Run: ${CLI_NAME} setup agents, then the apply it prints (it gives the access again)`,
     };
   }
-  if (
-    row !== undefined &&
-    row !== null &&
-    (row.spaces[0] !== argAfter(argv, "--space") || row.instance !== argAfter(argv, "--instance"))
-  ) {
+  if (row !== undefined && row !== null && row.instance !== argAfter(argv, "--instance")) {
     return {
       id,
       status: "fail",
-      detail: `${name(view)}: the entry's --space or --instance does not match the access the service gives it. Run: ${fix}`,
+      detail: `${name(view)}: the entry's --instance does not match the access the service gives it. Run: ${fix}`,
     };
   }
   return {
@@ -762,7 +763,7 @@ function grantsCheck(
 /**
  * `manual`: an entry of TTasks's name in a home that setup did not write. Without
  * `--instance` it is a hand-made entry, as `print` writes one: not a mistake, so the row says what
- * it reaches (the machine's default space only). With one, the grant gate refuses its calls until
+ * it reaches (the machine's default space). With one, the grant gate refuses its calls until
  * setup registers that instance, whose refusal sends the person to setup, which leaves the home
  * alone while the entry is there: so the row says what to take out of which file. A home is named
  * by its app and setup's instance for it, and its file by its name, without the home's path.
@@ -791,7 +792,7 @@ function manualCheck(views: readonly HomeView[]): Check {
           : null;
     const what =
       instance === null
-        ? `an entry added by hand without --instance (or with one the service reads as the hand-made entry's, as ${CLI_NAME} setup agents print gives one without): its agents act as the hand-made entry and reach only the machine's default space. For an instance and a space of its own`
+        ? `an entry added by hand without --instance (or with one the service reads as the hand-made entry's, as ${CLI_NAME} setup agents print gives one without): its agents act as the hand-made entry and work in the machine's default space. For an instance of its own`
         : instance === undefined
           ? `an entry added by hand whose arguments are not ones ${PRODUCT_NAME}'s server takes. For setup to register this home`
           : `an entry added by hand as instance ${instance}, which setup did not register for this home, so the service refuses its calls unless a registered home holds that instance. For setup to register this home`;

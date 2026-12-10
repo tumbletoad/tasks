@@ -1,5 +1,5 @@
 // T3's machine state: the pairing (the client registration, its token and
-// the current grant ID) and each T3 launch's plan. Machine state
+// the current grant ID), each T3 launch's plan, and the space of each thread TTasks made. Machine state
 // only: never machine.toml, never a space, never a log. The service keeps these as files in a
 // user-only folder of `<state>`, written atomically with mode 0600 (hub/t3.ts); this module reads
 // and writes them through that port and checks every field it reads back, so a damaged file is
@@ -13,7 +13,7 @@ import { EVIDENCE_ID } from "@ttasks/contracts/launches";
 import type { Grant } from "./t3-oauth.ts";
 
 /** The files of T3's machine state, by name: `<name>.json` in the T3 state folder. */
-export const T3_FILES = ["pairing", "plans"] as const;
+export const T3_FILES = ["pairing", "plans", "threads"] as const;
 export type T3FileName = (typeof T3_FILES)[number];
 
 /**
@@ -125,16 +125,50 @@ export interface T3Plan {
   readonly runtimeMode?: string;
   /** The resolved folder's identity, compared with the thread's folder (decimal text). */
   readonly folder: { readonly dev: string; readonly ino: string };
+  /** Where the launch was made: the thread's record once it is confirmed. */
+  readonly where: T3Where;
   readonly createdAt: number;
+}
+
+/** The launch, the space, its copy and the node a thread was opened on. */
+export interface T3Where {
+  readonly launch: string;
+  readonly space: string;
+  readonly copy?: string;
+  readonly task: string;
+}
+
+/** A thread's record: where it was opened, and when it was confirmed. */
+export interface T3ThreadRecord extends T3Where {
+  readonly at: number;
 }
 
 const isText = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= max;
 
+const ID = /^[a-z]{1,3}_[0-9a-z]{1,40}$/u;
+const COPY = /^[\x21-\x7e]{1,128}$/u;
+
+function checkWhere(value: unknown): T3Where | undefined {
+  if (!isObject(value)) return undefined;
+  const { launch, space, copy, task } = value;
+  for (const id of [launch, space, task])
+    if (typeof id !== "string" || !ID.test(id)) return undefined;
+  if (copy !== undefined && (typeof copy !== "string" || !COPY.test(copy))) return undefined;
+  return {
+    launch: launch as string,
+    space: space as string,
+    ...(copy === undefined ? {} : { copy }),
+    task: task as string,
+  };
+}
+
 function checkPlan(value: unknown): T3Plan | undefined {
   if (!isObject(value)) return undefined;
   const { projectId, strategy, title, runtimeMode, folder, createdAt } = value;
   if (!isText(projectId, 256) || !isText(title, 1024) || !isInstant(createdAt)) return undefined;
+  const where = checkWhere(value["where"]);
+  if (where === undefined) return undefined;
   if (!isObject(folder) || !isText(folder["dev"], 40) || !isText(folder["ino"], 40)) {
     return undefined;
   }
@@ -154,6 +188,7 @@ function checkPlan(value: unknown): T3Plan | undefined {
     title,
     ...(runtimeMode === undefined ? {} : { runtimeMode }),
     folder: { dev: folder["dev"], ino: folder["ino"] },
+    where,
     createdAt,
   };
 }
@@ -193,4 +228,42 @@ export function writePlan(files: T3Files, id: string, plan: T3Plan, now: number)
     size += grows;
   }
   files.write("plans", `${JSON.stringify(kept)}\n`);
+}
+
+/** The record of `thread`, a thread TTasks made on this machine; undefined for any other. */
+export function readThread(files: T3Files, thread: string): T3ThreadRecord | undefined {
+  if (!EVIDENCE_ID.test(thread)) return undefined;
+  const value = parse(files.read("threads"));
+  return value === undefined ? undefined : readThreadOf(value, thread);
+}
+
+/**
+ * Records where `thread` was opened. When the file would grow past PLANS_MAX_BYTES the oldest
+ * records are dropped first: a thread whose record went works as one TTasks did not make.
+ */
+export function writeThread(files: T3Files, thread: string, record: T3ThreadRecord): void {
+  const value = parse(files.read("threads")) ?? {};
+  const older: [string, T3ThreadRecord][] = [];
+  for (const k of Object.keys(value)) {
+    if (k === "format" || k === thread) continue;
+    const old = readThreadOf(value, k);
+    if (old !== undefined) older.push([k, old]);
+  }
+  older.sort((a, b) => b[1].at - a[1].at);
+  const kept: Record<string, unknown> = { format: 1, [thread]: record };
+  let size = Buffer.byteLength(JSON.stringify(kept)) + 1;
+  for (const [k, old] of older) {
+    const grows = Buffer.byteLength(JSON.stringify({ [k]: old })) - 1;
+    if (size + grows > PLANS_MAX_BYTES) break;
+    kept[k] = old;
+    size += grows;
+  }
+  files.write("threads", `${JSON.stringify(kept)}\n`);
+}
+
+function readThreadOf(value: Record<string, unknown>, thread: string): T3ThreadRecord | undefined {
+  const entry = value[thread];
+  const where = checkWhere(entry);
+  if (where === undefined || !isObject(entry) || !isInstant(entry["at"])) return undefined;
+  return { ...where, at: entry["at"] };
 }

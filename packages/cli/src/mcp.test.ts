@@ -36,12 +36,12 @@ describe("[A2.3.7.bridge.cli-entry] the router's mcp verb", () => {
   });
 
   test("ttasks mcp --help is the CLI's help, before any connection; the entries route it the same", () => {
-    expect(isBridge(["mcp", "--space", "sp_x"])).toBe(true);
+    expect(isBridge(["mcp", "--instance", "fixture-agent"])).toBe(true);
     expect(isBridge(["mcp"])).toBe(true);
     for (const argv of [
       ["mcp", "--help"],
       ["mcp", "-h"],
-      ["mcp", "--space", "sp_x", "--help"],
+      ["mcp", "--instance", "fixture-agent", "--help"],
     ]) {
       expect(isBridge(argv), argv.join(" ")).toBe(false);
     }
@@ -54,7 +54,7 @@ describe("[A2.3.7.bridge.cli-entry] the router's mcp verb", () => {
   test("the arguments after mcp reach the bridge unparsed, and its exit code is the command's", async () => {
     for (const code of [0, 1, 2]) {
       const seen: (readonly string[])[] = [];
-      const io = recorder(["mcp", "--space", "sp_x", "--json", "--request-id", "r1"]);
+      const io = recorder(["mcp", "--instance", "fixture-agent", "--json", "--request-id", "r1"]);
       const result = await main(io, {
         mcp: (argv) => {
           seen.push(argv);
@@ -62,7 +62,7 @@ describe("[A2.3.7.bridge.cli-entry] the router's mcp verb", () => {
         },
       });
       expect(result).toBe(code);
-      expect(seen).toEqual([["--space", "sp_x", "--json", "--request-id", "r1"]]);
+      expect(seen).toEqual([["--instance", "fixture-agent", "--json", "--request-id", "r1"]]);
       expect(io.out).toBe("");
       expect(io.err).toBe("");
     }
@@ -72,7 +72,7 @@ describe("[A2.3.7.bridge.cli-entry] the router's mcp verb", () => {
     for (const argv of [
       ["--space", "sp_x", "mcp"],
       ["--json", "mcp"],
-      ["-q", "mcp", "--space", "sp_x"],
+      ["-q", "mcp", "--instance", "fixture-agent"],
     ]) {
       let started = false;
       const io = recorder(argv);

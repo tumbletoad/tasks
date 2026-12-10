@@ -29,7 +29,7 @@ afterAll(async () => {
 
 const USER: Caller = { class: "cli-interactive", env: {} };
 /** An agent's bridge in the world's space, bound to no task. */
-const inSpace = (): Binding => ({ kind: "none", space: w.space, named: false });
+const inSpace = (): Binding => ({ kind: "none", space: w.space });
 /** A script on this machine, as an agent's shell calls. */
 const agent = (): Caller => ({ class: "cli-script", env: {} });
 
@@ -148,7 +148,7 @@ describe("[A1.3.15.folders.shared] any number of projects on one folder", () => 
       );
       const tool = toolCaller({
         ops: w.service.ops,
-        context: { space: null, instance: null, app: null, env: {} },
+        context: { instance: null, app: null, env: {} },
         conn: 1,
         binding: inSpace(),
       });
@@ -180,7 +180,7 @@ describe("[A1.3.15.folders.shared] any number of projects on one folder", () => 
         "ref"
       ];
       const launch = await w.launch(String(bugRef));
-      const bound = new RawMcp(await openMcp(w.home, w.path, launchContext(w.space, launch)));
+      const bound = new RawMcp(await openMcp(w.home, w.path, launchContext(launch)));
       try {
         await bound.initialize();
         const added = textOf(

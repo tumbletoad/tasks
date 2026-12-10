@@ -359,7 +359,7 @@ export function worldSteps(w: ContractWorld): Outside {
       const launch = launches.get(String(input["launch"]));
       // A sequence may name a launch no step of it made: there is no agent to start.
       if (launch === undefined) return { binding: null, said: [] };
-      const agent = await bridge(w, launchContext(s.space, launch));
+      const agent = await bridge(w, launchContext(launch));
       try {
         const said: string[] = [];
         const calls = input["calls"] as [string, Record<string, unknown>][];

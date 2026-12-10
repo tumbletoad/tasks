@@ -157,36 +157,32 @@ test.describe("[A4.5.e2e.open-folder] Open uses the task's folder, and says why 
   });
 });
 
-test.describe("[M6.page.e2e.open-other-space] Open with an agent registered for another space", () => {
-  test("the click says where the agent works and what to change, and starts nothing @one-browser", async ({
+test.describe("[A3.3.7.e2e.open-any-space] Open in a space that is not the default", () => {
+  test("Open on a task of the second space starts its agent there, and the session runs on that task @one-browser", async ({
     page,
     world,
   }) => {
     await watchViolations(page);
-    const revoke = await world.registerAgent(world.studio.id);
-    try {
-      const before = world.terminal().length;
-      await signIn(page, world, `/s/${world.mira.id}/project/${world.task.area}`);
-      await showsSpace(page, world.mira.name);
-      const row = taskOn(page, world.task.ref);
-      await row.locator('[data-part="tile"]').click();
-      const label = FAKE_INSTANCE.label;
-      const said = page.getByRole("status").filter({
-        hasText: `${label} works in ${world.studio.name}, so it could not use ${PRODUCT_NAME} in this space. To use it here, go to Settings, Agent apps: turn "Give ${label} the ${PRODUCT_NAME} tools" off and press Apply, then on and press Apply. Nothing was started.`,
-      });
-      await expect(said).toBeVisible({ timeout: SLOW_MS });
-      await expect(row.locator('[data-part="tile"]')).toHaveAttribute("data-state", "ready");
-      expect(world.terminal()).toHaveLength(before);
-      expect(await violations(page)).toEqual([]);
-      await picture(page, "open-other-space.png");
-      // Its action opens the section that changes it.
-      await page.locator('[data-part="toast-action"]').click();
-      await expect(
-        page.getByRole("dialog", { name: "Settings" }).locator('[data-part="window-heading"]'),
-      ).toHaveText("Agent apps");
-    } finally {
-      await revoke();
-    }
+    const { default: home } = (await world.space("list", {})) as { default: string | null };
+    expect(home).toBe(world.mira.id);
+    const ref = "S-1";
+    const before = world.terminal().length;
+    await signIn(page, world, `/s/${world.studio.id}/inbox`);
+    await showsSpace(page, world.studio.name);
+    const row = taskOn(page, ref);
+    const tile = row.locator('[data-part="tile"]');
+    world.hold(ref);
+    await tile.click();
+    await expect.poll(() => world.terminal().length, { timeout: SLOW_MS }).toBe(before + 1);
+    await row.locator('[data-part="title"]').click();
+    const running = row.locator('[data-entry][data-state="running"]');
+    await expect(running).toBeVisible({ timeout: SLOW_MS });
+    await expect(running).toContainText(`Opened in ${FAKE_INSTANCE.label} · running`);
+    await expect(tile).toHaveAttribute("data-state", "running");
+    expect(await violations(page)).toEqual([]);
+    await picture(page, "open-any-space.png");
+    world.release(ref);
+    await expect(row.locator('[data-entry][data-state="ended"]')).toBeVisible({ timeout: SLOW_MS });
   });
 });
 

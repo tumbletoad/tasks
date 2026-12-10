@@ -45,7 +45,7 @@ describe("[A3.3.14.doctor.manual] ttasks doctor on an entry setup did not write"
         const handMade = row(await doctor(), "manual");
         expect(handMade?.status).toBe("warn");
         expect(handMade?.detail).toContain("without --instance");
-        expect(handMade?.detail).toContain("reach only the machine's default space");
+        expect(handMade?.detail).toContain("work in the machine's default space");
         expect(handMade?.detail).toContain(
           `"${MCP_SERVER_KEY}" member of "mcpServers" out of that home's .claude.json`,
         );
@@ -66,7 +66,7 @@ describe("[A3.3.14.doctor.manual] ttasks doctor on an entry setup did not write"
           withEntry(["mcp", "--instance", instance, "--app", "claude-code"]);
           const asManual = row(await doctor(), "manual");
           expect([instance, asManual?.status]).toEqual([instance, "warn"]);
-          expect(asManual?.detail).toContain("reach only the machine's default space");
+          expect(asManual?.detail).toContain("work in the machine's default space");
           expect(asManual?.detail).not.toContain("refuses its calls");
         }
         // Arguments the server does not take: no claim about what the entry reaches.

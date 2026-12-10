@@ -167,11 +167,6 @@ export interface World {
   /** A space verb of the person's own, as `ttasks space <verb>` sends it: `list`, `close`, `claim`. */
   space(verb: string, params: Record<string, unknown>): Promise<unknown>;
   /**
-   * Registers the fake agent's home for `space` as agent setup does, until the function it gives
-   * takes the registration back. The home's own files are never read or written.
-   */
-  registerAgent(space: string): Promise<() => Promise<void>>;
-  /**
    * An operation through the service's request path, as the person at a terminal (`user`) or an
    * agent makes it, with a fresh request ID. Returns its result.
    */
@@ -710,26 +705,6 @@ export async function startWorld(
           },
           { timeoutMs: SLOW_MS },
         );
-      },
-      registerAgent: async (space) => {
-        const account = homeFolder(hostFacts(serviceEnv(home), process.platform));
-        const agent = agentHomeOf(
-          { target: "claude-cli", env: {}, configHome: undefined },
-          account,
-          process.platform,
-        );
-        const granted = (await life.user.call(
-          "setup/home_grant",
-          { app: agent?.app, home: agent?.home, instance: "fake-agent-home", account: "", space },
-          { timeoutMs: SLOW_MS },
-        )) as { grant: { grant: string } };
-        return async () => {
-          await life.user.call(
-            "setup/home_revoke",
-            { grants: [granted.grant.grant] },
-            { timeoutMs: SLOW_MS },
-          );
-        };
       },
       op: async (space, op, input, as = "user") => {
         ops += 1;

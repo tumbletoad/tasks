@@ -14,7 +14,7 @@ import { serveCodex, type FakeCodex, type FakeScenario } from "./codex-server.ts
 
 const TOOLS = {
   command: "/opt/ttasks/bin/ttasks",
-  args: ["mcp", "--space", "sp_x", "--instance", "codex", "--app", "codex"],
+  args: ["mcp", "--instance", "codex", "--app", "codex"],
   env: { TTASKS_TICKET: "0123456789ABCDEFGHJKMNPQ" },
 };
 

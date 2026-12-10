@@ -305,17 +305,11 @@ function Sections({ shown }: { readonly shown: Section }) {
   );
 }
 
-/**
- * The agent apps, for the tab's space: what a new entry names. When what Open offers changed, the
- * tab takes a fresh snapshot, so the tiles show it.
- */
+/** The agent apps. When what Open offers changed, the tab takes a fresh snapshot, so the tiles show it. */
 function Apps() {
-  const { space } = useParams({ strict: false });
   const { live } = useContext(Session);
-  if (space === undefined) return null;
   return (
     <AgentApps
-      space={space}
       onOpenChanged={() => {
         live.refresh();
       }}

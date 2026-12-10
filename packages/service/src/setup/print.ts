@@ -9,10 +9,7 @@
 //
 // A printed entry is a hand-made one: no `--instance`. Setup keeps no agent-home row for a file it
 // does not write, and the grant gate refuses an instance without a live row, so an entry that named
-// one would fail at every call. A hand-made entry may use the machine's default space only, and it
-// names that space by ID: an agent app restarted after the default moved is refused and told what
-// to change, rather than working in the new default, where the same task reference can name
-// another task.
+// one would fail at every call. A hand-made entry works in the machine's default space.
 //
 // `approve-tools` would approve TTasks's tools in the app's settings. Setup never
 // changes another app's approval settings, so the part is only ever shown as a change
@@ -95,18 +92,13 @@ const appData = (input: PrintInput): string => {
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
- * The snippet a person adds by hand for `app` in `space` (an `sp_` ID), with its file. `home` is
+ * The snippet a person adds by hand for `app`, with its file. `home` is
  * the Claude Code or Codex home it is for, a folder a variable selects: without it, the app's
  * default home (Claude Code's `~/.claude.json`, Codex's `~/.codex`).
  */
-export function snippetFor(
-  input: PrintInput,
-  app: PrintApp,
-  space: string,
-  home?: string,
-): Snippet {
+export function snippetFor(input: PrintInput, app: PrintApp, home?: string): Snippet {
   const p = pathOf(input.platform);
-  const argv = [input.tasks, "mcp", "--space", space, "--app", app];
+  const argv = [input.tasks, "mcp", "--app", app];
   const [command = "", ...args] = argv;
   const plain = { command, args };
   switch (app) {

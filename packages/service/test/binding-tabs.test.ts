@@ -105,7 +105,7 @@ describe("[A3.3.7.binding.ui-tabs] a space switch in a UI tab changes nothing fo
 
       // The agent TTasks opened on M-1: its bridge is that task's session, in Mira.
       const launch = await w.launch("M-1");
-      const agent = new RawMcp(await openMcp(w.home, w.path, launchContext(w.space, launch)));
+      const agent = new RawMcp(await openMcp(w.home, w.path, launchContext(launch)));
       try {
         await agent.initialize();
         const tool = async (name: string, args: Json): Promise<string> =>

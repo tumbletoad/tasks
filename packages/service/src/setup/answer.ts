@@ -55,12 +55,12 @@ export interface ToolsFacts {
    * `gone`. Undefined without an entry, or for an entry that names no program.
    */
   readonly program?: "there" | "older" | "moved" | "gone";
-  /** The entry names the home's instance and space, so the home's access reaches it. */
+  /** The entry names the home's instance, so the home's access reaches it. */
   readonly binds: boolean;
+  /** The bridge takes the entry's arguments as they are: one written by an older build may not. */
+  readonly starts: boolean;
   /** The home's agent-home row: live, off, or unknown (no service answered). */
   readonly access: "live" | "off" | "unknown";
-  /** The home is set up for another space than the one the person is in. */
-  readonly otherSpace: boolean;
   /** A new entry can go into the file (agents.ts `planChange`), or why it cannot. */
   readonly writable: true | Refusal;
   /** TTasks's command is installed where a new entry runs it. */
@@ -82,13 +82,13 @@ type ToolsWhy =
   | "missing"
   | "moved"
   | "older"
+  | "outdated"
   | "not_installed"
   | "no_program"
   | "unbound"
   | "edited"
   | "edited_gone"
   | "access_off"
-  | "other_space"
   | "interrupted"
   | "entry_left";
 
@@ -112,7 +112,8 @@ export interface ToolsAnswer {
  * The answer for one file. Turning off is offered whenever the access may be live, or setup's own
  * entry is still there, whatever else is missing; turning on only when apply will do it from here,
  * and never while no service said whether the access is live. The tools are on only when the entry
- * will start: its program is there, and it names the home's instance and space.
+ * will start: its program is there, the bridge takes its arguments, and it names the home's
+ * instance.
  */
 export function toolsAnswer(f: ToolsFacts): ToolsAnswer {
   const answer = fileAnswer(f);
@@ -145,12 +146,11 @@ function fileAnswer(f: ToolsFacts): ToolsAnswer {
   const blocked = f.writable !== true ? f.writable : f.installed ? undefined : "not_installed";
   /** Turning on `on` here: offered, or the cause that keeps it from being offered. */
   const offer = (on: TurnOn, stop: ToolsWhy): ToolsAnswer => {
-    if (f.otherSpace) return made("off", "other_space");
     if (on === "grant") return made("off", stop, on);
     return blocked === undefined ? made("off", stop, on) : made("off", blocked);
   };
   const program = f.entry ? f.program : undefined;
-  const starts = (program === "there" || program === "older") && f.binds;
+  const starts = (program === "there" || program === "older") && f.binds && f.starts;
   switch (f.state) {
     case "refused":
       if (f.refusal === "foreign_entry") {
@@ -164,7 +164,6 @@ function fileAnswer(f: ToolsFacts): ToolsAnswer {
     case "not_registered": {
       // A live row with no entry here (setup's record was lost, or another file has it): this
       // file's entry is what is missing, unless it cannot take one.
-      if (f.otherSpace) return made("off", "other_space");
       const lost = f.access === "live" ? "missing" : undefined;
       return blocked === undefined ? made("off", lost, "add") : made("off", blocked);
     }
@@ -172,7 +171,6 @@ function fileAnswer(f: ToolsFacts): ToolsAnswer {
       // The next apply finishes it first as a removal, then this one adds.
       const why = f.entry && f.access === "off" ? "entry_left" : "interrupted";
       const status = f.entry && starts ? live : "off";
-      if (f.otherSpace) return made(status, "other_space");
       return blocked === undefined ? made(status, why, "add") : made(status, why);
     }
     case "missing":
@@ -184,12 +182,13 @@ function fileAnswer(f: ToolsFacts): ToolsAnswer {
       if (!f.binds) return made("off", "unbound");
       return made(live, "edited");
     case "registered":
-      // Its record names another space or instance than the home's access: turning off cleans it.
+      // Its record names another instance than the home's access: turning off cleans it.
       if (!f.binds) return made("off", "unbound");
       if (program === "moved") return offer("repair", "moved");
       if (program === "gone") return made("off", "not_installed");
+      // Written by an older build with arguments the bridge no longer takes: written again.
+      if (!f.starts) return offer("repair", "outdated");
       if (f.access === "off") return offer("grant", "access_off");
-      if (f.otherSpace) return made(live, "other_space");
       if (program === "older") {
         return made(live, "older", blocked === undefined ? "repair" : undefined);
       }
