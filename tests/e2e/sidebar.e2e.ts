@@ -228,16 +228,16 @@ test.describe("[A5.3.3.e2e.sidebar-projects] the Projects header and a project's
 
     // The keys: Tab from the last view reaches + and then the fold, each showing as it is reached.
     await sidebar(page).locator("a[data-view]").last().focus();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(add).toBeFocused();
     await expect(add).toHaveCSS("opacity", "1");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(unfold).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(fold).toBeFocused();
     await expect(sidebar(page).getByRole("button", { name: "Unfold Lumen" })).toBeVisible();
     await expect(portal).toHaveCount(0);
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press(`Shift+${linkTab(page)}`);
     await expect(add).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(dialog).toBeVisible();
