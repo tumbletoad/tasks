@@ -449,8 +449,8 @@ function NoteItem({
               {pen}
             </div>
           )}
+          under={(drawn) => <FileStrip files={note.files} text={drawn} />}
         />
-        <FileStrip files={note.files} text={note.text} />
       </div>
       <span className={`${entry.acts} ${styles.noteActs}`}>
         {editable && note.kind === "note" ? (

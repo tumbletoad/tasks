@@ -549,6 +549,7 @@ const VERIFIED = new Set([
   "note.remove 1",
   "entry.edit 0",
   "file.get 0",
+  "file.list 0",
   "task.finish 0",
   "task.finish 1",
   "task.reopen 0",
@@ -665,6 +666,13 @@ function meaning(entry: string, value: Value): unknown {
         entry: value["entry"],
         kind: value["kind"],
       };
+    case "file.list":
+      // The file is the world's: `file.get 0`'s, by its own ID.
+      return (value["files"] as Value[]).map((file) => ({
+        name: file["name"],
+        type: file["type"],
+        size: file["size"],
+      }));
     case "file.get":
       // The copy is in this machine's state folder, under the file's own name.
       return {
@@ -1240,6 +1248,7 @@ export function contractSuite(name: string, open: () => Promise<ContractTranspor
             }
             // An example's file stands for the one BEFORE attached in the world.
             if (entry.name === "file.get" && worldFile !== undefined) input["file"] = worldFile;
+            if (entry.name === "file.list" && worldFile !== undefined) input["files"] = [worldFile];
             // A verified example's launch reference stands for a launch of its task in the world:
             // `task.get 0` loads M-14 by the reference its Brief gave.
             if (typeof input["launch"] === "string" && VERIFIED.has(key)) {

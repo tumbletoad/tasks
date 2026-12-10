@@ -1,8 +1,11 @@
-// An entry's files where it shows: under its words, each picture as a small preview that opens it
-// large over the page, and any other file as a chip that saves it. A chip also stands where the
-// entry's text names a file (markdown.tsx). A picture is read once it comes near the screen. A file
-// the space lost shows by name as not available and opens nothing.
+// Files where they show: a picture a text places stands in it at a calm size, and opens large over
+// the page; under an entry's words, each picture its text does not place as a small preview; any
+// other file as a chip that saves it, where the text names it or under the words. A picture is
+// read once it comes near the screen. A file the space lost shows by name as not available and
+// opens nothing. In the Preview of a text being written, a picture not yet saved shows from what
+// this tab holds of it.
 import {
+  createContext,
   useContext,
   useEffect,
   useRef,
@@ -45,6 +48,7 @@ const styles = classes(css, [
   "title",
   "act",
   "said",
+  "placed",
 ]);
 
 /** A file's size in the page's words: "189 KB". */
@@ -88,7 +92,7 @@ function useSeen(element: RefObject<Element | null>): boolean {
  * The file's bytes at a `blob:` address of its own once `wanted`, let go when the caller goes; a
  * read still under way then is dropped. A sign-in that expired is the page's to say.
  */
-function useFileUrl({ id, type }: EntryFile, wanted: boolean, round = 0): Read {
+function useFileUrl({ id }: EntryFile, wanted: boolean, round = 0): Read {
   const { api, live } = useContext(Session);
   const [read, setRead] = useState<Read>({ state: "waiting" });
   useEffect(() => {
@@ -96,7 +100,7 @@ function useFileUrl({ id, type }: EntryFile, wanted: boolean, round = 0): Read {
     let url: string | undefined;
     let gone = false;
     setRead({ state: "reading" });
-    const reading = readFile(api, id, type);
+    const reading = readFile(api, id);
     reading.blob.then(
       (blob) => {
         if (gone) return;
@@ -113,7 +117,7 @@ function useFileUrl({ id, type }: EntryFile, wanted: boolean, round = 0): Read {
       reading.leave();
       if (url !== undefined) URL.revokeObjectURL(url);
     };
-  }, [api, live, id, type, wanted, round]);
+  }, [api, live, id, wanted, round]);
   return read;
 }
 
@@ -123,7 +127,7 @@ function useSave(file: EntryFile, lost?: () => void): () => void {
   const say = useToast();
   const { api, live } = useContext(Session);
   return () => {
-    readFile(api, file.id, file.type).blob.then(
+    readFile(api, file.id).blob.then(
       (blob) => {
         saveBlob(blob, file.name);
       },
@@ -410,6 +414,99 @@ function Preview({ file }: { readonly file: EntryFile }) {
   );
 }
 
+/**
+ * A picture a text places, where it stands: as large as the column takes up to a calm height, with
+ * the zoom-in pointer; a click or Enter shows it large. `label` is its words in the text, its alt.
+ */
+export function PlacedPicture({
+  file,
+  label,
+}: {
+  readonly file: EntryFile;
+  readonly label: string;
+}) {
+  const t = useT();
+  const button = useRef<HTMLButtonElement>(null);
+  const read = useFileUrl(file, useSeen(button));
+  const [broken, setBroken] = useState(false);
+  const [open, setOpen] = useState(false);
+  const ways = useToPanel(
+    file,
+    button,
+    () => {
+      setOpen(true);
+    },
+    useSave(file),
+  );
+  if (read.state === "lost") return <Lost file={file} />;
+  const drawn = read.state === "read" && !broken;
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={styles.placed}
+        data-part="placed"
+        data-file={file.id}
+        data-drawn={drawn ? "" : undefined}
+        aria-label={t("attached.show", { name: file.name, size: sizeWords(file.size, t) })}
+        {...ways.props}
+      >
+        {drawn ? (
+          <img
+            src={read.url}
+            alt={label === "" ? file.name : label}
+            draggable={false}
+            onError={() => {
+              setBroken(true);
+            }}
+          />
+        ) : (
+          <span className={styles.caption} dir="auto">
+            {broken
+              ? t("attached.namedBroken", { name: file.name })
+              : t("attached.named", { name: file.name, size: sizeWords(file.size, t) })}
+          </span>
+        )}
+      </button>
+      {ways.menu}
+      {open ? (
+        <PictureView
+          file={file}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A picture of a text being written, by its slot: its name, and what this tab can draw of it. */
+export interface DraftPicture {
+  readonly name: string;
+  /** Its bytes or its small copy, while this tab has either. */
+  readonly url?: string | undefined;
+}
+
+/** The pictures a text being written places by slot (`attachment:N`), for its Preview. */
+export const DraftPictures = createContext<ReadonlyMap<number, DraftPicture>>(new Map());
+
+/** A picture not yet saved, in the Preview: as it will stand, and opening nothing. */
+export function DraftPlaced({ picture }: { readonly picture: DraftPicture }) {
+  return (
+    <span className={styles.placed} data-part="placed" data-draft="">
+      {picture.url === undefined ? (
+        <span className={styles.caption} dir="auto">
+          {picture.name}
+        </span>
+      ) : (
+        <img src={picture.url} alt={picture.name} draggable={false} />
+      )}
+    </span>
+  );
+}
+
 /** A picture large over the page, with Save. Escape or a click outside closes it. */
 function PictureView({
   file,
@@ -499,19 +596,24 @@ function PictureView({
 }
 
 /**
- * What stands under an entry: each picture's preview, and a chip for each other file that has no
- * chip in `text` already, so that nothing shows twice.
+ * What stands under an entry: a preview of each picture and a chip of each other file that `text`
+ * does not show already, so that nothing shows twice. `text` is given only where it is drawn with
+ * its files: as Markdown, which places them, or with `chips`.
  */
 export function FileStrip({
   files,
   text,
+  chips = false,
 }: {
   readonly files: readonly EntryFile[] | undefined;
   readonly text?: string | null | undefined;
+  /** The text is plain and names each file by its chip, a picture too: each picture shows here. */
+  readonly chips?: boolean;
 }) {
   if (files === undefined || files.length === 0) return null;
   const named = new Set(fileReferences(text ?? "").map((reference) => reference.target));
-  const pictures = files.filter(isPicture);
+  // A picture the text places stands there: under the words only what it does not place.
+  const pictures = files.filter((file) => isPicture(file) && (chips || !named.has(file.id)));
   const others = files.filter((file) => !isPicture(file) && !named.has(file.id));
   if (pictures.length === 0 && others.length === 0) return null;
   return (

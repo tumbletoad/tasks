@@ -5,6 +5,7 @@
 // from it lands). A page opens from the Knowledge to read in the same sheet. Without the computer
 // the sheet shows the phone's last read with its age, or says it has not been loaded. Both drag the
 // sheet by their one scroll view (`scroll`).
+import { replaceReferences } from "@ttasks/contracts/file-references";
 import {
   useEffect,
   useRef,
@@ -37,6 +38,14 @@ import { dueWhen, formatDay, formatWhen, type Clock } from "@ttasks/client/today
 import { ago } from "./time.ts";
 import { Button, Check, levelOf, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
+
+/** A text as the phone shows it: each file it names by its label, as the page names it. */
+const byLabel = (text: string): string =>
+  replaceReferences(text, ({ opening }) => {
+    const label = opening.replace(/^!?\[/u, "");
+    if (label !== "") return label;
+    return opening.startsWith("!") ? WORDS.picture : WORDS.file;
+  });
 
 const DAY = { weekday: "short", day: "numeric", month: "short" } as const;
 
@@ -255,7 +264,7 @@ export function Card(props: {
         ) : null}
         {detail === undefined || detail.description === "" ? null : (
           <Section label={WORDS.description} colors={colors}>
-            <Text style={[shared.body, { color: colors.text }]}>{detail.description}</Text>
+            <Text style={[shared.body, { color: colors.text }]}>{byLabel(detail.description)}</Text>
           </Section>
         )}
         {props.steps}
@@ -308,7 +317,7 @@ export function Card(props: {
             ) : (
               detail.entries.map((entry) => (
                 <View key={`${entry.kind}${entry.ref}`} style={styles.entry}>
-                  <Text style={[shared.body, { color: colors.text }]}>{entry.text}</Text>
+                  <Text style={[shared.body, { color: colors.text }]}>{byLabel(entry.text)}</Text>
                   <Text style={[shared.small, { color: colors.muted }]}>
                     {`${WORDS.who(entry.by)} · ${formatWhen(Date.parse(entry.at), clock)}`}
                   </Text>
@@ -407,7 +416,7 @@ export function PageView(props: {
           <Text style={[shared.small, { color: colors.muted }]}>{WORDS.partial}</Text>
         ) : null}
         {text === undefined ? null : (
-          <Text style={[shared.body, { color: colors.text }]}>{text.body}</Text>
+          <Text style={[shared.body, { color: colors.text }]}>{byLabel(text.body)}</Text>
         )}
       </ScrollView>
     </View>

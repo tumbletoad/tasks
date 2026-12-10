@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 //
-// An entry's files on the page (Files.tsx), rendered by React into happy-dom with a fake service
-// and a fake screen: a chip where the text names a file, the previews and chips under it, a picture
-// read once it comes near the screen, a picture large over the page, a file saved under its name, a
-// file the space lost, a picture that cannot be shown, and a sign-in that expired. Fixture data only.
+// The files of an entry and of a text on the page (Files.tsx), rendered by React into happy-dom
+// with a fake service and a fake screen: a picture where a text places it and a chip for any other
+// file, the previews and chips under it, a picture read once it comes near the screen, a picture
+// large over the page, a file saved under its name, a file the space lost, a picture that cannot be
+// shown, and a sign-in that expired. Fixture data only.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -13,7 +14,7 @@ import { Session, type SessionValue } from "../context.ts";
 import { I18n } from "../i18n/intl.tsx";
 import { Markdown } from "../task/markdown.tsx";
 import { Asked } from "../task/RunBody.tsx";
-import { FileStrip } from "./Files.tsx";
+import { DraftPictures, FileStrip } from "./Files.tsx";
 import { readFile, type EntryFile } from "./files.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -96,24 +97,41 @@ function fakeApi(
     readonly held?: readonly string[];
     readonly refuse?: Error;
     readonly size?: number;
+    /** The first question about files fails. */
+    readonly listFails?: boolean;
   } = {},
 ) {
   const reads: string[] = [];
   const dropped: string[] = [];
+  /** The IDs the page asked the service about. */
+  const asked: string[][] = [];
   const waiting = new Map<string, () => void>();
   const api = {
+    client: {
+      file: {
+        list: ({ files }: { files: string[] }) => {
+          asked.push(files);
+          if (options.listFails === true && asked.length === 1) {
+            return Promise.reject(new Error("offline"));
+          }
+          return Promise.resolve({
+            files: [SHOT, BOARD, RULES].filter((file) => files.includes(file.id)),
+          });
+        },
+      },
+    },
     readFile: (id: string, signal?: AbortSignal) => {
       reads.push(id);
       if (options.refuse !== undefined) return Promise.reject(options.refuse);
       if (options.lost?.includes(id) === true) {
         return Promise.reject(new Refused(404, "not_found", "This file is lost from this space"));
       }
-      const bytes =
-        options.size === undefined
-          ? new TextEncoder().encode(`bytes of ${id}`).buffer
-          : new ArrayBuffer(options.size);
+      const bytes = new Blob(
+        [options.size === undefined ? `bytes of ${id}` : new ArrayBuffer(options.size)],
+        { type: "image/png" },
+      );
       if (options.held?.includes(id) !== true) return Promise.resolve(bytes);
-      return new Promise<ArrayBuffer>((resolve, reject) => {
+      return new Promise<Blob>((resolve, reject) => {
         waiting.set(id, () => {
           resolve(bytes);
         });
@@ -129,7 +147,7 @@ function fakeApi(
       waiting.get(id)?.();
       await Promise.resolve();
     });
-  return { api: api as unknown as Api, reads, dropped, release };
+  return { api: api as unknown as Api, reads, dropped, release, asked };
 }
 
 /** What the page's own handler was handed, and whether it took it: a sign-in that expired. */
@@ -165,43 +183,99 @@ const settle = () =>
   });
 
 describe("[A1.5.attachments.view] a note's files show where the note shows", () => {
-  test("the text shows a chip where it names one of its files, and under it each picture and the files it does not name", async () => {
+  test("the text shows a picture where it places one and a chip for any other file, and under it only what it does not place", async () => {
     const { api } = fakeApi();
     const text =
-      `The sketch ![shot.png](attachment:${SHOT.id}) shows it; the rules are in ` +
-      `[request-rules.pdf](attachment:${RULES.id}). Not this one: ![x](attachment:at_000000000000000000000other), ` +
+      `The sketch ![the sketch](attachment:${SHOT.id}) shows it; the rules are in ` +
+      `![request-rules.pdf](attachment:${RULES.id}). Not this one: ![x](attachment:at_000000000000000000000other), ` +
       `nor \`![shot.png](attachment:${SHOT.id})\`.`;
     const shown = await draw(
       <>
-        <Markdown text={text} files={[SHOT, RULES]} />
-        <FileStrip files={[SHOT, RULES]} text={text} />
+        <Markdown text={text} files={[SHOT, BOARD, RULES]} />
+        <FileStrip files={[SHOT, BOARD, RULES]} text={text} />
       </>,
       api,
     );
     await settle();
     const paragraph = shown.querySelector("[data-md] p");
-    const chips = [...(paragraph?.querySelectorAll('[data-part="file"]') ?? [])];
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      "shot.png189 KB",
-      "request-rules.pdf412 KB",
-    ]);
-    expect(paragraph?.textContent).toContain("The sketch shot.png189 KB shows it");
-    // A file the entry does not carry, and code, stay as the text says them.
+    // What the file is decides, not the `!`: the PDF is a chip.
+    const placed = paragraph?.querySelector('[data-part="placed"]');
+    expect(placed?.querySelector("img")?.getAttribute("alt")).toBe("the sketch");
+    expect(placed?.querySelector("img")?.getAttribute("src")).toMatch(/^blob:/u);
+    expect(placed?.getAttribute("aria-label")).toBe("Show shot.png, 189 KB");
+    expect(
+      [...(paragraph?.querySelectorAll('[data-part="file"]') ?? [])].map((c) => c.textContent),
+    ).toEqual(["request-rules.pdf412 KB"]);
+    // A file the space does not hold, and code, stay as the text says them.
     expect(paragraph?.textContent).toContain("Not this one: !x,");
     expect(paragraph?.querySelector("code")?.textContent).toBe(
       `![shot.png](attachment:${SHOT.id})`,
     );
 
+    // Under the text, only the picture it does not place: each shows once.
     const strip = shown.querySelector('[data-part="files"]');
-    expect(strip?.querySelector("figure button")?.getAttribute("aria-label")).toBe(
-      "Show shot.png, 189 KB",
-    );
-    expect(strip?.querySelector("figure img")?.getAttribute("src")).toMatch(/^blob:/u);
-    expect(strip?.querySelector("figcaption")?.textContent).toBe("shot.png · 189 KB");
-    // The picture keeps its preview; the PDF has its chip in the text, and only there.
     expect(
       [...(strip?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Show shot.png, 189 KB"]);
+    ).toEqual(["Show board.png, 92 KB"]);
+
+    // A click shows the placed picture large.
+    await act(async () => {
+      (placed as HTMLButtonElement | null | undefined)?.click();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(document.querySelector('[data-part="picture-view"]')?.getAttribute("aria-label")).toBe(
+      "shot.png",
+    );
+  });
+
+  test("a text names a file of the space by its ID: the page asks what it is, once, and a preview shows a picture not yet saved", async () => {
+    const { api, asked } = fakeApi();
+    const text =
+      `![](attachment:${BOARD.id}) and [](attachment:${RULES.id}), ` +
+      `not ![gone](attachment:at_000000000000000000000other), and ![new one](attachment:2).`;
+    const shown = await draw(
+      <DraftPictures.Provider value={new Map([[2, { name: "paste.png", url: "blob:paste" }]])}>
+        <Markdown text={text} preview />
+        <Markdown text={text} preview />
+      </DraftPictures.Provider>,
+      api,
+    );
+    await settle();
+    expect(asked).toEqual([[BOARD.id, RULES.id, "at_000000000000000000000other"]]);
+    const [first] = shown.querySelectorAll("[data-md] p");
+    // An empty label: the picture's name says it.
+    expect(
+      [...(first?.querySelectorAll('[data-part="placed"] img') ?? [])].map((img) => [
+        img.getAttribute("alt"),
+        img.getAttribute("src")?.slice(0, 5),
+      ]),
+    ).toEqual([
+      ["board.png", "blob:"],
+      ["paste.png", "blob:"],
+    ]);
+    expect(
+      [...(first?.querySelectorAll('[data-part="file"]') ?? [])].map((c) => c.textContent),
+    ).toEqual(["request-rules.pdf412 KB"]);
+    expect(first?.textContent).toContain(", not !gone, and");
+  });
+
+  test("a question about a file that failed reads the reference as text, and is asked again when the text is drawn again", async () => {
+    const { api, asked } = fakeApi({ listFails: true });
+    const text = `![](attachment:${BOARD.id})`;
+    let shown = await draw(<Markdown text={text} />, api);
+    await settle();
+    expect(shown.querySelector('[data-part="placed"]')).toBeNull();
+    expect(shown.textContent).toContain("!");
+    await act(async () => {
+      root?.unmount();
+      await Promise.resolve();
+    });
+    host?.remove();
+    shown = await draw(<Markdown text={text} />, api);
+    await settle();
+    expect(asked).toEqual([[BOARD.id], [BOARD.id]]);
+    expect(shown.querySelector('[data-part="placed"] img')?.getAttribute("alt")).toBe("board.png");
   });
 
   test("a file the text names only in code stands under it, and a strip with nothing left is not drawn", async () => {
@@ -321,7 +395,7 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
     expect(said).toEqual([]);
   });
 
-  test("an empty label names the file too, and a reference in code is text", async () => {
+  test("an empty label names the file too, a reference in code is text, and a run's request names a picture by its chip", async () => {
     const { api } = fakeApi();
     const shown = await draw(
       <>
@@ -343,8 +417,10 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
     await settle();
     const text = shown.querySelector("[data-md]");
     expect(
-      [...(text?.querySelectorAll('[data-part="file"]') ?? [])].map((c) => c.textContent),
-    ).toEqual(["shot.png189 KB"]);
+      [...(text?.querySelectorAll('[data-part="placed"] img') ?? [])].map((img) =>
+        img.getAttribute("alt"),
+      ),
+    ).toEqual(["shot.png"]);
     expect(text?.querySelector("p code")?.textContent).toBe(`[a](attachment:${SHOT.id})`);
     expect(text?.querySelector("pre")?.textContent).toBe(`[b](attachment:${SHOT.id})`);
     expect(shown.querySelector('[data-part="run-asked"]')?.textContent).toBe(
@@ -380,12 +456,12 @@ describe("[A1.5.attachments.view] a note's files show where the note shows", () 
       "at_0000000000000000000000three",
     ];
     const { api, reads, release } = fakeApi({ held: files, size: 25 * 1024 * 1024 });
-    const waits = files.map((id) => readFile(api, id, "image/png").blob);
+    const waits = files.map((id) => readFile(api, id).blob);
     // The oldest read finishes last.
     for (const id of [...files].reverse()) await release(id);
     await Promise.all(waits);
     reads.length = 0;
-    const again = files.map((id) => readFile(api, id, "image/png"));
+    const again = files.map((id) => readFile(api, id));
     // Three files of 25 MB do not fit in 64 MB: one of them is read again.
     expect(reads).toHaveLength(1);
     for (const one of again) one.leave();

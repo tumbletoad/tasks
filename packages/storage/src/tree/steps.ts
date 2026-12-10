@@ -1,8 +1,8 @@
 // Undo and Redo on the tree, by the one rule of undo-rule.ts: a person's commit is a step when every
 // row it changed is of the few kinds Undo is for (a check-off or a reopen, the Trash and out of it,
-// a removed note or source, words, out of the Inbox, a task's or a project's move, a dismissal, a
-// new project, an archive or unarchive, a routine's time done or skipped, its pause, schedule and
-// doer). Undo takes a step back
+// a removed note or source, words with the pictures they placed, out of the Inbox, a task's or a
+// project's move, a dismissal, a new project, an archive or unarchive, a routine's time done or
+// skipped, its pause, schedule and doer). Undo takes a step back
 // with the ordinary commands that write what its change rows held before, and Redo does the same to
 // the undo's own commit. Neither writes over a change made since, by anyone: only where every field
 // it writes still stands as the step left it, and never taking a task or a note out of sight that
@@ -51,7 +51,12 @@ const KINDS: KindRows = {
     "OR (c.entity = 'notes' AND c.field = 'body') " +
     // A page's words; the space's and a project's words and their text for agents.
     "OR (c.entity = 'pages' AND c.field IN ('title', 'brief', 'body')) " +
-    `OR (c.entity = 'nodes' AND c.field IN ('brief', 'description', 'for_agents') AND NOT ${IS_TASK})`,
+    `OR (c.entity = 'nodes' AND c.field IN ('brief', 'description', 'for_agents') AND NOT ${IS_TASK}) ` +
+    // A picture a description or a page's body placed as it was saved: its file stays on Undo.
+    "OR (c.entity = 'attachments' AND c.action = 'create' AND EXISTS (SELECT 1 FROM attachments a " +
+    "WHERE a.id = c.entity_id AND a.note_id IS NULL AND a.run_id IS NULL) AND EXISTS (SELECT 1 " +
+    "FROM changes d WHERE d.seq = c.seq AND ((d.entity = 'nodes' AND d.field = 'description') " +
+    "OR (d.entity = 'pages' AND d.field = 'body'))))",
   inbox:
     "(c.entity = 'tasks' AND c.field = 'inbox') " +
     `OR (c.entity = 'tasks' AND c.field = 'status' AND ${sameNode("inbox")})`,
@@ -392,8 +397,9 @@ function oppositeOf(conn: Connection, changes: readonly Stored[]): Call[] {
       continue;
     }
     if (first.entity === "routines" || first.entity === "runs") continue;
-    // A folder made with its project stays with it, archived or not.
-    if (first.entity === "folders") continue;
+    // A folder made with its project stays with it, archived or not; so does a placed picture's
+    // file, which an earlier version and a Redo still show.
+    if (first.entity === "folders" || first.entity === "attachments") continue;
     if (first.entity === "pages") {
       const deleted = of("deleted");
       if (deleted !== undefined) {
@@ -450,7 +456,7 @@ function written(changes: readonly Stored[]): Stored[] {
   );
   const finished = new Set(changes.filter((c) => c.field === "lifecycle").map((c) => c.id));
   return changes.filter((c) => {
-    if (!isEntity(c.entity) || c.entity === "folders" || c.entity === "links") return false;
+    if (!isEntity(c.entity) || ["folders", "links", "attachments"].includes(c.entity)) return false;
     // A routine's row made by "Repeat…" is weighed whole in newerOn.
     if (c.entity === "routines" && c.action === "create") return false;
     if (c.entity === "nodes" && deleted.has(c.id)) return c.field === "deleted";

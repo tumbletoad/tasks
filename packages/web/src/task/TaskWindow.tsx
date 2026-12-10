@@ -519,7 +519,15 @@ export function Description({
   useLayoutEffect(() => {
     const element = box.current;
     if (element === null || open) return;
-    setLong(element.scrollHeight > element.clientHeight + 1);
+    const measure = () => {
+      setLong(element.scrollHeight > element.clientHeight + 1);
+    };
+    measure();
+    // A picture in the words takes its height once it is drawn: More follows it.
+    element.addEventListener("load", measure, true);
+    return () => {
+      element.removeEventListener("load", measure, true);
+    };
   }, [text, open, editing]);
   // The person's refused words, kept in sight while the box is open again to put them in.
   const notSaved =
@@ -538,9 +546,10 @@ export function Description({
           paragraphs
           clears
           preview={(typed) => <Markdown text={typed} preview />}
+          pictures
           max={TEXT_MAX}
           base={base}
-          save={(words, from) => write(task, words, from)}
+          save={(words, from, uploads) => write(task, words, from, uploads)}
           onDone={(words) => {
             saved(words);
             setEditing(false);

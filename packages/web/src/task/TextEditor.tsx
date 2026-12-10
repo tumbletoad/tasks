@@ -10,7 +10,8 @@
 // opens again with it. A save that gets no answer leaves the box open on the words, kept, with "Not
 // saved · Try again" under it. The save is made from where the page was when the box opened, so a
 // change someone made meanwhile is a refusal, never overwritten: the box closes on the text as it is
-// now, and the person's words wait under it as not saved, with Copy and Discard.
+// now, and the person's words wait under it as not saved, with Copy and Discard. A box that takes
+// pictures (files/textPictures.tsx) saves once the pictures its words name are uploaded.
 import {
   useEffect,
   useLayoutEffect,
@@ -29,6 +30,9 @@ import unsaved from "../edit/Unsaved.module.css";
 import { refusalText } from "../folder/FolderDialog.tsx";
 import { useT } from "../i18n/intl.tsx";
 import { commandHeld } from "../keys/keymap.ts";
+import { BarFiles } from "../files/BarFiles.tsx";
+import { DraftPictures } from "../files/Files.tsx";
+import { PickPictures, usePictureField, type PictureField } from "../files/textPictures.tsx";
 import { EyeIcon, PencilIcon } from "../row/icons.tsx";
 import {
   keepRefusedText,
@@ -36,14 +40,17 @@ import {
   letGo,
   pageLeaving,
   readTextDraft,
+  textHolder,
   useKeptTexts,
   type TextDraft,
   type TextPart,
 } from "../unsent.ts";
+import type { UploadedFile } from "../api.ts";
 import css from "./TextEditor.module.css";
 
 const styles = classes(css, ["pen", "add", "box", "row", "field", "preview"]);
 const line = classes(unsaved, ["line", "why", "act", "value"]);
+const NO_PICTURES = new Map<number, never>();
 
 /** A log entry's own limit, the writer's: shorter than a note's or a description's. */
 export const LOG_MAX = 16_384;
@@ -248,15 +255,38 @@ export interface TextEditorProps {
   readonly max: number;
   /** Where the page is now: the base of a save made from here. */
   readonly base: string | undefined;
-  /** Saves the words from `base`: resolves once the service holds them, rejects with its refusal. */
-  readonly save: (words: string, base: string | undefined) => Promise<unknown>;
+  /** Pictures are pasted, dropped or picked into the words, which are Markdown (`preview`). */
+  readonly pictures?: boolean;
+  /**
+   * Saves the words from `base`, with the pictures they name as `attachment:N`: resolves once the
+   * service holds them, with its answer, and rejects with its refusal.
+   */
+  readonly save: (
+    words: string,
+    base: string | undefined,
+    uploads: readonly UploadedFile[] | undefined,
+  ) => Promise<unknown>;
   /** The box closes: with the words saved, or with none. */
   readonly onDone: (saved: string | undefined) => void;
   /** The field's pen or Add, drawn again once the box closes: a key that closed it focuses that. */
   readonly opener?: RefObject<HTMLButtonElement | null>;
 }
 
-export function TextEditor({
+export function TextEditor(props: TextEditorProps) {
+  return props.pictures === true ? <PictureEditor {...props} /> : <Editor {...props} />;
+}
+
+type Field = HTMLTextAreaElement & HTMLInputElement;
+
+/** A box that takes pictures: only such a box reaches for the uploads. */
+function PictureEditor(props: TextEditorProps) {
+  const field = useRef<Field>(null);
+  const [typed, setTyped] = useState("");
+  const pics = usePictureField(props.space, textHolder(props.owner, props.part), field, typed);
+  return <Editor {...props} field={field} pics={pics} onTyped={setTyped} />;
+}
+
+function Editor({
   space,
   owner,
   part,
@@ -271,13 +301,23 @@ export function TextEditor({
   save,
   onDone,
   opener,
-}: TextEditorProps) {
+  field: given,
+  pics,
+  onTyped,
+}: TextEditorProps & {
+  readonly field?: RefObject<Field | null>;
+  readonly pics?: PictureField;
+  /** Hears the words as they are typed, from the words the box opens with. */
+  readonly onTyped?: (typed: string) => void;
+}) {
   const t = useT();
   const say = useToast();
-  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const own = useRef<Field>(null);
+  const field = given ?? own;
   const box = useRef<HTMLDivElement>(null);
   /** The Preview in sight: what was typed, in the height the box had. */
   const [shown, setShown] = useState<{ readonly typed: string; readonly height: number }>();
+
   /** Back from the Preview: the words take the focus again once they are in sight. */
   const back = useRef(false);
   useLayoutEffect(() => {
@@ -295,6 +335,11 @@ export function TextEditor({
         ...(base === undefined ? {} : { base }),
       },
   );
+  useLayoutEffect(() => {
+    onTyped?.(opened.typed);
+  }, [onTyped, opened]);
+  /** A save waits for the pictures its words name to be uploaded. */
+  const [waiting, setWaiting] = useState(false);
   /**
    * Closes the box. When the focus was in it, as after a key, it goes to the field's pen or Add once
    * that is drawn again, unless the person went somewhere meanwhile: only while the focus is still
@@ -357,15 +402,31 @@ export function TextEditor({
       close(undefined);
       return;
     }
+    const sent = pics?.save(words);
+    if (sent !== undefined && sent.state !== "ready") {
+      // The box stays open on the words: a picture on its way saves them once it is there, and
+      // one that is not uploaded says so above the words.
+      setWaiting(sent.state === "uploading");
+      return;
+    }
+    setWaiting(false);
     sending.current = true;
     setSaving(true);
     setUnanswered(false);
-    save(words, opened.base).then(
-      () => {
+    save(sent?.words ?? words, opened.base, sent?.uploads.length ? sent.uploads : undefined).then(
+      (answer) => {
+        sent?.went();
         letGo(space, { kind: "text", task: owner, part, text: typed });
-        close(words);
+        close(sent === undefined ? words : sent.saved(answer));
       },
       (error: unknown) => {
+        if (sent?.lost(error) === true) {
+          // The store lost a picture: it goes again from this tab's bytes, and the save after it.
+          sending.current = false;
+          setSaving(false);
+          setWaiting(true);
+          return;
+        }
         if (error instanceof Unanswered || error instanceof NotSent) {
           sending.current = false;
           setSaving(false);
@@ -393,9 +454,15 @@ export function TextEditor({
     dir: "auto",
     onInput: (event: { currentTarget: { value: string } }) => {
       keep(event.currentTarget.value);
+      onTyped?.(event.currentTarget.value);
       fit();
     },
   };
+  // A save that waited goes once no picture its words name is on its way.
+  const uploading = pics?.files.some((file) => file.state === "uploading") === true;
+  useEffect(() => {
+    if (waiting && !uploading) finish(true);
+  });
   // The keys and the leaving are the box's, so they hold while the Preview has the focus.
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
@@ -422,7 +489,7 @@ export function TextEditor({
   const input = single ? (
     <input {...props} />
   ) : (
-    <textarea {...props} rows={1} hidden={shown !== undefined} />
+    <textarea {...props} {...pics?.props} rows={1} hidden={shown !== undefined} />
   );
   return (
     <div
@@ -445,7 +512,9 @@ export function TextEditor({
               tabIndex={-1}
               style={{ "--k-h": `${String(shown.height)}px` } as CSSProperties}
             >
-              {preview(shown.typed)}
+              <DraftPictures.Provider value={pics?.pictures ?? NO_PICTURES}>
+                {preview(shown.typed)}
+              </DraftPictures.Provider>
             </div>
           )}
           <button
@@ -470,7 +539,26 @@ export function TextEditor({
           >
             <EyeIcon />
           </button>
+          {pics === undefined ? null : (
+            <PickPictures
+              field={pics}
+              className={styles.pen}
+              onPick={() => {
+                // The picture goes in where the words are: they come back in sight.
+                if (shown === undefined) return;
+                back.current = true;
+                setShown(undefined);
+              }}
+            />
+          )}
         </div>
+      )}
+      {pics === undefined ? null : (
+        // Only a picture that is not uploaded yet: the words already name the others.
+        <BarFiles
+          files={pics.files.filter((file) => file.state !== "kept")}
+          actions={pics.actions}
+        />
       )}
       {unanswered ? (
         <span className={line.line} data-part="text-unanswered" role="status">

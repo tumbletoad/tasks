@@ -675,9 +675,17 @@ export function PageView({
             paragraphs
             clears
             preview={(typed) => <Markdown text={typed} className={styles.md} headings preview />}
+            pictures
             partial={whole ? undefined : t("text.partial")}
             save={
-              editable ? (words, from) => writes.page(view.ref, { body: words }, from) : undefined
+              editable
+                ? (words, from, uploads) =>
+                    writes.page(
+                      view.ref,
+                      { body: words, ...(uploads === undefined ? {} : { uploads }) },
+                      from,
+                    )
+                : undefined
             }
             onDone={() => {
               setOpening(false);

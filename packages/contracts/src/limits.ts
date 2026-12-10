@@ -23,5 +23,8 @@ export const USER_LIMITS = {
  */
 export const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
 
+/** The most files one call attaches or names: a bound on a request, which a person does not meet. */
+export const FILES_PER_CALL = 100;
+
 /** The longest name a file is shown by, in characters. */
 export const FILE_NAME_CHARS = 255;

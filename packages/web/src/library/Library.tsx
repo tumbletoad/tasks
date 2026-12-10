@@ -278,10 +278,16 @@ function Texts({
                   preview={(typed) => (
                     <Markdown text={typed} className={styles.md} headings preview />
                   )}
+                  pictures
                   partial={read.slice === undefined ? undefined : t("text.partial")}
                   save={
                     editable
-                      ? (words, from) => writes.node(target, { description: words }, from)
+                      ? (words, from, uploads) =>
+                          writes.node(
+                            target,
+                            { description: words, ...(uploads === undefined ? {} : { uploads }) },
+                            from,
+                          )
                       : undefined
                   }
                   onDone={onDone}

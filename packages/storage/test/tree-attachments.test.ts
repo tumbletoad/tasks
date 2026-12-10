@@ -170,6 +170,153 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     expect(fx.conn.prepare("SELECT count(*) AS n FROM attachments").get()?.["n"]).toBe(0);
   });
 
+  test("a description and a page's body place their own pictures, each a row on the text's node", async () => {
+    const id = task();
+    await publish(PNG);
+    const shot = [upload(PNG, "shot.png")];
+    const placed = (text: unknown, file: string) => {
+      expect(text).toBe(`Before ![shot.png](attachment:${file}) after`);
+    };
+    const words = "Before ![shot.png](attachment:1) after";
+    const only = (where: string, owner: string) => {
+      const found = rows(where, owner).filter((row) => row["note_id"] === null);
+      expect(found).toMatchObject([{ name: "shot.png", type: "image/png", run_id: null }]);
+      return String(found.at(-1)?.["id"]);
+    };
+    // A task's description.
+    ok(fx.send("task.patch", { task: "M-1", set: { description: words }, uploads: shot }));
+    const description = () =>
+      fx.conn.prepare("SELECT description FROM nodes WHERE id = $id").get({ id })?.["description"];
+    placed(description(), only("owner_id", id));
+    // A project's description.
+    const project = (
+      ok(fx.send("project.create", { title: "Billing" })) as { project: { id: string } }
+    ).project.id;
+    ok(fx.send("node.set", { node: project, description: words, uploads: shot }));
+    const projectFile = only("owner_id", project);
+    placed(
+      fx.conn.prepare("SELECT description FROM nodes WHERE id = $id").get({ id: project })?.[
+        "description"
+      ],
+      projectFile,
+    );
+    // A page's body: the row is on the node that holds the page.
+    const page = (
+      ok(fx.send("page.create", { on: project, title: "Invoices", brief: "", body: "" })) as {
+        page: { id: string; ref: string };
+      }
+    ).page;
+    ok(fx.send("page.set", { page: page.ref, body: words, uploads: shot }));
+    const body = fx.conn.prepare("SELECT body FROM pages WHERE id = $id").get({ id: page.id });
+    const pageFile = rows("owner_id", project).find((row) => row["id"] !== projectFile)?.["id"];
+    placed(body?.["body"], String(pageFile));
+    // A new task's description: the row is on the task it makes.
+    const made =
+      (
+        ok(
+          fx.send("tasks.add", {
+            tasks: [{ title: "Read it", description: words, uploads: shot }],
+          }),
+        ) as { tasks: { id: string }[] }
+      ).tasks[0]?.id ?? "";
+    const madeFile = only("owner_id", made);
+    placed(
+      fx.conn.prepare("SELECT description FROM nodes WHERE id = $id").get({ id: made })?.[
+        "description"
+      ],
+      madeFile,
+    );
+  });
+
+  test("a save with a picture is one Undo step: the words go back, the file stays, Redo places it again", async () => {
+    const id = task();
+    await publish(PNG);
+    const shot = [upload(PNG, "shot.png")];
+    const project = (
+      ok(fx.send("project.create", { title: "Billing" })) as { project: { id: string } }
+    ).project.id;
+    const page = (
+      ok(fx.send("page.create", { on: project, title: "Invoices", brief: "", body: "Before" })) as {
+        page: { id: string; ref: string };
+      }
+    ).page;
+    const words = "Before ![shot.png](attachment:1)";
+    const texts = [
+      {
+        save: () =>
+          fx.send("task.patch", { task: "M-1", set: { description: words }, uploads: shot }),
+        read: () =>
+          fx.conn.prepare("SELECT description AS t FROM nodes WHERE id = $id").get({ id })?.["t"],
+        before: "",
+      },
+      {
+        save: () => fx.send("node.set", { node: project, description: words, uploads: shot }),
+        read: () =>
+          fx.conn
+            .prepare("SELECT description AS t FROM nodes WHERE id = $id")
+            .get({ id: project })?.["t"],
+        before: "",
+      },
+      {
+        save: () => fx.send("page.set", { page: page.ref, body: words, uploads: shot }),
+        read: () =>
+          fx.conn.prepare("SELECT body AS t FROM pages WHERE id = $id").get({ id: page.id })?.["t"],
+        before: "Before",
+      },
+    ];
+    const files = () => fx.conn.prepare("SELECT count(*) AS n FROM attachments").get()?.["n"];
+    for (const [i, text] of texts.entries()) {
+      ok(text.save());
+      const placed = String(text.read());
+      expect(placed).toMatch(/^Before !\[shot\.png\]\(attachment:at_[0-9a-z]{26}\)$/u);
+      ok(fx.send("undo", {}));
+      expect(text.read()).toBe(text.before);
+      // The file stays: an earlier version, and the Redo, still name it.
+      expect(files()).toBe(i + 1);
+      ok(fx.send("redo", {}));
+      expect(text.read()).toBe(placed);
+    }
+  });
+
+  test("an upload the saved text does not name gets no row, and goes as an unsent one does", async () => {
+    task();
+    await publish(PNG);
+    await publish(TEXT);
+    ok(
+      fx.send("task.patch", {
+        task: "M-1",
+        set: { description: "Only ![the scan](attachment:2), not `attachment:1`" },
+        uploads: [upload(PNG, "shot.png"), upload(TEXT, "scan.txt")],
+      }),
+    );
+    expect(
+      fx.conn
+        .prepare("SELECT name FROM attachments")
+        .all()
+        .map((row) => row["name"]),
+    ).toEqual(["scan.txt"]);
+  });
+
+  test("files go with the text that names them, and one the store lost refuses the save", async () => {
+    task();
+    await publish(PNG);
+    const shot = [upload(PNG, "shot.png")];
+    expect(
+      fx.send("task.patch", { task: "M-1", set: { title: "Pay it" }, uploads: shot }).error,
+    ).toMatchObject({ code: "VALIDATION_FAILED", field: "uploads" });
+    expect(
+      fx.send("task.patch", {
+        task: "M-1",
+        set: { description: "![a](attachment:1)" },
+        uploads: [upload(TEXT, "a.txt")],
+      }).error,
+    ).toMatchObject({ code: "NOT_FOUND", field: "uploads.0" });
+    expect(
+      fx.conn.prepare("SELECT description FROM nodes WHERE kind = 'task'").get()?.["description"],
+    ).toBe("");
+    expect(fx.conn.prepare("SELECT count(*) AS n FROM attachments").get()?.["n"]).toBe(0);
+  });
+
   test("a run carries its request's files, and its request ID comes again only with the same files", async () => {
     const id = task();
     await publish(PNG);

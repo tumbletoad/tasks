@@ -70,12 +70,14 @@ through both the tools and the shell of an agent TTasks did not open, can be wri
 of one app share request IDs: a change sent with an ID another chat used counts as already done
 when it is the same, and is refused when it differs.</li>
 <li>Settings are not on Undo: you change them back by changing them again.</li>
-<li>A file attached to a note or to a run&#39;s request is at most 25 MB. It stays in the space as long
-as the space does, also after its note is taken back or deleted: taking a note back frees no
-room.</li>
-<li>A file added to a note or a run&#39;s request that is never sent is removed after a week. The box,
-or the note waiting above it, then names it and asks you to attach it again, and keeps your
-words. A file still uploading when the page reloads is asked for the same way.</li>
+<li>A file attached to a note or to a run&#39;s request, or a picture placed in a description or a page,
+is at most 25 MB. It stays in the space as long as the space does, also after its note is taken
+back or its text no longer names it: that frees no room.</li>
+<li>A file added to a note or a run&#39;s request that is never sent, or a picture added to a text that
+is never saved, is removed after a week. The box, or the note waiting above it, then names it and asks you to attach it again, and
+keeps your words. A file still uploading when the page reloads is asked for the same way.</li>
+<li>A text you write saves once the pictures it names are uploaded. A picture&#39;s reference copied from
+a text not yet saved into another text stays there as its name.</li>
 <li>A note waiting for its files is sent by the tab that holds them. After a reload, a waiting note
 whose files are all uploaded goes when you press <strong>Send again</strong>.</li>
 <li>A file is not kept when it would leave the disk less than 1 GB free, which the space&#39;s backups
@@ -183,7 +185,7 @@ before it changes nothing in the restored space.</li>
 <li>A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
 the old data as it was, and an older TTasks never writes a newer data format. Until its upgrade
 runs, the space does not open, and says why and the one step that fixes it.</li>
-<li>Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
+<li>Backups and exports carry the files of notes, runs, descriptions and pages. A backup that lacks a file the
 space still holds is never counted as verified, so clean-up keeps an older one that has it.</li>
 <li>A lost file never stops a restore or sends it to an older backup: every task and note comes back,
 each file that a backup or the space still holds whole comes with it, and the restore names the
@@ -435,8 +437,8 @@ says so, with the system&#39;s reason when it gives one, and offers the address 
 any other kind, such as a file, opens nothing.</li>
 <li>Task text cannot run scripts or load remote images, and a website you visit cannot read or change
 your tasks through the page.</li>
-<li>An attached file never runs in the page: a picture is shown, Markdown and text are shown as
-words in the side panel, and any other file is only saved.</li>
+<li>An attached file never runs in the page: a PNG, JPEG, GIF or WebP picture is shown, Markdown and
+text are shown as words in the side panel, and any other file is only saved.</li>
 <li>A field sends only what you typed in it. What you are typing stays when an agent changes that
 field or finishes the task.</li>
 <li>An edit that failed or conflicted stays, also after a reload, until you decide; Try again shows
@@ -497,6 +499,8 @@ and never overwrites a folder of yours.</li>
 <p><strong>Limits</strong></p>
 <ul>
 <li>After a power cut a file can be left half-written; the next start moves it to <code>rescued/</code>.</li>
+<li>A picture in a description or a page stands in its readable file as its reference: the picture
+itself is in the space and its backups.</li>
 </ul>
 <h2 id="your-phone">Your phone</h2>
 <ul>
@@ -504,8 +508,8 @@ and never overwrites a folder of yours.</li>
 works once and for five minutes. Anyone on your network who sees the code could use it first.</li>
 <li>The phone checks that it reached the computer the code named, and its key never leaves the phone.</li>
 <li>A paired phone reads and edits only the space it was paired for, and is told nothing of this
-computer: not its folders, agent apps, backups or name. It shows a note&#39;s files by name; their
-contents stay on this computer. It writes only a captured task, a
+computer: not its folders, agent apps, backups or name. It shows a note&#39;s files, and a picture in
+a text, by name; their contents stay on this computer. It writes only a captured task, a
 check-off or its Undo, a subtask and a note.</li>
 <li>A phone never starts or stops an agent unless you switched Run on for it; a note from it starts
 none.</li>

@@ -1,7 +1,8 @@
 // A note's files in a task's updates, end to end against the real service process: files attached
-// as the person at a terminal attaches them, a chip where the text names one, previews under the
-// note that open large by click and by keyboard, a PDF saved under its name, a file the space lost
-// said as not available, no CSP report. Screenshots at 1,440 and 390 px in Sumi and Washi, axe
+// as the person at a terminal attaches them, a picture where the text places it and a chip where it
+// names any other file, previews under the note of what it does not place, each opening large by
+// click and by keyboard, a PDF saved under its name, a file the space lost said as not available,
+// no CSP report. Screenshots at 1,440 and 390 px in Sumi and Washi, axe
 // clean. Every file is drawn or written here.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { rmSync } from "node:fs";
@@ -127,7 +128,7 @@ async function opened(page: Page, world: World, ref: string): Promise<Locator> {
 }
 
 test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updates", () => {
-  test("a chip where the text names a file, previews that open large by click and by keyboard, a PDF saved under its name, a lost file said as not available", async ({
+  test("a picture where the text places it, previews of the rest, each opening large by click and by keyboard, a PDF saved under its name, a lost file said as not available", async ({
     page,
     world,
   }) => {
@@ -136,12 +137,20 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
     await watchViolations(page);
     const window = await opened(page, world, ref);
 
-    // One picture: its chip in the text, and its preview under the note.
+    // One picture: where the text places it, and not again under the note.
     const first = noteWith(window, "The sketch");
-    await expect(first.locator('[data-md] [data-part="file"]')).toContainText("sketch.png");
+    const preview = first.locator('[data-md] [data-part="placed"]');
+    await expect(preview).toHaveAccessibleName(/^Show sketch\.png, /);
+    await expect(first.locator('[data-part="files"]')).toHaveCount(0);
     await expect(first).not.toContainText("attachment:");
-    const preview = first.getByRole("button", { name: /^Show sketch\.png, / }).last();
     await drawn(first);
+    await expect(preview.locator("img")).toHaveAttribute("alt", "sketch.png");
+    // While its words are corrected, the picture stands under the box; Escape puts it back.
+    await first.getByRole("button", { name: "Edit your note" }).click();
+    await expect(first.locator('[data-part="files"] figure')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(first.locator('[data-part="files"]')).toHaveCount(0);
+    await expect(preview).toBeVisible();
 
     // A click shows it large; Save saves it under its name; Escape closes it, focus goes back.
     await preview.click();
@@ -210,10 +219,7 @@ test.describe("[A1.5.attachments.view.e2e] A note's files show in a task's updat
         await drawn(noteWith(window, "The sketch"));
         await picture(shot, `files-${theme}-1440.png`);
         expect(await axeFound(shot), `axe in ${theme}`).toEqual([]);
-        await noteWith(window, "The sketch")
-          .getByRole("button", { name: /^Show sketch\.png, / })
-          .last()
-          .click();
+        await noteWith(window, "The sketch").locator('[data-part="placed"]').click();
         const view = shot.locator('[data-part="picture-view"]');
         await drawn(view);
         await picture(shot, `files-large-${theme}-1440.png`);

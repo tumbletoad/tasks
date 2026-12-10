@@ -9,7 +9,14 @@ import { useT } from "../i18n/intl.tsx";
 import { useClock } from "../row/useClock.ts";
 import { useLive } from "../store/hooks.ts";
 import type { PageRow } from "@ttasks/client/store";
-import { KeptWords, Pen, TextEditor, useEditing, useSaved } from "../task/TextEditor.tsx";
+import {
+  KeptWords,
+  Pen,
+  TextEditor,
+  useEditing,
+  useSaved,
+  type TextEditorProps,
+} from "../task/TextEditor.tsx";
 import type { TextPart } from "../unsent.ts";
 import { actorName, IN_TEXT } from "../actor.ts";
 import { usePanelClick } from "../panel/context.ts";
@@ -66,11 +73,13 @@ export function Penned({
   paragraphs = false,
   clears = false,
   preview,
+  pictures = false,
   partial,
   save,
   onDone,
   opening = false,
   view,
+  under,
 }: {
   readonly owner: string;
   readonly part: TextPart;
@@ -86,14 +95,18 @@ export function Penned({
   readonly clears?: boolean;
   /** The words as the text shows them, for the box's Preview. */
   readonly preview?: (typed: string) => ReactNode;
+  /** Pictures are pasted, dropped or picked into the words. */
+  readonly pictures?: boolean;
   /** Why the pen opens nothing here: only part of the text is loaded. */
   readonly partial?: string | undefined;
   /** Undefined: the text is not corrected from here. */
-  readonly save: ((words: string, base: string | undefined) => Promise<unknown>) | undefined;
+  readonly save: TextEditorProps["save"] | undefined;
   readonly onDone?: () => void;
   /** The box opens as the text comes in sight: a page the person just made, to write in. */
   readonly opening?: boolean;
   readonly view: (text: string, pen: ReactNode) => ReactNode;
+  /** What stands under the text: given the words while they are drawn, none while the box is open. */
+  readonly under?: (drawn: string | undefined) => ReactNode;
 }) {
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
@@ -124,6 +137,7 @@ export function Penned({
           paragraphs={paragraphs}
           clears={clears}
           preview={preview}
+          pictures={pictures}
           max={max}
           base={base}
           save={save}
@@ -134,6 +148,7 @@ export function Penned({
           }}
           opener={opens}
         />
+        {under?.(undefined)}
         {notSaved}
       </>
     );
@@ -153,6 +168,7 @@ export function Penned({
           />
         ),
       )}
+      {under?.(shown)}
       {notSaved}
     </>
   );

@@ -17,7 +17,8 @@ project's name. A link to anywhere else opens in a new browser tab.
 - **Title**: click it to correct it.
 - **Brief**: one line on what the task is as it stands now, so you and an agent can tell at a
   glance whether to read on.
-- **Description**: what deserves more words.
+- **Description**: what deserves more words. A screenshot or another picture can stand in it:
+  see [Pictures in a text](#pictures-in-a-text).
 - **Subtasks**: smaller tasks under the task, each checked off by itself.
 - **Knowledge**: the pages and sources that belong to this task. **+ Page** writes a new page.
 - **Updates**: everything on the task, oldest first: who made it, your notes, what agents logged,
@@ -52,10 +53,21 @@ ttasks note M-14 "The export, as the clinic sees it" --files screenshot.png
 
 An agent that works on the task reads the note's files, and attaches its own the same way.
 
-In the window, a note shows each picture as a small preview: click it to see it large, and to
-save it. Any other file shows its name and size: click it to save it. A Markdown file, a text file
+In the window, a note shows a picture where its text names it, and each other picture as a small
+preview under it: click one to see it large, and to save it. Any other file shows its name and size: click it to save it. A Markdown file, a text file
 or a picture can also be read in the side panel, beside your work: see
 [Keep work beside the list](./side-panel.md).
+
+## Pictures in a text
+
+A task's or a project's description, a page and a new task's description can hold pictures
+(PNG, JPEG, GIF or WebP) of up to 25 MB each. While you write, paste one, drop it on the box, or
+pick it with the picture button beside **Preview**. It uploads at once and stands in the words
+where you put it, as `![its name](attachment:1)`: change the name in brackets to say what it
+shows, or delete the line to take it out. The text saves once its pictures are there. Saved, each
+stands where the text places it at a calm size: click it to see it large, and to save it.
+
+An agent that reads the text reads where each picture stands, and can open it.
 
 With an agent app set up, **Open** at the top of the window opens the task in it, and **Run**
 beside the field hands what you typed to an agent that works in the background. See

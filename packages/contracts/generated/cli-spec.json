@@ -462,13 +462,13 @@
       "positionals": [
         {
           "field": "file",
-          "help": "The file's ID, as the entry that carries it lists it",
+          "help": "The file's ID, as an entry lists it or a text names it",
           "name": "file",
           "required": true,
           "type": "string"
         }
       ],
-      "summary": "A file attached to a note or a run's request, copied to this computer to read.",
+      "summary": "A file of the space, such as a note's or a description's, copied here to read.",
       "verb": "file"
     },
     {

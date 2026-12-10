@@ -4,7 +4,8 @@
 // the task (window/history.ts). What is typed is kept for the tab (newDraft.ts), so closing the
 // window, Back and a reload lose none of it; Discard lets it go. The title reads the quick add's
 // shortcuts as they are typed: the words read are marked in it, what they set shows in the fields,
-// and a `#word` offers the projects it can name, as in the quick add.
+// and a `#word` offers the projects it can name, as in the quick add. Pictures go in the
+// description as in a task's (files/textPictures.tsx), and are added with the task.
 import { captureGroups, type Chip } from "@ttasks/client/capture";
 import { effortOptions, trail } from "@ttasks/client/store";
 import { USER_LIMITS } from "@ttasks/contracts/limits";
@@ -21,6 +22,8 @@ import {
 import { requestId } from "../api.ts";
 import { classes } from "../app/css.ts";
 import { below, useGroupSuggestions } from "../capture/GroupSuggestions.tsx";
+import { BarFiles } from "../files/BarFiles.tsx";
+import { PickPictures, usePictureField } from "../files/textPictures.tsx";
 import { useToast } from "../app/frame.ts";
 import { Session } from "../context.ts";
 import { readOnlyReason, readOnlyWhy } from "../edit/read-only.ts";
@@ -70,7 +73,7 @@ const task = classes(taskCss, [
   "hint",
 ]);
 const chip = classes(chipCss, ["facts"]);
-const editor = classes(editorCss, ["box", "field"]);
+const editor = classes(editorCss, ["box", "row", "field", "pen"]);
 
 /**
  * Enter adds from a one-line field; Ctrl or Cmd with Enter from the description. A key held down
@@ -117,6 +120,9 @@ export function NewTaskWindow({
   const title = useRef<HTMLInputElement>(null);
   const marks = useRef<HTMLSpanElement>(null);
   const description = useRef<HTMLTextAreaElement>(null);
+  const pictures = usePictureField(space, "new", description, draft.description);
+  /** The add waits for the pictures the description names to be uploaded. */
+  const [waiting, setWaiting] = useState(false);
   const keyLabel = useKeyLabel();
   // The description grows with its words, as the task window's does.
   useLayoutEffect(() => {
@@ -180,21 +186,34 @@ export function NewTaskWindow({
   const canAdd = !sending && shown.title.trim() !== "";
   // While an add is on its way its fields are held as sent: the answer lets go of that draft only.
   const add = () => {
-    if (!canAdd) return;
+    if (!canAdd) {
+      setWaiting(false);
+      return;
+    }
+    const placed = pictures.save(draft.description);
+    setWaiting(placed.state === "uploading");
+    if (placed.state !== "ready") return;
     // The same request ID until an answer comes: an add sent again after a lost answer adds once.
     const sent = { ...draft, request: draft.request ?? requestId() };
     setDraft(sent);
     keepDraft(space, sent, place);
     setSending(true);
+    const one = addOf({ ...readTitle(sent, reading).task, description: placed.words });
     const write = feed.write(
       (request_id) =>
-        api.client.task.add({ tasks: [addOf(readTitle(sent, reading).task)], request_id }),
+        api.client.task.add({
+          tasks: [placed.uploads.length === 0 ? one : { ...one, uploads: [...placed.uploads] }],
+          request_id,
+        }),
       undefined,
       sent.request,
     );
     write.answer.then(
       (answer) => {
-        if (same(sent, readDraft(space))) keepDraft(space, undefined, place);
+        if (same(sent, readDraft(space))) {
+          keepDraft(space, undefined, place);
+          pictures.clear();
+        } else placed.went();
         const ref = answer.tasks[0]?.ref;
         if (!windows.shown()) say(t("top.added", { where }));
         else if (ref === undefined) windows.close();
@@ -202,6 +221,12 @@ export function NewTaskWindow({
       },
       (error: unknown) => {
         setSending(false);
+        if (placed.lost(error)) {
+          // The store lost a picture: it goes again from this tab's bytes, and the add after it.
+          set({ request: undefined });
+          setWaiting(true);
+          return;
+        }
         // A refusal did nothing: the next Add task is a new add.
         const code = error instanceof Error ? (error as { code?: unknown }).code : undefined;
         const refused = typeof code === "string" && code !== "internal";
@@ -218,6 +243,11 @@ export function NewTaskWindow({
       },
     );
   };
+  // An add that waited goes once no picture the description names is on its way.
+  const uploading = pictures.files.some((file) => file.state === "uploading");
+  useEffect(() => {
+    if (waiting && !uploading) add();
+  });
   const discard = () => {
     const before = draft;
     setDraft(emptyDraft(place));
@@ -441,26 +471,34 @@ export function NewTaskWindow({
         }
         main={
           <div className={editor.box}>
-            <textarea
-              ref={description}
-              className={editor.field}
-              rows={2}
-              data-part="new-description"
-              data-rest=""
-              aria-label={t("new.description")}
-              placeholder={t("new.descriptionPlaceholder")}
-              value={draft.description}
-              maxLength={TEXT_MAX}
-              readOnly={sending}
-              dir="auto"
-              onChange={(event) => {
-                set({ description: event.target.value });
-              }}
-              onKeyDown={(event) => {
-                if (!adds(event, false)) return;
-                event.preventDefault();
-                add();
-              }}
+            <div className={editor.row}>
+              <textarea
+                ref={description}
+                className={editor.field}
+                rows={2}
+                data-part="new-description"
+                data-rest=""
+                aria-label={t("new.description")}
+                placeholder={t("new.descriptionPlaceholder")}
+                value={draft.description}
+                maxLength={TEXT_MAX}
+                readOnly={sending}
+                dir="auto"
+                onChange={(event) => {
+                  set({ description: event.target.value });
+                }}
+                onKeyDown={(event) => {
+                  if (!adds(event, false)) return;
+                  event.preventDefault();
+                  add();
+                }}
+                {...pictures.props}
+              />
+              <PickPictures field={pictures} className={editor.pen} />
+            </div>
+            <BarFiles
+              files={pictures.files.filter((file) => file.state !== "kept")}
+              actions={pictures.actions}
             />
           </div>
         }
