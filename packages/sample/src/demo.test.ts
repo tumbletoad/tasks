@@ -77,7 +77,7 @@ describe("[A7.3.3.demo.built] the demo", () => {
 
 describe("[A7.3.3.demo.day] the demo's dates", () => {
   test("the same day gives the same demo, and another day the same week moved by it", async () => {
-    const morning = await seeded(new Date(2027, 1, 10, 7, 5).getTime());
+    const morning = await seeded(new Date(2027, 1, 10, 9, 5).getTime());
     const evening = await seeded(new Date(2027, 1, 10, 22, 40).getTime());
     const first = await read(morning.folder, held);
     expect(await read(evening.folder, held)).toEqual(first);
@@ -87,5 +87,24 @@ describe("[A7.3.3.demo.day] the demo's dates", () => {
     expect(titles(later)).toEqual(titles(first));
     const shift = (later.commits[0]?.["at"] as number) - (first.commits[0]?.["at"] as number);
     expect(Math.round(shift / HOUR)).toBe(7 * 24);
+  });
+});
+
+describe("[A7.3.3.demo.today] the demo's routines on the day it is made", () => {
+  test("its mail is read on that weekday's morning once the morning has passed", async () => {
+    const lastRun = async (now: number) =>
+      read(
+        (await seeded(now)).folder,
+        (conn) =>
+          conn
+            .prepare(
+              "SELECT max(r.queued_at) AS at FROM runs r JOIN nodes n ON n.id = r.node_id " +
+                "WHERE n.title = $title",
+            )
+            .get<{ at: number }>({ title: DEMO_TITLES.routine })?.at ?? 0,
+      );
+    const day = (hour: number) => new Date(2027, 1, 10, hour, 0).getTime();
+    expect(await lastRun(day(9))).toBeGreaterThan(day(7));
+    expect(await lastRun(day(6))).toBeLessThan(day(0));
   });
 });
