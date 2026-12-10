@@ -901,7 +901,7 @@ function closedSpace(host: OpsHost, held: string): AppError | undefined {
   return new AppError({
     code: "space_unavailable",
     message: `The space ${name} is closed on this computer.`,
-    hint: `Ask the user to open ${name} again in ${PRODUCT_NAME}, then try again.`,
+    hint: `Ask the user to open ${name} again in ${PRODUCT_NAME}: this agent works there once it is open.`,
     data: { reason: "not_served", retryable: false, state: "closed" },
   });
 }
