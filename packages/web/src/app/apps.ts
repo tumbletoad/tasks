@@ -269,11 +269,13 @@ function offered(
  */
 export function initialChoices(view: AppsView, propose: boolean): Map<string, Action> {
   const choices = new Map<string, Action>();
-  if (!propose) return choices;
   for (const row of view.rows.filter((r) => !r.byName)) {
     for (const part of ["open", "tools"] as const) {
       const found = row[part];
-      if (found?.change === "add" && found.why === undefined) {
+      if (found?.change !== "add") continue;
+      // An entry an older build wrote was turned on by the person: Apply writes it again.
+      const older = found.why === "outdated" || found.files.some((f) => f.why === "outdated");
+      if (older || (propose && found.why === undefined)) {
         choices.set(switchKey(row.key, part), "add");
       }
     }

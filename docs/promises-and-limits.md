@@ -279,10 +279,12 @@ lists only what is built; each section ends with its limits.
 - Taking back a note does not reach an agent that already read it; the history, backups and exports
   keep it.
 - Everything started inside a terminal agent counts as that task's session. Claude Desktop, the
-  Codex app, a command a T3 Code agent runs in its shell and an agent you pasted a brief into are
-  recorded as their app, in your default space.
+  Codex app and an agent you pasted a brief into are recorded as their app, in your default space.
+  A command a T3 Code agent runs in its shell must name its space, and is recorded as an unknown
+  agent.
 - A conversation you resume yourself, outside TTasks, works in your default space.
-- An agent keeps the default space its connection started with until its app starts again.
+- An agent that no task started keeps the default space its connection started with: after
+  **Make default**, its calls are refused until its app starts again.
 - What an agent reads above its task fits agent apps in Latin text; in a dense script, such as
   Chinese, it can be too large for some.
 

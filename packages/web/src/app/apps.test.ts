@@ -77,6 +77,35 @@ describe("[A7.3.12.m5-12.web-apps] The agent apps' switches in the page", () => 
     expect(VIEW.rows[2]?.tools?.why).toBe("not_set_up");
   });
 
+  test("an entry an older build wrote shows its repair chosen on every visit, so one Apply writes each again", () => {
+    const view = viewOf({
+      rows: [
+        {
+          key: "codex",
+          app: "codex",
+          label: "Codex",
+          home: "~/.codex",
+          also: [],
+          tools: { ...part(false, "add"), why: "outdated" },
+        },
+        {
+          key: "claude",
+          app: "claude-code",
+          label: "Claude Code",
+          home: "~/.claude",
+          also: [],
+          tools: part(false, "add"),
+        },
+      ],
+    });
+    const later = initialChoices(view, false);
+    expect(shownOn(later, view.rows[0], "tools")).toBe(true);
+    expect(shownOn(later, view.rows[1], "tools")).toBe(false);
+    expect(pendingOf(view, later).map((p) => [p.row.key, p.part, p.on])).toEqual([
+      ["codex", "tools", true],
+    ]);
+  });
+
   test("Apply sends only switches turned over that can be: off where it can be taken out", () => {
     const choices = new Map(initialChoices(VIEW, false))
       .set(switchKey("codex", "tools"), "remove")
