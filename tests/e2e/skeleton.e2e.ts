@@ -10,7 +10,15 @@ import { expect, type Request } from "@playwright/test";
 import { CLI_NAME, PRODUCT_ID, PRODUCT_NAME } from "../../packages/brand/src/index.ts";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
 import { test } from "./fixture.ts";
-import { picture, showsSpace, signIn, violations, watchViolations, taskOn } from "./page.ts";
+import {
+  quickAdd,
+  picture,
+  showsSpace,
+  signIn,
+  violations,
+  watchViolations,
+  taskOn,
+} from "./page.ts";
 import { SLOW_MS } from "./world.ts";
 
 const TOKEN_KEY = `${PRODUCT_ID}.token`;
@@ -437,10 +445,12 @@ test.describe("[A7.3.9.m2-13.e2e.two-tabs] Each tab keeps its own space", () => 
     const project = test.info().project.name;
     const forStudio = `Frame the poster proofs (${project})`;
     const forMira = `Book the clinic visit (${project})`;
-    await studio.getByRole("textbox", { name: "New task" }).fill(forStudio);
-    await studio.getByRole("textbox", { name: "New task" }).press("Enter");
-    await mira.getByRole("textbox", { name: "New task" }).fill(forMira);
-    await mira.getByRole("textbox", { name: "New task" }).press("Enter");
+    const studioField = await quickAdd(studio);
+    await studioField.fill(forStudio);
+    await studioField.press("Enter");
+    const miraField = await quickAdd(mira);
+    await miraField.fill(forMira);
+    await miraField.press("Enter");
     await expect(studio.locator('[data-part="title"]', { hasText: forStudio })).toBeVisible();
     await expect(mira.locator('[data-part="title"]', { hasText: forMira })).toBeVisible();
     await expect(studio.locator('[data-part="title"]', { hasText: forMira })).toHaveCount(0);

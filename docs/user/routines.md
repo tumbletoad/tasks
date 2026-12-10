@@ -6,7 +6,8 @@ at its next time.
 
 ## Make a routine
 
-The quickest way is the New task field: write the task and its schedule, and press Enter.
+The quickest way is the [quick add](./add-tasks.md#the-quick-add): write the task and its
+schedule, and press Enter.
 
 ```text
 Water the plants every saturday #garden
