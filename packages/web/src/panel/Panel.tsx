@@ -1,6 +1,7 @@
 // The side panel: tasks a person keeps beside the list, each a tab, one shown. It stands below the
-// top bar at the page's end, its width the person's (dragged at its divider), until the list would
-// have less than its own room: then it takes the main view's place, as it does when maximised.
+// top bar at the page's end and takes half the room the side menu leaves, or the share the person
+// dragged its divider to, until the list would have less than its own room: then it takes the main
+// view's place, as it does when maximised.
 // Only the shown tab's thing is drawn, and a view's, out of sight, so it comes back as it was left:
 // also while the panel is hidden.
 // What is typed in a task is kept for the task (unsent.ts), so a tab that goes and comes back finds
@@ -8,7 +9,8 @@
 //
 // The tabs are text, the shown one in ink over the accent's line. Arrows move between them, Enter
 // shows one, Delete closes it, and its menu (a right click, Shift+F10) offers Open as a window (or
-// in the main view), Close and Close the others. A middle click closes. Escape in the panel, with
+// in the main view), Close and Close the others. A middle click closes. A tab dragged along the row,
+// or moved with the command key, Shift and an arrow, takes its place there. Escape in the panel, with
 // nothing of its own to close, gives the focus back to the main view: to the thing's row there,
 // else the list, else the view itself.
 import {
@@ -18,8 +20,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
   type RefCallback,
+  type RefObject,
 } from "react";
 import { classes } from "../app/css.ts";
 import { ContextMenu, useRowMenu } from "../app/ContextMenu.tsx";
@@ -31,14 +37,15 @@ import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Button } from "react-aria-components";
 import { useProjectWindow } from "../app/project-link.tsx";
 import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
-import { useViewportWidth } from "../app/viewport.ts";
+import { usePageWidth } from "../app/viewport.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
-import { isMac } from "../keys/keymap.ts";
+import { commandHeld, isMac } from "../keys/keymap.ts";
 import { reachList } from "../list/reach.ts";
 import { useRoutineWindow } from "../routine/address.ts";
 import { useLive } from "../store/hooks.ts";
 import { useShownTask } from "../task/Tasks.tsx";
+import { moveWith } from "../theme/motion.ts";
 import { windowShown } from "../window/address.ts";
 import {
   InPanel,
@@ -53,9 +60,8 @@ import { KINDS, liveKind, plainMark } from "./kinds.tsx";
 import {
   LIST_LEAST,
   PANEL_LEAST,
-  PANEL_USUAL,
+  usePanelShare,
   usePanelState,
-  usePanelWidth,
   type PanelMoves,
   type PanelState,
   type PanelTab,
@@ -78,51 +84,67 @@ const shell = classes(shellCss, ["startButton"]);
 /** What a hidden tab's body reads of its thing: its tab shows the shown one's only. */
 const ignore = (): void => undefined;
 
-/** Where the panel stands in a page `viewport` wide, and how wide it is beside the main view. */
+/** How near half, in CSS pixels, a dragged divider lands on it. */
+const SNAP = 8;
+
+/**
+ * Where the panel stands in a page `page` wide beside a side menu `menu` wide (0 when there is
+ * none), and how wide it is beside the main view: `share` of the room the menu leaves, half when
+ * there is none. `half` is that room's exact half while it is within the bounds.
+ */
 export function panelLayout(
   state: Pick<PanelState, "open" | "wide">,
-  viewport: number,
-  menuShown: boolean,
-  kept: number,
-): { readonly mode: PanelMode; readonly width: number; readonly most: number } {
+  page: number,
+  menu: number,
+  share: number | undefined,
+): {
+  readonly mode: PanelMode;
+  readonly width: number;
+  readonly most: number;
+  readonly half: number | undefined;
+} {
+  const room = page - menu;
   // The side menu gives way first, down to its least.
-  const most = Math.max(PANEL_LEAST, viewport - (menuShown ? SIDEBAR_LEAST : 0) - LIST_LEAST);
-  const width = Math.min(most, Math.max(PANEL_LEAST, kept));
-  if (!state.open) return { mode: "hidden", width, most };
-  const fits = viewport - (menuShown ? SIDEBAR_LEAST : 0) - PANEL_LEAST >= LIST_LEAST;
-  return { mode: state.wide || !fits ? "cover" : "beside", width, most };
+  const least = page - (menu > 0 ? SIDEBAR_LEAST : 0);
+  const most = Math.max(PANEL_LEAST, least - LIST_LEAST);
+  const within = (width: number) => Math.min(most, Math.max(PANEL_LEAST, Math.round(width)));
+  const exact = Math.floor(room / 2);
+  const half = within(exact) === exact ? exact : undefined;
+  const width = within(share === undefined ? exact : room * share);
+  if (!state.open) return { mode: "hidden", width, most, half };
+  const fits = least - PANEL_LEAST >= LIST_LEAST;
+  return { mode: state.wide || !fits ? "cover" : "beside", width, most, half };
 }
 
 /** The panel of `space`, for the shell to hold and every way of opening to ask. */
 export function usePanelHost(
   space: string,
-  menuShown: boolean,
+  menu: number,
 ): Panel & {
   readonly most: number;
+  /** Half the room, where the divider snaps; none when that is out of bounds. */
+  readonly half: number | undefined;
   /** The window has room for the panel beside the list. */
   readonly fits: boolean;
-  readonly resize: (width: number, keep: boolean) => void;
+  /** Shows the panel `width` wide, or half for none; `keep` keeps it as the person's share. */
+  readonly resize: (width: number | undefined, keep: boolean) => void;
   /** Counts each toMain, with the tab it names. */
   readonly mainAsked: { readonly n: number; readonly from?: PanelFrom | undefined };
 } {
   const { live } = useContext(Session);
   const [state, keptMoves] = usePanelState(space);
-  const [kept, keep] = usePanelWidth();
+  const [share, keep] = usePanelShare();
   // A drag shows its width at once and keeps it when let go.
   const [held, setHeld] = useState<number | undefined>(undefined);
-  const viewport = useViewportWidth();
-  const fits =
-    panelLayout({ open: true, wide: false }, viewport, menuShown, kept).mode === "beside";
+  const page = usePageWidth();
+  const fits = panelLayout({ open: true, wide: false }, page, menu, share).mode === "beside";
   // Put away while the window is too narrow for it beside the list: back once there is room. A page
   // that loads too narrow starts with it away.
   const [away, setAway] = useState(!fits);
   if (away && fits) setAway(false);
-  const { mode, width, most } = panelLayout(
-    { open: state.open && !away, wide: state.wide },
-    viewport,
-    menuShown,
-    held ?? kept,
-  );
+  const layout = panelLayout({ open: state.open && !away, wide: state.wide }, page, menu, share);
+  const { mode, most, half } = layout;
+  const width = held ?? layout.width;
   const [pulse, setPulse] = useState(0);
   const [focusAsked, setFocusAsked] = useState(0);
   const covers = state.wide || !fits;
@@ -194,13 +216,16 @@ export function usePanelHost(
     setFocusAsked((n) => n + 1);
   }, []);
   const resize = useCallback(
-    (to: number, done: boolean) => {
-      if (done) {
-        setHeld(undefined);
-        keep(to);
-      } else setHeld(to);
+    (to: number | undefined, done: boolean) => {
+      if (!done) {
+        setHeld(to);
+        return;
+      }
+      setHeld(undefined);
+      // Half is no share of the person's: it stays exact in a window of any width.
+      keep(to === undefined || to === half ? undefined : to / (page - menu));
     },
-    [keep],
+    [keep, half, page, menu],
   );
   return useMemo(
     () => ({
@@ -209,6 +234,7 @@ export function usePanelHost(
       mode,
       width,
       most,
+      half,
       open,
       reveal,
       enter,
@@ -226,6 +252,7 @@ export function usePanelHost(
       mode,
       width,
       most,
+      half,
       open,
       reveal,
       enter,
@@ -263,6 +290,20 @@ function useOutside(host: ReturnType<typeof usePanelHost>): (tab: PanelTab) => v
   };
 }
 
+/** Whether the focus is in the panel or in its row of tabs, wherever the row stands. */
+export const focusInPanel = (): boolean =>
+  document.activeElement?.closest('aside[data-panel], [data-part="panel-tabs"]') != null;
+
+/**
+ * Escape with nothing of the panel's own to close: back to the main view, which the panel gives back
+ * first when it stands in its place.
+ */
+function backOnEscape(event: KeyboardEvent<HTMLElement>, host: ReturnType<typeof usePanelHost>) {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  event.preventDefault();
+  host.toMain();
+}
+
 /** The panel as the shell lays it out: nothing while it is hidden. */
 export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelHost> }) {
   const t = useT();
@@ -272,14 +313,15 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
     width: host.width,
     onMove: (from, dx) => {
       const to = Math.min(host.most, Math.max(PANEL_LEAST, from - dx));
-      host.resize(to, false);
-      return to;
+      const at = host.half !== undefined && Math.abs(to - host.half) <= SNAP ? host.half : to;
+      host.resize(at, false);
+      return at;
     },
     onEnd: (to) => {
-      host.resize(to ?? host.width, to !== undefined);
+      host.resize(to, to !== undefined);
     },
     onReset: () => {
-      host.resize(PANEL_USUAL, true);
+      host.resize(undefined, true);
     },
   });
   const shown = state.tabs.find((tab) => tab.ref === state.shown);
@@ -365,11 +407,7 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
       style={hidden ? { width: host.width } : undefined}
       aria-label={t("panel.label")}
       onKeyDown={(event) => {
-        // Escape with nothing of the panel's own to close: back to the main view, which the panel
-        // gives back first when it stands in its place.
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        event.preventDefault();
-        host.toMain();
+        backOnEscape(event, host);
       }}
     >
       {mode === "beside" ? (
@@ -434,6 +472,146 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
   );
 }
 
+/** How far, in CSS pixels, a pressed tab moves before it is dragged. */
+const DRAG_FROM = 4;
+
+/** A tab pressed by a mouse or a pen, which a move along the row turns into a drag. */
+interface Press {
+  readonly ref: string;
+  readonly pointer: number;
+  readonly x: number;
+  /** The tabs' boxes as they stood at the press, in the row's order. */
+  readonly boxes: readonly DOMRect[];
+  readonly at: number;
+  /** The row's gap between two tabs. */
+  readonly gap: number;
+  /** What the drag shows: how far the tab is from its place, and the place it would take. */
+  drag?: Drag | undefined;
+}
+
+interface Drag {
+  readonly ref: string;
+  readonly from: number;
+  readonly to: number;
+  readonly dx: number;
+  /** How far the tabs it passes move aside: its width and the gap. */
+  readonly step: number;
+}
+
+/**
+ * A tab dragged along the row follows the pointer within it, the tabs it passes make room, and it
+ * takes the place where it is let go. A press that does not move is a click.
+ */
+function useTabDrag(
+  strip: RefObject<HTMLDivElement | null>,
+  tabs: readonly PanelTab[],
+  move: PanelMoves["move"],
+) {
+  const press = useRef<Press | undefined>(undefined);
+  const [drag, setDrag] = useState<Drag | undefined>(undefined);
+  // The click that ends a drag, which the tab's button would take as a click of its own.
+  const dragged = useRef(false);
+  const end = (event: PointerEvent<HTMLElement>, drop: boolean) => {
+    const held = press.current;
+    if (held?.pointer !== event.pointerId) return;
+    press.current = undefined;
+    const now = held.drag;
+    if (now === undefined) return;
+    moveWith(
+      strip.current,
+      () => {
+        if (drop) move(now.ref, now.to);
+        setDrag(undefined);
+      },
+      "x",
+    );
+  };
+  const handlers = (ref: string) => ({
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      dragged.current = false;
+      // A finger on the row scrolls it.
+      if (event.button !== 0 || event.pointerType === "touch") return;
+      const row = strip.current;
+      if (row === null) return;
+      const gap = parseFloat(getComputedStyle(row).columnGap);
+      press.current = {
+        ref,
+        pointer: event.pointerId,
+        x: event.clientX,
+        boxes: Array.from(row.querySelectorAll(":scope > [data-tab]"), (tab) =>
+          tab.getBoundingClientRect(),
+        ),
+        at: tabs.findIndex((tab) => tab.ref === ref),
+        gap: Number.isFinite(gap) ? gap : 0,
+      };
+    },
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
+      const held = press.current;
+      if (held?.pointer !== event.pointerId) return;
+      // Let go where the page heard no release.
+      if (event.buttons === 0) {
+        end(event, true);
+        return;
+      }
+      const moved = event.clientX - held.x;
+      const own = held.boxes[held.at];
+      const first = held.boxes[0];
+      const last = held.boxes.at(-1);
+      if (own === undefined || first === undefined || last === undefined) return;
+      if (held.drag === undefined) {
+        if (Math.abs(moved) < DRAG_FROM) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        dragged.current = true;
+      }
+      const dx = Math.min(last.right - own.right, Math.max(first.left - own.left, moved));
+      // A tab it passes changes sides once the edge it leads with is past that tab's middle.
+      const before = (box: DOMRect, i: number) =>
+        i < held.at
+          ? own.left + dx >= box.left + box.width / 2
+          : own.right + dx > box.left + box.width / 2;
+      held.drag = {
+        ref: held.ref,
+        from: held.at,
+        to: held.boxes.filter((box, i) => i !== held.at && before(box, i)).length,
+        dx,
+        step: own.width + held.gap,
+      };
+      setDrag(held.drag);
+    },
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
+      end(event, true);
+    },
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+      end(event, false);
+    },
+    onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
+      end(event, true);
+    },
+    onClickCapture: (event: MouseEvent<HTMLElement>) => {
+      // A key's click (detail 0) is never a drag's.
+      if (!dragged.current || event.detail === 0) return;
+      dragged.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  });
+  /** Where a tab stands while one is dragged: the dragged one under the pointer, the others aside. */
+  const styleOf = (index: number): CSSProperties | undefined => {
+    if (drag === undefined) return undefined;
+    const { from, to, dx, step } = drag;
+    const by =
+      index === from
+        ? dx
+        : from < to && index > from && index <= to
+          ? -step
+          : to < from && index >= to && index < from
+            ? step
+            : 0;
+    return by === 0 ? undefined : { translate: `${String(by)}px 0` };
+  };
+  return { drag, handlers, styleOf };
+}
+
 /** The strip of tabs: one line, scrolled sideways when they do not fit. */
 function Tabs({
   host,
@@ -445,6 +623,7 @@ function Tabs({
   const t = useT();
   const { state, moves } = host;
   const strip = useRef<HTMLDivElement>(null);
+  const { drag, handlers, styleOf } = useTabDrag(strip, state.tabs, moves.move);
   if (state.tabs.length === 0) return null;
   const focusTab = (ref: string | undefined) => {
     if (ref === undefined) return;
@@ -456,6 +635,22 @@ function Tabs({
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>, tab: PanelTab, close: () => void) => {
     const at = state.tabs.findIndex((t) => t.ref === tab.ref);
+    // The command key, Shift and an arrow move the tab a place along the row.
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step !== 0 && event.shiftKey && commandHeld(event)) {
+      event.preventDefault();
+      const place = at + step;
+      if (place < 0 || place >= state.tabs.length) return;
+      moveWith(
+        strip.current,
+        () => {
+          moves.move(tab.ref, place);
+        },
+        "x",
+      );
+      focusTab(tab.ref);
+      return;
+    }
     const to =
       event.key === "ArrowRight"
         ? state.tabs[(at + 1) % state.tabs.length]
@@ -488,8 +683,12 @@ function Tabs({
       role="tablist"
       aria-label={t("panel.tabs")}
       data-part="panel-tabs"
+      data-moving={drag === undefined ? undefined : ""}
+      onKeyDown={(event) => {
+        backOnEscape(event, host);
+      }}
     >
-      {state.tabs.map((tab) => (
+      {state.tabs.map((tab, index) => (
         <Tab
           key={`${tab.kind}:${tab.ref}`}
           tab={tab}
@@ -498,6 +697,9 @@ function Tabs({
           pulse={tab.ref === state.shown ? host.pulse : 0}
           host={host}
           onKeyDown={onKeyDown}
+          dragged={drag?.ref === tab.ref}
+          style={styleOf(index)}
+          {...handlers(tab.ref)}
         />
       ))}
     </div>
@@ -511,6 +713,8 @@ function Tab({
   pulse,
   host,
   onKeyDown,
+  dragged,
+  ...drag
 }: {
   readonly tab: PanelTab;
   readonly shown: boolean;
@@ -519,7 +723,10 @@ function Tab({
   readonly pulse: number;
   readonly host: ReturnType<typeof usePanelHost>;
   readonly onKeyDown: (event: KeyboardEvent<HTMLElement>, tab: PanelTab, close: () => void) => void;
-}) {
+  readonly dragged: boolean;
+} & ReturnType<ReturnType<typeof useTabDrag>["handlers"]> & {
+    readonly style: CSSProperties | undefined;
+  }) {
   const t = useT();
   const live = useLive();
   const { moves } = host;
@@ -553,11 +760,7 @@ function Tab({
   // from the panel, or from nowhere.
   const close = (here: boolean) => {
     const active = document.activeElement;
-    const inside =
-      here ||
-      active === null ||
-      active === document.body ||
-      button.current?.closest("aside")?.contains(active) === true;
+    const inside = here || active === null || active === document.body || focusInPanel();
     moves.close(tab.ref);
     if (!inside) return;
     // Standing in the main view's place, the panel keeps the focus while a tab is left, and gives
@@ -570,9 +773,16 @@ function Tab({
       ref={box}
       className={styles.tab}
       data-tab={tab.ref}
+      data-key={tab.ref}
       data-shown={shown || undefined}
+      data-dragged={dragged || undefined}
       data-part="panel-tab"
+      {...drag}
       {...menu.rowProps}
+      onPointerDown={(event) => {
+        menu.rowProps.onPointerDown(event);
+        drag.onPointerDown(event);
+      }}
       onKeyDown={(event) => {
         menu.rowProps.onKeyDown(event);
         if (!event.defaultPrevented) {
@@ -580,6 +790,12 @@ function Tab({
             close(true);
           });
         }
+      }}
+      onMouseDown={(event) => {
+        menu.rowProps.onMouseDown(event);
+        // The middle button's press starts no scrolling of its own (Windows' autoscroll), which
+        // would take its click.
+        if (event.button === 1) event.preventDefault();
       }}
       onAuxClick={(event) => {
         // The middle button closes, as a browser's tab does.

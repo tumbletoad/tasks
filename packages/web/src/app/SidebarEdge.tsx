@@ -2,13 +2,12 @@
 // computer, like the folds, so a reload and a restart show it as it was left. The bounds keep the
 // menu readable and leave the list its own readable width, also when the window narrows after: the
 // kept width stays the person's, and what shows is that width within today's bounds.
-import { useCallback, useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { useT } from "../i18n/intl.tsx";
 import { browserKept, type Kept } from "../kept.ts";
 import { classes } from "./css.ts";
 import { Separator, useEdgeDrag } from "./Edge.tsx";
 import css from "./Shell.module.css";
-import { useViewportWidth } from "./viewport.ts";
 
 const styles = classes(css, ["edge"]);
 
@@ -46,23 +45,27 @@ export interface SidebarWidth {
   readonly reset: () => void;
 }
 
-/** The side menu's width beside a panel `beside` wide at the page's end, or none. */
-export function useSidebarWidth(beside = 0): SidebarWidth {
-  const [chosen, setChosen] = useState(readSidebarWidth);
-  const most = widestIn(useViewportWidth() - beside);
-  const set = useCallback(
-    (width: number, keep: boolean) => {
+type Choice = readonly [number, Dispatch<SetStateAction<number>>];
+
+/** The person's width for the side menu, as kept, before any bounds. */
+export const useSidebarChoice = (): Choice => useState(readSidebarWidth);
+
+/** The side menu's width in a page `page` wide, beside a panel `beside` wide at its end, or none. */
+export function sidebarWidth([chosen, setChosen]: Choice, page: number, beside = 0): SidebarWidth {
+  const most = widestIn(page - beside);
+  return {
+    width: within(chosen, most),
+    most,
+    set: (width, keep) => {
       const next = within(width, most);
       setChosen(next);
       if (keep) browserKept.keep(NAME, String(next));
     },
-    [most],
-  );
-  const reset = useCallback(() => {
-    setChosen(SIDEBAR_USUAL);
-    browserKept.keep(NAME, undefined);
-  }, []);
-  return { width: within(chosen, most), most, set, reset };
+    reset: () => {
+      setChosen(SIDEBAR_USUAL);
+      browserKept.keep(NAME, undefined);
+    },
+  };
 }
 
 /** The handle on the menu's right edge. */

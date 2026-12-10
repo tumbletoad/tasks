@@ -43,12 +43,13 @@ import { showsNothing } from "../store/store.ts";
 import { useMachine } from "./machine.ts";
 import css from "./Shell.module.css";
 import { projectTarget, Sidebar } from "./Sidebar.tsx";
-import { SidebarEdge, useSidebarWidth } from "./SidebarEdge.tsx";
+import { SidebarEdge, sidebarWidth, useSidebarChoice } from "./SidebarEdge.tsx";
+import { usePageWidth } from "./viewport.ts";
 import { SpaceBar } from "./SpaceBar.tsx";
 import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
 import { Tips } from "./Tips.tsx";
 import { linkWay, PanelContext } from "../panel/context.ts";
-import { PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
+import { focusInPanel, PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
 import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
 import { TopBar } from "./TopBar.tsx";
@@ -105,11 +106,17 @@ export function Shell({ space }: { readonly space: string }) {
   const router = useRouter();
   const side = useRef<HTMLElement>(null);
   const { singleKeys } = useMachine();
-  const panel = usePanelHost(space, !menuHidden && !menuIsDrawer());
+  const page = usePageWidth();
+  const menuChoice = useSidebarChoice();
+  // The panel divides the room the side menu leaves at its own width with the list.
+  const panel = usePanelHost(
+    space,
+    !menuHidden && !menuIsDrawer() ? sidebarWidth(menuChoice, page).width : 0,
+  );
   const panelNow = useRef(panel);
   panelNow.current = panel;
   // The side menu gives way to the panel beside the list.
-  const sidebar = useSidebarWidth(panel.mode === "beside" ? panel.width : 0);
+  const sidebar = sidebarWidth(menuChoice, page, panel.mode === "beside" ? panel.width : 0);
   // The panel's button and key: shown, the focus goes into it; hidden, back to the main view.
   const togglePanel = useCallback(() => {
     const now = panelNow.current;
@@ -118,7 +125,7 @@ export function Shell({ space }: { readonly space: string }) {
       now.enter();
       return;
     }
-    const inside = (document.activeElement?.closest("aside[data-panel]") ?? null) !== null;
+    const inside = focusInPanel();
     now.moves.setOpen(false);
     if (inside) now.toMain();
   }, []);
