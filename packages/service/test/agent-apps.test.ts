@@ -6,6 +6,7 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -13,7 +14,12 @@ import {
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CLI_NAME, MCP_SERVER_KEY } from "@ttasks/brand";
-import { ANSWER_MS, FAKE_SIGNED_IN, installFakeAgents } from "@ttasks/testkit/fake-agents";
+import {
+  ANSWER_MS,
+  FAKE_SIGNED_IN,
+  installFakeAgents,
+  type FakeAgentCall,
+} from "@ttasks/testkit/fake-agents";
 import { FixedEnvironment } from "@ttasks/launch";
 import {
   agentAppVerbs,
@@ -35,6 +41,8 @@ interface World {
   readonly user: string;
   readonly token: string;
   readonly port: number;
+  /** Every start of a fake agent app so far. */
+  readonly calls: () => FakeAgentCall[];
   close(): Promise<void>;
 }
 
@@ -74,6 +82,7 @@ async function world(
     user,
     token: signed.token,
     port: service.status().http?.port ?? 0,
+    calls: () => fakes.calls(),
     close: async () => {
       for (const s of sessions) s.close();
       await service.stop();
@@ -554,15 +563,26 @@ describe("[A7.3.12.m5-12.page-status] The tools switch is on only while the tool
   }, SLOW);
 
   it(
-    "a folder found by its name only is listed with nothing proposed, and the usual home beside it is",
+    "a folder found by its name only is listed with nothing proposed, and the usual home beside it is; its app is never started there",
     async () => {
-      mkdirSync(join(w.user, ".codex-backup"));
+      const folder = join(w.user, ".codex-backup");
+      mkdirSync(folder);
       try {
         const seen = await look();
         const backup = seen.rows.find((r) => r.app === "codex" && r.home?.endsWith("backup"));
         expect(backup).toMatchObject({ byName: true, tools: { on: false, change: "add" } });
+        expect(backup).not.toHaveProperty("ready");
         expect(row(seen, "codex")).not.toHaveProperty("byName");
         expect(row(seen, "claude-code")).not.toHaveProperty("byName");
+        // An apply that names another home, as shown no longer: it answers with the view again.
+        const usual = row(seen, "codex");
+        const stale = await call<Applied>(w, "/api/v1/machine/apps_apply", {
+          changes: [{ key: usual.key, part: "tools", on: true, plan: "0".repeat(16) }],
+        });
+        expect(stale.result.applied).toBe(false);
+        // A real app writes into the home it starts in (Codex its tmp folder, even for --version).
+        expect(w.calls().filter((c) => c.env.CODEX_HOME?.endsWith(".codex-backup"))).toEqual([]);
+        expect(readdirSync(folder)).toEqual([]);
       } finally {
         rmSync(join(w.user, ".codex-backup"), { recursive: true });
       }

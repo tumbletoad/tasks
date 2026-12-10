@@ -849,7 +849,7 @@ async function status(
   // What each home's app reported: installed, its version and its login, by the home's first file.
   const ready = await homesReadiness(
     input,
-    answers.map((files) => files[0]?.view.home),
+    answers.map((files) => files[0]?.view),
   );
   if (globals.json) {
     io.stdout(
@@ -1000,10 +1000,7 @@ async function preview(
   const firsts = homeGroups(input.platform, items, (item) => item.view.home).map(
     (files) => files[0]?.view,
   );
-  const readiness = await homesReadiness(
-    input,
-    firsts.map((view) => view?.home),
-  );
+  const readiness = await homesReadiness(input, firsts);
   const ready = new Map(firsts.map((view, i) => [view, readiness[i]]));
   let n = 0;
   let changes = 0;

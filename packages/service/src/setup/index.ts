@@ -19,6 +19,6 @@ export { blockOf, wireOf, type Offer } from "./offers.ts";
 export { revokeWithoutService, rowAccess, type RowCall } from "./rows.ts";
 export { gitOnPath } from "./managed.ts";
 export * from "./print.ts";
-export { homesReadiness } from "./readiness.ts";
+export { foundByName, homesReadiness } from "./readiness.ts";
 export * from "./run.ts";
 export * from "./state.ts";

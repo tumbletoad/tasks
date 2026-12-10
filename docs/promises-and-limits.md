@@ -310,7 +310,8 @@ lists only what is built; each section ends with its limits.
   home. Where the app cannot take them, it leaves the prompt for you and says what it left out. An
   instance set for some spaces opens only in those.
 - What doctor and Settings say about a login is what the app's own status command reported; that
-  check never opens or shows a sign-in file.
+  check never opens or shows a sign-in file. It never starts an app in a folder found by its name
+  alone and not turned on, because the app writes into the home it starts in.
 - Open in T3 Code opens the task's thread in exactly its folder. TTasks never reads T3 Code's
   tokens.
 - An uncertain launch is never started a second time by itself.
