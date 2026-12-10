@@ -178,7 +178,7 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         title: "Let an agent work in the background",
         brief: "Run hands this task to an agent that works alone and finishes it.",
         description: [
-          `These steps need Claude Code or Codex, turned on in **Settings**, **Agent apps**, of your own space. Without one, the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains what they do.`,
+          `These steps need Claude Code or Codex, turned on in **Settings**, **Agent apps**. Without one, the page *How agents work with ${PRODUCT_NAME}*, in the **Library** of this space, explains what they do.`,
           "Under **Updates** stands a note from you *to agents*: what an agent on this task should do. An agent takes your notes to agents as its instructions, and the words you type before **Run** as well.",
           `**What you do:** at the foot of this window, click the chip that names your agent app, press **Full access** and choose **Read only**: the agent then changes no file on this computer, and still works in ${PRODUCT_NAME} through its tools. Leave the field empty and press **Run**, the round button at the end.`,
           "**What you notice:** the agent works while you do something else: **Agents**, in the side menu, shows it. When it is done, its answer is under **Updates** here, the page *Picnic checklist* is in the **Library** of this project, and this step has left the list: the agent finished it with its outcome, and **Completed** holds it.",
@@ -204,7 +204,6 @@ export const TUTORIAL_CHAPTERS: readonly TutorialChapter[] = [
         description: [
           "**What you do:** press **Open in**, with your agent app's name, at the top of this window. The app starts with a short prompt that names this task: send it.",
           `**What you notice:** the agent reads this task through ${PRODUCT_NAME}, with your note to agents. As it works, its subtasks appear under **Subtasks** here, and **Updates** shows its session and the progress it logged. When it is done, check off this step yourself.`,
-          "Open works in the space your agent app is turned on for. When Open answers that the app works in your own space, check off this step and try Open there, on a task of your own.",
           docLink("Hand a task to an agent", "open-in-an-agent"),
         ].join("\n\n"),
         toAgents:
