@@ -8,7 +8,7 @@
 // in both themes. Agents write through their own requests. Fixture text only.
 import { expect, type Page } from "@playwright/test";
 import { built, test as base } from "./fixture.ts";
-import { axeFound, eachTheme, picture, pictures, showsSpace, signIn } from "./page.ts";
+import { axeFound, eachTheme, linkTab, picture, pictures, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, topProjects, type World } from "./world.ts";
 
 /** A world of its own: its agents file sources and links no other file may meet. */
@@ -291,10 +291,10 @@ test.describe("[A5.library.e2e.known] a Library's sources and links on a tree sp
 
     // By keyboard as a page's row is reached: Tab from its title to Move, then the bin.
     await row.getByRole("link", { name: "Fixture grout data sheet" }).focus();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(move).toBeFocused();
     await expect.poll(() => shown(move)).toBe(true);
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(linkTab(page));
     await expect(bin).toBeFocused();
   });
 });
