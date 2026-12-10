@@ -31,8 +31,11 @@ project's name. A link to anywhere else opens in a new browser tab.
   the same person or agent share a line.
 
 Under the title, a row of chips holds the task's details: status, priority, effort, due date and
-folder. Click one to change it, and click the folder's path to copy it in full, from the root. The
-path at the top of the window names the project the task is in; click the task's reference at its
+folder. Click one to change it; the folder's opens the folder window, where **No folder** clears a
+folder of the task's own. Rest the pointer on a chip to see what it holds. Right-click a chip, or
+press Shift+F10 on it, to clear it (**No priority**, **No effort**, **No date**, **No folder**) or
+for what belongs to it: **Effort levels…** on the effort, and **Copy path** and **Open folder** on
+the folder. The path at the top of the window names the project the task is in; click the task's reference at its
 end, such as M-14, to move it to another project.
 
 ## Notes

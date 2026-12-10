@@ -3,7 +3,7 @@
 // depth with its crumbs, brief, status line and groups, Today and the lists, a task's card with its
 // notes and Knowledge, a capture on a screen at the first and the third level, a move to the fourth,
 // a check-off and its Undo, search, the Library and a page, a project's brief changed with its pen,
-// Open and Copy on a row and a card, a project's folder line, Activity, the Trash and the effort
+// Open and Copy on a row and a card, a project's folder pill, Activity, the Trash and the effort
 // levels. Then the screens at 1,440 and 390 px. Made-up text only.
 import { expect, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
@@ -249,10 +249,10 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await expect(toast(page)).toHaveText("Brief changed");
     await expect(brief(page)).toHaveText("Oak, oiled, fitted by March");
     await expect(page.locator('[data-part="not-saved"]')).toHaveCount(0);
-    // The project's folder line is there to set one, at every level, the top included.
-    await expect(main(page).locator('[data-part="project-folder"]')).toBeVisible();
+    // The project's folder pill is there to set one, at every level, the top included.
+    await expect(main(page).locator('[data-part="place"]')).toBeVisible();
     await page.goto(`${world.origin}${at(tree, tree.home)}`);
-    await expect(main(page).locator('[data-part="project-folder"]')).toBeVisible({
+    await expect(main(page).locator('[data-part="place"]')).toBeVisible({
       timeout: SLOW_MS,
     });
 
@@ -391,14 +391,11 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
       { timeout: SLOW_MS },
     );
     await expect(toast(page)).toContainText("Project Pantry added");
-    // Empty, it says so first; its folder line is not offered as the next step above that.
+    // Empty, it says so.
     const none = main(page).getByText("No open tasks", { exact: true });
     await expect(none).toBeVisible();
-    const folderLine = main(page).locator('[data-part="project-folder"]');
-    const top = async (part: typeof none) => (await part.boundingBox())?.y ?? Number.NaN;
-    expect(await top(folderLine)).toBeGreaterThan(await top(none));
     // An agent adds the first task while the folder chooser is open: it stays, with what was typed.
-    await folderLine.getByRole("button", { name: "Choose folder" }).click();
+    await main(page).locator('[data-part="place"]').click();
     const chooser = page.getByRole("dialog", { name: "Folder for Pantry" });
     const typed = chooser.getByRole("combobox", { name: "Folder" });
     await typed.fill("~/pantry-notes");

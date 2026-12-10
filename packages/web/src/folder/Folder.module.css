@@ -1,4 +1,4 @@
-/* The folder chooser and the folder lines: a path field over a list of one fixed height, so what
+/* The folder chooser: a path field over a list of one fixed height, so what
    is below never moves as the list fills. Tokens only. */
 
 .field {
@@ -145,47 +145,7 @@
   white-space: nowrap;
 }
 
-/* A project's folder line, and the task's folder actions: quiet words that say what they do. The
-   line is one row whatever the path's length, so the list below it never moves. */
-.line {
-  display: flex;
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 36px;
-  padding: 4px 10px;
-  color: var(--k-text);
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
-}
-
-.words {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.path {
-  font-family: var(--k-font-mono);
-}
-
-.repo {
-  color: var(--k-muted);
-  font-style: italic;
-  unicode-bidi: isolate;
-}
-
-.muted {
-  color: var(--k-muted);
-}
-
-.acts {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-}
-
+/* The ways on after an Open refused on a task's folder: quiet words that say what they do. */
 .act {
   min-height: 24px;
   padding: 0 6px;

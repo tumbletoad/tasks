@@ -453,7 +453,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
         {
           ref: "M-6.L3",
           by: "agent:codex-work:se_0123456789abcdefghjkmnpq",
-          text: "Brass?",
+          text: "Brass *or* steel?",
           at: NOW - 10_000,
         },
         { ref: "M-6.L2", by: "agent:codex-work", text: "Steel?", at: NOW - 20_000 },
@@ -472,6 +472,9 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
         (li) => li.querySelector("p")?.textContent,
       ),
     ).toEqual(["Codex · work asks", "Codex · work asks", "Agent asks"]);
+    // Its Markdown reads as the task's window shows it, not as raw characters.
+    expect(needs?.querySelector('[data-part="question"] em')?.textContent).toBe("or");
+    expect(needs?.textContent).not.toContain("*");
     const marker = document.querySelector(
       `[data-key="${asking.id}"] [data-kind="needs_input"] [data-tip]`,
     );

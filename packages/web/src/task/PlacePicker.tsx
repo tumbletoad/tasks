@@ -27,6 +27,7 @@ export function PlacePicker({
   isDisabled = false,
   className,
   name,
+  tip,
   children,
 }: {
   /** What the place is for, which the pill's name begins with ("Place"). */
@@ -39,6 +40,8 @@ export function PlacePicker({
   /** The caller's own button: its class and its words, which name it, or `name` when given. */
   readonly className?: string;
   readonly name?: string;
+  /** The caller's button's hover text. */
+  readonly tip?: string;
   readonly children?: ReactNode;
 }) {
   const t = useT();
@@ -85,6 +88,7 @@ export function PlacePicker({
           {...(className === undefined ? {} : { className })}
           data-part="in"
           {...(name === undefined ? {} : { "aria-label": name })}
+          data-tip={tip}
           isDisabled={isDisabled}
         >
           {children}

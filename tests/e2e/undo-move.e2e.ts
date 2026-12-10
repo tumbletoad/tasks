@@ -80,7 +80,10 @@ test.describe("[A7.undo.move.e2e] A move is taken back to where it stood", () =>
         .locator(`li[data-node="${topId}"] li[data-node]`)
         .evaluateAll((items) => items.map((item) => item.getAttribute("data-node")));
     await expect.poll(siblings, { timeout: SLOW_MS }).toEqual([shelf, desk, attic]);
-    await page.getByRole("main").getByRole("button", { name: "Move to…" }).click();
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Move Shelf to another place" })
+      .click();
     await page.keyboard.type("Attic");
     await expect(page.getByRole("option").first()).toContainText("Attic");
     await page.keyboard.press("Enter");
