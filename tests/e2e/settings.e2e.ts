@@ -460,10 +460,10 @@ test.describe("[A7.3.12.m5-11.e2e.window] Settings is a window over the view, wi
       await page.goBack();
       await expect(settings(page)).toHaveCount(0);
       await expect(page).toHaveURL(/\/today$/u);
-      await page.goto(`${world.origin}/s/${world.mira.id}/waiting?settings=levels`);
+      await page.goto(`${world.origin}/s/${world.mira.id}/blocked?settings=levels`);
       await expect(heading(page)).toHaveText("Effort levels", { timeout: SLOW_MS });
       await settings(page).getByRole("button", { name: "Close" }).click();
-      await expect(page).toHaveURL(/\/waiting$/u);
+      await expect(page).toHaveURL(/\/blocked$/u);
       expect(await violations(page)).toEqual([]);
     } finally {
       await world.machine("ui.single_keys", null);

@@ -163,7 +163,7 @@ export function digestOf(
     title: field("title", text(row["title"]), DIGEST_LIMITS.title),
     brief: text(row["brief"]),
     description: field("description", text(row["description"]), DIGEST_LIMITS.description),
-    ...present("waiting_on", row["waiting_on"]),
+    ...present("blocked_on", row["blocked_on"]),
     focus: typeof row["focus_on"] === "string" && isStarred({ focus_on: row["focus_on"] }, today),
     ...(typeof row["created_at"] === "number" && Number.isFinite(row["created_at"])
       ? { created: new Date(row["created_at"]).toISOString() }

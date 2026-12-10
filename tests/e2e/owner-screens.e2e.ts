@@ -113,7 +113,7 @@ test.describe("[A5.3.3.e2e.owner-screens] a space the size of one in use, at eve
     await page.setViewportSize({ width: 1440, height: 1000 });
     const scales = [
       { statuses: ["open", "backlog"], efforts: ["S", "L"] },
-      { statuses: ["open", "waiting", "review", "backlog"], efforts: ["S", "M", "L", "XL"] },
+      { statuses: ["open", "review", "blocked", "backlog"], efforts: ["S", "M", "L", "XL"] },
       {
         statuses: ["open", "waiting", "review", "backlog", "blocked", "someday"],
         efforts: ["XS", "S", "M", "L", "XL", "XXL"],

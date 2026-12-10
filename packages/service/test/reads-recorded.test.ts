@@ -187,7 +187,7 @@ const QUERIES: readonly Record<string, unknown>[] = [
     "due<2027-01-01",
     "created>2026-12-01",
     "updated>2026-12-01",
-    "is:inbox",
+    "is:new",
     "is:focus",
     "is:overdue",
     "is:unwrapped",
@@ -431,7 +431,7 @@ describe("[S2.replay.reads] what the page and an agent read of a space, held to 
       record(
         "status",
         await call("space.status", {
-          include: ["today", "week", "review", "waiting", "inbox", "changes"],
+          include: ["today", "week", "new", "review", "blocked", "unwrapped", "changes"],
           since: "7d",
         }),
       );
@@ -741,7 +741,7 @@ const MAP_STEPS: readonly Step[] = [
   { op: "task.finish", input: { task: "{s4}", outcome: "Cleared" }, user: true, base: true },
   {
     op: "task.update",
-    input: { task: "{s1}", set: { due: "2026-12-10", status: "waiting", waiting_on: "the yard" } },
+    input: { task: "{s1}", set: { due: "2026-12-10", status: "blocked", blocked_on: "the yard" } },
     user: true,
     base: true,
   },

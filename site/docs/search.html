@@ -66,8 +66,8 @@ not find &quot;zone&quot;.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>status:waiting</code></td>
-<td>Tasks with that status: <code>open</code>, <code>waiting</code>, <code>review</code>, <code>backlog</code>.</td>
+<td><code>status:blocked</code></td>
+<td>Tasks with that status: <code>open</code>, <code>review</code>, <code>blocked</code>, <code>backlog</code>.</td>
 </tr>
 <tr>
 <td><code>project:garden</code></td>
@@ -82,8 +82,8 @@ not find &quot;zone&quot;.</p>
 <td>Due within seven days (late ones too), today, or without a date.</td>
 </tr>
 <tr>
-<td><code>is:overdue</code>, <code>is:inbox</code>, <code>is:completed</code></td>
-<td>Late tasks, new tasks, finished tasks.</td>
+<td><code>is:overdue</code>, <code>is:new</code>, <code>is:inbox</code>, <code>is:completed</code></td>
+<td>Late tasks, New tasks, what the Inbox shows (New tasks and those in Review), finished tasks.</td>
 </tr>
 <tr>
 <td><code>has:questions</code>, <code>has:notes</code></td>
@@ -98,7 +98,7 @@ not find &quot;zone&quot;.</p>
 <td>The smallest work first. <code>sort:-effort</code> puts the largest first.</td>
 </tr>
 </tbody></table>
-<p>A filter takes <code>-</code> too: <code>status:waiting -p:1</code>. A misspelt filter, such as <code>stauts:open</code>, is not
+<p>A filter takes <code>-</code> too: <code>status:blocked -p:1</code>. A misspelt filter, such as <code>stauts:open</code>, is not
 read as words: TTasks names the filter you meant.</p>
 <p>A project&#39;s screen links to <strong>Completed in this project</strong>, a search you can change.</p>
 <p>From a terminal, <code>ttasks find &quot;fence OR gate&quot;</code> takes the same words and filters, in quotes as one

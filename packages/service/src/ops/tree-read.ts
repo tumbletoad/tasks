@@ -83,7 +83,7 @@ const TREE: Record<string, Statement> = {
     sql:
       "SELECT n.id, t.ref, n.title, t.lifecycle, t.status, t.inbox, t.priority, t.effort, " +
       "t.due_date, t.due_at, t.due_tz, n.brief, n.description, " +
-      "t.waiting_on, t.focus_on, n.created_at, t.wrap_state, t.outcome, " +
+      "t.blocked_on, t.focus_on, n.created_at, t.wrap_state, t.outcome, " +
       "max(n.version, t.version) AS version, n.deleted_at, " +
       `${UNDER}, c.id AS x_removed_change,` +
       " c.at AS x_removed_at, 1 AS x_in_trash, " +

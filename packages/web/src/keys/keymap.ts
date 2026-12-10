@@ -55,7 +55,7 @@ const VIEW_KEYS = {
   // Every letter of "All" and "New" but e is taken: All is everything from a to z.
   all: "z",
   new: "e",
-  waiting: "w",
+  blocked: "w",
   review: "r",
   backlog: "b",
   routines: "u",

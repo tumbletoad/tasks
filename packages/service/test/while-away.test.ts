@@ -618,7 +618,7 @@ describe("[A5.while-away.service.reads] a waiting question breaks no read of tas
     }
     await expect(
       call("space.status", {
-        include: ["today", "week", "review", "waiting", "inbox", "changes"],
+        include: ["today", "week", "new", "review", "blocked", "unwrapped", "changes"],
       }),
     ).resolves.toMatchObject({ space: expect.any(Object) as unknown });
     for (const task of [active, done, dropped]) {

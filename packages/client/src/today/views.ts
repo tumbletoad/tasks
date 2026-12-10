@@ -3,7 +3,7 @@
 // `VIEW_LIST`.
 //
 // - The lists of open tasks each hold what one rule says (`holds`). A task's kind is New by its
-//   flag, else its status: Open, Waiting, Review and Backlog (Open also a status with no list of
+//   flag, else its status: Open, Review, Blocked and Backlog (Open also a status with no list of
 //   its own). The Inbox holds what is New or in Review, All every open task.
 // - Completed, Agents, Activity and the Trash read data the live store does not hold (completed and
 //   removed tasks are never in it): Completed and the Trash are paged queries, Agents the tab's
@@ -27,9 +27,10 @@ import {
   priorityOf,
 } from "@ttasks/contracts/day";
 import type { Clock } from "./dates.ts";
+import { DEFAULT_STATUSES } from "@ttasks/contracts/preferences";
 
-/** The status lists, in the order of the space's statuses (`tasks.statuses`). */
-const STATUS_VIEWS = ["open", "waiting", "review", "backlog"] as const;
+/** The status lists, in the order of the statuses. */
+const STATUS_VIEWS = DEFAULT_STATUSES;
 type StatusView = (typeof STATUS_VIEWS)[number];
 
 /**
@@ -65,7 +66,7 @@ export const VIEW_LABEL: { readonly [V in View]: `nav.${V}` } = {
   open: "nav.open",
   all: "nav.all",
   new: "nav.new",
-  waiting: "nav.waiting",
+  blocked: "nav.blocked",
   review: "nav.review",
   backlog: "nav.backlog",
   routines: "nav.routines",
@@ -172,7 +173,7 @@ export type Grouping =
   | "area"
   /** Project labels inside one area (the area view). */
   | "project"
-  /** Person labels (Waiting). */
+  /** Person labels (Blocked). */
   | "person";
 
 /** How a list shows what it holds, and the line it shows when it holds nothing. */
@@ -210,8 +211,8 @@ export const VIEW_LIST: Readonly<Record<CountedView, ViewList>> = {
   // Flat, newest first: quick captures wait here to be sorted.
   new: { grouping: "flat", group: flatGroups, empty: "view.empty.new" },
   open: { grouping: "area", group: groupTasks, empty: "view.empty.open" },
-  // By the person waited on, who is the group's heading.
-  waiting: { grouping: "person", group: personGroups, empty: "view.empty.waiting" },
+  // By who or what blocks it, the group's heading.
+  blocked: { grouping: "person", group: personGroups, empty: "view.empty.blocked" },
   // Flat, newest first.
   review: { grouping: "flat", group: flatGroups, empty: "view.empty.review" },
   backlog: { grouping: "area", group: groupTasks, empty: "view.empty.backlog" },
@@ -323,8 +324,8 @@ export interface DayNumbers {
   readonly dueToday: number;
   /** The routines you do that Today shows whose time is today. */
   readonly dueRoutines: number;
-  /** What the Waiting view lists. */
-  readonly waiting: number;
+  /** What the Blocked view lists. */
+  readonly blocked: number;
 }
 
 export function dayNumbersOf(
@@ -338,15 +339,15 @@ export function dayNumbersOf(
   const dueRoutines = shown.filter((r) => dueDayOf(r, clock) === clock.today).length;
   let late = 0;
   let dueToday = 0;
-  let waiting = 0;
+  let blocked = 0;
   for (const task of tasks) {
     if (task.lifecycle !== "active") continue;
     const due = dueDayOf(task, clock);
     if (due !== undefined && due < clock.today) late += 1;
     else if (due === clock.today) dueToday += 1;
-    if (holds("waiting", task)) waiting += 1;
+    if (holds("blocked", task)) blocked += 1;
   }
-  return { late, lateRoutines, dueToday, dueRoutines, waiting };
+  return { late, lateRoutines, dueToday, dueRoutines, blocked };
 }
 
 /** The first day of the week `today` is in: Monday. */

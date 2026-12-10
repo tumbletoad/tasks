@@ -1,6 +1,6 @@
 // The query language: one language for `search`, `ttasks find` and the page's search box.
 //
-//   timezone "time zone" OR dst status:open,waiting area:client-work p<=2 due<7d -is:inbox
+//   timezone "time zone" OR dst status:open,blocked area:client-work p<=2 due<7d -is:new
 //
 // - Words are ANDed. `OR` (upper case, alone) joins its two neighbours. A leading `-` negates. A
 //   quote starts a phrase, which runs to the next quote (`""` inside is one quote) or to the end.
@@ -68,6 +68,7 @@ const SORT_VALUES = ["effort", "-effort"] as const;
 export type Sort = (typeof SORT_VALUES)[number];
 
 const IS_VALUES = [
+  "new",
   "inbox",
   "focus",
   "overdue",

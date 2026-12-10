@@ -30,8 +30,8 @@ Press `g`, then:
 | `o` | Open |
 | `z` | All |
 | `e` | New |
-| `w` | Waiting |
 | `r` | Review |
+| `w` | Blocked |
 | `b` | Backlog |
 | `c` | Completed |
 | `x` | Trash |

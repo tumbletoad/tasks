@@ -287,7 +287,7 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
     await expect(opened).toHaveCount(0);
 
     // Every chip the fixture has, and the columns, are on the first screens.
-    for (const kind of ["waiting", "review", "backlog"]) {
+    for (const kind of ["blocked", "review", "backlog"]) {
       await expect(page.locator(`[data-list] span[data-kind="${kind}"]`).first()).toBeAttached();
     }
 
@@ -310,7 +310,7 @@ test.describe("[A7.3.12.m5-03.e2e.rows] The rows as a person sees them", () => {
         await expect(rows.first().locator('[data-part="star"]')).toBeVisible();
         await expect(rows.first().locator('[data-part="tile"]')).toBeVisible();
         await picture(page, `rows-${theme}-${String(width)}.png`);
-        // Further down: the long titles, the waiting chips with their people, the late dues.
+        // Further down: the long titles, the blocked chips with their people, the late dues.
         await page.evaluate(() => {
           window.scrollBy(0, 2_400);
         });

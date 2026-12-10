@@ -66,16 +66,16 @@ export const WORDS = {
     "Finished tasks and words inside tasks are searched when the computer can be reached.",
   view: {
     open: "Open",
-    waiting: "Waiting",
     review: "Review",
+    blocked: "Blocked",
     backlog: "Backlog",
   },
   empty: {
     today: "Nothing planned.",
     inbox: "Inbox is empty.",
     open: "Nothing open.",
-    waiting: "Nothing waiting.",
     review: "Nothing to review.",
+    blocked: "Nothing blocked.",
     backlog: "Backlog is empty.",
   } satisfies Record<Exclude<CountedView, "all" | "new"> | "today", string>,
   // The Inbox's heading over the tasks nobody sorted yet, as the page's New list names them.
@@ -121,7 +121,7 @@ export const WORDS = {
     planned: "Planned",
     priority: "Priority",
     effort: "Effort",
-    waitingOn: "Waiting on",
+    blockedOn: "Blocked on",
     created: "Created",
   },
   sources: "Sources",
@@ -165,7 +165,7 @@ export const WORDS = {
   goesTo: (where: string) => `Goes to ${where}`,
   addedTo: (where: string) => `Added to ${where}`,
   inbox: "Inbox",
-  waitingList: "Waiting",
+  blockedList: "Blocked",
   addedLater: "Saved. It goes to the computer when it is back.",
   noTitle: "A task needs a title.",
 } as const;

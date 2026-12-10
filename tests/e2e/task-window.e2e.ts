@@ -265,10 +265,10 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
     const tag = test.info().project.name;
     const space = world.mira.id;
     const inbox = await addTask(world, { title: `Call the landlord (${tag})`, inbox: true });
-    const waiting = await addTask(world, {
+    const blocked = await addTask(world, {
       title: `New product photos (${tag})`,
-      status: "waiting",
-      waiting_on: "Tom",
+      status: "blocked",
+      blocked_on: "Tom",
       inbox: false,
     });
     const area = await addTask(world, {
@@ -292,7 +292,7 @@ test.describe("[A7.3.12.m5-06.e2e.task-links] A link to a task in each lifecycle
       await expect(page.locator('nav a[aria-current="page"]').first()).toContainText(current);
     };
     await opens(inbox, new RegExp(`/s/${space}/inbox\\?task=${inbox}$`), "Inbox");
-    await opens(waiting, new RegExp(`/s/${space}/waiting\\?task=${waiting}$`), "Waiting");
+    await opens(blocked, new RegExp(`/s/${space}/blocked\\?task=${blocked}$`), "Blocked");
     await opens(area, new RegExp(`/s/${space}/project/[a-z0-9_]+\\?task=${area}$`), "Home");
 
     // A completed task: Completed, its outcome, checked off.

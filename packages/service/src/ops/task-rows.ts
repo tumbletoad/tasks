@@ -236,21 +236,21 @@ const PLACE =
 export function taskColumns(): string {
   return (
     "t.id, t.ref, n.title, n.brief, t.lifecycle, t.status, t.inbox, t.priority, " +
-    "t.effort, t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.waiting_on, " +
+    "t.effort, t.due_date, t.due_at, t.due_tz, t.planned_for, t.focus_on, t.blocked_on, " +
     PLACE +
     "n.position, t.wrap_state, t.completed_at, n.deleted_at, " +
     "n.created_at, max(n.version, t.version) AS version, n.touched, " +
     `CASE WHEN t.lifecycle <> 'active' THEN ${FINISHED_AT_SQL} END AS finished_at, ` +
-    // When a waiting task's wait began (the Waiting view's age): the commit whose write its status
+    // When a blocked task's wait began (the Blocked view's age): the commit whose write its status
     // holds, or its creation. An undo writes the status back as a write of its own: the wait it
-    // brings back began where the status it undid had come from. A new person waited on is the
-    // same wait.
-    "CASE WHEN t.status = 'waiting' THEN COALESCE((SELECT CASE WHEN c.kind = 'undo' THEN " +
+    // brings back began where the status it undid had come from. A new person it is blocked on is
+    // the same wait.
+    "CASE WHEN t.status = 'blocked' THEN COALESCE((SELECT CASE WHEN c.kind = 'undo' THEN " +
     "(SELECT w.at FROM main.changes u JOIN main.commits w ON w.seq = u.before_prov " +
     "WHERE u.seq = c.undo_of AND u.entity = 'tasks' AND u.entity_id = t.id " +
     "AND u.field = 'status' AND w.seq <> t.created_seq) ELSE c.at END FROM main.commits c " +
     "WHERE c.seq = json_extract(t.fp, '$.status') AND c.seq <> t.created_seq), n.created_at) " +
-    "END AS waiting_since, " +
+    "END AS blocked_since, " +
     // What the row shows of the task's children, turned into `sources`, `sources_more`
     // and `place` by `taskRows`.
     "(SELECT json_group_array(json_object('p', x.position, 'id', x.id, 'kind', x.kind, " +

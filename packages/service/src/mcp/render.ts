@@ -97,7 +97,7 @@ function rowLine(row: RowLike): string {
     `P${String(row.priority)}`,
     row.effort,
     row.due !== undefined && `due ${dueText(row.due) ?? ""}`,
-    row.inbox && "inbox",
+    row.inbox && "new",
     clip(row.title, 200),
   );
 }
@@ -208,7 +208,7 @@ function statusParts(result: Status, surface: Surface): Part[] {
       [
         `Counts: ${join(
           ...counts.statuses.map((s) => `${s.status} ${String(s.count)}`),
-          `inbox ${String(counts.inbox)}`,
+          `new ${String(counts.new)}`,
         )}`,
       ],
     ],
@@ -485,7 +485,7 @@ function headerLine(
     wrapWords(task.wrap_state),
     `P${String(task.priority)}`,
     task.due !== undefined && `due ${dueText(task.due) ?? ""}`,
-    task.inbox && "inbox",
+    task.inbox && "new",
   )} · as_of ${asOf}`;
 }
 
@@ -1015,9 +1015,9 @@ function mapHead(row: MapRow): string {
   return join(
     row.key,
     state,
-    row.inbox === true && "inbox",
+    row.inbox === true && "new",
     row.due !== undefined && `due ${dueText(row.due) ?? ""}`,
-    row.waiting_on !== undefined && `waits on ${clip(row.waiting_on, 80)}`,
+    row.blocked_on !== undefined && `blocked on ${clip(row.blocked_on, 80)}`,
     clip(row.title, 200),
     under,
   );
@@ -1306,10 +1306,12 @@ function digestRendered(result: Digest, calls: Calls, map?: readonly Part[]): Re
     {
       data: true,
       units: [
-        // Kept for a reopen, and no blocker of a finished task.
-        ...(task.waiting_on === undefined || task.lifecycle !== "active"
+        // Only while it is active and Blocked: the name stays stored when the status moves on.
+        ...(task.blocked_on === undefined ||
+        task.lifecycle !== "active" ||
+        task.status !== "blocked"
           ? []
-          : [[`Waiting on: ${clip(task.waiting_on, 80)}`]]),
+          : [[`Blocked on: ${clip(task.blocked_on, 80)}`]]),
         ...(task.focus ? [["Focus: today"]] : []),
       ],
     },
@@ -1646,7 +1648,7 @@ function searchLine(row: SearchRow): string {
         `P${String(row.priority)}`,
         row.effort,
         row.due !== undefined && `due ${dueText(row.due) ?? ""}`,
-        row.inbox && "inbox",
+        row.inbox && "new",
         row.under,
         clip(row.title, SEARCH_CUTS.title),
       )}${snippet}${changed}`;
@@ -1898,16 +1900,10 @@ function addRendered(result: OutputOf<"task.add">, getTask: string, surface: Sur
   const asOf = created === 0 ? "" : ` · as_of ${result.as_of}`;
   // One task added says so first, plainly; a batch counts its drafts and gives each its line.
   const [only] = result.tasks;
-  const one =
-    result.tasks.length === 1 && (only?.result === "created" || only?.result === "inbox")
-      ? only
-      : undefined;
+  const one = result.tasks.length === 1 && only?.result === "created" ? only : undefined;
   const head =
     one?.ref !== undefined
-      ? join(
-          `added ${one.ref}${one.result === "inbox" ? " to the Inbox" : ""}${inSpace(surface)}`,
-          heldCount(one.held),
-        )
+      ? join(`added ${one.ref}${inSpace(surface)}`, heldCount(one.held))
       : join(`${String(created)} created`, `${String(result.tasks.length - created)} existing`);
   return {
     parts: [
@@ -2892,7 +2888,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
             ...(task.regrouped === undefined
               ? []
               : [
-                  `${task.ref}: its project was gone, it is ${task.regrouped === "inbox" ? "in the Inbox" : "in the project above"}`,
+                  `${task.ref}: its project was gone, it is ${task.regrouped === "inbox" ? "New" : "in the project above"}`,
                 ]),
             ...(task.held ?? []).map(
               (held) =>

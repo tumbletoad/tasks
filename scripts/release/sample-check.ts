@@ -23,6 +23,9 @@ import {
   readServiceRecord,
   shutdownService,
 } from "../../packages/service/src/install/context.ts";
+import { SCHEMA_STEPS } from "../../packages/storage/migrations/index.ts";
+import type { SpaceFormat } from "../../packages/storage/src/rows.ts";
+import { encodeRevision } from "../../packages/storage/src/schema.ts";
 import { testEnv } from "../../packages/testkit/src/env.ts";
 import { runProgram, stableCommand, type Ran, type Release } from "../install/test/kit.ts";
 
@@ -246,6 +249,39 @@ export function readSample(root: string): Record<string, unknown> {
         "answer",
       ]),
     ),
+  };
+}
+
+/** The format of the sample on disk, as its space.json says. */
+export function sampleFormat(root: string): SpaceFormat {
+  const manifest = JSON.parse(readFileSync(join(sampleOf(root), "space.json"), "utf8")) as {
+    format: SpaceFormat;
+  };
+  return manifest.format;
+}
+
+/**
+ * `read`, made by a build of `format`, with the statuses this build's later steps rename by their
+ * new key: the upgrade renames them on purpose, and any other change still reads differently.
+ */
+export function renamedSince(
+  read: Record<string, unknown>,
+  format: SpaceFormat,
+): Record<string, unknown> {
+  const renames = SCHEMA_STEPS.filter(
+    (step) => encodeRevision(step.format) > encodeRevision(format),
+  ).flatMap((step) => (step.renamesStatuses === undefined ? [] : [step.renamesStatuses]));
+  const renamed = (status: unknown) =>
+    renames.reduce((key, rename) => (typeof key === "string" ? (rename[key] ?? key) : key), status);
+  const tree = read["tree"] as { rows: (Json | undefined)[] };
+  return {
+    ...read,
+    tree: {
+      ...tree,
+      rows: tree.rows.map((row) =>
+        row === undefined || !("status" in row) ? row : { ...row, status: renamed(row["status"]) },
+      ),
+    },
   };
 }
 

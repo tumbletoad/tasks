@@ -146,7 +146,9 @@ export function NewTaskWindow({
 
   const where =
     shown.place === undefined
-      ? t("capture.inbox")
+      ? shown.status === undefined
+        ? t("capture.inbox")
+        : statusName(shown.status, t)
       : pathText(
           trail(state.nodes, shown.place).map((node) => node.title),
           0,
@@ -212,7 +214,8 @@ export function NewTaskWindow({
   };
 
   const statuses = state.scales.statuses;
-  const status = shown.status ?? "open";
+  // Without a project or a chosen status the task is New: every status, Open too, is a choice.
+  const status = shown.status ?? (shown.place === undefined ? undefined : "open");
   const level = shown.priority;
   const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
   const priorities = priorityFact(level, t);
@@ -310,11 +313,11 @@ export function NewTaskWindow({
                   everyChoice
                   label={t("fact.status")}
                   value={status}
-                  shown={statusName(status, t)}
+                  shown={status === undefined ? t("status.inbox") : statusName(status, t)}
                   icon={<StatusIcon />}
                   choices={statuses.map((key) => ({ key, text: statusName(key, t) }))}
                   onChoose={(next) => {
-                    choose("waiting", { status: next });
+                    choose("blocked", { status: next });
                   }}
                 />
                 <ChipMenu
@@ -385,18 +388,18 @@ export function NewTaskWindow({
                   <span>{t(shown.focus === true ? "capture.star" : "new.notStarred")}</span>
                 </button>
                 {/* Last, so the fields before it stay where they are when a name in the title adds it. */}
-                {status === "waiting" ? (
+                {status === "blocked" ? (
                   <span className={chipClass.field}>
                     <PersonIcon />
                     <input
-                      data-part="new-waiting"
-                      aria-label={t("fact.waitingOn")}
-                      placeholder={t("fact.waitingPlaceholder")}
-                      value={shown.waiting_on ?? ""}
-                      maxLength={USER_LIMITS.waitingOn}
+                      data-part="new-blocked"
+                      aria-label={t("fact.blockedOn")}
+                      placeholder={t("fact.blockedPlaceholder")}
+                      value={shown.blocked_on ?? ""}
+                      maxLength={USER_LIMITS.blockedOn}
                       dir="auto"
                       onChange={(event) => {
-                        choose("waiting", { status: "waiting", waiting_on: event.target.value });
+                        choose("blocked", { status: "blocked", blocked_on: event.target.value });
                       }}
                     />
                   </span>

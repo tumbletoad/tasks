@@ -38,10 +38,10 @@ const NODES = treeOf(
 );
 const TASKS: TaskRow[] = [
   task({ inbox: true }),
-  task({ inbox: true, status: "waiting" }),
+  task({ inbox: true, status: "blocked" }),
   task({ status: "open", parent: "ar_a" }),
   task({ status: "open", parent: "pj_1" }),
-  task({ status: "waiting", parent: "ar_b" }),
+  task({ status: "blocked", parent: "ar_b" }),
   task({ status: "review" }),
   task({ status: "backlog", parent: "pj_1" }),
   task({ status: "someday" }),
@@ -53,13 +53,13 @@ describe("[A5.3.3.web.views] the side menu's views and counts", () => {
       COUNTED.map((view) => [view, TASKS.filter((t) => viewFilter(view)?.(t) === true)]),
     );
     const refs = (list: TaskRow[] | undefined) => (list ?? []).map((t) => t.ref);
-    const [newOpen, newWaiting, open1, open2, waiting, review, backlog, someday] = refs(TASKS);
-    expect(refs(holding["new"])).toEqual([newOpen, newWaiting]);
-    expect(refs(holding["inbox"])).toEqual([newOpen, newWaiting, review]);
+    const [newOpen, newBlocked, open1, open2, blocked, review, backlog, someday] = refs(TASKS);
+    expect(refs(holding["new"])).toEqual([newOpen, newBlocked]);
+    expect(refs(holding["inbox"])).toEqual([newOpen, newBlocked, review]);
     expect(refs(holding["all"])).toEqual(refs(TASKS));
     // A new task is in no status list until it is sorted; a status of the space's own is in Open.
     expect(refs(holding["open"])).toEqual([open1, open2, someday]);
-    expect(refs(holding["waiting"])).toEqual([waiting]);
+    expect(refs(holding["blocked"])).toEqual([blocked]);
     expect(refs(holding["review"])).toEqual([review]);
     expect(refs(holding["backlog"])).toEqual([backlog]);
     // Each list counts what it lists.
@@ -81,7 +81,7 @@ describe("[A5.3.3.web.views] the side menu's views and counts", () => {
   test("the menu: Today, Inbox and Open; the other lists under More; then the pages that are not lists", () => {
     expect(MENU).toEqual({
       top: ["today", "inbox", "open"],
-      more: ["all", "new", "waiting", "review", "backlog", "completed", "trash"],
+      more: ["all", "new", "review", "blocked", "backlog", "completed", "trash"],
       pages: ["routines", "agents", "activity", "library"],
     });
     expect(VIEWS).toEqual([...MENU.top, ...MENU.more, ...MENU.pages]);
@@ -120,8 +120,8 @@ describe("[A5.3.3.web.views] the side menu's views and counts", () => {
       open: { count: 3, empty: false },
       all: { count: 7, empty: false },
       new: { count: 2, empty: false },
-      waiting: { count: 1, empty: false },
       review: { count: 0, empty: true },
+      blocked: { count: 1, empty: false },
       backlog: { count: 1, empty: false },
       completed: { empty: false },
       trash: { empty: false },

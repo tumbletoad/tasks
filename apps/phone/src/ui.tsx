@@ -36,7 +36,7 @@ const colorsOf = (t: Tokens): Colors => ({
   priority: [
     [t.late, t["late-soft"]],
     [t.due, t["due-soft"]],
-    [t.waiting, t["waiting-soft"]],
+    [t.blocked, t["blocked-soft"]],
   ],
   slots: [
     t["slot-1"],

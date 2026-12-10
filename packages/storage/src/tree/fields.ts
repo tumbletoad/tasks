@@ -25,7 +25,7 @@ export const FIELDS = {
     due: ["due_date", "due_at", "due_tz"],
     planned_for: ["planned_for"],
     focus: ["focus_on"],
-    waiting_on: ["waiting_on"],
+    blocked_on: ["blocked_on"],
     source_at: ["source_at"],
     reviewed_at: ["reviewed_at"],
     lifecycle: ["lifecycle", "completed_at", "completed_by", "archived_reason"],

@@ -12,7 +12,7 @@ import {
   priorityChange,
   statusChange,
   triageChange,
-  waitingChange,
+  blockedChange,
   type Field,
 } from "../edit/change.ts";
 import { whoWords } from "../actor.ts";
@@ -39,7 +39,7 @@ const chip = classes(chipCss, ["unsaved"]);
 
 const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
   open: "status.open",
-  waiting: "status.waiting",
+  blocked: "status.blocked",
   review: "status.review",
   backlog: "status.backlog",
 };
@@ -48,7 +48,7 @@ const STATUS_LABEL: Readonly<Record<string, MessageId>> = {
 const UNSAVED_FACTS: readonly Field[] = [
   "status",
   "inbox",
-  "waiting_on",
+  "blocked_on",
   "priority",
   "effort",
   "due",
@@ -148,7 +148,7 @@ function dueOf(
  * as leaving it does. What is typed is kept in this tab until it is sent or put back with Escape,
  * so a reload brings it back into the field, sent only once the person types in it or leaves it.
  */
-function WaitingOn({
+function BlockedOn({
   task,
   onEditing,
 }: {
@@ -162,10 +162,10 @@ function WaitingOn({
   const { live } = useContext(Session);
   const space = live.spaceId ?? "";
   const field = useRef<HTMLInputElement>(null);
-  const saved = task.waiting_on ?? "";
+  const saved = task.blocked_on ?? "";
   // What this tab typed before a reload, unless the field already holds it: its save got there.
   const [brought] = useState(() => {
-    const kept = readTextDraft(space, task.id, "waiting_on");
+    const kept = readTextDraft(space, task.id, "blocked_on");
     return kept === undefined || kept.typed.trim() === saved ? undefined : kept;
   });
   /** Set once the person types: the base, the mark and the value they started from. */
@@ -182,21 +182,21 @@ function WaitingOn({
   const latest = useRef(task);
   latest.current = task;
   useEffect(() => {
-    const kept = readTextDraft(space, task.id, "waiting_on");
+    const kept = readTextDraft(space, task.id, "blocked_on");
     if (brought === undefined && kept !== undefined && !edits.sending(task.id)) {
-      letGo(space, { kind: "text", task: task.id, part: "waiting_on", text: kept.typed });
+      letGo(space, { kind: "text", task: task.id, part: "blocked_on", text: kept.typed });
     }
   }, [brought, space, task.id, edits]);
   // A new saved value shows in the field until the person types in it.
   useEffect(() => {
     if (opened.current === undefined && field.current !== null) field.current.value = saved;
   }, [saved]);
-  const people = [...new Set([...state.tasks.values()].map((r) => r.waiting_on ?? ""))]
+  const people = [...new Set([...state.tasks.values()].map((r) => r.blocked_on ?? ""))]
     .filter((p) => p !== "")
     .sort((a, b) => a.localeCompare(b));
   const begin = () => {
     opened.current ??= {
-      base: edits.seen(task, ["waiting_on"]),
+      base: edits.seen(task, ["blocked_on"]),
       mark: edits.mark(),
       value: saved,
     };
@@ -210,20 +210,20 @@ function WaitingOn({
     opened.current = undefined;
     typed.current = undefined;
     const text = (value ?? "").trim();
-    const unchanged = chosen ? text === (latest.current.waiting_on ?? "") : text === was?.value;
+    const unchanged = chosen ? text === (latest.current.blocked_on ?? "") : text === was?.value;
     if (was === undefined || value === undefined || unchanged) {
       // Nothing to send: the field shows what is saved, also a change made while it was open.
-      if (field.current !== null) field.current.value = latest.current.waiting_on ?? "";
+      if (field.current !== null) field.current.value = latest.current.blocked_on ?? "";
       // Left as it was begun: nothing waits. Gone without a word typed: what was kept stays.
       if (was !== undefined && value !== undefined) {
-        keepTextDraft(space, task.id, "waiting_on", undefined);
+        keepTextDraft(space, task.id, "blocked_on", undefined);
       }
       return;
     }
-    edits.edit(latest.current, waitingChange(text === "" ? undefined : text), {
+    edits.edit(latest.current, blockedChange(text === "" ? undefined : text), {
       ...(was.base === undefined ? {} : { base: was.base }),
       settled: () => {
-        letGo(space, { kind: "text", task: task.id, part: "waiting_on", text: value });
+        letGo(space, { kind: "text", task: task.id, part: "blocked_on", text: value });
       },
     });
   };
@@ -239,22 +239,22 @@ function WaitingOn({
     },
     [],
   );
-  const list = `waiting-people-${task.id}`;
+  const list = `blocked-people-${task.id}`;
   // Someone else changed it while the person edits: the typed text stays.
   const changed =
     opened.current !== undefined && saved !== opened.current.value
-      ? { by: edits.changedSince(task.id, "waiting_on", opened.current.mark)?.by }
+      ? { by: edits.changedSince(task.id, "blocked_on", opened.current.mark)?.by }
       : undefined;
   return (
     <>
       <input
         ref={field}
-        data-part="waiting-on"
-        aria-label={t("fact.waitingOn")}
-        placeholder={t("fact.waitingPlaceholder")}
+        data-part="blocked-on"
+        aria-label={t("fact.blockedOn")}
+        placeholder={t("fact.blockedPlaceholder")}
         defaultValue={brought?.typed ?? saved}
         list={list}
-        maxLength={USER_LIMITS.waitingOn}
+        maxLength={USER_LIMITS.blockedOn}
         dir="auto"
         onFocus={() => {
           onEditing(true);
@@ -268,7 +268,7 @@ function WaitingOn({
           keepTextDraft(
             space,
             task.id,
-            "waiting_on",
+            "blocked_on",
             from === undefined || value === from.value
               ? undefined
               : {
@@ -292,7 +292,7 @@ function WaitingOn({
             }
             opened.current = undefined;
             typed.current = undefined;
-            keepTextDraft(space, task.id, "waiting_on", undefined);
+            keepTextDraft(space, task.id, "blocked_on", undefined);
           }
         }}
         onBlur={() => {
@@ -359,11 +359,11 @@ export function Facts({
   const edits = useEdits();
   const makeRoutine = useMakeRoutine();
   const { live } = useContext(Session);
-  const waitingKept =
-    useUnsaved(task.id, "waiting_on").length > 0 ||
-    readTextDraft(live.spaceId ?? "", task.id, "waiting_on") !== undefined;
+  const blockedKept =
+    useUnsaved(task.id, "blocked_on").length > 0 ||
+    readTextDraft(live.spaceId ?? "", task.id, "blocked_on") !== undefined;
   // Who it waits on stays shown while the person is in it, even when the status moves on.
-  const [waitingOpen, setWaitingOpen] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const due = dueOf(task, clock, t);
   const level = task.priority;
   const priority = level === 1 || level === 2 || level === 3 ? level : undefined;
@@ -428,7 +428,7 @@ export function Facts({
 
   const efforts = effortOptions(state.scales, task.effort);
   const effort = task.effort === "" ? undefined : task.effort;
-  const waiting = task.status === "waiting" || waitingOpen || waitingKept;
+  const blocked = task.status === "blocked" || blockedOpen || blockedKept;
   const priorities = priorityFact(level, t);
   return (
     <>
@@ -436,8 +436,8 @@ export function Facts({
         <ChipMenu
           part="status"
           label={t("fact.status")}
-          value={task.status}
-          shown={statusName(task.status, t)}
+          value={task.inbox ? undefined : task.status}
+          shown={task.inbox ? t("status.inbox") : statusName(task.status, t)}
           icon={<StatusIcon />}
           choices={statusChoices(state.scales.statuses, task.status, t)}
           onChoose={(status) => {
@@ -456,10 +456,10 @@ export function Facts({
             {sayMsg(t, { id: "fact.moveTo", values: { status: statusWords(task.status) } })}
           </button>
         ) : null}
-        {waiting ? (
+        {blocked ? (
           <span className={chipClass.field}>
             <PersonIcon />
-            <WaitingOn task={task} onEditing={setWaitingOpen} />
+            <BlockedOn task={task} onEditing={setBlockedOpen} />
           </span>
         ) : null}
         <ChipMenu

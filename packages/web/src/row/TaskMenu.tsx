@@ -106,8 +106,8 @@ export function TaskMenu({
         id: "status",
         text: t("fact.status"),
         part: "menu-status",
-        value: task.status,
-        shown: statusName(task.status, t),
+        value: task.inbox ? undefined : task.status,
+        shown: task.inbox ? t("status.inbox") : statusName(task.status, t),
         choices: statusChoices(live.getState().scales.statuses, task.status, t),
         choose: (status) => {
           edits.edit(task, statusChange(status));

@@ -140,7 +140,7 @@ describe("[A3.5.search.query] random query strings never raise an SQLite error",
           priority: 1,
           due: { date: "2026-11-13" },
         },
-        { kind: "task.create", title: "Clinic report export", status: "waiting", under: "home" },
+        { kind: "task.create", title: "Clinic report export", status: "blocked", under: "home" },
       ]),
     );
     if (a === undefined || b === undefined) throw new Error("fixture tasks missing");

@@ -5,7 +5,7 @@
 // is. Every view is always there, each in its fixed place, while the page loads, after an error, in
 // an empty space and in the narrow drawer: people find these by position, so an entry that came and
 // went with its content would break that. Counts sit at the inline end of each list of open tasks; a
-// count is part of its link's name ("Waiting, 2 tasks"). A list that holds nothing shows no count and
+// count is part of its link's name ("Blocked, 2 tasks"). A list that holds nothing shows no count and
 // a quieter label, and its name says so ("Inbox, no tasks"). More opens when the person goes to one
 // of its lists (Shell.tsx), and stays open or closed as the person leaves it. Closed, it shows no
 // count; it carries the Trash's mark for what agents moved there, and when it holds the page on

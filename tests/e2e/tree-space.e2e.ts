@@ -117,7 +117,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     ]);
     await expect(brief(page)).toHaveText(tree.worktop.brief);
     await expect(status(page)).toContainText("2 open");
-    await expect(status(page)).toContainText("1 waiting");
+    await expect(status(page)).toContainText("1 blocked");
     // A crumb opens the level above.
     await crumbs(page).getByRole("link", { name: "Renovation" }).click();
     await expect(page).toHaveURL((url) => url.pathname === at(tree, tree.renovation));
@@ -126,7 +126,7 @@ test.describe("[S2.tree.e2e] a space on the new storage, four levels deep, as a 
     await showMore(menu(page));
     for (const [view, title] of [
       ["Open", tree.handles.title],
-      ["Waiting", tree.quote.title],
+      ["Blocked", tree.quote.title],
       ["Review", tree.electrician.title],
       ["Backlog", tree.rivers.title],
       ["Completed", tree.tiles.title],

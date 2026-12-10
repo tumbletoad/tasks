@@ -379,7 +379,7 @@ function RowView({
       sources: sourceFacts(t, task.sources),
       ...(task.sources_more === undefined ? {} : { sourcesMore: task.sources_more }),
       ...(place === undefined ? {} : { place }),
-      ...(task.waiting_since === undefined ? {} : { waitingSince: task.waiting_since }),
+      ...(task.blocked_since === undefined ? {} : { blockedSince: task.blocked_since }),
       ...(draft ? { draft } : {}),
       ...(kept.length > 0 ? { notDone: true } : {}),
     },

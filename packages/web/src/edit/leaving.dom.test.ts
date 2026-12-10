@@ -97,13 +97,13 @@ describe("[A5.3.11.web.edit-queue] the page's own leaving ends a wait behind ano
     answer(answered(11));
     await flush();
     edits.edit(TASK, effortChange("S"));
-    edits.edit(TASK, statusChange("waiting"));
+    edits.edit(TASK, statusChange("blocked"));
     await flush();
     expect(sent).toHaveLength(2);
     expect(edits.unsaved("t_00001", "status")).toBeUndefined();
     answer(answered(12));
     await flush();
-    expect(sent.at(-1)).toEqual({ status: "waiting" });
+    expect(sent.at(-1)).toEqual({ status: "blocked" });
     answer(answered(13));
     await flush();
     expect(edits.unsaved("t_00001", "status")).toBeUndefined();

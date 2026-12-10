@@ -52,7 +52,7 @@ async function read(world: World, ref: string) {
         lifecycle: string;
         due?: string;
         under?: string;
-        waiting_on?: string;
+        blocked_on?: string;
         focus?: boolean;
       };
     }
@@ -239,18 +239,18 @@ test.describe("[A7.3.12.new-task.e2e.draft] What a person typed or set in the ne
     await showsSpace(page, world.mira.name);
     const win = newWindow(page);
     await page.locator('[data-part="top-new"]').click();
-    await choose(win, "status", "Waiting");
-    await win.locator('[data-part="new-waiting"]').fill("Ana");
+    await choose(win, "status", "Blocked");
+    await win.locator('[data-part="new-blocked"]').fill("Ana");
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
     await page.locator('[data-part="top-new"]').click();
-    await expect(chip(win, "status")).toHaveText("Waiting");
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await expect(chip(win, "status")).toHaveText("Blocked");
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveValue("Ana");
     // Discard has an Undo.
     await win.locator('[data-part="new-discard"]').click();
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveCount(0);
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveCount(0);
     await page.locator('[data-part="toast-action"]').click();
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveValue("Ana");
     await win.locator('[data-part="new-discard"]').click();
     await page.keyboard.press("Escape");
     await expect(win).toHaveCount(0);
@@ -323,8 +323,8 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
     await expect(marks(win)).toHaveText(words);
     await expect(chip(win, "effort")).toHaveText("M");
     await expect(win.locator('[data-part="window-path"]')).toHaveText("Home › Garden");
-    await expect(chip(win, "status")).toHaveText("Waiting");
-    await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Ana");
+    await expect(chip(win, "status")).toHaveText("Blocked");
+    await expect(win.locator('[data-part="new-blocked"]')).toHaveValue("Ana");
     await expect(win.locator('[data-part="new-star"]')).toHaveAttribute("aria-pressed", "true");
     await expect(title).toHaveAccessibleDescription(`Title: Order netting (${tag})`);
 
@@ -350,8 +350,8 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
       priority: 1,
       effort: "M",
       under: "Home/Garden",
-      status: "waiting",
-      waiting_on: "Ana",
+      status: "blocked",
+      blocked_on: "Ana",
       focus: true,
     });
   });
@@ -466,9 +466,9 @@ test.describe("[A7.3.12.new-task.e2e.shortcuts] The new task's title reads the q
       await title.fill("Ask about the fence paint");
       const [status, ...before] = await boxes();
       await title.fill("Ask about the fence paint @Sam");
-      await expect(win.locator('[data-part="new-waiting"]')).toHaveValue("Sam");
+      await expect(win.locator('[data-part="new-blocked"]')).toHaveValue("Sam");
       const [statusNow, ...after] = await boxes();
-      // Each stays on its row; one beside the status moves only by its word, Open to Waiting.
+      // Each stays on its row; one beside the status moves only by its word, Open to Blocked.
       const grew = (statusNow?.w ?? 0) - (status?.w ?? 0);
       after.forEach((box, k) => {
         const was = before[k] ?? box;

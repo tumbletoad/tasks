@@ -28,7 +28,7 @@ export interface Msg {
 
 const STATUS_WORDS: Readonly<Record<string, Msg["id"]>> = {
   open: "status.open",
-  waiting: "status.waiting",
+  blocked: "status.blocked",
   review: "status.review",
   backlog: "status.backlog",
 };
@@ -46,7 +46,7 @@ export type RowView =
   | "all"
   | "new"
   | "open"
-  | "waiting"
+  | "blocked"
   | "review"
   | "backlog"
   | "area"
@@ -55,7 +55,7 @@ export type RowView =
   | "trash";
 
 /** A fact a view or group may already state, so the row leaves it out. */
-export type Fact = "area" | "project" | "status" | "waiting_on" | "due";
+export type Fact = "area" | "project" | "status" | "blocked_on" | "due";
 
 export interface RowContext {
   readonly view: RowView;
@@ -97,7 +97,7 @@ export const effortLevelOf = (
 /** The status a view lists, which its rows therefore never repeat. */
 const VIEW_STATUS: Readonly<Partial<Record<RowView, string>>> = {
   open: "open",
-  waiting: "waiting",
+  blocked: "blocked",
   review: "review",
   backlog: "backlog",
 };
@@ -105,7 +105,7 @@ const VIEW_STATUS: Readonly<Partial<Record<RowView, string>>> = {
 /**
  * The row context of a view with its grouping. A status view states its status;
  * area headings state the area and project, project labels the project (and the area view its
- * area), person labels the waiting person. A view whose rows come from several areas without area
+ * area), person labels the blocked person. A view whose rows come from several areas without area
  * headings mixes areas.
  */
 export function contextFor(
@@ -120,7 +120,7 @@ export function contextFor(
   if (grouping === "area") implied.add("area").add("project");
   if (grouping === "project") implied.add("project");
   if (view === "area") implied.add("area");
-  if (grouping === "person") implied.add("waiting_on");
+  if (grouping === "person") implied.add("blocked_on");
   return {
     view,
     implied,
@@ -186,15 +186,15 @@ export interface RowInput {
   /** Something the person did to the task waits as not done yet (edit/KeptActions.tsx). */
   readonly notDone?: boolean;
   readonly launchBlock?: LaunchBlock;
-  /** When the task's current wait began, in ms since the epoch: Waiting's age column counts from it. */
-  readonly waitingSince?: number;
+  /** When the task's current wait began, in ms since the epoch: Blocked's age column counts from it. */
+  readonly blockedSince?: number;
 }
 
 /** Late, due today, within the week, later; finished in Completed. */
 type DueTone = "late" | "today" | "soon" | "later" | "done";
 
 /**
- * A visible button on the row that moves the task out of the view: "Move to Waiting" in the
+ * A visible button on the row that moves the task out of the view: "Move to Blocked" in the
  * Inbox clears the flag and keeps the status, "Back to Open" in Review sets the status to open.
  */
 export type RowMove = "triage" | "reopen";
@@ -209,9 +209,9 @@ export interface RowModel {
   readonly marker?: { readonly kind: MarkerFact["kind"] | "draft"; readonly tip: Msg };
   /** The inline status chip, when the view does not imply the status. */
   readonly chip?: {
-    readonly kind: "waiting" | "review" | "backlog" | "other";
+    readonly kind: "blocked" | "review" | "backlog" | "other";
     readonly text: Msg;
-    /** A waiting chip names its person, with the person glyph. */
+    /** A blocked chip names its person, with the person glyph. */
     readonly person: boolean;
   };
   /** The summary line's prefix on views that mix areas: the area dot and the project or area. */
@@ -367,7 +367,7 @@ function dueDay(
 
 /**
  * The age column: none on the day the task was made (beside a due date of today it read as a second
- * date), then "1d"–"6d", "1w"–"8w", months and years. In Waiting it is the time spent waiting, when
+ * date), then "1d"–"6d", "1w"–"8w", months and years. In Blocked it is the time spent blocked, when
  * the wait's start is known. A screen reader hears the date in every case.
  */
 function ageOf(
@@ -375,15 +375,15 @@ function ageOf(
   ctx: RowContext,
 ): { model?: NonNullable<RowModel["age"]>; describe: Msg } {
   const { clock } = ctx;
-  const waiting =
-    ctx.view === "waiting" && row.task.status === "waiting" ? row.waitingSince : undefined;
-  const since = localDate(waiting ?? row.task.created_at, clock.timeZone);
+  const blocked =
+    ctx.view === "blocked" && row.task.status === "blocked" ? row.blockedSince : undefined;
+  const since = localDate(blocked ?? row.task.created_at, clock.timeZone);
   const days = Math.max(0, (dayNumber(clock.today) ?? 0) - (dayNumber(since) ?? 0));
   const full = fullDate(since, clock);
   const describe =
-    waiting === undefined
+    blocked === undefined
       ? msg("row.desc.created", { date: full })
-      : msg("row.desc.waitingSince", { date: full });
+      : msg("row.desc.blockedSince", { date: full });
   if (days === 0) return { describe };
   let text: Msg;
   if (days < 7) text = msg("row.ageDays", { n: days });
@@ -391,9 +391,9 @@ function ageOf(
   else if (days < 365) text = msg("row.ageMonths", { n: Math.max(2, Math.floor(days / 30.4375)) });
   else text = msg("row.ageYears", { n: Math.max(1, Math.floor(days / 365.25)) });
   const tip =
-    waiting === undefined
+    blocked === undefined
       ? msg("row.createdTip", { date: full })
-      : msg("row.waitingTip", { date: full });
+      : msg("row.blockedTip", { date: full });
   return { model: { text, tip }, describe };
 }
 
@@ -487,21 +487,21 @@ function folderOf(place: PlaceFact | undefined): RowModel["folder"] {
 function chipOf(task: TaskRow, ctx: RowContext): RowModel["chip"] {
   // A finished task's status is history, not state: Completed shows no chip.
   if (task.status === "open" || ctx.view === "completed") return undefined;
-  // The person is the waiting chip's text, unless the row's group already names them. A view that
+  // The person is the blocked chip's text, unless the row's group already names them. A view that
   // implies the status still shows the person when no group does.
   const person =
-    task.status === "waiting" &&
-    task.waiting_on !== undefined &&
-    task.waiting_on !== "" &&
-    !ctx.implied.has("waiting_on");
+    task.status === "blocked" &&
+    task.blocked_on !== undefined &&
+    task.blocked_on !== "" &&
+    !ctx.implied.has("blocked_on");
   if (ctx.implied.has("status") && !person) return undefined;
   switch (task.status) {
-    case "waiting": {
+    case "blocked": {
       return {
-        kind: "waiting",
+        kind: "blocked",
         text: person
-          ? msg("row.chipWaitingOn", { person: task.waiting_on ?? "" })
-          : msg("row.chipWaiting"),
+          ? msg("row.chipBlockedOn", { person: task.blocked_on ?? "" })
+          : msg("row.chipBlocked"),
         person,
       };
     }
@@ -583,7 +583,7 @@ export function renderRow(row: RowInput, ctx: RowContext): RowModel {
   const chip = chipOf(task, ctx);
   if (chip !== undefined) {
     description.push(
-      chip.person ? msg("row.desc.waitingOn", { person: task.waiting_on ?? "" }) : chip.text,
+      chip.person ? msg("row.desc.blockedOn", { person: task.blocked_on ?? "" }) : chip.text,
     );
   }
 

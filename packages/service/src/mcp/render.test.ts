@@ -140,13 +140,15 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
         status: `${long(38, "s")}${String(n)}`,
         count: 999_999,
       })),
-      inbox: 999_999,
+      new: 999_999,
     };
-    status["sections"] = ["today", "week", "review", "waiting", "inbox", "changes"].map((name) => ({
-      name,
-      tasks: Array.from({ length: 8 }, (_, n) => row(n + 100, cjk(200))),
-      total: 8,
-    }));
+    status["sections"] = ["today", "week", "new", "review", "blocked", "unwrapped", "changes"].map(
+      (name) => ({
+        name,
+        tasks: Array.from({ length: 8 }, (_, n) => row(n + 100, cjk(200))),
+        total: 8,
+      }),
+    );
     // get_task's digest v0 as the request path bounds it: every part at its limit, and
     // more of each left out.
     const digest = example("task.get", 0);
@@ -254,7 +256,7 @@ describe("[A3.3.2.5.mcp.result-budget] every tool's text fits its result budget"
       "priority",
       "effort",
       "due",
-      "waiting_on",
+      "blocked_on",
       "under",
       "folder",
       "focus",
@@ -627,7 +629,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
   test("every editable name and stored text, in every tool's result and in errors", () => {
     const status = example("space.status", 0);
     status["space"] = { ...(status["space"] as Json), name: INJECTION };
-    status["counts"] = { statuses: [{ status: INJECTION, count: 1 }], inbox: 0 };
+    status["counts"] = { statuses: [{ status: INJECTION, count: 1 }], new: 0 };
     status["here"] = [
       {
         ...row(14, INJECTION),
@@ -649,7 +651,7 @@ describe("[A3.3.10.mcp.framing] stored text and editable names appear only insid
       status: INJECTION,
       effort: INJECTION,
       under: INJECTION,
-      waiting_on: INJECTION,
+      blocked_on: INJECTION,
       outcome: INJECTION,
     });
     task["notes"] = [
@@ -877,5 +879,17 @@ describe("[A3.cli.service-text] a next call in the words of the surface that ask
     expect(renderResult("task.get", page, asked({ task: ref }))).toContain(
       `More: ttasks show ${ref} ${sections.join(" ")} --before t3`,
     );
+  });
+});
+
+describe("[A3.digest.blocked-on] who blocks a task, in its digest", () => {
+  test("a digest names who blocks a task only while it is Blocked", () => {
+    const digest = example("task.get", 0);
+    const task = digest["task"] as Json;
+    Object.assign(task, { status: "blocked", blocked_on: "Ana Reyes", lifecycle: "active" });
+    expect(renderResult("task.get", digest)).toContain("Blocked on: Ana Reyes");
+    // Moved on to Open: the name stays stored for a move back, and is no current fact.
+    task["status"] = "open";
+    expect(renderResult("task.get", digest)).not.toContain("Ana Reyes");
   });
 });

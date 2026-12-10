@@ -267,7 +267,7 @@ describe("[S3.files.content] what a tree's readable files hold", () => {
     ok(
       fx.send("task.patch", {
         task: t.menu,
-        set: { status: "waiting", waiting_on: "The bakery", priority: 2 },
+        set: { status: "blocked", blocked_on: "The bakery", priority: 2 },
       }),
     );
     ok(
@@ -286,7 +286,7 @@ describe("[S3.files.content] what a tree's readable files hold", () => {
       "priority",
       "effort",
       "due",
-      "waiting_on",
+      "blocked_on",
       "inbox",
       "finished",
       "folder",
@@ -295,8 +295,8 @@ describe("[S3.files.content] what a tree's readable files hold", () => {
       "seq",
       "",
     ]);
-    expect(head).toMatch(/^status: waiting$/m);
-    expect(head).toMatch(/^waiting_on: "The bakery"$/m);
+    expect(head).toMatch(/^status: blocked$/m);
+    expect(head).toMatch(/^blocked_on: "The bakery"$/m);
     expect(body).toMatch(/^\n# Fix the menu layout\n\nThe menu wraps on phones\n/);
     expect(body).toContain(
       `## Subtasks\n\n- [${t.widths}](_${t.menu}/${t.widths}-check-mobile-widths.md) Check mobile widths · open · P4`,

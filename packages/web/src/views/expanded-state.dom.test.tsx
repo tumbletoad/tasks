@@ -22,7 +22,7 @@ import {
   levelsKey,
   priorityChange,
   triageChange,
-  waitingChange,
+  blockedChange,
 } from "../edit/change.ts";
 import type { DetailLog } from "../task/detail.ts";
 import { TaskList } from "./TaskList.tsx";
@@ -567,9 +567,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
   };
-  const waitingField = (id: string) =>
+  const blockedField = (id: string) =>
     document.querySelector<HTMLInputElement>(
-      `[data-part="window-dialog"][data-key="${id}"] [data-part="waiting-on"]`,
+      `[data-part="window-dialog"][data-key="${id}"] [data-part="blocked-on"]`,
     );
   const expand = (id: string) => {
     act(() => {
@@ -577,8 +577,8 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       titleOf(id)?.click();
     });
   };
-  const waitingSets = () =>
-    updates.filter((u) => (u["set"] as Record<string, unknown> | undefined)?.["waiting_on"]);
+  const blockedSets = () =>
+    updates.filter((u) => (u["set"] as Record<string, unknown> | undefined)?.["blocked_on"]);
 
   test("who it waits on: typing again after Enter is saved again", async () => {
     // The service answers, so the second edit of the task goes out after the first.
@@ -586,11 +586,11 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       updates.push(input);
       return Promise.resolve({ result: "updated", as_of: "1.10.01234567", warnings: [] });
     };
-    const tasks = [task(1, { status: "waiting" }), task(2)];
+    const tasks = [task(1, { status: "blocked" }), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
     expand("t_00001");
-    const field = waitingField("t_00001");
+    const field = blockedField("t_00001");
     expect(field).not.toBeNull();
     act(() => {
       field?.focus();
@@ -601,7 +601,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     type(field, "Second");
     press(field, "Enter");
     await settle();
-    expect(waitingSets().map((u) => (u["set"] as Record<string, unknown>)["waiting_on"])).toEqual([
+    expect(blockedSets().map((u) => (u["set"] as Record<string, unknown>)["blocked_on"])).toEqual([
       "First",
       "Second",
     ]);
@@ -619,11 +619,11 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
   ])(
     "who it waits on, changed by someone else under an open field the person leaves %s: nothing is sent, ever, and the field shows the new value",
     (_, touch) => {
-      const tasks = [task(1, { status: "waiting", waiting_on: "Ana Reyes" }), task(2)];
+      const tasks = [task(1, { status: "blocked", blocked_on: "Ana Reyes" }), task(2)];
       mount(<TaskList view="open" filter={OPEN} empty="" />);
       apply(snapshot(tasks));
       expand("t_00001");
-      const field = waitingField("t_00001");
+      const field = blockedField("t_00001");
       act(() => {
         field?.focus();
       });
@@ -631,8 +631,8 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       apply(
         batch(
           11,
-          [task(1, { status: "waiting", waiting_on: "Ben Ito", version: 2 })],
-          ["waiting_on"],
+          [task(1, { status: "blocked", blocked_on: "Ben Ito", version: 2 })],
+          ["blocked_on"],
         ),
       );
       act(() => {
@@ -646,17 +646,17 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       act(() => {
         field?.blur();
       });
-      expect(waitingSets()).toEqual([]);
+      expect(blockedSets()).toEqual([]);
       expect(field?.value).toBe("Ben Ito");
     },
   );
 
   test("who it waits on, typed while someone else changes it: the change shows under the field, and leaving sends the typed words against what the person saw", () => {
-    const tasks = [task(1, { status: "waiting", waiting_on: "Ana Reyes" }), task(2)];
+    const tasks = [task(1, { status: "blocked", blocked_on: "Ana Reyes" }), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
     expand("t_00001");
-    const field = waitingField("t_00001");
+    const field = blockedField("t_00001");
     act(() => {
       field?.focus();
     });
@@ -664,8 +664,8 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     apply(
       batch(
         11,
-        [task(1, { status: "waiting", waiting_on: "Ben Ito", version: 2 })],
-        ["waiting_on"],
+        [task(1, { status: "blocked", blocked_on: "Ben Ito", version: 2 })],
+        ["blocked_on"],
       ),
     );
     expect(field?.value).toBe("Cleo");
@@ -674,29 +674,29 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     act(() => {
       field?.blur();
     });
-    expect(waitingSets()).toEqual([
-      expect.objectContaining({ set: { waiting_on: "Cleo" }, base: "1.10.01234567" }),
+    expect(blockedSets()).toEqual([
+      expect.objectContaining({ set: { blocked_on: "Cleo" }, base: "1.10.01234567" }),
     ]);
   });
 
   test("who it waits on stays, with what was typed, when someone else moves the task out of Waiting", () => {
-    const tasks = [task(1, { status: "waiting" }), task(2)];
+    const tasks = [task(1, { status: "blocked" }), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
     expand("t_00001");
-    const field = waitingField("t_00001");
+    const field = blockedField("t_00001");
     act(() => {
       field?.focus();
     });
     type(field, "Ana Reyes");
     apply(batch(11, [task(1, { status: "open", version: 2 })], ["status"]));
     // The field is still there, with the person's text, until they leave it.
-    expect(waitingField("t_00001")).toBe(field);
+    expect(blockedField("t_00001")).toBe(field);
     expect(field?.value).toBe("Ana Reyes");
-    expect(waitingSets()).toHaveLength(0);
+    expect(blockedSets()).toHaveLength(0);
     press(field, "Enter");
-    expect(waitingSets()).toEqual([
-      expect.objectContaining({ set: { waiting_on: "Ana Reyes" }, base: "1.10.01234567" }),
+    expect(blockedSets()).toEqual([
+      expect.objectContaining({ set: { blocked_on: "Ana Reyes" }, base: "1.10.01234567" }),
     ]);
   });
 
@@ -707,11 +707,11 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
         Object.assign(new Error("not active"), { code: "invalid_state", data: {} }),
       );
     };
-    const tasks = [task(1, { status: "waiting" }), task(2)];
+    const tasks = [task(1, { status: "blocked" }), task(2)];
     mount(<TaskList view="open" filter={OPEN} empty="" />);
     apply(snapshot(tasks));
     expand("t_00001");
-    const field = waitingField("t_00001");
+    const field = blockedField("t_00001");
     act(() => {
       field?.focus();
     });
@@ -719,7 +719,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     apply(
       batch(
         11,
-        [task(1, { status: "waiting", lifecycle: "completed", version: 2 })],
+        [task(1, { status: "blocked", lifecycle: "completed", version: 2 })],
         ["lifecycle"],
       ),
     );
@@ -905,7 +905,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
             task: "t_00001",
             ref: "M-1",
             field: "inbox",
-            change: triageChange("waiting"),
+            change: triageChange("blocked"),
             reason: "failed",
             base: "1.10.01234567",
           },
@@ -915,7 +915,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     try {
       const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
       mount(<TaskList view="inbox" filter={INBOX} empty="" />);
-      apply(snapshot([task(1, { inbox: true, status: "waiting" })]));
+      apply(snapshot([task(1, { inbox: true, status: "blocked" })]));
       expand("t_00001");
       await settle();
       const line = document.querySelector(
@@ -986,7 +986,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
           conflicts: [
             {
               task: "M-1",
-              field: "waiting_on",
+              field: "blocked_on",
               value: "Ben Ito",
               version: 2,
               by: "Codex",
@@ -999,7 +999,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     const keptHere = () =>
       Object.fromEntries(
         Object.keys(localStorage)
-          .filter((key) => key.includes(`.${SPACE.id}.t_00001.waiting_on`))
+          .filter((key) => key.includes(`.${SPACE.id}.t_00001.blocked_on`))
           .sort()
           .map((key) => [key, localStorage.getItem(key)]),
       );
@@ -1023,9 +1023,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
     /** The card of a waiting task, with this tab's edit of who it waits on refused. */
     const refusedHere = async (words: string) => {
       mount(<TaskList view="open" filter={OPEN} empty="" />);
-      apply(snapshot([task(1, { status: "waiting", waiting_on: "Dee Park" })]));
+      apply(snapshot([task(1, { status: "blocked", blocked_on: "Dee Park" })]));
       expand("t_00001");
-      const field = waitingField("t_00001");
+      const field = blockedField("t_00001");
       act(() => {
         field?.focus();
       });
@@ -1053,8 +1053,8 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
                   id: crypto.randomUUID(),
                   task: "t_00001",
                   ref: "M-1",
-                  field: "waiting_on",
-                  change: waitingChange(words),
+                  field: "blocked_on",
+                  change: blockedChange(words),
                   reason: "failed",
                   base: `1.${String(n)}.01234567`,
                 },
@@ -1084,7 +1084,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       }
       // Try again sends the base the person made the edit at.
       expect(updates.at(-1)).toMatchObject({
-        set: { waiting_on: "Ana Reyes" },
+        set: { blocked_on: "Ana Reyes" },
         base: "1.10.01234567",
       });
       // Refused again: the same kept edit, once, and the other tabs' as they were.
@@ -1111,15 +1111,15 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       );
       expect(line?.querySelector('[data-part="copy-mine"]')).not.toBeNull();
       expect(line?.querySelector('[data-part="apply-mine"]')?.getAttribute("aria-label")).toBe(
-        "Try again: who it waits on",
+        "Try again: what blocks it",
       );
     });
 
     test("typed on while the first save is on its way and an agent changes the field: the next edit's base is what the person was looking at", async () => {
       mount(<TaskList view="open" filter={OPEN} empty="" />);
-      apply(snapshot([task(1, { status: "waiting", waiting_on: "Dee Park" })]));
+      apply(snapshot([task(1, { status: "blocked", blocked_on: "Dee Park" })]));
       expand("t_00001");
-      const field = waitingField("t_00001");
+      const field = blockedField("t_00001");
       act(() => {
         field?.focus();
       });
@@ -1129,8 +1129,8 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       apply(
         batch(
           11,
-          [task(1, { status: "waiting", waiting_on: "Ben Ito", version: 2 })],
-          ["waiting_on"],
+          [task(1, { status: "blocked", blocked_on: "Ben Ito", version: 2 })],
+          ["blocked_on"],
         ),
       );
       // The field shows the person's first edit, not Codex's change behind it.
@@ -1140,7 +1140,7 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       refuse(conflict());
       await settle();
       expect(
-        waitingSets().map((u) => [(u["set"] as { waiting_on: string }).waiting_on, u["base"]]),
+        blockedSets().map((u) => [(u["set"] as { blocked_on: string }).blocked_on, u["base"]]),
       ).toEqual([
         ["Ana", "1.10.01234567"],
         ["Ana Reyes", "1.10.01234567"],
@@ -1149,9 +1149,9 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
 
     test("after a change by someone else shows, typing the old value back and pressing Enter sends it against what the person began from", () => {
       mount(<TaskList view="open" filter={OPEN} empty="" />);
-      apply(snapshot([task(1, { status: "waiting", waiting_on: "Ana Reyes" })]));
+      apply(snapshot([task(1, { status: "blocked", blocked_on: "Ana Reyes" })]));
       expand("t_00001");
-      const field = waitingField("t_00001");
+      const field = blockedField("t_00001");
       act(() => {
         field?.focus();
       });
@@ -1159,16 +1159,16 @@ describe("[A5.3.11.web.edits] what the person types in an editor is never droppe
       apply(
         batch(
           11,
-          [task(1, { status: "waiting", waiting_on: "Ben Ito", version: 2 })],
-          ["waiting_on"],
+          [task(1, { status: "blocked", blocked_on: "Ben Ito", version: 2 })],
+          ["blocked_on"],
         ),
       );
       expect(card()?.querySelector('[data-part="remote"]')?.textContent).toContain("Codex");
       type(field, "Ana Reyes");
       press(field, "Enter");
       expect(field?.value).toBe("Ana Reyes");
-      expect(waitingSets()).toEqual([
-        expect.objectContaining({ set: { waiting_on: "Ana Reyes" }, base: "1.10.01234567" }),
+      expect(blockedSets()).toEqual([
+        expect.objectContaining({ set: { blocked_on: "Ana Reyes" }, base: "1.10.01234567" }),
       ]);
     });
   });

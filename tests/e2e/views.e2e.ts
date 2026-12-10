@@ -5,7 +5,7 @@
 // `A5.3.5.web.counts-add-up`): New and the status lists share out the open tasks, the Inbox is New
 // and Review, All every open task and no completed or removed one. No view has a heading element
 // that names it, and a task that starts to match Completed appears there. Also: the side menu's
-// groups and More, every view in its fixed place when it is empty, Waiting by person, the moves of
+// groups and More, every view in its fixed place when it is empty, Blocked by person, the moves of
 // New and Review rows in the Inbox, the area view by project, and screenshots with axe in Sumi and
 // Washi at 1,440 and 390 px. The world's other tests add tasks of their own, so the assertions name
 // this test's tasks, never a whole list.
@@ -34,8 +34,8 @@ const VIEWS = [
   "Open",
   "All",
   "New",
-  "Waiting",
   "Review",
+  "Blocked",
   "Backlog",
   "Completed",
   "Trash",
@@ -90,16 +90,16 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
       {
         title: `New product photos (${tag})`,
         under: "home",
-        status: "waiting",
-        waiting_on: person,
+        status: "blocked",
+        blocked_on: person,
       },
       {
         title: `Invoice for the van (${tag})`,
         under: "lumen",
-        status: "waiting",
-        waiting_on: person,
+        status: "blocked",
+        blocked_on: person,
       },
-      { title: `Signed contract (${tag})`, status: "waiting", waiting_on: `Ana Reyes (${tag})` },
+      { title: `Signed contract (${tag})`, status: "blocked", blocked_on: `Ana Reyes (${tag})` },
       { title: `Call the plumber (${tag})`, inbox: true },
       {
         title: `Docs migration (${tag})`,
@@ -131,7 +131,7 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
     });
     await watchViolations(page);
 
-    // The side menu of a space whose Waiting, Review and Backlog are empty: Today, Inbox and Open,
+    // The side menu of a space whose Blocked, Review and Backlog are empty: Today, Inbox and Open,
     // More closed, then the pages that are not lists. Opened, More shows the other lists in place,
     // an empty one without a count and named so.
     await open(page, world, "today", world.studio);
@@ -149,8 +149,8 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
     await expect(page.locator("main")).toContainText("Backlog is empty.", { timeout: SLOW_MS });
     await noViewHeading(page, "Backlog");
 
-    // Waiting: grouped by the person, who names the group; the row repeats no chip.
-    await open(page, world, "waiting");
+    // Blocked: grouped by the person, who names the group; the row repeats no chip.
+    await open(page, world, "blocked");
     const tom = page.getByRole("group", { name: person, exact: true });
     await expect(tom.locator(`li[data-task="${photos}"]`)).toBeVisible({ timeout: SLOW_MS });
     await expect(tom.locator(`li[data-task="${invoice}"]`)).toBeVisible();
@@ -160,7 +160,7 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
         .getByRole("group", { name: `Ana Reyes (${tag})`, exact: true })
         .locator(`li[data-task="${other}"]`),
     ).toBeVisible();
-    await noViewHeading(page, "Waiting");
+    await noViewHeading(page, "Blocked");
 
     // Each list shows its count, by its rule: New and the status lists share out the open tasks, the
     // Inbox is New and Review, All every open task and no completed or removed one.
@@ -170,8 +170,8 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
       ["open", "Open"],
       ["all", "All"],
       ["new", "New"],
-      ["waiting", "Waiting"],
       ["review", "Review"],
+      ["blocked", "Blocked"],
       ["backlog", "Backlog"],
     ] as const) {
       await sidebar(page).locator(`a[data-view="${view}"]`).click();
@@ -190,13 +190,13 @@ test.describe("[A7.3.12.m5-05.e2e.views] the lists, the area view, Completed and
       await noViewHeading(page, name);
     }
     const refs = (view: string) => [...(listed.get(view) ?? [])].sort();
-    const kinds = ["new", "open", "waiting", "review", "backlog"].flatMap(refs);
+    const kinds = ["new", "open", "review", "blocked", "backlog"].flatMap(refs);
     expect(new Set(kinds).size).toBe(kinds.length);
     expect(kinds.sort()).toEqual(refs("all"));
     expect(refs("inbox")).toEqual([...refs("new"), ...refs("review")].sort());
     expect(refs("new")).toContain(capture);
     expect(refs("review")).toContain(docs);
-    expect(refs("waiting")).toEqual(expect.arrayContaining([photos, invoice, other]));
+    expect(refs("blocked")).toEqual(expect.arrayContaining([photos, invoice, other]));
     expect(refs("all")).toEqual(expect.arrayContaining([capture, docs, photos, lease]));
     expect(refs("all")).not.toContain(done);
     expect(refs("all")).not.toContain(removed);
@@ -339,7 +339,7 @@ test.describe("[A7.3.12.e2e.sidebar-fixed] every entry of the side menu keeps it
     await open(page, world, "today", world.quiet);
     await more(page).click();
     expect(await shownViews(page)).toEqual(VIEWS);
-    for (const view of ["inbox", "open", "all", "new", "waiting", "review", "backlog"]) {
+    for (const view of ["inbox", "open", "all", "new", "review", "blocked", "backlog"]) {
       const link = sidebar(page).locator(`a[data-view="${view}"]`);
       await expect(link).toHaveAttribute("data-empty", "true");
       await expect(link).toHaveAttribute("aria-label", /, no tasks$/);
@@ -493,21 +493,21 @@ test.describe("[A7.3.12.e2e.more] More opens and closes in place, is kept, and s
 });
 
 test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and 390 px", () => {
-  test("screenshots of Waiting, Completed, an area view and the sidebar with empty views, axe clean, no horizontal scroll", async ({
+  test("screenshots of Blocked, Completed, an area view and the sidebar with empty views, axe clean, no horizontal scroll", async ({
     browser,
     world,
   }) => {
     const tag = `${test.info().project.name}-screens`;
-    const [waiting, done] = await add(world, [
+    const [blocked, done] = await add(world, [
       {
         title: `New product photos (${tag})`,
         under: "home",
-        status: "waiting",
-        waiting_on: `Tom Haas (${tag})`,
+        status: "blocked",
+        blocked_on: `Tom Haas (${tag})`,
       },
       { title: `File the VAT return (${tag})`, under: "home", priority: 2 },
     ]);
-    if (waiting === undefined || done === undefined) throw new Error("the tasks were not added");
+    if (blocked === undefined || done === undefined) throw new Error("the tasks were not added");
     await world.op(world.mira.id, "task.finish", {
       task: done,
       outcome: `Filed on time (${tag}).`,
@@ -523,7 +523,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
       try {
         const page = await context.newPage();
         for (const [name, path, ref] of [
-          ["waiting", "waiting", waiting],
+          ["blocked", "blocked", blocked],
           ["completed", "completed", done],
           ["area", `project/${areaId}`, undefined],
         ] as const) {
@@ -550,7 +550,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
           await picture(page, `views-${name}-${theme}-390.png`, { fullPage: true });
         }
 
-        // The sidebar of a space whose Open, Waiting, Review and Backlog are empty: every entry in
+        // The sidebar of a space whose Open, Blocked, Review and Backlog are empty: every entry in
         // its place, the empty ones quieter; at 390 px the same entries in the drawer.
         await page.setViewportSize({ width: 1440, height: 1000 });
         await open(page, world, "today", world.studio);
@@ -564,7 +564,7 @@ test.describe("[A7.3.12.m5-05.e2e.screens] the views in both themes at 1,440 and
         await page.getByRole("button", { name: "Menu" }).click();
         const drawer = page.getByRole("dialog", { name: "Views and projects" });
         const entries = drawer.locator("a[data-view]");
-        // Waiting, a list under More, opened it above.
+        // Blocked, a list under More, opened it above.
         await expect(entries).toHaveCount(VIEWS.length);
         expect(
           await entries.evaluateAll((items) =>

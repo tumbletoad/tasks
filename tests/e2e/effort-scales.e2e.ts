@@ -15,7 +15,7 @@ import { test } from "./fixture.ts";
 import { chip, picture, showsSpace, signIn, taskOn } from "./page.ts";
 import { SLOW_MS, startWorld } from "./world.ts";
 
-const STATUSES = ["open", "waiting", "review", "backlog"];
+const STATUSES = ["open", "review", "blocked", "backlog"];
 const LONG = ["Half a day", "Deep-work", "two_days"].map((n) => n.padEnd(EFFORT_NAME_MAX, "x"));
 const LONGEST = "W".repeat(EFFORT_NAME_MAX);
 /** A name of the length an earlier build allowed: whole where it fits, as in its tip. */

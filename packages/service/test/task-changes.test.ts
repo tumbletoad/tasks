@@ -92,7 +92,7 @@ describe("[A3.task.changes] who made a task and changed it, for its thread", () 
 
   test("a status, a priority or a log entry is no line", async () => {
     const task = await create(user, { title: "Fixture made by the person", under: "Home" });
-    await update(user, task, { set: { status: "waiting", priority: 1 } });
+    await update(user, task, { set: { status: "blocked", priority: 1 } });
     await call(agent, "entry.add", { task, kind: "progress", text: "Fixture progress" });
     expect(await changes(task)).toEqual(["created user"]);
   });

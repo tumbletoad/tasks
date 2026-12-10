@@ -10,7 +10,7 @@ const DATE_LIKE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+Z)?$/;
 
 /**
  * A front-matter value as YAML 1.2: an integer as it is, null as nothing, a plain word where one
- * reads back as the same string (so `rg '^status: waiting'` works), else a double-quoted string,
+ * reads back as the same string (so `rg '^status: blocked'` works), else a double-quoted string,
  * which JSON's escapes make valid YAML.
  */
 export function yamlValue(value: string | number | null): string {

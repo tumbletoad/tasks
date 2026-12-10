@@ -58,7 +58,7 @@ describe("[S3.files.pass] a pass writes what differs from a fresh render, and ke
     p.start();
     p.pass();
     const before = w.fresh();
-    w.ok("task.patch", { task: t.menu, set: { status: "waiting" } });
+    w.ok("task.patch", { task: t.menu, set: { status: "blocked" } });
     const after = w.fresh();
     const changed = [...after].filter(([path, text]) => before.get(path) !== text).length;
     expect(p.pass()).toMatchObject({ written: changed, removed: 0, failed: 0 });

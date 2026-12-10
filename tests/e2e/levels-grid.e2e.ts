@@ -11,7 +11,7 @@ import { test } from "./fixture.ts";
 import { axeFound, eachTheme, picture, showsSpace, signIn } from "./page.ts";
 import { SLOW_MS, startWorld, type SpaceInfo, type World } from "./world.ts";
 
-const STATUSES = ["open", "waiting", "review", "backlog"];
+const STATUSES = ["open", "review", "blocked", "backlog"];
 const SCALES: readonly Scales[] = [
   { statuses: STATUSES, efforts: EFFORT_LEVELS },
   { statuses: STATUSES, efforts: EFFORT_LEVELS },

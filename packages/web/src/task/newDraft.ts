@@ -17,7 +17,7 @@ import { tabKept, type Kept } from "../kept.ts";
 
 /** A field the title's words can set. */
 export type Hand = Exclude<ChipKind, "repeat">;
-const HANDS: readonly Hand[] = ["due", "priority", "effort", "area", "waiting", "star"];
+const HANDS: readonly Hand[] = ["due", "priority", "effort", "area", "blocked", "star"];
 
 export interface NewDraft {
   /** As typed, its shortcuts included. */
@@ -31,7 +31,7 @@ export interface NewDraft {
   readonly due?: string | undefined;
   readonly priority?: number | undefined;
   readonly effort?: string | undefined;
-  readonly waiting_on?: string | undefined;
+  readonly blocked_on?: string | undefined;
   /** Starred: on Today until it is cleared. */
   readonly focus?: boolean | undefined;
   /** The request ID of an add whose answer never came: sent again, it adds the task once. */
@@ -45,7 +45,7 @@ export interface NewDraft {
 type AddDraft = Parameters<Client["task"]["add"]>[0]["tasks"][number];
 
 const nameOf = (space: string) => `new.${space}`;
-const LINES = ["place", "status", "due", "effort", "waiting_on", "request"] as const;
+const LINES = ["place", "status", "due", "effort", "blocked_on", "request"] as const;
 
 export const emptyDraft = (place: string | undefined): NewDraft => ({
   title: "",
@@ -133,29 +133,33 @@ export function readTitle(
     else if (chip.kind === "due") task = { ...task, due: chip.date };
     else if (chip.kind === "priority") task = { ...task, priority: chip.level };
     else if (chip.kind === "effort") task = { ...task, effort: chip.effort };
-    else if (chip.kind === "waiting") task = { ...task, status: "waiting", waiting_on: chip.who };
+    else if (chip.kind === "blocked") task = { ...task, status: "blocked", blocked_on: chip.who };
     else if (chip.kind === "star") task = { ...task, focus: true };
   }
   return { capture, task };
 }
 
 /**
- * What `task.add` gets for a draft as `readTitle` read it: a task without a project, or one that
- * waits on someone, goes as typed.
+ * What `task.add` gets for a draft as `readTitle` read it: a task without a project or a chosen
+ * status is New.
  */
 export function addOf(draft: NewDraft): AddDraft {
-  const waiting = draft.status === "waiting";
-  const who = draft.waiting_on?.trim() ?? "";
+  const blocked = draft.status === "blocked";
+  const who = draft.blocked_on?.trim() ?? "";
   return {
     title: draft.title.trim(),
     ...(draft.brief.trim() === "" ? {} : { brief: draft.brief.trim() }),
     ...(draft.description.trim() === "" ? {} : { description: draft.description }),
-    ...(draft.place !== undefined ? { under: draft.place } : waiting ? {} : { inbox: true }),
+    ...(draft.place !== undefined
+      ? { under: draft.place }
+      : draft.status === undefined
+        ? { inbox: true }
+        : {}),
     ...(draft.status === undefined ? {} : { status: draft.status }),
     ...(draft.due === undefined ? {} : { due: draft.due }),
     ...(draft.priority === undefined ? {} : { priority: draft.priority }),
     ...(draft.effort === undefined ? {} : { effort: draft.effort }),
-    ...(waiting && who !== "" ? { waiting_on: who } : {}),
+    ...(blocked && who !== "" ? { blocked_on: who } : {}),
     ...(draft.focus === true ? { focus: true } : {}),
   };
 }

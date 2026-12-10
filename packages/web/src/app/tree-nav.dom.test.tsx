@@ -75,7 +75,7 @@ function task(title: string, parent: string, fields: Partial<TaskRow> = {}): Tas
 // Due days far ahead, so the line reads the same on any day the test runs.
 const tasks = [
   task("Fix appointment time zones", LUMEN, { effort: "M", due_date: "2099-12-03" }),
-  task("Store the clinic's zone ID", LUMEN, { effort: "S", status: "waiting" }),
+  task("Store the clinic's zone ID", LUMEN, { effort: "S", status: "blocked" }),
   task("Monthly report", LUMEN),
   task("Portal plan", PORTAL, { effort: "XS" }),
   task("Login page copy", LOGIN, { due_date: "2099-12-09" }),
@@ -424,7 +424,7 @@ describe("[S2.nav.screen] the side menu and a project's screen, four levels deep
     const crumbs = [...(part("crumbs")?.querySelectorAll("li") ?? [])].map((li) => li.textContent);
     expect(crumbs).toEqual(["Client work", "Lumen Health"]);
     expect(part("project-status")?.textContent).toBe(
-      "5 open · 1 waiting · about 5 h · 2 not sized · next due Thu 3 Dec 2099",
+      "5 open · 1 blocked · about 5 h · 2 not sized · next due Thu 3 Dec 2099",
     );
     // The status line counts the open tasks: the Tasks tab does not say it again.
     expect(part("node-tabs")?.textContent).toBe("TasksLibraryNotes");

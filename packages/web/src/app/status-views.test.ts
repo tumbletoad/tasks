@@ -109,7 +109,7 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     expect(VIEW_LIST.all.grouping).toBe("area");
     expect(VIEW_LIST.all.group).toBe(groupTasks);
     const tasks = [
-      task({ title: "Loose", status: "waiting" }),
+      task({ title: "Loose", status: "blocked" }),
       task({ title: "Captured", inbox: true }),
       task({ title: "Pages", parent: "pj_portal", status: "review" }),
     ];
@@ -120,22 +120,22 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
     ]);
   });
 
-  test("Waiting: one group per person, by name, in the space's order; then no one named", () => {
+  test("Blocked: one group per person, by name, in the space's order; then no one named", () => {
     const tasks = [
       task({
         title: "Photos",
-        status: "waiting",
-        waiting_on: "Tom Haas",
+        status: "blocked",
+        blocked_on: "Tom Haas",
       }),
-      task({ title: "Contract", status: "waiting", waiting_on: "Ana Reyes" }),
+      task({ title: "Contract", status: "blocked", blocked_on: "Ana Reyes" }),
       task({
         title: "Invoice",
-        status: "waiting",
-        waiting_on: "tom haas ",
+        status: "blocked",
+        blocked_on: "tom haas ",
       }),
-      task({ title: "Keys", status: "waiting", waiting_on: "Tom Haas" }),
-      task({ title: "Somebody", status: "waiting" }),
-      task({ title: "Blank", status: "waiting", waiting_on: "  " }),
+      task({ title: "Keys", status: "blocked", blocked_on: "Tom Haas" }),
+      task({ title: "Somebody", status: "blocked" }),
+      task({ title: "Blank", status: "blocked", blocked_on: "  " }),
     ];
     expect(shape(personGroups(tasks, NODES))).toEqual([
       ["label", "Ana Reyes", [[undefined, ["Contract"]]]],
@@ -143,7 +143,7 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
       ["label", "Tom Haas", [[undefined, ["Photos", "Invoice", "Keys"]]]],
       ["label", "group.nobody", [[undefined, ["Somebody", "Blank"]]]],
     ]);
-    expect(VIEW_LIST.waiting.grouping).toBe("person");
+    expect(VIEW_LIST.blocked.grouping).toBe("person");
   });
 
   test("Open and Backlog: area headings, then project labels", () => {
@@ -221,8 +221,8 @@ describe("[A5.3.5.web.view-groups] each view's grouping", () => {
 
 const arbTask = fc.record({
   inbox: fc.boolean(),
-  status: fc.constantFrom("open", "waiting", "review", "backlog", "someday"),
-  waiting_on: fc.option(fc.constantFrom("Tom", "tom", "Ana", " "), { nil: undefined }),
+  status: fc.constantFrom("open", "review", "blocked", "backlog", "someday"),
+  blocked_on: fc.option(fc.constantFrom("Tom", "tom", "Ana", " "), { nil: undefined }),
   parent: fc.constantFrom(TEST_SPACE, "ar_lumen", "ar_home", "ar_gone", "pj_portal", "pj_sync"),
   created_at: fc.nat(1000),
 });
@@ -368,7 +368,7 @@ describe("[A5.3.5.web.counts-add-up] property: each list lists its count, by its
         }
         const ids = (view: string) => [...(listed.get(view) ?? [])].sort();
         // Each task is New or in one status list, never both.
-        const kinds = ["new", "open", "waiting", "review", "backlog"].flatMap(ids);
+        const kinds = ["new", "open", "review", "blocked", "backlog"].flatMap(ids);
         expect(kinds.sort()).toEqual(tasks.map((t) => t.id).sort());
         expect(ids("inbox")).toEqual([...ids("new"), ...ids("review")].sort());
         expect(ids("all")).toEqual(tasks.map((t) => t.id).sort());

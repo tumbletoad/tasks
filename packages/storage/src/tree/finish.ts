@@ -48,7 +48,7 @@ const GUARDED: readonly (readonly ["nodes" | "tasks", string])[] = [
   ["tasks", "effort"],
   ["tasks", "planned_for"],
   ["tasks", "focus"],
-  ["tasks", "waiting_on"],
+  ["tasks", "blocked_on"],
   ["tasks", "source_at"],
   ["tasks", "reviewed_at"],
   ["tasks", "due"],

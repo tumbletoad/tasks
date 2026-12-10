@@ -21,7 +21,7 @@ project** with that name, and files the task in it.
 ## A project's screen
 
 Click a project in the side menu to open its screen. Under its name are its brief and a line that
-sums it up: how many tasks are open and waiting, the time they are sized at, and the next due
+sums it up: how many tasks are open and blocked, the time they are sized at, and the next due
 date. Three tabs follow:
 
 - **Tasks**: every open task in the project and in the projects inside it, grouped by project.

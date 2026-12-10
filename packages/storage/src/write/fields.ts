@@ -15,7 +15,7 @@ export const TASK_FIELDS = {
   planned_for: ["planned_for"],
   focus: ["focus_on"],
   owner: ["owner"],
-  waiting_on: ["waiting_on"],
+  blocked_on: ["blocked_on"],
   source_at: ["source_at"],
   reviewed_at: ["reviewed_at"],
   due: ["due_date", "due_at", "due_tz"],

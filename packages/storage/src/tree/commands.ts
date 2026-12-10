@@ -413,7 +413,7 @@ const tasksAdd: Run = (tx, input) => {
           priority,
           ...dueColumns(draft["due"]),
           focus_on: typeof draft["focus"] === "string" ? draft["focus"] : null,
-          waiting_on: str(draft, "waiting_on") ?? null,
+          blocked_on: str(draft, "blocked_on") ?? null,
           created_session: tx.request.actor.session_id ?? null,
         },
         id,
@@ -468,10 +468,12 @@ const taskUpdate: Run = (tx, input) => {
   if (set["effort"] !== undefined) {
     fields["effort"] = set["effort"] === null ? null : listed("tasks.effort_scale", "effort");
   }
+  // Choosing a status labels the task: it is no longer New, unless the same change says it is.
   if (set["inbox"] !== undefined) fields["inbox"] = set["inbox"] === true ? 1 : 0;
+  else if (set["status"] !== undefined) fields["inbox"] = 0;
   if (set["priority"] !== undefined) fields["priority"] = Number(set["priority"]);
   if (set["reviewed_at"] !== undefined) fields["reviewed_at"] = set["reviewed_at"] as SqlValue;
-  if (set["waiting_on"] !== undefined) fields["waiting_on"] = str(set, "waiting_on") ?? null;
+  if (set["blocked_on"] !== undefined) fields["blocked_on"] = str(set, "blocked_on") ?? null;
   if (set["focus"] !== undefined) fields["focus"] = str(set, "focus") ?? null;
   if (Object.keys(node).length > 0) tx.set("nodes", id, id, node);
   const due = set["due"] === undefined ? {} : { due: dueColumns(set["due"]) };
@@ -488,6 +490,9 @@ const taskUpdate: Run = (tx, input) => {
     const now = key in node ? node[key] : fields[key];
     return now !== undefined && now !== task[column];
   });
+  if (set["inbox"] === undefined && set["status"] !== undefined && task["inbox"] === 1) {
+    changed.push("inbox");
+  }
   return { task: { id, ref: refText(tx, task["ref"]) }, fields: changed };
 };
 
@@ -1119,7 +1124,7 @@ export function draftFields(f: Fields): Input {
     effort: (k) => f.level(k),
     due: (k) => f.due(k),
     focus: (k) => f.dateOrNull(k),
-    waiting_on: (k) => f.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
+    blocked_on: (k) => f.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
     log: (k) => f.text(k, { bytes: WRITE_LIMITS.log }),
     sources: (k) => f.each(k, 10).map((source) => ({ ...sourceFields(source) })),
     on_existing: (k) => f.oneOf(k, ON_EXISTING),
@@ -1155,7 +1160,7 @@ const checkUpdate: Check = (f) => {
     priority: (k) => s.int(k, 1, 4),
     effort: (k) => (s.raw(k) === null ? null : s.level(k)),
     reviewed_at: (k) => s.instantOrNull(k),
-    waiting_on: (k) => s.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
+    blocked_on: (k) => s.nullableText(k, { chars: WRITE_LIMITS.line, line: true }),
     due: (k) => s.due(k),
     focus: (k) => s.dateOrNull(k),
   });

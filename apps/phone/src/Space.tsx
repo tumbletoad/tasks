@@ -99,11 +99,11 @@ function useClock(): Clock {
   return clock;
 }
 
-/** Where a capture went, as the page names it: its project, Waiting, or the Inbox. */
+/** Where a capture went, as the page names it: its project, Blocked, or the Inbox. */
 function whereOf(draft: CaptureDraft, nodes: ReadonlyMap<string, NodeRow>): string {
   const title = draft.under === undefined ? undefined : nodes.get(draft.under)?.title;
   if (title !== undefined) return title;
-  return draft.status === "waiting" ? WORDS.waitingList : WORDS.inbox;
+  return draft.status === "blocked" ? WORDS.blockedList : WORDS.inbox;
 }
 
 interface Held {

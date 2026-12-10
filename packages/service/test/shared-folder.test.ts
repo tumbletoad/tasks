@@ -169,7 +169,7 @@ describe("[A1.3.15.folders.shared] any number of projects on one folder", () => 
       expect(await call("task.get", { task: looseRef })).toMatchObject({ task: { inbox: true } });
       expect(loose).not.toContain("tasks.0: in ");
       expect(loose).toContain(
-        "warning: tasks.0.folder: several projects have the folder, so the task is in the Inbox. Name one of them as its project to file it there.",
+        "warning: tasks.0.folder: several projects have the folder, so the task is New. Name one of them as its project to file it there.",
       );
       expect(inData(loose)).toMatch(/tasks.0: its folder is the folder of .*Feature.*Bugs.*Bugs/u);
       expect(inData(loose)).toContain(ORDER);

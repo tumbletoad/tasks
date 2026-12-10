@@ -5,13 +5,14 @@ import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NodeRow, TaskRow } from "@ttasks/client/store";
 import { groupCounts, sidebarTree, viewCounts, type TreeEntry } from "@ttasks/client/today";
+import { DEFAULT_STATUSES } from "@ttasks/contracts/preferences";
 import { CLEAR_OF_PLUS } from "./Bar.tsx";
 import { Button, shared, type Colors } from "./ui.tsx";
 import { WORDS } from "./words.ts";
 
 /** The views Browse lists: the status views, whose tasks are all in the phone's feed. */
 export type BrowseView = keyof typeof WORDS.view;
-const BROWSE_VIEWS: readonly BrowseView[] = ["open", "waiting", "review", "backlog"];
+const BROWSE_VIEWS: readonly BrowseView[] = DEFAULT_STATUSES;
 
 export function Browse(props: {
   tasks: ReadonlyMap<string, TaskRow>;

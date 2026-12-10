@@ -121,8 +121,8 @@ export async function fillTreeSpace(call: TreeCall): Promise<Omit<TreeSpace, "fo
     effort: "M",
   });
   const quote = await task("Ask two fitters for a quote", worktop, {
-    status: "waiting",
-    waiting_on: "The fitters' replies",
+    status: "blocked",
+    blocked_on: "The fitters' replies",
   });
   const handles = await task("Choose the cupboard handles", kitchen, { effort: "S" });
   const electrician = await task("Book the electrician", renovation, { status: "review" });

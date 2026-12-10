@@ -17,7 +17,7 @@ interface TaskFields {
   readonly effort: string | null;
   /** An ISO date, or the ISO instant of a due time. */
   readonly due: string | null;
-  readonly waitingOn: string | null;
+  readonly blockedOn: string | null;
   readonly completedAt: number | null;
   readonly outcome: string | null;
   /** Why a dropped task was dropped. */
@@ -138,7 +138,7 @@ const SQL = {
     "SELECT n.id, n.kind, n.parent_id, n.position, n.title, n.brief, n.description, " +
     `n.for_agents, n.slug, n.archived_at, n.touched, ${AT("n.touched")} AS changed_at, ` +
     "t.ref, t.lifecycle, t.status, t.inbox, t.priority, t.effort, t.due_date, t.due_at, " +
-    "t.waiting_on, t.completed_at, t.outcome, t.archived_reason, " +
+    "t.blocked_on, t.completed_at, t.outcome, t.archived_reason, " +
     "r.rule, r.tz, r.due_date AS r_due_date, r.due_at AS r_due_at, r.instance, r.paused " +
     "FROM nodes n LEFT JOIN tasks t ON t.id = n.id LEFT JOIN routines r ON r.id = n.id " +
     "WHERE n.deleted_at IS NULL ORDER BY n.parent_id, n.position, n.id",
@@ -206,7 +206,7 @@ function nodeOf(row: Row): SnapshotNode {
           priority: num(row, "priority"),
           effort: opt(row, "effort"),
           due: opt(row, "due_date") ?? iso(optNum(row, "due_at")),
-          waitingOn: opt(row, "waiting_on"),
+          blockedOn: opt(row, "blocked_on"),
           completedAt: optNum(row, "completed_at"),
           outcome: opt(row, "outcome"),
           dropped: opt(row, "archived_reason"),

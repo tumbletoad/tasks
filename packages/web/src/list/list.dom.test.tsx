@@ -367,7 +367,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     act(() => {
       titleOf(tasks[1]?.id ?? "")?.focus();
     });
-    apply(batch([{ ...task(2), status: "waiting", version: 2 }], ["status"], "agent"));
+    apply(batch([{ ...task(2), status: "blocked", version: 2 }], ["status"], "agent"));
     // Still there, still focused: nothing moves under focus.
     expect(rowsInDom().map((r) => r.dataset["key"])).toEqual(tasks.map((t) => t.id));
     expect(focused()).toBe(tasks[1]?.id);
@@ -470,7 +470,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     act(() => {
       title?.focus();
     });
-    apply(batch([{ ...task(1), status: "waiting", version: 2 }], ["status"], "agent"));
+    apply(batch([{ ...task(1), status: "blocked", version: 2 }], ["status"], "agent"));
     expect(rowsInDom().map((r) => r.dataset["key"])).toEqual([tasks[1]?.id, tasks[2]?.id]);
     expect(document.activeElement).toBe(title);
   });
@@ -488,7 +488,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     act(() => {
       title?.focus();
     });
-    apply(batch([{ ...task(1), status: "waiting", version: 2 }], ["status"], "agent"));
+    apply(batch([{ ...task(1), status: "blocked", version: 2 }], ["status"], "agent"));
     expect(document.activeElement).toBe(title);
     expect(container.textContent).not.toContain("Nothing open.");
     act(() => {
@@ -505,7 +505,7 @@ describe("[A5.3.22.web.list-keys] the list's keyboard and focus", () => {
     act(() => {
       titleOf(tasks[2]?.id ?? "")?.focus();
     });
-    apply(batch([{ ...task(3), status: "waiting", version: 2 }], ["status"], "agent"));
+    apply(batch([{ ...task(3), status: "blocked", version: 2 }], ["status"], "agent"));
     expect(focused()).toBe(tasks[2]?.id);
     // Only the held, focused row's title is in the tab order.
     const tabbable = [...document.querySelectorAll<HTMLElement>('[data-part="title"]')]
@@ -575,7 +575,7 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
     // The agent's triage: Waiting, out of the Inbox, at sequence 11.
     apply(
       batch(
-        [{ ...task(1), status: "waiting", inbox: false, version: 11 }],
+        [{ ...task(1), status: "blocked", inbox: false, version: 11 }],
         ["status", "inbox"],
         "agent",
       ),
@@ -602,8 +602,8 @@ describe("[A5.3.11.web.row-base] a row's action goes with the base of the task a
 describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the status the person chose", () => {
   const INBOX = (t: TaskRow) => t.inbox && t.lifecycle === "active";
 
-  test("a task set to Waiting in the Inbox offers Move to Waiting, and taking it leaves the status as it is", () => {
-    const waiting = task(1, { inbox: true, status: "waiting", waiting_on: "Timber yard" });
+  test("a task set to Blocked in the Inbox offers Move to Blocked, and taking it leaves the status as it is", () => {
+    const waiting = task(1, { inbox: true, status: "blocked", blocked_on: "Timber yard" });
     mount(<TaskList view="inbox" filter={INBOX} empty="" />);
     apply(
       snapshot([waiting, task(2, { inbox: true, status: "backlog" }), task(3, { inbox: true })]),
@@ -611,7 +611,7 @@ describe("[A5.3.11.web.inbox-exit] the Inbox's exit files the task with the stat
     const exit = (n: number) =>
       document.querySelector<HTMLButtonElement>(`li[data-key="${task(n).id}"] [data-part="move"]`);
     expect([exit(1), exit(2), exit(3)].map((b) => b?.textContent)).toEqual([
-      "Move to Waiting",
+      "Move to Blocked",
       "Move to Backlog",
       "Move to Open",
     ]);

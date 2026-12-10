@@ -217,8 +217,8 @@ test.describe("[A5.while-away.e2e.older] a long thread reads back to its first e
   });
 });
 
-test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still being typed, survives a reload", () => {
-  test("the typed words come back in Waiting on, unsent, also when the window closes and opens; Escape lets them go", async ({
+test.describe("[A5.while-away.e2e.blocked-draft] who blocks a task, still being typed, survives a reload", () => {
+  test("the typed words come back in Blocked on, unsent, also when the window closes and opens; Escape lets them go", async ({
     page,
     world,
   }) => {
@@ -227,20 +227,20 @@ test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still bein
         {
           title: `Get the roof quote (${test.info().project.name})`,
           inbox: true,
-          status: "waiting",
-          waiting_on: "Ana",
+          status: "blocked",
+          blocked_on: "Ana",
         },
       ],
     })) as { tasks: readonly { ref: string }[] };
     const ref = added.tasks[0]?.ref ?? "";
-    const waitingOf = async () =>
+    const blockedOf = async () =>
       (
         (await world.op(world.mira.id, "task.get", { task: ref })) as {
-          task: { waiting_on?: string };
+          task: { blocked_on?: string };
         }
-      ).task.waiting_on;
+      ).task.blocked_on;
     const row = await openTask(page, world, ref);
-    const field = row.getByRole("combobox", { name: "Waiting on" });
+    const field = row.getByRole("combobox", { name: "Blocked on" });
     await field.click();
     await page.keyboard.press(LINE_END);
     await page.keyboard.type(" Reyes");
@@ -256,14 +256,14 @@ test.describe("[A5.while-away.e2e.waiting-draft] who a task waits on, still bein
     await page.locator(`main li[data-task="${ref}"] [data-part="title"]`).click();
     await expect(field).toHaveValue("Ana Reyes", { timeout: SLOW_MS });
     expect(updates).toBe(0);
-    expect(await waitingOf()).toBe("Ana");
+    expect(await blockedOf()).toBe("Ana");
     await field.focus();
     await page.keyboard.press("Escape");
     await expect(field).toHaveValue("Ana");
     await page.reload();
     await expect(row).toBeVisible({ timeout: SLOW_MS });
     await expect(field).toHaveValue("Ana");
-    expect(await waitingOf()).toBe("Ana");
+    expect(await blockedOf()).toBe("Ana");
   });
 });
 

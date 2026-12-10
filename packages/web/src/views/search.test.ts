@@ -228,7 +228,7 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
   test("a query has words besides its filters, a phrase among them", () => {
     expect(hasWords("fence status:open")).toBe(true);
     expect(hasWords('"time zone"')).toBe(true);
-    expect(hasWords("status:open OR status:waiting p<=2")).toBe(false);
+    expect(hasWords("status:open OR status:blocked p<=2")).toBe(false);
   });
 
   test("a search sorted by effort shows To do as one group per effort, in the search's order", () => {
@@ -300,7 +300,7 @@ describe("[A5.3.13.web.search] search results read in pages, frozen, in two grou
     expect(wordsOf('call "Ana ""the vet"" Reyes" p=2')).toBe('call Ana "the vet" Reyes');
     expect(wordsOf("fence OR gate -dst")).toBe("fence gate");
     expect(wordsOf("10:30 standup x=1")).toBe("10:30 standup x=1");
-    expect(wordsOf("p<=2 -is:inbox")).toBe("");
+    expect(wordsOf("p<=2 -is:new")).toBe("");
     // Words that only look like filters are the person's text.
     expect(wordsOf("read https://example.org/guide p:1")).toBe("read https://example.org/guide");
     expect(wordsOf("fix bug:123 Status:open")).toBe("fix bug:123");

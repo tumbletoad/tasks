@@ -149,7 +149,7 @@ export function keyValueFields(entry: AnyEntry, field: string): Map<string, Fiel
   return infos(entry, shape, json, `${field}.`);
 }
 
-/** `waiting_on` becomes `waiting-on`. */
+/** `blocked_on` becomes `blocked-on`. */
 export function kebab(name: string): string {
   return name.replaceAll("_", "-");
 }

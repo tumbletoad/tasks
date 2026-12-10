@@ -6,7 +6,7 @@
 // keeps the list's rules: nothing moves under focus, and a task opens in a window over the list.
 //
 // The numbers count what the page each links to lists: late and due today (Search, its tasks and
-// routines), waiting on others (Waiting), and done this week (Completed). Each keeps its place and width as it changes,
+// routines), blocked on others (Blocked), and done this week (Completed). Each keeps its place and width as it changes,
 // and none is guessed: done this week shows a dash until a read answers, and while the last one
 // failed.
 import { Link } from "@tanstack/react-router";
@@ -424,7 +424,7 @@ function Day({
     kind: string,
     label: MessageId,
     n: number | undefined,
-    to: { readonly q: string } | { readonly view: "waiting" | "completed" },
+    to: { readonly q: string } | { readonly view: "blocked" | "completed" },
     more = false,
     sub?: string,
   ) => {
@@ -468,7 +468,7 @@ function Day({
       <ul className={styles.numbers} aria-label={t("today.numbers")}>
         {item("late", "today.late", numbers.late + numbers.lateRoutines, { q: "is:overdue" })}
         {item("due", "today.dueToday", numbers.dueToday + numbers.dueRoutines, { q: DUE_TODAY })}
-        {item("waiting", "today.waiting", numbers.waiting, { view: "waiting" })}
+        {item("blocked", "today.blocked", numbers.blocked, { view: "blocked" })}
         {item(
           "done",
           "today.doneWeek",

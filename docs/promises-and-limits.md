@@ -54,9 +54,10 @@ lists only what is built; each section ends with its limits.
   it took back or made again.
 - A task's updates in its window start with who made it and when, and say who changed its title,
   brief or description, added a source or a page, or moved it to another project.
-- Your undo history survives a restart and is shared by your windows and the command line. In the
-  page, Undo reaches only what that tab did since it opened and since your last change Undo does not
-  cover, so it never takes back something you did not expect; `ttasks undo` reaches the rest.
+- Your undo history survives a restart and an upgrade of the data format, and is shared by your
+  windows and the command line. In the page, Undo reaches only what that tab did since it opened
+  and since your last change Undo does not cover, so it never takes back something you did not
+  expect; `ttasks undo` reaches the rest.
 - One Undo opens again a task finished with its open subtasks, and all of them.
 - Wrapping up a task keeps its description, notes, activity and sources. Reopening keeps the earlier
   outcome and what was learned.
@@ -72,8 +73,7 @@ lists only what is built; each section ends with its limits.
 
 **Limits**
 
-- Undo steps back through your own changes only, and nothing from before the last upgrade of the
-  data format.
+- Undo steps back through your own changes only.
 - A finish that also adds a follow-up task, or gives an outcome to a task already finished, has no
   Undo.
 - A new project whose creation you undid is archived, not gone.
@@ -142,7 +142,8 @@ lists only what is built; each section ends with its limits.
   from. A restore never resumes a run or an agent session the backup held open, and an agent opened
   before it changes nothing in the restored space.
 - A space is upgraded only after a backup of it has passed a trial restore. A failed upgrade leaves
-  the old data readable, and an older TTasks never writes a newer data format.
+  the old data as it was, and an older TTasks never writes a newer data format. Until its upgrade
+  runs, the space shows an error in place of its tasks.
 - Backups and exports carry the files attached to notes and runs. A backup that lacks a file the
   space still holds is never counted as verified, so clean-up keeps an older one that has it.
 - A lost file never stops a restore or sends it to an older backup: every task and note comes back,

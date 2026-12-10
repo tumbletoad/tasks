@@ -39,7 +39,7 @@ export const FolderElsewhereIcon = () => (
   </Icon>
 );
 
-/** The waiting chip's person. */
+/** The blocked chip's person. */
 export const PersonIcon = () => (
   <Icon>
     <circle cx="12" cy="8.5" r="3.5" />

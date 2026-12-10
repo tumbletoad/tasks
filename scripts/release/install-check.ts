@@ -8,9 +8,9 @@
 // An install without --sample makes no sample space. A release's install refuses --sample. A
 // rehearsal's install with it makes the space "Sample", which the installed product opens and
 // reads. A rehearsal that upgrades installs the previous build with the sample too, reads it with
-// that build, upgrades, and reads it with the new one: what a person reads must not change
-// (sample-check.ts). Where the service does not run as this account, the sample is proven from its
-// files, and the output says what was left out.
+// that build, upgrades, and reads it with the new one: what a person reads must not change, but
+// for a status a step of the new build renames (sample-check.ts). Where the service does not run
+// as this account, the sample is proven from its files, and the output says what was left out.
 //
 // Every install goes into <work>, which must not exist. Nothing outside it is written: no PATH,
 // profile, start-up entry or registry value, and no other service is started. The one exception is
@@ -40,6 +40,8 @@ import {
   openSample,
   readSample,
   readWhole,
+  renamedSince,
+  sampleFormat,
   sampleOf,
   sampleOnDisk,
   sampleOpenHere,
@@ -157,12 +159,13 @@ async function upgradeKeepsSample(
     return readSample(upgraded);
   });
   readWhole(before);
+  const format = sampleFormat(upgraded);
   install(release);
   const after = await withService(upgraded, release.version, async () => {
     await sampleOpenHere(upgraded);
     return readSample(upgraded);
   });
-  const differ = differences(before, after);
+  const differ = differences(renamedSince(before, format), after);
   if (differ.length > 0) {
     throw new Error(`the sample reads differently after the upgrade:\n  ${differ.join("\n  ")}`);
   }

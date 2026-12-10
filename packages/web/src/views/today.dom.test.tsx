@@ -285,7 +285,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
         ...TASKS,
         task(6, { title: "Renew the domain", due_date: "2026-11-10" }),
         task(7, { title: "Pay the deposit", due_date: "2026-11-12" }),
-        task(8, { title: "Photos from Tom", status: "waiting", waiting_on: "Tom Haas" }),
+        task(8, { title: "Photos from Tom", status: "blocked", blocked_on: "Tom Haas" }),
       ]),
     );
     await settle();
@@ -299,7 +299,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     expect(numbers()).toEqual([
       ["late", "Late: 1", `/s/${SPACE.id}/search?q=is%3Aoverdue`],
       ["due", "Due today: 1", `/s/${SPACE.id}/search?q=due%3Atoday+-is%3Acompleted+-is%3Aarchived`],
-      ["waiting", "Waiting on others: 1", `/s/${SPACE.id}/waiting`],
+      ["blocked", "Blocked: 1", `/s/${SPACE.id}/blocked`],
       ["done", "Done this week: 2, 1 today", `/s/${SPACE.id}/completed`],
     ]);
 
@@ -674,7 +674,7 @@ describe("[A5.3.4.web.today-page] Today's date, numbers and sections in a DOM", 
     );
     await settle();
     expect(finishedReads).toBe(reads + 1);
-    expect(numbers().map(([kind]) => kind)).toEqual(["late", "due", "waiting", "done"]);
+    expect(numbers().map(([kind]) => kind)).toEqual(["late", "due", "blocked", "done"]);
     expect(numbers().at(-1)?.[1]).toBe("Done this week: 1, 1 today");
     // A change that finishes nothing reads nothing.
     apply(agentUpdate([{ ...(TASKS[0] as TaskRow), priority: 2, version: 2 }], ["priority"]));

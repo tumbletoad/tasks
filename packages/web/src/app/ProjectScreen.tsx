@@ -73,8 +73,8 @@ function statusWords(parts: readonly StatusPart[], clock: Clock, t: Translate): 
     switch (part.kind) {
       case "open":
         return t("project.status.open", { count: part.count });
-      case "waiting":
-        return t("project.status.waiting", { count: part.count });
+      case "blocked":
+        return t("project.status.blocked", { count: part.count });
       case "effort":
         return part.minutes < 60
           ? t("project.status.minutes", { count: part.minutes })
