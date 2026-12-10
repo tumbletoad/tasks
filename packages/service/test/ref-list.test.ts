@@ -34,7 +34,7 @@ describe("[A5.3.26.service.refs] the page learns what the references in a text n
       tasks: [{ title: "Open one" }, { title: "Finished one" }, { title: "Trashed one" }],
       request_id: rid(),
     });
-    const [open, finished, trashed] = [0, 1, 2].map((i) => refOf(added, i));
+    const [open, finished, trashed] = [refOf(added, 0), refOf(added, 1), refOf(added, 2)];
     await call("task.finish", { task: finished, base: await base(), request_id: rid() });
     await call("task.delete", { tasks: [trashed], base: await base(), request_id: rid() });
     const page = await call("page.write", {
