@@ -121,7 +121,7 @@ export function Penned({
   useEffect(() => {
     if (opening) setEditing(true);
   }, [opening, setEditing]);
-  const [shown, saved] = useSaved(text);
+  const [shown, saved] = useSaved(text, base);
   // Words a save left waiting stay reachable, with Copy and Discard, also once the pen is gone.
   const notSaved = <KeptWords space={space} owner={owner} part={part} open={editing} />;
   if (editing && save !== undefined) {

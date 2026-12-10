@@ -900,6 +900,7 @@ A7.3.12.m5-05.e2e.screens
 A7.3.12.m5-05.e2e.views
 A7.3.12.m5-06.e2e.escape
 A7.3.12.m5-06.e2e.expanded
+A7.3.12.m5-06.e2e.fold
 A7.3.12.m5-06.e2e.keyboard
 A7.3.12.m5-06.e2e.outside
 A7.3.12.m5-06.e2e.screens

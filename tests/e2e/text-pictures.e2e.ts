@@ -71,10 +71,13 @@ async function carry(target: Locator, kind: "paste" | "drop", files: readonly By
   );
 }
 
-/** Holds each upload until the test lets it go. */
-async function holdUploads(page: Page): Promise<Route[]> {
+const UPLOADS = "**/api/v1/files/upload";
+const READS = "**/api/v1/op/task.get";
+
+/** Holds each request to `url` until the test lets it go. */
+async function hold(page: Page, url: string): Promise<Route[]> {
   const held: Route[] = [];
-  await page.route("**/api/v1/files/upload", (route) => {
+  await page.route(url, (route) => {
     held.push(route);
   });
   return held;
@@ -147,7 +150,7 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
     await page.keyboard.press("Enter");
 
     // Pasted: named where the caret stood, on a line of its own, and uploading meanwhile.
-    const held = await holdUploads(page);
+    const held = await hold(page, UPLOADS);
     await carry(box, "paste", [pictureOf("export dialog.png", screenshot)]);
     await expect(box).toHaveValue(
       "The dialog cuts the last row off.\n![export dialog.png](attachment:1)",
@@ -157,12 +160,19 @@ test.describe("[A1.5.attachments.text.e2e] A picture stands in a description and
     // A save waits for the upload, and goes once it is there.
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(box).toBeVisible();
+    // The task is read again only once the Undo below is in: that read brings back the words
+    // the save replaced, and they show, though the page never read the saved ones.
+    const reads = await hold(page, READS);
     for (const route of held) await route.continue();
-    await page.unroute("**/api/v1/files/upload");
+    await page.unroute(UPLOADS);
     await expect(box).toHaveCount(0, { timeout: SLOW_MS });
 
     // The save is one step: its toast's Undo puts the words back, and Redo the picture.
+    const undone = page.waitForResponse("**/api/v1/op/history.undo");
     await page.locator('[data-part="toast-action"]').click();
+    await undone;
+    for (const route of reads) await route.continue();
+    await page.unroute(READS);
     await expect(context).toHaveText(/^The dialog cuts the last row off\.\s*$/u, {
       timeout: SLOW_MS,
     });
@@ -378,12 +388,12 @@ test.describe("[A1.5.attachments.text.e2e.screens] Pictures in texts in both the
           await expect(box).toBeFocused();
           await shot.keyboard.press("ControlOrMeta+End");
           await shot.keyboard.press("Enter");
-          const held = await holdUploads(shot);
+          const held = await hold(shot, UPLOADS);
           await carry(box, "paste", [pictureOf("export dialog.png", screenshot)]);
           await expect(window.locator('[data-part="bar-file"]')).toHaveCount(1);
           await picture(shot, named("uploading"));
           for (const route of held) await route.continue();
-          await shot.unroute("**/api/v1/files/upload");
+          await shot.unroute(UPLOADS);
           await expect(window.locator('[data-part="bar-file"]')).toHaveCount(0, {
             timeout: SLOW_MS,
           });
