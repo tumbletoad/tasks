@@ -31,9 +31,9 @@ import { effortOptions, type TaskRow } from "@ttasks/client/store";
 import { DuePicker, longDate } from "./DuePicker.tsx";
 import { useMakeRoutine } from "../routine/actions.ts";
 import chipCss from "./Chips.module.css";
-import type { MenuEntry } from "../app/ContextMenu.tsx";
+import type { Choice, MenuEntry } from "../app/ContextMenu.tsx";
 import { useSettings } from "../app/settings-address.tsx";
-import { ChipMenu, Chips, Still, chipClass, type Choice } from "./Chip.tsx";
+import { ChipMenu, Chips, Still, chipClass } from "./Chip.tsx";
 import css from "./Task.module.css";
 
 const styles = classes(css, ["plain"]);

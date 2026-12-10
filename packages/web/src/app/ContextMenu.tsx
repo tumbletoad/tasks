@@ -32,7 +32,6 @@ import {
   Text,
 } from "react-aria-components";
 import { is } from "../keys/keymap.ts";
-import type { Choice } from "../task/Chip.tsx";
 import chipCss from "../task/Chips.module.css";
 import { surfaceMotion } from "../theme/motion.ts";
 import { CheckIcon, ChevronIcon } from "./Icons.tsx";
@@ -41,6 +40,14 @@ import css from "./ContextMenu.module.css";
 
 const styles = classes(css, ["anchor", "line", "value", "more", "check"]);
 const chipClass = classes(chipCss, ["menu", "item"]);
+
+/** One choice in a chip's menu: its words, a short word beside them, and what they mean. */
+export interface Choice {
+  readonly key: string;
+  readonly text: string;
+  readonly aside?: string | undefined;
+  readonly tip?: string;
+}
 
 /** One entry of the menu: an action, a fact with its choices, a switch, or a line between groups. */
 export type MenuEntry =

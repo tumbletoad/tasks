@@ -6,7 +6,7 @@
 // belongs to it.
 import { useCallback, useRef, type ReactNode } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Text } from "react-aria-components";
-import { ContextMenu, useRowMenu, type MenuEntry } from "../app/ContextMenu.tsx";
+import { ContextMenu, useRowMenu, type Choice, type MenuEntry } from "../app/ContextMenu.tsx";
 import { classes } from "../app/css.ts";
 import { CheckIcon } from "../app/Icons.tsx";
 import { useT, type Translate } from "../i18n/intl.tsx";
@@ -92,14 +92,6 @@ export function useChipMenu(
         <ContextMenu at={at} home={home} label={label} entries={entries} onClose={close} />
       ) : null,
   };
-}
-
-/** One choice in a chip's menu: its words, a short word beside them, and what they mean. */
-export interface Choice {
-  readonly key: string;
-  readonly text: string;
-  readonly aside?: string | undefined;
-  readonly tip?: string;
 }
 
 /**
