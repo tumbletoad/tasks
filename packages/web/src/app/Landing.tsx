@@ -1,7 +1,8 @@
 // `/`, what a new tab opens: the machine's default space, at its landing view, or
 // at the task `ttasks open <task>` named. A machine without a default opens its one space; when it
 // has several, or its default is not open, the person chooses, and nothing is chosen for them. A
-// machine with no space open is the first opening (FirstOpening). A tab that closed its own space
+// machine with no space open is the first opening (FirstOpening), led by a space of the person's
+// that did not open, when there is one. A tab that closed its own space
 // says so where it lands, with Open again (closed.tsx).
 import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -12,7 +13,14 @@ import css from "./Landing.module.css";
 import { useAuth, useMachineApi } from "./session.tsx";
 import { NotOpenNotes } from "./NotOpen.tsx";
 import { FirstOpening } from "./FirstOpening.tsx";
-import { isServed, landingSpace, listSpaces, notOpen, type SpaceList } from "./spaces.ts";
+import {
+  isServed,
+  landingSpace,
+  listSpaces,
+  notOpen,
+  stillOpening,
+  type SpaceList,
+} from "./spaces.ts";
 import { LANDING } from "@ttasks/client/today";
 import { classes } from "./css.ts";
 import { openedFor } from "./opened.ts";
@@ -20,6 +28,9 @@ import { ClosedNote, closedNow } from "./closed.tsx";
 import type { WayOutAnswer } from "../api.ts";
 
 const styles = classes(css, ["line", "page", "space", "spaces"]);
+
+/** How long the list waits before it is read again while a space opens. */
+const SETTLE_MS = 1000;
 
 export function Landing({
   task,
@@ -54,6 +65,17 @@ export function Landing({
     };
   }, [api, auth, reads]);
 
+  // A space still opening (the service has just started) settles by itself: read again until none is.
+  useEffect(() => {
+    if (list === undefined || list === "failed" || !stillOpening(list)) return;
+    const timer = setTimeout(() => {
+      setReads((n) => n + 1);
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [list]);
+
   useEffect(() => {
     document.title = PRODUCT_NAME;
   }, []);
@@ -86,15 +108,22 @@ export function Landing({
     </p>
   ) : null;
   if (served.length === 0) {
+    // A space of the person's that did not open leads, unless this tab just closed one.
+    const [first, ...rest] = closed;
+    const leads = justClosed === undefined ? first : undefined;
+    const others = leads === undefined ? closed : rest;
     return (
       <FirstOpening
         {...(justClosed === undefined ? {} : { closed: justClosed })}
+        {...(leads === undefined
+          ? {}
+          : { waiting: { space: leads, onOpened: opened, onChanged: changed } })}
         notes={
-          note === null && closed.length === 0 ? null : (
+          note === null && others.length === 0 ? null : (
             <>
               {note}
               <NotOpenNotes
-                spaces={closed}
+                spaces={others}
                 className={styles.line}
                 onOpened={opened}
                 onChanged={changed}

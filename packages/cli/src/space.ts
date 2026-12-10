@@ -30,6 +30,7 @@ import { isAbsolute, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import { AppError, type ErrorBody } from "@ttasks/contracts";
 import { findSpace, onlySpace } from "@ttasks/service/copies";
+import { claimable } from "@ttasks/service/space-ways";
 import {
   defaultSpaceFolder,
   homeFolder,
@@ -275,14 +276,18 @@ const CHECK_FAILED_WAY = [
   "<new folder> must not exist yet. The rescue writes a file into <folder>/exchange/rescued. The old folder keeps all its files.",
 ];
 
+const EXCLUDED = `If this folder is excluded from sync, open it for writing: ${CLI_NAME} space open <folder> --excluded`;
+
 /**
  * The ways out of a space that is read-only for its folder, as the person
  * runs them: confirm a synced folder is excluded from sync, or restore a backup into a new local
  * folder and claim the copy, which leaves the old folder where it is. A database that failed its
  * check gets its two actions instead, and never a new backup of it: restore the newest backup
- * that verifies into a new folder, or rescue the rows that can still be read.
+ * that verifies into a new folder, or rescue the rows that can still be read. A space in a synced
+ * folder that waits for its upgrade makes no backup, so the confirmation is its one way out.
  */
 export function wayOut(row: Pick<SpaceRow, "state" | "reason"> & Partial<SpaceRow>): string[] {
+  if (row.state === "unavailable" && row.reason === "synced_folder") return [EXCLUDED];
   if (row.state !== "read_only") return [];
   // The two actions for a failed check: never a new backup of the damaged database.
   if (row.reason === "check_failed") return CHECK_FAILED_WAY;
@@ -297,12 +302,7 @@ export function wayOut(row: Pick<SpaceRow, "state" | "reason"> & Partial<SpaceRo
     "The old folder stays where it is, closed, and keeps all its files.",
     "The copy opens at every start from now on.",
   ];
-  return row.reason === "network_filesystem"
-    ? backup
-    : [
-        `If this folder is excluded from sync, open it for writing: ${CLI_NAME} space open <folder> --excluded`,
-        ...backup,
-      ];
+  return row.reason === "network_filesystem" ? backup : [EXCLUDED, ...backup];
 }
 
 /**
@@ -328,10 +328,6 @@ function keptFolders(value: unknown): string | undefined {
   }
   return `${String(kept)} of the projects' and tasks' folders came along; ${String(notHere)} ${notHere === 1 ? "is" : "are"} not on this computer.`;
 }
-
-/** Whether `space claim` takes the space as it is now. */
-const claimable = (row: Pick<SpaceRow, "state" | "reason">): boolean =>
-  row.state === "read_only" && (row.reason === "read_only_copy" || row.reason === "not_authority");
 
 // A space not served since the start (closed, or unavailable) has no name read yet.
 const nameOf = (row: SpaceRow): string =>
@@ -588,11 +584,14 @@ export async function spaceCommand(
           ...(o.set.has("--excluded") ? { excluded: true } : {}),
           ...(o.set.has("--retry-migration") ? { retry_migration: true } : {}),
         });
+        const row = result["space"] as SpaceRow;
+        // A space the open left unavailable is not open: its row and why, and a failure to a script.
+        const notOpen = row.state === "unavailable";
         out(result, () => {
-          printSpace(io, result["space"] as SpaceRow, "Opened ");
+          printSpace(io, row, notOpen ? "" : "Opened ");
           printNotRemembered(io, result);
         });
-        return 0;
+        return notOpen ? 1 : 0;
       }
       case "close":
       case "backup":

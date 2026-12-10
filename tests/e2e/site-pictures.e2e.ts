@@ -1,6 +1,6 @@
-// The pictures the site (site/) shows, taken from the Mira sample against the real service: Today
-// with an agent's question, a task's window and Activity, in Washi and in Sumi. Taken on request
-// only, when the product's look changed, into site/pictures/:
+// The pictures the site (site/) shows, taken from the Mira sample made that day against the real
+// service: Today with an agent's question, a task's window and Activity, in Washi and in Sumi.
+// Taken on request only, when the product's look changed, into site/pictures/:
 //
 //   TTASKS_SITE_PICTURES=1 pnpm e2e tests/e2e/site-pictures.e2e.ts --project=chromium
 //
@@ -9,11 +9,12 @@ import { copyFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { FAKE_INSTANCE } from "./fake-terminal.ts";
+import { day } from "./days.ts";
 import { built, test } from "./fixture.ts";
 import { eachTheme, taskWindow, picture, openTask, promptField } from "./page.ts";
 import { SLOW_MS, startWorld } from "./world.ts";
 
-/** The window's task: filed, with a brief, a description, subtasks, a session and a run. */
+/** The window's task, due today: filed, with a brief, a description, subtasks, a session and a run. */
 const TASK = {
   title: "Check the portal's appointment times",
   brief: "Next: tell the clinic the times are right again",
@@ -37,11 +38,19 @@ test("[A7.site.pictures] the site's pictures of the sample, in Washi and Sumi @o
   page,
 }) => {
   test.skip(test.info().project.name !== "chromium", "pictures are taken in Chromium");
-  const world = await startWorld(built(), { runs: true, codexLabel: "Codex", oddCorners: false });
+  const world = await startWorld(built(), {
+    runs: true,
+    codexLabel: "Codex",
+    oddCorners: false,
+    // A test's sample keeps the dates of 2 November: taken later, the page would show weeks of neglect.
+    sampleNow: true,
+  });
   try {
     const space = world.mira.id;
     await page.setViewportSize({ width: 1440, height: 900 });
-    const added = (await world.op(space, "task.add", { tasks: [TASK] })) as {
+    const added = (await world.op(space, "task.add", {
+      tasks: [{ ...TASK, due: day(0).iso }],
+    })) as {
       tasks: { ref: string }[];
     };
     const task = added.tasks[0]?.ref ?? "";
@@ -69,6 +78,8 @@ test("[A7.site.pictures] the site's pictures of the sample, in Washi and Sumi @o
     await expect(window.getByText(/· running/)).toHaveCount(0, { timeout: SLOW_MS });
 
     const save = async (name: string) => {
+      // A window fades in: taken during it, the page under it shows through.
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
       await picture(page, name);
       copyFileSync(test.info().outputPath(name), `${SITE_PICTURES}${name}`);
     };

@@ -34,8 +34,8 @@ every year on 14 march
 
 ## Each time
 
-A routine you do shows on Today on its day, and in This week before it; an agent's routine shows
-there only when it needs you. Check it off, or press **Skip** to let this time pass.
+A routine you do shows on Today under **Routines** in the week before its day, and stays there
+until you do it; an agent's routine shows there only when it needs you. Check it off, or press **Skip** to let this time pass.
 
 The Routines view lists every routine: **Due**, **Coming**, **Paused**, and those finished for
 good. A routine's window is laid out as a task's: the first chip under its title says **Active**

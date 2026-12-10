@@ -11,7 +11,7 @@ import { fstatSync, fsyncSync, writeSync } from "node:fs";
 import type { Connection } from "../driver.ts";
 import { StorageError } from "../errors.ts";
 import { closeQuietly, createFileExact, FILE_MODE, fsError } from "../files.ts";
-import { limitExceeded } from "../backup/policy.ts";
+import { FREE_DISK_SPACE, limitExceeded } from "../backup/policy.ts";
 import type { ProductTable } from "../backup/snapshot.ts";
 
 const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`;
@@ -99,7 +99,7 @@ export function writeJsonl(
     pending = [];
     pendingBytes = 0;
     try {
-      if (written + bytes.length > maxBytes) throw limitExceeded("the free disk space");
+      if (written + bytes.length > maxBytes) throw limitExceeded(FREE_DISK_SPACE);
       let offset = 0;
       while (offset < bytes.length) {
         offset += writeSync(fd, bytes, offset, bytes.length - offset);

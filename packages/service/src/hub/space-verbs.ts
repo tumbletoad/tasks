@@ -77,6 +77,7 @@ import {
 } from "./space-records.ts";
 import { backupsFolderOf, readSpaceSettings, readyBackupsFolder } from "./space-settings.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
+import { claimable } from "./space-ways.ts";
 import type { SpaceManager, SpaceView } from "./spaces.ts";
 import { newSpaceRefusal, type FolderCheck } from "./sync-folders.ts";
 
@@ -357,11 +358,6 @@ function existsAnswer(error: AppError, folder: string): AppError {
     hint: `Open it with: ${command(["space", "open", folder], "space open <folder>")}`,
   });
 }
-
-/** Whether `space/claim` takes the space as it is now: a restored copy, or another's space. */
-const claimable = (view: SpaceView): boolean =>
-  view.state === "read_only" &&
-  (view.reason === "read_only_copy" || view.reason === "not_authority");
 
 /** Why a space is not claimed now. */
 function notClaimable(view: SpaceView): AppError {
@@ -747,7 +743,7 @@ function makeSpaceVerbs(host: SpaceVerbsHost): Readonly<Record<string, Verb>> {
             throw error;
           }
           const view = viewOf(entry);
-          if (excluded && view.state === "read_only") {
+          if (excluded && (view.state === "read_only" || view.state === "unavailable")) {
             if (view.reason === "synced_folder") await manager.confirmExcluded(entry);
             else if (view.reason === "network_filesystem" || view.reason === "check_failed") {
               throw new AppError({

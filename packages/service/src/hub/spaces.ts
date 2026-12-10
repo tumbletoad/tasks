@@ -17,16 +17,18 @@
 //    no registration, migration, backup or leftovers cleanup touches it: unavailable(other_space).
 //    Under the lock, phase 1 must still read the space the probe read (SPACE_CHANGED otherwise). A
 //    space at an older revision is migrated on the writer's own connection, under its claim and
-//    its lock, behind a verified barrier backup. The refusals become states:
+//    its lock, behind a verified barrier backup. The refusals become states. A space is served
+//    read-only only at this build's format, whose columns this build's reads name: at an older
+//    one, a state below that would be read_only is unavailable for the same reason, with its words
+//    and way out, until its upgrade runs (#servedAsRead).
 //    - a failed migration (BACKUP_FAILED, BUNDLE_LIMIT_EXCEEDED, MIGRATION_FAILED, SPACE_CHANGED):
-//      read_only(migration_failed), its code in status, served by a reader at its old revision.
-//      The failure is recorded in the space's settings (space-settings.ts `failed_migrations`):
+//      unavailable(migration_failed), its code in status. The failure is recorded in the space's settings (space-settings.ts `failed_migrations`):
 //      this build, and the state of the database it was tried on (revision, epoch, incarnation,
 //      last_seq), as storage reports it;
 //    - a backup restored into a new folder (SPACE_READ_ONLY_COPY): read_only(read_only_copy) until
 //      a person claims it (claim());
 //    - an older revision whose authority is another machine (SPACE_NEEDS_MIGRATION):
-//      read_only(not_authority), at its revision;
+//      unavailable(not_authority) until a claim makes it this machine's;
 //    - another process's lock: unavailable(locked_elsewhere), the holder from writer.json in
 //      status (never in the log); a database file with a second name: unavailable(linked_database);
 //    - a migration has no bound: once the worker says it migrates, the open waits for it, so a
@@ -35,8 +37,7 @@
 //    - any other open past its bound (SPACE_OPEN_TIMEOUT_MS): its worker is stopped first, within
 //      the close's bound, and only then is the space read again, in a new worker. Still at an
 //      older revision, it was not changed (a migration is one transaction):
-//      read_only(migration_failed), code ETIMEDOUT, with a migration's message, and its next open
-//      tries again (a timeout is no failed migration and records none). At the build's revision, a
+//      unavailable(migration_failed), code ETIMEDOUT, and its next open tries again (a timeout is no failed migration and records none). At the build's revision, a
 //      migration the stopped open began committed: the writer opens again, once, in the new
 //      worker. A worker that does not stop in time is unavailable(open_failed), and no reader is
 //      served.
@@ -46,7 +47,7 @@
 //
 //    A failed migration is not tried again by itself. Before the writer, when the
 //    space's settings record a failure of THIS build, a reader reads the state of the database:
-//    when it is a recorded state, at an older revision, the space is read_only(migration_failed)
+//    when it is a recorded state, at an older revision, the space is unavailable(migration_failed)
 //    with the recorded code and a message that says so, and nothing is opened for writing,
 //    backed up or written. The migration is tried again, each time behind its own new barrier
 //    backup, when something changed that could change the outcome: another build, another state of
@@ -83,14 +84,13 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { CLI_NAME } from "@ttasks/brand";
 import {
+  backupShortWords,
   DATABASE_FILE,
   DEFAULT_DRIVER,
-  decodeRevision,
   encodeRevision,
   finishInterruptedRestore,
-  formatRevision,
+  FREE_DISK_SPACE,
   isId,
-  LATEST_REVISION,
   readManifest,
   RANGES,
   SpaceLockedElsewhere,
@@ -101,7 +101,6 @@ import {
   type LockedFile,
   type MachineInfo,
   type MissingFile,
-  type Revision,
   type SpaceWriterHandle,
   type WorkerConnection,
   type WriterHolder,
@@ -144,7 +143,7 @@ import {
   type SyncHost,
 } from "./sync-folders.ts";
 import { OtherCopyOpen, restoredOf, type Restored } from "./restored.ts";
-import { wayOutOf, type Reader } from "./space-ways.ts";
+import { claimable, wayOutOf, type Reader } from "./space-ways.ts";
 import { realSyncHost } from "./sync-host.ts";
 import { readOnly, type ServedSpace } from "../ops/index.ts";
 import { readSpace } from "../ops/read.ts";
@@ -284,6 +283,8 @@ export interface SpaceManagerOptions {
    */
   readonly projection?: boolean;
   readonly now?: () => Date;
+  /** A path as the person reads it, the home as `~` (paths.ts shownPath). Default: as it is. */
+  readonly shownPath?: (path: string) => string;
   /**
    * Where the synced-folder check reads its facts (sync-folders.ts). Default: this machine
    * (sync-host.ts). Tests pass fixtures.
@@ -336,12 +337,15 @@ const RECHECK_DELAYS_MS: readonly number[] = [5_000, 20_000, 60_000, 300_000];
 export const RETRY_MIGRATION = `${CLI_NAME} space open <folder> --retry-migration`;
 
 /**
- * What a failed migration's message adds: when it is tried again, and on the command line how to
- * ask for it now. The page has Try the upgrade again beside it.
+ * What the words of a space that waits for its upgrade end with: on the command line how to try it
+ * now. The page has Try the upgrade again below them.
  */
-const TRIED_AGAIN: Readonly<Record<Reader, string>> = {
-  cli: `It is tried again after an update, or now with: ${RETRY_MIGRATION}`,
-  page: "It is tried again after an update.",
+/** What a recorded failure's words add: this build does not try that state again by itself. */
+const AFTER_UPDATE = " It is tried again after an update.";
+
+const TRY_NOW: Readonly<Record<Reader, string>> = {
+  cli: ` To try the upgrade again now: ${RETRY_MIGRATION}.`,
+  page: "",
 };
 
 /**
@@ -365,7 +369,7 @@ export function canonicalFolder(
 const CHECK_FAILED =
   "This space is in a synced folder and its database does not pass its check. It is never written. Restore the latest verified backup into a new folder.";
 
-/** The read-only state a refused writer's open leaves the space in, served by a reader. */
+/** The read-only state a refused writer's open leaves the space in, at this build's format. */
 const READ_ONLY_REFUSALS: Readonly<Record<string, SpaceReason>> = {
   SPACE_READ_ONLY_COPY: "read_only_copy",
   SPACE_NEEDS_MIGRATION: "not_authority",
@@ -379,39 +383,22 @@ const READ_ONLY_REFUSALS: Readonly<Record<string, SpaceReason>> = {
 const OPEN_TIMED_OUT = "ETIMEDOUT";
 
 /**
- * The message for a migration the open's bound stopped (#afterTimeout), once the stopped
- * worker has ended and the space is still at an older revision: the revisions, the cause's code
- * and that the data is unchanged. Which barrier backup the stopped open took, if any, is not known
- * here, so it names none. A timeout records no failure: the next open tries again. No path, no
- * content.
+ * The words for an upgrade the open's bound stopped (#afterTimeout), once the stopped worker has
+ * ended and the space is still at its older format. Whether the upgrade had begun is not known
+ * here, so they say only what is. A timeout records no failure: the next open tries again.
  */
-const timedOutMessage = (stays: Revision): string =>
-  `Migration to ${formatRevision(LATEST_REVISION)} did not finish in time (${OPEN_TIMED_OUT}). ` +
-  `Your data is unchanged. The space stays at ${formatRevision(stays)}. ` +
-  "It is tried again when the space next opens.";
-
-const sentence = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`);
-
-const revisionText = (userVersion: number): string => {
-  const revision = decodeRevision(userVersion);
-  return revision === undefined ? String(userVersion) : formatRevision(revision);
-};
+const TIMED_OUT =
+  "This space waits for its upgrade: it did not finish opening in time, and nothing in it changed.";
 
 /**
- * A migration that failed at this open: storage's message (the revisions, the cause's
- * code, that the data is unchanged, the barrier backup's name). How it is tried again is added
- * for its reader (Hosted.shown).
- */
-const failedMessage = (storage: string): string => sentence(storage);
-
-/**
- * A migration this build tried on this state of the database before, which failed, and which is
- * not tried again by itself. No path, no content.
+ * An upgrade this build tried on this state of the database before, which failed, and which is
+ * not tried again by itself. Only its code and its backup are recorded, so the words do not guess
+ * the first cause. No path, no content.
  */
 const notTriedMessage = (failure: FailedMigration): string =>
-  `Migration to ${revisionText(failure.to)} failed with this version (${failure.code}) and was ` +
-  `not tried again. Your data is unchanged. The space stays at ${revisionText(failure.from)}.` +
-  (failure.backup === undefined ? "" : ` Backup: ${failure.backup}.`);
+  `This space waits for its upgrade: it failed with this version before (${failure.code}), so ` +
+  "it was not tried again." +
+  (failure.backup === undefined ? "" : ` The backup from just before it is ${failure.backup}.`);
 
 const reasonFor = (error: unknown): SpaceReason => {
   // Before the codes: SPACE_ID_MISMATCH on its own is a space.json that names another space.
@@ -526,15 +513,10 @@ class Hosted {
    * message. Never the log.
    */
   message: string | undefined;
-  /** `message` is a recorded failed migration's: how it is tried again follows it. */
+  /** `message` is a recorded failed migration's: when it is tried again follows it. */
   triedAgain = false;
-  /** The barrier backup of the failed migration that left it read-only, which `message` names. */
+  /** The barrier backup of the failed migration that holds the space back, which `message` names. */
   migrationBackup: string | undefined;
-  /**
-   * A failed migration that left no record (a timeout, a backups folder away): a plain open tries
-   * it again.
-   */
-  retryOnOpen = false;
   /** A claim just committed: the open that follows brings the former owner's folders along. */
   claimedNow = false;
   /** What the open after the last claim did with the former owner's folders. */
@@ -595,7 +577,6 @@ class Hosted {
     this.message = undefined;
     this.triedAgain = false;
     this.migrationBackup = undefined;
-    this.retryOnOpen = false;
     this.restored = undefined;
     this.copy = undefined;
     this.incarnation = undefined;
@@ -625,7 +606,8 @@ class Hosted {
   /** What a person reads about the state: its own message, else its way out (space-ways.ts). */
   shown(reader: Reader = "cli"): string | undefined {
     if (this.message === undefined) return wayOutOf(this.state, this.reason, reader);
-    return this.triedAgain ? `${this.message} ${TRIED_AGAIN[reader]}` : this.message;
+    if (this.reason !== "migration_failed") return this.message;
+    return `${this.message}${this.triedAgain ? AFTER_UPDATE : ""}${TRY_NOW[reader]}`;
   }
 
   view(): SpaceView {
@@ -833,10 +815,12 @@ export class SpaceManager {
     }
   }
 
-  /** The copy a registered space is served as (copyToken), while it is open or read-only. */
+  /**
+   * The copy in a registered space's folder (copyToken), as the list names it: what a close or a
+   * claim from the page names. A claim checks on its own that it takes the space (`claimable`).
+   */
   copyOf(entry: number): string | undefined {
-    const space = this.#space(entry);
-    return space.state === "open" || space.state === "read_only" ? space.copy : undefined;
+    return this.#space(entry).copy;
   }
 
   /**
@@ -853,7 +837,7 @@ export class SpaceManager {
    *
    * `retryMigration` (the person's `--retry-migration`): a migration that failed
    * before is tried again at this open, behind a new barrier backup, also when this build failed
-   * on this very state. A space served read-only for a failed migration closes and opens again.
+   * on this very state.
    *
    * A folder whose space another folder serves now is refused (OtherCopyOpen), and nothing of it is
    * registered or changed.
@@ -879,7 +863,7 @@ export class SpaceManager {
       if (known.stuck) await within(known.unstuck(), this.#closeMs);
       const free = () => known.replacing === undefined && !known.stuck;
       // An entry its last open left unavailable (its folder was gone, its drive not mounted, its
-      // lock held elsewhere, its open failed) is tried again: closed first, which releases what
+      // lock held elsewhere, its open or its upgrade failed) is tried again: closed first, which releases what
       // that open still held, so it opens from the start.
       if (known.state === "unavailable" && free()) await this.#close(known, this.#closeMs);
       if (id !== undefined && id !== known.registered) {
@@ -895,13 +879,6 @@ export class SpaceManager {
         throw new StorageError("SPACE_WRITER_TAKEN", "The space's last worker has not closed");
       }
       if (known.busy !== undefined) await known.busy;
-      if (
-        (retry || known.retryOnOpen) &&
-        known.state === "read_only" &&
-        known.reason === "migration_failed"
-      ) {
-        await this.#retryMigration(known);
-      }
       // `space open` of the copy that writes: its record as the writer, which its open may not
       // have been able to write, is made again.
       if (known.state === "open" && known.id !== undefined) this.#recordWriter(known, known.id);
@@ -915,26 +892,6 @@ export class SpaceManager {
     this.#spaces.push(space);
     await this.#begin(space, retry);
     return space.index;
-  }
-
-  /**
-   * A space served read-only for a failed migration closes and opens again with its migration
-   * tried. One change of the space at a time. A worker or open that did not end in time may still
-   * hold the space, so nothing opens beside it: the retry is refused and the space stays closed
-   * until `space open` finds it ended.
-   */
-  async #retryMigration(space: Hosted): Promise<void> {
-    await this.#exclusive(space, async () => {
-      await this.#close(space, this.#closeMs);
-      if (space.stuck) {
-        throw new StorageError("SPACE_WRITER_TAKEN", "The space's last worker has not closed");
-      }
-      // Read again: the service may have begun to drain while the space closed.
-      if (!this.#isDraining()) {
-        space.reset();
-        await this.#begin(space, true);
-      }
-    });
   }
 
   /**
@@ -1205,10 +1162,7 @@ export class SpaceManager {
     entry: number,
   ): Promise<SpaceChange & { readonly backup: string; readonly folders?: KeptFolders }> {
     const space = this.#space(entry);
-    if (
-      space.state !== "read_only" ||
-      (space.reason !== "read_only_copy" && space.reason !== "not_authority")
-    ) {
+    if (!claimable(space)) {
       throw new StorageError("STORAGE_MISUSE", "Only a read-only copy or another machine's space");
     }
     let backup = "";
@@ -1244,13 +1198,20 @@ export class SpaceManager {
   /**
    * "It is excluded, open anyway": records that the person confirmed this space's folder is
    * excluded from sync, for this machine and this folder, then opens the space again. Only a space
-   * that is read-only for its synced folder is confirmed: a network file system never is, and a
-   * database that fails its check stays read-only.
+   * kept from writing by its synced folder is confirmed (read-only, or not open while it waits for
+   * its upgrade): a network file system never is, and a database that fails its check stays
+   * read-only.
    */
   async confirmExcluded(entry: number): Promise<void> {
     const space = this.#space(entry);
-    if (space.state !== "read_only" || space.reason !== "synced_folder") {
-      throw new StorageError("STORAGE_MISUSE", "Only a space read-only for its synced folder");
+    if (
+      (space.state !== "read_only" && space.state !== "unavailable") ||
+      space.reason !== "synced_folder"
+    ) {
+      throw new StorageError(
+        "STORAGE_MISUSE",
+        "Only a space kept from writing by its synced folder",
+      );
     }
     await this.#exclusive(space, async () => {
       await this.#close(space, this.#closeMs);
@@ -1684,8 +1645,12 @@ export class SpaceManager {
       space.id = info.spaceId;
       await this.#learnSpace(space);
       space.message = reason === "check_failed" ? CHECK_FAILED : folderMessage(check);
-      this.#readOnly(space, reason, undefined, { ms: Math.round(performance.now() - t0) });
-      if (reason === "synced_folder" && isUnchecked(check)) this.#recheck(space, space.recheckNext);
+      const served = await this.#servedAsRead(space, info, reason, undefined, {
+        ms: Math.round(performance.now() - t0),
+      });
+      if (served && reason === "synced_folder" && isUnchecked(check)) {
+        this.#recheck(space, space.recheckNext);
+      }
       return true;
     } catch (error) {
       await this.#release(space);
@@ -1698,7 +1663,7 @@ export class SpaceManager {
    * STARTUP 2, first. When the space's settings record a migration that THIS build
    * tried and that failed, a reader reads the state of the database, in the space's worker. When
    * that is a recorded state, at an older revision, with this machine as its authority, the space
-   * is served read-only with the recorded code and a message that says it was not tried again:
+   * is unavailable with the recorded code and words that say it was not tried again:
    * nothing opens for writing, is backed up or is written. Returns whether the open ended here.
    * Otherwise the writer's open goes on and tries: another state, or a reader that could not tell.
    * Never skipped on a guess: the safe direction is an attempt behind a new barrier backup.
@@ -1738,7 +1703,7 @@ export class SpaceManager {
       space.message = notTriedMessage(failure);
       space.triedAgain = true;
       space.migrationBackup = failure.backup;
-      this.#readOnly(space, "migration_failed", failure.code, {
+      await this.#servedAsRead(space, info, "migration_failed", failure.code, {
         ms: Math.round(performance.now() - t0),
         tried: false,
       });
@@ -1789,7 +1754,8 @@ export class SpaceManager {
 
   /**
    * A writer's open was refused. A refusal that leaves the space readable (a read-only copy,
-   * another machine's older space, a failed migration) opens a reader at its revision. `again`:
+   * another machine's older space, a failed migration) opens a reader, which learns the space and
+   * is served at this build's format only (#servedAsRead). `again`:
    * the writer's open once more, for an open past its bound whose space is found at no older
    * revision (#afterTimeout).
    */
@@ -1846,13 +1812,13 @@ export class SpaceManager {
         // A failed migration's message tells the person what happened, where the backup is and,
         // once recorded, how it is tried again.
         if (readOnly === "migration_failed" && error instanceof StorageError) {
-          space.message = recorded ? failedMessage(error.message) : error.message;
+          space.message = this.#upgradeWords(space, error);
           space.triedAgain = recorded;
           space.migrationBackup = error.attempt?.backup;
-          space.retryOnOpen = !recorded;
         }
-        this.#readOnly(
+        await this.#servedAsRead(
           space,
+          info,
           readOnly,
           codeOf(error),
           readOnly === "migration_failed" ? { tried: true } : {},
@@ -1876,8 +1842,8 @@ export class SpaceManager {
    * committed by then goes with it, as all its steps are one transaction, and one that
    * committed before has ended. Only then is the space read again, by a reader in a new worker, so
    * what it reads can no longer change behind it:
-   * - `served`: still at an older revision, so not changed: served read-only with a migration's
-   *   message (code ETIMEDOUT); no failure is recorded, and its next open tries again. Or the open
+   * - `served`: still at an older revision, so not changed: unavailable with the words of an
+   *   upgrade that did not finish in time (code ETIMEDOUT); no failure is recorded, and its next open tries again. Or the open
    *   ended here otherwise (unavailable, or the space closes).
    * - `again`: at no older revision: the stopped open's migration committed (or the space needed
    *   none). The writer's open goes on once more, in the new worker, and never reports it
@@ -1904,9 +1870,8 @@ export class SpaceManager {
       space.id = info.spaceId;
       if (await this.#stopped(space)) return "served";
       await this.#learnSpace(space);
-      space.message = timedOutMessage(info.revision);
-      space.retryOnOpen = true;
-      this.#readOnly(space, "migration_failed", OPEN_TIMED_OUT);
+      space.message = TIMED_OUT;
+      await this.#servedAsRead(space, info, "migration_failed", OPEN_TIMED_OUT);
       return "served";
     } catch (readerError) {
       await this.#release(space);
@@ -1915,15 +1880,12 @@ export class SpaceManager {
     }
   }
 
-  /**
-   * The space is served read-only for `reason`. `tried`, for a failed migration: whether this open
-   * tried it. `ms`: how long the open took.
-   */
+  /** The space is served read-only for `reason`. `ms`: how long the open took. */
   #readOnly(
     space: Hosted,
     reason: SpaceReason,
     code: string | undefined,
-    extra: { readonly ms?: number; readonly tried?: boolean } = {},
+    extra: { readonly ms?: number } = {},
   ): void {
     space.state = "read_only";
     space.reason = reason;
@@ -1934,7 +1896,6 @@ export class SpaceManager {
       ...(space.id === undefined ? {} : { space: space.id }),
       ...(code === undefined ? {} : { code }),
       ...(extra.ms === undefined ? {} : { ms: extra.ms }),
-      ...(extra.tried === undefined ? {} : { tried: extra.tried }),
     });
   }
 
@@ -1994,9 +1955,57 @@ export class SpaceManager {
     space.recheck.unref();
   }
 
+  /**
+   * A failed upgrade's words. Where its one step is about the backups folder (it is missing, or
+   * its drive is full), they name the folder, which storage does not know as the person reads it.
+   */
+  #upgradeWords(space: Hosted, error: StorageError): string {
+    const folder = space.backupFolder?.dir;
+    if (
+      folder === undefined ||
+      error.code === "MIGRATION_FAILED" ||
+      error.code === "SPACE_CHANGED"
+    ) {
+      return error.message;
+    }
+    const shown = this.#options.shownPath?.(folder) ?? folder;
+    if (error.limit === FREE_DISK_SPACE) return backupShortWords("full", shown);
+    return isDirectory(folder) ? error.message : backupShortWords("away", shown);
+  }
+
+  /**
+   * The space is served read-only for `reason` by `space.reader`, whose open found `info`, only at
+   * this build's format: this build's reads name that format's columns. At an older format no
+   * reader is served: the space is unavailable for the same reason, with the same words and way
+   * out, until its upgrade runs. It keeps its ID, name and copy, so the page names it and a claim
+   * can take it. Returns whether it is served.
+   */
+  async #servedAsRead(
+    space: Hosted,
+    info: { readonly readOnlyReasons: readonly string[] },
+    reason: SpaceReason,
+    code: string | undefined,
+    extra: { readonly ms?: number; readonly tried?: boolean } = {},
+  ): Promise<boolean> {
+    if (!info.readOnlyReasons.includes("older_revision")) {
+      this.#readOnly(space, reason, code, extra);
+      return true;
+    }
+    await this.#release(space);
+    if (!closing(space)) this.#notServed(space, reason, code, extra);
+    return false;
+  }
+
   #unavailable(space: Hosted, error: unknown): void {
-    const reason = reasonFor(error);
-    const code = codeOf(error);
+    this.#notServed(space, reasonFor(error), codeOf(error));
+  }
+
+  #notServed(
+    space: Hosted,
+    reason: SpaceReason,
+    code: string | undefined,
+    extra: { readonly ms?: number; readonly tried?: boolean } = {},
+  ): void {
     space.state = "unavailable";
     space.reason = reason;
     space.code = code;
@@ -2005,6 +2014,8 @@ export class SpaceManager {
       reason,
       ...(space.id === undefined ? {} : { space: space.id }),
       ...(code === undefined ? {} : { code }),
+      ...(extra.ms === undefined ? {} : { ms: extra.ms }),
+      ...(extra.tried === undefined ? {} : { tried: extra.tried }),
     });
   }
 

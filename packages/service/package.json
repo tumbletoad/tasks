@@ -19,6 +19,7 @@
     "./permissions": "./src/hub/permissions.ts",
     "./setup": "./src/setup/index.ts",
     "./skills": "./src/skills/index.ts",
+    "./space-ways": "./src/hub/space-ways.ts",
     "./test/contract": "./test/contract/suite.ts",
     "./test/harness": "./test/harness.ts",
     "./test/install-fakes": "./test/install-fakes.ts",

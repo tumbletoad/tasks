@@ -68,7 +68,7 @@ const WAYS: Partial<Record<SpaceReason, Way>> = {
   not_authority: {
     cause:
       `Another computer, or an earlier install of ${PRODUCT_NAME} on this one, used this space ` +
-      "last, so it is read-only here.",
+      "last.",
     command:
       `To work in it on this computer, run: ${CLI_NAME} space claim <folder>. A backup is made ` +
       "first. Only one computer works in a space folder: if another computer still opens this " +
@@ -120,7 +120,18 @@ export function pageWayOf(state: string, reason: string | undefined): PageWay | 
       return "again";
     }
     if (reason === "needs_recovery") return "recover";
+    if (reason === "migration_failed") return "upgrade";
   }
-  if (state === "read_only" && reason === "migration_failed") return "upgrade";
   return undefined;
 }
+
+/**
+ * Whether a claim takes the space as it is now: a restored copy, or a space another computer or an
+ * earlier install used last, read-only here, or not open while it waits for its upgrade.
+ */
+export const claimable = (space: {
+  readonly state: string;
+  readonly reason?: string | undefined;
+}): boolean =>
+  (space.state === "read_only" || space.state === "unavailable") &&
+  (space.reason === "read_only_copy" || space.reason === "not_authority");

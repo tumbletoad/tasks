@@ -101,6 +101,7 @@ import {
   resolveLayout,
   RUN_USER_BASE,
   runtimeNames,
+  shownPath,
   type Layout,
   type RuntimeNames,
 } from "./paths.ts";
@@ -1185,6 +1186,7 @@ export async function startService(options: StartOptions = {}): Promise<RunningS
       settingsDir: layout.state,
       backups: layout.backups,
       log,
+      shownPath: (path) => shownPath(platform, personHome, path),
       // The maintenance worker's work: the backups, and each open space's projection.
       ...(options.maintenance === false
         ? {}

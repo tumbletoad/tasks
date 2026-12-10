@@ -196,7 +196,7 @@ describe("[A2.3.12.6.update.spaces] an update whose migration fails names its ow
       const { lines, flagged } = spaceLines(report);
       expect(flagged).toBe(true);
       const said = lines.join("\n");
-      expect(said).toContain(`Backup: ${fromB.name}.`);
+      expect(said).toContain(`The backup from just before it is ${fromB.name}.`);
       expect(said).not.toContain(fromA.name);
       expect(said).toContain("To go back to 0.1.0: ttasks update --rollback");
 

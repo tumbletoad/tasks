@@ -142,7 +142,7 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     expect(files(older.folder)).toEqual(before);
   });
 
-  test("an older revision is migrated by the writer's open behind its barrier backup; a failed migration is read_only(migration_failed) at its revision", async () => {
+  test("an older revision is migrated by the writer's open behind its barrier backup; a failed migration is unavailable(migration_failed) at its revision", async () => {
     const machine = newId("m");
     const { home, spaces } = setUp("mig", machine);
     const ok = await fixtureSpace(join(spaces, "ok"), machine);
@@ -169,8 +169,8 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     await migrating.stop();
 
     // A build whose 1.4 fails midway, after it made its table: the space stays at its revision,
-    // read-only, with the message and how it is
-    // tried again, which status shows and the log never holds.
+    // not open, with the words and how it is tried again, which status shows and the log never
+    // holds.
     const failing = await start(home, [bad.folder], {
       spaceOptions: { startWorker: () => workerWithSteps("midway") },
       maintenance: false,
@@ -180,17 +180,18 @@ describe("[A2.3.1.hub.startup] the start-up sequence for spaces", () => {
     expect(backup?.sidecar).toMatchObject({ kind: "pre-migrate", user_version: 1003 });
     expect(view).toEqual({
       entry: 0,
-      state: "read_only",
+      state: "unavailable",
       reason: "migration_failed",
       code: "MIGRATION_FAILED",
       message:
-        "Migration to 1.4 failed (STORAGE_SQL). Your data is unchanged. The space stays at 1.3. " +
-        `Backup: ${backup?.name ?? "?"}. It is tried again after an update, or now with: ` +
-        "ttasks space open <folder> --retry-migration",
+        "This space waits for its upgrade: the upgrade failed (STORAGE_SQL) and was undone, so " +
+        `nothing in it changed. The backup from just before it is ${backup?.name ?? "?"}. It is ` +
+        "tried again after an update. To try the upgrade again now: ttasks space open <folder> " +
+        "--retry-migration.",
       migration_backup: backup?.name,
       id: bad.space.spaceId,
     });
-    expect(JSON.stringify(readLog(home))).not.toContain("Your data is unchanged");
+    expect(JSON.stringify(readLog(home))).not.toContain("waits for its upgrade");
     await failing.stop();
     // The service held no writer.lock for it, and the data is as it was: this build opens it.
     const worker = await StorageWorker.start({ driver: "node:sqlite" });

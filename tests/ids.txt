@@ -31,7 +31,6 @@ A1.5.attachments.clients
 A1.5.attachments.doctor
 A1.5.attachments.export
 A1.5.attachments.lost
-A1.5.attachments.older-read-only
 A1.5.attachments.rows
 A1.5.attachments.run
 A1.5.attachments.run-brief
@@ -135,6 +134,7 @@ A2.3.1.hub.spaces-not-remembered
 A2.3.1.hub.spaces-remembered
 A2.3.1.hub.startup
 A2.3.1.hub.use-here
+A2.3.1.hub.waits-for-upgrade
 A2.3.1.hub.ways-out
 A2.3.10.1.recover.id-check
 A2.3.10.5.copies.e2e

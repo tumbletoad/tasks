@@ -60,6 +60,9 @@ export const BUNDLE_POLICY: Readonly<BundlePolicy> = Object.freeze({
   freeSpaceReserveBytes: GIB,
 });
 
+/** The limit a full disk passes: the free disk space, less the reserve. */
+export const FREE_DISK_SPACE = "the free disk space";
+
 /** The refusal for a passed limit. The message names the limit, never a path or a value. */
 export const limitExceeded = (limit: string): StorageError =>
   new StorageError("BUNDLE_LIMIT_EXCEEDED", `The archive passes the bundle limit for ${limit}`, {
@@ -100,7 +103,7 @@ export function existingFolder(folder: string): string {
  */
 export function checkFreeSpace(bytes: number, free: number, policy: BundlePolicy): void {
   if (bytes > free - policy.freeSpaceReserveBytes) {
-    throw limitExceeded("the free disk space");
+    throw limitExceeded(FREE_DISK_SPACE);
   }
 }
 

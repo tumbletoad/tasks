@@ -216,6 +216,8 @@ export interface WorldOptions {
   readonly clock?: boolean;
   /** Mira's space without its project "Odd corners" and the awkward rows in it. */
   readonly oddCorners?: false;
+  /** Mira's sample made now, as a person's would be, so that its dates fall around today. */
+  readonly sampleNow?: true;
 }
 
 /** The T3 Code instance of a world with T3. */
@@ -295,6 +297,7 @@ export async function startWorld(
       tasks: 12,
       machine: { os: OS },
       oddCorners: options.oddCorners !== false,
+      ...(options.sampleNow === true ? { now: Date.now() } : {}),
     });
 
     // The service's machine is the seeded space's authority, so the space opens for writing.
