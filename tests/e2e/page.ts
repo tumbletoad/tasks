@@ -429,9 +429,20 @@ export async function stopClock(page: Page): Promise<void> {
 export async function picture(
   target: Page | Locator,
   name: string,
-  options: { readonly fullPage?: boolean } = {},
+  options: {
+    readonly fullPage?: boolean;
+    /** The page shows no folder of this machine, only a fixture's under a test home: no mask. */
+    readonly unmasked?: true;
+  } = {},
 ): Promise<void> {
   if (!pictures()) return;
+  const { unmasked, ...shot } = options;
+  if (unmasked === true) {
+    const path = test.info().outputPath(name);
+    if ("goto" in target) await target.screenshot({ path, ...shot });
+    else await target.screenshot({ path });
+    return;
+  }
   const path = test.info().outputPath(name);
   const page = "goto" in target ? target : target.page();
   // A mask is drawn over everything, so one of the page under an open window would lie across the
@@ -450,7 +461,7 @@ export async function picture(
   const mask = [page.locator(`[data-machine]:not(${under})`), page.getByText(HOME)];
   await hide(false);
   try {
-    if ("goto" in target) await target.screenshot({ path, mask, ...options });
+    if ("goto" in target) await target.screenshot({ path, mask, ...shot });
     else await target.screenshot({ path, mask });
   } finally {
     await hide(true);

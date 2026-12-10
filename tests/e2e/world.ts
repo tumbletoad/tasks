@@ -30,7 +30,7 @@ import { homeFolder, hostFacts } from "../../packages/service/src/hub/paths.ts";
 import { agentHomeOf } from "../../packages/service/src/setup/agents.ts";
 import { post } from "../../packages/service/test/http-client.ts";
 import { classSession } from "../../packages/service/test/ops-helpers.ts";
-import { seedMira } from "../../packages/sample/src/index.ts";
+import { seedDemo, seedMira } from "../../packages/sample/src/index.ts";
 import { checkedDriver } from "../../packages/testkit/src/index.ts";
 import {
   addBulkTasks,
@@ -77,6 +77,8 @@ export interface World {
   readonly studio: SpaceInfo;
   /** A space with no open task, area or project. Tests leave its views empty. */
   readonly quiet: SpaceInfo;
+  /** The demo space, made today, in a world asked for it (`WorldOptions.demo`). */
+  readonly demo: SpaceInfo | undefined;
   /** The four-level tree space (tree.ts), in a world asked for one (`WorldOptions.tree`). */
   readonly tree: (TreeSpace & SpaceInfo) | undefined;
   /**
@@ -218,7 +220,18 @@ export interface WorldOptions {
   readonly oddCorners?: false;
   /** Mira's sample made now, as a person's would be, so that its dates fall around today. */
   readonly sampleNow?: true;
+  /**
+   * The demo space beside Mira's, made today, with its two agents as this machine's instances
+   * after the fake agent: Claude Code and Codex, under the keys its runs name.
+   */
+  readonly demo?: true;
 }
+
+/** The demo's agents, under the keys of a machine's first Claude Code and Codex. */
+const DEMO_AGENTS: readonly FakeAgent[] = [
+  { key: "claude", target: "claude-cli", label: "Claude Code" },
+  { key: "codex", target: "codex-cli", label: "Codex" },
+];
 
 /** The T3 Code instance of a world with T3. */
 export const T3_INSTANCE = { key: "t3", label: "T3 Code" } as const;
@@ -365,6 +378,16 @@ export async function startWorld(
       scaled.push({ path: copy.folder, id: read.space.spaceId, name: read.space.name });
       read.conn.close();
     }
+    const demo =
+      options.demo === true
+        ? await seedDemo(spacesRoot, { now: Date.now(), machine: { id: machine, os: OS } })
+        : undefined;
+    let demoSpace: SpaceInfo | undefined;
+    if (demo !== undefined) {
+      const read = openSpace(await checkedDriver(), demo.folder, { role: "reader" });
+      demoSpace = { id: read.space.spaceId, name: read.space.name };
+      read.conn.close();
+    }
     if (options.finished !== undefined) {
       await addFinishedTasks(
         seeded.folder,
@@ -411,10 +434,18 @@ export async function startWorld(
         : "";
     registerSpaces(
       home,
-      [{ path: seeded.folder, id: opened.space.spaceId }, ...scaled],
+      [
+        { path: seeded.folder, id: opened.space.spaceId },
+        ...scaled,
+        ...(demo === undefined || demoSpace === undefined
+          ? []
+          : [{ path: demo.folder, id: demoSpace.id }]),
+      ],
       codexes +
         fakeInstanceToml(home, holds) +
-        (options.agents ?? []).map((agent) => fakeInstanceToml(home, holds, agent)).join("") +
+        [...(options.agents ?? []), ...(options.demo === true ? DEMO_AGENTS : [])]
+          .map((agent) => fakeInstanceToml(home, holds, agent))
+          .join("") +
         (options.t3 === undefined
           ? ""
           : instanceToml({ id: T3_INSTANCE.key, target: "t3", label: T3_INSTANCE.label })),
@@ -539,6 +570,7 @@ export async function startWorld(
       mira: { id: opened.space.spaceId, name: opened.space.name },
       studio: { id: created.space.id, name: created.space.name },
       quiet: { id: quiet.space.id, name: quiet.space.name },
+      demo: demoSpace,
       tree,
       clock: (ms) => {
         if (options.clock !== true) throw new Error("the world has no clock to move");

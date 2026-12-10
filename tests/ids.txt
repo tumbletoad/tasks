@@ -1005,6 +1005,8 @@ A7.3.3.check.browser
 A7.3.3.check.budget
 A7.3.3.check.selection
 A7.3.3.check.wasm-wrappers
+A7.3.3.demo.built
+A7.3.3.demo.day
 A7.3.3.docs.markdown-map
 A7.3.3.gen.freshness
 A7.3.3.lint.custom-rules
@@ -1034,6 +1036,7 @@ A7.keys.reach-list.e2e
 A7.keys.views.e2e
 A7.keys.waiting
 A7.site.brand
+A7.site.demo
 A7.site.docs
 A7.site.install
 A7.site.pages

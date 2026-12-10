@@ -1,86 +1,83 @@
-// The pictures the site (site/) shows, taken from the Mira sample made that day against the real
-// service: Today with an agent's question, a task's window and Activity, in Washi and in Sumi.
-// Taken on request only, when the product's look changed, into site/pictures/:
+// The pictures of the demo space, made that day against the real service, in Washi and Sumi. Taken
+// on request only:
 //
 //   TTASKS_SITE_PICTURES=1 pnpm e2e tests/e2e/site-pictures.e2e.ts --project=chromium
 //
-// The phone's picture there is one the phone's emulator tests took.
+// The first test takes the site's pictures (site/): Today with an agent's question, a task's window
+// with a run's answer, and Activity, into site/pictures/. The second takes every screen of the demo
+// into the test's results, for the docs and for a pull request that changes the demo's look. The
+// phone's picture on the site is one the phone's emulator tests took.
 import { copyFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect } from "@playwright/test";
-import { FAKE_INSTANCE } from "./fake-terminal.ts";
-import { day } from "./days.ts";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { DEMO_TITLES } from "../../packages/sample/src/index.ts";
 import { built, test } from "./fixture.ts";
-import { eachTheme, taskWindow, picture, openTask, promptField } from "./page.ts";
-import { SLOW_MS, startWorld } from "./world.ts";
+import { eachTheme, picture, showsSpace, signIn } from "./page.ts";
+import { SLOW_MS, startWorld, type World } from "./world.ts";
 
-/** The window's task, due today: filed, with a brief, a description, subtasks, a session and a run. */
-const TASK = {
-  title: "Check the portal's appointment times",
-  brief: "Next: tell the clinic the times are right again",
-  under: "lumen/clinic-sync",
-  priority: 1,
-  effort: "M",
-};
-const DESCRIPTION =
-  "Since the change to summer time, the portal showed some appointments an hour late. " +
-  "The fix went out on Sunday.";
-const SUBTASKS = [
-  "Compare a week of times with the clinic's calendar",
-  "Tell the clinic it is fixed",
-];
-const REQUEST = "Compare the portal's times with the clinic's calendar since Sunday.";
 const SITE_PICTURES = fileURLToPath(new URL("../../site/pictures/", import.meta.url));
 
 test.skip(process.env["TTASKS_SITE_PICTURES"] === undefined, "taken on request only");
+test.skip(({ browserName }) => browserName !== "chromium", "pictures are taken in Chromium");
 
-test("[A7.site.pictures] the site's pictures of the sample, in Washi and Sumi @one-browser", async ({
+/** The demo's ID in a world that has it. */
+const demoOf = (world: World): string => {
+  if (world.demo === undefined) throw new Error("the world has no demo");
+  return world.demo.id;
+};
+
+/** Waits for the page's fonts and for what moves to settle: a window fades in. */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await Promise.all([...document.fonts].map((face) => face.load()));
+    await Promise.all(document.getAnimations().map((a) => a.finished));
+  });
+}
+
+/** A row's title in the view on screen. */
+const row = (page: Page, title: string): Locator =>
+  page.locator("main [data-part='title']", { hasText: title }).first();
+
+/** The window's last run, its answer whole at the foot of the thread. */
+async function toLastRun(window: Locator): Promise<void> {
+  const run = window.locator('[data-entry="run"]').last();
+  await expect(run).toBeVisible({ timeout: SLOW_MS });
+  await run.evaluate((entry) => {
+    entry.scrollIntoView({ block: "end" });
+  });
+}
+
+/** Opens the row's window, and returns it once its thread is drawn. */
+async function openRow(page: Page, title: string): Promise<Locator> {
+  await row(page, title).click();
+  const window = page.locator('[data-part="window-dialog"]');
+  await expect(window).toBeVisible({ timeout: SLOW_MS });
+  await expect(window.locator('[data-part="window-heading"]')).toContainText(title);
+  return window;
+}
+
+/** A project's ID in the demo, by its name. */
+async function projectId(world: World, name: string): Promise<string> {
+  const { projects } = (await world.op(demoOf(world), "group.manage", { action: "list" })) as {
+    projects: { id: string; path: string }[];
+  };
+  const found = projects.find((p) => p.path.endsWith(name));
+  if (found === undefined) throw new Error(`the demo has no project ${name}`);
+  return found.id;
+}
+
+test("[A7.site.pictures] the site's pictures of the demo, in Washi and Sumi @one-browser", async ({
   page,
 }) => {
-  test.skip(test.info().project.name !== "chromium", "pictures are taken in Chromium");
-  const world = await startWorld(built(), {
-    runs: true,
-    codexLabel: "Codex",
-    oddCorners: false,
-    // A test's sample keeps the dates of 2 November: taken later, the page would show weeks of neglect.
-    sampleNow: true,
-  });
+  const world = await startWorld(built(), { demo: true });
   try {
-    const space = world.mira.id;
+    const space = demoOf(world);
     await page.setViewportSize({ width: 1440, height: 900 });
-    const added = (await world.op(space, "task.add", {
-      tasks: [{ ...TASK, due: day(0).iso }],
-    })) as {
-      tasks: { ref: string }[];
-    };
-    const task = added.tasks[0]?.ref ?? "";
-    const { as_of } = (await world.op(space, "task.get", { task })) as { as_of: string };
-    await world.op(space, "task.update", {
-      task,
-      base: as_of,
-      description: { mode: "replace", text: DESCRIPTION },
-    });
-    await world.op(space, "task.add", { tasks: SUBTASKS.map((title) => ({ title, under: task })) });
-    await world.op(space, "launch.open", { task, instance: FAKE_INSTANCE.key });
-    world.codex(task, ["plain"]);
-    const window = await openTask(page, world, task);
-    await promptField(window).fill(REQUEST);
-    await window
-      .getByRole("toolbar", { name: "Act on this task" })
-      .getByRole("button", { name: "Run with Codex" })
-      .click();
-    await expect(window.locator('[data-entry="run"] [data-part="run-state"]')).toContainText(
-      "Done.",
-      { timeout: SLOW_MS },
-    );
-    // The session ends as the fake agent quits: the window offers Open again, not another one.
-    await expect(window.getByText("Opened in Claude Code")).toBeVisible({ timeout: SLOW_MS });
-    await expect(window.getByText(/· running/)).toHaveCount(0, { timeout: SLOW_MS });
-
+    await signIn(page, world, `/s/${space}/today`);
+    await showsSpace(page, DEMO_TITLES.space);
     const save = async (name: string) => {
-      // A window fades in: taken during it, the page under it shows through.
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
-      await picture(page, name);
+      await settled(page);
+      await picture(page, name, { unmasked: true });
       copyFileSync(test.info().outputPath(name), `${SITE_PICTURES}${name}`);
     };
     await eachTheme(
@@ -91,14 +88,116 @@ test("[A7.site.pictures] the site's pictures of the sample, in Washi and Sumi @o
           timeout: SLOW_MS,
         });
         await save(`today-${theme}.png`);
-        await page.goto(`${world.origin}/s/${space}/task/${task}`);
-        await expect(taskWindow(page, task).locator('[data-entry="run"]')).toBeVisible({
-          timeout: SLOW_MS,
-        });
+        await toLastRun(await openRow(page, DEMO_TITLES.answered));
         await save(`task-${theme}.png`);
         await page.goto(`${world.origin}/s/${space}/activity`);
         await expect(page.locator("main li").first()).toBeVisible({ timeout: SLOW_MS });
         await save(`activity-${theme}.png`);
+      },
+      ["washi", "sumi"],
+    );
+  } finally {
+    await world.close();
+  }
+});
+
+test("[A7.site.demo] every screen of the demo, at the width of a desk and of a phone @one-browser", async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const world = await startWorld(built(), { demo: true });
+  try {
+    const space = demoOf(world);
+    const wrenfield = await projectId(world, DEMO_TITLES.project);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, world, `/s/${space}/today`);
+    await showsSpace(page, DEMO_TITLES.space);
+    /** The screen `open` shows, at each width, as `<name>-<theme>-<width>.png`. */
+    const shoot = async (
+      name: string,
+      theme: string,
+      open: () => Promise<void>,
+      widths: readonly number[] = [1440],
+    ) => {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
+        await open();
+        await settled(page);
+        await picture(page, `${name}-${theme}-${String(width)}.png`, { unmasked: true });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    };
+    const view = (path: string, ready: () => Locator) => async () => {
+      await page.goto(`${world.origin}/s/${space}/${path}`);
+      await expect(ready()).toBeVisible({ timeout: SLOW_MS });
+    };
+    const list = (path: string) => view(path, () => page.locator("main li").first());
+    const phone = [1440, 390] as const;
+    await eachTheme(
+      world,
+      async (theme) => {
+        await shoot(
+          "today",
+          theme,
+          view("today", () => page.getByRole("heading", { name: "Needs you" })),
+          phone,
+        );
+        await shoot("inbox", theme, list("inbox"), phone);
+        await shoot("open", theme, list("open"));
+        await shoot("project", theme, list(`project/${wrenfield}`), phone);
+        await shoot(
+          "library",
+          theme,
+          view(`project/${wrenfield}/library`, () => page.getByText(DEMO_TITLES.page)),
+        );
+        await shoot("page", theme, async () => {
+          await view(`project/${wrenfield}/library`, () => page.getByText(DEMO_TITLES.page))();
+          await page.getByText(DEMO_TITLES.page).first().click();
+          await expect(page.getByRole("heading", { name: DEMO_TITLES.page })).toBeVisible({
+            timeout: SLOW_MS,
+          });
+        });
+        await shoot(
+          "task-answer",
+          theme,
+          async () => {
+            await list("today")();
+            await toLastRun(await openRow(page, DEMO_TITLES.answered));
+          },
+          phone,
+        );
+        await shoot("task-question", theme, async () => {
+          await list("today")();
+          await openRow(page, DEMO_TITLES.asking);
+        });
+        const routines = view("routines", () => page.getByText(DEMO_TITLES.routine));
+        await shoot("routines", theme, routines);
+        await shoot("routine", theme, async () => {
+          await routines();
+          await page
+            .locator('main [data-part="routine"]', { hasText: DEMO_TITLES.routine })
+            .locator('[data-part="routine-open"]')
+            .click();
+          await expect(
+            page.locator('[data-part="window-dialog"] [data-part="routine-title"]'),
+          ).toHaveValue(DEMO_TITLES.routine, { timeout: SLOW_MS });
+        });
+        await shoot("agents", theme, list("agents"), phone);
+        await shoot("activity", theme, list("activity"), phone);
+        await shoot("library-space", theme, list("library"));
+        await shoot("search", theme, async () => {
+          await list("today")();
+          await page.getByRole("textbox", { name: "Search" }).fill(DEMO_TITLES.search);
+          await expect(page.locator("main li").first()).toBeVisible({ timeout: SLOW_MS });
+        });
+        await shoot("panel", theme, async () => {
+          await list("open")();
+          const window = await openRow(page, DEMO_TITLES.answered);
+          await window.locator('[data-part="window-dock"]').click();
+          await expect(page.locator("aside[data-panel]")).toBeVisible({ timeout: SLOW_MS });
+        });
+        // The panel stays docked until it is closed.
+        await page.locator('[data-part="panel-toggle"]').click();
       },
       ["washi", "sumi"],
     );
