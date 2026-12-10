@@ -21,7 +21,8 @@ and each task has its own as **Knowledge** in its window.
 ## Pages
 
 **New page** asks for a title and opens the page. Type its text, in Markdown, and it is saved when
-you leave the field; **Preview** shows it as it will read. **Versions** lists every earlier
+you leave the field; **Preview** shows it as it will read. A page holds pictures as a
+description does: see [Pictures in a text](./tasks.md#pictures-in-a-text). **Versions** lists every earlier
 version: **Show** one, and **Restore** to write it back. Below the text, **Comments** take a note
 on the page.
 
