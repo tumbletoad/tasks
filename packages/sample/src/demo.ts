@@ -1,8 +1,9 @@
 // The demo space: the product as it is meant to be used, for the site's pictures and for trying it.
 // One invented person, Maren Holt, an independent developer, with a week of believable work: the
 // web shop she builds for two bookshops, her own studio, and home. Every word is written by hand.
-// Its dates hang on the local day it is made: the week before it is history, and due dates fall
-// around it, so a picture taken on any day looks current. The same day gives the same space.
+// Its dates hang on the local day it is made: the week before it is history, and so is that day's
+// morning once it has passed, so no routine reads as missed. Due dates fall around it, so a picture
+// taken on any day looks current. The same day after its morning gives the same space.
 //
 // Every row comes from a request through the tree's writer, as the person, an agent, a routine's
 // claim or the page sends it, in the order of the week.
@@ -47,7 +48,7 @@ export const DEMO_TITLES = {
 export const DEMO_MODELS = { codex: "orbit-5", claude: "quill-4" } as const;
 
 export interface DemoOptions {
-  /** The instant the demo is made: its week ends on the local day before. Default: now. */
+  /** The instant the demo is made: its history ends before it. Default: now. */
   now?: number;
   /** IDs of its own for the space and its first actors, from the OS, as a person's space has. */
   fresh?: boolean;
@@ -129,7 +130,7 @@ async function fill(folder: string, options: DemoOptions): Promise<Omit<SeededSp
   });
   try {
     const picture = await receiveFile(b.folder, Readable.from([CHECKOUT_JPEG]));
-    new Week(b, cal, picture).play();
+    new Week(b, cal, now, picture).play();
     return b.close();
   } catch (error) {
     b.abandon();
@@ -184,6 +185,7 @@ const LIMITS = { max_turns: 50 };
 class Week {
   readonly #b: Builder;
   readonly #cal: Calendar;
+  readonly #now: number;
   readonly #ids = new Map<string, string>();
   readonly #refs = new Map<string, string>();
   #pid = 40_210;
@@ -192,10 +194,11 @@ class Week {
 
   readonly #screenshot: Received;
 
-  constructor(b: Builder, cal: Calendar, picture: Received) {
+  constructor(b: Builder, cal: Calendar, now: number, picture: Received) {
     this.#b = b;
     this.#screenshot = picture;
     this.#cal = cal;
+    this.#now = now;
   }
 
   /** A request that saw everything before it: the demo is the space's one writer. */
@@ -923,6 +926,20 @@ class Week {
       this.#day(day, me);
       this.#chores(day, "evening");
     }
+    // The morning of the day it is made, once it has passed: its routines ran at their times.
+    if (this.#now >= this.#cal.at(0, "07:15")) {
+      this.#chores(0, "morning");
+      if (!["SA", "SU"].includes(this.#cal.weekday(0))) {
+        this.sweep("sweep", 0, 2, () => "Nothing needed you this morning.");
+      }
+    }
+    // A demo never starts the person's agents: their routines rest after their last time.
+    this.#send(me, {
+      commands: ["sweep", "links"].map((routine) => ({
+        command: "routine.pause",
+        input: { routine: this.id(routine) },
+      })),
+    });
   }
 
   /** The morning Ada's mail about gift cards arrives, and Maren asks her what she wants. */
@@ -1382,14 +1399,6 @@ class Week {
             "14 titles are preorders in the till, and the shop shows each as sold out. Should " +
             "it show them as available to order, with the date they are expected, or hide them " +
             "until the books arrive? I would show them, as Tom asked.",
-        });
-        this.at(day, "18:30");
-        // A demo never starts the person's agents: their routines rest after their last time.
-        this.#send(me, {
-          commands: ["sweep", "links"].map((routine) => ({
-            command: "routine.pause",
-            input: { routine: this.id(routine) },
-          })),
         });
         break;
       }
