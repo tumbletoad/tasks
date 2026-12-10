@@ -452,6 +452,7 @@ test.describe("[A5.3.6.e2e.row-title-room] At a narrow width a title takes the r
     });
     const without = await room(bare);
     expect(without.cut).toBe(true);
+    expect(without.toStar).toBeGreaterThanOrEqual(0);
     expect(without.toStar).toBeLessThanOrEqual(12);
     const withDue = await room(dated);
     expect(withDue.cut).toBe(true);
