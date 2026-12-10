@@ -1,4 +1,4 @@
-// pnpm seed with a fixed seed gives the same space twice: runs the script itself, twice, into
+// pnpm seed with a fixed seed gives the same sample twice: runs the script itself, twice, into
 // fresh folders, and compares the projects and tasks each holds, by reference and title.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -54,7 +54,7 @@ describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
     for (const out of [temp(), temp()]) {
       const result = seed(["--out", out, "--seed", fixed, "--tasks", String(tasks)]);
       expect(result.status, result.stderr).toBe(0);
-      expect(readdirSync(out)).toEqual(["mira"]);
+      expect(readdirSync(out)).toEqual(["maren", "mira"]);
       spaces.push(await held(out));
     }
     expect(spaces[0]?.length).toBeGreaterThan(tasks);
@@ -65,7 +65,7 @@ describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
     const out = join(temp(), "new", "folder");
     const result = seed(["--out", out, "--tasks", "1"]);
     expect(result.status, result.stderr).toBe(0);
-    expect(readdirSync(out)).toEqual(["mira"]);
+    expect(readdirSync(out)).toEqual(["maren", "mira"]);
   });
 
   test("builds the largest size it accepts", () => {
@@ -73,7 +73,7 @@ describe("[A7.3.3.seed.deterministic] pnpm seed", () => {
     const out = temp();
     const result = seed(["--out", out, "--seed", "fixed", "--tasks", String(MAX_TASKS)]);
     expect(result.status, result.stderr).toBe(0);
-    expect(readdirSync(out)).toEqual(["mira"]);
+    expect(readdirSync(out)).toEqual(["maren", "mira"]);
     // A bound only against a hang: the tree's sample replays the whole generated one, which takes
     // minutes at this size.
   }, 900_000);

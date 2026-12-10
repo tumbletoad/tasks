@@ -17,9 +17,9 @@
 //   5. when this install's service runs another version, the last lines say so and name the
 //      restart. A person at a terminal is asked once whether to restart it now: a restart ends
 //      background runs, so it never happens unasked,
-//   6. with --sample, a test or rehearsal build makes the space "Sample" in <spaces>/sample, unless
-//      that folder is there already; a release build carries no sample and refuses --sample before
-//      the self-test,
+//   6. with --sample, a test or rehearsal build makes two spaces to try it on: the test sample
+//      "Sample" in <spaces>/sample and the demo "Maren" in <spaces>/maren, each unless its folder is
+//      there already; a release build carries neither and refuses --sample before the self-test,
 //   7. the daily install's first install opens the window, as its Start menu or app grid entry
 //      does. An update or a repair opens nothing.
 // It loads the service's install code, and with it storage, only for this command.
@@ -58,43 +58,67 @@ function parse(args: readonly string[]): { created: string[]; sample: boolean } 
   return finish ? { created, sample } : undefined;
 }
 
-/** The sample's folder, and whether this install made it or found it there already. */
+/** A space to try the build on: its folder, and whether this install made it or found it there. */
 type SampleMade =
   | { readonly folder: string; readonly made: boolean }
   | { readonly folder: string; readonly failed: string };
 
 /**
- * Makes the space "Sample" in `<spaces>/sample`, as this machine's own, with history up to the day
- * before now, where the service would make a new space. A folder of that name that is there
- * already, whoever made it, stays as it is.
+ * Makes the test sample "Sample" in `<spaces>/sample` and the demo in `<spaces>/maren`, each as
+ * this machine's own with history up to now, where the service would make a new space. A folder of
+ * either name that is there already, whoever made it, stays as it is.
  */
-async function makeSample(
+async function makeSamples(
   generator: NonNullable<typeof loadSample>,
   layout: Pick<Layout, "spaces" | "state">,
   io: Pick<Io, "platform" | "env">,
   version: string,
-): Promise<SampleMade> {
-  const folder = join(layout.spaces, "sample");
-  if (existsSync(folder)) return { folder, made: false };
+): Promise<SampleMade[]> {
+  const failed = (folder: string, error: unknown): SampleMade => ({
+    folder,
+    failed: error instanceof Error ? error.message : String(error),
+  });
+  let sample: Awaited<ReturnType<typeof generator>>;
   try {
-    const { newSpaceFolderProblem } = await import("@ttasks/service/new-space");
-    const problem = await newSpaceFolderProblem(folder, io.platform, io.env);
-    if (problem !== undefined) return { folder, failed: problem };
-    const { seedMira } = await generator();
-    const { loadOrCreateMachine } = await import("@ttasks/service/machine");
-    makeDir(layout.spaces);
-    const { machine } = loadOrCreateMachine(layout.state, io.platform);
-    await seedMira(layout.spaces, {
-      name: "Sample",
-      now: Date.now(),
-      fresh: true,
-      machine,
-      appVersion: version,
-    });
-    return { folder, made: true };
+    sample = await generator();
   } catch (error) {
-    return { folder, failed: error instanceof Error ? error.message : String(error) };
+    return [failed(layout.spaces, error)];
   }
+  const { DEMO, seedDemo, seedMira } = sample;
+  const spaces = [
+    { folder: "sample", seed: seedMira, options: { name: "Sample" } },
+    { folder: DEMO.folder, seed: seedDemo, options: {} },
+  ];
+  const made: SampleMade[] = [];
+  for (const space of spaces) {
+    const folder = join(layout.spaces, space.folder);
+    if (existsSync(folder)) {
+      made.push({ folder, made: false });
+      continue;
+    }
+    try {
+      const { newSpaceFolderProblem } = await import("@ttasks/service/new-space");
+      const problem = await newSpaceFolderProblem(folder, io.platform, io.env);
+      if (problem !== undefined) {
+        made.push({ folder, failed: problem });
+        continue;
+      }
+      const { loadOrCreateMachine } = await import("@ttasks/service/machine");
+      makeDir(layout.spaces);
+      const { machine } = loadOrCreateMachine(layout.state, io.platform);
+      await space.seed(layout.spaces, {
+        ...space.options,
+        now: Date.now(),
+        fresh: true,
+        machine,
+        appVersion: version,
+      });
+      made.push({ folder, made: true });
+    } catch (error) {
+      made.push(failed(folder, error));
+    }
+  }
+  return made;
 }
 
 /** Removes the layout's `<state>/tmp` and `<state>` when this run made them and they are empty again. */
@@ -194,9 +218,9 @@ export async function installCommand(
     throw error;
   }
   // The install is done: a sample that cannot be made is said, and the install still succeeds.
-  const sample =
+  const samples =
     parsed.sample && loadSample !== undefined
-      ? await makeSample(loadSample, target.layout, io, finished.version)
+      ? await makeSamples(loadSample, target.layout, io, finished.version)
       : undefined;
   const running = await service?.running();
   const pending = running !== undefined && running !== finished.version;
@@ -212,7 +236,7 @@ export async function installCommand(
           install_id: finished.installId,
           command: finished.command,
         },
-        ...(sample === undefined ? {} : { sample }),
+        ...(samples === undefined ? {} : { samples }),
         ...(pending ? { service: { version: running, restart_needed: true } } : {}),
       })}\n`,
     );
@@ -239,7 +263,7 @@ export async function installCommand(
           .includes(target.layout.bin),
         window: windowApp(versionFolder, io) !== undefined,
         ...(finished.mac === undefined ? {} : { mac: finished.mac }),
-        ...(sample === undefined ? {} : { sample }),
+        ...(samples === undefined ? {} : { samples }),
         service: daily && service !== undefined ? await service.install() : undefined,
       },
       style,
@@ -300,8 +324,8 @@ export interface InstalledFacts {
     readonly copy: "absent" | "current" | "stale" | "foreign" | "placed";
     readonly pathLine: "on_path" | "added" | "present" | "not_added";
   };
-  /** The sample, when the install was asked for one. */
-  readonly sample?: SampleMade;
+  /** The spaces to try the build on, when the install was asked for them. */
+  readonly samples?: readonly SampleMade[];
   /** The service install's result; undefined when it did not run. */
   readonly service: ServiceSetUp | undefined;
 }
@@ -313,12 +337,12 @@ function sampleText(sample: SampleMade, style: TerminalStyle): string {
   }
   return sample.made
     ? `${folder}, to try this build on: "Found on this computer" offers it`
-    : `${folder} is there already, so it stays as it is and no new sample was made`;
+    : `${folder} is there already, so it stays as it is`;
 }
 
 /**
  * The end of an install: the result first, then one aligned row each for how to open it, when it
- * starts, the command, the data, the sample when one was asked for and the removal, then what was
+ * starts, the command, the data, the samples when they were asked for and the removal, then what was
  * checked.
  */
 export function installedMessage(facts: InstalledFacts, style: TerminalStyle): string {
@@ -359,9 +383,14 @@ export function installedMessage(facts: InstalledFacts, style: TerminalStyle): s
         : [style.command(command)],
     ],
     ["Data", [`${style.dim(facts.data)}, and backups in ${style.dim(facts.backups)}`]],
-    ...(facts.sample === undefined
+    ...(facts.samples === undefined
       ? []
-      : [["Sample", [sampleText(facts.sample, style)]] as [string, string[]]]),
+      : [
+          [
+            "Samples",
+            facts.samples.map((sample) => sampleText(sample, style)),
+          ] as [string, string[]],
+        ]),
     ["Remove", [`${typed("uninstall")}, which keeps your data and backups`]],
   ];
   return [

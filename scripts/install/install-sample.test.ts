@@ -1,7 +1,7 @@
-// The install's sample: with --sample (-Sample) a test build's install makes the space "Sample" in
-// <data>/spaces/sample, complete or not at all, beside the spaces that are there and touching none
-// of them; a later install with the option keeps the folder that is there; without the option
-// there is none. A release's script refuses the option before it changes anything. Every install
+// The install's samples: with --sample (-Sample) a test build's install makes the test sample
+// "Sample" in <data>/spaces/sample and the demo "Maren" in <data>/spaces/maren, each complete or not
+// at all, beside the spaces that are there and touching none of them; a later install with the
+// option keeps the folders that are there; without the option there are none. A release's script refuses the option before it changes anything. Every install
 // goes into a root below this file's own temporary folder.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,8 +30,9 @@ describe("[A2.3.12.4.install.sample] the install's sample space, on request only
       const root = join(homes, "sample");
       const spaces = join(root, "spaces");
       const sample = join(spaces, "sample");
+      const demo = join(spaces, "maren");
       expectInstalled(root, install({ root }));
-      expect(existsSync(sample), "made without --sample").toBe(false);
+      expect([existsSync(sample), existsSync(demo)], "made without --sample").toEqual([false, false]);
 
       // A space of the person's own, which the sample leaves as it is.
       const own = join(spaces, "work");
@@ -42,18 +43,18 @@ describe("[A2.3.12.4.install.sample] the install's sample space, on request only
       const made = install({ root, sample: true });
       expectInstalled(root, made);
       expect(made.stdout, output(made)).toContain("Found on this computer");
-      const manifest = JSON.parse(readFileSync(join(sample, "space.json"), "utf8")) as {
-        name: string;
-      };
-      expect(manifest.name).toBe("Sample");
-      expect(readdirSync(spaces).sort()).toEqual(["sample", "work"]);
+      const name = (folder: string) =>
+        (JSON.parse(readFileSync(join(folder, "space.json"), "utf8")) as { name: string }).name;
+      expect(name(sample)).toBe("Sample");
+      expect(name(demo)).toBe("Maren");
+      expect(readdirSync(spaces).sort()).toEqual(["maren", "sample", "work"]);
       expect(snapshot(own)).toEqual(theirs);
 
-      const before = snapshot(sample);
+      const before = [snapshot(sample), snapshot(demo)];
       const again = install({ root, sample: true });
       expectInstalled(root, again);
       expect(again.stdout, output(again)).toMatch(/is there already, so it stays as it is/);
-      expect(snapshot(sample)).toEqual(before);
+      expect([snapshot(sample), snapshot(demo)]).toEqual(before);
     },
     SLOW,
   );
