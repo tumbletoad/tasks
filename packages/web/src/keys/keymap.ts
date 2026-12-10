@@ -16,10 +16,11 @@ import type { MessageId } from "../i18n/intl.tsx";
 
 /**
  * Where an action is reached: `page` anywhere in the page, `go` (a view) anywhere in the page too,
- * `list` on a task's row, `field` in the top field, `composer` in a task's composer. Focus is in one
- * of the last three at a time; `page` and `go` are reached alongside each.
+ * `list` on a task's row, `window` in a task's window, `field` in the top field, `composer` in a
+ * task's composer. Focus is in one of the last four at a time; `page` and `go` are reached
+ * alongside each.
  */
-export type KeyScope = "page" | "go" | "list" | "field" | "composer";
+export type KeyScope = "page" | "go" | "list" | "window" | "field" | "composer";
 
 export interface Binding {
   /** `event.key`: one character, or a named key such as `ArrowDown`, `Escape` or `F2`. */
@@ -163,6 +164,10 @@ export const KEYMAP = [
     keys: [{ key: "Delete" }, { key: "Backspace", mod: true }],
     label: "keys.trash",
   },
+
+  // The list's own keys for its next and previous row: the window walks the list beneath it.
+  { id: "next-task", scope: "window", keys: [{ key: "j" }], label: "keys.nextTask" },
+  { id: "previous-task", scope: "window", keys: [{ key: "k" }], label: "keys.previousTask" },
 
   { id: "add", scope: "field", keys: [{ key: "Enter" }], label: "keys.add", inFields: true },
   {
