@@ -1044,3 +1044,21 @@ a + .muted,
 .reference {
   white-space: nowrap;
 }
+
+/* The way through the list beneath the window, apart from the task's own tools. */
+.walk {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: 8px;
+}
+
+.walk > :first-child svg {
+  transform: rotate(180deg);
+}
+
+/* At a phone's width the path needs the room: the keys still walk. */
+@container (max-width: 479px) {
+  .walk {
+    display: none;
+  }
+}

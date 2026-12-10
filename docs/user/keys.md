@@ -54,6 +54,12 @@ Press `g`, then:
 | Delete or Ctrl+Backspace | Move the task to the Trash |
 | Shift+F10 or Menu | Open the task's menu |
 
+## In a task's window
+
+| Key | Does |
+|---|---|
+| `j`, `k` | The next task in the list, the previous task |
+
 ## In the side panel's tabs
 
 | Key | Does |

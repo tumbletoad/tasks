@@ -217,6 +217,14 @@
   color: var(--k-text);
 }
 
+/* A way that leads nowhere now, such as past the list's last task. */
+.tool:disabled {
+  background: none;
+  color: var(--k-muted);
+  opacity: 0.4;
+  cursor: default;
+}
+
 .back {
   display: inline-flex;
   flex: 0 1 auto;
