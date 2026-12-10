@@ -295,9 +295,9 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
       placed(String(described)),
     );
     // Files go with the text that names them.
-    expect((await op("task.update", { task: ref, set: { priority: 2 }, uploads: shot })).status).toBe(
-      400,
-    );
+    expect(
+      (await op("task.update", { task: ref, set: { priority: 2 }, uploads: shot })).status,
+    ).toBe(400);
 
     const made = await op("page.write", { action: "create", on: "space", title: "Shots" });
     const target = (made.body.result as unknown as { target: string }).target;
@@ -310,8 +310,7 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     });
     const [inPage] = (set.body.result as unknown as { files: string[] }).files;
     expect(
-      (await op("page.write", { action: "create", on: "space", title: "x", uploads: shot }))
-        .status,
+      (await op("page.write", { action: "create", on: "space", title: "x", uploads: shot })).status,
     ).toBe(400);
 
     const added = await op("task.add", {

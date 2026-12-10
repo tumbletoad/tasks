@@ -170,10 +170,9 @@ export async function listAttached(
   reader: WorkerConnection,
   ids: readonly string[],
 ): Promise<{ id: string; name: string; type: string; size: number }[]> {
-  const rows = await reader.all(
-    `${ATTACHED} WHERE a.id IN (SELECT value FROM json_each($ids))`,
-    { ids: JSON.stringify(ids) },
-  );
+  const rows = await reader.all(`${ATTACHED} WHERE a.id IN (SELECT value FROM json_each($ids))`, {
+    ids: JSON.stringify(ids),
+  });
   return rows.map(attachedOf).map(({ id, name, type, size }) => ({ id, name, type, size }));
 }
 

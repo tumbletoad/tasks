@@ -174,8 +174,9 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     const id = task();
     await publish(PNG);
     const shot = [upload(PNG, "shot.png")];
-    const placed = (text: unknown, file: string) =>
+    const placed = (text: unknown, file: string) => {
       expect(text).toBe(`Before ![shot.png](attachment:${file}) after`);
+    };
     const words = "Before ![shot.png](attachment:1) after";
     const only = (where: string, owner: string) => {
       const found = rows(where, owner).filter((row) => row["note_id"] === null);
@@ -210,11 +211,14 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
     const pageFile = rows("owner_id", project).find((row) => row["id"] !== projectFile)?.["id"];
     placed(body?.["body"], String(pageFile));
     // A new task's description: the row is on the task it makes.
-    const made = (
-      ok(
-        fx.send("tasks.add", { tasks: [{ title: "Read it", description: words, uploads: shot }] }),
-      ) as { tasks: { id: string }[] }
-    ).tasks[0]?.id ?? "";
+    const made =
+      (
+        ok(
+          fx.send("tasks.add", {
+            tasks: [{ title: "Read it", description: words, uploads: shot }],
+          }),
+        ) as { tasks: { id: string }[] }
+      ).tasks[0]?.id ?? "";
     const madeFile = only("owner_id", made);
     placed(
       fx.conn.prepare("SELECT description FROM nodes WHERE id = $id").get({ id: made })?.[
