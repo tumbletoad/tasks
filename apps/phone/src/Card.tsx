@@ -130,7 +130,7 @@ export function Card(props: {
   const crumbs = [...trail(nodes, task.parent).map((node) => node.title), task.ref];
   const level = levelOf(task.priority);
   const properties = [
-    [WORDS.fact.status, task.inbox ? WORDS.new : statusWord(task.status)],
+    [WORDS.fact.status, statusOf(task, done)],
     [WORDS.fact.due, dueWhen(task, clock)],
     [
       WORDS.fact.planned,
@@ -331,8 +331,12 @@ export function Card(props: {
   );
 }
 
-/** A status as the page names it; one of the space's own by its name. */
-function statusWord(status: string): string {
+/** The status as the page's window names it, and Checked off at once for a check-off made here. */
+function statusOf(task: TaskRow, done: boolean): string {
+  if (task.lifecycle === "archived") return WORDS.droppedStatus;
+  if (done) return WORDS.checkedOff;
+  if (task.inbox) return WORDS.new;
+  const status = task.status;
   return status === "open" || status === "blocked" || status === "review" || status === "backlog"
     ? WORDS.view[status]
     : status;
