@@ -9,7 +9,12 @@
 // The space's Refresh is an agent's routine marked at its making, at most one live and active, and
 // made paused: it runs when the person presses it.
 import { dateOf, dayNumber, isTimeZone, localDate } from "@ttasks/contracts/day";
-import { ROUTINE_RETRIED, ROUTINE_RETRY_MS, RUN_REQUEST_MAX_BYTES } from "@ttasks/contracts/runs";
+import {
+  lastUsed,
+  ROUTINE_RETRIED,
+  ROUTINE_RETRY_MS,
+  RUN_REQUEST_MAX_BYTES,
+} from "@ttasks/contracts/runs";
 import {
   claim,
   following,
@@ -24,7 +29,7 @@ import { isId, type Id } from "../ids.ts";
 import { OPEN_RUN, TREE_QUESTION_WAITS } from "../questions.ts";
 import { runAfter } from "../write/moves.ts";
 import { WRITE_LIMITS } from "../write/request.ts";
-import { decodeRun } from "../write/runs.ts";
+import { decodeRun, sortedJson } from "../write/runs.ts";
 import {
   BRIEF,
   DESCRIPTION,
@@ -48,7 +53,7 @@ type Run = Command["run"];
 const SQL = {
   routine:
     "SELECT n.id, n.title, n.deleted_at, t.ref, t.lifecycle, r.rule, r.start, r.tz, r.due_date, " +
-    "r.due_at, r.instance, r.instruction, r.role, r.paused, r.enabled_by, " +
+    "r.due_at, r.instance, r.instruction, r.choice, r.role, r.paused, r.enabled_by, " +
     "coalesce(json_extract(r.fv, '$.open'), r.created_seq) AS opened FROM nodes n " +
     "JOIN tasks t ON t.id = n.id JOIN routines r ON r.id = n.id WHERE n.id = $id",
   entry:
@@ -165,6 +170,19 @@ function persons(tx: Tx, field = "routine"): void {
   }
 }
 
+/**
+ * The choice a routine keeps after `input`: the one given (none for `{}`), else `kept`. A routine
+ * you do has none: it goes when the agent does.
+ */
+function choiceOf(input: Input, instance: unknown, kept: SqlValue): SqlValue {
+  const given = input["choice"] as Record<string, unknown> | undefined;
+  if (given !== undefined && instance === null)
+    problem("VALIDATION_FAILED", "Only an agent's routine takes a choice for its runs", "choice");
+  if (instance === null) return null;
+  if (given === undefined) return kept;
+  return Object.keys(given).length === 0 ? null : sortedJson(given);
+}
+
 const answer = (tx: Tx, r: Row, extra: Record<string, unknown> = {}) => ({
   routine: { id: r["id"], ref: refText(tx, r["ref"]), ...extra },
 });
@@ -244,7 +262,7 @@ function log(
 }
 
 const routineSet: Run = (tx, input) => {
-  if (input["instance"] !== undefined || input["instruction"] !== undefined) {
+  if (["instance", "instruction", "choice"].some((k) => input[k] !== undefined)) {
     persons(tx, "instance");
   }
   if (input["task"] !== undefined) return fromTask(tx, input);
@@ -282,6 +300,8 @@ const routineSet: Run = (tx, input) => {
     routine["schedule"] = { rule: schedule.rule, start: schedule.start, tz: schedule.zone };
   if (input["instance"] !== undefined) routine["instance"] = instance as SqlValue;
   if (input["instruction"] !== undefined) routine["instruction"] = instruction as SqlValue;
+  const choice = choiceOf(input, instance, r["choice"] as SqlValue);
+  if (choice !== r["choice"]) routine["choice"] = choice;
   const becomesAgents = (r["instance"] === null) !== (instance === null);
   // A new schedule, or a new kind of doer, starts at its first time from now.
   if (rescheduled || becomesAgents) {
@@ -359,6 +379,7 @@ function make(tx: Tx, input: Input) {
       ...open,
       instance,
       instruction,
+      choice: choiceOf(input, instance, null),
       role,
       // Refresh runs when the person presses it, until they resume it on its schedule.
       paused: role === null ? 0 : 1,
@@ -409,6 +430,7 @@ function fromTask(tx: Tx, input: Input) {
   }
   const open = openFrom(tx, id, schedule, firstFrom(schedule, instance !== null, tx.at));
   const enabledBy = instance === null ? null : tx.request.actor.principal_id;
+  const choice = choiceOf(input, instance, null);
   tx.guard("nodes", id, id);
   tx.guard("tasks", id, id);
   tx.set("nodes", id, id, { kind: "routine" });
@@ -430,6 +452,7 @@ function fromTask(tx: Tx, input: Input) {
         ...open,
         instance,
         instruction,
+        choice,
         paused: 0,
         enabled_by: enabledBy,
       },
@@ -441,6 +464,7 @@ function fromTask(tx: Tx, input: Input) {
       open: { ...open },
       instance,
       instruction,
+      choice,
       paused: { paused: 0, enabled_by: enabledBy },
     });
   }
@@ -721,6 +745,29 @@ const checkSet: Check = (f) => {
     },
     instance: (k) => (f.raw(k) === null ? null : f.key(k)),
     instruction: (k) => f.nullableText(k, INSTRUCTION),
+    choice: (k) => {
+      const given = f.raw(k);
+      const read =
+        typeof given === "object" && given !== null && !Array.isArray(given)
+          ? lastUsed({ ...given, open: undefined, run: undefined })
+          : undefined;
+      // Each field given is one a run takes: a model or an effort level that is one argument,
+      // options a run switches, an access a run has.
+      const whole =
+        read !== undefined &&
+        Object.entries(given as object).every(
+          ([key, value]) =>
+            Object.hasOwn(read, key) ||
+            (key === "options" &&
+              typeof value === "object" &&
+              value !== null &&
+              !Array.isArray(value) &&
+              Object.keys(value).length === 0),
+        );
+      return whole
+        ? read
+        : f.fail("VALIDATION_FAILED", "Expected a model, effort, options and access", k);
+    },
     role: (k) =>
       f.raw(k) === "refresh" ? "refresh" : f.fail("VALIDATION_FAILED", "Expected refresh", k),
   });

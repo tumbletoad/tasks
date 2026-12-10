@@ -3,17 +3,26 @@
 // its own clock whether the time has passed, which slot it takes after an absence, and whether a run
 // that could not start is due again, so this look assumes no time of its own. A claim that queued
 // a run leaves it to the round that follows, which starts it as any queued run.
-import { DEFAULT_RUN_PERMISSION, RUN_LIMITS, type RunLimits } from "@ttasks/contracts/runs";
+import {
+  DEFAULT_RUN_PERMISSION,
+  RUN_LIMITS,
+  routineChoiceOf,
+  type RoutineChoice,
+  type RunAdapterId,
+  type RunLimits,
+  type RunModel,
+} from "@ttasks/contracts/runs";
 import { claimRequestId, formatTaskRef, type Row } from "@ttasks/storage";
 import type { ServedSpace } from "../ops/index.ts";
 import { runBriefHash, type RunAgents } from "./agent.ts";
-import { runAdapter, runsWith } from "./drivers.ts";
+import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
 
 const SQL = {
   prefix: "SELECT ref_prefix FROM space WHERE one = 1",
   /** The agents' routines that are on, with the runs queued for their open time so far. */
   routines:
-    "SELECT n.id, n.title, t.ref, r.instance, r.due_at, r.enabled_by, (SELECT count(*) FROM main.runs u " +
+    "SELECT n.id, n.title, t.ref, r.instance, r.choice, r.due_at, r.enabled_by, " +
+    "(SELECT count(*) FROM main.runs u " +
     "WHERE u.node_id = n.id AND json_extract(u.spec, '$.due_at') = r.due_at) AS attempts " +
     "FROM nodes n JOIN main.tasks t ON t.id = n.id JOIN routines r ON r.id = n.id " +
     "WHERE n.kind = 'routine' AND n.deleted_at IS NULL AND t.lifecycle = 'active' " +
@@ -27,6 +36,32 @@ export interface RoutineLook {
   readonly machine: string;
   /** The time limits machine.toml's `[runs]` sets now: read only for a routine that can be claimed. */
   readonly times: () => Pick<RunLimits, "wallMs" | "idleMs">;
+  /** The models an instance offers, as its program last listed them; undefined while not known. */
+  readonly models: (instance: string) => readonly RunModel[] | undefined;
+}
+
+/**
+ * What a run of an agent's routine asks of its agent: the routine's choice, less what the agent
+ * cannot take. A model the agent's known list no longer has goes with its effort and options, so
+ * the run takes the app's default rather than failing each time; while the list is not known, the
+ * model is asked as chosen. An option the agent's app has not is left out.
+ */
+export function routineRun(
+  choice: RoutineChoice | undefined,
+  adapter: RunAdapterId,
+  models: readonly RunModel[] | undefined,
+): RoutineChoice {
+  const { model, effort, options, permission } = choice ?? {};
+  const gone = model !== undefined && models !== undefined && !models.some((m) => m.id === model);
+  const kept = Object.entries(options ?? {}).filter(([o]) =>
+    (ADAPTER_OPTIONS[adapter] as readonly string[]).includes(o),
+  );
+  return {
+    ...(model === undefined || gone ? {} : { model }),
+    ...(effort === undefined || gone ? {} : { effort }),
+    ...(kept.length === 0 || gone ? {} : { options: Object.fromEntries(kept) }),
+    ...(permission === undefined ? {} : { permission }),
+  };
 }
 
 /**
@@ -51,6 +86,12 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
     times ??= look.times();
     const id = String(row["id"]);
     const ref = formatTaskRef(prefix, Number(row["ref"]));
+    const adapter = runAdapter(instance);
+    const { permission, ...asks } = routineRun(
+      routineChoiceOf(row["choice"]),
+      adapter,
+      look.models(instance.id),
+    );
     const result = await writer.submit({
       space_id: space,
       request_id: claimRequestId(id, Number(row["due_at"]), Number(row["attempts"]) + 1),
@@ -65,10 +106,11 @@ export async function claimRoutines(served: ServedSpace, look: RoutineLook): Pro
       input: {
         routine: id,
         run: {
-          adapter: runAdapter(instance),
+          adapter,
           folder: null,
           brief_hash: runBriefHash(ref, String(row["title"]), true, true),
-          permission: DEFAULT_RUN_PERMISSION,
+          permission: permission ?? DEFAULT_RUN_PERMISSION,
+          ...asks,
           limits: {
             max_turns: RUN_LIMITS.routine.maxTurns,
             ...(times.wallMs === undefined ? {} : { wall_ms: times.wallMs }),

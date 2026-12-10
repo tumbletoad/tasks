@@ -17,7 +17,9 @@ import {
   RUN_LIMITS,
   RUN_OPTIONS,
   RUN_PERMISSIONS,
+  routineChoiceOf,
   runOptionsOf,
+  type RoutineChoice,
   type NewRun,
   type RunLimits,
   type RunModel,
@@ -84,7 +86,7 @@ import {
 } from "./agent.ts";
 import { ADAPTER_OPTIONS, runAdapter, runsWith } from "./drivers.ts";
 import { InstanceModels } from "./models.ts";
-import { claimRoutines } from "./routines.ts";
+import { claimRoutines, routineRun } from "./routines.ts";
 import { readRoutine } from "../ops/routines.ts";
 import { copyRunFiles, runFiles, sayFiles } from "../ops/files.ts";
 
@@ -205,17 +207,35 @@ export function askedPermission(value: unknown): RunPermission | undefined {
   return value as RunPermission;
 }
 
-/** An agent's routine's own agent and words, by its task ID; undefined for any other task. */
+/**
+ * An agent's routine's own agent, words and choice for its runs, by its task ID; undefined for any
+ * other task.
+ */
 async function routineAgent(
   reader: WorkerConnection,
   task: string | null,
-): Promise<{ instance: string; words: string } | undefined> {
+): Promise<{ instance: string; words: string; choice?: RoutineChoice } | undefined> {
   if (task === null) return undefined;
   const row = (await readRoutine(reader, task))?.row;
-  return typeof row?.["instance"] === "string"
-    ? { instance: row["instance"], words: String(row["instruction"]) }
-    : undefined;
+  if (typeof row?.["instance"] !== "string") return undefined;
+  const choice = routineChoiceOf(row["choice"]);
+  return {
+    instance: row["instance"],
+    words: String(row["instruction"]),
+    ...(choice === undefined ? {} : { choice }),
+  };
 }
+
+/**
+ * Whether `asked` names nothing a run starts with but, at most, the routine's own agent: its run
+ * then starts with the routine's choice, as its scheduled runs do.
+ */
+const asksOwn = (asked: RunRequest, instance: string): boolean =>
+  (asked.instance === undefined || asked.instance === instance) &&
+  asked.model === undefined &&
+  asked.effort === undefined &&
+  asked.options === undefined &&
+  asked.permission === undefined;
 
 /**
  * Whether `asked` asks for the run `run` was queued for: its task, its words, and its agent when one
@@ -228,8 +248,8 @@ async function sameAsked(
   asked: RunRequest,
   machine: string,
 ): Promise<boolean> {
-  const words =
-    asked.request ?? (await routineAgent(reader, run.task))?.words ?? workOn(asked.task);
+  const routine = await routineAgent(reader, run.task);
+  const words = asked.request ?? routine?.words ?? workOn(asked.task);
   // The run's request names its files by their IDs where the person's named them by place.
   const files = await runFiles(reader, run.id);
   const request =
@@ -238,15 +258,18 @@ async function sameAsked(
       : sayFiles(run.request, files, (_file, at) => `attachment:${String(at + 1)}`);
   if (request !== normaliseRunText(words)) return false;
   if (asked.instance !== undefined && run.instance !== asked.instance) return false;
-  if (run.model !== asked.model || run.effort !== asked.effort) return false;
   const named = (file: { sha256: string; name: string }) => `${file.sha256} ${file.name}`;
   const sent = JSON.stringify((asked.uploads ?? []).map(named));
   if (JSON.stringify(files.map(named)) !== sent) return false;
-  if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
-  // An option the model did not offer was not stored: the stored ones are as asked.
-  const stored = run.options ?? {};
-  if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
-    return false;
+  // A routine's run that asked for nothing took the routine's choice, whatever it was.
+  if (routine === undefined || !asksOwn(asked, routine.instance)) {
+    if (run.model !== asked.model || run.effort !== asked.effort) return false;
+    if (run.permission !== (asked.permission ?? DEFAULT_RUN_PERMISSION)) return false;
+    // An option the model did not offer was not stored: the stored ones are as asked.
+    const stored = run.options ?? {};
+    if (RUN_OPTIONS.some((o) => stored[o] !== undefined && stored[o] !== asked.options?.[o])) {
+      return false;
+    }
   }
   if (run.task === asked.task) return true;
   try {
@@ -493,6 +516,7 @@ export class RunService {
       agents,
       machine: this.#options.machine,
       times: () => timeLimits(this.#settings()),
+      models: (instance: string) => this.models(instance),
     };
     for (const space of open) {
       void claimRoutines(space, look).then(
@@ -575,7 +599,7 @@ export class RunService {
       throw error;
     }
     if (!task.active) throw refusal("task_closed", "This task is done, or in the Trash.");
-    // An agent's routine runs with its own agent and words, unless the person names others.
+    // An agent's routine runs with its own agent, words and choice, unless the person names others.
     const routine = await routineAgent(served.reader, task.id);
     const words = asked.request ?? routine?.words ?? null;
     const named = asked.instance ?? routine?.instance;
@@ -636,19 +660,23 @@ export class RunService {
             );
     }
     const adapter = runAdapter(instance);
+    const wanted =
+      routine !== undefined && asksOwn(asked, routine.instance)
+        ? routineRun(routine.choice, adapter, this.models(instance.id))
+        : asked;
     const cannot = RUN_OPTIONS.find(
-      (o) => asked.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
+      (o) => wanted.options?.[o] !== undefined && !ADAPTER_OPTIONS[adapter].includes(o),
     );
     if (cannot !== undefined) {
       throw refusal("option", `A run of ${instance.label} cannot use ${cannot}.`);
     }
     // An option the model's known list does not offer goes, as the page drops it.
     const listed =
-      asked.model === undefined
+      wanted.model === undefined
         ? undefined
-        : this.models(instance.id)?.find((m) => m.id === asked.model);
+        : this.models(instance.id)?.find((m) => m.id === wanted.model);
     const options = Object.fromEntries(
-      Object.entries(asked.options ?? {}).filter(
+      Object.entries(wanted.options ?? {}).filter(
         ([o]) => listed === undefined || Object.hasOwn(listed.options ?? {}, o),
       ),
     );
@@ -672,10 +700,10 @@ export class RunService {
             routine !== undefined,
             (asked.uploads?.length ?? 0) > 0,
           ),
-          permission: asked.permission ?? DEFAULT_RUN_PERMISSION,
+          permission: wanted.permission ?? DEFAULT_RUN_PERMISSION,
           limits: { ...RUN_LIMITS.task, ...timeLimits(settings) },
-          ...(asked.model === undefined ? {} : { model: asked.model }),
-          ...(asked.effort === undefined ? {} : { effort: asked.effort }),
+          ...(wanted.model === undefined ? {} : { model: wanted.model }),
+          ...(wanted.effort === undefined ? {} : { effort: wanted.effort }),
           ...(Object.keys(options).length === 0 ? {} : { options }),
         },
         asked.requestId,

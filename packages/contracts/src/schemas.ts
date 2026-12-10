@@ -436,6 +436,12 @@ const WaitingQuestions = z
   .describe("Questions agents asked that wait for the person, newest first")
   .optional();
 
+/** The options a run switches on or off; one absent is the app's own default. */
+export const RunOptionsShape = z.strictObject({
+  fast: z.boolean().describe("Fast: the app's faster service").optional(),
+  ultracode: z.boolean().describe("Ultracode: Claude Code's workflows").optional(),
+} satisfies Record<RunOption, unknown>);
+
 /**
  * A task's compact row: the change feed's form, which the page's lists draw. A column that is null
  * in the space is left out. It carries no long text (description, outcome, notes), only what a row
@@ -527,13 +533,7 @@ export const CompactTaskRow = z.strictObject({
       run: z.string().describe("The instance of its newest run").optional(),
       model: z.string().describe("The model its newest run named").optional(),
       effort: z.string().describe("The effort level its newest run named").optional(),
-      options: z
-        .strictObject({
-          fast: z.boolean().describe("Fast: the app's faster service").optional(),
-          ultracode: z.boolean().describe("Ultracode: Claude Code's workflows").optional(),
-        } satisfies Record<RunOption, unknown>)
-        .describe("The options its newest run switched on or off")
-        .optional(),
+      options: RunOptionsShape.describe("The options its newest run switched on or off").optional(),
       permission: z.enum(RUN_PERMISSIONS).describe("The access its newest run had").optional(),
     })
     .describe("The agent instances it was last opened in and ran with, and what that run asked")

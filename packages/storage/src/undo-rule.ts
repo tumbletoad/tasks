@@ -69,7 +69,7 @@ export type KindRows = Readonly<Record<UndoKind, string>>;
  */
 export const ROUTINE_ROWS =
   "c.entity = 'routines' AND c.action = 'set' AND (c.field IN ('paused', 'schedule', 'instance', " +
-  "'instruction') OR (c.field = 'open' AND EXISTS (SELECT 1 FROM main.changes d WHERE d.seq = c.seq " +
+  "'instruction', 'choice') OR (c.field = 'open' AND EXISTS (SELECT 1 FROM main.changes d WHERE d.seq = c.seq " +
   "AND d.entity = 'routines' AND d.entity_id = c.entity_id AND d.field IN ('paused', 'schedule', " +
   "'instance'))))";
 
