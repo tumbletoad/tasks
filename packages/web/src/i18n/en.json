@@ -392,7 +392,7 @@
   "row.markerChangedWhat": "{what} · {time}",
   "agents.needsYou": "Needs you",
   "agents.asks": "{by} asks",
-  "agents.ran": "{how, select, answered {{label} answered.} finished {{label} finished.} asked {{label} stopped to ask you something.} stopped {{label} was stopped.} idle {{label} said nothing for too long and was stopped.} timed_out {{label} ran past its time limit and was stopped.} interrupted {{label} was interrupted. Run it again to go on.} other {{label} ended.}}",
+  "agents.ran": "{how, select, working {{label} is working on it in the background.} answered {{label} answered.} finished {{label} finished.} asked {{label} stopped to ask you something.} stopped {{label} was stopped.} idle {{label} said nothing for too long and was stopped.} timed_out {{label} ran past its time limit and was stopped.} interrupted {{label} was interrupted. Run it again to go on.} other {{label} ended.}}",
   "agents.ranNotStarted": "{label} did not start: {reason, select, task_closed {the task was finished or moved to the Trash first} instance_gone {it is no longer set up on this computer} not_for_space {it is set up for other spaces only} folder_gone {the task's folder was not found, or its marker changed} start_timed_out {it did not start in time} other {it could not be started on this computer}}.",
   "agents.dismiss": "Dismiss",
   "agents.dismissLabel": "{count, plural, one {Dismiss the question on {ref}} other {Dismiss the # questions on {ref}}}",

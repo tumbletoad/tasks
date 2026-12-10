@@ -12,6 +12,7 @@ import {
   answerOf,
   axeFound,
   eachTheme,
+  insetFromHeading,
   picture,
   showsSpace,
   signIn,
@@ -377,6 +378,35 @@ test.describe("[A7.3.12.m5-11.e2e.screens] Settings and the sheet in both themes
         await context.close();
       }
     });
+  });
+});
+
+test.describe("[A7.3.12.m5-11.e2e.inset] Every section of Settings stands at one inset, flush with its heading", () => {
+  test("on each section at 1,440 and 390 px, a line starts where the heading's words do, or under a control's words", async ({
+    page,
+    world,
+  }) => {
+    await open(page, world, "/inbox");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=`);
+      const names = await settings(page)
+        .locator("[data-section]")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("data-section") ?? ""));
+      expect(names.length).toBeGreaterThan(5);
+      for (const name of names) {
+        await page.goto(`${world.origin}/s/${world.mira.id}/inbox?settings=${name}`);
+        const content = settings(page).locator(`[data-part="settings-${name}"]`);
+        await expect(content).toBeVisible({ timeout: SLOW_MS });
+        await expect(settings(page).locator('[aria-busy="true"]')).toHaveCount(0, {
+          timeout: SLOW_MS,
+        });
+        const inset = await insetFromHeading(content);
+        const where = `${name} at ${String(width)} px`;
+        expect(Math.abs(inset.first), `the first line of ${where}`).toBeLessThanOrEqual(1);
+        expect(inset.apart, `lines of ${where} apart from the heading`).toEqual([]);
+      }
+    }
   });
 });
 

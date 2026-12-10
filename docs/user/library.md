@@ -28,6 +28,8 @@ on the page.
 
 **Add source** takes a title and an address, or a key such as `jira:LUM-212`. **Link a page**
 finds a page of another Library by its title and lists it here too; it stays where it lives.
+Point at a source, or reach it with Tab, for **Move**, which files it in another Library, and the
+bin, which removes it; on a link the bin removes only the link.
 
 **Move to Trash** on a page moves it to the Trash, where **Restore** brings it back.
 

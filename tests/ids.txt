@@ -935,6 +935,7 @@ A7.3.12.m5-10.e2e.changes
 A7.3.12.m5-10.e2e.keyboard
 A7.3.12.m5-10.e2e.screens
 A7.3.12.m5-10.e2e.search
+A7.3.12.m5-11.e2e.inset
 A7.3.12.m5-11.e2e.keys
 A7.3.12.m5-11.e2e.screens
 A7.3.12.m5-11.e2e.terminal

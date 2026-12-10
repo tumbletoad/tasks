@@ -56,6 +56,19 @@ export function useChanged(): (by: string, at: number) => string {
     });
 }
 
+/** "Tom · 2 days ago": who sent a source and when, as much of it as is known. */
+export function useSent(): (who: string | undefined, at: string | undefined) => string | undefined {
+  const t = useT();
+  const intl = useIntl();
+  const clock = useClock(true);
+  return (who, at) => {
+    const sent = at === undefined ? NaN : Date.parse(at);
+    const when = Number.isNaN(sent) ? undefined : ago(sent, clock.now, intl);
+    if (who === undefined || when === undefined) return who ?? when;
+    return t("library.when", { who, when });
+  };
+}
+
 /**
  * A text the person corrects with the pen where it stands: shown by `view` with its pen, or, while
  * open, as the box. The words are kept under `owner` (a page's or a node's ID) and `part`, as a
