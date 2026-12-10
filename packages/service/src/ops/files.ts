@@ -165,6 +165,18 @@ export async function readAttached(reader: WorkerConnection, id: string): Promis
   return attachedOf(row);
 }
 
+/** The files with these IDs that the space holds, as an entry lists them. */
+export async function listAttached(
+  reader: WorkerConnection,
+  ids: readonly string[],
+): Promise<{ id: string; name: string; type: string; size: number }[]> {
+  const rows = await reader.all(
+    `${ATTACHED} WHERE a.id IN (SELECT value FROM json_each($ids))`,
+    { ids: JSON.stringify(ids) },
+  );
+  return rows.map(attachedOf).map(({ id, name, type, size }) => ({ id, name, type, size }));
+}
+
 /** The files a run's request carries, in the order they were attached. */
 export async function runFiles(reader: WorkerConnection, run: string): Promise<AttachedRow[]> {
   const rows = await reader.all(`${ATTACHED} WHERE a.run_id = $run ORDER BY a.rowid`, { run });

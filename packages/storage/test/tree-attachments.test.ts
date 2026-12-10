@@ -214,8 +214,8 @@ describe("[A1.5.attachments.rows] the files a note and a run carry", () => {
       ok(
         fx.send("tasks.add", { tasks: [{ title: "Read it", description: words, uploads: shot }] }),
       ) as { tasks: { id: string }[] }
-    ).tasks[0]?.id;
-    const madeFile = only("owner_id", String(made));
+    ).tasks[0]?.id ?? "";
+    const madeFile = only("owner_id", made);
     placed(
       fx.conn.prepare("SELECT description FROM nodes WHERE id = $id").get({ id: made })?.[
         "description"

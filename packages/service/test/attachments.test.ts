@@ -261,6 +261,87 @@ describe("[A1.5.attachments.service] files on notes, through the service", () =>
     expect(byPath.status).toBe(400);
   });
 
+  test("the page places a picture in a description, a page and a new task, and reads it typed", async () => {
+    const uploaded = await send(port, {
+      method: "POST",
+      path: "/api/v1/files/upload",
+      headers: page({ "content-type": "application/octet-stream" }),
+      body: PNG,
+    });
+    const answer = (JSON.parse(uploaded.body) as { result: { sha256: string; size: number } })
+      .result;
+    const shot = [{ ...answer, name: "shot.png" }];
+    const op = async (entry: string, input: Record<string, unknown>) => {
+      const reply = await post(
+        port,
+        `/api/v1/op/${entry}`,
+        entry === "file.list" ? input : { ...input, request_id: rid() },
+        { token, headers: page() },
+      );
+      return { status: reply.status, body: JSON.parse(reply.body) as { result?: never } };
+    };
+    const words = "Before ![shot.png](attachment:1) after";
+    const placed = (id: string) => `Before ![shot.png](attachment:${id}) after`;
+
+    const base = String((await call("task.get", { task: ref }))["as_of"]);
+    const updated = await op("task.update", {
+      task: ref,
+      description: { mode: "replace", text: words },
+      uploads: shot,
+      base,
+    });
+    const [described] = (updated.body.result as unknown as { files: string[] }).files;
+    expect(JSON.stringify(await call("task.get", { task: ref }))).toContain(
+      placed(String(described)),
+    );
+    // Files go with the text that names them.
+    expect((await op("task.update", { task: ref, set: { priority: 2 }, uploads: shot })).status).toBe(
+      400,
+    );
+
+    const made = await op("page.write", { action: "create", on: "space", title: "Shots" });
+    const target = (made.body.result as unknown as { target: string }).target;
+    const set = await op("page.write", {
+      action: "set",
+      target,
+      body: words,
+      uploads: shot,
+      base: (made.body.result as unknown as { as_of: string }).as_of,
+    });
+    const [inPage] = (set.body.result as unknown as { files: string[] }).files;
+    expect(
+      (await op("page.write", { action: "create", on: "space", title: "x", uploads: shot }))
+        .status,
+    ).toBe(400);
+
+    const added = await op("task.add", {
+      tasks: [{ title: "Look at the shot", description: words, uploads: shot }],
+    });
+    const newRef = (added.body.result as unknown as { tasks: { ref: string }[] }).tasks[0]?.ref;
+    const fresh = JSON.stringify(await call("task.get", { task: String(newRef) }));
+    expect(fresh).toMatch(/Before !\[shot\.png\]\(attachment:at_[0-9a-z]{26}\) after/u);
+
+    // The page learns what each placed file is, and an ID the space has no file for is left out.
+    const listed = await op("file.list", {
+      files: [String(described), String(inPage), "at_00000000000000000000000000"],
+    });
+    expect(listed.body.result).toEqual({
+      files: expect.arrayContaining([
+        { id: described, name: "shot.png", type: "image/png", size: PNG.length },
+        { id: inPage, name: "shot.png", type: "image/png", size: PNG.length },
+      ]) as unknown,
+    });
+    expect((listed.body.result as unknown as { files: unknown[] }).files).toHaveLength(2);
+    // A picture's bytes come typed as the picture it is.
+    const bytes = await post(
+      port,
+      "/api/v1/files/read",
+      { file: described },
+      { token, headers: page() },
+    );
+    expect(bytes.headers["content-type"]).toBe("image/png");
+  });
+
   test("a phone sees a note's files by name, type and size only", () => {
     const spec = PHONE_CALLS["/api/v1/op/task.get"]?.output;
     if (spec === undefined) throw new Error("The phone reads tasks");
