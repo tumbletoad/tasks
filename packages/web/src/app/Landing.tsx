@@ -12,7 +12,7 @@ import { LANDING } from "@ttasks/client/today";
 import { useT } from "../i18n/intl.tsx";
 import { landingLead } from "./between.ts";
 import { Between, useSpaceList } from "./Between.tsx";
-import { closedNow } from "./closed.tsx";
+import { ClosedSaid, closedNow } from "./closed.tsx";
 import { classes } from "./css.ts";
 import { FirstOpening } from "./FirstOpening.tsx";
 import css from "./Landing.module.css";
@@ -56,6 +56,7 @@ export function Landing({
       ? navigate({ to: "/s/$space/$view", params: { space: answer.id, view: LANDING } })
       : navigate({ to: "/s/$space/task/$task", params: { space: answer.id, task } }));
   };
+  const said = justClosed === undefined ? null : <ClosedSaid />;
   // The default closed, and nothing open: it leads, as where other spaces are open.
   const closedDefault =
     unknown || justClosed !== undefined
@@ -63,13 +64,16 @@ export function Landing({
       : list.closed.find((s) => s.id === list.default);
   if (list.spaces.some(isServed) || closedDefault !== undefined) {
     return (
-      <Between
-        list={list}
-        lead={unknown ? { kind: "unknown" } : landingLead(list, justClosed)}
-        {...(task === undefined ? {} : { task })}
-        onOpened={opened}
-        onChanged={again}
-      />
+      <>
+        {said}
+        <Between
+          list={list}
+          lead={unknown ? { kind: "unknown" } : landingLead(list, justClosed)}
+          {...(task === undefined ? {} : { task })}
+          onOpened={opened}
+          onChanged={again}
+        />
+      </>
     );
   }
   // A space of the person's that did not open leads, unless this tab just closed one.
@@ -83,24 +87,27 @@ export function Landing({
     </p>
   ) : null;
   return (
-    <FirstOpening
-      {...(justClosed === undefined ? {} : { closed: justClosed })}
-      {...(leads === undefined
-        ? {}
-        : { waiting: { space: leads, onOpened: opened, onChanged: again } })}
-      notes={
-        note === null && others.length === 0 ? null : (
-          <>
-            {note}
-            <NotOpenNotes
-              spaces={others}
-              className={styles.line}
-              onOpened={opened}
-              onChanged={again}
-            />
-          </>
-        )
-      }
-    />
+    <>
+      {said}
+      <FirstOpening
+        {...(justClosed === undefined ? {} : { closed: justClosed })}
+        {...(leads === undefined
+          ? {}
+          : { waiting: { space: leads, onOpened: opened, onChanged: again } })}
+        notes={
+          note === null && others.length === 0 ? null : (
+            <>
+              {note}
+              <NotOpenNotes
+                spaces={others}
+                className={styles.line}
+                onOpened={opened}
+                onChanged={again}
+              />
+            </>
+          )
+        }
+      />
+    </>
   );
 }

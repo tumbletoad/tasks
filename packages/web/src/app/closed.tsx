@@ -40,10 +40,16 @@ export function closedNow(): ClosedSpace | undefined {
 export const closedLine = (said: string, closed: ClosedSpace): string =>
   closed.notRemembered === undefined ? said : `${said} ${closed.notRemembered}`;
 
-/** It has been said where the tab landed. */
+/** It has been said where the tab landed: a reload there does not say it again. */
 const forgetClosed = (): void => {
   tabKept.keep(KEY, undefined);
 };
+
+/** On `/`: the space this tab closed on its way here, said by the page it leads. */
+export function ClosedSaid() {
+  useEffect(forgetClosed, []);
+  return null;
+}
 
 /** Opens a closed space again, and goes to it, or does `opened` in its place. */
 function useOpenAgain(
@@ -119,7 +125,7 @@ export function ClosedArrival() {
   return null;
 }
 
-/** Open again, and why it did not work. Shown, the closed space has been said. */
+/** Open again, and why it did not work. */
 export function OpenAgain({
   closed,
   primary = false,
@@ -136,8 +142,6 @@ export function OpenAgain({
   const openAgain = useOpenAgain(onOpened);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  // Said here: a reload of this page does not say it again.
-  useEffect(forgetClosed, []);
   return (
     <div className={styles.way}>
       <Button
