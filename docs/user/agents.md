@@ -20,6 +20,13 @@ every line. The first opening of TTasks offers the same choice.
 An app that is open already gets the tools when it starts again. Claude Desktop needs a quit and
 reopen.
 
+## Choose the models it offers
+
+In Settings > Agent apps, **Models** under an app that runs tasks lists the models its account
+offers. Switch off the ones you never use, and the picker beside **Run** and in a routine leaves
+them out. A model the app adds later is on, and a task or routine that already uses a model you
+switch off keeps it.
+
 From a terminal, `ttasks setup agents` shows what it would change, and `ttasks setup instances`
 shows the apps Open can start; each prints the command that applies it. `ttasks setup t3` pairs
 TTasks with T3 Code. For another app that speaks MCP, such as Cursor, Gemini CLI, OpenCode, Zed or

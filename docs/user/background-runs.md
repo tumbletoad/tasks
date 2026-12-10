@@ -24,8 +24,9 @@ effect: the settings check names it as a key it does not know.
 The chip beside **Run** names the agent, its model and its reasoning, and **Edits only** or **Read
 only** when the run has less than full access. Click it to choose the app, the model and its level
 of reasoning, Fast and Ultracode where the model offers them, and what the run may do. **Default
-model** and **Default** leave the choice to the app, without Fast or Ultracode. Your choice is kept
-with the task in this browser, as a draft is, until a run takes it.
+model** and **Default** leave the choice to the app, without Fast or Ultracode. A model you
+switched off under [Models](./agents.md#choose-the-models-it-offers) is not listed. Your choice is
+kept with the task in this browser, as a draft is, until a run takes it.
 
 Until you choose, Run uses the app, model, level, options and access the task's last run used,
 else those of the space's last run. A model or an option the app no longer offers falls back to
