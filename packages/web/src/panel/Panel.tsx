@@ -41,7 +41,7 @@ import { usePageWidth } from "../app/viewport.ts";
 import { Session } from "../context.ts";
 import { useT } from "../i18n/intl.tsx";
 import { commandHeld, isMac } from "../keys/keymap.ts";
-import { reachList } from "../list/reach.ts";
+import { inPanel, reachList } from "../list/reach.ts";
 import { useRoutineWindow } from "../routine/address.ts";
 import { useLive } from "../store/hooks.ts";
 import { useShownTask } from "../task/Tasks.tsx";
@@ -290,10 +290,6 @@ function useOutside(host: ReturnType<typeof usePanelHost>): (tab: PanelTab) => v
   };
 }
 
-/** Whether the focus is in the panel or in its row of tabs, wherever the row stands. */
-export const focusInPanel = (): boolean =>
-  document.activeElement?.closest('aside[data-panel], [data-part="panel-tabs"]') != null;
-
 /**
  * Escape with nothing of the panel's own to close: back to the main view, which the panel gives back
  * first when it stands in its place.
@@ -422,7 +418,9 @@ export function SidePanel({ host }: { readonly host: ReturnType<typeof usePanelH
           less={host.width + 40}
           more={host.width - 40}
           onKey={(to) => {
-            host.resize(Math.min(host.most, Math.max(PANEL_LEAST, to)), true);
+            const at = Math.min(host.most, Math.max(PANEL_LEAST, to));
+            // A step the bounds stop changes nothing, and keeps the person's share as it was.
+            if (at !== host.width) host.resize(at, true);
           }}
           {...drag}
         />
@@ -766,7 +764,7 @@ function Tab({
   // from the panel, or from nowhere.
   const close = (here: boolean) => {
     const active = document.activeElement;
-    const inside = here || active === null || active === document.body || focusInPanel();
+    const inside = here || active === null || active === document.body || inPanel(active);
     moves.close(tab.ref);
     if (!inside) return;
     // Standing in the main view's place, the panel keeps the focus while a tab is left, and gives

@@ -138,11 +138,12 @@ export function usePanelState(space: string): readonly [PanelState, PanelMoves] 
   if (state.space !== space) setState({ space, panel });
   const change = useCallback(
     (next: (before: PanelState) => PanelState) => {
-      setState((known) => {
-        const before = known.space === space ? known.panel : readPanel(space);
+      setState(() => {
+        // Made to what is kept, not to what this page last read: another of the browser's tabs on
+        // this space may have changed it since, and its change stays.
+        const before = readPanel(space);
         const after = next(before);
-        if (after === before) return known;
-        browserKept.keep(nameOf(space), JSON.stringify(after));
+        if (after !== before) browserKept.keep(nameOf(space), JSON.stringify(after));
         return { space, panel: after };
       });
     },

@@ -22,7 +22,7 @@ import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useEdits } from "../edit/useEdits.ts";
 import { useT } from "../i18n/intl.tsx";
 import { actionOf, is, viewOf, windowOver } from "../keys/keymap.ts";
-import { arrive, paneOf, reachList } from "../list/reach.ts";
+import { arrive, inPanel, paneOf, reachList } from "../list/reach.ts";
 import { Going, waiting } from "../keys/waiting.ts";
 import { Sheet, SheetContext } from "../keys/Sheet.tsx";
 import { ClosedArrival } from "./closed.tsx";
@@ -49,7 +49,7 @@ import { SpaceBar } from "./SpaceBar.tsx";
 import { menuIsDrawer, SideMenuButton, StartGroup, useSideMenuHidden } from "./StartGroup.tsx";
 import { Tips } from "./Tips.tsx";
 import { linkWay, PanelContext } from "../panel/context.ts";
-import { focusInPanel, PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
+import { PanelButtons, SidePanel, usePanelHost } from "../panel/Panel.tsx";
 import { NotShown } from "./UseHere.tsx";
 import { Session } from "../context.ts";
 import { TopBar } from "./TopBar.tsx";
@@ -111,7 +111,7 @@ export function Shell({ space }: { readonly space: string }) {
   // The panel divides the room the side menu leaves at its own width with the list.
   const panel = usePanelHost(
     space,
-    !menuHidden && !menuIsDrawer() ? sidebarWidth(menuChoice, page).width : 0,
+    !menuHidden && !menuIsDrawer() ? sidebarWidth(menuChoice, page).own : 0,
   );
   const panelNow = useRef(panel);
   panelNow.current = panel;
@@ -125,7 +125,7 @@ export function Shell({ space }: { readonly space: string }) {
       now.enter();
       return;
     }
-    const inside = focusInPanel();
+    const inside = inPanel(document.activeElement);
     now.moves.setOpen(false);
     if (inside) now.toMain();
   }, []);

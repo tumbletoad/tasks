@@ -727,6 +727,53 @@ test.describe("[A7.3.12.panel.e2e.width] the side panel takes half the room unle
     await widen(page, 2560);
     await even();
   });
+
+  test("beside the panel a drag of the side menu's edge to the right never narrows the menu, and a key step the bounds stop keeps the panel's share", async ({
+    page,
+    tree: world,
+  }) => {
+    const tree = await worktop(page, world, 1500);
+    await intoPanel(page, tree.measure.ref);
+    await widen(page, 1500);
+    // Where the list keeps its least width the menu gives way to the panel; dragged to the right
+    // it follows the pointer, however slowly, and never the other way.
+    const box = await page.getByRole("separator", { name: "Side menu width" }).boundingBox();
+    if (box === null) throw new Error("no side menu edge");
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    const menus = [(await split(page)).menu];
+    for (let step = 1; step <= 10; step += 1) {
+      await page.mouse.move(box.x + box.width / 2 + step * 4, y);
+      await widen(page, 1500);
+      menus.push((await split(page)).menu);
+    }
+    await page.mouse.up();
+    for (const [i, menu] of menus.entries()) {
+      expect(menu, `after ${String(i)} steps: ${menus.join(", ")}`).toBeGreaterThanOrEqual(
+        menus[i - 1] ?? menu,
+      );
+    }
+    await page.getByRole("separator", { name: "Side menu width" }).dblclick();
+
+    // 60% at 1,920; at 1,280 the bounds hold the panel at its most, where a key step changes
+    // nothing; back at 1,920 it has its 60% again.
+    await page.evaluate((space) => {
+      const name = Object.keys(localStorage).find((key) => key.endsWith(`panel.${space}`));
+      if (name === undefined) throw new Error("nothing kept");
+      localStorage.setItem(name.replace(`panel.${space}`, "panel.width"), "0.6");
+    }, tree.id);
+    await page.reload();
+    await expect(shownTask(page, tree.measure.ref)).toBeVisible({ timeout: SLOW_MS });
+    await widen(page, 1280);
+    const edge = page.getByRole("separator", { name: "Side panel width" });
+    const before = (await split(page)).panel;
+    await edge.press("ArrowLeft");
+    expect((await split(page)).panel).toBe(before);
+    await widen(page, 1920);
+    const { list, panel: width } = await split(page);
+    expect(width / (list + width)).toBeCloseTo(0.6, 2);
+  });
 });
 
 test.describe("[A7.3.12.panel.e2e.order] the side panel's tabs are put in order by the person", () => {
@@ -742,6 +789,11 @@ test.describe("[A7.3.12.panel.e2e.order] the side panel's tabs are put in order 
     await intoPanel(page, third);
     const first = tree.measure.ref;
     expect(await order(page)).toEqual([first, tree.quote.ref, third]);
+
+    // A second browser tab on the space, showing the same tabs.
+    const second = await page.context().newPage();
+    await second.goto(page.url());
+    await expect(tabs(second)).toHaveCount(3, { timeout: SLOW_MS });
 
     // Dragged past the last tab: the others move aside under the pointer, and it takes the end.
     const from = await tab(page, first).boundingBox();
@@ -768,6 +820,11 @@ test.describe("[A7.3.12.panel.e2e.order] the side panel's tabs are put in order 
     await expect(tab(page, first).locator(":focus-visible")).toHaveCount(0);
     // The drag showed nothing: the tab shown before stays shown.
     await expect(tab(page, third)).toHaveAttribute("data-shown", "true");
+    // A tab shown in the second browser tab, which read the old order, keeps the new one.
+    await tab(second, tree.quote.ref).getByRole("tab").click();
+    await expect(tab(second, tree.quote.ref)).toHaveAttribute("data-shown", "true");
+    expect(await order(second)).toEqual([tree.quote.ref, third, first]);
+    await second.close();
 
     // A press that moves a pixel or two is a click.
     const box = await tab(page, tree.quote.ref).boundingBox();

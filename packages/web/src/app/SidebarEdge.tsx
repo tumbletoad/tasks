@@ -36,10 +36,15 @@ function readSidebarWidth(kept: Kept = browserKept): number {
 }
 
 export interface SidebarWidth {
-  /** What shows: the person's width within the window's bounds. */
+  /** What shows: the person's width within the window's bounds, and beside the panel within its. */
   readonly width: number;
+  /** The person's width within the window's bounds alone: what a drag or a key starts from. */
+  readonly own: number;
   readonly most: number;
-  /** Shows `width`, within bounds; `keep` also keeps it for the next visit. */
+  /**
+   * Makes `width` the person's, within the window's bounds; `keep` also keeps it for the next
+   * visit. The panel beside it bounds only what shows.
+   */
   readonly set: (width: number, keep: boolean) => void;
   /** Back to the usual width, and nothing kept. */
   readonly reset: () => void;
@@ -53,11 +58,13 @@ export const useSidebarChoice = (): Choice => useState(readSidebarWidth);
 /** The side menu's width in a page `page` wide, beside a panel `beside` wide at its end, or none. */
 export function sidebarWidth([chosen, setChosen]: Choice, page: number, beside = 0): SidebarWidth {
   const most = widestIn(page - beside);
+  const widest = widestIn(page);
   return {
     width: within(chosen, most),
+    own: within(chosen, widest),
     most,
     set: (width, keep) => {
-      const next = within(width, most);
+      const next = within(width, widest);
       setChosen(next);
       if (keep) browserKept.keep(NAME, String(next));
     },
@@ -71,9 +78,9 @@ export function sidebarWidth([chosen, setChosen]: Choice, page: number, beside =
 /** The handle on the menu's right edge. */
 export function SidebarEdge({ sidebar }: { readonly sidebar: SidebarWidth }) {
   const t = useT();
-  const { width, most, set, reset } = sidebar;
+  const { width, own, most, set, reset } = sidebar;
   const drag = useEdgeDrag({
-    width,
+    width: own,
     onMove: (from, dx) => {
       set(from + dx, false);
       return from + dx;
@@ -92,8 +99,8 @@ export function SidebarEdge({ sidebar }: { readonly sidebar: SidebarWidth }) {
       least={SIDEBAR_LEAST}
       most={most}
       now={width}
-      less={width - STEP}
-      more={width + STEP}
+      less={own - STEP}
+      more={own + STEP}
       onKey={(to) => {
         set(to, true);
       }}

@@ -6,11 +6,13 @@
 import { afterEach, expect, test } from "vitest";
 import { SIDEBAR_LEAST } from "../app/SidebarEdge.tsx";
 import { browserKept } from "../kept.ts";
+import { paneOf } from "../list/reach.ts";
 import { panelLayout } from "./Panel.tsx";
 import { LIST_LEAST, PANEL_LEAST, readPanel } from "./state.ts";
 
 afterEach(() => {
   localStorage.clear();
+  document.body.replaceChildren();
 });
 
 test("[A7.3.12.panel.web.kept] what was kept for a space is read by its shape: a tab of a kind the panel does not hold goes, one tab per reference, the shown one among them, as many as were kept", () => {
@@ -94,4 +96,18 @@ test("[A7.3.12.panel.web.half] with no share kept the panel and the list each ta
     const { width } = panelLayout(open, page, 260, share);
     expect(width / (page - 260)).toBeCloseTo(share, 2);
   }
+});
+
+test("[A7.3.12.panel.web.pane] a key pressed on the panel's tabs goes to the shown tab's pane wherever the row of tabs stands, and one pressed elsewhere to the main view", () => {
+  document.body.innerHTML = `
+    <header><div data-part="panel-tabs"><button id="outside">Measure</button></div></header>
+    <main id="main"><button id="listed">Row</button></main>
+    <aside data-panel="beside">
+      <div data-part="panel-tabs"><button id="inside">Measure</button></div>
+      <div data-pane id="pane"></div>
+    </aside>`;
+  const pane = document.getElementById("pane");
+  expect(paneOf(document.getElementById("outside"))).toBe(pane);
+  expect(paneOf(document.getElementById("inside"))).toBe(pane);
+  expect(paneOf(document.getElementById("listed"))).toBe(document.getElementById("main"));
 });
