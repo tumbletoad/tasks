@@ -331,8 +331,7 @@ export function Shell({ space }: { readonly space: string }) {
             askField({ kind: action });
           });
         } else askField({ kind: action });
-      }
-      else if (action === "sheet") setSheet(true);
+      } else if (action === "sheet") setSheet(true);
       else if (action === "side-menu") toggleSideMenu();
       // The window has no browser to go back: a browser tab's own keys do it there.
       else if (action === "back" && desktop !== undefined) history.back();
