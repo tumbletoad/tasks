@@ -76,10 +76,16 @@ describe("[A5.3.4.day.one-rule] the page's day follows the rule an agent's statu
     expect(today["week"]).toEqual(DAY_WEEK);
   });
 
-  test("the sidebar counts each task once: the Inbox by its flag, else its status", () => {
+  test("the side menu counts each task in New by its flag, else in its status's list", () => {
     const { inbox, statuses } = DAY_COUNTS;
-    // A status of the space's own has no view: the sidebar lists and counts it in Open.
-    expect(viewCounts(rows)).toEqual({ ...statuses, inbox, open: statuses.open + statuses.inbox });
+    // A status of the space's own has no list: the side menu lists and counts it in Open.
+    expect(viewCounts(rows)).toEqual({
+      ...statuses,
+      open: statuses.open + statuses.inbox,
+      new: inbox,
+      inbox: inbox + statuses.review,
+      all: rows.length,
+    });
   });
 
   test("the row is starred where the digest says focus", () => {

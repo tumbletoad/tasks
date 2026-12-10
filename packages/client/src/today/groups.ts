@@ -1,7 +1,7 @@
 // The open tasks by area and project (the area view's grouping, for the whole space): a pure function of
 // the live rows, so every order is a unit test.
 //
-// - Inbox first: quick captures and tasks without an area that wait for triage, newest first.
+// - New first: quick captures and tasks without an area that wait to be sorted, newest first.
 // - Then each area with open tasks, in the space's order, with its colour slot (a stored
 //   slot when the area has one, else its place in the order, so a theme switch keeps the mapping).
 //   Inside an area, the tasks without a project, then each project that holds tasks, at any
@@ -19,20 +19,20 @@ interface Section {
   readonly tasks: readonly TaskRow[];
 }
 
-/** The key of the one heading these groupings name: each app maps it to its own words. */
-type GroupLabel = "group.nobody";
+/** The keys of the headings these groupings name: each app maps them to its own words. */
+type GroupLabel = "group.nobody" | "nav.new" | "nav.review";
 
 /** A list's group. `Label` is the keys its heading may take: an app's own groups add theirs. */
 export interface Group<Label extends string = GroupLabel> {
   readonly key: string;
   /**
    * `section`: one of Today's sections, a small muted heading and no dot. `label`: the
-   * same small heading with its own text (a person in Blocked, a month in Completed). `flat`: no
-   * heading at all (Inbox, Review, the area view, whose sidebar item names it). `project`: a
-   * project under the one on screen, its heading opening it.
+   * same small heading with its own text (a person in Blocked, a month in Completed, New and Review
+   * in the Inbox). `flat`: no heading at all (New, Review, the area view, whose side menu item names
+   * it). `project`: a project under the one on screen, its heading opening it.
    */
-  readonly kind: "inbox" | "area" | "loose" | "section" | "label" | "flat" | "project";
-  /** The area's title (inbox and loose groups take theirs from the messages). */
+  readonly kind: "new" | "area" | "loose" | "section" | "label" | "flat" | "project";
+  /** The area's title (new and loose groups take theirs from the messages). */
   readonly title?: string;
   /** A project group's project: the heading opens it. */
   readonly node?: string;
@@ -169,13 +169,13 @@ export function sidebarTree(nodes: Nodes): {
 }
 
 export function groupTasks(tasks: Iterable<TaskRow>, nodes: Nodes): Group[] {
-  const inbox: TaskRow[] = [];
+  const fresh: TaskRow[] = [];
   const loose: TaskRow[] = [];
   const inArea = new Map<string, TaskRow[]>();
   for (const task of tasks) {
     const area = trail(nodes, task.parent)[0];
     if (area === undefined) {
-      (task.inbox ? inbox : loose).push(task);
+      (task.inbox ? fresh : loose).push(task);
       continue;
     }
     const list = inArea.get(area.id) ?? [];
@@ -183,11 +183,11 @@ export function groupTasks(tasks: Iterable<TaskRow>, nodes: Nodes): Group[] {
     inArea.set(area.id, list);
   }
   const groups: Group[] = [];
-  if (inbox.length > 0) {
+  if (fresh.length > 0) {
     groups.push({
-      key: "inbox",
-      kind: "inbox",
-      sections: [{ key: "inbox", tasks: inbox.sort(newestFirst) }],
+      key: "new",
+      kind: "new",
+      sections: [{ key: "new", tasks: fresh.sort(newestFirst) }],
     });
   }
   topLevel(nodes).forEach((area, index) => {
@@ -228,7 +228,7 @@ export function groupTasks(tasks: Iterable<TaskRow>, nodes: Nodes): Group[] {
 /** How a view groups the tasks it holds: the list hands it the view's rows and the space's tree. */
 export type GroupTasks = (tasks: Iterable<TaskRow>, nodes: Nodes) => Group[];
 
-/** One list without a heading, newest first (Inbox and Review). */
+/** One list without a heading, newest first (New and Review). */
 export const flatGroups: GroupTasks = (tasks) => {
   const list = [...tasks].sort(newestFirst);
   return list.length === 0

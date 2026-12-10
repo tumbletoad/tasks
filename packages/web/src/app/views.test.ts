@@ -4,8 +4,8 @@ import { areaNode, projectNode, TEST_SPACE, treeOf } from "@ttasks/client/test/n
 import { landingSpace, notOpen, type SpaceList } from "./spaces.ts";
 import {
   COUNTED,
-  countedViewOf,
   groupCounts,
+  MENU,
   sidebarEntries,
   underFilter,
   viewCounts,
@@ -47,20 +47,25 @@ const TASKS: TaskRow[] = [
   task({ status: "someday" }),
 ];
 
-describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
-  test("the status views and the Inbox are disjoint, and their counts add up", () => {
-    const counts = viewCounts(TASKS);
-    // A status of the space's own without a view ("someday") is in Open.
-    expect(counts).toEqual({ inbox: 2, open: 3, blocked: 1, review: 1, backlog: 1 });
-    // A task in the Inbox appears in no status view until triaged.
-    for (const t of TASKS) {
-      const holders = COUNTED.filter((view) => viewFilter(view)?.(t) === true);
-      expect(holders.length, t.ref).toBeLessThanOrEqual(1);
-      expect(holders[0]).toBe(countedViewOf(t));
-    }
-    // Every open task is in exactly one view.
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    expect(total).toBe(TASKS.length);
+describe("[A5.3.3.web.views] the side menu's views and counts", () => {
+  test("each list holds what its one rule says: Inbox what is new or in Review, All everything", () => {
+    const holding = Object.fromEntries(
+      COUNTED.map((view) => [view, TASKS.filter((t) => viewFilter(view)?.(t) === true)]),
+    );
+    const refs = (list: TaskRow[] | undefined) => (list ?? []).map((t) => t.ref);
+    const [newOpen, newBlocked, open1, open2, blocked, review, backlog, someday] = refs(TASKS);
+    expect(refs(holding["new"])).toEqual([newOpen, newBlocked]);
+    expect(refs(holding["inbox"])).toEqual([newOpen, newBlocked, review]);
+    expect(refs(holding["all"])).toEqual(refs(TASKS));
+    // A new task is in no status list until it is sorted; a status of the space's own is in Open.
+    expect(refs(holding["open"])).toEqual([open1, open2, someday]);
+    expect(refs(holding["blocked"])).toEqual([blocked]);
+    expect(refs(holding["review"])).toEqual([review]);
+    expect(refs(holding["backlog"])).toEqual([backlog]);
+    // Each list counts what it lists.
+    expect(viewCounts(TASKS)).toEqual(
+      Object.fromEntries(COUNTED.map((view) => [view, holding[view]?.length])),
+    );
   });
 
   test("Today has sections, not a filter; Completed, Agents, Activity, the Library and the Trash read what the live rows do not hold", () => {
@@ -71,20 +76,15 @@ describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
     expect(viewFilter("activity")).toBeUndefined();
     expect(viewFilter("library")).toBeUndefined();
     expect(viewFilter("trash")).toBeUndefined();
-    expect(VIEWS).toEqual([
-      "today",
-      "inbox",
-      "open",
-      "blocked",
-      "review",
-      "backlog",
-      "routines",
-      "completed",
-      "agents",
-      "activity",
-      "library",
-      "trash",
-    ]);
+  });
+
+  test("the menu: Today, Inbox and Open; the other lists under More; then the pages that are not lists", () => {
+    expect(MENU).toEqual({
+      top: ["today", "inbox", "open"],
+      more: ["all", "new", "review", "blocked", "backlog", "completed", "trash"],
+      pages: ["routines", "agents", "activity", "library"],
+    });
+    expect(VIEWS).toEqual([...MENU.top, ...MENU.more, ...MENU.pages]);
   });
 
   test("an area view holds every status of its area, a project view its project", () => {
@@ -118,15 +118,17 @@ describe("[A5.3.3.web.views] the sidebar's views and counts", () => {
       today: { empty: false },
       inbox: { count: 2, empty: false },
       open: { count: 3, empty: false },
-      blocked: { count: 1, empty: false },
+      all: { count: 7, empty: false },
+      new: { count: 2, empty: false },
       review: { count: 0, empty: true },
+      blocked: { count: 1, empty: false },
       backlog: { count: 1, empty: false },
-      routines: { empty: false },
       completed: { empty: false },
+      trash: { empty: false },
+      routines: { empty: false },
       agents: { empty: false },
       activity: { empty: false },
       library: { empty: false },
-      trash: { empty: false },
     });
     // A space with nothing in it: still every entry, in the same order.
     expect([...sidebarEntries(viewCounts([])).keys()]).toEqual(VIEWS);

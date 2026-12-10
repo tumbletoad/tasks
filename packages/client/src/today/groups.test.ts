@@ -43,7 +43,7 @@ const titles = (groups: ReturnType<typeof groupTasks>) =>
   ]);
 
 describe("[A5.3.5.web.groups] open tasks by area and project", () => {
-  test("Inbox first, areas in order with their projects, tasks without an area last", () => {
+  test("New first, areas in order with their projects, tasks without an area last", () => {
     const tasks = [
       task({ title: "Captured first", inbox: true }),
       task({ title: "Captured second", inbox: true }),
@@ -54,7 +54,7 @@ describe("[A5.3.5.web.groups] open tasks by area and project", () => {
       task({ title: "Mow", parent: "a_home" }),
     ];
     expect(titles(groupTasks(tasks, treeOf(lumen, home, empty, portal, sync)))).toEqual([
-      ["inbox", undefined, [[undefined, ["Captured second", "Captured first"]]]],
+      ["new", undefined, [[undefined, ["Captured second", "Captured first"]]]],
       ["area", "Home", [[undefined, ["Mow"]]]],
       [
         "area",
@@ -82,7 +82,7 @@ describe("[A5.3.5.web.groups] open tasks by area and project", () => {
     expect(shown.sort()).toEqual(tasks.map((t) => t.title).sort());
     const homeGroup = groups.find((g) => g.title === "Home");
     expect(homeGroup?.sections[0]?.tasks.map((t) => t.title)).toEqual(["Now", "Waits", "Later"]);
-    expect(groups[0]?.kind).toBe("inbox");
+    expect(groups[0]?.kind).toBe("new");
     expect(groups.at(-1)?.sections[0]?.tasks.map((t) => t.title)).toEqual(["Unknown project"]);
   });
 

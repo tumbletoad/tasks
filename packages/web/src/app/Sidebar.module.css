@@ -28,9 +28,38 @@
   list-style: none;
 }
 
-/* The projects, after a gap. */
+/* The pages that are not lists, after a quiet gap; the projects after a wider one. */
+.list[data-group="pages"] {
+  margin-block-start: 14px;
+}
+
 .list[data-group="projects"] {
   margin-block-start: 20px;
+}
+
+/* More's lists, a step in under it, unfolding from its line (motion.ts). */
+.more > .list {
+  margin-block-start: 2px;
+  padding-inline-start: 16px;
+  transform-origin: top;
+}
+
+.more > .item svg {
+  transition: transform var(--k-quick) var(--k-quick-ease);
+}
+
+.more[data-folded="true"] > .item svg {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .more[data-folded="true"] > .item svg {
+  transform: rotate(90deg);
+}
+
+/* Closed, More holds the list on screen: the way back to it. */
+.more > .item[data-within="true"] {
+  background: var(--k-raised);
+  color: var(--k-text);
 }
 
 .item {
@@ -118,7 +147,7 @@
 }
 
 /* Counts that ask for a look: what waits to be sorted, and what an agent asks. */
-.item:is([data-view="inbox"], [data-view="review"]) .count {
+.item:is([data-view="inbox"], [data-view="new"], [data-view="review"]) .count {
   color: var(--k-text-2);
   font-weight: 600;
 }

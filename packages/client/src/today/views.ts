@@ -1,12 +1,10 @@
-// The views of the sidebar as pure functions of the live rows, so membership and
-// the counts are unit tests. Today's numbers are `dayNumbersOf`, its sections `todayOf`; each status
-// view's grouping is `VIEW_LIST`.
+// The views of the side menu as pure functions of the live rows, so membership and the counts are
+// unit tests. Today's numbers are `dayNumbersOf`, its sections `todayOf`; each list's grouping is
+// `VIEW_LIST`.
 //
-// - Status views are disjoint: Inbox holds the tasks with the inbox flag, and Open, Blocked,
-//   Review and Backlog hold the other active tasks by status (Open also a status with no view of
-//   its own). So the counts add up, and every open task is in one view.
-// - Counts appear on Inbox, Open, Blocked, Review and Backlog only, and only in the sidebar.
-// - Every view is always in the sidebar, in its fixed place, whatever it holds.
+// - The lists of open tasks each hold what one rule says (`holds`). A task's kind is New by its
+//   flag, else its status: Open, Review, Blocked and Backlog (Open also a status with no list of
+//   its own). The Inbox holds what is New or in Review, All every open task.
 // - Completed, Agents, Activity and the Trash read data the live store does not hold (completed and
 //   removed tasks are never in it): Completed and the Trash are paged queries, Agents the tab's
 //   change log, Activity the service's lines of what agents did.
@@ -15,7 +13,7 @@
 // maps them to its own.
 import { routineWait, type AgentChange, type RoutineRow, type TaskRow } from "../store/rows.ts";
 import { isUnder, trail, type Nodes } from "../store/tree.ts";
-import { flatGroups, groupTasks, personGroups, type GroupTasks } from "./groups.ts";
+import { flatGroups, groupTasks, personGroups, type Group, type GroupTasks } from "./groups.ts";
 import {
   byDue,
   byText,
@@ -29,33 +27,45 @@ import {
   priorityOf,
 } from "@ttasks/contracts/day";
 import type { Clock } from "./dates.ts";
+import { DEFAULT_STATUSES } from "@ttasks/contracts/preferences";
 
-export const VIEWS = [
-  "today",
-  "inbox",
-  "open",
-  "blocked",
-  "review",
-  "backlog",
-  "routines",
-  "completed",
-  "agents",
-  "activity",
-  "library",
-  "trash",
-] as const;
+/** The status lists, in the order of the statuses. */
+const STATUS_VIEWS = DEFAULT_STATUSES;
+type StatusView = (typeof STATUS_VIEWS)[number];
+
+/**
+ * The side menu's pages: the lists used all day, then More with the other lists, then the pages
+ * that are not lists of tasks.
+ */
+export const MENU = {
+  top: ["today", "inbox", "open"],
+  more: [
+    "all",
+    "new",
+    ...STATUS_VIEWS.filter((view): view is Exclude<StatusView, "open"> => view !== "open"),
+    "completed",
+    "trash",
+  ],
+  pages: ["routines", "agents", "activity", "library"],
+} as const;
+
+/** Every view, in the side menu's order. */
+export const VIEWS = [...MENU.top, ...MENU.more, ...MENU.pages] as const;
 export type View = (typeof VIEWS)[number];
 
 /** The landing view of a space: Today, a preference later. */
 export const LANDING: View = "today";
 
-export const COUNTED = ["inbox", "open", "blocked", "review", "backlog"] as const;
+/** The lists of open tasks: each is a filter of the live rows, and shows its count. */
+export const COUNTED = ["inbox", "all", "new", ...STATUS_VIEWS] as const;
 export type CountedView = (typeof COUNTED)[number];
 
 export const VIEW_LABEL: { readonly [V in View]: `nav.${V}` } = {
   today: "nav.today",
   inbox: "nav.inbox",
   open: "nav.open",
+  all: "nav.all",
+  new: "nav.new",
   blocked: "nav.blocked",
   review: "nav.review",
   backlog: "nav.backlog",
@@ -74,39 +84,47 @@ export const isCounted = (view: View): view is CountedView =>
   (COUNTED as readonly string[]).includes(view);
 
 /**
- * The counted view a task belongs to: Inbox by its flag, else its status. A status of the space's
- * own that has no view of its own is listed and counted in Open, so no open task is in no view.
+ * A task's kind: New by its flag, else its status's list. A status of the space's own that has no
+ * list of its own is Open, so no open task is in no list.
  */
-export function countedViewOf(task: TaskRow): CountedView {
+function kindOf(task: TaskRow): "new" | StatusView {
   const status = countedStatus(task);
-  return status === null ? "inbox" : (STATUS_VIEWS.find((view) => view === status) ?? "open");
+  return status === null ? "new" : (STATUS_VIEWS.find((view) => view === status) ?? "open");
 }
 
-/** The views of the default statuses (`tasks.statuses`: open, blocked, review, backlog). */
-const STATUS_VIEWS = ["open", "blocked", "review", "backlog"] as const;
+/** Whether a list holds a task: the one rule of each list. */
+export function holds(view: CountedView, task: TaskRow): boolean {
+  switch (view) {
+    case "all":
+      return true;
+    case "inbox": {
+      const kind = kindOf(task);
+      return kind === "new" || kind === "review";
+    }
+    default:
+      return kindOf(task) === view;
+  }
+}
 
-/** The sidebar's counts, from the open tasks. */
+/** The side menu's counts, from the open tasks. */
 export function viewCounts(tasks: Iterable<TaskRow>): Readonly<Record<CountedView, number>> {
-  const counts: Record<CountedView, number> = {
-    inbox: 0,
-    open: 0,
-    blocked: 0,
-    review: 0,
-    backlog: 0,
-  };
+  const counts = Object.fromEntries(COUNTED.map((view) => [view, 0])) as Record<
+    CountedView,
+    number
+  >;
   for (const task of tasks) {
-    counts[countedViewOf(task)] += 1;
+    for (const view of COUNTED) if (holds(view, task)) counts[view] += 1;
   }
   return counts;
 }
 
 /**
- * What a status view's content area lists: the tasks it holds. Undefined for a view whose list is
- * not a filter of the open tasks: Today has sections (`todayOf`), Completed and Agents read data
- * the live store does not hold.
+ * What a list's content area lists: the tasks it holds. Undefined for a view whose list is not a
+ * filter of the open tasks: Today has sections (`todayOf`), Completed and Agents read data the live
+ * store does not hold.
  */
 export function viewFilter(view: View): ((task: TaskRow) => boolean) | undefined {
-  if (isCounted(view)) return (task) => countedViewOf(task) === view;
+  if (isCounted(view)) return (task) => holds(view, task);
   return undefined;
 }
 
@@ -132,9 +150,8 @@ export interface SidebarEntry {
 }
 
 /**
- * Every view's entry, always all of them in `VIEWS` order: people find these by position, so no
- * state adds, removes or moves one. Without counts (no snapshot yet) no entry claims a number or
- * emptiness it does not know.
+ * Every view's entry, in `VIEWS` order, whatever it holds: people find these by position. Without
+ * counts (no snapshot yet) no entry claims a number or emptiness it does not know.
  */
 export function sidebarEntries(
   counts: Readonly<Record<CountedView, number>> | undefined,
@@ -152,14 +169,14 @@ export function sidebarEntries(
 export type Grouping =
   /** One flat list, or Today's sections: no fact is stated. */
   | "flat"
-  /** Area headings, then project labels (Open, Backlog, the skeleton's lists). */
+  /** Area headings, then project labels (All, Open, Backlog, the skeleton's lists). */
   | "area"
   /** Project labels inside one area (the area view). */
   | "project"
   /** Person labels (Blocked). */
   | "person";
 
-/** How a status view lists what it holds, and the line it shows when it holds nothing. */
+/** How a list shows what it holds, and the line it shows when it holds nothing. */
 export interface ViewList {
   /** What the grouping states, so the rows leave it out. */
   readonly grouping: Grouping;
@@ -168,12 +185,33 @@ export interface ViewList {
   readonly empty: `view.empty.${CountedView}`;
 }
 
+/**
+ * The Inbox: what is New, then what waits in Review, each newest first under its list's name, so a
+ * person sees which rows wait to be sorted and which wait for their look.
+ */
+export const inboxGroups: GroupTasks = (tasks, nodes) => {
+  const list = [...tasks];
+  return (["new", "review"] as const).flatMap((kind): Group[] =>
+    flatGroups(
+      list.filter((task) => kindOf(task) === kind),
+      nodes,
+    ).map((group) => ({
+      key: kind,
+      kind: "label",
+      label: VIEW_LABEL[kind],
+      sections: group.sections.map((section) => ({ ...section, key: kind })),
+    })),
+  );
+};
+
 export const VIEW_LIST: Readonly<Record<CountedView, ViewList>> = {
-  // Flat, newest first: quick captures wait here for triage.
-  inbox: { grouping: "flat", group: flatGroups, empty: "view.empty.inbox" },
-  // Area headings, then project labels.
+  inbox: { grouping: "flat", group: inboxGroups, empty: "view.empty.inbox" },
+  // As Open: area headings, then project labels.
+  all: { grouping: "area", group: groupTasks, empty: "view.empty.all" },
+  // Flat, newest first: quick captures wait here to be sorted.
+  new: { grouping: "flat", group: flatGroups, empty: "view.empty.new" },
   open: { grouping: "area", group: groupTasks, empty: "view.empty.open" },
-  // By the person waited on, who is the group's heading.
+  // By who or what blocks it, the group's heading.
   blocked: { grouping: "person", group: personGroups, empty: "view.empty.blocked" },
   // Flat, newest first.
   review: { grouping: "flat", group: flatGroups, empty: "view.empty.review" },
@@ -307,7 +345,7 @@ export function dayNumbersOf(
     const due = dueDayOf(task, clock);
     if (due !== undefined && due < clock.today) late += 1;
     else if (due === clock.today) dueToday += 1;
-    if (countedViewOf(task) === "blocked") blocked += 1;
+    if (holds("blocked", task)) blocked += 1;
   }
   return { late, lateRoutines, dueToday, dueRoutines, blocked };
 }

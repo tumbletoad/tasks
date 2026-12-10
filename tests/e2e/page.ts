@@ -139,6 +139,13 @@ export async function showsSpace(page: Page, name: string): Promise<void> {
   });
 }
 
+/** Opens More in a side menu, where the lists a person needs less often stand, unless it is open. */
+export async function showMore(menu: Locator): Promise<void> {
+  const more = menu.locator('[data-part="more"]');
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+}
+
 /** A task's window over the view, by the task's reference: there is one at a time. */
 export function taskWindow(page: Page, ref: string): Locator {
   return page.locator(`[data-part="window-dialog"][data-ref="${ref}"]`);
