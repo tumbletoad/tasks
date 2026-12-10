@@ -461,6 +461,7 @@ A3.5.search.parser
 A3.5.search.query
 A3.5.search.ranking
 A3.5.search.some-words
+A3.5.search.steps
 A3.answers.absent
 A3.answers.as-of
 A3.answers.delete-base
@@ -852,6 +853,7 @@ A5.trash.web.card
 A5.trash.web.unsent
 A5.tree.client.tree
 A5.tree.http.feed
+A5.tree.http.feed.steps
 A5.web.actor-names
 A5.web.desktop-token
 A5.web.motion.others
