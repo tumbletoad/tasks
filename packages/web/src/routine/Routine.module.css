@@ -131,6 +131,12 @@
   flex-basis: 100%;
 }
 
+/* The words fill the line and the pen stands at its end, as a task's description has it. */
+.said {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .brief {
   display: flex;
   flex-wrap: wrap;
@@ -313,7 +319,7 @@
   margin-top: 20px;
 }
 
-/* Routines among task rows (Today, Completed): their rows line up with the tasks', under a quiet
+/* Routines among task rows (Today, Completed, a project's screen): their rows line up with the tasks', under a quiet
    line like Focus's. */
 .aligned {
   padding-inline-start: 20px;

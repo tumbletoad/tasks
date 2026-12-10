@@ -64,10 +64,3 @@
   color: var(--k-muted);
   font-size: 0.875rem;
 }
-
-@media (max-width: 599px) {
-  .pages > ul,
-  .rest {
-    padding: 0 16px;
-  }
-}

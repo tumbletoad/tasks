@@ -9,15 +9,15 @@ import { useCallback, type ReactNode } from "react";
 import { IntlProvider, useIntl } from "react-intl";
 import { CLI_NAME, MONITOR_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import en from "./en.json" with { type: "json" };
+import { SOURCE_LOCALE } from "./locale.ts";
+
+export { SOURCE_LOCALE };
 
 /** The catalogue's message IDs. */
 export type MessageId = keyof typeof en;
 
 /** The values a message takes. */
 export type Values = Readonly<Record<string, string | number>>;
-
-/** The source locale. Translations join as `<locale>.json` beside it. */
-export const SOURCE_LOCALE = "en";
 
 export const CATALOGUE: Readonly<Record<MessageId, string>> = en;
 

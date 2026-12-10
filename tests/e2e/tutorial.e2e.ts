@@ -197,6 +197,8 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     await page.keyboard.press("Enter");
     const updates = window.getByRole("list", { name: named(windowStep, "Updates") });
     await expect(updates).toContainText("My first note");
+    // The person reads the name the step gives over the window's lines, after the step's own words.
+    await expect(window.getByText("Updates", { exact: true }).last()).toBeVisible();
     await pictures(page, fresh, "tutorial-step");
     await page.keyboard.press("Escape");
 
@@ -345,7 +347,7 @@ test.describe("[S7.tutorial.e2e] The tutorial is advised at the first opening, a
     // The way back to the person's own space, and the tutorial closed there.
     await closed(await fromStep(page, TUTORIAL_LAST.title), TUTORIAL_LAST.title);
     await spaceSwitcher(page, TUTORIAL_SPACE).click();
-    const list = page.getByRole("dialog", { name: "Spaces on this machine" });
+    const list = page.getByRole("dialog", { name: "Spaces on this computer" });
     await list.getByRole("link", { name: /^Work/u }).click();
     await showsSpace(page, "Work");
     await spaceSwitcher(page, "Work").click();

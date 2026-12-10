@@ -789,11 +789,11 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
 
   test("the first line says who made the task and when: the person, an agent by its name, or the import", () => {
     render([], [], undefined, { changes: [change("created", "user", 0)] });
-    expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
+    expect(lines()).toEqual([["You", "created this task", "12 Nov"]]);
     render([], [], undefined, { changes: [change("created", "agent:claude:se_1", 0)] });
-    expect(lines()).toEqual([["Claude Code · work", "created this task", "Nov 12"]]);
+    expect(lines()).toEqual([["Claude Code · work", "created this task", "12 Nov"]]);
     render([], [], undefined, { changes: [change("created", "import", 0)] });
-    expect(lines()).toEqual([["Import", "created this task", "Nov 12"]]);
+    expect(lines()).toEqual([["Import", "created this task", "12 Nov"]]);
   });
 
   test("one actor's changes with nothing between them are one line at the last time; a note between keeps them apart", () => {
@@ -817,14 +817,14 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
       "change",
     ]);
     expect(lines()).toEqual([
-      ["Claude Code · work", "created this task", "Nov 12"],
-      ["Claude Code · work", "changed the brief and the description and added 2 sources", "Nov 12"],
+      ["Claude Code · work", "created this task", "12 Nov"],
+      ["Claude Code · work", "changed the brief and the description and added 2 sources", "12 Nov"],
       [
         "You",
-        "changed the title, added the page Request rules, and moved it from Home to Lumen",
-        "Nov 12",
+        "changed the title, added the page Request rules and moved it from Home to Lumen",
+        "12 Nov",
       ],
-      ["Claude Code · work", "changed the brief", "Nov 12"],
+      ["Claude Code · work", "changed the brief", "12 Nov"],
     ]);
     const merged = entries()[1]?.querySelector("time")?.getAttribute("datetime");
     expect(merged).toBe(new Date(AT + 3 * 60_000).toISOString());
@@ -838,17 +838,17 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
     ];
     render([], [], undefined, { changes: there });
     expect(lines()).toEqual([
-      ["You", "created this task", "Nov 12"],
-      ["You", "moved it from Home to Garden", "Nov 12"],
+      ["You", "created this task", "12 Nov"],
+      ["You", "moved it from Home to Garden", "12 Nov"],
     ]);
     const back = [...there.slice(0, 2), change("moved", "user", 2, "Lumen", "Home")];
     render([], [], undefined, { changes: back });
-    expect(lines()).toEqual([["You", "created this task", "Nov 12"]]);
+    expect(lines()).toEqual([["You", "created this task", "12 Nov"]]);
     // A note between two moves keeps them apart: each says its own.
     render([note("n1", "Fixture note", [], AT + 90_000)], [], undefined, { changes: there });
     expect(lines().slice(1)).toEqual([
-      ["You", "moved it from Home to Lumen", "Nov 12"],
-      ["You", "moved it from Lumen to Garden", "Nov 12"],
+      ["You", "moved it from Home to Lumen", "12 Nov"],
+      ["You", "moved it from Lumen to Garden", "12 Nov"],
     ]);
   });
 
@@ -864,7 +864,7 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
     // that reaches back to it, and the two changes after it are one line, before and after.
     render(read, [], undefined, { changes, partial: true, readSince: AT + 5 * 60_000 });
     expect(entries().map((e) => e.dataset["entry"])).toEqual(["note", "change"]);
-    expect(lines()).toEqual([["You", "changed the title and the brief", "Nov 12"]]);
+    expect(lines()).toEqual([["You", "changed the title and the brief", "12 Nov"]]);
     render(read, [], undefined, { changes, partial: false });
     expect(entries().map((e) => e.dataset["entry"])).toEqual([
       "change",
@@ -872,6 +872,44 @@ describe("[A5.task.changes.web.thread] small lines say who made the task and who
       "note",
       "change",
     ]);
-    expect(lines().at(-1)).toEqual(["You", "changed the title and the brief", "Nov 12"]);
+    expect(lines().at(-1)).toEqual(["You", "changed the title and the brief", "12 Nov"]);
+  });
+});
+
+describe("[A5.task.thread.web.name] a reader hears Updates once, with entries or without", () => {
+  /** What a screen reader takes as the name Updates: visible words outside aria-hidden, and names. */
+  const heard = () =>
+    [...host.querySelectorAll<HTMLElement>("*")].filter(
+      (element) =>
+        element.getAttribute("aria-label") === "Updates" ||
+        (element.closest("[aria-hidden='true']") === null &&
+          [...element.childNodes].some(
+            (child) => child.nodeType === 3 && child.textContent === "Updates",
+          )),
+    ).length;
+
+  test("an empty thread, one whose runs could not be read, and one with entries each say it once", () => {
+    render([], []);
+    expect(host.textContent).toContain("Nothing logged yet.");
+    expect(heard()).toBe(1);
+    act(() => {
+      root?.render(
+        <I18n>
+          <Thread
+            notes={[]}
+            log={[]}
+            receipts={[]}
+            instances={[CLAUDE]}
+            partial={false}
+            runsFailed
+          />
+        </I18n>,
+      );
+    });
+    expect(host.querySelector("[data-part='runs-failed']")).not.toBeNull();
+    expect(heard()).toBe(1);
+    render([note("n1", "Check the clinic export first", [])], []);
+    expect(host.querySelector("ol")?.getAttribute("aria-label")).toBe("Updates");
+    expect(heard()).toBe(1);
   });
 });

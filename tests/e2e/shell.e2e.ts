@@ -27,7 +27,7 @@ const THEME_KEY = `${PRODUCT_ID}.theme`;
 
 /** The top field at rest: it searches, and holds no draft. */
 const field = (page: Page) => page.getByRole("textbox", { name: "Search" });
-const spaces = (page: Page) => page.getByRole("dialog", { name: "Spaces on this machine" });
+const spaces = (page: Page) => page.getByRole("dialog", { name: "Spaces on this computer" });
 
 /** Chooses a theme the way a person does: a press on its label (the radio itself is hidden). */
 /** The service's answer to the page's choice of `theme`. */
@@ -520,7 +520,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     const lead = page.locator('[data-part="waiting"]');
     await expect(lead).toHaveAttribute("data-why", "needs_recovery");
     await expect(
-      lead.getByRole("heading", { name: "A space on this machine is not open" }),
+      lead.getByRole("heading", { name: "A space on this computer is not open" }),
     ).toBeVisible();
     await expect(lead).toContainText(NEEDS_RECOVERY);
     await expect(lead.getByRole("button", { name: "Recover" })).toBeEnabled();
@@ -577,7 +577,7 @@ test.describe("[A5.3.3.e2e.not-open] A space that is not open says why and what 
     for (const name of ["Shared List", "Café"]) {
       await signIn(page, world, `/s/${name}/task/M-1`);
       await expect(page.locator('[data-part="unknown-space"]')).toHaveText(
-        "This link names a space this machine does not have, so no space was opened.",
+        "This link names a space this computer does not have, so no space was opened.",
       );
       await expect(page).toHaveURL(/\/s\/unknown$/);
     }

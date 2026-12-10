@@ -665,7 +665,7 @@ describe("[A3.3.13.setup.ready-env] each home's check runs in the environment a 
       const w = world("ready-env");
       mkdirSync(join(w.home, ".claude"), { recursive: true });
       const input = await inputOf(w);
-      const home = only(await survey(input), "claude-code").home;
+      const home = only(await survey(input), "claude-code");
       // The stand-in refuses to run without FAKE_AGENT_HOME, which the allow-list does not pass on.
       const [own] = await homesReadiness(input, [home]);
       const [service] = await homesReadiness({ ...input, envKind: "service" }, [home]);

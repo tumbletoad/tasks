@@ -163,12 +163,6 @@ a.name:hover {
   background: var(--k-line);
 }
 
-@media (max-width: 599px) {
-  .label {
-    padding-inline-start: 16px;
-  }
-}
-
 /* A heading's one action (the Trash's "Restore these"): a quiet button after its name. */
 .act {
   flex: none;

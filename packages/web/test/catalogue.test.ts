@@ -6,10 +6,10 @@ import { createIntl } from "react-intl";
 import { describe, expect, test } from "vitest";
 import { CLI_NAME, MONITOR_NAME, PRODUCT_NAME } from "@ttasks/brand";
 import en from "../src/i18n/en.json" with { type: "json" };
+import { SOURCE_LOCALE } from "../src/i18n/locale.ts";
 
 // As intl.tsx gives them to every message (the page's module is JSX, outside this project).
 const CATALOGUE: Readonly<Record<string, string>> = en;
-const SOURCE_LOCALE = "en";
 const BRAND_VALUES = {
   product: PRODUCT_NAME,
   cli: CLI_NAME,
@@ -291,5 +291,31 @@ describe("[A5.3.23.web.catalogue] the page's message catalogue", () => {
     expect(spellsName("{count, plural, one {# task} other {# tasks}} updated by {actor}")).toBe(
       false,
     );
+  });
+
+  test("[A5.3.23.web.catalogue.dates] a date the locale formats whole reads in the order the catalogue gives its parts", () => {
+    const intl = createIntl({ locale: SOURCE_LOCALE, messages: CATALOGUE });
+    const day = Date.UTC(2026, 11, 11, 12);
+    const format = (options: Intl.DateTimeFormatOptions) =>
+      intl.formatDate(day, { ...options, timeZone: "UTC" });
+    const parts = {
+      weekday: format({ weekday: "short" }),
+      day: 11,
+      month: format({ month: "short" }),
+    };
+    expect(format({ weekday: "short", day: "numeric", month: "short" })).toBe(
+      intl.formatMessage({ id: "row.fullDate" }, parts),
+    );
+    expect(format({ day: "numeric", month: "short" })).toBe(
+      intl.formatMessage({ id: "row.date" }, parts),
+    );
+    expect(intl.formatTime(day, { timeStyle: "short", timeZone: "UTC" })).toBe("12:00");
+  });
+
+  test("[A5.3.23.web.catalogue.computer] the page calls the person's computer by one name", () => {
+    const machine = Object.entries(CATALOGUE).filter(([, text]) =>
+      /\bmachines?\b(?!\.toml)/i.test(text.replace(/\{[a-z]+\}|\bmachine(?:_[a-z]+)? \{/g, "")),
+    );
+    expect(machine).toEqual([]);
   });
 });

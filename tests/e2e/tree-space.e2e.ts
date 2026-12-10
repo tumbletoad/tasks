@@ -5,7 +5,7 @@
 // a check-off and its Undo, search, the Library and a page, a project's brief changed with its pen,
 // Open and Copy on a row and a card, a project's folder pill, Activity, the Trash and the effort
 // levels. Then the screens at 1,440 and 390 px. Made-up text only.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./fixture.ts";
 import {
   quickAdd,
@@ -757,6 +757,11 @@ test.describe("[S2.tree.e2e.routines-under] a routine names its project on the R
       2,
     );
     await expect(section.locator('[data-part="routine-place"]')).toHaveText([tree.essays.title]);
+    // Its routines stand in the tasks' column, as on Today: a routine's box where a task's check is.
+    const left = async (part: Locator) => (await part.boundingBox())?.x ?? Number.NaN;
+    const box = await left(section.locator('[data-part="routine-check"]').first());
+    const check = await left(main(page).locator('li [data-part="check"]').first());
+    expect(Math.abs(box - check)).toBeLessThanOrEqual(4);
     await section.scrollIntoViewIfNeeded();
     await picture(page, "project-routines-under-1440.png");
     await page.setViewportSize({ width: 390, height: 844 });
