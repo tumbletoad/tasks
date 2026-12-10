@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { TaskRow } from "@ttasks/client/store";
 import { areaNode, projectNode, TEST_SPACE, treeOf } from "@ttasks/client/test/nodes";
+import { landingLead } from "./between.ts";
 import { landingSpace, notOpen, type SpaceList } from "./spaces.ts";
 import {
   COUNTED,
@@ -194,6 +195,38 @@ describe("[A5.3.3.web.landing] what a new tab opens", () => {
       ),
     ).toBeUndefined();
     expect(landingSpace(list(null, []))).toBeUndefined();
+  });
+
+  test("where no space is landed on, the tab leads with the space it closed, then the default closed or not open, else the choice", () => {
+    const closed = { id: B, name: "B", folder: "~/spaces/b" };
+    const served = list(B, [[A, "open"]]);
+    expect(landingLead({ ...served, closed: [closed] }, undefined)).toEqual({
+      kind: "closed",
+      closed,
+    });
+    const justClosed = { id: C, name: "C", folder: "~/spaces/c" };
+    expect(landingLead({ ...served, closed: [closed] }, justClosed)).toEqual({
+      kind: "closed",
+      closed: justClosed,
+    });
+    expect(
+      landingLead(
+        list(B, [
+          [A, "open"],
+          [B, "unavailable"],
+        ]),
+        undefined,
+      ),
+    ).toMatchObject({ kind: "waiting", space: { id: B } });
+    expect(
+      landingLead(
+        list(null, [
+          [A, "open"],
+          [B, "open"],
+        ]),
+        undefined,
+      ),
+    ).toEqual({ kind: "choose" });
   });
 
   test("a space that is not open is named with why, also one that never opened", () => {
