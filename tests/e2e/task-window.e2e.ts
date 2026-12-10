@@ -713,3 +713,48 @@ test.describe("[A7.3.12.m5-06.e2e.escape] One Escape closes the window, whatever
     await expect(fresh).toHaveCount(0);
   });
 });
+
+test.describe("[A7.3.12.m5-06.e2e.fold] The description's More stands exactly when words are cut", () => {
+  test("ten lines show whole without More; an agent's eleventh brings it, ten again take it away, and a window narrow enough to wrap a line brings it back", async ({
+    page,
+    world,
+  }) => {
+    // Ten lines, two of them drawn a little taller by their inline code, and in Firefox each by
+    // its bullet: none is hidden, so nothing folds.
+    const rows = Array.from({ length: 10 }, (_, i) =>
+      i % 5 === 0 ? `- Row ${String(i + 1)} keeps \`id\`` : `- Row ${String(i + 1)}`,
+    );
+    const ref = await addTask(world, {
+      title: `Check the export's rows (${test.info().project.name})`,
+      inbox: true,
+      description: rows.join("\n"),
+    });
+    const write = async (lines: readonly string[]) =>
+      world.op(
+        world.mira.id,
+        "task.update",
+        {
+          task: ref,
+          description: { mode: "replace", text: lines.join("\n") },
+          base: await asOf(world, ref),
+        },
+        "agent",
+      );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const context = (await openTask(page, world, ref)).locator('[data-part="context"]');
+    const more = context.getByRole("button", { name: "More" });
+    await expect(context).toContainText("Row 10");
+    await expect(more).toHaveCount(0);
+
+    await write([...rows, "- Row 11"]);
+    await expect(more).toBeVisible({ timeout: SLOW_MS });
+
+    const wide = "- Row 10 names every column the export keeps, in the order it keeps them";
+    await write([...rows.slice(0, 9), wide]);
+    await expect(context).toContainText("in the order it keeps them", { timeout: SLOW_MS });
+    await expect(more).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(more).toBeVisible();
+  });
+});

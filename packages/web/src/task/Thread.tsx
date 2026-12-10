@@ -756,7 +756,7 @@ function EntryLine({
     words !== undefined && words.partial === undefined,
   );
   // Saved words show at once, until the next read brings them.
-  const [text, saved] = useSaved(item.text);
+  const [text, saved] = useSaved(item.text, edit?.base);
   return (
     <li
       data-entry-key={item.key}
